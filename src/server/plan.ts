@@ -1,5 +1,6 @@
 import "server-only";
 import type { PlanChoice, PlanView } from "@/lib/app-api";
+import { cached } from "@/lib/cached";
 import { ClassPlan, User } from "@/lib/models";
 import { PLANS } from "@/lib/plans";
 import type { ReadyUser } from "@/lib/session";
@@ -20,8 +21,10 @@ export function finishDate(dates: number[], left: number) {
 }
 
 /** Call only after checking that this person belongs to the class. */
-export async function planView(classId: Id | string, students: Id[], user: ReadyUser, canTeach: boolean): Promise<PlanView | null> {
-  const plan = await ClassPlan.findById(classId).lean<ClassPlanDoc>();
+export async function planView(classId: Id | string, students: Id[], user: ReadyUser, canTeach: boolean, shared = false): Promise<PlanView | null> {
+  // An open syllabus asks every few seconds. A whole class asking at once shares one read of a large document.
+  const read = () => ClassPlan.findById(classId).lean<ClassPlanDoc>().exec();
+  const plan = await (shared ? cached(`plan:${classId}`, 4000, read) : read());
   if (!plan) return null;
   const here = new Set(students.map(String)), has = (ids: Id[]) => ids.some((x) => String(x) === user.id);
   const people = canTeach ? await User.find({ _id: { $in: students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [];

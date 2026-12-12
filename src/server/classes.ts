@@ -5,10 +5,10 @@ import { isValidObjectId } from "mongoose";
 import { UserError } from "@/lib/action";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Batch, LiveSession, Subject } from "@/lib/models";
+import { Batch, LiveSession, Subject, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import { planProgress } from "./plan";
-import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc } from "@/lib/types";
+import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc, UserDoc } from "@/lib/types";
 
 export const IDLE_LIMIT_MS = 90 * 60_000;
 
@@ -50,18 +50,17 @@ export async function listClasses(user: ReadyUser, archived = false) {
   // Matching null also finds classes from the original site, which have no archivedAt field.
   const batches = await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
     .select("name code teacherId subjectId students section room slots archivedAt createdAt")
-    .populate("teacherId", "name photo").populate("subjectId", "name")
-    .sort({ createdAt: -1 }).lean();
-  const [plans, live] = await Promise.all([planProgress(batches.map((b) => b._id)), LiveSession.find({
+    .sort({ createdAt: -1 }).lean<BatchDoc[]>();
+  // Everything that only needs the classes is asked for at once, so a home page waits for two trips instead of three.
+  const [teachers, subjects, plans, live] = await Promise.all([User.find({ _id: { $in: batches.map((b) => b.teacherId) } }).select("name photo").lean<UserDoc[]>(), Subject.find({ _id: { $in: batches.flatMap((b) => b.subjectId ?? []) } }).select("name").lean<SubjectDoc[]>(), planProgress(batches.map((b) => b._id)), LiveSession.find({
     batch: { $in: batches.map((b) => b._id) }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) },
   }).select("batch").lean<LiveSessionDoc[]>()]);
-  const liveIds = new Set(live.map((s) => String(s.batch)));
+  const teacherOf = new Map(teachers.map((t) => [String(t._id), t])), subjectName = new Map(subjects.map((s) => [String(s._id), s.name])), liveIds = new Set(live.map((s) => String(s.batch)));
   return batches.map((b) => {
-    const teacher = b.teacherId as unknown as { name: string; photo?: string } | null;
-    const subject = b.subjectId as unknown as { name: string } | null;
+    const teacher = teacherOf.get(String(b.teacherId));
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
-      teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subject?.name ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
+      teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subjectName.get(String(b.subjectId)) ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
       slots: (b.slots ?? []).map(({ day, start, end }) => ({ day, start, end })),
     };
   });

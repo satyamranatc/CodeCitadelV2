@@ -1,11 +1,12 @@
 import { after } from "next/server";
-import { api, zId } from "@/lib/action";
+import { api, refuseOtherSites, zId } from "@/lib/action";
 import { requirePollingUser } from "@/lib/session";
 import { gradePendingCode, pulse } from "@/server/exams";
 import { pulseSchema } from "../schema";
 
 export async function POST(req: Request, { params }: RouteContext<"/api/attempts/[id]/pulse">) {
   return api(async () => {
+    refuseOtherSites(req);
     const user = await requirePollingUser("student");
     const id = zId.parse((await params).id);
     const result = await pulse(id, user, pulseSchema.parse(await req.json()));

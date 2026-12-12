@@ -8,20 +8,17 @@ import "./globals.css";
 const anek = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek" });
 const code = Spline_Sans_Mono({ subsets: ["latin"], variable: "--font-code" });
 
+/** Private unless a page says otherwise: only the (public) layout switches indexing on, so a new signed-in page can't end up in Google by accident. */
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_BASE_URL ?? "http://localhost:3000"),
   title: { default: "CodeCitadel by The Prime Step", template: "%s | CodeCitadel" },
   appleWebApp: { capable: true, title: "CodeCitadel", statusBarStyle: "default" },
   description: DESCRIPTION,
   applicationName: "CodeCitadel",
-  keywords: ["CodeCitadel", "The Prime Step", "computer classes Indore", "online classroom", "online exams", "coding exams", "Satyam Rana", "satyamrana"],
   authors: [{ name: AUTHOR.name, url: AUTHOR.url }],
   creator: AUTHOR.name,
   publisher: "The Prime Step",
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", siteName: "CodeCitadel", locale: "en_IN", title: "CodeCitadel by The Prime Step", description: DESCRIPTION, url: "/" },
-  twitter: { card: "summary_large_image", title: "CodeCitadel by The Prime Step", description: DESCRIPTION },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  robots: { index: false, follow: true },
 };
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1, viewportFit: "cover" };
 

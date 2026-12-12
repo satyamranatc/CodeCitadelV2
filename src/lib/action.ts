@@ -37,6 +37,15 @@ export async function run<S extends z.ZodType, T>(
 const isRedirect = (e: unknown) =>
   typeof e === "object" && e !== null && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_");
 
+/**
+ * For routes that change something using the sign-in cookie. Every current browser says where a request came from, so one
+ * started by another website is refused even if the cookie came along. Server Actions already have this check from Next.js.
+ */
+export function refuseOtherSites(req: Request) {
+  const from = req.headers.get("sec-fetch-site");
+  if (!req.headers.get("authorization") && from && from !== "same-origin") throw new AuthError("Open this from CodeCitadel.");
+}
+
 /** Same idea for JSON route handlers. */
 export async function api(handler: () => Promise<unknown>) {
   const headers = { "Cache-Control": "no-store" };

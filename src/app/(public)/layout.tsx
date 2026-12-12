@@ -1,7 +1,11 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import Link from "@/components/link";
 import { ThemeToggle } from "@/components/client";
 import { LinkButton, Wordmark } from "@/components/ui";
 import { AUTHOR, PRIME_STEP } from "@/lib/site";
+
+export const metadata: Metadata = { robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } } };
+const READ = [["/courses", "Courses"], ["/practice", "Practice"], ["/notes", "Notes"]] as const;
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
@@ -9,6 +13,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       <header className="sticky top-0 z-30 bg-bg pt-[env(safe-area-inset-top)] lg:static"><div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-8 sm:py-4">
         <Link href="/" className="inline-flex min-h-11 items-center"><Wordmark /></Link>
         <nav className="flex items-center gap-1">
+          {READ.map(([href, name]) => <LinkButton key={href} href={href} variant="quiet" className="max-lg:hidden">{name}</LinkButton>)}
           <LinkButton href="/verify" variant="quiet" className="max-sm:px-2!"><span>Verify<span className="max-sm:hidden"> a certificate</span></span></LinkButton>
           <ThemeToggle /><LinkButton href="/login">Sign in</LinkButton>
         </nav></div>
@@ -17,7 +22,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-muted sm:px-8">
           <p>CodeCitadel is made by <a href={PRIME_STEP} target="_blank" rel="noopener" className="font-medium text-ink underline decoration-[#008080] underline-offset-4">The Prime Step</a> Computer Classes, Indore. Built and managed by <a href={AUTHOR.url} target="_blank" rel="author noopener" className="font-medium text-ink underline decoration-brand underline-offset-4">{AUTHOR.name}</a>.</p>
-          <p className="flex flex-wrap gap-x-6 gap-y-2"><a className="hover:text-ink" href={PRIME_STEP} target="_blank" rel="noopener">theprimestep.com</a><Link className="hover:text-ink" href="/#app">Android app</Link><Link className="hover:text-ink" href="/callback">Ask for a call</Link></p>
+          <p className="flex flex-wrap gap-x-6 gap-y-2">{READ.map(([href, name]) => <Link key={href} className="hover:text-ink" href={href}>{name}</Link>)}<Link className="hover:text-ink" href="/verify">Verify a certificate</Link><a className="hover:text-ink" href={PRIME_STEP} target="_blank" rel="noopener">theprimestep.com</a><Link className="hover:text-ink" href="/#app">Android app</Link><Link className="hover:text-ink" href="/callback">Ask for a call</Link></p>
         </div>
       </footer>
     </div>

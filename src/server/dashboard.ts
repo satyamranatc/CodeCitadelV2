@@ -15,7 +15,7 @@ export async function examsForStudent(user: ReadyUser) {
 
 export async function resultsForStudent(userId: string) {
   const find = (m: typeof Attempt) => m.find({ studentId: userId, status: { $ne: "in-progress" } }).select("examId score totalMarks percentage submittedAt attemptNo status correctCount wrongCount skippedCount timeTaken answers.needsReview").lean<AttemptDoc[]>();
-  const all = [...(await find(Attempt)), ...(await find(AttemptArchive))].sort((a, b) => +new Date(b.submittedAt ?? 0) - +new Date(a.submittedAt ?? 0));
+  const all = (await Promise.all([find(Attempt), find(AttemptArchive)])).flat().sort((a, b) => +new Date(b.submittedAt ?? 0) - +new Date(a.submittedAt ?? 0));
   const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks duration kind").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
   return all.map((a) => ({ attempt: a, exam: exams.get(String(a.examId)) ?? null, pending: a.answers.some((x) => x.needsReview) }));
 }
@@ -23,13 +23,9 @@ export async function resultsForStudent(userId: string) {
 export interface WeekItem { at: Date | string; title: string; href: string; what: string }
 
 export async function studentHome(user: ReadyUser) {
-  const classes = await listClasses(user);
-  const ids = classes.map((c) => c.id);
-  const [exams, work, results] = await Promise.all([
-    examsForStudent(user),
-    Classwork.find({ batch: { $in: ids }, type: "assignment", status: "published" }).sort({ dueAt: 1 }).lean<ClassworkDoc[]>(),
-    resultsForStudent(user.id),
-  ]);
+  // Exams and results don't need the class list, so they don't wait for it.
+  const [classes, exams, results] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id)]);
+  const work = await Classwork.find({ batch: { $in: classes.map((c) => c.id) }, type: "assignment", status: "published" }).select("title batch dueAt allowLate").sort({ dueAt: 1 }).lean<ClassworkDoc[]>();
   const done = new Set((await Submission.find({ student: user.id, classwork: { $in: work.map((w) => w._id) }, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()).map((s) => String(s.classwork)));
   const nameOf = new Map(classes.map((c) => [c.id, c.name]));
   const todo = [

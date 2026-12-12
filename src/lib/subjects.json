@@ -1,0 +1,2094 @@
+[
+ {
+  "slug": "python",
+  "name": "Python",
+  "chapters": [
+   {
+    "slug": "python-fundamentals-and-architecture",
+    "title": "Python Fundamentals & Architecture",
+    "about": "Overview of Python language, CPython execution model, bytecode compilation, and dynamic typing.",
+    "covers": [
+     "Why Python & Language Paradigms",
+     "CPython Engine, Bytecode & Virtual Machine",
+     "Dynamic Typing & Object References",
+     "Interactive REPL & Script Execution"
+    ]
+   },
+   {
+    "slug": "setup-and-development-environment",
+    "title": "Setup & Development Environment",
+    "about": "Installing Python, setting up virtual environments, package management with PIP, and IDE configuration.",
+    "covers": [
+     "Python Installation & Path Variables",
+     "Virtual Environments (venv & conda)",
+     "PIP Package Manager & requirements.txt",
+     "IDE Setup (VS Code, PyCharm, Jupyter)"
+    ]
+   },
+   {
+    "slug": "variables-and-data-types",
+    "title": "Variables & Data Types",
+    "about": "Variables, dynamic typing, primitive data types, type casting, and string formatting.",
+    "covers": [
+     "Variables & Naming Conventions",
+     "Primitive Types (int, float, complex, str, bool, None)",
+     "Type Conversion & Casting",
+     "String Operations & f-strings"
+    ]
+   },
+   {
+    "slug": "operators-and-expressions",
+    "title": "Operators & Expressions",
+    "about": "Arithmetic, comparison, logical, bitwise, identity, and membership operators.",
+    "covers": [
+     "Arithmetic & Assignment Operators",
+     "Comparison & Logical Operators",
+     "Identity (is) vs Equality (==)",
+     "Membership Operators (in, not in)"
+    ]
+   },
+   {
+    "slug": "control-flow-and-loops",
+    "title": "Control Flow & Loops",
+    "about": "Conditional logic, loop structures, pattern matching (match-case), and loop control statements.",
+    "covers": [
+     "if, elif, else Conditionals",
+     "Structural Pattern Matching (match-case)",
+     "for Loops & range() Function",
+     "while Loops & Infinite Loop Handling",
+     "break, continue & pass Statements"
+    ]
+   },
+   {
+    "slug": "data-structures-and-collections",
+    "title": "Data Structures & Collections",
+    "about": "Built-in collections: Lists, Tuples, Dictionaries, Sets, and Python list/dict comprehensions.",
+    "covers": [
+     "Lists: Indexing, Slicing & Methods",
+     "Tuples: Immutability & Unpacking",
+     "Dictionaries: Key-Value Operations & Methods",
+     "Sets: Set Theory & Operations",
+     "List, Dict & Set Comprehensions"
+    ]
+   },
+   {
+    "slug": "functions-and-functional-programming",
+    "title": "Functions & Functional Programming",
+    "about": "Defining functions, argument parameters (*args, **kwargs), scope rules (LEGB), lambdas, and decorators.",
+    "covers": [
+     "def Functions & return Statements",
+     "Positional, Keyword, *args & **kwargs",
+     "LEGB Scope Rule (Local, Enclosing, Global, Built-in)",
+     "Lambda Expressions & map(), filter(), reduce()",
+     "Decorators & Function Wrappers",
+     "Generators & yield Keyword"
+    ]
+   },
+   {
+    "slug": "object-oriented-programming-oop",
+    "title": "Object-Oriented Programming (OOP)",
+    "about": "Classes, objects, constructors, inheritance, polymorphism, encapsulation, and magic/dunder methods.",
+    "covers": [
+     "Classes, Objects & __init__ Constructor",
+     "Instance vs Class Attributes & Methods",
+     "Inheritance (Single, Multiple, Multilevel)",
+     "Encapsulation & Access Modifiers (_protected, __private)",
+     "Polymorphism & Method Overriding",
+     "Dunder/Magic Methods (__str__, __repr__, __len__, __add__)"
+    ]
+   },
+   {
+    "slug": "modules-packages-and-ecosystem",
+    "title": "Modules, Packages & Ecosystem",
+    "about": "Organizing code with modules, packages, standard libraries, and publishing/consuming PyPI packages.",
+    "covers": [
+     "Modules & import Statements",
+     "__name__ == '__main__' Idiom",
+     "Standard Library Overview (math, os, sys, datetime, re)",
+     "Creating Custom Packages (__init__.py)"
+    ]
+   },
+   {
+    "slug": "file-i-o-and-exception-handling",
+    "title": "File I/O & Exception Handling",
+    "about": "Handling file streams, context managers, exception hierarchies, and custom error classes.",
+    "covers": [
+     "File I/O Operations (text, csv, json)",
+     "Context Managers & with Statement",
+     "try, except, else, finally Blocks",
+     "Raising & Creating Custom Exceptions"
+    ]
+   },
+   {
+    "slug": "advanced-python-and-memory-management",
+    "title": "Advanced Python & Memory Management",
+    "about": "CPython memory management, garbage collection, dataclasses, typing hints, and metaprogramming.",
+    "covers": [
+     "Garbage Collection & Reference Counting",
+     "Mutability vs Immutability Deep Dive",
+     "Type Hints & mypy Static Analysis",
+     "dataclasses Module",
+     "Metaclass Fundamentals"
+    ]
+   },
+   {
+    "slug": "asynchronous-python-and-concurrency",
+    "title": "Asynchronous Python & Concurrency",
+    "about": "Asynchronous I/O with asyncio, multithreading vs multiprocessing, and managing the Global Interpreter Lock (GIL).",
+    "covers": [
+     "asyncio Event Loop & async/await",
+     "threading Module & Thread Safety",
+     "multiprocessing Module for CPU-bound Tasks",
+     "Global Interpreter Lock (GIL) Mechanics"
+    ]
+   },
+   {
+    "slug": "database-integration-and-orm",
+    "title": "Database Integration & ORM",
+    "about": "Connecting Python applications to relational databases using SQLite, PostgreSQL, and SQLAlchemy ORM.",
+    "covers": [
+     "DB-API 2.0 & SQLite Integration",
+     "PostgreSQL Connection via psycopg2",
+     "SQLAlchemy ORM Models & Queries"
+    ]
+   },
+   {
+    "slug": "web-frameworks-and-api-development",
+    "title": "Web Frameworks & API Development",
+    "about": "Building modern high-performance RESTful APIs using FastAPI and Pydantic schemas.",
+    "covers": [
+     "Intro to Web Frameworks (FastAPI vs Flask)",
+     "Routing & Request/Response Handling",
+     "Pydantic Schemas & Data Validation",
+     "Dependency Injection in FastAPI"
+    ]
+   },
+   {
+    "slug": "testing-and-code-quality",
+    "title": "Testing & Code Quality",
+    "about": "Writing unit tests with PyTest, test mocking, coverage reports, and code formatting tools.",
+    "covers": [
+     "Unit Testing with pytest",
+     "Fixtures & Parameterized Tests",
+     "unittest.mock Library",
+     "Code Quality Tools (black, flake8, isort)"
+    ]
+   },
+   {
+    "slug": "python-theory-and-deep-internals",
+    "title": "Python Theory & Deep Internals",
+    "about": "Disassembling bytecode, understanding dis module, internal dictionary optimization, and C-extensions.",
+    "covers": [
+     "Bytecode Inspection with dis Module",
+     "Python Memory Allocator (PyMalloc)",
+     "Optimization Tricks & Memory Benchmarking"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-practice",
+    "title": "Interview Preparation & Practice",
+    "about": "Comprehensive Python interview preparation, data structure challenges, system design, and mock interviews.",
+    "covers": [
+     "Core Python Interview Questions",
+     "Data Structure & Algorithm Coding in Python",
+     "Tricky Python Output Questions",
+     "Building Real-world CLI & Backend Tools",
+     "Debugging & Memory Profiling Scenarios",
+     "Python Best Practices & PEP 8 Standards",
+     "Project Architecture & Resume Review",
+     "HR & Technical Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "java",
+  "name": "Java",
+  "chapters": [
+   {
+    "slug": "java-fundamentals-and-ecosystem",
+    "title": "Java Fundamentals & Ecosystem",
+    "about": "Overview of Java platform, JDK, JRE, JVM architecture, bytecode execution, and WORA principle.",
+    "covers": [
+     "Java Platform Overview & History",
+     "JDK vs JRE vs JVM Architecture",
+     "Bytecode Execution & JIT Compiler",
+     "Write Once, Run Anywhere (WORA) Principle"
+    ]
+   },
+   {
+    "slug": "development-setup-and-tooling",
+    "title": "Development Setup & Tooling",
+    "about": "Installing JDK, configuring environment variables, working with IDEs, and build tools.",
+    "covers": [
+     "JDK Installation & JAVA_HOME Setup",
+     "IntelliJ IDEA & Eclipse IDE Setup",
+     "Command Line Compilation (javac, java)",
+     "JShell Interactive REPL"
+    ]
+   },
+   {
+    "slug": "data-types-variables-and-syntax",
+    "title": "Data Types, Variables & Syntax",
+    "about": "Primitive data types, reference types, variable declarations, wrapper classes, and type conversion.",
+    "covers": [
+     "Primitive Types (byte, short, int, long, float, double, char, boolean)",
+     "Reference Types & Objects",
+     "Wrapper Classes & Autoboxing/Unboxing",
+     "Type Casting (Implicit vs Explicit)"
+    ]
+   },
+   {
+    "slug": "operators-and-control-flow",
+    "title": "Operators & Control Flow",
+    "about": "Operators, conditional statements, switch expressions, and loop control structures.",
+    "covers": [
+     "Arithmetic, Relational & Bitwise Operators",
+     "if-else & Ternary Conditionals",
+     "Modern switch Expressions",
+     "for, enhanced-for, while, do-while Loops"
+    ]
+   },
+   {
+    "slug": "strings-and-memory-pool",
+    "title": "Strings & Memory Pool",
+    "about": "String immutability, String Constant Pool, StringBuilder, and StringBuffer for memory efficiency.",
+    "covers": [
+     "String Immutability & String Constant Pool",
+     "String Operations & Methods",
+     "StringBuilder vs StringBuffer",
+     "Memory Overhead Comparison"
+    ]
+   },
+   {
+    "slug": "arrays-and-data-collections",
+    "title": "Arrays & Data Collections",
+    "about": "Single and multi-dimensional arrays, array iteration, and java.util.Arrays utility methods.",
+    "covers": [
+     "1D & Multi-dimensional Arrays",
+     "Array Initialization & Traversal",
+     "Arrays Utility Methods (sort, binarySearch, copyOf)"
+    ]
+   },
+   {
+    "slug": "object-oriented-java-core",
+    "title": "Object-Oriented Java Core",
+    "about": "Classes, objects, constructors, encapsulation, heap vs stack memory, and static members.",
+    "covers": [
+     "Classes & Object Instantiation",
+     "Constructors & Overloading (this())",
+     "Encapsulation & Access Modifiers (public, protected, default, private)",
+     "Heap vs Stack Memory Allocation",
+     "static Variables, Methods & Static Blocks"
+    ]
+   },
+   {
+    "slug": "advanced-oop-and-polymorphism",
+    "title": "Advanced OOP & Polymorphism",
+    "about": "Inheritance, method overriding, super keyword, abstract classes, interfaces, and polymorphism.",
+    "covers": [
+     "Inheritance (extends) & super Keyword",
+     "Method Overriding (@Override)",
+     "Polymorphic Reference Variables",
+     "Abstract Classes vs Interface Contracts",
+     "Default & Static Interface Methods"
+    ]
+   },
+   {
+    "slug": "java-collections-framework",
+    "title": "Java Collections Framework",
+    "about": "Mastering Lists, Sets, Maps, Queues, Iterators, and sorting with Comparable & Comparator.",
+    "covers": [
+     "List Interface: ArrayList, LinkedList, Vector",
+     "Set Interface: HashSet, LinkedHashSet, TreeSet",
+     "Map Interface: HashMap, LinkedHashMap, TreeMap",
+     "Queue & PriorityQueue",
+     "Iterators & ListIterators",
+     "Comparable vs Comparator Interfaces"
+    ]
+   },
+   {
+    "slug": "exception-handling-and-java-i-o",
+    "title": "Exception Handling & Java I/O",
+    "about": "Checked vs unchecked exceptions, custom exception classes, try-with-resources, and File NIO2.",
+    "covers": [
+     "Checked vs Unchecked Exception Hierarchy",
+     "try-catch-finally Exception Handling",
+     "Try-With-Resources & AutoCloseable",
+     "Custom Exceptions Creation",
+     "Java File I/O & NIO2 (Path, Files, Streams)"
+    ]
+   },
+   {
+    "slug": "concurrency-and-multithreading",
+    "title": "Concurrency & Multithreading",
+    "about": "Thread creation, synchronization, volatile keyword, explicit locks, ExecutorService, and thread pools.",
+    "covers": [
+     "Thread Class & Runnable Interface",
+     "Thread Lifecycle & State Transitions",
+     "Synchronization & Deadlock Scenarios",
+     "volatile & Atomic Variables (AtomicInteger)",
+     "Explicit Locks (ReentrantLock)",
+     "Executor Framework & Thread Pools"
+    ]
+   },
+   {
+    "slug": "modern-java-features-java-8-to-21",
+    "title": "Modern Java Features (Java 8 to 21)",
+    "about": "Lambda expressions, functional interfaces, Streams API, Optional, Records, Sealed Classes, and Virtual Threads.",
+    "covers": [
+     "Functional Interfaces (Function, Predicate, Consumer, Supplier)",
+     "Lambda Expressions Syntax",
+     "Streams API (map, filter, reduce, collect)",
+     "Optional Class for Null Safety",
+     "Record Classes & Sealed Classes",
+     "Virtual Threads (Project Loom - Java 21)"
+    ]
+   },
+   {
+    "slug": "jvm-memory-management-and-tuning",
+    "title": "JVM Memory Management & Tuning",
+    "about": "JVM memory structure (Heap, Metaspace, Stack), Garbage Collectors (G1, ZGC), and profiling.",
+    "covers": [
+     "JVM Memory Structure (Young Gen, Old Gen, Metaspace)",
+     "Garbage Collection Algorithms (G1, Parallel, ZGC)",
+     "Detecting Memory Leaks & Heap Dumps",
+     "JVM Tuning Flags (-Xms, -Xmx)"
+    ]
+   },
+   {
+    "slug": "testing-and-build-management",
+    "title": "Testing & Build Management",
+    "about": "Unit testing Java applications with JUnit 5, Mockito framework, and Maven build lifecycles.",
+    "covers": [
+     "JUnit 5 Annotations & Assertions",
+     "Mockito Mocking & Verification",
+     "Maven Build Lifecycle (pom.xml, plugins)",
+     "Gradle Build Automation"
+    ]
+   },
+   {
+    "slug": "java-deep-internals-and-reflection",
+    "title": "Java Deep Internals & Reflection",
+    "about": "ClassLoader hierarchy, Java Reflection API, bytecode analysis, and annotation processing.",
+    "covers": [
+     "ClassLoader Hierarchy & Dynamic Loading",
+     "Java Reflection API (java.lang.reflect)",
+     "Custom Annotations Creation & Processing"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-practice",
+    "title": "Interview Preparation & Practice",
+    "about": "Comprehensive Java interview preparation, coding rounds, multithreading scenarios, and mock interviews.",
+    "covers": [
+     "Core Java Technical Interview Questions",
+     "Tricky Java Output & Concurrency Questions",
+     "Data Structures & Algorithms Implementation in Java",
+     "Machine Coding Round Practice",
+     "Java Design Patterns (Singleton, Builder, Factory, Observer)",
+     "Performance Optimization & Memory Profiling",
+     "Project Discussion & Resume Preparation",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "c",
+  "name": "C",
+  "chapters": [
+   {
+    "slug": "c-language-fundamentals-and-compilation",
+    "title": "C Language Fundamentals & Compilation",
+    "about": "History of C, procedural paradigm, compilation stages (preprocessing, compilation, assembly, linking), and memory model.",
+    "covers": [
+     "History of C & Procedural Paradigm",
+     "GCC Compilation Stages (Preprocess, Compile, Assemble, Link)",
+     "Main Entry Point & Return Codes",
+     "First Program & printf / scanf Basics"
+    ]
+   },
+   {
+    "slug": "variables-data-types-and-constants",
+    "title": "Variables, Data Types & Constants",
+    "about": "Primitive data types in C, memory size, signed vs unsigned integers, floating-point representations, and type qualifiers.",
+    "covers": [
+     "Primitive Data Types (char, int, float, double)",
+     "sizeof Operator & Type Alignment",
+     "Signed vs Unsigned Modifiers",
+     "Constants, const Qualifier & #define Macros"
+    ]
+   },
+   {
+    "slug": "operators-and-expressions",
+    "title": "Operators & Expressions",
+    "about": "Arithmetic, relational, logical, bitwise, assignment, and increment/decrement operators.",
+    "covers": [
+     "Arithmetic & Assignment Operators",
+     "Relational & Logical Operators",
+     "Increment/Decrement (++i vs i++)",
+     "Bitwise Operators (&, |, ^, ~, <<, >>)",
+     "Operator Precedence & Associativity"
+    ]
+   },
+   {
+    "slug": "control-flow-and-decision-making",
+    "title": "Control Flow & Decision Making",
+    "about": "Branching logic with if-else, switch-case, conditional ternary operators, and loop control.",
+    "covers": [
+     "if, else if, else Conditionals",
+     "switch-case & Fall-through Behavior",
+     "Ternary Conditional Operator",
+     "for, while, do-while Loops",
+     "break, continue & goto Statements"
+    ]
+   },
+   {
+    "slug": "functions-and-stack-memory",
+    "title": "Functions & Stack Memory",
+    "about": "Function prototypes, call-by-value vs call-by-reference, stack frames, and recursion mechanics.",
+    "covers": [
+     "Function Declarations, Definitions & Prototypes",
+     "Call-by-Value vs Call-by-Reference (via Pointers)",
+     "Stack Frames & Function Call Overhead",
+     "Recursion & Stack Overflow Pitfalls"
+    ]
+   },
+   {
+    "slug": "arrays-and-string-manipulation",
+    "title": "Arrays & String Manipulation",
+    "about": "Single & multi-dimensional arrays, null-terminated C strings, and string.h library functions.",
+    "covers": [
+     "1D & 2D Arrays Memory Allocation",
+     "Null-terminated Strings (char[] vs char*)",
+     "string.h Functions (strlen, strcpy, strcat, strcmp)",
+     "Buffer Overflow Vulnerabilities & Safe String Functions"
+    ]
+   },
+   {
+    "slug": "pointers-and-memory-architecture",
+    "title": "Pointers & Memory Architecture",
+    "about": "Pointer arithmetic, dereferencing, void pointers, function pointers, pointer to pointers, and memory addresses.",
+    "covers": [
+     "Pointers & Address-of Operator (&, *)",
+     "Pointer Arithmetic & Array Indexing Relationship",
+     "Void Pointers (void*) & Type Casting",
+     "Pointers to Pointers (char**)",
+     "Function Pointers & Callback Architecture"
+    ]
+   },
+   {
+    "slug": "dynamic-memory-allocation",
+    "title": "Dynamic Memory Allocation",
+    "about": "Managing heap memory using malloc, calloc, realloc, free, and avoiding memory leaks.",
+    "covers": [
+     "Stack vs Heap Memory Layout",
+     "malloc() vs calloc() Allocation",
+     "realloc() Resizing Arrays",
+     "free() & Preventing Memory Leaks / Dangling Pointers",
+     "Using Valgrind for Memory Leak Analysis"
+    ]
+   },
+   {
+    "slug": "structures-unions-and-enums",
+    "title": "Structures, Unions & Enums",
+    "about": "Custom data types using struct, bit fields, padding/alignment, union memory sharing, and typedef.",
+    "covers": [
+     "struct Definitions & Dot / Arrow (->) Access",
+     "Struct Padding, Memory Alignment & #pragma pack",
+     "union Shared Memory Allocation",
+     "Enumerations (enum) & typedef Expressions"
+    ]
+   },
+   {
+    "slug": "file-i-o-and-stream-management",
+    "title": "File I/O & Stream Management",
+    "about": "Opening, reading, writing, and closing text & binary files using FILE* streams.",
+    "covers": [
+     "FILE* Handles & File Modes (r, w, a, b)",
+     "Character I/O (fgetc, fputc) & Line I/O (fgets, fputs)",
+     "Formatted I/O (fprintf, fscanf)",
+     "Binary File I/O (fread, fwrite, fseek, ftell)"
+    ]
+   },
+   {
+    "slug": "bit-manipulation-and-low-level-c",
+    "title": "Bit Manipulation & Low-Level C",
+    "about": "Bitwise masks, setting/clearing bits, endianness (Little vs Big Endian), and volatile keyword.",
+    "covers": [
+     "Setting, Clearing & Toggling Specific Bits",
+     "Bitwise Masking & Shift Operations",
+     "Endianness Inspection (Big-Endian vs Little-Endian)",
+     "volatile & register Storage Classes"
+    ]
+   },
+   {
+    "slug": "data-structures-in-c",
+    "title": "Data Structures in C",
+    "about": "Building fundamental data structures from scratch in C: Singly & Doubly Linked Lists, Stacks, Queues, Binary Search Trees.",
+    "covers": [
+     "Singly & Doubly Linked List Implementation",
+     "Stack Implementation (Array & Linked List)",
+     "Queue & Circular Queue Implementation",
+     "Binary Search Tree (BST) Traversal & Operations"
+    ]
+   },
+   {
+    "slug": "preprocessor-directives-and-build-systems",
+    "title": "Preprocessor Directives & Build Systems",
+    "about": "Macros, conditional compilation, header guards, and multi-file projects with Makefiles.",
+    "covers": [
+     "Macros (#define, #ifdef, #ifndef, #pragma once)",
+     "Header Guards & Modular C Files (.h and .c)",
+     "Writing Makefiles for Automated Builds"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-practice",
+    "title": "Interview Preparation & Practice",
+    "about": "Pointer puzzles, memory debugging, C output challenges, system design in C, and mock interviews.",
+    "covers": [
+     "Tricky Pointer & Memory Interview Questions",
+     "Coding C Data Structures from Scratch",
+     "Debugging Memory Leaks & Segmentation Faults",
+     "C Standard Library vs POSIX APIs",
+     "Building a Real-world Memory Allocator CLI",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "cpp",
+  "name": "C++",
+  "chapters": [
+   {
+    "slug": "cpp-overview-and-transition-from-c",
+    "title": "C++ Overview & Transition from C",
+    "about": "Evolution of C++, procedural vs object-oriented paradigms, namespaces, cin/cout I/O streams, and compilation.",
+    "covers": [
+     "C++ Evolution & Standards (C++98 to C++20)",
+     "std::cout, std::cin & Streams vs printf",
+     "namespace Paradigm & using namespace std",
+     "C++ Compilation Pipeline & G++ Compiler"
+    ]
+   },
+   {
+    "slug": "references-const-and-memory",
+    "title": "References, Const & Memory",
+    "about": "Reference variables, pass-by-reference, const references, memory management with new and delete.",
+    "covers": [
+     "Reference Variables (type&) vs Pointers",
+     "Pass-by-Reference & Return-by-Reference",
+     "const References & const Functions",
+     "Dynamic Allocation (new, delete, new[], delete[])"
+    ]
+   },
+   {
+    "slug": "classes-and-object-oriented-architecture",
+    "title": "Classes & Object-Oriented Architecture",
+    "about": "Classes, objects, constructors, destructors, initializer lists, copy constructors, and Rule of Three/Five.",
+    "covers": [
+     "Classes, Objects & Access Specifiers (public, private, protected)",
+     "Default, Parameterized & Copy Constructors",
+     "Member Initializer Lists",
+     "Destructors & RAII (Resource Acquisition Is Initialization)",
+     "Rule of Three / Rule of Five"
+    ]
+   },
+   {
+    "slug": "operator-overloading-and-friend-functions",
+    "title": "Operator Overloading & Friend Functions",
+    "about": "Overloading arithmetic, comparison, assignment, stream operators (<<, >>), and friend classes.",
+    "covers": [
+     "Member vs Non-member Operator Overloading",
+     "Overloading +, -, ==, !=, =, [] Operators",
+     "Stream Operator Overloading (<< and >>)",
+     "friend Functions & friend Classes"
+    ]
+   },
+   {
+    "slug": "inheritance-and-polymorphism",
+    "title": "Inheritance & Polymorphism",
+    "about": "Single/Multiple inheritance, virtual functions, vtables, pure virtual functions, and abstract classes.",
+    "covers": [
+     "Inheritance Types & Base Class Initializers",
+     "Virtual Functions & Dynamic Binding",
+     "Virtual Table (vtable) & Virtual Pointer (vptr) Mechanics",
+     "Pure Virtual Functions & Abstract Classes",
+     "Virtual Destructors Importance"
+    ]
+   },
+   {
+    "slug": "templates-and-generic-programming",
+    "title": "Templates & Generic Programming",
+    "about": "Function templates, class templates, template specialization, and type deduction.",
+    "covers": [
+     "Function Templates (template <typename T>)",
+     "Class Templates & Template Instantiation",
+     "Template Specialization (Full & Partial)",
+     "Variadic Templates"
+    ]
+   },
+   {
+    "slug": "standard-template-library-stl-containers",
+    "title": "Standard Template Library (STL) - Containers",
+    "about": "Mastering STL sequential, associative, and unordered containers: std::vector, std::list, std::map, std::set, std::unordered_map.",
+    "covers": [
+     "Sequential Containers: std::vector, std::deque, std::list",
+     "Container Adapters: std::stack, std::queue, std::priority_queue",
+     "Associative Containers: std::set, std::map, std::multimap",
+     "Unordered Containers: std::unordered_map & Hash Tables"
+    ]
+   },
+   {
+    "slug": "stl-iterators-and-algorithms",
+    "title": "STL Iterators & Algorithms",
+    "about": "Iterator categories, std::algorithm methods (sort, find, transform, binary_search), and Lambda expressions.",
+    "covers": [
+     "Iterator Types (Input, Output, Forward, Bidirectional, Random Access)",
+     "std::sort, std::find, std::transform, std::accumulate",
+     "C++11 Lambda Expressions & Capture Clauses [=], [&]",
+     "std::function & Function Objects (Functors)"
+    ]
+   },
+   {
+    "slug": "smart-pointers-and-modern-memory-management",
+    "title": "Smart Pointers & Modern Memory Management",
+    "about": "Managing memory safely without leaks using std::unique_ptr, std::shared_ptr, and std::weak_ptr.",
+    "covers": [
+     "Problems with Raw Pointers",
+     "std::unique_ptr & Ownership Transfer (std::move)",
+     "std::shared_ptr & Reference Counting Mechanics",
+     "std::weak_ptr for Breaking Cyclic References",
+     "std::make_unique vs std::make_shared"
+    ]
+   },
+   {
+    "slug": "exception-handling-and-raii",
+    "title": "Exception Handling & RAII",
+    "about": "Try-catch blocks, exception safety guarantees, custom exception classes, and RAII paradigm.",
+    "covers": [
+     "try, catch, throw Exception Syntax",
+     "Standard Exception Hierarchy (std::exception)",
+     "RAII (Resource Acquisition Is Initialization) Pattern",
+     "Strong vs Basic Exception Safety Guarantees"
+    ]
+   },
+   {
+    "slug": "modern-cpp-cpp11-cpp14-cpp17-cpp20",
+    "title": "Modern C++ (C++11 / C++14 / C++17 / C++20)",
+    "about": "Modern language features: auto, move semantics, rvalue references (&&), constexpr, std::optional, concepts.",
+    "covers": [
+     "auto Type Inference & decltype",
+     "Move Semantics & Rvalue References (T&&)",
+     "constexpr & Compile-time Evaluation",
+     "std::optional, std::variant, std::any (C++17)",
+     "C++20 Concepts & Ranges Overview"
+    ]
+   },
+   {
+    "slug": "multithreading-and-concurrency-in-cpp",
+    "title": "Multithreading & Concurrency in C++",
+    "about": "Thread creation with std::thread, mutex locking with std::mutex / std::lock_guard, futures & promises.",
+    "covers": [
+     "std::thread Creation & Joining",
+     "std::mutex, std::lock_guard, std::unique_lock",
+     "std::async, std::future & std::promise",
+     "Atomic Operations & std::atomic"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-practice",
+    "title": "Interview Preparation & Practice",
+    "about": "C++ system design, DSA coding challenges in C++, memory & vtable debugging, and mock interviews.",
+    "covers": [
+     "Core C++ Conceptual Questions (Vtables, Smart Pointers, STL)",
+     "Data Structure & Algorithm Coding in C++",
+     "Tricky Output & Memory Leak Debugging Scenarios",
+     "Building High-Performance C++ Applications",
+     "Design Patterns in C++ (Singleton, Factory, Observer)",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "html",
+  "name": "HTML",
+  "chapters": [
+   {
+    "slug": "html5-and-web-standards",
+    "title": "HTML5 & Web Standards",
+    "about": "Web servers, HTTP requests, browser rendering engine overview, and basic doctype layouts.",
+    "covers": []
+   },
+   {
+    "slug": "document-structure",
+    "title": "Document Structure",
+    "about": "Meta description tags, title, link headers, script tags, and body hierarchy templates.",
+    "covers": []
+   },
+   {
+    "slug": "text-and-hyperlinks",
+    "title": "Text & Hyperlinks",
+    "about": "Headings, paragraphs, anchors, links target scopes, relative vs absolute URLs.",
+    "covers": []
+   },
+   {
+    "slug": "media-elements",
+    "title": "Media Elements",
+    "about": "Embedding audio, video with controls, img loading attributes, and responsive pictures.",
+    "covers": []
+   },
+   {
+    "slug": "lists-tables-and-semantics",
+    "title": "Lists, Tables & Semantics",
+    "about": "Semantic markup elements (header, footer, article, section), lists, and table column scopes.",
+    "covers": []
+   },
+   {
+    "slug": "forms-and-inputs",
+    "title": "Forms & Inputs",
+    "about": "Form actions, input validation attributes (required, pattern), and modern input types.",
+    "covers": []
+   },
+   {
+    "slug": "apis-and-graphics",
+    "title": "APIs & Graphics",
+    "about": "Introduction to canvas, SVG tags, geolocation basics, and client storage (local/session).",
+    "covers": []
+   },
+   {
+    "slug": "accessibility-aria",
+    "title": "Accessibility (ARIA)",
+    "about": "Web accessibility standards, aria roles, screen reader optimization, and markup validations.",
+    "covers": []
+   }
+  ]
+ },
+ {
+  "slug": "css",
+  "name": "CSS",
+  "chapters": [
+   {
+    "slug": "css3-introduction",
+    "title": "CSS3 Introduction",
+    "about": "Inline, internal, external style integrations, syntax, values, and color spaces (RGB, HSL).",
+    "covers": []
+   },
+   {
+    "slug": "selectors-and-specificity",
+    "title": "Selectors & Specificity",
+    "about": "Id, class, attribute selectors, pseudo-classes, pseudo-elements, and specificity cascade overrides.",
+    "covers": []
+   },
+   {
+    "slug": "css-box-model",
+    "title": "CSS Box Model",
+    "about": "Margin, padding, border sizing, box-sizing layout rules, and spacing techniques.",
+    "covers": []
+   },
+   {
+    "slug": "typography-and-backgrounds",
+    "title": "Typography & Backgrounds",
+    "about": "Custom font families, text styling, background properties, linear and radial gradients.",
+    "covers": []
+   },
+   {
+    "slug": "positioning-mechanics",
+    "title": "Positioning Mechanics",
+    "about": "Standard document flow, relative, absolute, fixed, and sticky coordinate systems.",
+    "covers": []
+   },
+   {
+    "slug": "flexbox-layout",
+    "title": "Flexbox Layout",
+    "about": "Flex containers, direction, main and cross axes adjustments, align, justify properties.",
+    "covers": []
+   },
+   {
+    "slug": "css-grid-layout",
+    "title": "CSS Grid Layout",
+    "about": "Defining rows and columns grid templates, gap spaces, grid areas placement rules.",
+    "covers": []
+   },
+   {
+    "slug": "responsive-web-design",
+    "title": "Responsive Web Design",
+    "about": "Media queries breakpoints, mobile-first workflow, relative units (rem, em, vh, vw).",
+    "covers": []
+   },
+   {
+    "slug": "transitions-and-keyframes",
+    "title": "Transitions & Keyframes",
+    "about": "Micro-interactions transition curves, keyframe animations, translate/scale transforms.",
+    "covers": []
+   }
+  ]
+ },
+ {
+  "slug": "javascript",
+  "name": "JavaScript",
+  "chapters": [
+   {
+    "slug": "javascript-fundamentals-and-engine",
+    "title": "JavaScript Fundamentals & Engine",
+    "about": "Understanding V8 engine internals, Just-In-Time compilation, call stack, memory heap, and execution paradigm.",
+    "covers": [
+     "Why JavaScript & Language Overview",
+     "V8 Engine & JIT Compiler",
+     "Memory Heap & Call Stack",
+     "Single-threaded Architecture & Event Model"
+    ]
+   },
+   {
+    "slug": "setup-and-execution-environment",
+    "title": "Setup & Execution Environment",
+    "about": "Setting up Node.js, browser developer consoles, and script loading strategies (sync, async, defer).",
+    "covers": [
+     "Node.js Installation & REPL",
+     "Browser Developer Tools & Console",
+     "Script Tag Loading: Sync vs Async vs Defer"
+    ]
+   },
+   {
+    "slug": "variables-scope-and-data-types",
+    "title": "Variables, Scope & Data Types",
+    "about": "Mastering var vs let vs const, scope resolution, dynamic typing, primitive vs reference data types.",
+    "covers": [
+     "var vs let vs const Scope",
+     "Primitive Data Types (String, Number, Boolean, BigInt, Symbol, Undefined, Null)",
+     "Reference Types (Object, Array, Function)",
+     "Type Coercion & Strict Equality (===)"
+    ]
+   },
+   {
+    "slug": "operators-and-expressions",
+    "title": "Operators & Expressions",
+    "about": "Arithmetic, bitwise, logical operators, short-circuiting, optional chaining, and nullish coalescing.",
+    "covers": [
+     "Arithmetic, Comparison & Logical Operators",
+     "Short-circuit Evaluation (&&, ||)",
+     "Optional Chaining (?.)",
+     "Nullish Coalescing (??)"
+    ]
+   },
+   {
+    "slug": "control-flow-and-iteration",
+    "title": "Control Flow & Iteration",
+    "about": "Conditional logic, loop structures, and iterative control flow mechanisms.",
+    "covers": [
+     "if, else if, else Conditionals",
+     "Switch-Case Statements",
+     "for, while, do-while Loops",
+     "for...in vs for...of Iterators",
+     "break & continue Statements"
+    ]
+   },
+   {
+    "slug": "functions-scope-and-closures",
+    "title": "Functions, Scope & Closures",
+    "about": "Function declarations, expressions, arrow functions, lexical scope, hoisting, and closure mechanics.",
+    "covers": [
+     "Function Declarations vs Expressions",
+     "Arrow Functions & this Lexical Binding",
+     "Hoisting (Variable & Function)",
+     "Lexical Scope & Scope Chain",
+     "Closures & Real-world Applications"
+    ]
+   },
+   {
+    "slug": "objects-and-prototypes",
+    "title": "Objects & Prototypes",
+    "about": "Object manipulation, prototype chain, inheritance, getters/setters, and explicit this binding.",
+    "covers": [
+     "Object Literals & Dynamic Keys",
+     "Prototypal Inheritance & __proto__",
+     "this Keyword Mechanics",
+     "Explicit Binding (call(), apply(), bind())",
+     "Object.keys(), values(), entries(), assign()"
+    ]
+   },
+   {
+    "slug": "arrays-and-functional-methods",
+    "title": "Arrays & Functional Methods",
+    "about": "Array data structures, mutating vs non-mutating methods, and high-order functional collection processing.",
+    "covers": [
+     "Array Indexing & Slicing",
+     "Mutating Methods (push, pop, shift, unshift, splice)",
+     "High-Order Methods (map, filter, reduce)",
+     "Searching Methods (find, findIndex, includes, some, every)"
+    ]
+   },
+   {
+    "slug": "dom-manipulation-and-browser-events",
+    "title": "DOM Manipulation & Browser Events",
+    "about": "Interacting with the Document Object Model, modifying nodes, dynamic CSS, and event propagation.",
+    "covers": [
+     "DOM Selectors (querySelector, getElementById)",
+     "Creating, Appending & Deleting Nodes",
+     "Event Listeners & Event Object",
+     "Event Bubbling, Capturing & Delegation"
+    ]
+   },
+   {
+    "slug": "asynchronous-javascript",
+    "title": "Asynchronous JavaScript",
+    "about": "Understanding asynchronous flows, callback hell, Promises API, and clean async/await syntax.",
+    "covers": [
+     "Callbacks & Callback Hell",
+     "Promises (resolve, reject, then, catch)",
+     "Promise.all(), race(), allSettled(), any()",
+     "async / await Syntax & Error Handling"
+    ]
+   },
+   {
+    "slug": "web-apis-and-browser-storage",
+    "title": "Web APIs & Browser Storage",
+    "about": "Making network calls using Fetch API/XHR and managing persistent state with client-side storage.",
+    "covers": [
+     "Fetch API & HTTP Request Handling",
+     "XMLHttpRequest (Legacy)",
+     "LocalStorage & SessionStorage",
+     "Cookies & Security Flags",
+     "IndexedDB Overview"
+    ]
+   },
+   {
+    "slug": "modern-es6-features",
+    "title": "Modern ES6+ Features",
+    "about": "Modern JavaScript enhancements including destructuring, rest/spread operators, modules, and new primitives.",
+    "covers": [
+     "Object & Array Destructuring",
+     "Spread (...) & Rest Parameters",
+     "ES Modules (import / export)",
+     "Maps, Sets, WeakMap & WeakSet"
+    ]
+   },
+   {
+    "slug": "classes-and-object-oriented-js",
+    "title": "Classes & Object-Oriented JS",
+    "about": "ES6 class syntax, constructors, private fields, static methods, and inheritance.",
+    "covers": [
+     "ES6 Class Syntax & Constructors",
+     "Inheritance (extends & super)",
+     "Private Class Fields (#privateField)",
+     "Static Methods & Properties"
+    ]
+   },
+   {
+    "slug": "error-handling-and-debugging",
+    "title": "Error Handling & Debugging",
+    "about": "Handling runtime errors, creating custom exceptions, console debugging, and browser breakpoints.",
+    "covers": [
+     "try...catch...finally Blocks",
+     "Creating Custom Error Classes",
+     "Debugging with Browser Developer Tools",
+     "Console API (log, table, dir, trace)"
+    ]
+   },
+   {
+    "slug": "modular-js-and-build-tools",
+    "title": "Modular JS & Build Tools",
+    "about": "Understanding CommonJS vs ESM, package managers, bundlers, and modern transpilers.",
+    "covers": [
+     "CommonJS (require) vs ES Modules (import)",
+     "NPM & package.json Configuration",
+     "Bundlers (Webpack, Vite)",
+     "Transpilation with Babel"
+    ]
+   },
+   {
+    "slug": "testing-in-javascript",
+    "title": "Testing in JavaScript",
+    "about": "Unit testing JavaScript code using Jest/Vitest, assertions, and test mocks.",
+    "covers": [
+     "Unit Testing Concepts",
+     "Jest / Vitest Framework Setup",
+     "Assertions & Matchers",
+     "Mocking Functions & Modules"
+    ]
+   },
+   {
+    "slug": "javascript-theory-and-deep-internals",
+    "title": "JavaScript Theory & Deep Internals",
+    "about": "Advanced internal mechanics including execution context creation, microtask queue, and garbage collection.",
+    "covers": [
+     "Execution Context Phase (Creation vs Execution)",
+     "Event Loop: Microtasks vs Macrotasks",
+     "Garbage Collection & Memory Leaks",
+     "Metaprogramming (Proxy & Reflect)"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-coding-challenges",
+    "title": "Interview Preparation & Coding Challenges",
+    "about": "Mastering JavaScript interview questions, polyfill implementations, coding rounds, and performance tuning.",
+    "covers": [
+     "Core JavaScript Conceptual Questions",
+     "Tricky Output & Scope Questions",
+     "Building Polyfills (Map, Filter, Reduce, Promise, Bind)",
+     "Machine Coding Round Practice",
+     "JavaScript Debugging & Memory Optimization",
+     "JS Design Patterns (Singleton, Factory, Observer, PubSub)",
+     "Performance Optimization (Debounce & Throttle)",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "react",
+  "name": "React",
+  "chapters": [
+   {
+    "slug": "react-fundamentals",
+    "title": "React Fundamentals",
+    "about": "Core concepts of React library, single page applications, virtual DOM vs real DOM, and JSX syntax.",
+    "covers": [
+     "Why We Need React",
+     "SPA vs MPA",
+     "Virtual DOM vs Real DOM",
+     "JSX Syntax & Expressions"
+    ]
+   },
+   {
+    "slug": "project-setup-and-tooling",
+    "title": "Project Setup & Tooling",
+    "about": "Setting up a modern React development environment using Vite, Node.js, NPM, and scaffolding tools.",
+    "covers": [
+     "Folder Structure Overview",
+     "Bundler Architecture",
+     "Node.js & NPM Fundamentals",
+     "Vite Setup (npm create vite@latest)"
+    ]
+   },
+   {
+    "slug": "components",
+    "title": "Components",
+    "about": "Understanding functional components and historical class components.",
+    "covers": [
+     "Functional Components",
+     "Class Components (Legacy)"
+    ]
+   },
+   {
+    "slug": "props-and-component-data-flow",
+    "title": "Props & Component Data Flow",
+    "about": "Passing data down component trees using single values, arrays, objects, functions, and children props.",
+    "covers": [
+     "Single Value Props",
+     "Array & Object Props",
+     "Function Props",
+     "Children Props (props.children)"
+    ]
+   },
+   {
+    "slug": "state-management-usestate",
+    "title": "State Management (useState)",
+    "about": "Local component state management, state-prop interactions, and state lifting pattern.",
+    "covers": [
+     "useState Hook",
+     "State + Props Syncing",
+     "State Lifting Pattern"
+    ]
+   },
+   {
+    "slug": "event-handling",
+    "title": "Event Handling",
+    "about": "Handling user interactions and synthetic events in React.",
+    "covers": [
+     "onClick & onSubmit Events",
+     "onChange, onBlur & onFocus",
+     "Prevent Default (e.preventDefault())",
+     "JavaScript Event Differences"
+    ]
+   },
+   {
+    "slug": "conditional-rendering-and-lists",
+    "title": "Conditional Rendering & Lists",
+    "about": "Dynamic rendering using conditionals and rendering lists of items using keys.",
+    "covers": [
+     "if Conditionals",
+     "Ternary Operators (? :)",
+     "Logical AND (&&) Short-Circuit",
+     "Lists Rendering with map()",
+     "Importance of Unique Keys"
+    ]
+   },
+   {
+    "slug": "forms-and-inputs",
+    "title": "Forms & Inputs",
+    "about": "Building interactive forms using controlled components and implementing client-side validation.",
+    "covers": [
+     "Controlled Components",
+     "Form State & Validation"
+    ]
+   },
+   {
+    "slug": "core-hooks",
+    "title": "Core Hooks",
+    "about": "Working with side effects, DOM references, and custom reusable hook abstractions.",
+    "covers": [
+     "useEffect Hook",
+     "useRef Hook",
+     "Custom Hooks Abstraction"
+    ]
+   },
+   {
+    "slug": "component-lifecycle",
+    "title": "Component Lifecycle",
+    "about": "Understanding component mounting, updating, unmounting, and cleanup phases.",
+    "covers": [
+     "Mounting Phase (Creation)",
+     "Updating Phase (State/Props Change)",
+     "Unmounting Phase (Cleanup)"
+    ]
+   },
+   {
+    "slug": "routing-and-client-side-navigation",
+    "title": "Routing & Client-Side Navigation",
+    "about": "Building multi-view SPA navigation with React Router DOM v6.",
+    "covers": [
+     "React Router DOM Integration",
+     "BrowserRouter, Routes & Route",
+     "Link & NavLink Components",
+     "useParams & useNavigate Hooks"
+    ]
+   },
+   {
+    "slug": "apis-and-data-fetching",
+    "title": "APIs & Data Fetching",
+    "about": "Fetching remote data using native Fetch API and Axios, managing loading state and error handling.",
+    "covers": [
+     "Fetch API",
+     "Axios Library",
+     "Loading State Management",
+     "Error Handling & Fallbacks"
+    ]
+   },
+   {
+    "slug": "styling-react-applications",
+    "title": "Styling React Applications",
+    "about": "Modern CSS strategies including CSS Modules, Tailwind CSS, component libraries, and animations.",
+    "covers": [
+     "CSS Modules",
+     "Tailwind CSS",
+     "shadcn/ui & Material UI (MUI)",
+     "Framer Motion Animations"
+    ]
+   },
+   {
+    "slug": "reducer-and-complex-state",
+    "title": "Reducer & Complex State",
+    "about": "Managing complex or multi-subvalue state logic using the useReducer hook.",
+    "covers": [
+     "useReducer Hook",
+     "Action Dispatchers & Reducer Functions"
+    ]
+   },
+   {
+    "slug": "global-state-management",
+    "title": "Global State Management",
+    "about": "Scaling state management using Context API, Zustand, and Redux Toolkit.",
+    "covers": [
+     "Context API",
+     "Zustand (Clean & Easy State)",
+     "Redux Toolkit (Store, Slices, Selectors)"
+    ]
+   },
+   {
+    "slug": "optimization-and-clean-code",
+    "title": "Optimization & Clean Code",
+    "about": "Optimizing React rendering performance and building error-resilient applications.",
+    "covers": [
+     "Component Composition Pattern",
+     "Lazy Loading (React.lazy & Suspense)",
+     "React.memo Memoization",
+     "useMemo & useCallback Hooks",
+     "Cleanup Functions",
+     "Error Boundaries"
+    ]
+   },
+   {
+    "slug": "architecture-and-project-structure",
+    "title": "Architecture & Project Structure",
+    "about": "Designing scalable enterprise folder structures, reusable component libraries, and environment configs.",
+    "covers": [
+     "Big Project Architectural Approach",
+     "Clean & Scalable Folder Structure",
+     "Reusable UI Components",
+     "Environment Variables (.env)"
+    ]
+   },
+   {
+    "slug": "type-safety-with-typescript",
+    "title": "Type Safety with TypeScript",
+    "about": "Integrating TypeScript with React for static typing, prop interfaces, and type safety.",
+    "covers": [
+     "TypeScript with React (Basics)",
+     "Prop & State Interfaces",
+     "Generic Event Handler Types"
+    ]
+   },
+   {
+    "slug": "theory-and-internal-working",
+    "title": "Theory & Internal Working",
+    "about": "Deep dive into React core internals, Virtual DOM diffing algorithm, and the React Fiber architecture.",
+    "covers": [
+     "Reconciliation Process",
+     "Diffing Algorithm",
+     "Rendering Mechanics",
+     "Hooks Internals & Execution Order",
+     "React Fiber Architecture (Intro)"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-career-readiness",
+    "title": "Interview Preparation & Career Readiness",
+    "about": "Mastering React technical interviews, live coding rounds, debugging, and resume preparation.",
+    "covers": [
+     "React Core Interview Questions",
+     "JavaScript Interview Questions for React",
+     "Coding Round Questions",
+     "Machine Coding Round Practice",
+     "React Debugging Techniques",
+     "React Best Practices",
+     "Common React Mistakes to Avoid",
+     "Performance Optimization Scenarios",
+     "Project Discussion & Resume Preparation",
+     "HR & Technical Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "spring-boot",
+  "name": "Spring Boot",
+  "chapters": [
+   {
+    "slug": "spring-framework-architecture",
+    "title": "Spring Framework Architecture",
+    "about": "Understanding Spring Framework ecosystem, Inversion of Control (IoC), Dependency Injection, and Bean lifecycles.",
+    "covers": [
+     "Spring Ecosystem Overview",
+     "Inversion of Control (IoC) Principle",
+     "Dependency Injection (@Autowired, Constructor Injection)",
+     "Spring Bean Scopes & Lifecycle Hooks"
+    ]
+   },
+   {
+    "slug": "spring-boot-core-and-setup",
+    "title": "Spring Boot Core & Setup",
+    "about": "Spring Boot auto-configuration, starter dependencies, application configuration, and profiles.",
+    "covers": [
+     "Spring Boot vs Spring Framework",
+     "Spring Initializr Setup",
+     "@SpringBootApplication & Auto-configuration",
+     "application.properties vs application.yml",
+     "Environment Profiles (@Profile)"
+    ]
+   },
+   {
+    "slug": "rest-api-development",
+    "title": "REST API Development",
+    "about": "Building production-ready RESTful web services using Spring MVC controllers and annotations.",
+    "covers": [
+     "REST Principles & HTTP Verbs",
+     "@RestController & @RequestMapping",
+     "Path Variables (@PathVariable) & Query Params (@RequestParam)",
+     "Request Body (@RequestBody) & Response Entity (ResponseEntity)"
+    ]
+   },
+   {
+    "slug": "data-access-with-spring-data-jpa",
+    "title": "Data Access with Spring Data JPA",
+    "about": "ORM concepts with Hibernate, JPA entities, repository interfaces, JPQL, and native queries.",
+    "covers": [
+     "ORM & Hibernate Fundamentals",
+     "JPA Entity Mapping (@Entity, @Table, @Id)",
+     "JpaRepository & CrudRepository Interfaces",
+     "Derived Query Methods",
+     "JPQL & Native SQL Queries"
+    ]
+   },
+   {
+    "slug": "database-mappings-and-relationships",
+    "title": "Database Mappings & Relationships",
+    "about": "Mapping relational entity relationships (1:1, 1:N, N:M), cascade options, and fetch strategies.",
+    "covers": [
+     "@OneToOne Mapping",
+     "@OneToMany & @ManyToOne Bi-directional Mappings",
+     "@ManyToMany & Join Tables",
+     "Cascade Types & Orphan Removal",
+     "Lazy vs Eager Fetch Strategies"
+    ]
+   },
+   {
+    "slug": "validation-and-error-handling",
+    "title": "Validation & Error Handling",
+    "about": "Input validation with Jakarta Validation and global exception handling with @ControllerAdvice.",
+    "covers": [
+     "Bean Validation (@Valid, @NotNull, @Size, @Email)",
+     "Global Exception Handling (@ControllerAdvice, @ExceptionHandler)",
+     "Custom Error Response Structures"
+    ]
+   },
+   {
+    "slug": "spring-security-architecture",
+    "title": "Spring Security Architecture",
+    "about": "Spring Security filter chain, authentication vs authorization, password hashing, and user details services.",
+    "covers": [
+     "Spring Security Filter Chain Overview",
+     "Authentication vs Authorization",
+     "BCrypt Password Encoding",
+     "Custom UserDetailsService Implementation",
+     "Role & Authority Access Rules"
+    ]
+   },
+   {
+    "slug": "jwt-and-stateless-security-integration",
+    "title": "JWT & Stateless Security Integration",
+    "about": "Stateless security with JSON Web Tokens (JWT), token generation, filter validation, and method security.",
+    "covers": [
+     "Stateless Authentication Concepts",
+     "JWT Generation, Claims & Secret Key Signing",
+     "Custom OncePerRequestFilter Validation",
+     "Method-Level Security (@PreAuthorize)"
+    ]
+   },
+   {
+    "slug": "microservices-architecture-and-cloud",
+    "title": "Microservices Architecture & Cloud",
+    "about": "Building distributed microservice systems with Eureka Service Discovery, API Gateway, and Resilience4j.",
+    "covers": [
+     "Monolith vs Microservices Architecture",
+     "Service Discovery with Netflix Eureka",
+     "API Gateway Routing & Filtering",
+     "Circuit Breakers with Resilience4j",
+     "Distributed Tracing with Micrometer & Zipkin"
+    ]
+   },
+   {
+    "slug": "asynchronous-and-event-driven-spring",
+    "title": "Asynchronous & Event-Driven Spring",
+    "about": "Asynchronous method execution, application events, and integration with messaging systems.",
+    "covers": [
+     "Asynchronous Execution with @Async",
+     "Spring Event Publisher & @EventListener",
+     "Message Queue Integration (RabbitMQ / Apache Kafka)"
+    ]
+   },
+   {
+    "slug": "actuator-monitoring-and-metrics",
+    "title": "Actuator, Monitoring & Metrics",
+    "about": "Production monitoring using Spring Boot Actuator, health indicators, and Prometheus/Grafana.",
+    "covers": [
+     "Spring Boot Actuator Endpoints",
+     "Custom Health Indicators",
+     "Metrics Collection with Micrometer",
+     "Integration with Prometheus & Grafana"
+    ]
+   },
+   {
+    "slug": "testing-spring-boot-applications",
+    "title": "Testing Spring Boot Applications",
+    "about": "Unit and integration testing using @SpringBootTest, @WebMvcTest, @DataJpaTest, and MockMvc.",
+    "covers": [
+     "Unit Testing Service Layer with Mockito",
+     "@WebMvcTest Controller Integration",
+     "@DataJpaTest Database Layer Testing",
+     "Integration Testing with Testcontainers"
+    ]
+   },
+   {
+    "slug": "deployment-devops-and-docker",
+    "title": "Deployment, DevOps & Docker",
+    "about": "Packaging Spring Boot applications into JAR/WAR, containerizing with Docker, and cloud deployment.",
+    "covers": [
+     "Executable JAR Packaging",
+     "Dockerizing Spring Boot Applications",
+     "Environment Configuration Injection",
+     "Deployment to AWS / Kubernetes"
+    ]
+   },
+   {
+    "slug": "architecture-and-enterprise-patterns",
+    "title": "Architecture & Enterprise Patterns",
+    "about": "Implementing Controller-Service-Repository pattern, DTO pattern, MapStruct, and clean architecture.",
+    "covers": [
+     "Layered Architecture Pattern",
+     "DTO & Mapper Patterns (MapStruct / ModelMapper)",
+     "Database Migration with Flyway / Liquibase",
+     "Clean Architecture Principles"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-practice",
+    "title": "Interview Preparation & Practice",
+    "about": "Mastering Spring Boot technical interview questions, system design, security scenarios, and mock interviews.",
+    "covers": [
+     "Core Spring & Spring Boot Interview Questions",
+     "Microservice Architecture Design Scenarios",
+     "Spring Security & JWT Debugging",
+     "Database & JPA Performance Optimization",
+     "Live Coding & Machine Coding Round Practice",
+     "Resume & Project Architecture Defense",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "sql",
+  "name": "SQL",
+  "chapters": [
+   {
+    "slug": "relational-dbms-basics",
+    "title": "Relational DBMS Basics",
+    "about": "Relational models, database engine categories, primary/foreign key connections.",
+    "covers": []
+   },
+   {
+    "slug": "ddl-structure-commands",
+    "title": "DDL Structure commands",
+    "about": "Creating tables, altering columns definitions, dropping resources.",
+    "covers": []
+   },
+   {
+    "slug": "dml-transaction-commands",
+    "title": "DML Transaction commands",
+    "about": "Inserting records, updating cell values, safe deletes, and query rollbacks.",
+    "covers": []
+   },
+   {
+    "slug": "dql-data-retrieval",
+    "title": "DQL Data Retrieval",
+    "about": "Select columns, alias renaming, logical filtering with where clauses, sorting.",
+    "covers": []
+   },
+   {
+    "slug": "aggregations",
+    "title": "Aggregations",
+    "about": "Counting rows, summary metrics (min, max, avg, sum), group by and having constraints.",
+    "covers": []
+   },
+   {
+    "slug": "relational-joins",
+    "title": "Relational Joins",
+    "about": "Inner, left outer, right outer, full outer joins, and self-join correlations.",
+    "covers": []
+   },
+   {
+    "slug": "ctes-and-window-functions",
+    "title": "CTEs & Window Functions",
+    "about": "Common Table Expressions, partition window ranges, rank, dense_rank parameters.",
+    "covers": []
+   },
+   {
+    "slug": "normalization",
+    "title": "Normalization",
+    "about": "Normal forms (1NF, 2NF, 3NF, BCNF) schemas separation and indexing.",
+    "covers": []
+   }
+  ]
+ },
+ {
+  "slug": "power-bi",
+  "name": "Power BI",
+  "chapters": [
+   {
+    "slug": "introduction-to-power-bi",
+    "title": "Introduction to Power BI",
+    "about": "Getting started with Power BI Desktop installation, interfaces, and architecture overview.",
+    "covers": []
+   },
+   {
+    "slug": "data-connections",
+    "title": "Data Connections",
+    "about": "Connecting to Excel, CSV, SQL databases, and web data sources.",
+    "covers": []
+   },
+   {
+    "slug": "power-query-editor",
+    "title": "Power Query Editor",
+    "about": "Data transformation, cleanups, merging, appending, and shaping columns.",
+    "covers": []
+   },
+   {
+    "slug": "data-modeling",
+    "title": "Data Modeling",
+    "about": "Star schemas, fact vs dimension tables, managing active and inactive relationships.",
+    "covers": []
+   },
+   {
+    "slug": "dax-basics",
+    "title": "DAX Basics",
+    "about": "Calculated columns vs measures, basic aggregation functions, and context transitions.",
+    "covers": []
+   },
+   {
+    "slug": "advanced-dax",
+    "title": "Advanced DAX",
+    "about": "CALCULATE modifiers, time intelligence functions (YTD, QTD), and variables.",
+    "covers": []
+   },
+   {
+    "slug": "visualizations",
+    "title": "Visualizations",
+    "about": "Bar charts, line charts, matrix tables, map features, and customizing design formatting.",
+    "covers": []
+   },
+   {
+    "slug": "power-bi-service",
+    "title": "Power BI Service",
+    "about": "Publishing reports, configuring workspaces, dashboard tiles, and gateway schedule refreshes.",
+    "covers": []
+   },
+   {
+    "slug": "rls-and-sharing",
+    "title": "RLS & Sharing",
+    "about": "Configuring Row-Level Security roles, generating embed links, and sharing reports.",
+    "covers": []
+   }
+  ]
+ },
+ {
+  "slug": "ai",
+  "name": "AI",
+  "chapters": [
+   {
+    "slug": "introduction-to-ai-ml-and-data-science",
+    "title": "Introduction to AI, ML & Data Science",
+    "about": "Overview of Artificial Intelligence, Machine Learning paradigms, Deep Learning, and Mathematical foundations.",
+    "covers": [
+     "AI vs ML vs Deep Learning vs GenAI",
+     "Supervised, Unsupervised & Reinforcement Learning Overview",
+     "Mathematical Prerequisites (Linear Algebra, Calculus, Probability, Statistics)",
+     "Data Science Project Lifecycle"
+    ]
+   },
+   {
+    "slug": "python-for-data-science",
+    "title": "Python for Data Science",
+    "about": "Essential Python libraries for data processing and analysis: NumPy, Pandas, Matplotlib, and Seaborn.",
+    "covers": [
+     "NumPy N-Dimensional Arrays & Vectorization",
+     "Pandas DataFrames, Series & Indexing",
+     "Data Cleaning, Handling Missing Values & Outliers",
+     "Data Visualization with Matplotlib & Seaborn"
+    ]
+   },
+   {
+    "slug": "feature-engineering-and-data-preprocessing",
+    "title": "Feature Engineering & Data Preprocessing",
+    "about": "Preparing raw data for machine learning models using encoding, scaling, and dimensionality reduction.",
+    "covers": [
+     "Numerical Feature Scaling (StandardScaler, MinMaxScaler)",
+     "Categorical Encoding (One-Hot, Label Encoding)",
+     "Feature Selection Techniques",
+     "Dimensionality Reduction with PCA"
+    ]
+   },
+   {
+    "slug": "supervised-machine-learning",
+    "title": "Supervised Machine Learning",
+    "about": "Building, training, and tuning classic supervised classification and regression algorithms.",
+    "covers": [
+     "Linear Regression & Regularization (L1 Ridge, L2 Lasso)",
+     "Logistic Regression for Binary & Multiclass",
+     "Decision Trees & Ensemble Methods (Random Forest, XGBoost, LightGBM)",
+     "Support Vector Machines (SVM)",
+     "K-Nearest Neighbors (KNN) & Naive Bayes"
+    ]
+   },
+   {
+    "slug": "unsupervised-machine-learning",
+    "title": "Unsupervised Machine Learning",
+    "about": "Clustering algorithms, density estimation, and anomaly detection techniques.",
+    "covers": [
+     "K-Means Clustering & Elbow Method",
+     "Hierarchical Clustering & Dendrograms",
+     "DBSCAN Density-Based Clustering",
+     "Anomaly Detection Algorithms"
+    ]
+   },
+   {
+    "slug": "model-evaluation-and-hyperparameter-tuning",
+    "title": "Model Evaluation & Hyperparameter Tuning",
+    "about": "Evaluating model performance, avoiding overfitting, and optimizing hyperparameter search space.",
+    "covers": [
+     "Classification Metrics (Accuracy, Precision, Recall, F1-Score, ROC-AUC)",
+     "Regression Metrics (MSE, RMSE, MAE, R²)",
+     "Train/Test Split & K-Fold Cross-Validation",
+     "Hyperparameter Tuning (GridSearchCV, RandomizedSearchCV, Optuna)"
+    ]
+   },
+   {
+    "slug": "deep-learning-and-neural-networks",
+    "title": "Deep Learning & Neural Networks",
+    "about": "Artificial Neural Networks (ANN), activation functions, backpropagation algorithm, and gradient descent.",
+    "covers": [
+     "Perceptron & Multi-Layer Perceptron (MLP)",
+     "Activation Functions (Sigmoid, Tanh, ReLU, Softmax)",
+     "Forward Pass & Backpropagation Mathematics",
+     "Optimizers (SGD, Adam, RMSprop) & Loss Functions"
+    ]
+   },
+   {
+    "slug": "deep-learning-frameworks-pytorch-and-tensorflow",
+    "title": "Deep Learning Frameworks (PyTorch & TensorFlow)",
+    "about": "Implementing deep learning models using modern PyTorch tensors, autograd, and neural network modules.",
+    "covers": [
+     "PyTorch Tensors & CUDA GPU Acceleration",
+     "PyTorch nn.Module Architecture",
+     "Dataset & DataLoader Pipelines",
+     "Training Loops & Validation Metrics"
+    ]
+   },
+   {
+    "slug": "computer-vision-and-convolutional-networks",
+    "title": "Computer Vision & Convolutional Networks",
+    "about": "Image processing, Convolutional Neural Networks (CNNs), transfer learning, and object detection.",
+    "covers": [
+     "Computer Vision Basics & Image Representations",
+     "Convolutional Neural Network (CNN) Layers (Conv2D, Pooling, Flatten)",
+     "Pretrained Architectures (ResNet, VGG, EfficientNet)",
+     "Object Detection Overview (YOLO)"
+    ]
+   },
+   {
+    "slug": "natural-language-processing-nlp",
+    "title": "Natural Language Processing (NLP)",
+    "about": "Text processing, tokenization, word embeddings, Recurrent Neural Networks, and LSTMs.",
+    "covers": [
+     "Text Preprocessing (Tokenization, Stemming, Lemmatization, Stop Words)",
+     "Vector Representation (TF-IDF, Word2Vec, GloVe)",
+     "Recurrent Neural Networks (RNN) & LSTM Architectures",
+     "Sequence-to-Sequence Models"
+    ]
+   },
+   {
+    "slug": "transformers-and-generative-ai",
+    "title": "Transformers & Generative AI",
+    "about": "Self-attention mechanism, Transformer architecture, BERT, GPT models, and GenAI paradigms.",
+    "covers": [
+     "Self-Attention Mechanism & Multi-Head Attention",
+     "Transformer Architecture (Encoder & Decoder)",
+     "BERT for Understanding & GPT for Generation",
+     "Generative AI Foundations & Diffusion Models"
+    ]
+   },
+   {
+    "slug": "large-language-models-and-rag-systems",
+    "title": "Large Language Models & RAG Systems",
+    "about": "Building AI applications with LLMs, prompt engineering, Retrieval-Augmented Generation (RAG), and vector DBs.",
+    "covers": [
+     "Prompt Engineering Strategies & In-Context Learning",
+     "Retrieval-Augmented Generation (RAG) Architecture",
+     "Vector Databases (Pinecone, ChromaDB, FAISS)",
+     "Building AI Agents with LangChain & LlamaIndex"
+    ]
+   },
+   {
+    "slug": "fine-tuning-and-model-alignment",
+    "title": "Fine-tuning & Model Alignment",
+    "about": "Fine-tuning pretrained LLMs using Parameter-Efficient Fine-Tuning (PEFT/LoRA) and RLHF.",
+    "covers": [
+     "Parameter-Efficient Fine-Tuning (LoRA & QLoRA)",
+     "Reinforcement Learning from Human Feedback (RLHF)",
+     "Model Quantization (GGUF, AWQ, FP16 vs INT8)",
+     "Model Evaluation Benchmarking"
+    ]
+   },
+   {
+    "slug": "mlops-and-model-deployment",
+    "title": "MLOps & Model Deployment",
+    "about": "Deploying AI models to production, API creation, Docker containerization, and model monitoring.",
+    "covers": [
+     "Exporting Models (ONNX, Pickle, TorchScript)",
+     "Serving Models via FastAPI / Flask",
+     "Containerizing ML Services with Docker",
+     "MLOps Pipelines & Model Drift Monitoring"
+    ]
+   },
+   {
+    "slug": "ai-ethics-and-responsible-ai",
+    "title": "AI Ethics & Responsible AI",
+    "about": "Addressing model bias, fairness, transparency, privacy, and safety in AI deployment.",
+    "covers": [
+     "Detecting & Mitigating AI Bias",
+     "Explainable AI (SHAP & LIME)",
+     "Data Privacy & Synthetic Data Generation",
+     "Responsible AI Guardrails"
+    ]
+   },
+   {
+    "slug": "interview-preparation-and-practice",
+    "title": "Interview Preparation & Practice",
+    "about": "Mastering Machine Learning & AI technical interviews, ML system design, and coding rounds.",
+    "covers": [
+     "Core ML & Deep Learning Conceptual Questions",
+     "Machine Learning System Design Scenarios",
+     "Coding ML Algorithms from Scratch in Python",
+     "LLM & GenAI Project Discussion",
+     "Portfolio Project Defense & Resume Review",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "devops",
+  "name": "DevOps",
+  "chapters": [
+   {
+    "slug": "foundations",
+    "title": "Foundations",
+    "about": "The basics everything else sits on.",
+    "covers": [
+     "What is DevOps?",
+     "Linux for beginners",
+     "Networking basics",
+     "Git and GitHub",
+     "Shell scripting",
+     "YAML and JSON"
+    ],
+    "guides": [
+     [
+      "Git and GitHub",
+      "https://satyamranatc.github.io/DevOpsGuide/github.html"
+     ],
+     [
+      "Shell scripting",
+      "https://satyamranatc.github.io/DevOpsGuide/shell.html"
+     ]
+    ]
+   },
+   {
+    "slug": "cloud-with-aws",
+    "title": "Cloud with AWS",
+    "about": "Rent computers, storage and networks by the hour.",
+    "covers": [
+     "AWS essentials",
+     "IAM: who can do what",
+     "EC2 servers",
+     "Nginx web server",
+     "S3 storage",
+     "VPC networking",
+     "Load balancers",
+     "Auto Scaling",
+     "Route 53 and DNS"
+    ],
+    "guides": [
+     [
+      "AWS essentials",
+      "https://satyamranatc.github.io/DevOpsGuide/aws.html"
+     ],
+     [
+      "EC2 servers",
+      "https://satyamranatc.github.io/DevOpsGuide/ec2.html"
+     ],
+     [
+      "Nginx web server",
+      "https://satyamranatc.github.io/DevOpsGuide/nginx.html"
+     ]
+    ]
+   },
+   {
+    "slug": "containers",
+    "title": "Containers",
+    "about": "Pack your app so it runs the same everywhere.",
+    "covers": [
+     "Docker",
+     "Docker Compose",
+     "Container registries and ECR",
+     "Building small, safe images"
+    ],
+    "guides": [
+     [
+      "Docker",
+      "https://satyamranatc.github.io/DevOpsGuide/docker.html"
+     ]
+    ]
+   },
+   {
+    "slug": "kubernetes",
+    "title": "Kubernetes",
+    "about": "From core architecture and YAML to Amazon EKS, storage and projects.",
+    "covers": [
+     "Basics and architecture",
+     "Deployments and rollouts",
+     "Services, Ingress and CoreDNS",
+     "Storage with PV, PVC and EBS",
+     "ConfigMaps, Secrets and probes",
+     "Troubleshooting pods",
+     "Amazon EKS, HPA and Helm",
+     "EKS and ECR commands"
+    ],
+    "guides": [
+     [
+      "Basics and architecture",
+      "https://satyamranatc.github.io/DevOpsGuide/kubernetes.html"
+     ],
+     [
+      "Deployments and rollouts",
+      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
+     ],
+     [
+      "Services, Ingress and CoreDNS",
+      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
+     ],
+     [
+      "Storage with PV, PVC and EBS",
+      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
+     ],
+     [
+      "ConfigMaps, Secrets and probes",
+      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
+     ],
+     [
+      "Troubleshooting pods",
+      "https://satyamranatc.github.io/DevOpsGuide/eks.html"
+     ],
+     [
+      "Amazon EKS, HPA and Helm",
+      "https://satyamranatc.github.io/DevOpsGuide/eks.html"
+     ],
+     [
+      "EKS and ECR commands",
+      "https://satyamranatc.github.io/DevOpsGuide/eks-commands.html"
+     ]
+    ]
+   },
+   {
+    "slug": "ci-cd",
+    "title": "CI/CD",
+    "about": "Test and ship your code automatically.",
+    "covers": [
+     "What is CI/CD?",
+     "GitHub Actions: React and Express to EC2",
+     "Jenkins",
+     "GitLab CI",
+     "ArgoCD and GitOps",
+     "AWS CodePipeline"
+    ],
+    "guides": [
+     [
+      "GitHub Actions: React and Express to EC2",
+      "https://satyamranatc.github.io/DevOpsGuide/cicd.html"
+     ]
+    ]
+   },
+   {
+    "slug": "infrastructure-as-code",
+    "title": "Infrastructure as code",
+    "about": "Build whole servers and networks from a text file.",
+    "covers": [
+     "Terraform",
+     "Terraform modules and state",
+     "Ansible",
+     "AWS CloudFormation"
+    ],
+    "guides": [
+     [
+      "Terraform",
+      "https://satyamranatc.github.io/DevOpsGuide/terraform.html"
+     ]
+    ]
+   },
+   {
+    "slug": "monitoring",
+    "title": "Monitoring",
+    "about": "See what your apps are doing, and know when they break.",
+    "covers": [
+     "Prometheus",
+     "Grafana dashboards",
+     "Logging with ELK",
+     "Alerts and on-call",
+     "Tracing with OpenTelemetry"
+    ],
+    "guides": [
+     [
+      "Grafana dashboards",
+      "https://satyamranatc.github.io/DevOpsGuide/grafana.html"
+     ]
+    ]
+   },
+   {
+    "slug": "security",
+    "title": "Security",
+    "about": "Keep your code, secrets and servers safe.",
+    "covers": [
+     "DevSecOps basics",
+     "Secrets with Vault",
+     "Image scanning with Trivy",
+     "Code quality with SonarQube"
+    ],
+    "guides": []
+   },
+   {
+    "slug": "reliability",
+    "title": "Reliability",
+    "about": "Keep things running, and ship without fear.",
+    "covers": [
+     "SRE basics",
+     "Deployment strategies",
+     "Microservices architecture",
+     "Saving money on AWS",
+     "Disaster recovery",
+     "Capstone: ship a full app"
+    ],
+    "guides": []
+   }
+  ]
+ },
+ {
+  "slug": "git",
+  "name": "Git",
+  "chapters": [
+   {
+    "slug": "git-architecture-and-basics",
+    "title": "Git Architecture & Basics",
+    "about": "Understanding Git internal data structures, local repositories, working tree, staging index, and commit tree.",
+    "covers": [
+     "Git Working Directory, Staging & HEAD",
+     "git init, git status, git add & git commit",
+     "git log & Commit Hash Inspection",
+     ".gitignore Patterns & Best Practices"
+    ]
+   },
+   {
+    "slug": "branching-and-merging",
+    "title": "Branching & Merging",
+    "about": "Creating, switching, and merging branches, resolving merge conflicts, and fast-forward vs 3-way merges.",
+    "covers": [
+     "Creating & Switching Branches (git checkout -b / git switch)",
+     "Fast-Forward vs 3-Way Merges",
+     "Resolving Merge Conflicts",
+     "Git Branching Strategies (GitFlow, GitHub Flow)"
+    ]
+   },
+   {
+    "slug": "remote-repositories-and-collaboration",
+    "title": "Remote Repositories & Collaboration",
+    "about": "Connecting local repos to GitHub/GitLab, pulling, pushing, tracking branches, and PR workflows.",
+    "covers": [
+     "git remote add, git push & git pull",
+     "git fetch vs git pull",
+     "Tracking Remote Branches",
+     "Forking, Pull Requests & Code Reviews"
+    ]
+   },
+   {
+    "slug": "advanced-git-tools-and-recovery",
+    "title": "Advanced Git Tools & Recovery",
+    "about": "Interactive rebasing, stashing changes, cherry-picking commits, resetting, and reflog recovery.",
+    "covers": [
+     "git stash & git stash pop",
+     "Git Rebase vs Merge",
+     "git cherry-pick & Commit Isolation",
+     "git reset (soft, mixed, hard) & git revert",
+     "git reflog Emergency Commit Recovery"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "api-testing",
+  "name": "REST API Testing",
+  "chapters": [
+   {
+    "slug": "api-fundamentals-and-mental-models",
+    "title": "API Fundamentals & Mental Models",
+    "about": "",
+    "covers": [
+     "The Restaurant Analogy & What is an API?",
+     "Why API Testing Matters & The Cost of Bugs",
+     "Introduction to Rest Assured & BDD Syntax"
+    ]
+   },
+   {
+    "slug": "essential-rest-api-operations-shopkart-journey",
+    "title": "Essential REST API Operations (ShopKart Journey)",
+    "about": "",
+    "covers": [
+     "Authentication & JWT Token Extraction (POST /login)",
+     "Secured Endpoints & Bearer Tokens (GET /profile)",
+     "Query Parameters vs. Path Parameters (Search & Details)"
+    ]
+   },
+   {
+    "slug": "cart-management-and-full-crud-operations",
+    "title": "Cart Management & Full CRUD Operations",
+    "about": "",
+    "covers": [
+     "Adding Items & Sending JSON Payloads (POST /cart)",
+     "Updating & Deleting Cart Resources (PUT & DELETE)",
+     "Deep Response Validation & Body Assertions"
+    ]
+   },
+   {
+    "slug": "real-world-test-automation-framework",
+    "title": "Real-World Test Automation Framework",
+    "about": "",
+    "covers": [
+     "Building a Production-Grade TestNG Suite",
+     "Best Practices: BaseURI, Logging & Response Extraction"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "computer-architecture",
+  "name": "Computer Architecture",
+  "chapters": [
+   {
+    "slug": "digital-logic-and-data-representation",
+    "title": "Digital Logic & Data Representation",
+    "about": "Binary arithmetic, 2's complement, floating point numbers, logic gates, and Boolean algebra.",
+    "covers": [
+     "Binary, Hexadecimal & Octal Number Systems",
+     "2's Complement & Signed Representation",
+     "IEEE 754 Floating Point Standard",
+     "Combinational & Sequential Circuits Overview"
+    ]
+   },
+   {
+    "slug": "von-neumann-architecture-and-cpu-structure",
+    "title": "Von Neumann Architecture & CPU Structure",
+    "about": "Components of computer architecture: ALU, Control Unit, Registers, Bus interconnection, and Fetch-Execute cycle.",
+    "covers": [
+     "Von Neumann vs Harvard Architecture",
+     "CPU Registers (PC, MAR, MDR, IR, ACC)",
+     "Instruction Cycle (Fetch, Decode, Execute)",
+     "System Bus (Data Bus, Address Bus, Control Bus)"
+    ]
+   },
+   {
+    "slug": "memory-hierarchy-and-cache-memory",
+    "title": "Memory Hierarchy & Cache Memory",
+    "about": "Memory organization, RAM/ROM, Cache mapping techniques (Direct, Associative, Set-Associative), and Cache hit/miss rates.",
+    "covers": [
+     "Memory Hierarchy Pyramid (Registers to Secondary Storage)",
+     "SRAM vs DRAM Mechanics",
+     "Cache Memory Direct & Set-Associative Mapping",
+     "Cache Write Policies (Write-Through vs Write-Back)"
+    ]
+   },
+   {
+    "slug": "pipelining-and-instruction-set-architecture",
+    "title": "Pipelining & Instruction Set Architecture",
+    "about": "RISC vs CISC architectures, instruction formats, addressing modes, and CPU pipeline hazards.",
+    "covers": [
+     "RISC vs CISC Architecture Differences",
+     "Addressing Modes (Immediate, Direct, Indirect, Register)",
+     "Instruction Level Pipelining (5 Stages)",
+     "Pipeline Hazards (Structural, Data, Control)"
+    ]
+   }
+  ]
+ }
+]

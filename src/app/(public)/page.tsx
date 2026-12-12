@@ -1,10 +1,17 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { Citadel } from "@/components/citadel";
 import { ExamStage } from "@/components/exam-stage";
+import Link from "@/components/link";
 import { LiveDemo } from "@/components/live-demo";
 import { Story } from "@/components/story";
 import { Badge, buttonClass, LinkButton } from "@/components/ui";
-import { ANDROID_APP, AUTHOR, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
+import { COURSES } from "@/lib/courses";
+import { SUBJECTS } from "@/lib/notes";
+import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
+import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel: Learn to Code With Live Classes and Practice", description: "The online classroom of The Prime Step, Indore. Join live coding classes, write code in your browser, take timed exams and get feedback on what to learn next." });
 
 /** Told one after another on large screens while the castle's block climbs its stairs. */
 const STEPS: [title: string, body: string][] = [
@@ -12,7 +19,6 @@ const STEPS: [title: string, body: string][] = [
   ["Practice makes it stick.", "Turn in real code each week. It comes back with marks and a note on what to fix."],
   ["Then show what you can do.", "Timed exams, simple feedback and a plan for what to learn next, saved in your report card."],
 ];
-const SUBJECTS = ["Python", "C", "C++", "Java", "Spring Boot", "HTML", "CSS", "JavaScript", "React", "SQL", "Power BI", "AI", "REST API Testing", "DevOps", "Git", "Computer Architecture"];
 
 const INSIDE: { who: string; items: [name: string, what: string][] }[] = [
   { who: "For students", items: [
@@ -80,8 +86,8 @@ export default function Landing() {
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>
-          <h2 className="text-lg">16 subjects, each with a roadmap</h2>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s}>{s}</li>)}</ul>
+          <h2 className="text-lg">{SUBJECTS.length} subjects, each with a roadmap</h2>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={COURSES.some((c) => c.slug === s.slug) ? `/courses/${s.slug}` : `/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
         </div>
       </section>
 
@@ -176,16 +182,12 @@ export default function Landing() {
           </div>
         </div>
       </section>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
-        "@context": "https://schema.org",
-        "@graph": [
-          { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: "CodeCitadel", description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
-          { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },
-          { "@type": "EducationalOrganization", "@id": `${SITE_URL}/#org`, name: "The Prime Step", url: PRIME_STEP, address: { "@type": "PostalAddress", addressLocality: "Indore", addressRegion: "Madhya Pradesh", addressCountry: "IN" } },
-          { "@type": "Person", "@id": `${SITE_URL}/#author`, name: AUTHOR.name, alternateName: AUTHOR.alternateName, url: AUTHOR.url },
-          { "@type": "FAQPage", mainEntity: QUESTIONS.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
-        ],
-      }).replace(/</g, "\\u003c") }} />
+      <JsonLd graph={[
+        { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: "CodeCitadel", description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
+        { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },
+        ORG, PERSON,
+        { "@type": "FAQPage", mainEntity: QUESTIONS.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+      ]} />
     </>
   );
 }

@@ -79,7 +79,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
     const now = new Date();
     const [posts, due, exams, live] = await Promise.all([
       Announcement.find({ batchId: id }).sort({ createdAt: -1 }).limit(50).lean<AnnouncementDoc[]>(),
-      Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
+      Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).select("title dueAt").sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
       Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
       activeSession(batch._id),
     ]);
@@ -96,7 +96,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
   }
   if (part === "classwork" && !sub) {
     const [work, exams, subs] = await Promise.all([
-      Classwork.find({ batch: id, ...(canTeach ? {} : { status: "published" }) }).sort({ createdAt: -1 }).lean<ClassworkDoc[]>(),
+      Classwork.find({ batch: id, ...(canTeach ? {} : { status: "published" }) }).select("type title topic dueAt createdAt status points").sort({ createdAt: -1 }).lean<ClassworkDoc[]>(),
       Exam.find({ batches: id, ...(canTeach ? {} : { status: { $ne: "draft" } }) }).sort({ startDate: -1 }).lean<ExamDoc[]>(),
       Submission.find({ batch: id, ...(canTeach ? { status: { $ne: "draft" } } : { student: user.id }) }).select("classwork status grade").lean<SubmissionDoc[]>(),
     ]);
