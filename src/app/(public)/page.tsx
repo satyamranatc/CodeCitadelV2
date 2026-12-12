@@ -181,6 +181,17 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {/* For employers and colleges checking a student's certificate. Kept low on the page, out of students' way. */}
+      <section className={`${WIDE} pb-12 sm:pb-16`}>
+        <div className="flex flex-col gap-4 rounded-2xl border border-line px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <div>
+            <h2 className="text-xl font-semibold">Checking a certificate?</h2>
+            <p className="mt-1 text-muted">Type its number to confirm The Prime Step issued it and that it&rsquo;s still valid. No account needed.</p>
+          </div>
+          <LinkButton href="/verify" variant="secondary" className="shrink-0">Verify a certificate</LinkButton>
+        </div>
+      </section>
       <JsonLd graph={[
         { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: "CodeCitadel", description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
         { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },

@@ -1,8 +1,9 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, OrthographicCamera, Plane, PointLight, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, OrthographicCamera, Plane, PointLight, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { column, SIZE, type View } from "./citadel-map";
+import { CODE_LOGOS, paintLogo } from "./code-logos";
 
 // The SVG's isometric projection as a camera: 580 drawing units across, 31.11 to a block.
 const VIEW = 580 / 31.11, TILT = Math.asin(12.5 / 22), UNIT = 21 / (31.11 * Math.cos(TILT));
@@ -71,12 +72,19 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   const hero = new Mesh(cube, glowMat), lamp = new PointLight("#ffb020", 0, 7, 1.4);
   hero.scale.setScalar(0.62); hero.castShadow = true;
   world.add(hero, lamp);
-  // Loose blocks circle it slowly.
-  const loose = Array.from({ length: 9 }, (_, n) => {
-    const b = new Mesh(cube, n % 4 === 1 ? stairMat : wallMat);
-    b.scale.setScalar(0.35 + ((n * 5) % 7) * 0.09);
+  // The languages taught here float round it as blocks. They keep their brand colours whatever the theme,
+  // so they aren't lit: each face is shaded by hand, lighter on the left as in the drawing.
+  const SHADE = [0.62, 0.62, 1, 0.4, 0.92, 0.5]; // +x (seen on the right), -x, +y, -y, +z (seen on the left), -z
+  const logoTex: CanvasTexture[] = [], logoMats: MeshBasicMaterial[] = [];
+  const loose = CODE_LOGOS.map((logo, n) => {
+    const map = new CanvasTexture(paintLogo(logo));
+    map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
+    const mats = SHADE.map((k) => new MeshBasicMaterial({ map, color: new Color(k, k, k) }));
+    logoTex.push(map); logoMats.push(...mats);
+    const b = new Mesh(cube, mats);
+    b.scale.setScalar(1.05 + ((n * 5) % 4) * 0.15);
     scene.add(b);
-    return { b, angle: (n / 9) * Math.PI * 2, radius: 8.6 + (n % 3) * 0.5, y: -2 + ((n * 4) % 9) * 1.15, speed: 0.05 + (n % 3) * 0.012 };
+    return { b, angle: (n / CODE_LOGOS.length) * Math.PI * 2, radius: 8.6 + (n % 3) * 0.5, y: -2 + ((n * 4) % 9) * 1.15, speed: 0.05 + (n % 3) * 0.012 };
   });
 
   const paint = () => {
@@ -149,7 +157,8 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
     for (const l of loose) {
       const a = l.angle + time * l.speed;
       l.b.position.set(Math.cos(a) * l.radius, l.y + Math.sin(time * 0.6 + l.angle) * 0.3, Math.sin(a) * l.radius);
-      l.b.rotation.set(time * 0.2 + l.angle, time * 0.25, 0);
+      // They bob and sway but keep their logos turned towards the camera.
+      l.b.rotation.set(Math.sin(time * 0.5 + l.angle) * 0.18, Math.sin(time * 0.4 + l.angle * 2) * 0.35, Math.sin(time * 0.45 + l.angle) * 0.12);
     }
     renderer.render(scene, camera);
     if (!shown) { shown = true; onReady(); }
@@ -172,7 +181,7 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
     canvas.removeEventListener("webglcontextlost", lost);
     seen.disconnect(); sizeWatch.disconnect(); themeWatch.disconnect();
     [wallMesh, stairMesh, rockMesh].forEach((x) => x.dispose());
-    [cube, wallMat, stairMat, rockMat, glowMat].forEach((x) => x.dispose());
+    [cube, wallMat, stairMat, rockMat, glowMat, ...logoMats, ...logoTex].forEach((x) => x.dispose());
     renderer.dispose();
   };
 }

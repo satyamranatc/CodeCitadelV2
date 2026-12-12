@@ -14,7 +14,6 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
         <Link href="/" className="inline-flex min-h-11 items-center"><Wordmark /></Link>
         <nav className="flex items-center gap-1">
           {READ.map(([href, name]) => <LinkButton key={href} href={href} variant="quiet" className="max-lg:hidden">{name}</LinkButton>)}
-          <LinkButton href="/verify" variant="quiet" className="max-sm:px-2!"><span>Verify<span className="max-sm:hidden"> a certificate</span></span></LinkButton>
           <ThemeToggle /><LinkButton href="/login">Sign in</LinkButton>
         </nav></div>
       </header>

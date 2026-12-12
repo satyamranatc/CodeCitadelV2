@@ -1,4 +1,5 @@
 import { column, LOOSE, SIZE } from "./citadel-map";
+import { CODE_LOGOS, type CodeLogo } from "./code-logos";
 import { cx } from "./ui";
 
 /**
@@ -37,6 +38,33 @@ const windows = [5.35, 7.35].flatMap((x) => [7.4, 8.7].flatMap((z) => [
   quad(at(8, x, z + 0.7), at(8, x + 0.3, z + 0.7), at(8, x + 0.3, z), at(8, x, z)),
 ]));
 
+/** A logo drawn in a 100 by 100 box, the same as the 3D scene paints it. */
+function LogoFace({ logo }: { logo: CodeLogo }) {
+  const len = logo.label?.length ?? 0, size = logo.corner ? 44 : len > 3 ? 30 : len > 2 ? 36 : 50;
+  return (
+    <>
+      <rect width={100} height={100} fill={logo.bg} />
+      {logo.glyph === "atom" ? (
+        <g fill="none" stroke={logo.fg} strokeWidth={4.5}>
+          {[0, 60, -60].map((a) => <ellipse key={a} cx={50} cy={50} rx={38} ry={14} transform={`rotate(${a} 50 50)`} />)}
+          <circle cx={50} cy={50} r={7} fill={logo.fg} stroke="none" />
+        </g>
+      ) : logo.glyph === "branch" ? (
+        <g fill={logo.fg} stroke={logo.fg} strokeWidth={7} strokeLinecap="round">
+          <path d="M34 22V78M34 60Q34 40 66 36" fill="none" /><circle cx={34} cy={22} r={9.5} /><circle cx={34} cy={78} r={9.5} /><circle cx={66} cy={36} r={9.5} />
+        </g>
+      ) : (
+        <text x={logo.corner ? 92 : 50} y={logo.corner ? 92 : 53} fill={logo.fg} fontSize={size} fontWeight={800} fontFamily="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif"
+          textAnchor={logo.corner ? "end" : "middle"} dominantBaseline={logo.corner ? "alphabetic" : "central"}>{logo.label}</text>
+      )}
+    </>
+  );
+}
+
+/** Which languages float in the drawing, one per loose block. */
+const DRAWN = ["JavaScript", "Python", "React", "Java"].map((name) => CODE_LOGOS.find((l) => l.name === name)!);
+const FACE = 1.2 * Z / 100;
+
 export function Citadel({ className }: { className?: string }) {
   return (
     <svg viewBox="-290 -172 580 580" className={cx("animate-[drift_9s_ease-in-out_infinite]", className)} role="img" aria-label="A floating citadel with a staircase leading up to its tallest tower">
@@ -46,12 +74,16 @@ export function Citadel({ className }: { className?: string }) {
           : <path key={c.key} d={c.d} fill={c.fill} className="animate-[light_500ms_ease-out_backwards]" style={{ animationDelay: `${c.delay}ms` }} />)}
       </g>
       <path d={windows.join("")} fill="var(--gold-mark)" className="animate-[light_500ms_1300ms_backwards]" />
-      {LOOSE.map((b) => (
-        <g key={b.x} transform={`translate(${b.x} ${b.y}) scale(${b.s})`}>
-          <path d={quad(at(0, 0, 1.2), at(1, 0, 1.2), at(1, 1, 1.2), at(0, 1, 1.2))} fill="var(--wt)" />
-          <path d={leftFace(0, 0, 1.2, 0)} fill="var(--wl)" /><path d={rightFace(0, 0, 1.2, 0)} fill="var(--wr)" />
-        </g>
-      ))}
+      {LOOSE.map((b, n) => {
+        const logo = DRAWN[n % DRAWN.length]!;
+        return (
+          <g key={b.x} transform={`translate(${b.x} ${b.y}) scale(${Math.max(b.s, 0.75) * 1.6})`}>
+            <path d={quad(at(0, 0, 1.2), at(1, 0, 1.2), at(1, 1, 1.2), at(0, 1, 1.2))} fill={logo.top} />
+            <g transform={`matrix(${W / 100} ${H / 100} 0 ${FACE} ${-W} ${H - 1.2 * Z})`}><LogoFace logo={logo} /></g>
+            <g transform={`matrix(${W / 100} ${-H / 100} 0 ${FACE} 0 ${2 * H - 1.2 * Z})`}><LogoFace logo={logo} /><rect width={100} height={100} fill="#000" opacity={0.28} /></g>
+          </g>
+        );
+      })}
     </svg>
   );
 }
