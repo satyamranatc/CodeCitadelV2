@@ -6,6 +6,7 @@ import { useView } from "@/lib/api";
 import { day, plural } from "@/lib/format";
 import { openLink } from "@/lib/go";
 import { useColors } from "@/lib/theme";
+import { AddPlan, PlanBoard } from "./plan";
 import { Badge, Button, Card, Empty, Field, Muted, Note, Press, Ready, Ring, Section, T, ui, useAct } from "./ui";
 
 function Fold({ title, side, lead, children }: { title: string; side?: ReactNode; lead?: ReactNode; children: ReactNode }) {
@@ -18,7 +19,7 @@ function Tick({ label, done, onPress, busy }: { label: string; done: boolean; on
 }
 
 export function SyllabusTab({ id }: { id: string }) {
-  const c = useColors(), view = useView<Syllabus>(`classes/${id}/syllabus`), { busy, run } = useAct();
+  const c = useColors(), view = useView<Syllabus>(`classes/${id}/syllabus`, 10_000), { busy, run } = useAct();
   /** Ticks at once, and unticks if the server says no. */
   const tick = (kind: "step" | "lecture" | "task", item: string, done: boolean) => {
     const apply = (on: boolean) => view.set((s) => ({ ...s, lectures: s.lectures.map((l) => (kind === "lecture" && l.id === item ? { ...l, done: on } : l)), modules: s.modules.map((m) => ({ ...m, steps: m.steps.map((x) => (kind === "step" && x.text === item ? { ...x, done: on } : x)) })), practice: s.practice.map((a) => ({ ...a, parts: a.parts.map((p) => ({ ...p, tasks: p.tasks.map((t) => (kind === "task" && t.key === item ? { ...t, done: on } : t)) })) })) }));
@@ -28,9 +29,11 @@ export function SyllabusTab({ id }: { id: string }) {
   return (
     <Ready view={view}>{(s) => {
       const all = s.modules.flatMap((m) => m.steps), done = all.filter((x) => x.done).length;
+      const staffOnly = !s.student && s.choices.length > 0;
       return <>
+        {s.plan ? <PlanBoard id={id} plan={s.plan} put={(f) => view.set((old) => (old.plan ? { ...old, plan: f(old.plan) } : old))} /> : staffOnly && <AddPlan id={id} choices={s.choices} onDone={() => void view.load()} />}
         <Section title="Lectures">{s.lectures.length ? <View style={{ gap: 10 }}>{s.lectures.map((l) => <Fold key={l.id} title={l.title} side={<Muted size="small">{day(l.at)}</Muted>}>{Boolean(l.description) && <T>{l.description}</T>}<View style={[ui.wrap, { gap: 10 }]}>{Boolean(l.video) && <Button small icon={<CirclePlay size={18} color={c.onBrand} />} onPress={() => openLink(l.video)}>Watch</Button>}{Boolean(l.notes) && <Button small kind="secondary" icon={<FileText size={18} color={c.ink} />} onPress={() => openLink(l.notes)}>Notes</Button>}</View>{s.student && <Tick label="I've watched this" done={l.done} busy={busy} onPress={() => tick("lecture", l.id, !l.done)} />}</Fold>)}</View> : <Card><Muted>No lectures added yet.</Muted></Card>}</Section>
-        {!s.subject ? <Empty title="No syllabus attached">{s.student ? "Your teacher hasn't added a syllabus to this class." : "Choose one in the class settings on the website."}</Empty> : <View style={{ gap: 14 }}>
+        {s.plan ? null : !s.subject ? !staffOnly && <Empty title="No syllabus yet">Your teacher hasn&apos;t added a syllabus to this class.</Empty> : <View style={{ gap: 14 }}>
           <View style={[ui.row, { gap: 18 }]}>{s.student && <Ring size={76} value={all.length ? (done / all.length) * 100 : 0} />}<View style={{ flex: 1 }}><T size="h2">{s.subject} roadmap</T><Muted>{s.student ? `${done} of ${all.length} topics done` : `${plural(s.modules.length, "module")}, ${plural(all.length, "topic")}`}</Muted></View></View>
           {s.modules.map((m, i) => { const n = m.steps.filter((x) => x.done).length, full = s.student && m.steps.length > 0 && n === m.steps.length; return <Fold key={m.id} title={m.title} side={<Muted size="small">{s.student ? `${n} of ${m.steps.length}` : plural(m.steps.length, "topic")}</Muted>} lead={<View style={{ width: 36, height: 36, borderRadius: 36, borderWidth: 2, borderColor: n || full ? c.brand : c.line, backgroundColor: full ? c.brand : undefined, alignItems: "center", justifyContent: "center" }}>{full ? <Check size={18} color={c.onBrand} /> : <T weight="semi" color={n ? c.brandStrong : c.muted}>{i + 1}</T>}</View>}>{Boolean(m.description) && <Muted>{m.description}</Muted>}{m.steps.map((x) => s.student ? <Tick key={x.text} label={x.text} done={x.done} busy={busy} onPress={() => tick("step", x.text, !x.done)} /> : <View key={x.text} style={[ui.row, { gap: 12 }]}><T style={{ flex: 1 }}>{x.text}</T><Muted size="small">{x.classDone} of {s.classSize}</Muted></View>)}</Fold>; })}
         </View>}

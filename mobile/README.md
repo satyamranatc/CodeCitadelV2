@@ -35,6 +35,10 @@ npx eas-cli@latest submit -p ios
 
 Then invite testers in TestFlight.
 
+## Put a new version on the website
+
+The website's download button always gives the newest GitHub release, so the link never changes. When an Android build finishes, copy its `.apk` address from expo.dev. On GitHub open **Actions**, then **Publish the Android app**, press **Run workflow**, and paste the address and the version from `app.json`.
+
 ## Work on it
 
 ```bash

@@ -4,11 +4,11 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { useColorScheme, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Button, Empty, ToastProvider } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
-import { font, useColors } from "@/lib/theme";
+import { font, useColors, useDark } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -19,7 +19,7 @@ export default function Root() {
 }
 
 function Screens() {
-  const { state, reload } = useAuth(), c = useColors(), dark = useColorScheme() === "dark", base = dark ? DarkTheme : DefaultTheme;
+  const { state, reload } = useAuth(), c = useColors(), dark = useDark(), base = dark ? DarkTheme : DefaultTheme;
   useEffect(() => { if (state.phase !== "loading") void SplashScreen.hideAsync(); }, [state.phase]);
   if (state.phase === "loading") return <View style={{ flex: 1, backgroundColor: c.bg }} />;
   if (state.phase === "offline") return <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center", padding: 16 }}><Empty title="You're offline" action={<Button onPress={() => void reload()}>Try again</Button>}>Connect to the internet to open your classes.</Empty></View>;

@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { Button, Logo, T } from "@/components/ui";
+import { Button, T, Wordmark } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { openWeb } from "@/lib/go";
 
@@ -14,7 +14,7 @@ export default function SignIn() {
   return (
     <View style={{ flex: 1, backgroundColor: "#4338ca", padding: 24, paddingTop: inset.top + 32, paddingBottom: inset.bottom + 24, justifyContent: "space-between" }}>
       <Svg width="100%" height="100%" viewBox="0 0 180 130" preserveAspectRatio="xMidYMax slice" style={[StyleSheet.absoluteFill, { opacity: 0.9 }]}>{TOWERS.map((h, i) => <Path key={i} d={`M${i * 20} 140V${118 - h}h6v5h8v-5h6V140z`} fill="#fff" fillOpacity={0.05 + i * 0.012} />)}</Svg>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><Logo size={34} plain /><T size="h2" color="#fff">CodeCitadel</T></View>
+      <Wordmark height={25} color="#fff" dot="#a5b4fc" />
       <Animated.View entering={Platform.OS === "web" ? undefined : FadeInUp.duration(450)} style={{ gap: 14 }}>
         <T size="big" color="#fff">Your classes, exams and community, in your pocket</T>
         <T size="lead" color="#e0e7ff">For students and teachers of The Prime Step.</T>

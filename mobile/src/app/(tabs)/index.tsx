@@ -3,13 +3,16 @@ import { router } from "expo-router";
 import { CalendarClock } from "@/components/icons";
 import { useState } from "react";
 import { View } from "react-native";
-import { ClassTile, JoinClass, LiveDot } from "@/components/classes";
-import { Badge, Button, Card, Cover, DateTile, Empty, Link, List, Muted, Page, Press, Ready, Ring, Row, Section, T, ui } from "@/components/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ClassRow, ClassTile, JoinClass, LiveDot } from "@/components/classes";
+import { DayBars, FeedCard } from "@/components/home";
+import { Feed } from "@/components/posts";
+import { Avatar, Badge, Button, Card, Cover, DateTile, Empty, Link, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, T, ui } from "@/components/ui";
 import { useView } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { dateTime, dayKey, first, greeting, parts, plural } from "@/lib/format";
+import { ago, dateTime, dayKey, first, greeting, parts, plural } from "@/lib/format";
 import { go } from "@/lib/go";
-import { font, useColors } from "@/lib/theme";
+import { useColors } from "@/lib/theme";
 
 function Focus({ id = "brand", title, text, cta, href, live }: { id?: string; title: string; text: string; cta: string; href: string; live?: boolean }) {
   return <Cover id={id} style={{ minHeight: 176, justifyContent: "flex-end", gap: 4 }}>{live && <View style={[ui.row, { gap: 8, marginBottom: 6 }]}><LiveDot color="#fff" /><T color="#fff" weight="medium">Live now</T></View>}<T size="h1" color="#fff">{title}</T><T size="lead" color="#fff">{text}</T><Button kind="light" onPress={() => go(href)} style={{ marginTop: 16 }}>{cta}</Button></Cover>;
@@ -25,33 +28,43 @@ function Week({ items }: { items: WeekItem[] }) {
   );
 }
 
+type Student = Extract<Home, { kind: "student" }>;
+type Teacher = Extract<Home, { kind: "teacher" }>;
+
 export default function HomeScreen() {
-  const me = useMe(), view = useView<Home>("home", 60_000), c = useColors(), [join, setJoin] = useState(false), staff = me.role !== "student";
-  return (
-    <Page top view={view} title={`${greeting()}, ${first(me.name)}`} lead={view.data?.kind === "student" ? (view.data.todo.length ? `You have ${plural(view.data.todo.length, "thing")} to do.` : "You're all caught up.") : view.data?.review.length ? `${plural(view.data.review.reduce((n, r) => n + r.count, 0), "item")} waiting for you.` : undefined}>
-      <Ready view={view}>{(h) => {
-        const live = h.classes.find((k) => k.live), classes = <Section title="Your classes" action={!staff && <Link onPress={() => setJoin(true)}>Join a class</Link>}>{h.classes.length ? <View style={{ gap: 14 }}>{h.classes.slice(0, 4).map((k) => <ClassTile key={k.id} c={k} staff={staff} />)}{h.classes.length > 4 && <Button kind="secondary" onPress={() => router.navigate("/classes")}>All classes</Button>}</View> : staff ? <Empty title="No classes yet">Create your first class on the website. It appears here straight away.</Empty> : <Empty title="Join your first class" action={<Button onPress={() => setJoin(true)}>Enter class code</Button>}>Ask your teacher for the code.</Empty>}</Section>;
-        if (h.kind === "student") {
-          const next = h.todo[0];
-          return <>
-            {live ? <Focus live id={live.id} title={live.name} text={`${live.teacher} is teaching.`} cta="Join live class" href={`/classes/${live.id}/live`} /> : next && <Focus title={next.title} text={next.urgent === "In progress" ? "Your timer is running." : `${next.kind}${next.due ? `, due ${dateTime(next.due)}` : `, ${next.where}`}`} cta={next.kind === "Assignment" ? "Open assignment" : `Go to ${next.kind.toLowerCase()}`} href={next.href} />}
-            {h.week.length > 0 && <Section title="This week"><Week items={h.week} /></Section>}
-            {h.todo.length > 0 && <Section title="To do"><List>{h.todo.slice(0, 8).map((t) => <Row key={t.key} lead={<DateTile at={t.due} icon={<CalendarClock size={20} color={c.ink} />} />} title={t.title} sub={`${t.kind} in ${t.where}`} end={t.urgent ? <Badge tone={t.urgent === "Late" ? "danger" : "warn"}>{t.urgent}</Badge> : null} onPress={() => go(t.href)} />)}</List></Section>}
-            {h.scores.length > 0 && <Section title="Your scores" action={<Link onPress={() => router.push("/results")}>Report card</Link>}><Card style={[ui.row, { gap: 20 }]}><Ring size={84} value={h.scores.reduce((n, s) => n + s.percentage, 0) / h.scores.length} /><View style={{ flex: 1 }}><T weight="medium">{h.scores.length === 1 ? "From your first result" : `Average of your last ${h.scores.length}`}</T><Muted size="small">Latest: {h.scores[0]!.title}, {h.scores[0]!.percentage}%</Muted></View></Card></Section>}
-            {classes}
-          </>;
-        }
-        const run = h.running.find((r) => r.working > 0);
-        return <>
-          {live ? <Focus live id={live.id} title={live.name} text="Your class is running." cta="Open live class" href={`/classes/${live.id}/live`} /> : run && <Focus title={run.title} text={`${plural(run.working, "student is", "students are")} writing right now.`} cta="Open monitor" href={`/exams/${run.id}`} />}
-          <Card pad={false} style={ui.row}>{([["Students", h.students], ["Classes", h.classes.length], ["Waiting", h.review.reduce((n, r) => n + r.count, 0)]] as const).map(([k, v], i) => <View key={k} style={{ flex: 1, padding: 16, borderLeftWidth: i ? 1 : 0, borderColor: c.line }}><T size="h1" style={{ fontFamily: font.semi }}>{v}</T><Muted size="small">{k}</Muted></View>)}</Card>
-          {h.week.length > 0 && <Section title="This week"><Week items={h.week} /></Section>}
-          {h.review.length > 0 && <Section title="Waiting for you"><List>{h.review.map((r) => <Row key={r.href} lead={<View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: c.warnSoft, alignItems: "center", justifyContent: "center" }}><T weight="semi" color={c.warn}>{r.count}</T></View>} title={r.title} sub={r.href.startsWith("/admin") ? "Opens on the website" : "To mark"} onPress={() => go(r.href)} />)}</List></Section>}
-          {h.running.length > 0 && <Section title="Open exams"><List>{h.running.map((r) => <Row key={r.id} lead={<DateTile at={r.end} icon={<CalendarClock size={20} color={c.ink} />} />} title={r.title} sub={r.end ? `Closes ${dateTime(r.end)}` : "No closing time"} end={r.working ? <Badge tone="brand">{`${r.working} writing`}</Badge> : null} onPress={() => go(`/exams/${r.id}`)} />)}</List></Section>}
-          {classes}
-        </>;
-      }}</Ready>
-      <JoinClass open={join} onClose={() => setJoin(false)} onDone={() => void view.load()} />
-    </Page>
-  );
+  const me = useMe(), view = useView<Home>("home", 60_000), h = view.data;
+  if (h?.kind === "student") return <StudentHome h={h} closed={me.inExam || h.todo.some((t) => t.urgent === "In progress")} reload={() => void view.load()} />;
+  const waiting = h?.review.reduce((n, r) => n + r.count, 0) ?? 0;
+  return <Page top view={view} title={`${greeting()}, ${first(me.name)}`} lead={h ? (waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you.") : undefined}><Ready view={view}>{(d) => d.kind === "teacher" ? <TeacherHome h={d} waiting={waiting} /> : null}</Ready></Page>;
+}
+
+/** Exams, results, class news and community posts in one stream. */
+function StudentHome({ h, closed, reload }: { h: Student; closed: boolean; reload: () => void }) {
+  const me = useMe(), inset = useSafeAreaInsets(), [join, setJoin] = useState(false);
+  return <View style={{ flex: 1 }}>
+    <Feed top={inset.top} path="community?tab=all" off={closed} onRefresh={reload} empty="Share something you built, or ask a question." cards={h.cards.map((card) => ({ key: card.key, node: <FeedCard card={card} /> }))} header={<View style={{ gap: 18 }}>
+      <View style={{ gap: 2 }}><T size="h1" accessibilityRole="header">{`${greeting()}, ${first(me.name)}`}</T><Muted>{h.todo.length ? `You have ${plural(h.todo.length, "thing")} to do.` : "You're all caught up."}</Muted></View>
+      <ClassRow classes={h.classes} onJoin={() => setJoin(true)} />
+      {h.week.length > 0 && <Week items={h.week} />}
+      {closed && <Note>Community posts come back as soon as you submit your exam.</Note>}
+    </View>} />
+    <JoinClass open={join} onClose={() => setJoin(false)} onDone={reload} />
+  </View>;
+}
+
+function TeacherHome({ h, waiting }: { h: Teacher; waiting: number }) {
+  const c = useColors(), n = h.insights, live = h.classes.find((k) => k.live), run = h.running.find((r) => r.working > 0);
+  const stats = [["Students", h.students], ["Waiting for you", waiting], ["Exams taken, 30 days", n.taken], ["Average score", n.average === null ? "None yet" : `${n.average}%`]] as const;
+  return <>
+    {live ? <Focus live id={live.id} title={live.name} text="Your class is running." cta="Open live class" href={`/classes/${live.id}/live`} /> : run && <Focus title={run.title} text={`${plural(run.working, "student is", "students are")} writing right now.`} cta="Open monitor" href={`/exams/${run.id}`} />}
+    <Card pad={false} style={{ flexDirection: "row", flexWrap: "wrap" }}>{stats.map(([k, v], i) => <View key={k} style={{ width: "50%", padding: 16, borderColor: c.line, borderLeftWidth: i % 2, borderTopWidth: i > 1 ? 1 : 0 }}><T size="h1" style={{ fontSize: 26 }}>{v}</T><Muted size="small">{k}</Muted></View>)}</Card>
+    {h.review.length > 0 && <Section title="Waiting for you"><List>{h.review.map((r) => <Row key={r.href} lead={<View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: c.warnSoft, alignItems: "center", justifyContent: "center" }}><T weight="semi" color={c.warn}>{r.count}</T></View>} title={r.title} sub={r.href.startsWith("/admin") ? "Opens on the website" : "To mark"} onPress={() => go(r.href)} />)}</List></Section>}
+    <Section title="Exams handed in"><Card><DayBars days={n.days} /></Card></Section>
+    {n.exams.length > 0 && <Section title="How exams are going"><Card style={{ gap: 18 }}>{n.exams.map((e) => <Press key={e.id} label={`${e.title}, ${e.average} percent average`} onPress={() => go(`/exams/${e.id}`)} style={{ gap: 7 }}><View style={[ui.row, { gap: 12 }]}><T weight="medium" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T><T weight="semi">{e.average}%</T></View><Meter value={e.average} /><Muted size="small">{plural(e.count, "student")}</Muted></Press>)}</Card></Section>}
+    {n.help.length > 0 && <Section title="Students who may need help"><List>{n.help.map((s) => <Row key={s.id} lead={<Avatar name={s.name} />} title={s.name} sub={`${plural(s.count, "exam")} in 30 days`} end={<Badge tone="danger">{`${s.average}%`}</Badge>} onPress={() => go(`/attempts/${s.attemptId}`)} />)}</List></Section>}
+    {h.week.length > 0 && <Section title="This week"><Week items={h.week} /></Section>}
+    <Section title="Your classes">{h.classes.length ? <View style={{ gap: 14 }}>{h.classes.slice(0, 4).map((k) => <ClassTile key={k.id} c={k} staff />)}{h.classes.length > 4 && <Button kind="secondary" onPress={() => router.navigate("/classes")}>All classes</Button>}</View> : <Empty title="No classes yet">Create your first class on the website. It appears here straight away.</Empty>}</Section>
+    {h.running.length > 0 && <Section title="Open exams"><List>{h.running.map((r) => <Row key={r.id} lead={<DateTile at={r.end} icon={<CalendarClock size={20} color={c.ink} />} />} title={r.title} sub={r.end ? `Closes ${dateTime(r.end)}` : "No closing time"} end={r.working ? <Badge tone="brand">{`${r.working} writing`}</Badge> : null} onPress={() => go(`/exams/${r.id}`)} />)}</List></Section>}
+    {n.posts.length > 0 && <Section title="In the community" action={n.reported > 0 ? <Link onPress={() => router.push("/community/reports")}>{`${n.reported} reported`}</Link> : undefined}><List>{n.posts.map((p) => <Row key={p.id} lead={<Avatar name={p.author} />} title={p.author} sub={`${p.text.slice(0, 80) || (p.photo ? "Shared a photo" : "Shared some code")}\n${ago(p.at)}`} onPress={() => go(`/community/${p.id}`)} />)}</List></Section>}
+  </>;
 }

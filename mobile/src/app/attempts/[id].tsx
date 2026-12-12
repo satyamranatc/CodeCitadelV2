@@ -9,12 +9,14 @@ import { useView } from "@/lib/api";
 import { dateTime, duration } from "@/lib/format";
 import { useColors } from "@/lib/theme";
 
+const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
 export default function Attempt() {
   const { id } = useLocalSearchParams<{ id: string }>(), view = useView<AttemptView>(`attempts/${id}`, 30_000), c = useColors(), { load } = view, writing = view.data?.aiFeedback?.state === "working";
   useEffect(() => { if (!writing) return; const t = setInterval(() => void load(), 3000); return () => clearInterval(t); }, [writing, load]);
   return (
     <Page view={view}><Ready view={view}>{(a) => a.working ? <Empty title={a.staff ? `${a.student} is still writing` : "You're still writing this exam"} action={<Button onPress={() => router.replace(`/exams/${a.examId}`)}>{a.staff ? "Open monitor" : "Continue exam"}</Button>} /> : <>
       <View style={{ gap: 4 }}><T size="h1">{a.title}</T><Muted>{[a.staff && a.student, a.at && `Submitted ${dateTime(a.at)}`].filter(Boolean).join(", ")}</Muted></View>
+      {Boolean(REASON[a.reason]) && <Note tone="warn">{REASON[a.reason]!}</Note>}
       <Card style={{ gap: 20 }}><View style={[ui.row, { gap: 20 }]}><Ring size={108} value={a.percentage} /><View style={{ flex: 1, gap: 8 }}><T size="h2">{a.score} out of {a.total}</T>{a.waiting ? <Badge tone="warn">{`${a.waiting} ${a.staff ? "to mark" : "being marked"}`}</Badge> : <Badge tone={a.passed ? "brand" : "neutral"}>{a.passed ? "Passed" : "Below pass mark"}</Badge>}</View></View>
         <View style={[ui.row, { borderTopWidth: 1, borderColor: c.line, paddingTop: 16 }]}>{([["Correct", a.correct], ["Wrong", a.wrong], ["Skipped", a.skipped], ["Time", duration(a.seconds)]] as const).map(([k, v]) => <View key={k} style={{ flex: 1 }}><T size="h3">{v}</T><Muted size="small">{k}</Muted></View>)}</View></Card>
       {a.aiFeedback && <ExamFeedback attemptId={a.id} view={a.aiFeedback} staff={a.staff} reload={load} />}
