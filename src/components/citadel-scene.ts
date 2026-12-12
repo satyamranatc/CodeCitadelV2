@@ -1,20 +1,23 @@
 import {
-  AmbientLight, BoxGeometry, Color, DirectionalLight, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, OrthographicCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
+  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, OrthographicCamera, Plane, PointLight, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
-import { column, SIZE } from "./citadel-map";
+import { column, SIZE, type View } from "./citadel-map";
 
 // The SVG's isometric projection as a camera: 580 drawing units across, 31.11 to a block.
 const VIEW = 580 / 31.11, TILT = Math.asin(12.5 / 22), UNIT = 21 / (31.11 * Math.cos(TILT));
 const CENTER = SIZE / 2;
 
 const THEME = {
-  light: { wall: "#8a8fff", stair: "#e9e2ff", rock: "#4a43b8", glow: "#f59e0b", shade: "#8b7bff", ambient: 2.6, sun: 2.7 },
-  dark: { wall: "#7479f7", stair: "#d9ccff", rock: "#2f2a80", glow: "#fbbf24", shade: "#7c6cff", ambient: 1.5, sun: 2.5 },
+  light: { wall: "#8b90ff", stair: "#f1ebff", rock: "#4a42c4", glow: "#f59e0b", sky: "#cfcaff", ground: "#5a48ff", fill: 2.7, sun: 2.3 },
+  dark: { wall: "#757bfa", stair: "#e2d8ff", rock: "#2f2a86", glow: "#fbbf24", sky: "#a9a6ff", ground: "#3323d6", fill: 1.9, sun: 2 },
 };
 
+/** The stairs from the bottom up, then the top of the tower, as [z, height]. */
+const PATH = [...Array.from({ length: (SIZE - 1) / 2 }, (_, n) => [SIZE - n - 0.5 - CENTER, (n + 1) * 1.5] as const), [0, 14] as const];
+
 /** Draws the citadel into a canvas. Returns a function that stops it and frees the GPU memory. */
-export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onReady: () => void, onLost: () => void) {
+export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: View, onReady: () => void, onLost: () => void) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -23,10 +26,15 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onRead
   scene.add(world);
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   const focus = new Vector3(0, 2.12 * UNIT, 0);
-  camera.position.copy(focus).add(new Vector3(Math.SQRT1_2 * Math.cos(TILT), Math.sin(TILT), Math.SQRT1_2 * Math.cos(TILT)).multiplyScalar(40));
-  camera.lookAt(focus);
+  const aimCamera = () => {
+    const t = TILT + view.tilt;
+    camera.position.set(focus.x + Math.SQRT1_2 * Math.cos(t) * 40, focus.y + view.rise * UNIT + Math.sin(t) * 40, focus.z + Math.SQRT1_2 * Math.cos(t) * 40);
+    camera.lookAt(focus.x, focus.y + view.rise * UNIT, focus.z);
+    if (camera.zoom !== view.zoom) { camera.zoom = view.zoom; camera.updateProjectionMatrix(); }
+  };
+  aimCamera();
 
-  const ambient = new AmbientLight("#ffffff"), sun = new DirectionalLight("#ffffff");
+  const ambient = new HemisphereLight(), sun = new DirectionalLight("#ffffff");
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = 0.04;
@@ -59,6 +67,10 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onRead
     w.position.set(face ? 1.5 : along, y * UNIT, face ? along : 1.5);
     world.add(w);
   }
+  // The block that climbs. It lights the stairs around it as it goes.
+  const hero = new Mesh(cube, glowMat), lamp = new PointLight("#ffb020", 0, 7, 1.4);
+  hero.scale.setScalar(0.62); hero.castShadow = true;
+  world.add(hero, lamp);
   // Loose blocks circle it slowly.
   const loose = Array.from({ length: 9 }, (_, n) => {
     const b = new Mesh(cube, n % 4 === 1 ? stairMat : wallMat);
@@ -70,8 +82,8 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onRead
   const paint = () => {
     const t = document.documentElement.classList.contains("dark") ? THEME.dark : THEME.light;
     wallMat.color = new Color(t.wall); stairMat.color = new Color(t.stair); rockMat.color = new Color(t.rock); glowMat.color = new Color(t.glow);
-    // Shadows are lit indigo, so shaded walls stay in colour instead of going grey.
-    ambient.color = new Color(t.shade); ambient.intensity = t.ambient; sun.intensity = t.sun;
+    // Light from below is indigo, so shaded walls stay in colour instead of going grey.
+    ambient.color = new Color(t.sky); ambient.groundColor = new Color(t.ground); ambient.intensity = t.fill; sun.intensity = t.sun;
   };
   paint();
   const themeWatch = new MutationObserver(paint);
@@ -81,7 +93,8 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onRead
     const { width, height } = box.getBoundingClientRect();
     if (!width || !height) return;
     renderer.setSize(width, height, false);
-    const unit = VIEW / Math.min(width, height) / 2;
+    // The canvas spills past its place in the layout, so nothing is cut off. The scale follows the place itself.
+    const unit = VIEW / Math.min(box.parentElement!.clientWidth, box.parentElement!.clientHeight) / 2;
     camera.left = -width * unit; camera.right = width * unit; camera.top = height * unit; camera.bottom = -height * unit;
     camera.updateProjectionMatrix();
   };
@@ -106,7 +119,8 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onRead
     const dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
     const px = MathUtils.clamp(pointer.x, -1.5, 1.5), py = MathUtils.clamp(pointer.y, -1.5, 1.5);
     // Starts in the SVG's exact pose, then begins to sway.
-    world.rotation.y = MathUtils.damp(world.rotation.y, Math.sin(time * 0.35) * 0.16 + px * 0.16, 2.5, dt);
+    world.rotation.y = MathUtils.damp(world.rotation.y, view.turn + Math.sin(time * 0.35) * 0.12 + px * 0.14, 4, dt);
+    aimCamera();
     world.position.y = Math.sin(time * 0.7) * 0.18;
     sun.position.set(-7 + px * 5, 15 + py * 2, 12 - px * 3);
 
@@ -125,6 +139,13 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, onRead
       mesh.instanceMatrix.needsUpdate = true;
     };
     raise(walls, wallMesh); raise(stairs, stairMesh);
+    // Between steps the block jumps in an arc, and tips over once on the way.
+    const climb = MathUtils.clamp(view.climb, 0, PATH.length - 1), from = Math.min(Math.floor(climb), PATH.length - 2), f = climb - from, go = f * f * (3 - 2 * f);
+    const [z0, y0] = PATH[from]!, [z1, y1] = PATH[from + 1]!, under = cols.find((c) => c.x === 0 && c.z === (f < 0.5 ? z0 : z1));
+    hero.position.set(0, (MathUtils.lerp(y0, y1, go) + Math.sin(f * Math.PI) * 1.9 + (f === 0 ? (under?.lift ?? 0) : 0)) * UNIT + 0.31, MathUtils.lerp(z0, z1, go));
+    hero.rotation.x = -go * Math.PI / 2;
+    lamp.position.copy(hero.position); lamp.position.y += 0.7;
+    lamp.intensity = 9 + climb * 2 + Math.sin(time * 2.2) * 1.2;
     for (const l of loose) {
       const a = l.angle + time * l.speed;
       l.b.position.set(Math.cos(a) * l.radius, l.y + Math.sin(time * 0.6 + l.angle) * 0.3, Math.sin(a) * l.radius);

@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
-import { Bookmark, Check, Code2, Flag, Heart, ImagePlus, Link2, MessageCircle, MoreHorizontal, Trash2, X } from "./icons";
+import { Bookmark, Check, Code2, Flag, Heart, ImagePlus, Link2, MessageCircle, MoreHorizontal, Plus, Trash2, X } from "./icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { mix } from "@/lib/mix";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
 import { clearReports, createPost, deletePost, deleteReply, follow, likePost, markSeen, pausePosting, replyTo, report, saveBio, savePost } from "@/server/actions/community";
+import { colorOf, Rampart } from "./cover";
 import { ActionButton, CodeInput, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
@@ -59,7 +60,7 @@ function Compose({ name, onPosted }: { name: string; onPosted: (p: PostView) => 
       <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ text, code: code ?? "", image: photo && { data: photo.data, width: photo.width, height: photo.height } }), (p) => { if (p) onPosted(p); reset(); }); }}>
         <div className="flex gap-3">
           <Avatar name={name} className="size-10 text-sm" />
-          <textarea aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder="Share what you're learning" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
+          <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder="Share what you're learning" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
         </div>
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
@@ -98,32 +99,62 @@ function Menu({ post, onGone }: { post: PostView; onGone: () => void }) {
   );
 }
 
+/** Something short is shown large on a wall in the writer's colour, so a feed of words still looks like something. */
+const SHORT = 180;
+const wall = (id: string) => ({ background: `color-mix(in oklab, ${colorOf(id)} 11%, var(--surface))` });
+
+/** The big part of a post: its photo, its code, or its words. Tapping twice likes it. */
+function Media({ post, whole, onLike }: { post: PostView; whole?: boolean; onLike: () => void }) {
+  const [hit, setHit] = useState(0);
+  const love = { onDoubleClick: () => { getSelection()?.removeAllRanges(); setHit(hit + 1); onLike(); }, className: "relative touch-manipulation" };
+  const heart = hit > 0 && <span key={hit} aria-hidden className="love pointer-events-none absolute inset-0 grid place-items-center text-white"><Heart filled className="size-28" /></span>;
+  if (post.image) return <div {...love} className="relative touch-manipulation bg-sunken" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><img src={`/api/community/image/${post.image.id}`} alt={post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`} width={post.image.width} height={post.image.height} loading="lazy" decoding="async" draggable={false} className="size-full object-cover" />{heart}</div>;
+  if (post.code) return <div {...love}><pre className={cx("code-block rounded-none! bg-[#1e1b4b]! px-5! py-6! text-[0.9375rem]! text-[#e0e7ff]", !whole && "max-h-96")}>{post.code}</pre>{heart}</div>;
+  if (post.text.length <= SHORT) return <div {...love} style={wall(post.author.id)} className="relative isolate grid min-h-64 touch-manipulation place-items-center overflow-hidden px-6 py-10 sm:px-10"><Rampart id={post.id} fill={colorOf(post.author.id)} strong={1.1} className="-z-10" /><RichText text={post.text} className="text-center text-2xl leading-snug font-semibold text-balance [font-stretch:108%] sm:text-[1.75rem]" />{heart}</div>;
+  return null;
+}
+
 export function PostCard({ post, onGone, whole }: { post: PostView; onGone?: () => void; whole?: boolean }) {
-  const router = useRouter(), long = !whole && post.text.length > 420;
+  const router = useRouter(), long = !whole && post.text.length > 420, here = `/community/${post.id}`;
+  const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
+  const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
+  const words = post.text && (post.image || post.code || post.text.length > SHORT), icon = "grid size-11 place-items-center rounded-full transition-[color,scale] active:scale-90";
   return (
-    <Panel className="overflow-hidden">
-      <div className="p-4 pb-2 sm:p-5 sm:pb-2">
-        <div className="flex items-center gap-3">
-          <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} className="size-11 text-base" /></Link>
-          <div className="min-w-0 flex-1 leading-snug"><p className="flex items-center gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /></p><Link href={`/community/${post.id}`} title={fmtDateTime(post.at)} className="text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></div>
-          <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
-        </div>
-        {post.text && <RichText text={long ? `${post.text.slice(0, 380).trimEnd()}…` : post.text} className={cx("mt-3", post.text.length < 90 && !post.code && !post.image ? "text-xl leading-snug" : "text-[1.0625rem]")} />}
-        {long && <Link href={`/community/${post.id}`} className="mt-1 inline-block font-medium text-brand-strong hover:underline">Read more</Link>}
-        {post.code && <pre className={cx("code-block mt-3", !whole && "max-h-72")}>{post.code}</pre>}
+    <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
+      <div className="flex items-center gap-3 py-2.5 pr-2 pl-4">
+        <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} className="size-9 text-sm" /></Link>
+        <p className="flex min-w-0 flex-1 items-center gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+        <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>
-      {post.image && <Link href={`/community/${post.id}`} className="mt-2 block bg-sunken" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><img src={`/api/community/image/${post.image.id}`} alt={post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`} width={post.image.width} height={post.image.height} loading="lazy" decoding="async" className="size-full object-cover" /></Link>}
-      <div className="flex items-center gap-1 px-2 py-1.5 sm:px-3">
-        <Mark on={post.liked} count={post.likes} label="Like" offLabel="Remove like" icon={Heart} tone="text-danger hover:bg-danger-soft" act={(on) => likePost({ id: post.id, on })} />
-        <Link href={`/community/${post.id}`} aria-label={plural(post.replies, "reply", "replies")} className="flex min-h-11 min-w-11 items-center gap-2 rounded-full px-3 font-medium text-muted transition-colors hover:bg-sunken hover:text-ink"><MessageCircle className="size-5" aria-hidden />{post.replies > 0 && <span className="num">{post.replies}</span>}</Link>
-        <span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-brand-strong hover:bg-brand-soft" act={(on) => savePost({ id: post.id, on })} /></span>
+      <Media post={post} whole={whole} onLike={() => toggle(true)} />
+      <div className="px-4 pt-1 pb-4">
+        <div className="-mx-2.5 flex items-center">
+          <button type="button" aria-pressed={like.on} aria-label={like.on ? "Remove like" : "Like"} onClick={() => toggle(!like.on)} className={cx(icon, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx("size-6.5", hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} /></button>
+          <Link href={here} aria-label="Reply" className={cx(icon, "text-ink hover:text-muted")}><MessageCircle className="size-6.5" /></Link>
+          <span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
+        </div>
+        {like.count > 0 && <p className="num font-semibold">{plural(like.count, "like")}</p>}
+        {words && <RichText text={long ? `${post.text.slice(0, 380).trimEnd()}…` : post.text} className={cx(like.count > 0 && "mt-1", !post.image && !post.code && "text-[1.0625rem]")} />}
+        {long && <Link href={here} className="font-medium text-muted hover:underline">more</Link>}
+        {!whole && <Link href={here} className="mt-1 inline-flex min-h-8 items-center text-muted hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 reply" : `all ${post.replies} replies`}` : "Be the first to reply"}</Link>}
       </div>
     </Panel>
   );
 }
+/** A post in a grid, the way profiles and photos are browsed. */
+function Tile({ post }: { post: PostView }) {
+  return (
+    <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${post.text.slice(0, 60) || (post.image ? "a photo" : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
+      {post.image ? <img src={`/api/community/image/${post.image.id}`} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        : post.code ? <pre className="size-full overflow-hidden bg-[#1e1b4b] p-3 font-mono text-[0.625rem] leading-relaxed text-[#e0e7ff] sm:text-xs">{post.code.slice(0, 400)}</pre>
+        : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{post.text}</span></span>}
+      <span aria-hidden className="num absolute inset-0 flex items-center justify-center gap-5 bg-[#020617]/55 font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><span className="flex items-center gap-1.5"><Heart filled className="size-5" />{post.likes}</span><span className="flex items-center gap-1.5"><MessageCircle filled className="size-5" />{post.replies}</span></span>
+    </Link>
+  );
+}
 
 /** The list keeps loading as you scroll. `query` is the same filter the server used for the first page. */
-export function Feed({ first, query, name, canPost, empty, cards = [] }: { first: FeedPage; query: Record<string, string>; name?: string; canPost?: boolean; empty: ReactNode; cards?: { key: string; node: ReactNode }[] }) {
+export function Feed({ first, query, name, canPost, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; canPost?: boolean; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
   const [posts, setPosts] = useState(first.posts), [next, setNext] = useState(first.next), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const end = useRef<HTMLDivElement>(null), busy = useRef(false);
   async function more() {
@@ -148,7 +179,7 @@ export function Feed({ first, query, name, canPost, empty, cards = [] }: { first
   return (
     <div className="space-y-4">
       {canPost && name && <Compose name={name} onPosted={(p) => setPosts((x) => [p, ...x])} />}
-      {mix(posts, cards).map(({ post: p, card }) => p ? <PostCard key={p.id} post={p} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} /> : <div key={card!.key} data-reveal>{card!.node}</div>)}
+      {grid && posts.length > 0 ? <div className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-2xl max-sm:-mx-4 max-sm:rounded-none sm:gap-1">{posts.map((p) => <Tile key={p.id} post={p} />)}</div> : mix(posts, cards).map(({ post: p, card }) => p ? <PostCard key={p.id} post={p} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} /> : <div key={card!.key} data-reveal>{card!.node}</div>)}
       {!posts.length && !cards.length && empty}
       {next && <div ref={end} className="flex min-h-16 items-center justify-center text-muted" role="status">{state === "failed" ? <Button variant="secondary" size="sm" onClick={() => void more()}>Load more</Button> : "Loading more posts"}</div>}
     </div>
@@ -173,13 +204,24 @@ export function Replies({ postId, name, first, canReply }: { postId: string; nam
 }
 
 /* ---- People ---- */
-export function FollowButton({ id, on, size, light }: { id: string; on: boolean; size?: "sm" | "md"; light?: boolean }) {
+/** People who posted today, with a ring, then others from the institute. */
+export function PeopleRow({ me, today, others }: { me: { id: string; name: string }; today: Person[]; others: Person[] }) {
+  const face = (p: { id: string; name: string }, ring: boolean) => <Link href={`/community/people/${p.id}`} className="group block w-18 text-center"><span className={cx("mx-auto block size-17 rounded-full p-[3px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95", ring ? "bg-brand" : "bg-line")}><span className="block rounded-full border-3 border-bg"><Avatar name={p.name} className="size-14 text-lg" /></span></span><span className="mt-1.5 block truncate text-sm">{p.name.split(" ")[0]}</span></Link>;
+  return (
+    <ul aria-label="People" className="-mx-4 mb-5 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+      <li className="relative shrink-0">{face({ id: me.id, name: me.name }, today.some((p) => p.id === me.id))}<button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button></li>
+      {today.filter((p) => p.id !== me.id).map((p) => <li key={p.id} className="shrink-0">{face(p, true)}</li>)}
+      {others.filter((p) => !today.some((t) => t.id === p.id)).map((p) => <li key={p.id} className="shrink-0 lg:hidden">{face(p, false)}</li>)}
+    </ul>
+  );
+}
+export function FollowButton({ id, on, size }: { id: string; on: boolean; size?: "sm" | "md" }) {
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
-  return <button type="button" aria-pressed={now} className={cx(buttonClass(now ? "secondary" : "primary", size), light && "border-0! bg-white! text-[#1e1b4b]!")} onClick={() => change(!now)}>{now && <Check />}{now ? "Following" : "Follow"}</button>;
+  return <button type="button" aria-pressed={now} className={buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && <Check />}{now ? "Following" : "Follow"}</button>;
 }
 export function EditBio({ bio }: { bio: string }) {
   const { pending, run } = useAction();
-  return <Modal title="Edit profile" trigger={<button type="button" className={cx(buttonClass(), "bg-white! text-[#1e1b4b]!")}>Edit profile</button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => saveBio({ bio: String(new FormData(e.currentTarget).get("bio")) }), close); }}><Field label="About you" hint="Everyone on CodeCitadel can read this. Leave out your phone number and address."><textarea name="bio" className="field" rows={3} maxLength={160} defaultValue={bio} placeholder="What are you learning right now?" /></Field><Button type="submit" disabled={pending}>Save</Button></form>}</Modal>;
+  return <Modal title="Edit profile" trigger={<Button variant="secondary">Edit profile</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => saveBio({ bio: String(new FormData(e.currentTarget).get("bio")) }), close); }}><Field label="About you" hint="Everyone on CodeCitadel can read this. Leave out your phone number and address."><textarea name="bio" className="field" rows={3} maxLength={160} defaultValue={bio} placeholder="What are you learning right now?" /></Field><Button type="submit" disabled={pending}>Save</Button></form>}</Modal>;
 }
 export const PauseButton = ({ p }: { p: Profile }) => p.paused
   ? <ActionButton variant="secondary" size="sm" action={pausePosting.bind(null, { id: p.id, on: false })}>Allow posting again</ActionButton>

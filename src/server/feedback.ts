@@ -5,10 +5,10 @@ import { AiBusy, aiConfigured, writeFeedback } from "@/lib/ai";
 import type { FeedbackView } from "@/lib/app-api";
 import { attemptsAllowed, deadlineOf, isOverdue } from "@/lib/exam-core";
 import { basisOf, feedbackMode } from "@/lib/feedback-core";
-import { Attempt, Exam, Feedback } from "@/lib/models";
+import { Attempt, Batch, Exam, Feedback, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
-import type { AttemptDoc, ExamDoc, FeedbackDoc } from "@/lib/types";
+import type { AttemptDoc, BatchDoc, ExamDoc, FeedbackDoc, UserDoc } from "@/lib/types";
 import { resultsForStudent } from "./dashboard";
 import { finalize, gradePendingCode } from "./exams";
 import { attemptForPage } from "./results";
@@ -23,8 +23,26 @@ const age = (d: FeedbackDoc) => Date.now() - +new Date(d.startedAt);
 const canTry = (d: FeedbackDoc) => d.status === "busy" || d.tries < MAX_TRIES || age(d) > DAY;
 const resting = (d: FeedbackDoc) => d.status === "busy" && age(d) < Math.min(10, d.tries) * 30_000;
 
+/**
+ * Who a student should ask about this exam: the teacher of the class it was set for, then a teacher of
+ * any class they are in, and for someone in no class, whoever made the exam.
+ */
+export async function teacherFor(exam: Pick<ExamDoc, "teacherId" | "batches" | "subject">, studentId: string) {
+  const classes = await Batch.find({ students: studentId }).select("teacherId archivedAt").populate("subjectId", "name").sort({ createdAt: -1 }).lean<(BatchDoc & { subjectId?: { name: string } | null })[]>();
+  const setFor = new Set((exam.batches ?? []).map(String)), maker = String(exam.teacherId);
+  const fit = (b: (typeof classes)[number]) => (setFor.has(String(b._id)) ? 8 : 0) + (String(b.teacherId) === maker ? 4 : 0) + (b.subjectId?.name === exam.subject ? 2 : 0) + (b.archivedAt ? 0 : 1);
+  const best = classes.sort((a, b) => fit(b) - fit(a))[0];
+  const people = await User.find({ _id: { $in: [best?.teacherId, exam.teacherId].filter(Boolean) } }).select("name").lean<UserDoc[]>();
+  const name = (id?: unknown) => people.find((u) => String(u._id) === String(id))?.name;
+  return name(best?.teacherId) ?? name(exam.teacherId) ?? "";
+}
+
 /** What the result page should show: the saved feedback, or plainly why there is none yet. */
 export async function feedbackFor(page: Page): Promise<FeedbackView> {
+  const view = await stateOf(page);
+  return view.content ? { ...view, teacher: await teacherFor(page.exam, String(page.attempt.studentId)) } : view;
+}
+async function stateOf(page: Page): Promise<FeedbackView> {
   const nothing = (state: FeedbackView["state"]): FeedbackView => ({ state, content: null, at: null });
   const { attempt, staff, items } = page;
   if (attempt.status === "in-progress" || !items.length) return nothing("none");

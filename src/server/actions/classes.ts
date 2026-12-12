@@ -8,6 +8,7 @@ import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } fr
 import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
 import { classForAction } from "../classes";
+import { startPlan } from "./plan";
 
 const STAFF = ["teacher", "admin"] as const;
 const refresh = (id: string) => revalidatePath(`/classes/${id}`, "layout");
@@ -22,9 +23,12 @@ async function newCode() {
 }
 
 const classFields = { name: zText(100, "Class name"), section: zOptional(60), room: zOptional(60), description: zOptional(500), subjectId: z.union([zId, z.literal("")]).default("") };
+const PLAN = /^plan:/;
 export async function createClass(input: unknown) {
-  return run([...STAFF], z.object(classFields), input, async ({ subjectId, ...d }, user) => {
+  return run([...STAFF], z.object({ ...classFields, subjectId: z.union([zId, z.literal(""), z.string().max(40).regex(PLAN)]).default("") }), input, async ({ subjectId: chosen, ...d }, user) => {
+    const key = PLAN.test(chosen) ? chosen.slice(5) : "", subjectId = key ? "" : chosen;
     const batch = await Batch.create({ ...d, code: await newCode(), teacherId: user.id, subjectId: subjectId || undefined, studentsCanComment: true });
+    if (key) { const added = await startPlan({ id: String(batch._id), key }); if (!added.ok) return { message: "Class created. Add its syllabus from the Syllabus tab.", data: { id: String(batch._id) } }; }
     revalidatePath("/classes");
     return { message: "Class created", data: { id: String(batch._id) } };
   });

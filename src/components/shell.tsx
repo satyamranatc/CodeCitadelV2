@@ -10,7 +10,7 @@ import { PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
 import { Modal, ThemeToggle } from "./client";
-import { Avatar, cx, Logo } from "./ui";
+import { Avatar, cx, Logo, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NAV: Record<Role, Item[]> = {
@@ -89,7 +89,7 @@ export function Shell({ name, role, children }: { name: string; role: Role; chil
       <Going />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface p-4 lg:flex print:hidden">
-        <Link href="/dashboard" className="mb-7 flex items-center gap-2.5 px-2 pt-1 text-lg font-semibold [font-stretch:114%]"><Logo />CodeCitadel</Link>
+        <Link href="/dashboard" className="mb-7 inline-flex min-h-11 items-center px-2 pt-1"><Wordmark /></Link>
         <m.nav layoutRoot className="flex-1 overflow-y-auto" aria-label="Main"><NavList role={role} /></m.nav>
         <div className="mt-4 border-t border-line pt-4"><div className="flex items-center justify-between gap-1 px-2 pb-2"><Person name={name} role={role} /><ThemeToggle className="shrink-0" /></div><SignOut /></div>
       </aside>

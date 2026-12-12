@@ -7,6 +7,7 @@ import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Batch, LiveSession, Subject } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
+import { planProgress } from "./plan";
 import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc } from "@/lib/types";
 
 export const IDLE_LIMIT_MS = 90 * 60_000;
@@ -51,16 +52,16 @@ export async function listClasses(user: ReadyUser, archived = false) {
     .select("name code teacherId subjectId students section room archivedAt createdAt")
     .populate("teacherId", "name profileImage").populate("subjectId", "name")
     .sort({ createdAt: -1 }).lean();
-  const live = await LiveSession.find({
+  const [plans, live] = await Promise.all([planProgress(batches.map((b) => b._id)), LiveSession.find({
     batch: { $in: batches.map((b) => b._id) }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) },
-  }).select("batch").lean<LiveSessionDoc[]>();
+  }).select("batch").lean<LiveSessionDoc[]>()]);
   const liveIds = new Set(live.map((s) => String(s.batch)));
   return batches.map((b) => {
     const teacher = b.teacherId as unknown as { name: string } | null;
     const subject = b.subjectId as unknown as { name: string } | null;
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
-      teacher: teacher?.name ?? "Teacher", subject: subject?.name ?? "", students: b.students.length, live: liveIds.has(String(b._id)),
+      teacher: teacher?.name ?? "Teacher", subject: subject?.name ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
     };
   });
 }

@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/client";
-import { LinkButton, Logo } from "@/components/ui";
+import { LinkButton, Wordmark } from "@/components/ui";
 import { AUTHOR, PRIME_STEP } from "@/lib/site";
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 bg-bg pt-[env(safe-area-inset-top)] lg:static"><div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-8 sm:py-4">
-        <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold [font-stretch:114%]"><Logo />CodeCitadel</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center"><Wordmark /></Link>
         <nav className="flex items-center gap-1">
-          <LinkButton href="/verify" variant="quiet" className="max-sm:px-2!">Verify<span className="max-sm:hidden">&nbsp;a certificate</span></LinkButton>
+          <LinkButton href="/verify" variant="quiet" className="max-sm:px-2!"><span>Verify<span className="max-sm:hidden"> a certificate</span></span></LinkButton>
           <ThemeToggle /><LinkButton href="/login">Sign in</LinkButton>
         </nav></div>
       </header>

@@ -48,6 +48,13 @@ export interface SubjectDoc {
   assignments: SyllabusAssignment[];
 }
 
+/** A class's day-by-day syllabus. _id is the class's id. */
+export interface PlanDayDoc {
+  _id: Id; order: number; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string;
+  state: "todo" | "now" | "done"; startedAt: Date | null; doneAt: Date | null; clear: Id[]; stuck: Id[];
+}
+export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
+
 export type MonitoringLevel = "off" | "standard" | "strict";
 export type AnswerVisibility = "after-submit" | "after-close" | "never";
 

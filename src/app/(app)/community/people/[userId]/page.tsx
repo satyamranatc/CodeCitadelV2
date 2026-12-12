@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EditBio, Feed, FollowButton, PauseButton } from "@/components/community";
-import { Cover } from "@/components/cover";
-import { Avatar, Empty } from "@/components/ui";
-import { fmtDate, plural } from "@/lib/format";
+import { Avatar, Badge, Empty } from "@/components/ui";
+import { fmtDate } from "@/lib/format";
 import { feed, profile, openCommunity } from "@/server/community";
 export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage({ params }: PageProps<"/community/people/[userId]">) {
@@ -14,14 +13,17 @@ export default async function ProfilePage({ params }: PageProps<"/community/peop
   const first = await feed(user, { by: p.id });
   return (
     <>
-      <Cover id={p.id} className="mb-5 rounded-3xl p-5 sm:p-7">
-        <div className="flex items-start justify-between gap-4"><span className="rounded-full bg-white p-1"><span className="block rounded-full [--ink:#0f172a] [--surface:#fff]"><Avatar name={p.name} className="size-20 text-2xl" /></span></span>{p.isMe ? <EditBio bio={p.bio} /> : <FollowButton id={p.id} on={p.isFollowed} light />}</div>
-        <h1 className="mt-4 text-[1.75rem] break-words">{p.name}</h1><p>{p.role === "admin" ? "The Prime Step office" : p.role === "teacher" ? "Teacher" : "Student"}, joined {fmtDate(p.since)}</p>
-        {p.bio && <p className="prose-text mt-3 text-lg">{p.bio}</p>}
-        <p className="num mt-5 flex flex-wrap gap-x-6 gap-y-1">{[plural(p.posts, "post"), plural(p.followers, "follower"), `${p.following} following`].map((x) => <span key={x}><strong className="text-lg font-semibold">{x.split(" ")[0]}</strong> {x.split(" ")[1]}</span>)}</p>
-      </Cover>
+      <header className="mb-7">
+        <div className="flex items-center gap-6 sm:gap-10">
+          <span className="shrink-0 rounded-full bg-brand p-[3px]"><span className="block rounded-full border-4 border-bg"><Avatar name={p.name} className="size-20 text-2xl sm:size-28 sm:text-4xl" /></span></span>
+          <dl className="num flex flex-1 justify-around text-center">{([["posts", p.posts], ["followers", p.followers], ["following", p.following]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-muted">{v === 1 ? k.replace(/s$/, "") : k}</dt><dd className="text-2xl font-semibold">{v}</dd></div>)}</dl>
+        </div>
+        <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}{p.role !== "student" && <Badge tone="brand">{p.role === "admin" ? "Office" : "Teacher"}</Badge>}</h1>
+        {p.bio && <p className="prose-text mt-1">{p.bio}</p>}<p className="mt-1 text-sm text-muted">Joined {fmtDate(p.since)}</p>
+        <div className="mt-4 grid">{p.isMe ? <EditBio bio={p.bio} /> : <FollowButton id={p.id} on={p.isFollowed} />}</div>
+      </header>
       {p.canModerate && <div className="mb-5 flex flex-wrap items-center gap-3"><PauseButton key={String(p.paused)} p={p} />{p.paused && <p className="text-warn">Posting is paused for this person.</p>}</div>}
-      <Feed key={p.id} first={first} query={{ by: p.id }} empty={<Empty title="No posts yet">{p.isMe ? "Your posts will collect here." : `${p.name.split(" ")[0]} hasn't posted anything.`}</Empty>} />
+      <Feed key={p.id} grid first={first} query={{ by: p.id }} empty={<Empty title="No posts yet">{p.isMe ? "Your posts will collect here." : `${p.name.split(" ")[0]} hasn't posted anything.`}</Empty>} />
     </>
   );
 }

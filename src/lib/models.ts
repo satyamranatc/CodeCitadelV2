@@ -80,6 +80,15 @@ export const Subject = model<T.SubjectDoc>("Subject", new Schema({
   })],
 }, timestamps));
 
+/** _id is the class's id. A separate collection, so the shared classes collection stays as the original site knows it. */
+export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
+  _id: Ref, key: str(), name: { type: String, required: true },
+  days: [new Schema({
+    order: num(), part: str(), title: { type: String, required: true }, goal: str(), points: [String], practice: str(), note: str(), link: str(),
+    state: { type: String, enum: ["todo", "now", "done"], default: "todo" }, startedAt: Date, doneAt: Date, clear: [Ref], stuck: [Ref],
+  })],
+}, timestamps), "classplans");
+
 export const Exam = model<T.ExamDoc>("Exam", new Schema({
   title: { type: String, required: true, trim: true, maxlength: 200 }, teacherId: ref("User"),
   class: { type: String, required: true }, subject: { type: String, required: true }, description: str(),

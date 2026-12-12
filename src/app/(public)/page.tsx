@@ -1,10 +1,16 @@
 import { Citadel } from "@/components/citadel";
-import { Citadel3D } from "@/components/citadel-3d";
 import { ExamStage } from "@/components/exam-stage";
 import { LiveDemo } from "@/components/live-demo";
+import { Story } from "@/components/story";
 import { Badge, LinkButton } from "@/components/ui";
 import { AUTHOR, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
 
+/** Told one after another on large screens while the castle's block climbs its stairs. */
+const STEPS: [title: string, body: string][] = [
+  ["Every class is a step up.", "Answer live questions from your phone, and see where you stand before the next topic starts."],
+  ["Practice makes it stick.", "Turn in real code each week. It comes back with marks and a note on what to fix."],
+  ["Then show what you can do.", "Timed exams, simple feedback and a plan for what to learn next, saved in your report card."],
+];
 const SUBJECTS = ["Python", "C", "C++", "Java", "Spring Boot", "HTML", "CSS", "JavaScript", "React", "SQL", "Power BI", "AI", "REST API Testing", "DevOps", "Git", "Computer Architecture"];
 
 const INSIDE: { who: string; items: [name: string, what: string][] }[] = [
@@ -59,19 +65,16 @@ const WIDE = "mx-auto max-w-7xl px-4 sm:px-8";
 export default function Landing() {
   return (
     <>
-      <section className={`${WIDE} grid items-center gap-x-8 lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[1.05fr_1fr]`}>
-        <div className="pt-10 lg:pt-0 lg:pb-16">
-          <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
-            Learn to code at <a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a>
-          </h1>
-          <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, coding assignments, timed exams, and feedback that shows you what to learn next.</p>
-          <div className="mt-8 grid gap-3 sm:flex">
-            <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">I&rsquo;m a student</LinkButton>
-            <LinkButton href="/login?as=teacher" variant="secondary" className="min-h-13! px-6! text-lg">I&rsquo;m a teacher</LinkButton>
-          </div>
+      <Story steps={STEPS} castle={<Citadel className="size-full" />}>
+        <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
+          Learn to code at <a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a>
+        </h1>
+        <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, coding assignments, timed exams, and feedback that shows you what to learn next.</p>
+        <div className="mt-8 grid gap-3 sm:flex">
+          <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">I&rsquo;m a student</LinkButton>
+          <LinkButton href="/login?as=teacher" variant="secondary" className="min-h-13! px-6! text-lg">I&rsquo;m a teacher</LinkButton>
         </div>
-        <Citadel3D className="mx-auto mt-4 aspect-square w-full max-w-md lg:mt-0 lg:aspect-auto lg:h-[min(88dvh,52rem)] lg:max-w-none"><Citadel className="size-full" /></Citadel3D>
-      </section>
+      </Story>
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>

@@ -5,7 +5,7 @@ export type Tone = "brand" | "warn" | "danger" | "neutral";
 type At = string | null;
 
 export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean }
-export interface ClassCard { id: string; name: string; code: string; section: string; room: string; teacher: string; subject: string; students: number; live: boolean }
+export interface ClassCard { id: string; name: string; code: string; section: string; room: string; teacher: string; subject: string; students: number; live: boolean; plan?: { done: number; total: number; next: string } | null }
 export interface WeekItem { at: string; title: string; href: string; what: string }
 export interface StudentHome {
   kind: "student"; classes: ClassCard[]; week: WeekItem[];
@@ -46,7 +46,18 @@ export interface Work {
   mine: Submission | null; privateComments: Comment[];
   students: { id: string; name: string; submission: Submission | null; comments: Comment[] }[];
 }
+export type DayState = "todo" | "now" | "done";
+export type DayMark = "clear" | "stuck" | "";
+/** One class of the syllabus. Students get their own answer; only the teacher gets the numbers and names. */
+export interface PlanDayView { id: string; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string; state: DayState; at: At; mark: DayMark; clear: number; stuck: string[] }
+export interface PlanView {
+  name: string; canTeach: boolean; isStudent: boolean; classSize: number; days: PlanDayView[]; finish: At;
+  students: { id: string; name: string; clear: number; stuck: number }[];
+}
+export interface PlanChoice { key: string; name: string; about: string; days: number; parts: { name: string; titles: string[] }[] }
 export interface Syllabus {
+  /** The day-by-day plan. When a class has one, the older topic list is left out. */
+  plan: PlanView | null; choices: PlanChoice[];
   student: boolean; subject: string | null; classSize: number;
   lectures: { id: string; title: string; description: string; at: string; video: string; notes: string; done: boolean }[];
   modules: { id: string; title: string; description: string; steps: { text: string; done: boolean; classDone: number }[] }[];
@@ -70,7 +81,7 @@ export interface Feedback {
   roadmap: { title: string; what: string; practice: string; days: number }[]; nextGoal: string;
 }
 /** todo: can be written now. busy: the AI is full, and this turns back into todo by itself. marking and later: not yet. none: nothing to show. Content can be there while a newer one is written. */
-export interface FeedbackView { state: "ready" | "working" | "todo" | "busy" | "failed" | "marking" | "later" | "none"; content: Feedback | null; at: At }
+export interface FeedbackView { state: "ready" | "working" | "todo" | "busy" | "failed" | "marking" | "later" | "none"; content: Feedback | null; at: At; /** Who to ask when something looks wrong. */ teacher?: string }
 export interface ReportRow extends ResultRow { kind: "Exam" | "Quiz"; passed: boolean | null; correct: number; wrong: number; skipped: number; seconds: number; minutes: number | null; classAverage: number | null; feedback: boolean }
 export interface Report {
   student: { name: string; roll: string; className: string }; subjects: string[]; subject: string; rows: ReportRow[];

@@ -39,13 +39,13 @@ export function ExamFeedback({ attemptId, view, staff }: { attemptId: string; vi
         {!problem && state === "failed" && <div><p className="mt-1.5 max-w-[60ch]">We couldn&apos;t write your feedback this time. Your marks are safe, and they are all below.</p>{again}</div>}
         {!problem && writing && <p className="mt-1.5 text-muted">{state === "busy" ? "Many students are getting feedback right now. Yours will appear here by itself. You can also leave and come back later." : content ? "Your marks changed, so this is being written again." : "Reading your answers and writing your feedback. This takes about 10 seconds."}</p>}
         {!problem && writing && !content && <div aria-hidden className="mt-5 animate-pulse space-y-3">{["w-11/12", "w-4/5", "w-2/3"].map((w) => <div key={w} className={`h-4 rounded-md bg-sunken ${w}`} />)}</div>}
-        {content && <Body f={content} />}
+        {content && <Body f={content} teacher={view.teacher} />}
       </div>
     </Panel>
   );
 }
 
-function Body({ f }: { f: Feedback }) {
+function Body({ f, teacher }: { f: Feedback; teacher?: string }) {
   return (
     <>
       <p className="mt-3 max-w-[68ch] text-lg">{f.summary}</p>
@@ -62,7 +62,7 @@ function Body({ f }: { f: Feedback }) {
         </li>)}</ol>
       </section>
       {f.nextGoal && <p className="mt-6 border-t border-line pt-5"><span className="font-semibold">Goal before your next exam: </span>{f.nextGoal}</p>}
-      <p className="mt-4 text-sm text-muted">Written by AI from your answers, so it can be wrong. Ask your teacher if something doesn&apos;t look right.</p>
+      <p className="mt-4 text-sm text-muted">Written by AI from your answers, so it can be wrong. Ask {teacher || "your teacher"} if something doesn&apos;t look right.</p>
     </>
   );
 }

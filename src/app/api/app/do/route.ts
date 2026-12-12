@@ -6,6 +6,7 @@ import * as classes from "@/server/actions/classes";
 import * as community from "@/server/actions/community";
 import { beginAttempt, markAnswer, startFeedback, superviseAttempt } from "@/server/actions/exams";
 import * as live from "@/server/actions/live";
+import { answerDay, markDay, startPlan } from "@/server/actions/plan";
 import { setProgress, submitSyllabusAssignment } from "@/server/actions/syllabus";
 
 export const maxDuration = 60;
@@ -19,7 +20,7 @@ const { startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, ma
 const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen } = community;
 const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
   updateProfile, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
-  startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment,
+  startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment, answerDay, markDay, startPlan,
   beginAttempt, markAnswer, superviseAttempt, startFeedback, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
 }));
 

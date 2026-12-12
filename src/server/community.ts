@@ -76,6 +76,8 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   const posts = await views(rows.slice(0, PAGE), user);
   return { posts, next: rows.length > PAGE ? posts.at(-1)!.id : null };
 }
+/** Who has posted in the last day, newest first. */
+export const recentAuthors = (page: FeedPage) => { const since = new Date(Date.now() - 86_400_000).toISOString(); return [...new Map(page.posts.filter((p) => p.at > since && p.author.id).map((p) => [p.author.id, p.author])).values()]; };
 export async function onePost(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
   return (await views(await Post.aggregate<Shaped>([{ $match: { _id: oid(id) } }, ...shape(user.id)]), user))[0] ?? null;

@@ -27,7 +27,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
   const soon = [...week].sort((a, b) => +new Date(a.at) - +new Date(b.at)).slice(0, 5), average = marked.length ? marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length : 0;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <div className="mx-auto w-full max-w-2xl">
+      <div className="mx-auto w-full max-w-xl">
         <PageHeader title={greeting(user.name)} lead={todo.length ? `You have ${plural(todo.length, "thing")} to do.` : "You're all caught up."}><JoinClass /></PageHeader>
         {classes.length > 0 ? <div className="mb-6"><ClassRow classes={classes} /></div> : <div className="mb-6"><Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty></div>}
         {closed && <p className="mb-4 rounded-2xl border border-line bg-surface px-5 py-4">Community posts come back as soon as you submit your exam.</p>}

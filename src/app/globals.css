@@ -71,6 +71,9 @@
 /* Questions come in from the side you are moving towards. */
 @keyframes question { from { opacity: 0; transform: translateX(calc(var(--way) * 28px)); } }
 .question { animation: question 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* The heart that answers a double tap on a post. */
+@keyframes love { from { opacity: 0; transform: scale(0.4) rotate(-12deg); } 25% { opacity: 1; transform: scale(1.12) rotate(-4deg); } 40%, 65% { opacity: 1; transform: scale(1) rotate(-4deg); } to { opacity: 0; transform: scale(1.1) translateY(-18px) rotate(-4deg); } }
+.love { animation: love 850ms cubic-bezier(0.2, 0.8, 0.2, 1) both; filter: drop-shadow(0 4px 18px rgb(2 6 23 / 0.35)); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
 @keyframes light { from { fill: var(--wl); } }
