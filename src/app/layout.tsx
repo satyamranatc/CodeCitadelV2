@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "CodeCitadel", statusBarStyle: "default" },
   description: DESCRIPTION,
   applicationName: "CodeCitadel",
-  keywords: ["CodeCitadel", "The Prime Step", "computer classes Indore", "online classroom", "online exams", "coding exams", "student certificates", "certificate verification", "Satyam Rana", "satyamrana"],
+  keywords: ["CodeCitadel", "The Prime Step", "computer classes Indore", "online classroom", "online exams", "coding exams", "Satyam Rana", "satyamrana"],
   authors: [{ name: AUTHOR.name, url: AUTHOR.url }],
   creator: AUTHOR.name,
   publisher: "The Prime Step",

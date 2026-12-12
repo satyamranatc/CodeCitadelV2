@@ -12,7 +12,6 @@ CodeCitadel is built and maintained by ${AUTHOR.name} (${AUTHOR.alternateName}) 
 ## Public pages
 
 - [Home](${SITE_URL}/): what CodeCitadel does for students and teachers, subjects taught, and FAQs
-- [Verify a certificate](${SITE_URL}/verify): check any CodeCitadel certificate by its number, no account needed
 - [Ask for a call](${SITE_URL}/callback): request a callback about courses
 
 ## Features
@@ -20,7 +19,6 @@ CodeCitadel is built and maintained by ${AUTHOR.name} (${AUTHOR.alternateName}) 
 - Live class questions answerable from a phone
 - Assignments, roadmaps and leaderboards
 - Timed multiple-choice and coding exams with activity monitoring
-- Certificates with a number and QR code
 
 ## Related
 

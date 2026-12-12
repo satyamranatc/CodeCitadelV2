@@ -5,6 +5,7 @@ import { Button, Panel } from "@/components/ui";
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { fmtDate } from "@/lib/format";
+import { keptCertificate } from "@/lib/kept-certificates";
 import { Certificate } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { CertificateDoc } from "@/lib/types";
@@ -12,6 +13,8 @@ import type { CertificateDoc } from "@/lib/types";
 export const metadata: Metadata = { alternates: { canonical: "/verify" }, title: "Verify a certificate", description: "Check that a certificate was issued by The Prime Step, Indore." };
 
 async function check(number: string) {
+  const kept = keptCertificate(number);
+  if (kept) return { cert: kept, error: "" };
   try {
     await connectDb();
     await rateLimit("verify", await clientIp(), 30, 600); // stops someone walking through every number
@@ -23,7 +26,7 @@ async function check(number: string) {
 
 export default async function Verify({ searchParams }: PageProps<"/verify">) {
   const { id } = await searchParams;
-  const number = (typeof id === "string" ? id : "").trim().toUpperCase().slice(0, 60);
+  const number = (typeof id === "string" ? id : "").replace(/\s+/g, "").toUpperCase().slice(0, 60);
   const { cert, error } = number ? await check(number) : { cert: null, error: "" };
   const qr = cert ? await QRCode.toString(`${process.env.APP_BASE_URL ?? "http://localhost:3000"}/verify?id=${encodeURIComponent(number)}`, { type: "svg", margin: 0, color: { dark: "#312e81", light: "#ffffff" } }) : "";
   return (

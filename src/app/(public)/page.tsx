@@ -23,9 +23,8 @@ const INSIDE: { who: string; items: [name: string, what: string][] }[] = [
     ["Grades", "One table per class, ready to download."],
   ] },
   { who: "For everyone else", items: [
-    ["Certificates", "Issued with a number and a QR code."],
-    ["Verification", "A recruiter can check any certificate in seconds, without an account."],
     ["Course advice", "Leave a number and the institute calls back."],
+    ["Community", "Students and teachers share work, photos and doubts in one friendly place."],
   ] },
 ];
 
@@ -39,7 +38,6 @@ const QUESTIONS = [
   ["Do I need a laptop for a live class?", "No. Live questions, assignments and exams all work in a phone's browser. You can add CodeCitadel to your home screen and open it like an app."],
   ["What happens if my internet drops during an exam?", "Keep going. Your answers stay on your device and are sent when you're back online. The timer keeps running, and your teacher can add time."],
   ["How are exams kept fair?", "Questions and options are shuffled for each student. Your teacher can see if you leave the exam, paste text or open it on a second device."],
-  ["How does a recruiter check my certificate?", "They scan its QR code, or type its number on the verify page. No account is needed."],
 ];
 
 function ReturnedWork() {
@@ -66,7 +64,7 @@ export default function Landing() {
           <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
             Learn to code at <a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a>
           </h1>
-          <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, coding assignments, timed exams, and certificates anyone can verify.</p>
+          <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, coding assignments, timed exams, and feedback that shows you what to learn next.</p>
           <div className="mt-8 grid gap-3 sm:flex">
             <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">I&rsquo;m a student</LinkButton>
             <LinkButton href="/login?as=teacher" variant="secondary" className="min-h-13! px-6! text-lg">I&rsquo;m a teacher</LinkButton>
