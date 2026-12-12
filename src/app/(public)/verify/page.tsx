@@ -9,7 +9,7 @@ import { Certificate } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { CertificateDoc } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Verify a certificate", description: "Check that a certificate was issued by The Prime Step, Indore." };
+export const metadata: Metadata = { alternates: { canonical: "/verify" }, title: "Verify a certificate", description: "Check that a certificate was issued by The Prime Step, Indore." };
 
 async function check(number: string) {
   try {

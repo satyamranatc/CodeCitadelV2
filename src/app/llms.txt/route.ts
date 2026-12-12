@@ -25,6 +25,7 @@ CodeCitadel is built and maintained by ${AUTHOR.name} (${AUTHOR.alternateName}) 
 ## Related
 
 - [The Prime Step](${PRIME_STEP}): the institute behind CodeCitadel
+- [${AUTHOR.name}](${AUTHOR.url}): who built and manages CodeCitadel
 `;
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

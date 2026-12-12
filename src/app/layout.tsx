@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: "CodeCitadel",
   keywords: ["CodeCitadel", "The Prime Step", "computer classes Indore", "online classroom", "online exams", "coding exams", "student certificates", "certificate verification", "Satyam Rana", "satyamrana"],
-  authors: [{ name: AUTHOR.name }],
+  authors: [{ name: AUTHOR.name, url: AUTHOR.url }],
   creator: AUTHOR.name,
   publisher: "The Prime Step",
   alternates: { canonical: "/" },

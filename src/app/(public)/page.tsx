@@ -162,7 +162,7 @@ export default function Landing() {
           { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: "CodeCitadel", description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
           { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },
           { "@type": "EducationalOrganization", "@id": `${SITE_URL}/#org`, name: "The Prime Step", url: PRIME_STEP, address: { "@type": "PostalAddress", addressLocality: "Indore", addressRegion: "Madhya Pradesh", addressCountry: "IN" } },
-          { "@type": "Person", "@id": `${SITE_URL}/#author`, name: AUTHOR.name, alternateName: AUTHOR.alternateName, url: SITE_URL },
+          { "@type": "Person", "@id": `${SITE_URL}/#author`, name: AUTHOR.name, alternateName: AUTHOR.alternateName, url: AUTHOR.url },
           { "@type": "FAQPage", mainEntity: QUESTIONS.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
         ],
       }).replace(/</g, "\\u003c") }} />

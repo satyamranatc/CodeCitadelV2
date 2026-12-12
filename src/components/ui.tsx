@@ -5,10 +5,11 @@ import { initials } from "@/lib/format";
 
 export const cx = clsx;
 
+/** A C built as a citadel wall: battlements on top, a gate that stays open, and steps leading in. */
 export function Logo({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="7" className="fill-brand" /><path d="M6 25v-6h7v-6h7V7h6v18z" className="fill-on-brand" />
+      <rect width="32" height="32" rx="7.5" className="fill-brand" /><path d="M5 5h4.8v3h3.8V5h4.8v3h3.8V5H27v8H13v6h4.7v2.6h4.7v2.7H27V27H5z" className="fill-on-brand" />
     </svg>
   );
 }

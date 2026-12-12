@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/client";
 import { LinkButton, Logo } from "@/components/ui";
-import { PRIME_STEP } from "@/lib/site";
+import { AUTHOR, PRIME_STEP } from "@/lib/site";
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
@@ -16,7 +16,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       <main className="flex-1">{children}</main>
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-muted sm:px-8">
-          <p>CodeCitadel is made by <a href={PRIME_STEP} target="_blank" rel="noopener" className="font-medium text-ink underline decoration-[#008080] underline-offset-4">The Prime Step</a> Computer Classes, Indore. Built by <span className="font-medium text-ink" rel="author">Satyam Rana</span>.</p>
+          <p>CodeCitadel is made by <a href={PRIME_STEP} target="_blank" rel="noopener" className="font-medium text-ink underline decoration-[#008080] underline-offset-4">The Prime Step</a> Computer Classes, Indore. Built and managed by <a href={AUTHOR.url} target="_blank" rel="author noopener" className="font-medium text-ink underline decoration-brand underline-offset-4">{AUTHOR.name}</a>.</p>
           <p className="flex flex-wrap gap-x-6 gap-y-2"><a className="hover:text-ink" href={PRIME_STEP} target="_blank" rel="noopener">theprimestep.com</a><Link className="hover:text-ink" href="/verify">Verify a certificate</Link><Link className="hover:text-ink" href="/callback">Ask for a call</Link></p>
         </div>
       </footer>

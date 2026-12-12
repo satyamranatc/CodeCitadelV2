@@ -47,9 +47,9 @@ Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark co
 ## Sharing a database with the original site
 
 - Classes, people, exams, attempts, live sessions and certificates are the same records. A change in one shows in the other.
-- This app adds fields but never renames or removes any. Its own collections are `classworks`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents` and `ratelimits`.
+- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents` and `ratelimits`.
 - The original site deletes exams 15 days after they're created. Exams made here are kept; ones made there still go.
-- **The original backend used to accept an `x-user-email` header as proof of identity.** The fix is in that project's working copy. Deploy it before launching this app, because until then anyone can act as an admin on this shared data.
+- **Deploy the pending updates to the original backend before launching this app.** Both share one database, so the data is only as safe as the older of the two.
 
 ## How it's organised
 
@@ -63,7 +63,9 @@ docs             plan for the notes module
 ```
 
 - **Identity** comes only from the Auth0 session cookie (`src/lib/session.ts`). Every write goes through `run()` in `src/lib/action.ts`, which checks the role and the input.
-- **Live updates** are polling: 2.5 to 3 seconds for live class and the exam monitor, 10 seconds for a student's autosave. It works on Vercel with no extra service.
+- **Live class** is one open stream per person (`/api/live/[id]/stream`). Each server instance watches a class once, every 2 seconds, however many people are in it (`src/server/live-hub.ts`). If a network blocks streams, the screen asks every 5 seconds instead.
+- **Exams** save 1 to 3 seconds after an answer and otherwise check in every 30 seconds. The teacher's monitor refreshes every 5.
+- **Built for the free tiers.** MongoDB's free cluster allows 100 operations a second, so anything a whole class does at once goes through `src/lib/cached.ts` or a single combined write. Use `src/components/link.tsx` for links inside the app; it loads a page ahead only when a pointer or finger is on the link.
 - **Exam timing** is the server's. An attempt whose browser vanished is submitted when the teacher next opens the monitor or results.
 - **Student code is never run.** AI reads and marks it, and the teacher can change any mark.
 - **Alerts are signals, not proof.** A browser can't see a second phone on the desk.

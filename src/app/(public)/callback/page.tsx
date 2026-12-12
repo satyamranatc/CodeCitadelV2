@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CallbackForm } from "./form";
-export const metadata: Metadata = { title: "Ask for a call", description: "Talk to The Prime Step, Indore about courses, timings and fees." };
+export const metadata: Metadata = { alternates: { canonical: "/callback" }, title: "Ask for a call", description: "Talk to The Prime Step, Indore about courses, timings and fees." };
 export default function Page() {
   return (
     <div className="mx-auto max-w-xl px-4 py-12">

@@ -1,1 +1,6 @@
-{"version": "0.0.1", "configurations": [{"name": "preview-copy", "runtimeExecutable": "env", "runtimeArgs": ["-C", "/private/tmp/claude-501/s/447931454606/scratchpad/run", "MONGODB_URI=mongodb://127.0.0.1:27027/codecitadel_dev", "APP_BASE_URL=http://localhost:3100", "DEV_AUTH=1", "npx", "next", "dev", "-p", "3100"], "port": 3100}]}
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "codecitadel", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+  ]
+}
