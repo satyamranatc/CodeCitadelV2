@@ -1,8 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isValidObjectId } from "mongoose";
+import { hashOf, readToken } from "./app-token";
 import { auth0 } from "./auth0";
 import { cached } from "./cached";
 import { connectDb } from "./db";
@@ -30,11 +31,11 @@ function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   };
 }
 
-type Lookup = { state: "anonymous" | "unverified" } | { state: "ok"; user: SessionUser };
+type Lookup = { state: "anonymous" | "unverified" } | { state: "ok"; user: SessionUser; verified: boolean };
 
 /**
- * Identity comes only from the encrypted Auth0 session cookie. Nothing the browser sends
- * (headers, query, body) can name a user. An existing account is matched by email only when
+ * Identity comes only from the encrypted Auth0 session cookie or, in the phone app, from the secret
+ * token that app was given after a normal sign-in. Nothing else that is sent can name a user. An existing account is matched by email only when
  * Auth0 says that email is verified, otherwise anyone could register someone else's address.
  */
 const lookup = cache(async (recent = false): Promise<Lookup> => {
@@ -42,12 +43,19 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   // Reading cookies first keeps every page that asks "who is this?" out of the static build,
   // even when the build machine has no Auth0 settings.
   const jar = await cookies();
+  const token = (await headers()).get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  if (token) {
+    await connectDb();
+    const session = await (recent ? cached(`app:${hashOf(token)}`, 30_000, () => readToken(token)) : readToken(token));
+    const user = session && (await read(String(session.user), () => User.findById(session.user).lean<UserDoc>().exec()));
+    return user ? { state: "ok", user: toSession(user, session.verified), verified: session.verified } : { state: "anonymous" };
+  }
   if (devAuthEnabled) {
     const id = jar.get(DEV_COOKIE)?.value;
     if (id && isValidObjectId(id)) {
       await connectDb();
       const user = await read(id, () => User.findById(id).lean<UserDoc>().exec());
-      if (user) return { state: "ok", user: toSession(user, true) };
+      if (user) return { state: "ok", user: toSession(user, true), verified: true };
     }
   }
   const profile = auth0 ? (await auth0.getSession())?.user : undefined;
@@ -56,7 +64,7 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   await connectDb();
   const verified = profile.email_verified === true;
   const bySub = await read(profile.sub, () => User.findOne({ $or: [{ auth0Id: profile.sub }, { externalId: profile.sub }] }).lean<UserDoc>().exec());
-  if (bySub) return { state: "ok", user: toSession(bySub, verified) };
+  if (bySub) return { state: "ok", user: toSession(bySub, verified), verified };
 
   const email = profile.email?.trim().toLowerCase();
   if (!email || !verified) return { state: "unverified" };
@@ -64,7 +72,7 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   const byEmail = await User.findOneAndUpdate(
     { email }, { $set: { auth0Id: profile.sub } }, { returnDocument: "after" },
   ).lean<UserDoc>();
-  if (byEmail) return { state: "ok", user: toSession(byEmail, true) };
+  if (byEmail) return { state: "ok", user: toSession(byEmail, true), verified: true };
 
   try {
     const created = await User.create({
@@ -72,11 +80,11 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
       name: (profile.name || profile.nickname || "New member").slice(0, 100),
       profileImage: profile.picture ?? "",
     });
-    return { state: "ok", user: toSession(created.toObject() as UserDoc, true) };
+    return { state: "ok", user: toSession(created.toObject() as UserDoc, true), verified: true };
   } catch (err) {
     // Two tabs signing in at once: the other request created the account first.
     const existing = await User.findOne({ email }).lean<UserDoc>();
-    if (existing) return { state: "ok", user: toSession(existing, true) };
+    if (existing) return { state: "ok", user: toSession(existing, true), verified: true };
     throw err;
   }
 });
@@ -85,6 +93,9 @@ export async function getUser() {
   const result = await lookup();
   return result.state === "ok" ? result.user : null;
 }
+
+/** For signing a phone in: the whole answer, including whether Auth0 has confirmed the email. */
+export const whoIsThis = () => lookup();
 
 export type ReadyUser = SessionUser & { role: Role };
 

@@ -232,6 +232,10 @@ export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },
 }), "communitynotices");
 
+/** Phones signed in to the app. Only a hash is stored, so a copy of the database can't sign in as anyone. */
+export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
+  _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,
+}, timestamps), "appsessions");
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
   _id: String, count: num(), expiresAt: Date,
 }), "ratelimits");

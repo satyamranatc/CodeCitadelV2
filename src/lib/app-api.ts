@@ -1,0 +1,87 @@
+/** What the phone app and the server agree on. Types only, so the app can import this file directly. */
+export type Role = "admin" | "teacher" | "student";
+export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
+export type Tone = "brand" | "warn" | "danger" | "neutral";
+type At = string | null;
+
+export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean }
+export interface ClassCard { id: string; name: string; code: string; section: string; room: string; teacher: string; subject: string; students: number; live: boolean }
+export interface WeekItem { at: string; title: string; href: string; what: string }
+export interface StudentHome {
+  kind: "student"; classes: ClassCard[]; week: WeekItem[];
+  todo: { key: string; href: string; title: string; kind: string; where: string; due: At; urgent: string }[];
+  scores: { id: string; title: string; percentage: number }[];
+}
+export interface TeacherHome {
+  kind: "teacher"; classes: ClassCard[]; week: WeekItem[]; students: number; liveCode: number;
+  review: { href: string; title: string; count: number }[]; running: { id: string; title: string; working: number; end: At }[];
+}
+export type Home = StudentHome | TeacherHome;
+
+export interface Comment { id: string; author: string; text: string; at: string; canDelete: boolean }
+export interface ClassHead { id: string; name: string; section: string; room: string; description: string; code: string; students: number; canTeach: boolean; canComment: boolean; archived: boolean; live: boolean }
+export interface Stream { head: ClassHead; posts: { id: string; author: string; at: string; title: string; message: string; comments: Comment[] }[]; soon: { key: string; href: string; title: string; at: At; when: "opens" | "closes" | "due" | "open" }[] }
+export interface Classwork {
+  work: { id: string; type: "assignment" | "material"; title: string; topic: string; due: At; posted: string; status: string; tone: Tone }[];
+  exams: { id: string; title: string; starts: string; minutes: number; draft: boolean }[];
+}
+export interface LinkItem { label: string; url: string }
+export interface Submission { status: "draft" | "turned_in" | "returned"; text: string; links: LinkItem[]; late: boolean; at: At; grade: number | null; feedback: string }
+export interface Work {
+  id: string; classId: string; type: "assignment" | "material"; title: string; instructions: string; links: LinkItem[]; points: number | null; due: At; allowLate: boolean; draft: boolean; posted: string;
+  canTeach: boolean; canComment: boolean; comments: Comment[];
+  mine: Submission | null; privateComments: Comment[];
+  students: { id: string; name: string; submission: Submission | null; comments: Comment[] }[];
+}
+export interface Syllabus {
+  student: boolean; subject: string | null; classSize: number;
+  lectures: { id: string; title: string; description: string; at: string; video: string; notes: string; done: boolean }[];
+  modules: { id: string; title: string; description: string; steps: { text: string; done: boolean; classDone: number }[] }[];
+  practice: { code: string; title: string; level: string; objective: string; bonus: string; parts: { title: string; tasks: { key: string; text: string; done: boolean }[] }[]; submitted: boolean; result: { percentage: number; grade: string; summary: string; improvements: string[] } | null }[];
+}
+export interface People { teacher: string; students: { id: string; name: string; email: string; me: boolean }[] }
+export interface Note { id: string; title: string; at: string; summary: string; keyPoints: string[]; code: { title: string; code: string; explanation: string }[]; revision: string[] }
+
+export interface ExamRow { id: string; title: string; subject: string; questions: number; minutes: number; phase: ExamPhase; starts: string; ends: At; tag: string; tone: Tone }
+export interface ExamLobby {
+  kind: "lobby"; id: string; title: string; subject: string; description: string; questions: number; minutes: number; marks: number; pass: number; phase: ExamPhase; starts: string; ends: At;
+  negative: number; monitoring: "off" | "standard" | "strict"; violationLimit: number; attemptId: string | null; working: boolean; used: number; left: number | null;
+}
+export interface ExamStaff {
+  kind: "staff"; id: string; title: string; subject: string; phase: ExamPhase; starts: string; ends: At; questions: number; minutes: number; marks: number;
+  rows: { id: string; name: string; score: number; total: number; percentage: number; toMark: number; band: string }[];
+}
+export interface ResultRow { id: string; title: string; subject: string; percentage: number; score: number; total: number; at: At; attemptNo: number; pending: boolean; open: boolean }
+export interface AttemptView {
+  id: string; examId: string; title: string; student: string; staff: boolean; working: boolean; score: number; total: number; percentage: number; passed: boolean; waiting: number;
+  correct: number; wrong: number; skipped: number; seconds: number; at: At; showKey: boolean; keyRule: "never" | "later" | ""; canMark: boolean;
+  items: { id: string; n: number; text: string; imageUrl: string; code: string; coding: boolean; options: { id: string; text: string }[]; chosen: string; right: string; answerCode: string; verdict: string; tone: Tone; marks: number; max: number; feedback: string; byAi: boolean; explanation: string }[];
+}
+export interface Standing { id: string; name: string; points: number; exams: number; average: number | null; live: number; rank: number }
+export interface Board { classes: { id: string; name: string }[]; rows: Standing[] }
+
+/** The exam itself: same shape the website's exam room uses. */
+export interface Paper {
+  attemptId: string; title: string; subject: string; language: string; monitoring: "off" | "standard" | "strict"; violationLimit: number; violations: number; deadline: number; serverNow: number;
+  questions: { id: string; text: string; practical: boolean; imageUrl: string; code: string; marks: number; options: { id: string; text: string }[]; samples: { input: string; output: string }[]; selected: string | null; answerCode: string | null; marked: boolean }[];
+}
+export type PulseReply = { state: "ok"; deadline: number; serverNow: number; violations: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
+
+export interface Person { id: string; name: string; role: Role }
+export interface Post { id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null; likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number }
+export interface Reply { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
+export interface FeedPage { posts: Post[]; next: string | null }
+export interface Around { tags: { tag: string; count: number }[]; people: Person[]; paused: boolean; news: boolean }
+export interface Profile { id: string; name: string; role: Role; since: string; bio: string; paused: boolean; followers: number; following: number; posts: number; isFollowed: boolean; isMe: boolean; canModerate: boolean }
+export interface Activity { id: string; kind: "like" | "reply" | "follow"; from: Person; at: string; isNew: boolean; post: string; text: string }
+
+export interface LiveActivity {
+  id: string; type: "mcq" | "practical"; language: string; question: string; options: { id: string; text: string }[]; marks: number; open: boolean; openedAt: number; starterCode: string; samples: { input: string; output: string }[];
+  correctAnswer: string | null; explanation: string; responses: number; correct: number | null; counts: Record<string, number> | null;
+  answers: { id: string; name: string; option: string; code: string; isCorrect: boolean; marks: number; pending: boolean; feedback: string }[];
+  mine: { option: string; code: string; changesLeft: number; pending: boolean; feedback: string; marks: number; isCorrect: boolean | null } | null;
+}
+export type Live = { live: false } | { live: true; id: string; title: string; startedAt: number; presentCount: number; joined: boolean; roster: { id: string; name: string; present: boolean }[]; activities: LiveActivity[] };
+export interface MonitorRow { id: string; name: string; state: "submitted" | "online" | "away"; answered: number; total: number; deadline: number; score: number; totalMarks: number; risk: number; band: "high" | "medium" | "low"; violations: number; events: { id: string; label: string; at: number }[] }
+export interface Monitor { now: number; monitoring: string; rows: MonitorRow[] }
+export type Result<T = unknown> = { ok: true; message?: string; data?: T } | { ok: false; message: string };

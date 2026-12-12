@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { api } from "@/lib/action";
+import { getUser, AuthError, requirePollingUser } from "@/lib/session";
+import { pickRole, updateProfile } from "@/server/actions/account";
+import * as classes from "@/server/actions/classes";
+import * as community from "@/server/actions/community";
+import { beginAttempt, markAnswer, superviseAttempt } from "@/server/actions/exams";
+import * as live from "@/server/actions/live";
+import { setProgress, submitSyllabusAssignment } from "@/server/actions/syllabus";
+
+export const maxDuration = 60;
+
+/**
+ * Everything the phone app can change. These are the website's own actions, so every role check, limit
+ * and rule is the same code. Only names in this list can be called.
+ */
+const { joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork } = classes;
+const { startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi } = live;
+const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen } = community;
+const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
+  updateProfile, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
+  startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment,
+  beginAttempt, markAnswer, superviseAttempt, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
+}));
+
+export async function POST(req: Request) {
+  return api(async () => {
+    // The app always sends its token. Refusing cookies means no other website can use this route through someone's browser.
+    if (!req.headers.get("authorization")) throw new AuthError("Sign in again.");
+    const { name, input } = z.object({ name: z.string().max(40), input: z.unknown() }).parse(await req.json());
+    if (name === "pickRole") { if (!(await getUser())) throw new AuthError("Your session has ended. Sign in again."); return pickRole(input); }
+    const action = ACTIONS.get(name);
+    if (!action) return { ok: false, message: "Update the app to do this." };
+    await requirePollingUser();
+    return action(input);
+  });
+}

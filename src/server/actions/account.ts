@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dropAll } from "@/lib/app-token";
 import { run, zOptional, zText } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
@@ -13,10 +14,20 @@ import { getUser } from "@/lib/session";
 export async function chooseRole(formData: FormData) {
   const user = await getUser();
   if (!user) redirect("/login");
-  const role = z.enum(["teacher", "student"]).parse(formData.get("role"));
-  await connectDb();
-  await User.updateOne({ _id: user.id, role: null }, { role, isApproved: role === "student" });
+  await setRole(user.id, formData.get("role"));
   redirect("/dashboard");
+}
+async function setRole(id: string, value: unknown) {
+  const role = z.enum(["teacher", "student"]).parse(value);
+  await connectDb();
+  await User.updateOne({ _id: id, role: null }, { role, isApproved: role === "student" });
+}
+/** The same choice, made in the phone app. */
+export async function pickRole(input: unknown) {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "Sign in again." };
+  await setRole(user.id, (input as { role?: unknown } | null)?.role);
+  return { ok: true };
 }
 
 export async function updateProfile(input: unknown) {
@@ -25,6 +36,11 @@ export async function updateProfile(input: unknown) {
     revalidatePath("/", "layout");
     return { message: "Profile saved" };
   });
+}
+
+/** For a lost or shared phone: every app sign-in stops working at once. */
+export async function signOutApps() {
+  return run([], z.object({}), {}, async (_d, user) => { await dropAll(user.id); return { message: "Signed out of the app on every phone" }; });
 }
 
 export async function devSignIn(formData: FormData) {

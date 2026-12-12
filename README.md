@@ -47,7 +47,7 @@ Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark co
 ## Sharing a database with the original site
 
 - Classes, people, exams, attempts, live sessions and certificates are the same records. A change in one shows in the other.
-- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents` and `ratelimits`.
+- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents`, `ratelimits` and `appsessions`.
 - The original site deletes exams 15 days after they're created. Exams made here are kept; ones made there still go.
 - **Deploy the pending updates to the original backend before launching this app.** Both share one database, so the data is only as safe as the older of the two.
 
@@ -58,6 +58,7 @@ src/app          pages; (public) is signed out, (app) is signed in
 src/components   interface
 src/server       database work and access rules; actions/ holds everything that writes
 src/lib          auth, models, and exam rules with no database in them (exam-core.ts)
+mobile           the iPhone and Android app
 scripts          indexes and demo data
 docs             plan for the notes module
 ```
@@ -81,6 +82,10 @@ npm run test:db
 ```
 
 `test:db` needs local MongoDB. It uses, then deletes, a database called `codecitadel_test`.
+
+## Phone app
+
+The iPhone and Android app is in `mobile/`, with its own README. It reads screens from `/api/app/view`, makes changes through `/api/app/do`, and signs in at `/app/connect`. Those routes call the website's own code, so the access rules are the same. `src/lib/app-api.ts` is the shared list of data shapes: change it and both sides are type checked. Deploy the website before releasing an app that needs something new, and keep old fields while people still have an older app.
 
 ## Landing page, motion and phones
 

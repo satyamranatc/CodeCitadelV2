@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     // Third-party code kept as published: the stageshow kit and its skill.
     "src/components/stage/**",
     ".claude/**",
+    // The phone app has its own packages and checks.
+    "mobile/**",
   ]),
 ]);
 

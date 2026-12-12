@@ -1,0 +1,64 @@
+import type { LinkItem, Submission, Work } from "@api";
+import { useLocalSearchParams } from "expo-router";
+import { Link2, Plus, X } from "lucide-react-native";
+import { useState } from "react";
+import { View } from "react-native";
+import { Comments } from "@/components/comments";
+import { Avatar, Badge, Button, Card, Code, Empty, Field, List, Muted, Note, Page, Press, Ready, Row, Section, Sheet, T, ui, useAct } from "@/components/ui";
+import { useView } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+import { dateTime, isPast } from "@/lib/format";
+import { openLink } from "@/lib/go";
+import { useColors } from "@/lib/theme";
+
+function Links({ links }: { links: LinkItem[] }) { const c = useColors(); return links.map((l) => <Press key={l.url} role="link" label={l.label || l.url} onPress={() => openLink(l.url)} style={[ui.row, { gap: 10, minHeight: 40 }]}><Link2 size={17} color={c.brandStrong} /><T weight="medium" color={c.brandStrong} style={{ flex: 1 }} numberOfLines={2}>{l.label || l.url}</T></Press>); }
+
+export default function WorkScreen() {
+  const { id, workId } = useLocalSearchParams<{ id: string; workId: string }>(), view = useView<Work>(`classes/${id}/classwork/${workId}`), reload = () => void view.load(), me = useMe();
+  return (
+    <Page view={view}><Ready view={view}>{(w) => <>
+      <View style={{ gap: 8 }}><T size="h1">{w.title}</T><Muted>{[w.draft && "Draft, only you can see it", w.points && `${w.points} points`, w.due && `Due ${dateTime(w.due)}`].filter(Boolean).join(". ") || `Posted ${dateTime(w.posted)}`}</Muted></View>
+      {(Boolean(w.instructions) || w.links.length > 0) && <Card style={{ gap: 12 }}>{Boolean(w.instructions) && <T selectable>{w.instructions}</T>}<Links links={w.links} /></Card>}
+      {w.type === "assignment" && (w.canTeach ? <Marking w={w} reload={reload} /> : <Mine key={`${w.mine?.status}${w.mine?.at}`} w={w} reload={reload} />)}
+      {!w.canTeach && w.type === "assignment" && <Section title="Ask your teacher privately"><Card><Comments classId={id} parent={workId} items={w.privateComments} canComment label="Write to your teacher" privateFor={me.id} onDone={reload} /></Card></Section>}
+      <Section title="Class comments"><Card><Comments classId={id} parent={workId} items={w.comments} canComment={w.canComment} onDone={reload} /></Card></Section>
+    </>}</Ready></Page>
+  );
+}
+
+function Mine({ w, reload }: { w: Work; reload: () => void }) {
+  const c = useColors(), { busy, run } = useAct(), m = w.mine, late = isPast(w.due), locked = late && !w.allowLate, sent = m?.status === "turned_in";
+  const [text, setText] = useState(m?.text ?? ""), [links, setLinks] = useState<LinkItem[]>(m?.links ?? []), [url, setUrl] = useState("");
+  const all = () => [...links, ...(url.trim() ? [{ label: "", url: url.trim() }] : [])];
+  const save = (turnIn: boolean) => void run("saveWork", { id: w.classId, classworkId: w.id, text, links: all(), turnIn }, reload);
+  const [badge, tone] = m?.status === "returned" ? ["Returned", "brand"] as const : sent ? [m?.late ? "Turned in late" : "Turned in", "brand"] as const : late ? ["Missing", "danger"] as const : ["To do", "warn"] as const;
+  return (
+    <Section title="Your work" action={<Badge tone={tone}>{badge}</Badge>}><Card style={{ gap: 16 }}>
+      {m?.status === "returned" && <View style={{ backgroundColor: c.brandSoft, borderRadius: 14, padding: 14, gap: 4 }}>{m.grade !== null && <T size="h2">{m.grade} out of {w.points}</T>}{Boolean(m.feedback) && <T>{m.feedback}</T>}</View>}
+      {sent ? <>{Boolean(text) && <Code>{text}</Code>}<Links links={links} /><Button kind="secondary" busy={busy} onPress={() => void run("unsubmitWork", { id: w.classId, classworkId: w.id }, reload)}>Unsubmit to change it</Button></> : locked ? <Muted>The due date has passed and late work isn&apos;t accepted.</Muted> : <>
+        <Field label="Your answer" multiline value={text} onChangeText={setText} maxLength={50_000} style={{ minHeight: 150 }} />
+        {links.map((l, i) => <View key={l.url + i} style={[ui.row, { gap: 8 }]}><Link2 size={17} color={c.muted} /><T style={{ flex: 1 }} numberOfLines={1}>{l.url}</T><Press label="Remove link" style={ui.icon} onPress={() => setLinks(links.filter((_, j) => j !== i))}><X size={18} color={c.muted} /></Press></View>)}
+        <View style={[ui.row, { gap: 8, alignItems: "flex-end" }]}><View style={{ flex: 1 }}><Field label="Add a link" value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" autoCapitalize="none" autoCorrect={false} /></View><Press label="Add link" disabled={!/^https?:\/\/\S+$/i.test(url.trim())} onPress={() => { setLinks(all()); setUrl(""); }} style={[ui.icon, { width: 48, height: 48, backgroundColor: c.sunken }]}><Plus size={20} color={c.ink} /></Press></View>
+        <Button busy={busy} disabled={!text.trim() && !all().length} onPress={() => save(true)}>{m?.status === "returned" ? "Turn in again" : "Turn in"}</Button><Button kind="quiet" disabled={busy} onPress={() => save(false)}>Save draft</Button>
+      </>}
+    </Card></Section>
+  );
+}
+
+function Marking({ w, reload }: { w: Work; reload: () => void }) {
+  const [picked, setPicked] = useState(""), pick = w.students.find((s) => s.id === picked);
+  const order = (s: Submission | null) => (s?.status === "turned_in" ? 0 : s ? 2 : 1), list = [...w.students].sort((a, b) => order(a.submission) - order(b.submission)), waiting = w.students.filter((s) => s.submission?.status === "turned_in").length;
+  return (
+    <Section title="Students" action={<Muted>{waiting} to mark</Muted>}>
+      {list.length ? <List>{list.map((s) => <Row key={s.id} lead={<Avatar name={s.name} size={40} />} title={s.name} sub={s.comments.at(-1)?.author === s.name ? "Sent you a private message" : undefined} end={s.submission ? <Badge tone={s.submission.status === "returned" ? "brand" : "warn"}>{s.submission.status === "returned" ? (s.submission.grade !== null ? `${s.submission.grade}/${w.points}` : "Returned") : s.submission.late ? "Late" : "To mark"}</Badge> : <Muted size="small">Not yet</Muted>} onPress={() => setPicked(s.id)} />)}</List> : <Empty title="No students in this class yet" />}
+      <Sheet open={Boolean(pick)} onClose={() => setPicked("")} title={pick?.name ?? ""}>{pick && <Grade key={pick.id} w={w} s={pick} reload={reload} onDone={() => { setPicked(""); reload(); }} />}</Sheet>
+    </Section>
+  );
+}
+function Grade({ w, s, reload, onDone }: { w: Work; s: Work["students"][number]; reload: () => void; onDone: () => void }) {
+  const { busy, run } = useAct(), x = s.submission, [grade, setGrade] = useState(x?.grade?.toString() ?? ""), [feedback, setFeedback] = useState(x?.feedback ?? "");
+  return <>{x ? <><Muted>{x.at ? `Turned in ${dateTime(x.at)}${x.late ? ", late" : ""}` : ""}</Muted>{Boolean(x.text) && <Code>{x.text}</Code>}<Links links={x.links} /></> : <Note tone="neutral">Hasn&apos;t turned this in. You can still give marks and feedback.</Note>}
+    {w.points !== null && <Field label={`Marks out of ${w.points}`} value={grade} onChangeText={(v) => setGrade(v.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" maxLength={6} />}<Field label="Feedback" value={feedback} onChangeText={setFeedback} multiline maxLength={4000} />
+    <Button busy={busy} onPress={() => void run("returnWork", { id: w.classId, classworkId: w.id, studentId: s.id, grade: grade.trim() ? Number(grade) : null, feedback }, onDone)}>Return to student</Button>
+    <Section title="Private messages"><Card><Comments classId={w.classId} parent={w.id} items={s.comments} canComment label={`Write to ${s.name.split(" ")[0]}`} privateFor={s.id} onDone={reload} /></Card></Section></>;
+}
