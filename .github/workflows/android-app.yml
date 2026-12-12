@@ -1,0 +1,38 @@
+# Keeps the Android app at one address that never changes:
+# https://github.com/satyamranatc/CodeCitadelV2/releases/latest/download/CodeCitadel.apk
+name: Publish the Android app
+on:
+  workflow_dispatch:
+    inputs:
+      apk: { description: "The .apk address from the finished expo.dev build", required: true, type: string }
+      version: { description: "Version, like 1.1.0", required: true, type: string }
+  push:
+    branches: [main]
+    paths: [mobile/release.json]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the app and add it to a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ inputs.apk }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          APK="${APK:-$(jq -r .apk mobile/release.json)}"
+          VERSION="${VERSION:-$(jq -r .version mobile/release.json)}"
+          case "$APK" in https://expo.dev/*) ;; *) echo "The address must be from expo.dev"; exit 1;; esac
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "The version must look like 1.1.0"; exit 1; }
+          curl -fsSL --retry 3 -o CodeCitadel.apk "$APK"
+          unzip -l CodeCitadel.apk | grep -q AndroidManifest.xml || { echo "That file is not an Android app"; exit 1; }
+          sha256sum CodeCitadel.apk
+          if gh release view "app-v$VERSION" >/dev/null 2>&1; then
+            gh release upload "app-v$VERSION" CodeCitadel.apk --clobber
+          else
+            gh release create "app-v$VERSION" CodeCitadel.apk --latest --title "CodeCitadel for Android $VERSION" --notes "Install CodeCitadel.apk on an Android phone."
+          fi
