@@ -46,3 +46,4 @@ export async function planProgress(ids: Id[]) {
 
 /** The ready syllabuses, with just enough to look through one before adding it. */
 export const planChoices = (): PlanChoice[] => PLANS.map(({ key, name, about, days }) => ({ key, name, about, days: days.length, parts: [...Map.groupBy(days, (d) => d.part)].map(([part, list]) => ({ name: part, titles: list.map((d) => d.title) })) }));
+export const readyPlans = PLANS.map(({ key, name, days }) => ({ key, name, days: days.length }));

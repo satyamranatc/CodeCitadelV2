@@ -6,7 +6,7 @@ import { Batch, ClassPlan, Subject } from "@/lib/models";
 import { PLANS } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
-import type { ClassPlanDoc, PlanDayDoc } from "@/lib/types";
+import type { ClassPlanDoc } from "@/lib/types";
 import { classForAction } from "../classes";
 import { planView } from "../plan";
 
@@ -90,7 +90,7 @@ export async function moveDay(input: unknown) {
 export async function removeDay(input: unknown) {
   return run([...STAFF], z.object({ id: zId, day: zId }), input, async ({ id, day }, user) => {
     const batch = await teach(id, user);
-    await ClassPlan.updateOne({ _id: id }, { $pull: { days: { _id: day } as Partial<PlanDayDoc> } });
+    await ClassPlan.updateOne({ _id: id }, { $pull: { days: { _id: day } } } as object);
     refresh(id);
     return { message: "Class removed", data: (await planView(id, batch.students, user, true)) ?? undefined };
   });

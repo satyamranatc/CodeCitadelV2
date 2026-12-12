@@ -3,7 +3,7 @@ import Link from "./link";
 import { plural } from "@/lib/format";
 import type { ClassCard } from "@/server/classes";
 import { Cover } from "./cover";
-import { Avatar, LiveDot } from "./ui";
+import { Avatar, LiveDot, Meter } from "./ui";
 
 export function ClassList({ classes, showTeacher }: { classes: ClassCard[]; showTeacher: boolean }) {
   return (
@@ -19,6 +19,7 @@ export function ClassList({ classes, showTeacher }: { classes: ClassCard[]; show
             <span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-medium">{showTeacher ? c.teacher : c.subject || "No subject set"}</span><span className="block truncate text-sm text-muted">{[showTeacher && c.subject !== c.name && c.subject, c.section, c.room && `Room ${c.room}`].filter(Boolean).join(", ") || (showTeacher ? "Class" : "No section set")}</span></span>
             <span className="num flex items-center gap-1.5 text-sm text-muted" title={plural(c.students, "student")}><Users className="size-4" aria-hidden />{c.students}<span className="sr-only"> students</span></span>
           </span>
+          {c.plan && <span className="num block border-t border-line px-5 pt-3 pb-4"><span className="mb-2 flex justify-between gap-3 text-sm"><span className="truncate">{c.plan.next ? <><span className="text-muted">Next: </span>{c.plan.next}</> : "Syllabus complete"}</span><span className="shrink-0 text-muted">{c.plan.done} of {c.plan.total}</span></span><Meter value={(c.plan.done / Math.max(1, c.plan.total)) * 100} label={`${c.plan.done} of ${c.plan.total} classes done`} /></span>}
         </Link></li>
       ))}
     </ul>

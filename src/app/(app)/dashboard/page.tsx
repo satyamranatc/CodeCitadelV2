@@ -12,6 +12,7 @@ import { subjectOptions } from "@/server/classes";
 import { around, feed, inExam } from "@/server/community";
 import { studentHome, teacherHome } from "@/server/dashboard";
 import { insightsFor, studentCards } from "@/server/home";
+import { readyPlans } from "@/server/plan";
 
 export const metadata: Metadata = { title: "Home" };
 const more = (href: string, label: string) => <Link href={href} className="rounded-lg px-2 py-1.5 font-medium text-brand-strong hover:bg-brand-soft">{label}</Link>;
@@ -49,7 +50,7 @@ async function StaffHome({ user }: { user: ReadyUser }) {
   const none = (text: string) => <p className="text-muted">{text}</p>;
   return (
     <>
-      <PageHeader title={greeting(user.name)} lead={waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you."}><LinkButton href="/exams/new" variant="secondary">New exam</LinkButton><NewClass subjects={subjects} /></PageHeader>
+      <PageHeader title={greeting(user.name)} lead={waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you."}><LinkButton href="/exams/new" variant="secondary">New exam</LinkButton><NewClass subjects={subjects} plans={readyPlans} /></PageHeader>
       {(live || busy) && <div className="mb-5">{live ? <Focus live id={live.id} title={live.name} action={{ href: `/classes/${live.id}/live`, label: "Go to live class" }}>Your class is running. Ask a question or check who&rsquo;s here.</Focus> : busy && <Focus title={busy.title} action={{ href: `/exams/${busy.id}/monitor`, label: "Open monitor" }}>{plural(busy.working, "student is", "students are")} writing right now.</Focus>}</div>}
       <Panel className="grid grid-cols-2 overflow-hidden md:grid-cols-4">{stats.map(([label, value, href], i) => <Link key={label} href={href} className={`border-line p-5 transition-colors hover:bg-sunken ${i % 2 ? "border-l" : ""} ${i > 1 ? "max-md:border-t" : ""} ${i === 2 ? "md:border-l" : ""}`}><span className="num block text-3xl font-semibold [font-stretch:112%]">{value}</span><span className="text-muted">{label}</span></Link>)}</Panel>
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-12">
@@ -59,7 +60,7 @@ async function StaffHome({ user }: { user: ReadyUser }) {
         <Panel className="overflow-hidden lg:col-span-6"><h2 className="px-5 pt-5 pb-3 sm:px-6">Students who may need help</h2>{n.help.length ? <ul>{n.help.map((s) => <Row key={s.id} href={`/attempts/${s.attemptId}`} lead={<Avatar name={s.name} className="size-11 text-sm" />} title={s.name} sub={`${plural(s.count, "exam")} in 30 days`} end={<Badge tone="danger">{s.average}% average</Badge>} />)}</ul> : <div className="px-5 pb-5 sm:px-6">{none("Nobody is below 50% across two or more recent exams.")}</div>}</Panel>
       </div>
       <Section title="This week" className="mt-10"><Week items={week} /></Section>
-      <Section title={user.role === "admin" ? "All classes" : "Your classes"} className="mt-10" end={classes.length > 6 && more("/classes", "All classes")}>{classes.length ? <ClassList classes={classes.slice(0, 6)} showTeacher={user.role === "admin"} /> : <Empty title="Create your first class" action={<NewClass subjects={subjects} />}>You&rsquo;ll get a code to share. Students join with it.</Empty>}</Section>
+      <Section title={user.role === "admin" ? "All classes" : "Your classes"} className="mt-10" end={classes.length > 6 && more("/classes", "All classes")}>{classes.length ? <ClassList classes={classes.slice(0, 6)} showTeacher={user.role === "admin"} /> : <Empty title="Create your first class" action={<NewClass subjects={subjects} plans={readyPlans} />}>You&rsquo;ll get a code to share. Students join with it.</Empty>}</Section>
       <div className="mt-10 grid items-start gap-x-5 gap-y-10 lg:grid-cols-2">
         <Section title="Exams open and coming up" end={more("/exams", "All exams")}>{running.length + upcoming.length ? <List>{running.slice(0, 4).map((e) => <Row key={e.id} href={e.working ? `/exams/${e.id}/monitor` : `/exams/${e.id}`} lead={<DateTile date={e.end} tone="brand" />} title={e.title} sub={e.end ? `Closes ${fmtDateTime(e.end)}` : "No closing time"} end={<Badge tone="brand">{e.working ? `${e.working} writing now` : "Open"}</Badge>} />)}{upcoming.slice(0, 4).map((e) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={e.startDate} />} title={e.title} sub={`Opens ${fmtDateTime(e.startDate)}`} />)}</List> : <Panel className="p-5">{none("No exam is open or planned.")}</Panel>}</Section>
         <Section title="In the community" end={n.reported > 0 ? <Link href="/community/reports"><Badge tone="warn">{n.reported} reported</Badge></Link> : more("/community", "See all")}>{n.posts.length ? <List>{n.posts.map((p) => <Row key={p.id} href={`/community/${p.id}`} lead={<Avatar name={p.author} className="size-11 text-sm" />} title={p.author} sub={p.text || (p.photo ? "Shared a photo" : "Shared some code")} end={<span className="text-sm text-muted">{fmtAgo(p.at)}</span>} />)}</List> : <Panel className="p-5">{none("Nobody has posted yet.")}</Panel>}</Section>

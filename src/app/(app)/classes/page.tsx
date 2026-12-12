@@ -4,12 +4,13 @@ import { ClassList } from "@/components/class-list";
 import { Empty, LinkButton, PageHeader } from "@/components/ui";
 import { isStaff, requirePageUser } from "@/lib/session";
 import { listClasses, subjectOptions } from "@/server/classes";
+import { readyPlans } from "@/server/plan";
 export const metadata: Metadata = { title: "Classes" };
 export default async function Classes({ searchParams }: PageProps<"/classes">) {
   const user = await requirePageUser();
   const archived = (await searchParams).archived === "1", staff = isStaff(user);
   const [classes, subjects] = await Promise.all([listClasses(user, archived), staff ? subjectOptions() : []]);
-  const add = staff ? <NewClass subjects={subjects} /> : <JoinClass />;
+  const add = staff ? <NewClass subjects={subjects} plans={readyPlans} /> : <JoinClass />;
   return (
     <>
       <PageHeader title={archived ? "Archived classes" : "Classes"}><LinkButton variant="quiet" href={archived ? "/classes" : "/classes?archived=1"}>{archived ? "Show current classes" : "Show archived"}</LinkButton>{!archived && add}</PageHeader>
