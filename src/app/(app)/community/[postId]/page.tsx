@@ -8,5 +8,5 @@ export default async function PostPage({ params }: PageProps<"/community/[postId
   if (!user) return null;
   const post = await onePost(postId, user);
   if (!post) notFound();
-  return <div className="space-y-4"><h1 className="sr-only">Post by {post.author.name}</h1><PostCard post={post} whole /><Replies postId={post.id} name={user.name} first={await repliesTo(post.id, user)} canReply /></div>;
+  return <div className="space-y-4"><h1 className="sr-only">Post by {post.author.name}</h1><PostCard post={post} whole /><Replies postId={post.id} name={user.name} photo={user.photo} first={await repliesTo(post.id, user)} canReply /></div>;
 }

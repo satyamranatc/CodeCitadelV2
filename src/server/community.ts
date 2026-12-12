@@ -9,7 +9,7 @@ import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, ReplyDoc, Role, UserDoc } from "@/lib/types";
 
 export const PAGE = 15;
-export interface Person { id: string; name: string; role: Role }
+export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface PostView {
   id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
@@ -23,8 +23,8 @@ const oid = (id: string) => new mongoose.Types.ObjectId(id);
 export const canModerate = (user: ReadyUser, authorRole: Role | null) => user.role === "admin" || (user.role === "teacher" && authorRole === "student");
 
 async function peopleById(ids: Id[]) {
-  const rows = await User.find({ _id: { $in: ids } }).select("name role").lean<UserDoc[]>();
-  const map = new Map(rows.map((u) => [String(u._id), { id: String(u._id), name: u.name, role: u.role ?? "student" } as Person]));
+  const rows = await User.find({ _id: { $in: ids } }).select("name role photo").lean<UserDoc[]>();
+  const map = new Map(rows.map((u) => [String(u._id), { id: String(u._id), name: u.name, role: u.role ?? "student", photo: u.photo } as Person]));
   return (id: Id): Person => map.get(String(id)) ?? { id: "", name: "Former member", role: "student" };
 }
 
@@ -90,10 +90,10 @@ export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(a
 
 export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  const person = await User.findById(id).select("name role isApproved createdAt").lean<UserDoc>();
+  const person = await User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>();
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
   const [member, me, followers, posts] = await Promise.all([Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id })]);
-  return { id, name: person.name, role: person.role, since: person.createdAt, bio: member?.bio ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
+  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 

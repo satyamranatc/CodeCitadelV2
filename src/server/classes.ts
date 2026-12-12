@@ -50,18 +50,18 @@ export async function listClasses(user: ReadyUser, archived = false) {
   // Matching null also finds classes from the original site, which have no archivedAt field.
   const batches = await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
     .select("name code teacherId subjectId students section room slots archivedAt createdAt")
-    .populate("teacherId", "name profileImage").populate("subjectId", "name")
+    .populate("teacherId", "name photo").populate("subjectId", "name")
     .sort({ createdAt: -1 }).lean();
   const [plans, live] = await Promise.all([planProgress(batches.map((b) => b._id)), LiveSession.find({
     batch: { $in: batches.map((b) => b._id) }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) },
   }).select("batch").lean<LiveSessionDoc[]>()]);
   const liveIds = new Set(live.map((s) => String(s.batch)));
   return batches.map((b) => {
-    const teacher = b.teacherId as unknown as { name: string } | null;
+    const teacher = b.teacherId as unknown as { name: string; photo?: string } | null;
     const subject = b.subjectId as unknown as { name: string } | null;
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
-      teacher: teacher?.name ?? "Teacher", subject: subject?.name ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
+      teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subject?.name ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
       slots: (b.slots ?? []).map(({ day, start, end }) => ({ day, start, end })),
     };
   });

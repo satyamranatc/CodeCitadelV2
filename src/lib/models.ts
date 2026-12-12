@@ -34,7 +34,7 @@ export const User = model<T.UserDoc>("User", new Schema({
   isApproved: { type: Boolean, default: false },
   class: str(),
   rollNumber: { type: String, default: () => `STU-${Math.floor(100000 + Math.random() * 900000)}` },
-  profileImage: str(), enrolledSubjects: { type: [String], default: [] },
+  profileImage: str(), photo: String, enrolledSubjects: { type: [String], default: [] },
 }, timestamps));
 
 const evaluation = new Schema({

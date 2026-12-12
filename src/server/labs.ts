@@ -46,14 +46,14 @@ export async function labTask(user: ReadyUser, classId: string, day: string) {
 /** For teachers: how each of their students has practised in the last 30 days. Their code stays private. */
 export async function labStudents(user: ReadyUser) {
   const classes = await Batch.find({ ...(user.role === "teacher" ? { teacherId: user.id } : {}), archivedAt: null }).select("students").lean<BatchDoc[]>();
-  const people = await User.find({ _id: { $in: [...new Set(classes.flatMap((c) => c.students.map(String)))].slice(0, 400) } }).select("name").lean<UserDoc[]>();
+  const people = await User.find({ _id: { $in: [...new Set(classes.flatMap((c) => c.students.map(String)))].slice(0, 400) } }).select("name photo").lean<UserDoc[]>();
   const today = dayKey(new Date()), month = Array.from({ length: 30 }, (_, i) => shiftDay(today, -i));
   const rows = await LabDay.find({ _id: { $in: people.flatMap((p) => month.map((d) => `${p._id}:${d}`)) } }).lean<LabDayDoc[]>();
   const by = Map.groupBy(rows, (r) => r._id.slice(0, -11));
   return people.map((p) => {
     const own = (by.get(String(p._id)) ?? []).map(view), langs: Record<string, number> = {};
     for (const d of own) for (const [k, v] of Object.entries(d.langs)) langs[k] = (langs[k] ?? 0) + v;
-    return { id: String(p._id), name: p.name, seconds: own.reduce((n, d) => n + d.seconds, 0), runs: own.reduce((n, d) => n + d.runs, 0), lines: own.reduce((n, d) => n + d.lines, 0), days: own.filter((d) => d.seconds >= COUNTS).length, last: own.map((d) => d.day).sort().at(-1) ?? null, lang: Object.entries(langs).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null };
+    return { id: String(p._id), name: p.name, photo: p.photo, seconds: own.reduce((n, d) => n + d.seconds, 0), runs: own.reduce((n, d) => n + d.runs, 0), lines: own.reduce((n, d) => n + d.lines, 0), days: own.filter((d) => d.seconds >= COUNTS).length, last: own.map((d) => d.day).sort().at(-1) ?? null, lang: Object.entries(langs).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null };
   }).sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name));
 }
 

@@ -9,10 +9,11 @@ import { cached } from "./cached";
 import { connectDb } from "./db";
 import { DEV_COOKIE, devAuthEnabled } from "./dev-auth";
 import { User } from "./models";
+import { googlePhoto } from "./photo";
 import type { Role, UserDoc } from "./types";
 
 export interface SessionUser {
-  id: string; name: string; email: string; image: string; role: Role | null;
+  id: string; name: string; email: string; photo: string; role: Role | null;
   approved: boolean; rollNumber: string; className: string;
 }
 
@@ -25,7 +26,7 @@ function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   const isAdmin = user.role === "admin" || (emailVerified && adminEmails().includes(user.email));
   const role = isAdmin ? "admin" : user.role;
   return {
-    id: String(user._id), name: user.name, email: user.email, image: user.profileImage || "",
+    id: String(user._id), name: user.name, email: user.email, photo: user.photo || "",
     role, approved: role !== "teacher" || user.isApproved, rollNumber: user.rollNumber || "",
     className: user.class || "",
   };
@@ -64,13 +65,16 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   await connectDb();
   const verified = profile.email_verified === true;
   const bySub = await read(profile.sub, () => User.findOne({ $or: [{ auth0Id: profile.sub }, { externalId: profile.sub }] }).lean<UserDoc>().exec());
+  const photo = googlePhoto(profile.picture);
+  // Written only when it changes, so people who joined before photos were shown get theirs on their next visit.
+  if (bySub && photo && bySub.photo !== photo) { await User.updateOne({ _id: bySub._id }, { $set: { photo } }); bySub.photo = photo; }
   if (bySub) return { state: "ok", user: toSession(bySub, verified), verified };
 
   const email = profile.email?.trim().toLowerCase();
   if (!email || !verified) return { state: "unverified" };
 
   const byEmail = await User.findOneAndUpdate(
-    { email }, { $set: { auth0Id: profile.sub } }, { returnDocument: "after" },
+    { email }, { $set: { auth0Id: profile.sub, ...(photo && { photo }) } }, { returnDocument: "after" },
   ).lean<UserDoc>();
   if (byEmail) return { state: "ok", user: toSession(byEmail, true), verified: true };
 
@@ -78,7 +82,7 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
     const created = await User.create({
       auth0Id: profile.sub, externalId: profile.sub, email,
       name: (profile.name || profile.nickname || "New member").slice(0, 100),
-      profileImage: profile.picture ?? "",
+      profileImage: profile.picture ?? "", ...(photo && { photo }),
     });
     return { state: "ok", user: toSession(created.toObject() as UserDoc, true), verified: true };
   } catch (err) {

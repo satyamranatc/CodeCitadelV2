@@ -44,7 +44,7 @@ async function shrink(file: File): Promise<Photo> {
   throw new Error("too large");
 }
 
-function Compose({ name, onPosted }: { name: string; onPosted: (p: PostView) => void }) {
+function Compose({ name, face, onPosted }: { name: string; face?: string; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();
   const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -59,7 +59,7 @@ function Compose({ name, onPosted }: { name: string; onPosted: (p: PostView) => 
     <Panel className="p-4 sm:p-5">
       <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ text, code: code ?? "", image: photo && { data: photo.data, width: photo.width, height: photo.height } }), (p) => { if (p) onPosted(p); reset(); }); }}>
         <div className="flex gap-3">
-          <Avatar name={name} className="size-10 text-sm" />
+          <Avatar name={name} photo={face} className="size-10 text-sm" />
           <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder="Share what you're learning" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
         </div>
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
@@ -122,7 +122,7 @@ export function PostCard({ post, onGone, whole }: { post: PostView; onGone?: () 
   return (
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
       <div className="flex items-center gap-3 py-2.5 pr-2 pl-4">
-        <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} className="size-9 text-sm" /></Link>
+        <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 items-center gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>
@@ -154,7 +154,7 @@ function Tile({ post }: { post: PostView }) {
 }
 
 /** The list keeps loading as you scroll. `query` is the same filter the server used for the first page. */
-export function Feed({ first, query, name, canPost, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; canPost?: boolean; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
+export function Feed({ first, query, name, photo, canPost, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; photo?: string; canPost?: boolean; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
   const [posts, setPosts] = useState(first.posts), [next, setNext] = useState(first.next), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const end = useRef<HTMLDivElement>(null), busy = useRef(false);
   async function more() {
@@ -178,7 +178,7 @@ export function Feed({ first, query, name, canPost, empty, cards = [], grid }: {
   }, [next]);
   return (
     <div className="space-y-4">
-      {canPost && name && <Compose name={name} onPosted={(p) => setPosts((x) => [p, ...x])} />}
+      {canPost && name && <Compose name={name} face={photo} onPosted={(p) => setPosts((x) => [p, ...x])} />}
       {grid && posts.length > 0 ? <div className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-2xl max-sm:-mx-4 max-sm:rounded-none sm:gap-1">{posts.map((p) => <Tile key={p.id} post={p} />)}</div> : mix(posts, cards).map(({ post: p, card }) => p ? <PostCard key={p.id} post={p} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} /> : <div key={card!.key} data-reveal>{card!.node}</div>)}
       {!posts.length && !cards.length && empty}
       {next && <div ref={end} className="flex min-h-16 items-center justify-center text-muted" role="status">{state === "failed" ? <Button variant="secondary" size="sm" onClick={() => void more()}>Load more</Button> : "Loading more posts"}</div>}
@@ -187,14 +187,14 @@ export function Feed({ first, query, name, canPost, empty, cards = [], grid }: {
 }
 
 /* ---- One post and its replies ---- */
-export function Replies({ postId, name, first, canReply }: { postId: string; name: string; first: ReplyView[]; canReply: boolean }) {
+export function Replies({ postId, name, photo, first, canReply }: { postId: string; name: string; photo?: string; first: ReplyView[]; canReply: boolean }) {
   const { pending, run } = useAction(); const [replies, setReplies] = useState(first), [text, setText] = useState("");
   return (
     <Panel className="p-4 sm:p-5">
       <h2 className="mb-4 text-lg">{replies.length ? plural(replies.length, "reply", "replies") : "No replies yet"}</h2>
-      {canReply && <form className="mb-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); run(() => replyTo({ id: postId, text }), (r) => { if (r) setReplies(r); setText(""); }); }}><Avatar name={name} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea className="field resize-none [field-sizing:content]" rows={1} aria-label="Write a reply" placeholder="Write a helpful reply" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} /><Button type="submit" disabled={pending || !text.trim()}>Reply</Button></form>}
+      {canReply && <form className="mb-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); run(() => replyTo({ id: postId, text }), (r) => { if (r) setReplies(r); setText(""); }); }}><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea className="field resize-none [field-sizing:content]" rows={1} aria-label="Write a reply" placeholder="Write a helpful reply" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} /><Button type="submit" disabled={pending || !text.trim()}>Reply</Button></form>}
       <ul className="space-y-5">{replies.map((r) => (
-        <li key={r.id} className="flex animate-[pop_260ms_ease-out] gap-3"><Link href={profileOf(r.author)} tabIndex={-1} aria-hidden><Avatar name={r.author.name} className="size-10 text-sm" /></Link>
+        <li key={r.id} className="flex animate-[pop_260ms_ease-out] gap-3"><Link href={profileOf(r.author)} tabIndex={-1} aria-hidden><Avatar name={r.author.name} photo={r.author.photo} className="size-10 text-sm" /></Link>
           <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-x-2 text-sm"><Link href={profileOf(r.author)} className="font-semibold hover:underline">{r.author.name}</Link><RoleMark role={r.author.role} /><span className="text-muted">{fmtAgo(r.at)}</span></p><RichText text={r.text} className="mt-0.5" /></div>
           {r.canDelete ? <button aria-label="Delete reply" disabled={pending} className="grid size-11 place-items-center rounded-full text-muted hover:bg-sunken hover:text-danger" onClick={() => run(() => deleteReply({ id: r.id }), () => setReplies((x) => x.filter((y) => y.id !== r.id)))}><Trash2 className="size-4.5" /></button>
             : <button aria-label={r.reported ? "Reported" : "Report reply"} disabled={pending || r.reported} className={cx("grid size-11 place-items-center rounded-full hover:bg-sunken", r.reported ? "text-danger" : "text-muted")} onClick={() => run(() => report({ id: r.id, what: "reply" }), () => setReplies((x) => x.map((y) => (y.id === r.id ? { ...y, reported: true } : y))))}><Flag className="size-4.5" /></button>}</li>
@@ -205,11 +205,11 @@ export function Replies({ postId, name, first, canReply }: { postId: string; nam
 
 /* ---- People ---- */
 /** People who posted today, with a ring, then others from the institute. */
-export function PeopleRow({ me, today, others }: { me: { id: string; name: string }; today: Person[]; others: Person[] }) {
-  const face = (p: { id: string; name: string }, ring: boolean) => <Link href={`/community/people/${p.id}`} className="group block w-18 text-center"><span className={cx("mx-auto block size-17 rounded-full p-[3px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95", ring ? "bg-brand" : "bg-line")}><span className="block rounded-full border-3 border-bg"><Avatar name={p.name} className="size-14 text-lg" /></span></span><span className="mt-1.5 block truncate text-sm">{p.name.split(" ")[0]}</span></Link>;
+export function PeopleRow({ me, today, others }: { me: { id: string; name: string; photo?: string }; today: Person[]; others: Person[] }) {
+  const face = (p: { id: string; name: string; photo?: string }, ring: boolean) => <Link href={`/community/people/${p.id}`} className="group block w-18 text-center"><span className={cx("mx-auto block size-17 rounded-full p-[3px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95", ring ? "bg-brand" : "bg-line")}><span className="block rounded-full border-3 border-bg"><Avatar name={p.name} photo={p.photo} className="size-14 text-lg" /></span></span><span className="mt-1.5 block truncate text-sm">{p.name.split(" ")[0]}</span></Link>;
   return (
     <ul aria-label="People" className="-mx-4 mb-5 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
-      <li className="relative shrink-0">{face({ id: me.id, name: me.name }, today.some((p) => p.id === me.id))}<button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button></li>
+      <li className="relative shrink-0">{face(me, today.some((p) => p.id === me.id))}<button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button></li>
       {today.filter((p) => p.id !== me.id).map((p) => <li key={p.id} className="shrink-0">{face(p, true)}</li>)}
       {others.filter((p) => !today.some((t) => t.id === p.id)).map((p) => <li key={p.id} className="shrink-0 lg:hidden">{face(p, false)}</li>)}
     </ul>

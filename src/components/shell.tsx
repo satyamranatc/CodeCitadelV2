@@ -31,15 +31,15 @@ function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
     </ul></LayoutGroup>
   );
 }
-const Person = ({ name, role }: { name: string; role: Role }) => (
-  <div className="flex min-w-0 items-center gap-3"><Avatar name={name} /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
+const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
+  <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
 );
 const SignOut = () => <form action={signOut}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
 
 /** The phone app, with its real home screen looking over the edge. Left out where a short window needs the room for the menu. */
 const GetApp = () => (
-  <a href={ANDROID_APP} className="group relative mt-4 block h-33 shrink-0 overflow-hidden rounded-2xl bg-brand text-on-brand [@media(max-height:49rem)]:hidden">
-    <span className="absolute bottom-4 left-4 w-24 leading-tight"><span className="mb-3 grid size-9 place-items-center rounded-full bg-on-brand text-brand transition-transform duration-200 group-hover:translate-y-0.5"><ArrowDown className="size-4.5" /></span><span className="block font-semibold">Get the Android app</span></span>
+  <a href={ANDROID_APP} className="group relative mt-4 block h-33 shrink-0 overflow-hidden rounded-2xl bg-[#4338ca] text-white [@media(max-height:49rem)]:hidden">
+    <span className="absolute bottom-4 left-4 w-24 leading-tight"><span className="mb-3 grid size-9 place-items-center rounded-full bg-white text-[#4338ca] transition-transform duration-200 group-hover:translate-y-0.5"><ArrowDown className="size-4.5" /></span><span className="block font-semibold">Get the Android app</span></span>
     <Image src="/phone-android.webp" alt="" width={520} height={1081} sizes="96px" className="absolute top-4 right-3 h-auto w-24 rotate-6 transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:rotate-3" />
   </a>
 );
@@ -73,7 +73,7 @@ function AppBar({ role }: { role: Role }) {
   );
 }
 
-function TabBar({ role, name }: { role: Role; name: string }) {
+function TabBar({ role, name, photo }: { role: Role; name: string; photo?: string }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   const tabs = NAV[role].slice(0, 4), inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
   const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
@@ -86,29 +86,29 @@ function TabBar({ role, name }: { role: Role; name: string }) {
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{label}</Link>;
         })}
         <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<Menu className="my-1 size-5.5" aria-hidden />More</button>}>
-          {(close) => <><NavList role={role} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} role={role} /></div><SignOut /></div></>}
+          {(close) => <><NavList role={role} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} photo={photo} role={role} /></div><SignOut /></div></>}
         </Modal>
       </m.nav>
     </LayoutGroup>
   );
 }
 
-export function Shell({ name, role, children }: { name: string; role: Role; children: React.ReactNode }) {
+export function Shell({ name, photo, role, children }: { name: string; photo?: string; role: Role; children: React.ReactNode }) {
   return (
     <div className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
       <Going />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <aside className="rail sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl p-4 lg:flex print:hidden">
+      <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
         <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
         <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} /></m.nav>
         {role !== "admin" && <GetApp />}
-        <div className="mt-4 flex items-center gap-0.5 pl-1"><div className="min-w-0 flex-1"><Person name={name} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
+        <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
       </aside>
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />
         <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9">{children}</main>
       </div>
-      <TabBar role={role} name={name} />
+      <TabBar role={role} name={name} photo={photo} />
     </div>
   );
 }

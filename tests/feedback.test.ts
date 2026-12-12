@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { ReportRow } from "@/lib/app-api";
 import { basisOf, feedbackMode, feedbackPrompt, feedbackSchema, paperText, toContent, type Item } from "@/lib/feedback-core";
-import { buildReport, mergeTopics, notesOn } from "@/lib/report-core";
+import { buildReport, mergeTopics, notesOn, levelOf, LEVELS, medals } from "@/lib/report-core";
 
 const open = { startDate: new Date(Date.now() - 1e6), status: "published" }, closed = { ...open, endDate: new Date(Date.now() - 1e3) };
 const item = (over: { a?: object; q?: object } = {}) => ({ a: { selectedAnswer: "A", isCorrect: false, marksEarned: 0, ...over.a }, q: { question: "What does len do?", questionType: "text", options: [{ id: "A", text: "Adds" }, { id: "B", text: "KEYTEXT" }], correctAnswer: "B", explanation: "WHYTEXT", marks: 1, ...over.q } }) as unknown as Item;
@@ -67,4 +67,10 @@ test("sentences need enough exams behind them", () => {
 test("the same topic adds up across exams, and small ones aren't judged", () => {
   const t = mergeTopics([{ subject: "Python", topics: [{ name: "For Loops", right: 0, total: 2 }, { name: "Lists", right: 3, total: 3 }] }, { subject: "Python", topics: [{ name: "for loops", right: 1, total: 2 }, { name: "Files", right: 0, total: 1 }] }, { subject: "Java", topics: [{ name: "For loops", right: 2, total: 2 }] }]);
   expect(t.weak).toEqual([{ name: "For Loops", subject: "Python", right: 1, total: 4 }]); expect(t.strong.map((x) => x.name)).toEqual(["Lists"]);
+});
+
+test("medals count real steps, and levels cover every score", () => {
+  const m = medals({ exams: 5, high: 0, attended: 500, coded: 2 }), of = (k: string) => m.find((x) => x.key === k)!;
+  expect(of("exams")).toMatchObject({ rank: 2, goal: 15 }); expect(of("high")).toMatchObject({ rank: 0, goal: 1 }); expect(of("attended")).toMatchObject({ rank: 4, goal: 120 }); expect(of("coded")).toMatchObject({ rank: 0, goal: 3 });
+  expect([0, 39, 40, 60, 79, 80, 100].map((v) => LEVELS[levelOf(v)]!.name)).toEqual(["Practise first", "Practise first", "Getting there", "Good", "Good", "Strong", "Strong"]);
 });

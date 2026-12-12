@@ -19,8 +19,24 @@ export function mergeTopics(notes: TopicIn[]) {
   return {
     weak: known.filter((t) => share(t) < 0.6).sort((a, b) => share(a) - share(b) || b.total - a.total).slice(0, 5),
     strong: known.filter((t) => share(t) >= 0.75).sort((a, b) => share(b) - share(a) || b.total - a.total).slice(0, 5),
+    // The topics asked about most, in an order that stays the same as scores change.
+    main: [...known].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)).slice(0, 8).sort((a, b) => a.subject.localeCompare(b.subject) || a.name.localeCompare(b.name)),
   };
 }
+
+/** How well a topic is known, best first. Words, so nobody has to guess what 60% means. */
+export const LEVELS = [{ name: "Strong", from: 80 }, { name: "Good", from: 60 }, { name: "Getting there", from: 40 }, { name: "Practise first", from: 0 }];
+export const levelOf = (percent: number) => LEVELS.findIndex((l) => percent >= l.from);
+
+export interface Deeds { exams: number; high: number; attended: number; coded: number }
+const MEDALS: { key: keyof Deeds; name: string; what: string; steps: number[] }[] = [
+  { key: "exams", name: "Exam taker", what: "exams finished", steps: [1, 5, 15, 40] },
+  { key: "high", name: "High scorer", what: "scores of 80% or more", steps: [1, 3, 10, 25] },
+  { key: "attended", name: "Always there", what: "classes attended", steps: [5, 20, 60, 120] },
+  { key: "coded", name: "Coder", what: "days of coding in Labs", steps: [3, 10, 30, 75] },
+];
+/** Medals for things that really happened. `rank` counts the steps reached; `goal` is the next one, or the last once all are done. */
+export const medals = (d: Deeds) => MEDALS.map(({ steps, ...m }) => ({ ...m, have: d[m.key], rank: steps.filter((s) => d[m.key] >= s).length, goal: steps.find((s) => d[m.key] < s) ?? steps.at(-1)! }));
 
 /** Plain sentences about what the numbers show. Each one needs enough exams behind it to be fair. */
 export function notesOn(rows: ReportRow[]) {

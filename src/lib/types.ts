@@ -8,7 +8,7 @@ export type Role = "admin" | "teacher" | "student";
 export interface UserDoc {
   _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
   role: Role | null; isApproved: boolean; class: string; rollNumber: string;
-  profileImage: string; enrolledSubjects: string[]; createdAt: Date;
+  profileImage: string; photo?: string; enrolledSubjects: string[]; createdAt: Date;
 }
 
 export interface Lecture {

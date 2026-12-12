@@ -15,7 +15,7 @@ export function ClassList({ classes, showTeacher }: { classes: ClassCard[]; show
             <span className="max-w-[85%] text-xl leading-tight font-semibold break-words [font-stretch:114%]">{c.name}</span>
           </Cover>
           <span className="flex flex-1 items-center gap-3 px-5 py-4">
-            {showTeacher && <Avatar name={c.teacher} />}
+            {showTeacher && <Avatar name={c.teacher} photo={c.teacherPhoto} />}
             <span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-medium">{showTeacher ? c.teacher : c.subject || "No subject set"}</span><span className="block truncate text-sm text-muted">{[showTeacher && c.subject !== c.name && c.subject, c.section, c.room && `Room ${c.room}`].filter(Boolean).join(", ") || (showTeacher ? "Class" : "No section set")}</span></span>
             <span className="num flex items-center gap-1.5 text-sm text-muted" title={plural(c.students, "student")}><Users className="size-4" aria-hidden />{c.students}<span className="sr-only"> students</span></span>
           </span>

@@ -35,7 +35,7 @@ export function TimingsForm({ id, slots }: { id: string; slots: Slot[] }) {
 }
 
 const ON: Record<Mark, string> = { present: "bg-brand text-on-brand", late: "bg-warn text-bg", absent: "bg-danger text-bg" };
-export interface RegisterStudent { id: string; name: string; roll: string; mark: Mark | null }
+export interface RegisterStudent { id: string; name: string; photo?: string; roll: string; mark: Mark | null }
 /** Everyone starts as present, so a teacher only taps the few who are late or missing. */
 export function RegisterForm({ id, day, when, students, taken, held, note }: { id: string; day: string; when: string; students: RegisterStudent[]; taken: boolean; held: boolean; note: string }) {
   const router = useRouter(), { pending, run } = useAction();
@@ -49,7 +49,7 @@ export function RegisterForm({ id, day, when, students, taken, held, note }: { i
     <div>
       <Panel className="overflow-hidden"><ul>{students.map((s) => (
         <li key={s.id} className="flex items-center gap-3 border-t border-line px-3 py-2.5 first:border-0 sm:px-5">
-          <Avatar name={s.name} className="size-10 text-sm max-sm:hidden" />
+          <Avatar name={s.name} photo={s.photo} className="size-10 text-sm max-sm:hidden" />
           <span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-medium">{s.name}</span><span className="block truncate text-sm text-muted">{s.roll || (marks[s.id] ? "" : "Not marked")}</span></span>
           <span role="radiogroup" aria-label={s.name} className="flex shrink-0 gap-1 rounded-xl bg-sunken p-1">{MARKS.map((m) => { const on = marks[s.id] === m.id; return <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => set({ ...marks, [s.id]: m.id })} className={cx("min-h-10 rounded-lg px-2.5 text-sm font-medium transition-[background-color,color,scale] duration-150 active:scale-95 sm:px-4", on ? ON[m.id] : "text-muted hover:text-ink")}>{m.label}</button>; })}</span>
         </li>

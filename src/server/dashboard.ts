@@ -47,7 +47,7 @@ export async function studentHome(user: ReadyUser) {
     ...todo.filter((t) => t.due).map((t) => ({ at: t.due!, title: t.title, href: t.href, what: "Due" })),
     ...upcoming.map(({ exam: e }) => ({ at: e.startDate, title: e.title, href: `/exams/${e._id}`, what: "Opens" })),
   ];
-  return { classes, todo, results: results.slice(0, 5), marked: results.filter((r) => !r.pending).slice(0, 8), upcoming, week };
+  return { classes, todo, finished: results.length, results: results.slice(0, 5), marked: results.filter((r) => !r.pending).slice(0, 8), upcoming, week };
 }
 
 export async function teacherHome(user: ReadyUser) {

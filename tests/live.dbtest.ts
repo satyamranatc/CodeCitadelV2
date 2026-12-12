@@ -50,7 +50,7 @@ test("several answers save together, and the monitor picks up new activity", asy
     { examId: exam._id, question: "b", questionType: "practical", marks: 1 },
     { examId: exam._id, question: "c", questionType: "practical", marks: 1 },
   ] as object[]);
-  const user = { id: String(student._id), name: "Asha", email: "", image: "", role: "student", approved: true, rollNumber: "", className: "" } as ReadyUser;
+  const user = { id: String(student._id), name: "Asha", email: "", photo: "", role: "student", approved: true, rollNumber: "", className: "" } as ReadyUser;
   const p = await openAttempt(String(exam._id), user, "device-1234"), send = (answers: object[], signals: object[] = []) =>
     pulse(p.attemptId, user, { deviceId: "device-1234", current: 1, answers: answers as never, signals: signals as never });
   const [a, b, c] = qs.map((q) => String(q._id));

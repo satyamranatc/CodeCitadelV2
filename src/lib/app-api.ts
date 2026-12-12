@@ -16,14 +16,14 @@ export interface StudentHome {
 export type HomeCard = { key: string } & (
   | { kind: "todo"; href: string; title: string; what: string; where: string; due: At; urgent: string }
   | { kind: "result"; href: string; title: string; subject: string; percentage: number; score: number; total: number; pending: boolean; at: At }
-  | { kind: "notice"; href: string; className: string; author: string; title: string; text: string; at: string }
+  | { kind: "notice"; href: string; className: string; author: string; photo?: string; title: string; text: string; at: string }
   | { kind: "opens"; href: string; title: string; where: string; at: string; minutes: number; questions: number }
   | { kind: "practise"; topics: Topic[] }
   | { kind: "progress"; average: number; scores: { id: string; title: string; percentage: number }[] });
 /** The teacher's and office's numbers for the last 30 days. */
 export interface Insights {
   average: number | null; taken: number; days: { at: string; count: number }[]; exams: { id: string; title: string; average: number; count: number }[];
-  help: { id: string; name: string; average: number; count: number; attemptId: string }[]; posts: { id: string; author: string; text: string; photo: boolean; at: string; replies: number }[]; reported: number;
+  help: { id: string; name: string; photo?: string; average: number; count: number; attemptId: string }[]; posts: { id: string; author: string; face?: string; text: string; photo: boolean; at: string; replies: number }[]; reported: number;
 }
 export interface TeacherHome {
   kind: "teacher"; classes: ClassCard[]; week: WeekItem[]; students: number; liveCode: number;
@@ -52,7 +52,7 @@ export type DayMark = "clear" | "stuck" | "";
 export interface PlanDayView { id: string; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string; state: DayState; at: At; mark: DayMark; clear: number; stuck: string[] }
 export interface PlanView {
   name: string; canTeach: boolean; isStudent: boolean; classSize: number; days: PlanDayView[]; finish: At;
-  students: { id: string; name: string; clear: number; stuck: number }[];
+  students: { id: string; name: string; photo?: string; clear: number; stuck: number }[];
 }
 export interface PlanChoice { key: string; name: string; about: string; days: number; parts: { name: string; titles: string[] }[] }
 export interface Syllabus {
@@ -87,7 +87,7 @@ export interface Report {
   student: { name: string; roll: string; className: string }; subjects: string[]; subject: string; rows: ReportRow[];
   totals: { marked: number; average: number; best: number; passed: number; judged: number; correct: number; wrong: number; skipped: number; seconds: number };
   bySubject: { name: string; average: number; best: number; count: number }[]; progress: { id: string; title: string; at: At; you: number; classAverage: number | null }[];
-  topics: { weak: Topic[]; strong: Topic[] }; notes: string[];
+  topics: { weak: Topic[]; strong: Topic[]; main: Topic[] }; notes: string[];
 }
 export interface Topic { name: string; subject: string; right: number; total: number }
 export interface AttemptView {
@@ -106,7 +106,7 @@ export interface Paper {
 }
 export type PulseReply = { state: "ok"; deadline: number; serverNow: number; violations: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
 
-export interface Person { id: string; name: string; role: Role }
+export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface Post { id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null; likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface Reply { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: Post[]; next: string | null }
@@ -120,7 +120,7 @@ export interface LiveActivity {
   answers: { id: string; name: string; option: string; code: string; isCorrect: boolean; marks: number; pending: boolean; feedback: string }[];
   mine: { option: string; code: string; changesLeft: number; pending: boolean; feedback: string; marks: number; isCorrect: boolean | null } | null;
 }
-export type Live = { live: false } | { live: true; id: string; title: string; startedAt: number; presentCount: number; joined: boolean; roster: { id: string; name: string; present: boolean }[]; activities: LiveActivity[] };
+export type Live = { live: false } | { live: true; id: string; title: string; startedAt: number; presentCount: number; joined: boolean; roster: { id: string; name: string; photo?: string; present: boolean }[]; activities: LiveActivity[] };
 export interface MonitorRow { id: string; name: string; state: "submitted" | "online" | "away"; answered: number; total: number; deadline: number; score: number; totalMarks: number; risk: number; band: "high" | "medium" | "low"; violations: number; events: { id: string; label: string; at: number }[] }
 export interface Monitor { now: number; monitoring: string; rows: MonitorRow[] }
 export type Result<T = unknown> = { ok: true; message?: string; data?: T } | { ok: false; message: string };

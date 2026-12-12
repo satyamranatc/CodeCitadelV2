@@ -33,7 +33,7 @@ export async function loadLive(batchId: AnyId) {
     questions, questions.then(answersTo),
     cached(`roster:${batchId}`, 20_000, async () => {
       const batch = await Batch.findById(batchId).select("students").lean<BatchDoc>();
-      return User.find({ _id: { $in: batch?.students ?? [] } }).select("name").sort({ name: 1 }).lean<UserDoc[]>().exec();
+      return User.find({ _id: { $in: batch?.students ?? [] } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>().exec();
     }),
   ]);
   const byActivity = Map.groupBy(responses, (r) => String(r.activity));
@@ -51,7 +51,7 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
     presentCount: present.size, joined: present.has(userId),
-    roster: students.map((s) => ({ id: String(s._id), name: s.name, present: present.has(String(s._id)) })),
+    roster: students.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo, present: present.has(String(s._id)) })),
     activities: activities.map((a) => {
       const own = byActivity.get(String(a._id)) ?? [];
       const mine = own.find((r) => String(r.student) === userId);

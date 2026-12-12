@@ -15,13 +15,13 @@ const ofClass = (classId: string) => ({ _id: { $gt: registerId(classId, ""), $lt
 export async function registerFor(batch: Pick<BatchDoc, "_id" | "students">, day: string) {
   const [saved, people] = await Promise.all([
     Register.findById(registerId(String(batch._id), day)).lean<RegisterDoc>(),
-    User.find({ _id: { $in: batch.students } }).select("name rollNumber").sort({ name: 1 }).lean<UserDoc[]>(),
+    User.find({ _id: { $in: batch.students } }).select("name rollNumber photo").sort({ name: 1 }).lean<UserDoc[]>(),
   ]);
   const marks = new Map(saved?.marks.map((m) => [String(m.student), m.mark]));
   return {
     taken: Boolean(saved), held: saved?.held ?? true, note: saved?.note ?? "",
     // Someone who joined after the register was taken has no mark until the teacher gives one.
-    students: people.map((p) => ({ id: String(p._id), name: p.name, roll: p.rollNumber ?? "", mark: marks.get(String(p._id)) ?? (saved?.held ? null : "present" as Mark) })),
+    students: people.map((p) => ({ id: String(p._id), name: p.name, photo: p.photo, roll: p.rollNumber ?? "", mark: marks.get(String(p._id)) ?? (saved?.held ? null : "present" as Mark) })),
   };
 }
 
@@ -29,13 +29,13 @@ export async function registerFor(batch: Pick<BatchDoc, "_id" | "students">, day
 export async function classAttendance(batch: Pick<BatchDoc, "_id" | "students">) {
   const [registers, people] = await Promise.all([
     Register.find({ ...ofClass(String(batch._id)) }).sort({ _id: 1 }).lean<RegisterDoc[]>(),
-    User.find({ _id: { $in: batch.students } }).select("name rollNumber").sort({ name: 1 }).lean<UserDoc[]>(),
+    User.find({ _id: { $in: batch.students } }).select("name rollNumber photo").sort({ name: 1 }).lean<UserDoc[]>(),
   ]);
   const held = registers.filter((r) => r.held), marks = new Map<string, Map<string, Mark>>();
   for (const r of held) for (const m of r.marks) { const s = String(m.student); if (!marks.has(s)) marks.set(s, new Map()); marks.get(s)!.set(dayOf(r), m.mark); }
   return {
     days: registers.map((r) => ({ day: dayOf(r), held: r.held, note: r.note, here: r.marks.filter((m) => m.mark !== "absent").length, of: r.marks.length })),
-    students: people.map((p) => { const own = marks.get(String(p._id)) ?? new Map<string, Mark>(); return { id: String(p._id), name: p.name, roll: p.rollNumber ?? "", marks: Object.fromEntries(own) as Record<string, Mark>, ...tally([...own.values()]) }; }),
+    students: people.map((p) => { const own = marks.get(String(p._id)) ?? new Map<string, Mark>(); return { id: String(p._id), name: p.name, photo: p.photo, roll: p.rollNumber ?? "", marks: Object.fromEntries(own) as Record<string, Mark>, ...tally([...own.values()]) }; }),
   };
 }
 
@@ -74,8 +74,8 @@ export async function missing(classes: ClassCard[]) {
   const all = perClass.flat().sort((a, b) => b.missed - a.missed).slice(0, 8);
   if (!all.length) return [];
   const members = new Set((await Batch.find({ _id: { $in: all.map((x) => x.classId) } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students.map((s) => `${b._id}${s}`)));
-  const names = new Map((await User.find({ _id: { $in: all.map((x) => x.student) } }).select("name").lean<UserDoc[]>()).map((u) => [String(u._id), u.name]));
-  return all.filter((x) => names.has(x.student) && members.has(x.classId + x.student)).map((x) => ({ ...x, name: names.get(x.student)! }));
+  const names = new Map((await User.find({ _id: { $in: all.map((x) => x.student) } }).select("name photo").lean<UserDoc[]>()).map((u) => [String(u._id), u]));
+  return all.filter((x) => names.has(x.student) && members.has(x.classId + x.student)).map((x) => ({ ...x, name: names.get(x.student)!.name, photo: names.get(x.student)!.photo }));
 }
 
 /** Other current classes that need the same room or the same teacher at the same time. */

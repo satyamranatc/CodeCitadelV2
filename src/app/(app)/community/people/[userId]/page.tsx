@@ -15,7 +15,7 @@ export default async function ProfilePage({ params }: PageProps<"/community/peop
     <>
       <header className="mb-7">
         <div className="flex items-center gap-6 sm:gap-10">
-          <span className="shrink-0 rounded-full bg-brand p-[3px]"><span className="block rounded-full border-4 border-bg"><Avatar name={p.name} className="size-20 text-2xl sm:size-28 sm:text-4xl" /></span></span>
+          <span className="shrink-0 rounded-full bg-brand p-[3px]"><span className="block rounded-full border-4 border-bg"><Avatar name={p.name} photo={p.photo} className="size-20 text-2xl sm:size-28 sm:text-4xl" /></span></span>
           <dl className="num flex flex-1 justify-around text-center">{([["posts", p.posts], ["followers", p.followers], ["following", p.following]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-muted">{v === 1 ? k.replace(/s$/, "") : k}</dt><dd className="text-2xl font-semibold">{v}</dd></div>)}</dl>
         </div>
         <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}{p.role !== "student" && <Badge tone="brand">{p.role === "admin" ? "Office" : "Teacher"}</Badge>}</h1>

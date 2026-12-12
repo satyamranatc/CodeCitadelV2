@@ -22,21 +22,21 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
   ]);
   const [names, comments] = await Promise.all([
-    User.find({ _id: { $in: posts.map((p) => p.createdBy) } }).select("name").lean<UserDoc[]>().then((u) => new Map(u.map((x) => [String(x._id), x.name]))),
+    User.find({ _id: { $in: posts.map((p) => p.createdBy) } }).select("name photo").lean<UserDoc[]>().then((u) => new Map(u.map((x) => [String(x._id), x]))),
     commentsFor(posts.map((p) => p._id), { id: user.id, canTeach }),
   ]);
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="space-y-5">
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}
-        {canTeach && <Composer classId={id} name={user.name} />}
+        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} />}
         {posts.map((p) => {
-          const author = names.get(String(p.createdBy)) ?? "Teacher";
+          const by = names.get(String(p.createdBy)), author = by?.name ?? "Teacher";
           // Posts from the original site have a separate title; ones written here start with it.
           const titled = !p.message.startsWith(p.title);
           return (
             <Panel key={String(p._id)}>
-              <div className="p-5 sm:p-6"><div className="mb-3 flex items-center gap-3"><Avatar name={author} /><div className="flex-1 leading-tight"><p className="font-medium">{author}</p><p className="text-sm text-muted" title={fmtDateTime(p.createdAt)}>{fmtAgo(p.createdAt)}</p></div>{canTeach && <DeletePost classId={id} id={String(p._id)} />}</div>{titled && <h2 className="mb-1">{p.title}</h2>}<p className="prose-text">{p.message}</p></div>
+              <div className="p-5 sm:p-6"><div className="mb-3 flex items-center gap-3"><Avatar name={author} photo={by?.photo} /><div className="flex-1 leading-tight"><p className="font-medium">{author}</p><p className="text-sm text-muted" title={fmtDateTime(p.createdAt)}>{fmtAgo(p.createdAt)}</p></div>{canTeach && <DeletePost classId={id} id={String(p._id)} />}</div>{titled && <h2 className="mb-1">{p.title}</h2>}<p className="prose-text">{p.message}</p></div>
               <div className="border-t border-line p-5 sm:px-6"><Comments classId={id} parent={String(p._id)} items={comments.get(String(p._id)) ?? []} canComment={canTeach || batch.studentsCanComment !== false} /></div>
             </Panel>
           );

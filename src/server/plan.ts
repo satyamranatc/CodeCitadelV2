@@ -24,7 +24,7 @@ export async function planView(classId: Id | string, students: Id[], user: Ready
   const plan = await ClassPlan.findById(classId).lean<ClassPlanDoc>();
   if (!plan) return null;
   const here = new Set(students.map(String)), has = (ids: Id[]) => ids.some((x) => String(x) === user.id);
-  const people = canTeach ? await User.find({ _id: { $in: students } }).select("name").sort({ name: 1 }).lean<UserDoc[]>() : [];
+  const people = canTeach ? await User.find({ _id: { $in: students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [];
   const nameOf = new Map(people.map((p) => [String(p._id), p.name])), days = inOrder(plan), taught = days.filter((d) => dayState(d) !== "todo");
   return {
     name: plan.name, canTeach, isStudent: user.role === "student", classSize: students.length,
@@ -34,7 +34,7 @@ export async function planView(classId: Id | string, students: Id[], user: Ready
       at: d.startedAt ?? d.doneAt ? new Date((d.startedAt ?? d.doneAt)!).toISOString() : null, mark: has(d.clear) ? "clear" : has(d.stuck) ? "stuck" : "",
       clear: canTeach ? d.clear.filter((x) => here.has(String(x))).length : 0, stuck: canTeach ? d.stuck.flatMap((x) => nameOf.get(String(x)) ?? []) : [],
     })),
-    students: people.map((p) => ({ id: String(p._id), name: p.name, clear: taught.filter((d) => d.clear.some((x) => String(x) === String(p._id))).length, stuck: taught.filter((d) => d.stuck.some((x) => String(x) === String(p._id))).length })),
+    students: people.map((p) => ({ id: String(p._id), name: p.name, photo: p.photo, clear: taught.filter((d) => d.clear.some((x) => String(x) === String(p._id))).length, stuck: taught.filter((d) => d.stuck.some((x) => String(x) === String(p._id))).length })),
   };
 }
 
