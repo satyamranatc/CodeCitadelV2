@@ -1,0 +1,42 @@
+/* The exam demo on the landing page: the app's own monitor and exam screens in miniature. */
+.xs .ss-stage { overflow: hidden; border-radius: 24px; background: var(--sunken); font-family: var(--font-sans); }
+.xs .ss-stage[data-layout="compact"] { border-radius: 20px; }
+.xs-window { position: absolute; top: 44px; left: 44px; width: 800px; height: 620px; background: var(--surface); box-shadow: var(--ss-shadow-hero); }
+.xs-window .ss-window__body { padding: 22px 130px 0 28px; }
+.xs-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; }
+.xs-head strong { display: block; font-size: 21px; font-weight: 600; font-stretch: 112%; line-height: 1.25; color: var(--ink); }
+.xs-head div > span { font-size: 14px; color: var(--muted); }
+.xs-tab { padding: 5px 12px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-strong); font-size: 14px; font-weight: 500; }
+.xs-focus { margin: 0 -14px 6px; padding: 4px 14px 14px; border-radius: 12px; background: var(--brand-soft); }
+.xs-row { display: flex; align-items: center; gap: 12px; height: 60px; }
+.xs-who { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.xs-name { font-size: 15px; font-weight: 500; color: var(--ink); }
+.xs-status { font-size: 13px; color: var(--muted); transition: color 200ms; }
+.xs-status[data-warn] { color: var(--danger); }
+.xs-done { width: 150px; font-size: 13px; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; }
+.xs-done i { display: block; height: 5px; margin-top: 5px; border-radius: 3px; overflow: hidden; background: var(--line); }
+.xs-done b { display: block; height: 100%; border-radius: 3px; background: var(--brand); transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.xs-time { width: 52px; text-align: right; font-size: 15px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.xs-actions { padding-left: 40px; }
+.xs-filler { border-top: 1px solid var(--line); }
+.xs-phone { position: absolute; top: 60px; right: 60px; }
+.xs-screen { padding: 18px 22px 0; color: var(--ink); background: var(--surface); height: 100%; font-family: var(--font-sans); }
+.xs-bar { display: flex; align-items: center; justify-content: space-between; font-size: 17px; color: var(--muted); }
+.xs-bar strong { font-size: 24px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; transition: color 300ms; }
+.xs-bar strong[data-added] { color: var(--brand-strong); }
+.xs-net { margin: 14px 0 22px; padding: 10px 14px; border-radius: 10px; font-size: 16px; line-height: 1.35; background: var(--sunken); color: var(--muted); transition: background 250ms, color 250ms; }
+.xs-net[data-state="off"] { background: var(--warn-soft); color: var(--warn); }
+.xs-q { margin: 0 0 12px; font-size: 22px; font-weight: 600; }
+.xs-screen pre { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; background: var(--sunken); font-family: var(--font-mono); font-size: 16px; line-height: 1.55; }
+.xs-opt { display: flex; align-items: center; gap: 14px; min-height: 54px; margin-top: 10px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: 17px; transition: background 200ms, border-color 200ms; }
+.xs-opt code { font-family: var(--font-mono); font-size: 16px; }
+.xs-opt[data-on] { border-color: var(--brand); background: var(--brand-soft); }
+
+.xs .ss-stage[data-layout="compact"] .xs-window { top: 16px; left: 16px; width: 326px; height: 420px; }
+.xs .ss-stage[data-layout="compact"] .xs-window .ss-window__body { padding: 14px 16px 0; }
+.xs .ss-stage[data-layout="compact"] .xs-head { margin-bottom: 12px; }
+.xs .ss-stage[data-layout="compact"] .xs-tab { display: none; }
+.xs .ss-stage[data-layout="compact"] .xs-focus { margin: 0 -8px 4px; padding: 2px 8px 12px; }
+.xs .ss-stage[data-layout="compact"] .xs-done { width: 66px; }
+.xs .ss-stage[data-layout="compact"] .xs-time { width: 44px; }
+.xs .ss-stage[data-layout="compact"] .xs-phone { top: 272px; right: auto; left: 31px; }

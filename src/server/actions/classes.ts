@@ -1,0 +1,231 @@
+"use server";
+import { randomInt } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
+import { fromLocalInput } from "@/lib/format";
+import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
+import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
+import { classForAction } from "../classes";
+
+const STAFF = ["teacher", "admin"] as const;
+const refresh = (id: string) => revalidatePath(`/classes/${id}`, "layout");
+const zDate = z.union([z.literal(""), z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/, "Enter a valid date and time.")]).default("");
+
+async function newCode() {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L: codes get read aloud in class
+  for (;;) {
+    const code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join("");
+    if (!(await Batch.exists({ code }))) return code;
+  }
+}
+
+const classFields = { name: zText(100, "Class name"), section: zOptional(60), room: zOptional(60), description: zOptional(500), subjectId: z.union([zId, z.literal("")]).default("") };
+export async function createClass(input: unknown) {
+  return run([...STAFF], z.object(classFields), input, async ({ subjectId, ...d }, user) => {
+    const batch = await Batch.create({ ...d, code: await newCode(), teacherId: user.id, subjectId: subjectId || undefined, studentsCanComment: true });
+    revalidatePath("/classes");
+    return { message: "Class created", data: { id: String(batch._id) } };
+  });
+}
+export async function updateClass(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, ...classFields, studentsCanComment: z.boolean() }), input, async ({ id, subjectId, ...d }, user) => {
+    await classForAction(id, user, true);
+    await Batch.updateOne({ _id: id }, { $set: { ...d, ...(subjectId && { subjectId }) }, ...(!subjectId && { $unset: { subjectId: 1 } }) });
+    refresh(id);
+    return { message: "Class saved" };
+  });
+}
+export async function resetCode(input: unknown) {
+  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user, true);
+    await Batch.updateOne({ _id: id }, { code: await newCode() });
+    refresh(id);
+    return { message: "New class code created. The old one no longer works." };
+  });
+}
+export async function setArchived(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, archived: z.boolean() }), input, async ({ id, archived }, user) => {
+    await classForAction(id, user, true);
+    await Batch.updateOne({ _id: id }, { archivedAt: archived ? new Date() : null });
+    revalidatePath("/classes", "layout");
+    return { message: archived ? "Class archived" : "Class restored" };
+  });
+}
+
+async function enrol(batch: BatchDoc, studentId: string) {
+  await Batch.updateOne({ _id: batch._id }, { $addToSet: { students: studentId } });
+  const subject = batch.subjectId && (await Subject.findById(batch.subjectId).select("name").lean());
+  if (subject) await User.updateOne({ _id: studentId }, { $addToSet: { enrolledSubjects: subject.name } });
+}
+export async function joinClass(input: unknown) {
+  return run(["student"], z.object({ code: zText(12, "Class code") }), input, async ({ code }, user) => {
+    await rateLimit("join", user.id, 10, 600);
+    const batch = await Batch.findOne({ code: code.replace(/\s/g, "").toUpperCase(), archivedAt: null }).lean<BatchDoc>();
+    if (!batch) throw new UserError("No class uses that code. Check it with your teacher.");
+    await enrol(batch, user.id);
+    revalidatePath("/classes");
+    return { message: `You joined ${batch.name}`, data: { id: String(batch._id) } };
+  });
+}
+export async function leaveClass(input: unknown) {
+  return run(["student"], z.object({ id: zId }), input, async ({ id }, user) => {
+    await Batch.updateOne({ _id: id }, { $pull: { students: user.id } });
+    revalidatePath("/classes");
+    return { message: "You left the class" };
+  });
+}
+export async function addStudent(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, email: z.email("Enter a valid email address.") }), input, async ({ id, email }, user) => {
+    const { batch } = await classForAction(id, user, true);
+    const student = await User.findOne({ email: email.toLowerCase(), role: "student" }).select("name").lean();
+    if (!student) throw new UserError("No student account uses that email. Share the class code so they can join after signing up.");
+    await enrol(batch, String(student._id));
+    refresh(id);
+    return { message: `${student.name} added` };
+  });
+}
+export async function removeStudent(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, studentId: zId }), input, async ({ id, studentId }, user) => {
+    await classForAction(id, user, true);
+    await Batch.updateOne({ _id: id }, { $pull: { students: studentId } });
+    refresh(id);
+    return { message: "Student removed. Their past work is kept." };
+  });
+}
+
+/* ---- Stream ---- */
+export async function postAnnouncement(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, message: zText(4000, "Announcement") }), input, async ({ id, message }, user) => {
+    await classForAction(id, user, true);
+    // The original site requires a title, so the first line doubles as one there.
+    await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student" });
+    refresh(id);
+    return { message: "Announcement posted" };
+  });
+}
+export async function deleteAnnouncement(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, announcementId: zId }), input, async ({ id, announcementId }, user) => {
+    await classForAction(id, user, true);
+    const gone = await Announcement.deleteOne({ _id: announcementId, batchId: id });
+    if (gone.deletedCount) await Comment.deleteMany({ parent: announcementId, batch: id });
+    refresh(id);
+    return { message: "Announcement deleted" };
+  });
+}
+export async function addComment(input: unknown) {
+  return run([], z.object({ id: zId, parent: zId, text: zText(2000, "Comment"), privateFor: zId.optional() }), input, async ({ id, parent, text, privateFor }, user) => {
+    const { batch, canTeach } = await classForAction(id, user);
+    if (privateFor && !canTeach && privateFor !== user.id) throw new UserError("You can't comment there.");
+    if (!privateFor && !canTeach && batch.studentsCanComment === false) throw new UserError("Your teacher has turned off comments in this class.");
+    const exists = (await Announcement.exists({ _id: parent, batchId: id })) ??
+      (await Classwork.exists({ _id: parent, batch: id, ...(canTeach ? {} : { status: "published" }) }));
+    if (!exists) throw new UserError("That post was removed.");
+    await Comment.create({ batch: id, parent, text, author: user.id, privateFor: privateFor ?? null });
+    refresh(id);
+  });
+}
+export async function deleteComment(input: unknown) {
+  return run([], z.object({ id: zId, commentId: zId }), input, async ({ id, commentId }, user) => {
+    const { canTeach } = await classForAction(id, user);
+    await Comment.deleteOne({ _id: commentId, batch: id, ...(canTeach ? {} : { author: user.id }) });
+    refresh(id);
+    return { message: "Comment deleted" };
+  });
+}
+
+/* ---- Classwork ---- */
+export async function saveClasswork(input: unknown) {
+  const schema = z.object({
+    id: zId, classworkId: zId.optional(), type: z.enum(["assignment", "material"]), title: zText(200, "Title"),
+    instructions: zOptional(10_000), topic: zOptional(80), links: zLinks, dueAt: zDate, allowLate: z.boolean().default(true),
+    points: z.number().min(1).max(1000).nullable().default(null), status: z.enum(["draft", "published"]),
+  });
+  return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, ...d }, user) => {
+    await classForAction(id, user, true);
+    const isAssignment = d.type === "assignment";
+    const doc = { ...d, dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
+    if (classworkId) await Classwork.updateOne({ _id: classworkId, batch: id }, doc);
+    else classworkId = String((await Classwork.create({ ...doc, batch: id, createdBy: user.id }))._id);
+    refresh(id);
+    return { message: d.status === "draft" ? "Draft saved" : "Published to the class", data: { id: classworkId } };
+  });
+}
+export async function deleteClasswork(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, classworkId: zId }), input, async ({ id, classworkId }, user) => {
+    await classForAction(id, user, true);
+    if (await Submission.exists({ classwork: classworkId, batch: id, status: { $ne: "draft" } }))
+      throw new UserError("Students have already turned in work here. Switch it to draft to hide it instead.");
+    await Promise.all([
+      Classwork.deleteOne({ _id: classworkId, batch: id }), Submission.deleteMany({ classwork: classworkId, batch: id }),
+      Comment.deleteMany({ parent: classworkId, batch: id }),
+    ]);
+    refresh(id);
+    return { message: "Deleted" };
+  });
+}
+
+export async function saveWork(input: unknown) {
+  const schema = z.object({ id: zId, classworkId: zId, text: z.string().max(50_000).default(""), links: zLinks, turnIn: z.boolean() });
+  return run(["student"], schema, input, async ({ id, classworkId, text, links, turnIn }, user) => {
+    await classForAction(id, user);
+    const work = await Classwork.findOne({ _id: classworkId, batch: id, type: "assignment", status: "published" }).lean<ClassworkDoc>();
+    if (!work) throw new UserError("This assignment is no longer available.");
+    const late = Boolean(work.dueAt && Date.now() > +new Date(work.dueAt));
+    if (turnIn && late && !work.allowLate) throw new UserError("The due date has passed and late work isn't accepted.");
+    if (turnIn && !text.trim() && !links.length) throw new UserError("Add your answer or a link before turning in.");
+    const key = { classwork: classworkId, student: user.id };
+    const current = await Submission.findOne(key).lean<SubmissionDoc>();
+    if (current?.status === "turned_in" && !turnIn) throw new UserError("Unsubmit first to change your work.");
+    await Submission.updateOne(key, {
+      $set: { text, links, ...(turnIn ? { status: "turned_in", turnedInAt: new Date(), late } : { status: "draft" }) }, $setOnInsert: { batch: id },
+    }, { upsert: true });
+    refresh(id);
+    return { message: turnIn ? "Turned in" : "Draft saved" };
+  });
+}
+export async function unsubmitWork(input: unknown) {
+  return run(["student"], z.object({ id: zId, classworkId: zId }), input, async ({ id, classworkId }, user) => {
+    await classForAction(id, user);
+    const done = await Submission.updateOne({ classwork: classworkId, student: user.id, status: "turned_in" }, { status: "draft", turnedInAt: null, late: false });
+    if (!done.modifiedCount) throw new UserError("Your teacher has already returned this work.");
+    refresh(id);
+    return { message: "Unsubmitted. Turn it in again when you're ready." };
+  });
+}
+export async function returnWork(input: unknown) {
+  const schema = z.object({ id: zId, classworkId: zId, studentId: zId, grade: z.number().min(0).nullable(), feedback: zOptional(4000) });
+  return run([...STAFF], schema, input, async ({ id, classworkId, studentId, grade, feedback }, user) => {
+    const { batch } = await classForAction(id, user, true);
+    const work = await Classwork.findOne({ _id: classworkId, batch: id }).lean<ClassworkDoc>();
+    if (!work || !batch.students.some((s) => String(s) === studentId)) throw new UserError("That student is no longer in this class.");
+    if (grade !== null && work.points !== null && grade > work.points) throw new UserError(`The most this assignment can score is ${work.points}.`);
+    await Submission.updateOne({ classwork: classworkId, student: studentId }, {
+      $set: { grade, feedback, status: "returned", returnedAt: new Date() }, $setOnInsert: { batch: id },
+    }, { upsert: true });
+    refresh(id);
+    return { message: "Returned to student" };
+  });
+}
+
+/* ---- Lectures ---- */
+export async function saveLecture(input: unknown) {
+  const url = z.union([z.literal(""), z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://")]).default("");
+  const schema = z.object({ id: zId, lectureId: zId.optional(), title: zText(200, "Title"), description: zOptional(4000), moduleTitle: zOptional(120), youtubeUrl: url, notesUrl: url });
+  return run([...STAFF], schema, input, async ({ id, lectureId, ...d }, user) => {
+    await classForAction(id, user, true);
+    if (lectureId) await Batch.updateOne({ _id: id, "lectures._id": lectureId }, { $set: Object.fromEntries(Object.entries(d).map(([k, v]) => [`lectures.$.${k}`, v])) });
+    else await Batch.updateOne({ _id: id }, { $push: { lectures: { ...d, date: new Date() } } });
+    refresh(id);
+    return { message: "Lecture saved" };
+  });
+}
+export async function deleteLecture(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, lectureId: zId }), input, async ({ id, lectureId }, user) => {
+    await classForAction(id, user, true);
+    await Batch.updateOne({ _id: id }, { $pull: { lectures: { _id: lectureId } } });
+    refresh(id);
+    return { message: "Lecture deleted" };
+  });
+}

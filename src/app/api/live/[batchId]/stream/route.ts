@@ -1,0 +1,46 @@
+import { UserError } from "@/lib/action";
+import { connectDb } from "@/lib/db";
+import { AuthError, requirePollingUser } from "@/lib/session";
+import { liveAccess } from "@/server/classes";
+import { viewLive } from "@/server/live";
+import { watchLive } from "@/server/live-hub";
+
+/** The free plan stops a function at 300 seconds, so each stream ends itself first and the browser reconnects. */
+export const maxDuration = 300;
+const lifetime = () => 240_000 + Math.random() * 40_000; // spread out, so a class doesn't reconnect all at once
+
+export async function GET(req: Request, { params }: RouteContext<"/api/live/[batchId]/stream">) {
+  try {
+    const user = await requirePollingUser(), id = (await params).batchId;
+    await connectDb();
+    const { canTeach } = await liveAccess(id, user);
+    const text = new TextEncoder();
+    let close = () => {};
+    const body = new ReadableStream<Uint8Array>({
+      start(out) {
+        let open = true, last = "", leave = () => {};
+        const write = (s: string) => { if (open) try { out.enqueue(text.encode(s)); } catch { close(); } };
+        const beat = setInterval(() => write(": still here\n\n"), 25_000), end = setTimeout(() => close(), lifetime());
+        close = () => {
+          if (!open) return;
+          open = false; clearInterval(beat); clearTimeout(end); leave();
+          try { out.close(); } catch { /* the browser already went away */ }
+        };
+        write("retry: 1000\n\n");
+        leave = watchLive(id, (data) => {
+          const next = JSON.stringify(viewLive(data, user.id, canTeach));
+          if (next !== last) { last = next; write(`data: ${next}\n\n`); }
+          if (!data) close();
+        });
+        if (!open) leave(); // the class had already ended, so it closed before `leave` was known
+        req.signal.addEventListener("abort", () => close());
+      },
+      cancel() { close(); },
+    });
+    return new Response(body, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" } });
+  } catch (err) {
+    const status = err instanceof AuthError ? 401 : err instanceof UserError ? 403 : 500;
+    if (status === 500) console.error("[live stream]", err);
+    return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+  }
+}

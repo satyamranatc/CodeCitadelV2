@@ -1,0 +1,59 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { addStudent, createClass, joinClass, updateClass } from "@/server/actions/classes";
+import { Modal, useAction } from "./client";
+import { Button, Check, Field } from "./ui";
+
+type Option = { id: string; name: string };
+const text = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+export function JoinClass() {
+  const { pending, run } = useAction(); const router = useRouter();
+  return (
+    <Modal title="Join a class" trigger={<Button>Join a class</Button>}>{(close) => (
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => joinClass({ code: text(f, "code") }), (d) => { close(); if (d) router.push(`/classes/${d.id}`); }); }}>
+        <Field label="Class code" hint="Six letters and numbers, from your teacher."><input name="code" required autoFocus autoComplete="off" maxLength={12} className="field text-xl font-medium tracking-[0.2em] uppercase" /></Field>
+        <Button type="submit" disabled={pending}>Join class</Button>
+      </form>
+    )}</Modal>
+  );
+}
+
+interface ClassValues { name: string; section: string; room: string; description: string; subjectId: string }
+function ClassFields({ subjects, value }: { subjects: Option[]; value?: ClassValues }) {
+  return (
+    <>
+      <Field label="Class name"><input name="name" required maxLength={100} defaultValue={value?.name} className="field" placeholder="Python, evening batch" /></Field>
+      <div className="grid gap-5 sm:grid-cols-2"><Field label="Section (optional)"><input name="section" maxLength={60} defaultValue={value?.section} className="field" /></Field><Field label="Room (optional)"><input name="room" maxLength={60} defaultValue={value?.room} className="field" /></Field></div>
+      <Field label="Syllabus" hint="Adds the subject's roadmap and practice assignments to the class."><select name="subjectId" defaultValue={value?.subjectId ?? ""} className="field"><option value="">No syllabus</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+      <Field label="Description (optional)"><textarea name="description" rows={3} maxLength={500} defaultValue={value?.description} className="field" /></Field>
+    </>
+  );
+}
+const read = (f: FormData) => ({ name: text(f, "name"), section: text(f, "section"), room: text(f, "room"), description: text(f, "description"), subjectId: text(f, "subjectId") });
+
+export function NewClass({ subjects }: { subjects: Option[] }) {
+  const { pending, run } = useAction(); const router = useRouter();
+  return (
+    <Modal title="Create a class" trigger={<Button>New class</Button>}>{(close) => (
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => createClass(read(f)), (d) => { close(); if (d) router.push(`/classes/${d.id}`); }); }}><ClassFields subjects={subjects} /><Button type="submit" disabled={pending}>Create class</Button></form>
+    )}</Modal>
+  );
+}
+export function ClassSettingsForm({ id, subjects, value, studentsCanComment }: { id: string; subjects: Option[]; value: ClassValues; studentsCanComment: boolean }) {
+  const { pending, run } = useAction();
+  return (
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => updateClass({ id, ...read(f), studentsCanComment: f.has("comments") })); }}>
+      <ClassFields subjects={subjects} value={value} /><Check name="comments" defaultChecked={studentsCanComment} label="Students can comment on posts" hint="Private comments to you always stay on." /><Button type="submit" disabled={pending}>Save class</Button>
+    </form>
+  );
+}
+export function AddStudent({ id }: { id: string }) {
+  const { pending, run } = useAction(); const [email, setEmail] = useState("");
+  return (
+    <form className="flex w-full gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); run(() => addStudent({ id, email }), () => setEmail("")); }}>
+      <input type="email" required aria-label="Student's email" placeholder="Student's email" value={email} onChange={(e) => setEmail(e.target.value)} className="field sm:w-72" /><Button type="submit" variant="secondary" disabled={pending}>Add student</Button>
+    </form>
+  );
+}

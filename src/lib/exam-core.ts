@@ -1,0 +1,144 @@
+/** Exam rules with no database or framework in them, so every one can be unit tested. */
+import type { AnswerVisibility, MonitoringLevel } from "./types";
+
+/** Covers network delay on the final save, not extra working time. */
+export const SUBMIT_GRACE_MS = 15_000;
+/** How often an exam checks in when nothing is being answered, and how long before a student counts as gone. */
+export const HEARTBEAT_MS = 30_000, FINAL_HEARTBEAT_MS = 10_000, GONE_AFTER_MS = 75_000;
+
+interface Window { startDate: Date | string; endDate?: Date | string | null; status: string }
+export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
+
+export function examPhase(exam: Window, now = Date.now()): ExamPhase {
+  if (exam.status === "draft") return "draft";
+  if (exam.status === "expired") return "closed";
+  if (now < +new Date(exam.startDate)) return "upcoming";
+  if (exam.endDate && now > +new Date(exam.endDate)) return "closed";
+  return "open";
+}
+
+export function deadlineOf(attempt: { startedAt: Date | string; extraMinutes?: number }, durationMin: number) {
+  return +new Date(attempt.startedAt) + (durationMin + (attempt.extraMinutes ?? 0)) * 60_000;
+}
+export const isOverdue = (deadline: number, now = Date.now()) => now > deadline + SUBMIT_GRACE_MS;
+
+/** Exams from the original site have no limit set and allowed unlimited retakes, so that is kept. */
+export const attemptsAllowed = (exam: { maxAttempts?: number }) => exam.maxAttempts || Infinity;
+
+export function canSeeAnswers(
+  exam: Window & { answerVisibility?: AnswerVisibility }, attemptStatus: string, retakesLeft: boolean, now = Date.now(),
+) {
+  if (attemptStatus === "in-progress") return false;
+  const rule = exam.answerVisibility ?? "after-submit";
+  if (rule === "never") return false;
+  if (rule === "after-close") return examPhase(exam, now) === "closed";
+  // Showing the key before a retake would hand over the answers to the next attempt.
+  return !retakesLeft || examPhase(exam, now) === "closed";
+}
+
+/** Stable shuffle: the same attempt always gets the same order, with nothing extra to store. */
+export function seededShuffle<T>(items: readonly T[], seed: string): T[] {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const next = () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/* ---- Scoring ---- */
+interface ScoredAnswer {
+  questionId: unknown; selectedAnswer?: string | null; submittedCode?: string | null;
+  isCorrect?: boolean; marksEarned?: number; needsReview?: boolean; gradedBy?: string;
+}
+interface ScoredQuestion {
+  _id: unknown; questionType: string; correctAnswer?: string; marks: number; negativeMark?: number;
+}
+
+export interface Tally { score: number; percentage: number; correctCount: number; wrongCount: number; skippedCount: number; pending: number }
+
+/** Marks MCQs in place; coding answers are flagged for review until they have been graded. */
+export function gradeAnswers<A extends ScoredAnswer>(answers: A[], questions: ScoredQuestion[]): (A & ScoredAnswer)[] {
+  const byId = new Map(questions.map((q) => [String(q._id), q]));
+  return answers.map((a) => {
+    const q = byId.get(String(a.questionId));
+    if (!q || a.gradedBy === "teacher") return a;
+    if (q.questionType === "practical") {
+      const written = Boolean(a.submittedCode?.trim());
+      return { ...a, isCorrect: false, marksEarned: 0, needsReview: written };
+    }
+    const isCorrect = Boolean(a.selectedAnswer) && a.selectedAnswer === q.correctAnswer;
+    return { ...a, isCorrect, marksEarned: isCorrect ? q.marks : 0, needsReview: false, gradedBy: "auto" };
+  });
+}
+
+export function tally(answers: ScoredAnswer[], questions: ScoredQuestion[], negativeMarking = 0): Tally {
+  const byId = new Map(questions.map((q) => [String(q._id), q]));
+  let raw = 0, total = 0, correctCount = 0, wrongCount = 0, skippedCount = 0, pending = 0;
+  for (const a of answers) {
+    const q = byId.get(String(a.questionId));
+    if (!q) continue;
+    total += q.marks;
+    const answered = q.questionType === "practical" ? Boolean(a.submittedCode?.trim()) : Boolean(a.selectedAnswer);
+    if (!answered) { skippedCount++; continue; }
+    if (a.needsReview) { pending++; continue; }
+    raw += a.marksEarned ?? 0;
+    if (a.isCorrect) correctCount++;
+    else {
+      wrongCount++;
+      // Partly correct code keeps its marks; only a zero-mark answer is penalised.
+      if (!a.marksEarned) raw -= q.negativeMark || negativeMarking || 0;
+    }
+  }
+  const score = Math.max(0, round2(raw));
+  return { score, percentage: total ? round2((score / total) * 100) : 0, correctCount, wrongCount, skippedCount, pending };
+}
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/* ---- Monitoring ---- */
+export const SIGNALS = {
+  tab_hidden: { label: "Left the exam tab", weight: 12 },
+  window_blur: { label: "Clicked outside the exam", weight: 6 },
+  fullscreen_exit: { label: "Left full screen", weight: 8 },
+  paste: { label: "Pasted text", weight: 10 },
+  copy: { label: "Copied text", weight: 6 },
+  shortcut: { label: "Used a blocked shortcut", weight: 5 },
+  second_device: { label: "Opened on another device or tab", weight: 25 },
+  returned: { label: "Came back to the exam", weight: 0 },
+  offline: { label: "Lost connection", weight: 0 },
+  large_insert: { label: "Large block of code appeared at once", weight: 14 },
+} as const;
+export type Signal = keyof typeof SIGNALS;
+export const isSignal = (s: string): s is Signal => s in SIGNALS;
+
+/** Copy and shortcuts matter less, and a dropped connection is nobody's fault. */
+export const countsAsViolation = (s: Signal) => SIGNALS[s].weight >= 6;
+
+export interface RiskEvent { type: string; durationMs?: number }
+/** 0–100. Repeats add less each time, and long absences add more than brief ones. */
+export function riskScore(events: RiskEvent[]) {
+  const seen: Record<string, number> = {};
+  let score = 0;
+  for (const e of events) {
+    if (!isSignal(e.type)) continue;
+    const n = (seen[e.type] = (seen[e.type] ?? 0) + 1);
+    const away = Math.min(2, 1 + (e.durationMs ?? 0) / 60_000);
+    score += (SIGNALS[e.type].weight * away) / Math.sqrt(n);
+    // Leaving is reported at once; how long it lasted is only known on return.
+    if (e.type === "returned") score += Math.min(15, (e.durationMs ?? 0) / 8_000);
+  }
+  return Math.min(100, Math.round(score));
+}
+export const riskBand = (score: number): "high" | "medium" | "low" => (score >= 50 ? "high" : score >= 20 ? "medium" : "low");
+
+export function defaultMonitoring(exam: { monitoring?: MonitoringLevel; kind?: string }): MonitoringLevel {
+  return exam.monitoring ?? (exam.kind === "quiz" ? "off" : "standard");
+}

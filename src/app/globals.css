@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #ffffff; --surface: #ffffff; --sunken: #f5f7fb; --line: #e2e8f0; --line-strong: #7f8ba0;
+  --ink: #0f172a; --muted: #475569;
+  --brand: #4f46e5; --brand-strong: #4338ca; --brand-mid: #818cf8; --brand-pale: #c7d2fe; --brand-soft: #eef2ff; --on-brand: #ffffff;
+  --gold: #8a5a00; --gold-soft: #fef3c7; --gold-mark: #f59e0b;
+  --danger: #be123c; --danger-soft: #fff1f2; --warn: #92500a; --warn-soft: #fef3c7;
+  /* The citadel on the landing page: top, left and right of walls (w), stairs (s) and rock (r). */
+  --wt: #dfe4ff; --wl: #7c83f5; --wr: #4f46e5; --st: #ffffff; --sl: #c4b5fd; --sr: #8b5cf6; --rl: #3a34a8; --rr: #29246f;
+  color-scheme: light;
+}
+.dark {
+  --bg: #000000; --surface: #0c0c0f; --sunken: #16161b; --line: #2a2a32; --line-strong: #6b7080;
+  --ink: #ffffff; --muted: #b4b8c4;
+  --brand: #818cf8; --brand-strong: #a5b4fc; --brand-mid: #6366f1; --brand-pale: #3730a3; --brand-soft: #1e1b4b; --on-brand: #0b0a24;
+  --gold: #fbbf24; --gold-soft: #33260a; --gold-mark: #f59e0b;
+  --danger: #fb7185; --danger-soft: #3a0d18; --warn: #fbbf24; --warn-soft: #33260a;
+  --wt: #a5b4fc; --wl: #5b5fe8; --wr: #3a32b4; --st: #ede9fe; --sl: #a78bfa; --sr: #7c3aed; --rl: #25215f; --rr: #18153f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-sunken: var(--sunken);
+  --color-line: var(--line); --color-line-strong: var(--line-strong); --color-ink: var(--ink); --color-muted: var(--muted);
+  --color-brand: var(--brand); --color-brand-strong: var(--brand-strong); --color-brand-mid: var(--brand-mid);
+  --color-brand-pale: var(--brand-pale); --color-brand-soft: var(--brand-soft); --color-on-brand: var(--on-brand);
+  --color-gold: var(--gold); --color-gold-soft: var(--gold-soft); --color-gold-mark: var(--gold-mark);
+  --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-warn: var(--warn); --color-warn-soft: var(--warn-soft);
+  --font-sans: var(--font-anek), system-ui, sans-serif; --font-mono: var(--font-code), ui-monospace, monospace;
+}
+
+@layer base {
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.55; }
+  /* One family, two voices: headings run wide, data runs narrow. */
+  h1, h2, h3 { font-stretch: 114%; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: 1.75rem; letter-spacing: -0.012em; }
+  h2 { font-size: 1.25rem; }
+  h3 { font-size: 1.0625rem; }
+  table { font-stretch: 94%; font-variant-numeric: tabular-nums; }
+  button, [role="button"], summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  ::selection { background: var(--brand-pale); color: var(--ink); }
+  ::placeholder { color: var(--muted); opacity: 0.75; }
+}
+
+@utility num { font-variant-numeric: tabular-nums; }
+@utility prose-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
+@utility field {
+  width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--ink); transition: border-color 150ms;
+  &:hover { border-color: var(--muted); }
+  &:focus { border-color: var(--brand); outline: 1px solid var(--brand); }
+  &:disabled { background: var(--sunken); color: var(--muted); }
+}
+@utility code-block {
+  font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.6; white-space: pre; overflow-x: auto; tab-size: 4;
+  background: var(--sunken); border-radius: 8px; padding: 0.875rem 1rem;
+}
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+@keyframes light { from { fill: var(--wl); } }
+@keyframes drift { 50% { transform: translateY(-10px); } }
+@keyframes pulse-dot { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* The institute's name in its own colours: black into teal, or white into teal after dark. */
+.prime-step {
+  background: linear-gradient(95deg, #0b1515 5%, #006666 48%, #00a3a3 100%) text; color: transparent; padding-block: 0.08em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  transition: filter 200ms;
+  &:hover { filter: brightness(1.25); }
+}
+.dark .prime-step { background-image: linear-gradient(95deg, #ffffff 10%, #b2d8d8 45%, #2fb8b8 100%); }
+
+/* Phones: behave like an app rather than a document. */
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  a, button, label, summary, select { touch-action: manipulation; }
+  @media (display-mode: standalone) { body { overscroll-behavior-y: none; } }
+}
+@keyframes sheet { from { transform: translateY(100%); } }

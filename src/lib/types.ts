@@ -1,0 +1,159 @@
+import type { Types } from "mongoose";
+
+export type Id = Types.ObjectId;
+export type AnyId = Id | string;
+export type Role = "admin" | "teacher" | "student";
+
+export interface UserDoc {
+  _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
+  role: Role | null; isApproved: boolean; class: string; rollNumber: string;
+  profileImage: string; enrolledSubjects: string[]; createdAt: Date;
+}
+
+export interface Lecture {
+  _id: Id; title: string; description: string; youtubeUrl: string; notesUrl: string;
+  moduleTitle: string; date: Date; tags: string[]; order: number; createdAt: Date;
+}
+export interface Evaluation {
+  score: number; maxScore: number; percentage: number; grade: string; summary: string;
+  partScores: { partTitle: string; score: number; maxScore: number; remarks: string }[];
+  strengths: string[]; improvements: string[]; evaluatedAt: Date;
+}
+export interface SyllabusSubmission {
+  assignmentCode: string; answerText: string; link: string; notes: string;
+  status: "pending" | "graded"; evaluation: Evaluation | null; submittedAt: Date;
+}
+export interface StudentProgress {
+  _id?: Id; studentId: Id; completedSteps: string[]; completedLectures: Id[];
+  completedAssignments: string[]; completedAssignmentTasks: string[];
+  assignmentSubmissions: SyllabusSubmission[]; lastUpdated: Date;
+}
+export interface BatchDoc {
+  _id: Id; name: string; code: string; teacherId: Id; subjectId?: Id; students: Id[];
+  lectures: Lecture[]; studentProgress: StudentProgress[]; createdAt: Date;
+  /* added by this app */
+  section?: string; room?: string; description?: string; archivedAt?: Date | null;
+  studentsCanComment?: boolean;
+}
+
+export interface SyllabusAssignment {
+  _id?: Id; code: string; title: string; topics: string;
+  level: "Beginner" | "Intermediate" | "Advanced"; objective: string;
+  parts: { title: string; tasks: string[] }[]; guidelines: string[];
+  bonusChallenge: string; learningGoal: string; order: number;
+}
+export interface SubjectModule { _id: Id; title: string; description: string; order: number; roadmapSteps: string[] }
+export interface SubjectDoc {
+  _id: Id; name: string; class: string; createdBy: Id; modules: SubjectModule[];
+  assignments: SyllabusAssignment[];
+}
+
+export type MonitoringLevel = "off" | "standard" | "strict";
+export type AnswerVisibility = "after-submit" | "after-close" | "never";
+
+export interface ExamDoc {
+  _id: Id; title: string; teacherId: Id; class: string; subject: string; description: string;
+  duration: number; totalMarks: number; passingMarks: number; negativeMarking: number;
+  shuffleQuestions: boolean; shuffleOptions: boolean; status: "draft" | "published" | "expired";
+  startDate: Date; endDate?: Date | null; questionCount: number;
+  difficulty: "easy" | "medium" | "hard" | "mixed"; examType: "classroom" | "open";
+  examFormat: "mcq" | "practical" | "mixed"; programmingLanguage: string; batches: Id[];
+  expiresAt?: Date | null; createdAt: Date;
+  /* added by this app */
+  kind?: "exam" | "quiz"; maxAttempts?: number; monitoring?: MonitoringLevel;
+  violationLimit?: number; answerVisibility?: AnswerVisibility;
+}
+
+export interface TestCase { input: string; output: string; isSample?: boolean }
+export interface QuestionDoc {
+  _id: Id; examId: Id; question: string; questionType: "text" | "image" | "code" | "practical";
+  imageUrl: string; codeSnippet: string; options: { id: string; text: string }[];
+  correctAnswer?: string; testCases: TestCase[]; marks: number; negativeMark: number;
+  difficulty: "easy" | "medium" | "hard"; explanation: string; createdAt: Date;
+}
+
+export interface TestResult { input: string; expectedOutput: string; actualOutput: string; passed: boolean; error: string | null }
+export interface AnswerDoc {
+  questionId: Id; selectedAnswer: string | null; submittedCode: string | null;
+  testCaseResults: TestResult[]; isCorrect: boolean; marksEarned: number; aiFeedback: string;
+  markedForReview: boolean; timeTaken: number;
+  /* added by this app */
+  needsReview?: boolean; gradedBy?: "auto" | "ai" | "teacher";
+}
+export interface AttemptDoc {
+  _id: Id; studentId: Id; examId: Id; answers: AnswerDoc[]; score: number; totalMarks: number;
+  percentage: number; correctCount: number; wrongCount: number; skippedCount: number;
+  timeTaken: number; status: "in-progress" | "submitted" | "auto-submitted"; violations: number;
+  startedAt: Date; submittedAt: Date | null; createdAt: Date;
+  /* added by this app */
+  attemptNo?: number; extraMinutes?: number; lastSeenAt?: Date; deviceId?: string;
+  currentQuestion?: number; submitReason?: string;
+  notices?: { _id: Id; text: string; at: Date }[];
+}
+
+export interface MonitorEventDoc {
+  _id: Id; attemptId: Id; examId: Id; studentId: Id; type: string; at: Date;
+  durationMs: number; detail: string;
+}
+
+export interface LiveSessionDoc {
+  _id: Id; batch: Id; teacher: Id; title: string; status: "live" | "ended"; startedAt: Date;
+  endedAt: Date | null; lastActivityAt: Date; endReason: string;
+  attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
+}
+export interface LiveActivityDoc {
+  _id: Id; session: Id; batch: Id; type: "mcq" | "practical"; language: string; question: string;
+  options: { id: string; text: string }[]; correctAnswer: string; starterCode: string;
+  testCases: TestCase[]; explanation: string; marks: number; status: "open" | "closed";
+  openedAt: Date; closedAt: Date | null; createdAt: Date;
+}
+export interface LiveResponseDoc {
+  _id: Id; activity: Id; session: Id; batch: Id; student: Id; selectedOption: string;
+  changeCount: number; answerHistory: { from: string; to: string; changedAt: Date }[];
+  submittedCode: string; testResults: TestResult[]; isCorrect: boolean; marksEarned: number;
+  aiFeedback: string; timeTakenMs: number; submittedAt: Date; pendingReview?: boolean;
+}
+
+export interface AnnouncementDoc {
+  _id: Id; title: string; message: string; targetRole: "all" | "teacher" | "student";
+  createdBy: Id; batchId?: Id; createdAt: Date;
+}
+export interface CertificateDoc {
+  _id: Id; certificateId: string; studentName: string; courseName: string; issueDate: Date;
+  duration: string; grade: string; instituteName: string; remarks: string;
+  status: "valid" | "revoked"; issuedBy: Id | null; createdAt: Date;
+}
+export interface CallbackDoc {
+  _id: Id; name: string; classOrSchool: string; contactNumber: string; address: string;
+  message: string; status: "pending" | "contacted" | "resolved"; adminNotes: string; createdAt: Date;
+}
+export interface NoteDoc {
+  _id: Id; batch: Id; teacher: Id; date: Date; title: string; summary: string; keyPoints: string[];
+  codeExamples: { title: string; language: string; code: string; explanation: string }[];
+  quickRevision: string[]; status: string; isPublished: boolean;
+}
+
+/* New collections owned by this app */
+export interface LinkItem { label: string; url: string }
+export interface ClassworkDoc {
+  _id: Id; batch: Id; createdBy: Id; type: "assignment" | "material"; title: string;
+  instructions: string; topic: string; links: LinkItem[]; points: number | null;
+  dueAt: Date | null; allowLate: boolean; status: "draft" | "published"; createdAt: Date;
+}
+export interface SubmissionDoc {
+  _id: Id; classwork: Id; batch: Id; student: Id; text: string; links: LinkItem[];
+  status: "draft" | "turned_in" | "returned"; turnedInAt: Date | null; late: boolean;
+  grade: number | null; feedback: string; returnedAt: Date | null; updatedAt: Date;
+}
+export interface CommentDoc {
+  _id: Id; batch: Id; parent: Id; author: Id; text: string;
+  /** Set for private comments: only this student and the teacher can read them. */
+  privateFor: Id | null; createdAt: Date;
+}
+
+/** What a Mongo document becomes once it crosses to the browser as JSON. */
+export type Json<T> = T extends Types.ObjectId | Date ? string
+  : T extends (infer U)[] ? Json<U>[]
+  : T extends object ? { [K in keyof T]: Json<T[K]> }
+  : T;
+export const plain = <T,>(value: T): Json<T> => JSON.parse(JSON.stringify(value));

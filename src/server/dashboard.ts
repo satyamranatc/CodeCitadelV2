@@ -1,0 +1,68 @@
+import "server-only";
+import { examPhase } from "@/lib/exam-core";
+import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveResponse, Submission, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
+import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
+import { listClasses } from "./classes";
+
+export async function examsForStudent(user: ReadyUser) {
+  const mine = await Batch.find({ students: user.id }).distinct("_id");
+  const exams = await Exam.find({ status: { $in: ["published", "expired"] }, $or: [{ examType: "open" }, { batches: { $in: mine } }] }).sort({ startDate: -1 }).limit(200).lean<ExamDoc[]>();
+  const attempts = await Attempt.find({ studentId: user.id, examId: { $in: exams.map((e) => e._id) } }).select("-answers").lean<AttemptDoc[]>();
+  const byExam = new Map(attempts.map((a) => [String(a.examId), a]));
+  return exams.map((exam) => ({ exam, phase: examPhase(exam), attempt: byExam.get(String(exam._id)) ?? null }));
+}
+
+export async function resultsForStudent(userId: string) {
+  const find = (m: typeof Attempt) => m.find({ studentId: userId, status: { $ne: "in-progress" } }).select("examId score totalMarks percentage submittedAt attemptNo status answers.needsReview").lean<AttemptDoc[]>();
+  const all = [...(await find(Attempt)), ...(await find(AttemptArchive))].sort((a, b) => +new Date(b.submittedAt ?? 0) - +new Date(a.submittedAt ?? 0));
+  const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
+  return all.map((a) => ({ attempt: a, exam: exams.get(String(a.examId)) ?? null, pending: a.answers.some((x) => x.needsReview) }));
+}
+
+export async function studentHome(user: ReadyUser) {
+  const classes = await listClasses(user);
+  const ids = classes.map((c) => c.id);
+  const [exams, work, results] = await Promise.all([
+    examsForStudent(user),
+    Classwork.find({ batch: { $in: ids }, type: "assignment", status: "published" }).sort({ dueAt: 1 }).lean<ClassworkDoc[]>(),
+    resultsForStudent(user.id),
+  ]);
+  const done = new Set((await Submission.find({ student: user.id, classwork: { $in: work.map((w) => w._id) }, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()).map((s) => String(s.classwork)));
+  const nameOf = new Map(classes.map((c) => [c.id, c.name]));
+  const todo = [
+    ...exams.filter((e) => e.phase === "open" && (!e.attempt || e.attempt.status === "in-progress")).map((e) => ({
+      key: String(e.exam._id), href: `/exams/${e.exam._id}`, title: e.exam.title, kind: e.exam.kind === "quiz" ? "Quiz" : "Exam",
+      where: e.exam.subject, due: e.exam.endDate ?? null, urgent: e.attempt?.status === "in-progress" ? "In progress" : "",
+    })),
+    ...work.filter((w) => !done.has(String(w._id)) && (w.allowLate || !w.dueAt || +new Date(w.dueAt) > Date.now())).map((w) => ({
+      key: String(w._id), href: `/classes/${w.batch}/classwork/${w._id}`, title: w.title, kind: "Assignment", where: nameOf.get(String(w.batch)) ?? "",
+      due: w.dueAt, urgent: w.dueAt && +new Date(w.dueAt) < Date.now() ? "Late" : "",
+    })),
+  ].sort((a, b) => Number(b.urgent === "In progress") - Number(a.urgent === "In progress") || +new Date(a.due ?? 8e15) - +new Date(b.due ?? 8e15));
+  return { classes, todo, results: results.slice(0, 5), upcoming: exams.filter((e) => e.phase === "upcoming") };
+}
+
+export async function teacherHome(user: ReadyUser) {
+  const own = user.role === "admin" ? {} : { teacherId: user.id };
+  const [classes, exams] = await Promise.all([listClasses(user), Exam.find(own).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>()]);
+  const examIds = exams.map((e) => e._id), classIds = classes.map((c) => c.id);
+  const [toMark, working, turnedIn, liveCode, teachers, enquiries] = await Promise.all([
+    Attempt.find({ examId: { $in: examIds }, "answers.needsReview": true, status: { $ne: "in-progress" } }).select("examId").lean<AttemptDoc[]>(),
+    Attempt.find({ examId: { $in: examIds }, status: "in-progress" }).select("examId").lean<AttemptDoc[]>(),
+    Submission.find({ batch: { $in: classIds }, status: "turned_in" }).select("classwork batch").lean<SubmissionDoc[]>(),
+    LiveResponse.countDocuments({ batch: { $in: classIds }, pendingReview: true }),
+    user.role === "admin" ? User.countDocuments({ role: "teacher", isApproved: false }) : 0,
+    user.role === "admin" ? CallbackRequest.countDocuments({ status: "pending" }) : 0,
+  ]);
+  const work = await Classwork.find({ _id: { $in: turnedIn.map((s) => s.classwork) } }).select("title batch").lean<ClassworkDoc[]>();
+  const count = (rows: { examId: unknown }[], id: unknown) => rows.filter((r) => String(r.examId) === String(id)).length;
+  const review = [
+    ...(teachers ? [{ href: "/admin/people", title: "Teachers waiting for approval", count: teachers }] : []),
+    ...(enquiries ? [{ href: "/admin/enquiries", title: "New enquiries to call back", count: enquiries }] : []),
+    ...exams.map((e) => ({ href: `/exams/${e._id}/results`, title: e.title, count: count(toMark, e._id) })).filter((r) => r.count),
+    ...work.map((w) => ({ href: `/classes/${w.batch}/classwork/${w._id}`, title: w.title, count: turnedIn.filter((s) => String(s.classwork) === String(w._id)).length })),
+  ];
+  const running = exams.filter((e) => examPhase(e) === "open").map((e) => ({ id: String(e._id), title: e.title, working: count(working, e._id), end: e.endDate ?? null })).sort((a, b) => b.working - a.working).slice(0, 8);
+  return { classes, review, running, liveCode, upcoming: exams.filter((e) => examPhase(e) === "upcoming") };
+}

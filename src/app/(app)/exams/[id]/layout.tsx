@@ -1,0 +1,27 @@
+import { notFound } from "next/navigation";
+import { ActionButton, Tabs } from "@/components/client";
+import { Badge } from "@/components/ui";
+import { examPhase } from "@/lib/exam-core";
+import { isStaff, requirePageUser } from "@/lib/session";
+import { duplicateExam, setExamStatus } from "@/server/actions/exams";
+import { findExam, ownsExam } from "@/server/exams";
+
+export default async function ExamLayout({ children, params }: LayoutProps<"/exams/[id]">) {
+  const user = await requirePageUser();
+  const { id } = await params;
+  const exam = await findExam(id);
+  if (!exam) notFound();
+  if (!isStaff(user)) return children;
+  if (!ownsExam(exam, user)) notFound();
+  const phase = examPhase(exam), base = `/exams/${id}`;
+  return (
+    <>
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><h1 className="break-words">{exam.title}</h1><p className="mt-1 flex items-center gap-2 text-muted">{exam.subject}<Badge tone={phase === "open" ? "brand" : phase === "upcoming" ? "gold" : "neutral"}>{{ draft: "Draft", upcoming: "Scheduled", open: "Open", closed: "Closed" }[phase]}</Badge></p></div>
+        <div className="flex flex-wrap gap-2"><ActionButton variant="secondary" action={duplicateExam.bind(null, { id })}>Duplicate</ActionButton>
+          {phase === "open" || phase === "upcoming" ? <ActionButton variant="secondary" action={setExamStatus.bind(null, { id, status: "expired" })} confirm={{ title: "Close this exam?", body: "No new attempts can start. Students already writing can finish.", cta: "Close exam" }}>Close exam</ActionButton>
+            : <ActionButton action={setExamStatus.bind(null, { id, status: "published" })} confirm={{ title: phase === "draft" ? "Publish this exam?" : "Open this exam again?", body: exam.examType === "open" ? "Every student on CodeCitadel can take it during its open time." : "Students in the chosen classes can take it during its open time.", cta: phase === "draft" ? "Publish" : "Open again" }}>{phase === "draft" ? "Publish" : "Open again"}</ActionButton>}</div></header>
+      <Tabs items={[{ href: `${base}/questions`, label: "Questions" }, { href: `${base}/monitor`, label: "Monitor" }, { href: `${base}/results`, label: "Results" }, { href: `${base}/settings`, label: "Settings" }]} />
+      {children}
+    </>
+  );
+}

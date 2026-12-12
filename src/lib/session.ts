@@ -1,0 +1,119 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { isValidObjectId } from "mongoose";
+import { auth0 } from "./auth0";
+import { cached } from "./cached";
+import { connectDb } from "./db";
+import { DEV_COOKIE, devAuthEnabled } from "./dev-auth";
+import { User } from "./models";
+import type { Role, UserDoc } from "./types";
+
+export interface SessionUser {
+  id: string; name: string; email: string; image: string; role: Role | null;
+  approved: boolean; rollNumber: string; className: string;
+}
+
+export class AuthError extends Error {}
+
+const adminEmails = () =>
+  (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
+  const isAdmin = user.role === "admin" || (emailVerified && adminEmails().includes(user.email));
+  const role = isAdmin ? "admin" : user.role;
+  return {
+    id: String(user._id), name: user.name, email: user.email, image: user.profileImage || "",
+    role, approved: role !== "teacher" || user.isApproved, rollNumber: user.rollNumber || "",
+    className: user.class || "",
+  };
+}
+
+type Lookup = { state: "anonymous" | "unverified" } | { state: "ok"; user: SessionUser };
+
+/**
+ * Identity comes only from the encrypted Auth0 session cookie. Nothing the browser sends
+ * (headers, query, body) can name a user. An existing account is matched by email only when
+ * Auth0 says that email is verified, otherwise anyone could register someone else's address.
+ */
+const lookup = cache(async (recent = false): Promise<Lookup> => {
+  const read = (key: string, load: () => Promise<UserDoc | null>) => (recent ? cached(`user:${key}`, 30_000, load) : load());
+  // Reading cookies first keeps every page that asks "who is this?" out of the static build,
+  // even when the build machine has no Auth0 settings.
+  const jar = await cookies();
+  if (devAuthEnabled) {
+    const id = jar.get(DEV_COOKIE)?.value;
+    if (id && isValidObjectId(id)) {
+      await connectDb();
+      const user = await read(id, () => User.findById(id).lean<UserDoc>().exec());
+      if (user) return { state: "ok", user: toSession(user, true) };
+    }
+  }
+  const profile = auth0 ? (await auth0.getSession())?.user : undefined;
+  if (!profile?.sub) return { state: "anonymous" };
+
+  await connectDb();
+  const verified = profile.email_verified === true;
+  const bySub = await read(profile.sub, () => User.findOne({ $or: [{ auth0Id: profile.sub }, { externalId: profile.sub }] }).lean<UserDoc>().exec());
+  if (bySub) return { state: "ok", user: toSession(bySub, verified) };
+
+  const email = profile.email?.trim().toLowerCase();
+  if (!email || !verified) return { state: "unverified" };
+
+  const byEmail = await User.findOneAndUpdate(
+    { email }, { $set: { auth0Id: profile.sub } }, { returnDocument: "after" },
+  ).lean<UserDoc>();
+  if (byEmail) return { state: "ok", user: toSession(byEmail, true) };
+
+  try {
+    const created = await User.create({
+      auth0Id: profile.sub, externalId: profile.sub, email,
+      name: (profile.name || profile.nickname || "New member").slice(0, 100),
+      profileImage: profile.picture ?? "",
+    });
+    return { state: "ok", user: toSession(created.toObject() as UserDoc, true) };
+  } catch (err) {
+    // Two tabs signing in at once: the other request created the account first.
+    const existing = await User.findOne({ email }).lean<UserDoc>();
+    if (existing) return { state: "ok", user: toSession(existing, true) };
+    throw err;
+  }
+});
+
+export async function getUser() {
+  const result = await lookup();
+  return result.state === "ok" ? result.user : null;
+}
+
+export type ReadyUser = SessionUser & { role: Role };
+
+/** For pages: sends the visitor to whichever step they still need to finish. */
+export async function requirePageUser(...roles: Role[]): Promise<ReadyUser> {
+  const result = await lookup();
+  if (result.state === "anonymous") redirect("/login");
+  if (result.state !== "ok") redirect("/verify-email");
+  const { user } = result;
+  if (!user.role) redirect("/onboarding");
+  if (!user.approved) redirect("/pending");
+  if (roles.length && !roles.includes(user.role)) redirect("/dashboard");
+  return user as ReadyUser;
+}
+
+/** For server actions and route handlers: throws instead of redirecting. */
+export const requireUser = (...roles: Role[]) => checkUser(roles, false);
+/**
+ * For requests a screen repeats on its own (exam autosave, live class, monitor). The account may be
+ * up to 30 seconds old, so a role change or removal takes that long to reach an open exam or class.
+ */
+export const requirePollingUser = (...roles: Role[]) => checkUser(roles, true);
+
+async function checkUser(roles: Role[], recent: boolean): Promise<ReadyUser> {
+  const result = await lookup(recent);
+  const user = result.state === "ok" ? result.user : null;
+  if (!user) throw new AuthError("Your session has ended. Sign in again.");
+  if (!user.role || !user.approved) throw new AuthError("Your account is not active yet.");
+  if (roles.length && !roles.includes(user.role)) throw new AuthError("You don't have access to do that.");
+  return user as ReadyUser;
+}
+export const isStaff = (u: { role: Role | null }) => u.role === "teacher" || u.role === "admin";

@@ -1,0 +1,46 @@
+/**
+ * Creates the indexes for collections this app added. Safe on the shared database: it never
+ * drops anything and never touches a collection the original site owns.
+ *
+ *   npm run db:indexes            new collections only (run once against production)
+ *   npm run db:indexes -- --all   also the original collections, for a fresh local database
+ */
+import mongoose from "mongoose";
+import { connectDb } from "@/lib/db";
+
+type Spec = [collection: string, keys: Record<string, 1 | -1>, options?: { unique?: true; expireAfterSeconds?: number; sparse?: true }];
+const OWN: Spec[] = [
+  ["classwork", { batch: 1, status: 1, dueAt: 1 }],
+  ["classworksubmissions", { classwork: 1, student: 1 }, { unique: true }],
+  ["classworksubmissions", { batch: 1, status: 1 }], ["classworksubmissions", { student: 1, status: 1 }],
+  ["classcomments", { parent: 1, privateFor: 1, createdAt: 1 }],
+  ["attemptarchives", { examId: 1, studentId: 1 }], ["attemptarchives", { studentId: 1, submittedAt: -1 }],
+  ["monitorevents", { examId: 1, _id: 1 }], ["monitorevents", { attemptId: 1, at: 1 }],
+  ["ratelimits", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
+];
+const ORIGINAL: Spec[] = [
+  ["users", { email: 1 }, { unique: true }], ["users", { auth0Id: 1 }, { unique: true, sparse: true }], ["users", { role: 1, name: 1 }],
+  ["batches", { code: 1 }, { unique: true }], ["batches", { students: 1 }], ["batches", { teacherId: 1 }],
+  ["exams", { teacherId: 1, startDate: -1 }], ["exams", { batches: 1, status: 1 }], ["questions", { examId: 1 }],
+  ["attempts", { studentId: 1, examId: 1 }, { unique: true }], ["attempts", { examId: 1, status: 1 }],
+  ["livesessions", { batch: 1, status: 1 }], ["liveactivities", { session: 1, createdAt: -1 }], ["liveresponses", { activity: 1, student: 1 }, { unique: true }],
+  ["announcements", { batchId: 1, createdAt: -1 }], ["certificates", { certificateId: 1 }, { unique: true }],
+];
+
+export async function createIndexes(all: boolean) {
+  const db = mongoose.connection.db!;
+  for (const [name, keys, options] of all ? [...OWN, ...ORIGINAL] : OWN) await db.collection(name).createIndex(keys, options ?? {});
+}
+
+if (process.argv[1]?.endsWith("indexes.ts")) {
+  const all = process.argv.includes("--all");
+  await connectDb();
+  const { host, name } = mongoose.connection;
+  if (all && !["localhost", "127.0.0.1"].includes(host)) throw new Error("--all is only for a local database.");
+  // Attempts must be one per student per exam, or two tabs could start two attempts at once.
+  const attempts = await mongoose.connection.db!.collection("attempts").indexes().catch(() => []);
+  await createIndexes(all);
+  console.log(`Indexes are ready on ${name}.`);
+  if (!all && !attempts.some((i) => i.unique && "studentId" in i.key && "examId" in i.key)) console.warn("Warning: the shared 'attempts' collection has no unique (studentId, examId) index. Check the original backend's Attempt model before going live.");
+  await mongoose.disconnect();
+}

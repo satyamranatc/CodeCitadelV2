@@ -1,0 +1,156 @@
+"use client";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Check as CheckIcon, Copy, Moon, Sun, X } from "lucide-react";
+import { LayoutGroup, useDragControls } from "motion/react";
+import * as m from "motion/react-m";
+import Link from "./link";
+import { usePathname, useRouter } from "next/navigation";
+import { useId, useState, useTransition, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import type { Result } from "@/lib/action";
+import { Button, buttonClass, cx } from "./ui";
+
+/** Runs a server action, reports the outcome, and says whether it worked. */
+export function useAction() {
+  const [pending, start] = useTransition();
+  function run<T>(call: () => Promise<Result<T>>, onDone?: (data: T | undefined) => void) {
+    start(async () => {
+      try {
+        const r = await call();
+        if (!r.ok) { toast.error(r.message); return; }
+        if (r.message) toast.success(r.message);
+        onDone?.(r.data);
+      } catch { toast.error("Couldn't reach the server. Check your connection and try again."); }
+    });
+  }
+  return { pending, run };
+}
+
+/** A centred dialog on larger screens, and a sheet on phones that can be dragged down to close. */
+export function Modal({ trigger, title, children, open, onOpenChange, wide }: {
+  trigger?: ReactNode; title: string; children: ReactNode | ((close: () => void) => ReactNode); open?: boolean; onOpenChange?: (o: boolean) => void; wide?: boolean;
+}) {
+  const [inner, setInner] = useState(false);
+  const isOpen = open ?? inner, set = onOpenChange ?? setInner;
+  const grip = useDragControls();
+  return (
+    <Dialog.Root open={isOpen} onOpenChange={set}>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 animate-[fade_200ms] bg-[#020617]/45" />
+        <Dialog.Content asChild aria-describedby={undefined}>
+          <m.div drag="y" dragListener={false} dragControls={grip} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 1 }} onDragEnd={(_, i) => { if (i.offset.y > 110 || i.velocity.y > 500) set(false); }}
+            className={cx("fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] w-full animate-[sheet_320ms_cubic-bezier(0.2,0.9,0.2,1)] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-[pop_200ms_ease-out] sm:rounded-2xl sm:p-7", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+            <div aria-hidden onPointerDown={(e) => grip.start(e)} className="-mx-5 flex touch-none justify-center pt-2.5 pb-3 sm:hidden"><span className="h-1.5 w-10 rounded-full bg-line" /></div>
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <Dialog.Title className="text-xl">{title}</Dialog.Title>
+              <Dialog.Close className="-mt-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken" aria-label="Close"><X className="size-5" /></Dialog.Close>
+            </div>
+            {typeof children === "function" ? children(() => set(false)) : children}
+          </m.div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+type BtnLook = Pick<ComponentProps<typeof Button>, "variant" | "size" | "className">;
+/** One-click action, or with `confirm` set, a short dialog that says what will happen first. */
+export function ActionButton({ action, children, confirm, goTo, variant, size, className }: BtnLook & {
+  action: () => Promise<Result<unknown>>; children: ReactNode; goTo?: string; confirm?: { title: string; body: string; cta: string };
+}) {
+  const { pending, run } = useAction();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const go = () => run(action, () => { setOpen(false); if (goTo) router.push(goTo); });
+  if (!confirm) return <Button variant={variant} size={size} className={className} disabled={pending} onClick={go}>{children}</Button>;
+  return (
+    <Modal title={confirm.title} open={open} onOpenChange={setOpen} trigger={<Button variant={variant} size={size} className={className}>{children}</Button>}>
+      <p className="text-muted">{confirm.body}</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+        <Button variant={variant === "danger" ? "danger" : "primary"} disabled={pending} onClick={go}>{confirm.cta}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+export function CopyButton({ text, label, className }: { text: string; label: string; className?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className={cx(buttonClass("secondary", "sm"), className)} onClick={async () => {
+      try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { toast.error(`Copy it by hand: ${text}`); }
+    }}>{done ? <CheckIcon /> : <Copy />}{done ? "Copied" : label}</button>
+  );
+}
+
+export function ThemeToggle({ className }: { className?: string }) {
+  return (
+    <button type="button" aria-label="Switch between light and dark" className={cx("grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink", className)} onClick={() => {
+      const dark = document.documentElement.classList.toggle("dark");
+      try { localStorage.theme = dark ? "dark" : "light"; } catch {}
+      document.querySelector("meta[name=theme-color]")?.setAttribute("content", dark ? "#000000" : "#ffffff");
+    }}><Moon className="size-5 dark:hidden" /><Sun className="hidden size-5 dark:block" /></button>
+  );
+}
+
+/** Scrolls a row of tabs sideways, never the page, so the current one is visible. */
+function intoView(el: HTMLElement | null) {
+  const row = el?.closest("nav");
+  if (el && row) row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+}
+
+export function Tabs({ items }: { items: { href: string; label: string; live?: boolean }[] }) {
+  const path = usePathname(), id = useId();
+  // The longest match wins, so /classes/1 isn't highlighted while on /classes/1/people.
+  const current = items.filter((i) => path === i.href || path.startsWith(`${i.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  return (
+    <m.nav layoutRoot className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-6 overflow-x-auto overscroll-x-contain border-b border-line bg-bg px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mb-8 lg:px-0">
+      <LayoutGroup id={id}><ul className="flex gap-1">
+        {items.map((i) => (
+          <li key={i.href} ref={current === i.href ? intoView : undefined}><Link href={i.href} aria-current={current === i.href ? "page" : undefined} className={cx("relative flex min-h-11 items-center gap-2 px-3 font-medium whitespace-nowrap transition-colors", current === i.href ? "text-brand-strong" : "text-muted hover:text-ink")}>
+            {current === i.href && <m.span layoutId="tab" aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+            {i.label}{i.live && <span className="size-2 animate-[pulse-dot_1.6s_infinite] rounded-full bg-danger" role="img" aria-label="live now" />}
+          </Link></li>
+        ))}
+      </ul></LayoutGroup>
+    </m.nav>
+  );
+}
+
+/** Plain textarea with the two things code needs: Tab indents, and Enter keeps the indentation. */
+export function CodeInput({ value, onChange, className, ...p }: Omit<ComponentProps<"textarea">, "onChange" | "value"> & { value: string; onChange: (v: string) => void }) {
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    const el = e.currentTarget, { selectionStart: s, selectionEnd: end } = el;
+    let insert = "";
+    if (e.key === "Tab" && !e.shiftKey) insert = "    ";
+    else if (e.key === "Enter") {
+      const line = value.slice(value.lastIndexOf("\n", s - 1) + 1, s);
+      insert = "\n" + (line.match(/^\s*/)?.[0] ?? "") + (/[:{([]\s*$/.test(line) ? "    " : "");
+    } else if (e.key === "Escape") { el.blur(); return; } // keyboard users need a way out of the Tab trap
+    if (!insert) return;
+    e.preventDefault();
+    onChange(value.slice(0, s) + insert + value.slice(end));
+    requestAnimationFrame(() => el.setSelectionRange(s + insert.length, s + insert.length));
+  }
+  return <textarea spellCheck={false} autoCapitalize="off" autoCorrect="off" value={value} onKeyDown={onKeyDown} onChange={(e) => onChange(e.target.value)}
+    className={cx("field min-h-56 resize-y font-mono text-sm leading-relaxed [tab-size:4]", className)} {...p} />;
+}
+
+/** Edits a short list of links: Drive files, repos, videos. */
+export function LinkFields({ value, onChange }: { value: { label: string; url: string }[]; onChange: (v: { label: string; url: string }[]) => void }) {
+  const set = (i: number, patch: object) => onChange(value.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  return (
+    <div>
+      <span className="mb-1.5 block font-medium">Links</span>
+      {value.map((l, i) => (
+        <div key={i} className="mb-2 flex gap-2">
+          <input className="field w-2/5" aria-label={`Name of link ${i + 1}`} placeholder="Name" value={l.label} onChange={(e) => set(i, { label: e.target.value })} />
+          <input className="field" type="url" aria-label={`Address of link ${i + 1}`} placeholder="https://" value={l.url} onChange={(e) => set(i, { url: e.target.value })} />
+          <button type="button" aria-label={`Remove link ${i + 1}`} className="grid w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken" onClick={() => onChange(value.filter((_, j) => j !== i))}><X className="size-4" /></button>
+        </div>
+      ))}
+      {value.length < 10 && <Button variant="quiet" size="sm" onClick={() => onChange([...value, { label: "", url: "" }])}>Add a link</Button>}
+    </div>
+  );
+}

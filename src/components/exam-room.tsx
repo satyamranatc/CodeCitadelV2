@@ -1,0 +1,227 @@
+"use client";
+import { Bookmark, Check as CheckIcon, CloudOff, Maximize, RefreshCw } from "lucide-react";
+import Link from "./link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { FINAL_HEARTBEAT_MS, HEARTBEAT_MS, type Signal } from "@/lib/exam-core";
+import { fmtClock, plural } from "@/lib/format";
+import { beginAttempt } from "@/server/actions/exams";
+import type { Paper } from "@/server/exams";
+import { CodeInput, Modal } from "./client";
+import { Gate } from "./gate";
+import { Button, buttonClass, cx } from "./ui";
+import { useProctor } from "./use-proctor";
+
+type Patch = { selected?: string | null; code?: string; marked?: boolean };
+type Reply = { state: "ok"; deadline: number; serverNow: number; violations: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
+
+/** Per tab, so a second tab or phone counts as another device, but a reload does not. */
+function deviceId() {
+  try {
+    const saved = sessionStorage.getItem("device");
+    if (saved) return saved;
+    const id = crypto.randomUUID(); sessionStorage.setItem("device", id); return id;
+  } catch { return crypto.randomUUID(); }
+}
+const unsaved = {
+  read(id: string): Record<string, Patch> { try { return JSON.parse(localStorage.getItem(`unsaved:${id}`) ?? "{}"); } catch { return {}; } },
+  write(id: string, v: Record<string, Patch>) { try { if (Object.keys(v).length) localStorage.setItem(`unsaved:${id}`, JSON.stringify(v)); else localStorage.removeItem(`unsaved:${id}`); } catch {} },
+};
+const enterFullscreen = () => document.documentElement.requestFullscreen?.().catch(() => {});
+
+export function ExamRoom({ examId, title, minutes, monitored, resuming }: { examId: string; title: string; minutes: number; monitored: boolean; resuming: boolean }) {
+  const [paper, setPaper] = useState<Paper | null>(null), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  if (paper) return <Room paper={paper} />;
+  async function start() {
+    setBusy(true); setProblem("");
+    if (monitored) enterFullscreen(); // must happen inside the click, before any await
+    try {
+      const device = deviceId(), r = await beginAttempt({ examId, deviceId: device });
+      if (!r.ok || !r.data) { setProblem(r.message ?? "The exam couldn't start. Try again."); if (document.fullscreenElement) document.exitFullscreen(); }
+      else {
+        // Answers typed while offline in an earlier load of this page are newer than the server's copy.
+        const kept = unsaved.read(r.data.attemptId);
+        setPaper({ ...r.data, questions: r.data.questions.map((q) => { const p = kept[q.id]; return p ? { ...q, selected: p.selected !== undefined ? p.selected : q.selected, answerCode: p.code ?? q.answerCode, marked: p.marked ?? q.marked } : q; }) });
+      }
+    } catch { setProblem("Couldn't reach the server. Check your connection and try again."); }
+    setBusy(false);
+  }
+  return (
+    <Gate title={title}>
+      <p className="mt-3 text-muted">{resuming ? "Your timer is already running. Your saved answers are waiting." : `Your ${minutes} minutes start when you press the button.`} {monitored && "The exam opens in full screen. Leaving it is recorded for your teacher."}</p>
+      {problem && <p role="alert" className="mt-5 rounded-lg bg-danger-soft p-4 text-danger">{problem}</p>}
+      <div className="mt-8 flex gap-3"><Button onClick={start} disabled={busy}>{busy ? "Opening" : resuming ? "Continue exam" : "Start exam"}</Button><Link href={`/exams/${examId}`} className={buttonClass("secondary")}>Go back</Link></div>
+    </Gate>
+  );
+}
+
+function Room({ paper }: { paper: Paper }) {
+  const router = useRouter();
+  const [questions, setQuestions] = useState(paper.questions), [index, setIndex] = useState(0);
+  const [save, setSave] = useState<"saved" | "saving" | "offline">("saved");
+  const [end, setEnd] = useState<null | "submitting" | { reason: string } | "moved">(null);
+  const [violations, setViolations] = useState(paper.violations), [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
+  const clock = useRef({ deadline: paper.deadline, offset: 0 }), [left, setLeft] = useState(paper.deadline - paper.serverNow);
+  const net = useRef({ dirty: {} as Record<string, Patch>, signals: [] as { type: Signal; at: number; durationMs: number; detail: string }[], sending: false, again: false, failed: false, sentAt: 0, index: 0, ended: false, seen: new Set<string>(), timer: undefined as ReturnType<typeof setTimeout> | undefined });
+
+  const finish = useCallback((reason: string) => {
+    net.current.ended = true; unsaved.write(paper.attemptId, {});
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setEnd({ reason });
+  }, [paper.attemptId]);
+
+  const again = useRef(() => {});
+  /** Sends what's waiting. Anything that doesn't get through goes back in the queue. */
+  const send = useCallback(async (path: "pulse" | "submit"): Promise<boolean> => {
+    const n = net.current;
+    if (n.ended) return true;
+    if (n.sending) { n.again = true; return false; }
+    n.sending = true; n.again = false; n.sentAt = Date.now();
+    const answers = n.dirty, signals = n.signals.slice(0, 100);
+    n.dirty = {}; n.signals = n.signals.slice(100);
+    if (Object.keys(answers).length) setSave("saving");
+    const body = JSON.stringify({ deviceId: deviceId(), current: n.index, answers: Object.entries(answers).map(([questionId, a]) => ({ questionId, ...a })), signals: signals.map((s) => ({ type: s.type, agoMs: Math.max(0, Date.now() - s.at), durationMs: s.durationMs, detail: s.detail })) });
+    let ok = false;
+    try {
+      const res = await fetch(`/api/attempts/${paper.attemptId}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: body.length < 60_000 });
+      if (!res.ok) throw Object.assign(new Error((await res.json().catch(() => null))?.message ?? ""), { status: res.status });
+      const r = (await res.json()) as Reply | { ok: true };
+      ok = true;
+      if (path === "submit") finish("student");
+      else if ("state" in r) {
+        if (r.state === "submitted") finish(r.reason);
+        else if (r.state === "moved") { n.ended = true; setEnd("moved"); }
+        else {
+          clock.current = { deadline: r.deadline, offset: r.serverNow - Date.now() };
+          setViolations(r.violations);
+          const fresh = r.notices.filter((x) => !n.seen.has(x.id)); r.notices.forEach((x) => n.seen.add(x.id));
+          if (fresh.length) setNotice(fresh[fresh.length - 1]!);
+        }
+      }
+      setSave("saved");
+    } catch (e) {
+      const merged = { ...answers };
+      for (const [k, v] of Object.entries(n.dirty)) merged[k] = { ...merged[k], ...v };
+      n.dirty = merged; n.signals = [...signals, ...n.signals];
+      setSave("offline");
+      if (path === "submit") toast.error((e as Error).message || "Not submitted yet. Check your connection and press Submit again. Your answers are kept on this device.");
+    }
+    n.sending = false; n.failed = !ok;
+    if (!n.ended) unsaved.write(paper.attemptId, n.dirty);
+    if (ok && n.again && !n.ended) again.current();
+    return ok;
+  }, [finish, paper.attemptId]);
+
+  useEffect(() => { again.current = () => void send("pulse"); }, [send]);
+  const soon = useCallback((ms: number) => { const n = net.current; clearTimeout(n.timer); n.timer = setTimeout(() => void send("pulse"), ms); }, [send]);
+  const report = useCallback((type: Signal, durationMs = 0, detail = "") => {
+    const n = net.current;
+    if (n.ended || end === "submitting") return;
+    n.signals.push({ type, at: Date.now(), durationMs, detail });
+    if (type === "tab_hidden") void send("pulse"); else soon(300); // timers slow down in hidden tabs, so that one goes now
+  }, [send, soon, end]);
+
+  const active = end === null;
+  const strict = paper.monitoring === "strict";
+  const full = useProctor({ on: active && paper.monitoring !== "off", strict, report, ownText: (t) => questions.some((q) => q.practical && ((q.answerCode ?? "").includes(t.trim()) || q.code.includes(t.trim()))) });
+
+  const submit = useCallback(async () => {
+    setEnd("submitting");
+    const n = net.current;
+    clearTimeout(n.timer);
+    for (let i = 0; i < 40 && n.sending; i++) await new Promise((r) => setTimeout(r, 100)); // let a save in progress land first
+    if (!(await send("submit")) && !n.ended) setEnd(null);
+  }, [send]);
+
+  useEffect(() => {
+    if (paper.questions.length) Object.assign(net.current.dirty, unsaved.read(paper.attemptId));
+    soon(0);
+    const n = net.current;
+    // Every save already counts as checking in, so this only speaks up after a quiet spell. It's quicker
+    // near the end, so added time arrives before the exam closes, and after a failed save.
+    const beat = setInterval(() => {
+      const nearEnd = clock.current.deadline - (Date.now() + clock.current.offset) < 120_000;
+      if (Date.now() - n.sentAt >= (n.failed || nearEnd ? FINAL_HEARTBEAT_MS : HEARTBEAT_MS)) void send("pulse");
+    }, 2500);
+    return () => { clearInterval(beat); clearTimeout(n.timer); };
+  }, [send, soon, paper]);
+  useEffect(() => {
+    if (!active) return;
+    let retryAt = 0;
+    const spread = Math.random() * 3000; // a class runs out of time together; this keeps it from submitting in one instant
+    const t = setInterval(() => {
+      const ms = clock.current.deadline - (Date.now() + clock.current.offset);
+      setLeft(ms);
+      if (ms <= -spread && Date.now() >= retryAt) { retryAt = Date.now() + 4000; void submit(); }
+    }, 500);
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => { clearInterval(t); window.removeEventListener("beforeunload", warn); };
+  }, [active, submit]);
+  useEffect(() => { if (end && typeof end === "object") router.prefetch(`/attempts/${paper.attemptId}`); }, [end, router, paper.attemptId]);
+
+  if (end === "moved") return <Gate title="This exam is open somewhere else"><p className="mt-3 text-muted">You opened it on another device or tab, so this one has stopped saving. Your teacher can see this.</p><Button className="mt-8 self-start" onClick={() => location.reload()}>Use this device instead</Button></Gate>;
+  if (end && typeof end === "object") return (
+    <Gate title="Your exam is submitted"><p className="mt-3 text-muted">{{ time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." }[end.reason] ?? "Your teacher has your answers."}</p><Link href={`/attempts/${paper.attemptId}`} className={buttonClass("primary", "md", "mt-8 self-start")}>See your result</Link></Gate>
+  );
+
+  const q = questions[index]!, done = (x: typeof q) => (x.practical ? Boolean(x.answerCode?.trim()) : Boolean(x.selected));
+  const answered = questions.filter(done).length, flagged = questions.filter((x) => x.marked).length;
+  function change(patch: Patch) {
+    const before = q.answerCode ?? "";
+    if (patch.code !== undefined) {
+      const added = patch.code.length - before.length, n = net.current;
+      const pasted = n.signals.some((s) => s.type === "paste" && Date.now() - s.at < 1000);
+      // Tools that type answers in for you don't fire a paste event, but they do add a lot at once.
+      if (added > 150 && !pasted && paper.monitoring !== "off") queueMicrotask(() => report("large_insert", 0, `${added} characters`));
+    }
+    setQuestions((all) => all.map((x, i) => (i === index ? { ...x, selected: patch.selected !== undefined ? patch.selected : x.selected, answerCode: patch.code ?? x.answerCode, marked: patch.marked ?? x.marked } : x)));
+    const n = net.current;
+    n.dirty[q.id] = { ...n.dirty[q.id], ...patch };
+    unsaved.write(paper.attemptId, n.dirty);
+    setSave((s) => (s === "offline" ? s : "saving"));
+    soon(patch.code !== undefined ? 3000 : 1200);
+  }
+  const go = (i: number) => { net.current.index = i; setIndex(i); window.scrollTo({ top: 0 }); };
+  const low = left < 5 * 60_000;
+  const mustReturn = strict && !full;
+
+  return (
+    <div className={cx("min-h-dvh pb-24 lg:pb-0", strict && "select-none [&_textarea]:select-text")}>
+      <header className="sticky top-0 z-20 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5 sm:px-8">
+          <div className="min-w-0 flex-1"><h1 className="truncate text-base! sm:text-lg!">{paper.title}</h1>
+            <p className="flex items-center gap-1.5 text-sm text-muted" role="status">{save === "saved" ? <><CheckIcon className="size-4 text-brand" />Saved</> : save === "saving" ? <><RefreshCw className="size-4" />Saving</> : <span className="flex items-center gap-1.5 text-warn"><CloudOff className="size-4" />Offline, answers kept here</span>}</p></div>
+          <p className={cx("num text-2xl font-semibold [font-stretch:110%]", low && "text-danger")} aria-label="Time left">{fmtClock(left)}</p>
+          <span className="sr-only" aria-live="assertive">{low && left > 4.9 * 60_000 ? "Five minutes left" : left < 60_000 && left > 55_000 ? "One minute left" : ""}</span>
+          <Modal title="Submit your exam?" trigger={<Button disabled={end === "submitting"}>{end === "submitting" ? "Submitting" : "Submit"}</Button>}>{(close) => <><p>You&rsquo;ve answered {answered} of {plural(questions.length, "question")}.{flagged > 0 && ` ${plural(flagged, "question is", "questions are")} marked to check again.`}</p><p className="mt-1 text-muted">You can&rsquo;t change your answers after this.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Keep working</Button><Button onClick={() => { close(); void submit(); }}>Submit exam</Button></div></>}</Modal>
+        </div>
+      </header>
+      {mustReturn ? <main className="mx-auto max-w-md px-4 py-24"><h2 className="text-2xl">Go back to full screen to continue</h2><p className="mt-2 text-muted">Your timer is still running. Leaving full screen was recorded.</p><Button className="mt-6" onClick={enterFullscreen}><Maximize />Return to full screen</Button></main> : (
+        <main className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-6 sm:px-8 sm:py-9 lg:grid-cols-[minmax(0,1fr)_16rem]">
+          <div>
+            {notice && <div role="alert" className="mb-6 flex items-start justify-between gap-4 rounded-lg bg-gold-soft p-4 text-gold"><p><strong className="font-semibold">Your teacher:</strong> {notice.text}</p><button className="font-medium underline" onClick={() => setNotice(null)}>Dismiss</button></div>}
+            <div className="flex items-center justify-between gap-3"><p className="font-medium text-muted">Question {index + 1} of {questions.length}, {plural(q.marks, "mark")}</p><button aria-pressed={q.marked} onClick={() => change({ marked: !q.marked })} className={cx("flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium", q.marked ? "bg-gold-soft text-gold" : "text-muted hover:bg-sunken")}><Bookmark className={cx("size-4", q.marked && "fill-current")} />{q.marked ? "Marked to check" : "Check later"}</button></div>
+            <div className="prose-text mt-3 text-xl leading-relaxed font-medium">{q.text}</div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- teachers link images from any host */}
+            {q.imageUrl && <img src={q.imageUrl} alt="Shown with the question" className="mt-4 max-h-96 rounded-lg" />}
+            {q.code && !q.practical && <pre className="code-block mt-4">{q.code}</pre>}
+            {q.practical ? (
+              <div className="mt-6 space-y-5">
+                {q.samples.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{q.samples.map((s, i) => <div key={i} className="rounded-lg bg-sunken p-4"><p className="text-sm font-medium text-muted">Example {i + 1} input</p><pre className="font-mono text-sm whitespace-pre-wrap">{s.input || "(none)"}</pre><p className="mt-2 text-sm font-medium text-muted">Output</p><pre className="font-mono text-sm whitespace-pre-wrap">{s.output}</pre></div>)}</div>}
+                <label className="block"><span className="mb-1.5 block font-medium">Your {paper.language} code</span><CodeInput key={q.id} className="min-h-80" value={q.answerCode ?? q.code ?? ""} onChange={(code) => change({ code })} maxLength={50000} /></label><p className="text-sm text-muted">Tab indents. Press Escape, then Tab, to leave the editor. Your code is read and marked after you submit; it isn&rsquo;t run here.</p>
+              </div>
+            ) : (
+              <div role="radiogroup" aria-label="Options" className="mt-6 space-y-2.5">{q.options.map((o, i) => { const on = q.selected === o.id; return <button key={o.id} role="radio" aria-checked={on} onClick={() => change({ selected: on ? null : o.id })} className={cx("flex min-h-14 w-full items-center gap-4 rounded-lg border px-4 py-3 text-left text-lg transition-colors", on ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-line-strong bg-surface hover:border-brand")}><span className={cx("grid size-8 shrink-0 place-items-center rounded-md font-semibold", on ? "bg-brand text-on-brand" : "bg-sunken text-muted")}>{"ABCDE"[i]}</span><span className="min-w-0 break-words">{o.text}</span></button>; })}</div>
+            )}
+            <div className="mt-8 flex justify-between gap-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:mt-0 max-lg:border-t max-lg:border-line max-lg:bg-surface max-lg:p-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"><Button variant="secondary" disabled={index === 0} onClick={() => go(index - 1)}>Previous</Button><Button variant="secondary" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>Next question</Button></div>
+          </div>
+          <aside className="lg:sticky lg:top-24"><h2 className="text-base!">{answered} of {questions.length} answered</h2>
+            <ol className="mt-3 grid grid-cols-8 gap-1.5 lg:grid-cols-5">{questions.map((x, i) => <li key={x.id}><button onClick={() => go(i)} aria-current={i === index ? "step" : undefined} aria-label={`Question ${i + 1}, ${done(x) ? "answered" : "not answered"}${x.marked ? ", marked to check" : ""}`} className={cx("num relative grid aspect-square w-full place-items-center rounded-md font-medium", done(x) ? "bg-brand text-on-brand" : "border border-line-strong bg-surface", i === index && "outline-2 outline-offset-2 outline-ink")}>{i + 1}{x.marked && <span className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-bg bg-gold-mark" />}</button></li>)}</ol>
+            {paper.monitoring !== "off" && <p className="mt-6 text-sm text-muted">{violations ? `${plural(violations, "alert")} recorded${strict && paper.violationLimit ? `. The exam is submitted at ${paper.violationLimit}.` : "."}` : "Monitoring is on. No alerts so far."}</p>}</aside>
+        </main>
+      )}
+    </div>
+  );
+}

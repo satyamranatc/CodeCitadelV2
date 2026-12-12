@@ -1,0 +1,53 @@
+import "server-only";
+import { z } from "zod";
+import { connectDb } from "./db";
+import { AuthError, requireUser, type ReadyUser } from "./session";
+import type { Role } from "./types";
+
+/** An error whose message is safe and useful to show to the person using the app. */
+export class UserError extends Error {}
+
+export type Result<T = undefined> = { ok: true; message?: string; data?: T } | { ok: false; message: string };
+
+export const zId = z.string().regex(/^[a-f\d]{24}$/i, "That link is not valid.");
+export const zText = (max: number, label = "This field") =>
+  z.string().trim().min(1, `${label} is required.`).max(max, `${label} can be at most ${max} characters.`);
+export const zOptional = (max: number) => z.string().trim().max(max).default("");
+export const zUrl = z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://");
+export const zLinks = z.array(z.object({ label: zOptional(120), url: zUrl })).max(10).default([]);
+
+/** Runs a mutation with sign-in, role and input checks, and turns failures into readable results. */
+export async function run<S extends z.ZodType, T>(
+  roles: Role[], schema: S, input: unknown,
+  handler: (data: z.output<S>, user: ReadyUser) => Promise<{ message?: string; data?: T } | void>,
+): Promise<Result<T>> {
+  try {
+    const user = await requireUser(...roles);
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+    await connectDb();
+    return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
+  } catch (err) {
+    if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
+    if (isRedirect(err)) throw err;
+    console.error("[action]", err);
+    return { ok: false, message: "That didn't save. Check your connection and try again." };
+  }
+}
+const isRedirect = (e: unknown) =>
+  typeof e === "object" && e !== null && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_");
+
+/** Same idea for JSON route handlers. */
+export async function api(handler: () => Promise<unknown>) {
+  const headers = { "Cache-Control": "no-store" };
+  try {
+    await connectDb();
+    return Response.json(await handler(), { headers });
+  } catch (err) {
+    if (err instanceof AuthError) return Response.json({ message: err.message }, { status: 401, headers });
+    if (err instanceof UserError) return Response.json({ message: err.message }, { status: 400, headers });
+    if (err instanceof z.ZodError) return Response.json({ message: "Invalid request." }, { status: 400, headers });
+    console.error("[api]", err);
+    return Response.json({ message: "Something went wrong on our side." }, { status: 500, headers });
+  }
+}

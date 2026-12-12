@@ -1,0 +1,100 @@
+"use client";
+import { Award, BarChart3, BookOpen, ChevronLeft, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, type LucideIcon } from "lucide-react";
+import { LayoutGroup } from "motion/react";
+import * as m from "motion/react-m";
+import Link from "./link";
+import { usePathname } from "next/navigation";
+import { useId } from "react";
+import { PRIME_STEP } from "@/lib/site";
+import type { Role } from "@/lib/types";
+import { signOut } from "@/server/actions/account";
+import { Modal, ThemeToggle } from "./client";
+import { Avatar, cx, Logo } from "./ui";
+
+type Item = [href: string, label: string, icon: LucideIcon];
+const NAV: Record<Role, Item[]> = {
+  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/results", "Results", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
+  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
+  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
+};
+const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+
+function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
+  const path = usePathname(), id = useId();
+  return (
+    <LayoutGroup id={id}><ul className="space-y-0.5">
+      {[...NAV[role], ["/settings", "Settings", Settings] as Item].map(([href, label, Icon]) => (
+        <li key={href}><Link href={href} onClick={onGo} aria-current={active(path, href) ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors", active(path, href) ? "text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}>{active(path, href) && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-lg bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon className="size-[1.15rem]" aria-hidden />{label}</Link></li>
+      ))}
+    </ul></LayoutGroup>
+  );
+}
+const Person = ({ name, role }: { name: string; role: Role }) => (
+  <div className="flex min-w-0 items-center gap-3"><Avatar name={name} /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
+);
+const SignOut = () => <form action={signOut}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
+
+/** Where "back" goes on a phone: the list this page was opened from. Main pages have none. */
+function parentOf(path: string, role: Role): [href: string, label: string] | null {
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "classes" && parts[2] === "classwork" && parts[3]) return [`/classes/${parts[1]}/classwork`, "Classwork"];
+  if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
+  if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
+  if (parts[0] === "attempts") return role === "student" ? ["/results", "Results"] : ["/exams", "Exams"];
+  if (parts[0] === "admin" && parts[2]) return ["/admin/subjects", "Subjects"];
+  return null;
+}
+
+function AppBar({ role }: { role: Role }) {
+  const path = usePathname(), back = parentOf(path, role);
+  const here = [...NAV[role], ["/settings", "Settings", Settings] as Item].find(([href]) => active(path, href))?.[1];
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-bg pt-[env(safe-area-inset-top)] lg:hidden">
+      <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center px-2">
+        {back
+          ? <Link href={back[0]} className="flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg pr-3 font-medium text-brand-strong active:bg-brand-soft"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to </span>{back[1]}</Link>
+          : <Link href="/dashboard" aria-label="CodeCitadel home" className="grid size-11 place-items-center"><Logo className="size-7" /></Link>}
+        <span className="truncate font-semibold [font-stretch:108%]">{back ? "" : here}</span>
+        <ThemeToggle className="size-11! justify-self-end" />
+      </div>
+    </header>
+  );
+}
+
+function TabBar({ role, name }: { role: Role; name: string }) {
+  const path = usePathname(), id = useId();
+  const tabs = NAV[role].slice(0, role === "student" ? 4 : 3), inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
+  const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
+  const pill = <m.span layoutId="tab-here" aria-hidden className="absolute top-1.5 -z-10 h-8 w-14 rounded-full bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />;
+  return (
+    <LayoutGroup id={id}>
+      <m.nav layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden", role === "student" ? "grid-cols-5" : "grid-cols-4")} aria-label="Main">
+        {tabs.map(([href, label, Icon]) => {
+          const on = active(path, href) || (path.startsWith("/attempts") && href === (role === "student" ? "/results" : "/exams"));
+          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<Icon className="my-1 size-5.5" aria-hidden />{label}</Link>;
+        })}
+        <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<Menu className="my-1 size-5.5" aria-hidden />More</button>}>
+          {(close) => <><NavList role={role} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} role={role} /></div><SignOut /></div></>}
+        </Modal>
+      </m.nav>
+    </LayoutGroup>
+  );
+}
+
+export function Shell({ name, role, children }: { name: string; role: Role; children: React.ReactNode }) {
+  return (
+    <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface p-4 lg:flex">
+        <Link href="/dashboard" className="mb-7 flex items-center gap-2.5 px-2 pt-1 text-lg font-semibold [font-stretch:114%]"><Logo />CodeCitadel</Link>
+        <m.nav layoutRoot className="flex-1 overflow-y-auto" aria-label="Main"><NavList role={role} /></m.nav>
+        <div className="mt-4 border-t border-line pt-4"><div className="flex items-center justify-between gap-1 px-2 pb-2"><Person name={name} role={role} /><ThemeToggle className="shrink-0" /></div><SignOut /></div>
+      </aside>
+      <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <AppBar role={role} />
+        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">{children}</main>
+      </div>
+      <TabBar role={role} name={name} />
+    </div>
+  );
+}

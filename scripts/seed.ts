@@ -1,0 +1,97 @@
+/**
+ * Fills a LOCAL database with a believable institute to click around in. It wipes the database
+ * first, so it refuses to run anywhere except this computer, on a database named *_dev or *_test.
+ */
+import mongoose, { type Model } from "mongoose";
+import { connectDb } from "@/lib/db";
+import { gradeAnswers, tally } from "@/lib/exam-core";
+import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Exam, LiveActivity, LiveResponse, LiveSession, MonitorEvent, Question, Subject, Submission, User } from "@/lib/models";
+import type { QuestionDoc } from "@/lib/types";
+import { createIndexes } from "./indexes";
+import syllabus from "./data/syllabus.json";
+
+await connectDb();
+const { host, name } = mongoose.connection;
+if (!["localhost", "127.0.0.1"].includes(host) || !/_(dev|test)$/.test(name)) { console.error(`Refusing to seed ${name} on ${host}. Use a local database whose name ends in _dev.`); process.exit(1); }
+await mongoose.connection.dropDatabase();
+await createIndexes(true);
+
+/** Mongoose's create() types reject partial documents; defaults fill in the rest at runtime. */
+async function add<D>(model: Model<D>, ...rows: object[]): Promise<D[]> {
+  const made = (await (model as unknown as Model<object>).create(rows)) as unknown as { toObject(): D }[];
+  return made.map((d) => d.toObject());
+}
+
+const MIN = 60_000, DAY = 86_400_000, now = Date.now(), ago = (ms: number) => new Date(now - ms), pick = <T,>(a: T[], i: number) => a[i % a.length]!;
+const person = (name: string, role: string, i = 0) => ({ name, role, email: `${name.toLowerCase().replace(/ /g, ".")}@example.com`, auth0Id: `seed|${name}`, isApproved: true, ...(role === "student" && { rollNumber: `TPS${101 + i}`, class: "Python" }) });
+const [admin, teacher] = await add(User, ...[person("Office Admin", "admin"), person("Kavita Joshi", "teacher"), { ...person("Nikhil Verma", "teacher"), isApproved: false }]);
+const students = await add(User, ...["Aarav Sharma", "Diya Patel", "Rohan Gupta", "Ishita Jain", "Kabir Singh", "Meera Nair", "Vivaan Yadav", "Ananya Tiwari", "Arjun Malviya", "Sana Khan", "Dev Chouhan", "Priya Solanki"].map((n, i) => person(n, "student", i)));
+const subjects = await add(Subject, ...syllabus.map((s) => ({ ...s, createdBy: admin!._id }))), subject = (n: string) => subjects.find((s) => s.name === n)!;
+
+const py = subject("Python"), steps = py.modules.flatMap((m) => m.roadmapSteps);
+const [python, web] = await add(Batch, ...[
+  { name: "Python, evening batch", code: "PYEVE7", section: "July 2026", room: "2", teacherId: teacher!._id, subjectId: py._id, students: students.map((s) => s._id),
+    lectures: [{ title: "Lists and references", description: "Why two names can point to the same list.", notesUrl: "https://docs.python.org/3/tutorial/datastructures.html", moduleTitle: "", date: ago(2 * DAY) }, { title: "Loops that don't go wrong", description: "", notesUrl: "https://docs.python.org/3/tutorial/controlflow.html", moduleTitle: "", date: ago(5 * DAY) }],
+    studentProgress: students.slice(0, 8).map((s, i) => ({ studentId: s._id, completedSteps: steps.slice(0, 4 + i * 2), lastUpdated: new Date() })) },
+  { name: "Web development", code: "WEBDV4", section: "Weekend", teacherId: teacher!._id, subjectId: subject("JavaScript")._id, students: students.slice(0, 6).map((s) => s._id) },
+]);
+const posts = await add(Announcement, ...[
+  { title: "Class timing", message: "From Monday the evening batch starts at 6:30 instead of 6:00. Bring your laptops charged, the power has been unreliable.", batchId: python!._id, createdBy: teacher!._id, createdAt: ago(3 * DAY) },
+  { title: "Loops quiz", message: "The loops quiz is open. You can take it as many times as you like, so treat it as practice and read the explanations.", batchId: python!._id, createdBy: teacher!._id, createdAt: ago(6 * 60 * MIN) },
+]);
+await add(Comment, { batch: python!._id, parent: posts[0]!._id, author: students[1]!._id, text: "Will the Saturday doubt session stay at the same time?" }, { batch: python!._id, parent: posts[0]!._id, author: teacher!._id, text: "Yes, Saturday doesn't change." });
+
+const [bill, , todo] = await add(Classwork, ...[
+  { batch: python!._id, createdBy: teacher!._id, type: "assignment", title: "Electricity bill calculator", instructions: "Ask for units used and print the bill.\n\nFirst 100 units: Rs 5 each\nNext 100: Rs 7 each\nAbove 200: Rs 10 each", topic: "Conditions", points: 20, dueAt: ago(DAY), status: "published", createdAt: ago(6 * DAY) },
+  { batch: python!._id, createdBy: teacher!._id, type: "material", title: "Python cheat sheet", instructions: "Keep this open while you practise.", topic: "Conditions", links: [{ label: "Built-in functions", url: "https://docs.python.org/3/library/functions.html" }], points: null, status: "published", createdAt: ago(8 * DAY) },
+  { batch: python!._id, createdBy: teacher!._id, type: "assignment", title: "Student marks with lists", instructions: "Store five marks in a list. Print the highest, the lowest and the average without using max() or min().", topic: "Lists", points: 25, dueAt: new Date(now + 3 * DAY), status: "published", createdAt: ago(DAY) },
+]);
+await add(Submission, ...students.slice(0, 9).map((s, i) => ({ classwork: bill!._id, batch: python!._id, student: s._id, text: "units = int(input())\nif units <= 100:\n    bill = units * 5\nelif units <= 200:\n    bill = 500 + (units - 100) * 7\nelse:\n    bill = 1200 + (units - 200) * 10\nprint(bill)", status: i < 5 ? "returned" : "turned_in", turnedInAt: ago((2 - i * 0.2) * DAY), late: i === 7, grade: i < 5 ? 20 - i * 2 : null, feedback: i < 5 ? "Correct slabs. Next time name the limits instead of writing 100 and 200 twice." : "" })));
+await add(Submission, { classwork: todo!._id, batch: python!._id, student: students[3]!._id, text: "marks = [67, 81, 45, 90, 72]", status: "turned_in", turnedInAt: ago(60 * MIN) });
+
+const mcq = (question: string, options: string[], correct: string, explanation: string, codeSnippet = "") => ({ question, questionType: "text", options: options.map((text, i) => ({ id: "ABCDE"[i]!, text })), correctAnswer: correct, marks: 2, difficulty: "medium", explanation, codeSnippet });
+const coding = { question: "Read a number n and print the sum of all even numbers from 1 to n.", questionType: "practical", options: [], testCases: [{ input: "10", output: "30", isSample: true }, { input: "1", output: "0", isSample: false }], marks: 10, difficulty: "medium", explanation: "n = int(input())\nprint(sum(range(2, n + 1, 2)))", codeSnippet: "n = int(input())\n" };
+const bank = [
+  mcq("What does this print?", ["[1, 2, 3]", "[1, 2, 3, 4]", "[4]", "It raises an error"], "B", "b = a copies the reference, so both names point to one list.", "a = [1, 2, 3]\nb = a\nb.append(4)\nprint(a)"),
+  mcq("How many times does this loop run?", ["4", "5", "6", "It never stops"], "A", "range(2, 10, 2) gives 2, 4, 6 and 8.", "for i in range(2, 10, 2):\n    print(i)"),
+  mcq("Which of these can't be changed after it's created?", ["list", "dict", "tuple", "set"], "C", "Tuples are immutable."),
+  mcq("What is the value of 7 // 2?", ["3.5", "3", "4", "1"], "B", "// drops the fractional part."),
+  mcq("Which keyword leaves a loop early?", ["stop", "exit", "break", "continue"], "C", "break ends the loop; continue skips to the next turn."),
+];
+const exam = (d: object) => ({ teacherId: teacher!._id, class: "Python, evening batch", subject: "Python", batches: [python!._id], examType: "classroom", programmingLanguage: "python", expiresAt: null, passingMarks: 4, shuffleQuestions: false, shuffleOptions: false, status: "published", ...d });
+const exams = await add(Exam, ...[
+  exam({ title: "Python mid-term", description: "Closed book. Ask your teacher if a question isn't clear.", kind: "exam", duration: 45, startDate: ago(20 * MIN), endDate: new Date(now + DAY), maxAttempts: 1, monitoring: "standard", answerVisibility: "after-close", passingMarks: 8 }),
+  exam({ title: "Loops practice quiz", kind: "quiz", duration: 10, startDate: ago(2 * DAY), maxAttempts: 0, monitoring: "off", answerVisibility: "after-submit" }),
+  exam({ title: "Python basics test", kind: "exam", duration: 20, startDate: ago(9 * DAY), endDate: ago(8 * DAY), maxAttempts: 1, monitoring: "standard", answerVisibility: "after-close" }),
+  exam({ title: "Functions and files", kind: "exam", duration: 60, startDate: new Date(now + 4 * DAY), endDate: new Date(now + 5 * DAY), maxAttempts: 1, monitoring: "strict", violationLimit: 10, answerVisibility: "after-close" }),
+  exam({ title: "Final exam", kind: "exam", duration: 90, startDate: new Date(now + 20 * DAY), status: "draft", maxAttempts: 1, monitoring: "strict", answerVisibility: "never" }),
+]);
+const questions: QuestionDoc[][] = [];
+for (const [i, e] of exams.entries()) {
+  const qs = await add(Question, ...(i === 4 ? bank.slice(0, 2) : i === 0 || i === 3 ? [...bank, coding] : bank).map((q, j) => ({ ...q, examId: e._id, createdAt: new Date(now + j) })));
+  questions.push(qs);
+  await Exam.updateOne({ _id: e._id }, { questionCount: qs.length, totalMarks: qs.reduce((s, q) => s + q.marks, 0), examFormat: i === 0 || i === 3 ? "mixed" : "mcq" });
+}
+/** Scores vary by student and question but come out the same every time. */
+async function attempt(e: number, s: number, o: { done: boolean; startedMinAgo: number; code?: string }) {
+  const qs = questions[e]!, raw = qs.map((q, i) => ({ questionId: q._id, selectedAnswer: q.questionType === "practical" ? null : !o.done && i > 2 + (s % 3) ? null : (s * 7 + i * 3) % 10 < 9 - s * 0.6 ? q.correctAnswer! : "A", submittedCode: q.questionType === "practical" && o.done ? (o.code ?? "n = int(input())\ns = 0\nfor i in range(1, n + 1):\n    if i % 2 == 0:\n        s += i\nprint(s)") : null }));
+  const answers = o.done ? gradeAnswers(raw, qs) : raw, { pending: _p, ...totals } = tally(o.done ? answers : [], qs), started = ago(o.startedMinAgo * MIN), took = Math.min(o.startedMinAgo, 9 + s);
+  const [made] = await add(Attempt, { studentId: students[s]!._id, examId: exams[e]!._id, answers, ...totals, totalMarks: qs.reduce((n, q) => n + q.marks, 0), attemptNo: 1, startedAt: started, lastSeenAt: s === 4 ? ago(3 * MIN) : new Date(now + 10 * MIN), currentQuestion: 2 + (s % 3), status: o.done ? "submitted" : "in-progress", submitReason: o.done ? "student" : undefined, submittedAt: o.done ? new Date(+started + took * MIN) : null, timeTaken: o.done ? took * 60 : 0 });
+  return made!;
+}
+for (let s = 0; s < 12; s++) { await attempt(2, s, { done: true, startedMinAgo: 9 * 1440 - 60 }); if (s > 0 && s < 9) await attempt(1, s, { done: true, startedMinAgo: 1440 + s * 30 }); }
+const writing = []; for (const s of [1, 2, 3, 4, 5, 6]) writing.push(await attempt(0, s, { done: false, startedMinAgo: 14 - s }));
+await attempt(0, 7, { done: true, startedMinAgo: 18 });
+const event = (a: { _id: unknown; studentId: unknown }, type: string, minAgo: number, durationMs = 0, detail = "") => ({ attemptId: a._id, examId: exams[0]!._id, studentId: a.studentId, type, at: ago(minAgo * MIN), durationMs, detail });
+await add(MonitorEvent, ...[
+  event(writing[1]!, "tab_hidden", 8), event(writing[1]!, "returned", 7, 52_000), event(writing[1]!, "tab_hidden", 5), event(writing[1]!, "returned", 4, 71_000), event(writing[1]!, "paste", 3, 0, "184 characters: n = int(input())\nprint(sum(range(2, n + 1, 2)))"), event(writing[1]!, "fullscreen_exit", 2),
+  event(writing[3]!, "window_blur", 6), event(writing[3]!, "returned", 6, 9_000), event(writing[3]!, "tab_hidden", 3), event(writing[5]!, "offline", 4, 24_000),
+]);
+const [ended] = await add(LiveSession, { batch: python!._id, teacher: teacher!._id, title: "Lists and references", status: "ended", startedAt: ago(2 * DAY), endedAt: ago(2 * DAY - 60 * MIN), lastActivityAt: ago(2 * DAY - 60 * MIN), attendance: students.slice(0, 10).map((s) => ({ student: s._id, joinedAt: ago(2 * DAY) })) });
+const [act] = await add(LiveActivity, { session: ended!._id, batch: python!._id, type: "mcq", question: bank[0]!.question, options: bank[0]!.options.slice(0, 4), correctAnswer: "B", marks: 2, status: "closed", openedAt: ago(2 * DAY), closedAt: ago(2 * DAY) });
+await add(LiveResponse, ...students.slice(0, 10).map((s, i) => ({ activity: act!._id, session: ended!._id, batch: python!._id, student: s._id, selectedOption: pick(["B", "B", "A"], i), isCorrect: i % 3 !== 2, marksEarned: i % 3 !== 2 ? 2 : 0, submittedAt: ago(2 * DAY) })));
+await add(Certificate, { certificateId: "TPS-2026-DEMO01", studentName: "Aarav Sharma", courseName: "Python Programming", issueDate: ago(30 * DAY), duration: "3 months", grade: "A", issuedBy: teacher!._id });
+await add(CallbackRequest, { name: "Neha Dubey", classOrSchool: "BCA second year", contactNumber: "9000000000", message: "Want to know about the Java batch timings." });
+await Batch.updateOne({ _id: web!._id }, { description: "HTML, CSS and JavaScript from zero." });
+console.log(`Seeded ${name}: 2 classes, ${students.length} students, ${exams.length} exams. Sign in as anyone from /login with DEV_AUTH=1.`);
+await mongoose.disconnect();

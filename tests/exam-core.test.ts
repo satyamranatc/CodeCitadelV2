@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { attemptsAllowed, canSeeAnswers, deadlineOf, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
+import { parseRow } from "@/lib/question-import";
+
+const now = Date.parse("2026-12-12T10:00:00Z");
+const exam = { status: "published", startDate: "2026-12-12T09:00:00Z", endDate: "2026-12-12T12:00:00Z" };
+const qs = [
+  { _id: "1", questionType: "text", correctAnswer: "B", marks: 2, negativeMark: 0 },
+  { _id: "2", questionType: "text", correctAnswer: "A", marks: 2, negativeMark: 1 },
+  { _id: "3", questionType: "practical", marks: 5 },
+];
+
+describe("exam window", () => {
+  it("moves through its phases", () => {
+    expect(examPhase({ ...exam, status: "draft" }, now)).toBe("draft");
+    expect(examPhase(exam, now - 2 * 3600e3)).toBe("upcoming");
+    expect(examPhase(exam, now)).toBe("open");
+    expect(examPhase(exam, now + 3 * 3600e3)).toBe("closed");
+    expect(examPhase({ ...exam, endDate: null }, now + 9e9)).toBe("open");
+  });
+  it("adds teacher-granted time to the deadline and allows only a short grace", () => {
+    const d = deadlineOf({ startedAt: new Date(now), extraMinutes: 10 }, 30);
+    expect(d).toBe(now + 40 * 60_000);
+    expect(isOverdue(d, d + SUBMIT_GRACE_MS)).toBe(false);
+    expect(isOverdue(d, d + SUBMIT_GRACE_MS + 1)).toBe(true);
+  });
+});
+
+describe("answer key visibility", () => {
+  it("is never shown during an attempt", () => {
+    for (const answerVisibility of ["after-submit", "after-close", "never"] as const)
+      expect(canSeeAnswers({ ...exam, answerVisibility }, "in-progress", false, now + 9e9)).toBe(false);
+  });
+  it("waits for closing when retakes are left", () => {
+    expect(canSeeAnswers(exam, "submitted", true, now)).toBe(false);
+    expect(canSeeAnswers(exam, "submitted", false, now)).toBe(true);
+    expect(canSeeAnswers(exam, "submitted", true, now + 3 * 3600e3)).toBe(true);
+  });
+  it("honours after-close and never", () => {
+    expect(canSeeAnswers({ ...exam, answerVisibility: "after-close" }, "submitted", false, now)).toBe(false);
+    expect(canSeeAnswers({ ...exam, answerVisibility: "never" }, "submitted", false, now + 9e9)).toBe(false);
+  });
+  it("keeps unlimited retakes for exams from the original site", () => expect(attemptsAllowed({})).toBe(Infinity));
+});
+
+describe("scoring", () => {
+  it("applies negative marks to wrong answers but not skipped ones", () => {
+    const graded = gradeAnswers([{ questionId: "1", selectedAnswer: "B" }, { questionId: "2", selectedAnswer: "C" }, { questionId: "3" }], qs);
+    expect(tally(graded, qs)).toEqual({ score: 1, percentage: 11.11, correctCount: 1, wrongCount: 1, skippedCount: 1, pending: 0 });
+  });
+  it("never goes below zero", () =>
+    expect(tally(gradeAnswers([{ questionId: "2", selectedAnswer: "C" }], qs), qs).score).toBe(0));
+  it("holds coding answers for review instead of failing them", () => {
+    const graded = gradeAnswers([{ questionId: "3", submittedCode: "print(1)" }], qs);
+    expect(graded[0].needsReview).toBe(true);
+    expect(tally(graded, qs)).toMatchObject({ pending: 1, wrongCount: 0 });
+  });
+  it("does not penalise partial credit", () =>
+    expect(tally([{ questionId: "3", submittedCode: "x", marksEarned: 2, isCorrect: false }], qs, 1).score).toBe(2));
+  it("keeps marks a teacher has set", () => {
+    const [a] = gradeAnswers([{ questionId: "1", selectedAnswer: "A", marksEarned: 2, isCorrect: true, gradedBy: "teacher" }], qs);
+    expect(a.marksEarned).toBe(2);
+  });
+});
+
+describe("shuffle", () => {
+  const items = Array.from({ length: 20 }, (_, i) => i);
+  it("is stable per attempt, differs between attempts and loses nothing", () => {
+    expect(seededShuffle(items, "a")).toEqual(seededShuffle(items, "a"));
+    expect(seededShuffle(items, "a")).not.toEqual(seededShuffle(items, "b"));
+    expect([...seededShuffle(items, "a")].sort((x, y) => x - y)).toEqual(items);
+  });
+});
+
+describe("risk", () => {
+  it("ignores lost connections, damps repeats and caps at 100", () => {
+    expect(riskScore([{ type: "offline" }, { type: "offline" }])).toBe(0);
+    expect(riskScore([{ type: "tab_hidden" }, { type: "tab_hidden" }])).toBeLessThan(24);
+    expect(riskScore([{ type: "tab_hidden", durationMs: 60_000 }])).toBe(24);
+    expect(riskScore(Array(500).fill({ type: "second_device" }))).toBe(100);
+  });
+});
+
+describe("spreadsheet import", () => {
+  const mcq = { Question: "2+2?", "Option A": "3", "Option B": "4", "Option C": "2", "Option D": "5" };
+  it("reads answers by letter or text, and text beats position", () => {
+    expect(parseRow({ ...mcq, "Correct Answer": "b" })).toMatchObject({ ok: true, question: { correctAnswer: "B" } });
+    expect(parseRow({ ...mcq, "Correct Answer": "4" })).toMatchObject({ ok: true, question: { correctAnswer: "B" } });
+  });
+  it("reports an unknown answer instead of guessing A", () =>
+    expect(parseRow({ ...mcq, "Correct Answer": "banana" })).toEqual({ ok: false, reason: 'answer "banana" matches no option' }));
+  it("reads coding rows with test cases", () =>
+    expect(parseRow({ "﻿Type": "practical", question: "Add", test_input_1: "1 2", test_output_1: "3" })).toMatchObject({ ok: true, question: { questionType: "practical", testCases: [{ input: "1 2", output: "3", isSample: true }] } }));
+});

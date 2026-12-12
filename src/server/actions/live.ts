@@ -1,0 +1,113 @@
+"use server";
+import { after } from "next/server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { run, UserError, zId, zOptional, zText } from "@/lib/action";
+import { draftLiveCode, draftLiveMcq } from "@/lib/ai";
+import { LiveActivity, LiveResponse, LiveSession } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
+import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
+import { classForAction } from "../classes";
+import { activeSession, endSession, gradeLiveCode, touch } from "../live";
+
+const STAFF = ["teacher", "admin"] as const;
+async function currentSession(id: string) {
+  const session = await activeSession(id);
+  if (!session) throw new UserError("The live class has ended.");
+  return session;
+}
+
+export async function startLive(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, title: zOptional(120) }), input, async ({ id, title }, user) => {
+    const { batch } = await classForAction(id, user, true);
+    if (!(await activeSession(id))) await LiveSession.create({ batch: id, teacher: user.id, title: title || `${batch.name} live class` });
+    revalidatePath(`/classes/${id}`, "layout");
+    return { message: "Class is live" };
+  });
+}
+export async function endLive(input: unknown) {
+  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user, true);
+    await endSession((await currentSession(id))._id, "manual");
+    revalidatePath(`/classes/${id}`, "layout");
+    return { message: "Live class ended" };
+  });
+}
+export async function joinLive(input: unknown) {
+  return run(["student"], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user);
+    const session = await currentSession(id);
+    await LiveSession.updateOne({ _id: session._id, "attendance.student": { $ne: user.id } }, { $push: { attendance: { student: user.id, joinedAt: new Date() } }, $set: { lastActivityAt: new Date() } });
+  });
+}
+export async function askQuestion(input: unknown) {
+  const base = { id: zId, question: zText(4000, "Question"), marks: z.number().min(1).max(50).default(1), explanation: zOptional(2000) };
+  const schema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("mcq"), ...base, options: z.array(z.object({ id: z.enum(["A", "B", "C", "D"]), text: zText(500, "Each option") })).min(2, "Add at least two options."), correctAnswer: z.enum(["A", "B", "C", "D"], "Mark which option is correct.") }),
+    z.object({ type: z.literal("practical"), ...base, language: zText(30), starterCode: z.string().max(8000).default(""), testCases: z.array(z.object({ input: z.string().max(2000), output: zText(2000, "Expected output") })).min(1, "Add at least one test case.").max(5) }),
+  ]);
+  return run([...STAFF], schema, input, async ({ id, ...d }, user) => {
+    await classForAction(id, user, true);
+    if (d.type === "mcq" && !d.options.some((o) => o.id === d.correctAnswer)) throw new UserError("Mark which option is correct.");
+    const session = await currentSession(id);
+    await LiveActivity.updateMany({ session: session._id, status: "open" }, { status: "closed", closedAt: new Date() });
+    await LiveActivity.create({ ...d, session: session._id, batch: id });
+    await touch(session._id);
+    return { message: "Question sent to the class" };
+  });
+}
+export async function closeQuestion(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, activityId: zId }), input, async ({ id, activityId }, user) => {
+    await classForAction(id, user, true);
+    await LiveActivity.updateOne({ _id: activityId, batch: id }, { status: "closed", closedAt: new Date() });
+    await touch((await currentSession(id))._id);
+    return { message: "Answers are in. The class can see the result." };
+  });
+}
+export async function answerLive(input: unknown) {
+  return run(["student"], z.object({ id: zId, activityId: zId, option: z.enum(["A", "B", "C", "D"]).optional(), code: z.string().max(20_000).optional() }), input, async ({ id, activityId, option, code }, user) => {
+    await classForAction(id, user);
+    const session = await currentSession(id);
+    const activity = await LiveActivity.findOne({ _id: activityId, session: session._id }).lean<LiveActivityDoc>();
+    if (!activity || activity.status !== "open") throw new UserError("This question is closed.");
+    const key = { activity: activityId, student: user.id };
+    const prior = await LiveResponse.findOne(key).lean<LiveResponseDoc>();
+    const base = { session: session._id, batch: id, submittedAt: new Date(), timeTakenMs: Date.now() - +new Date(activity.openedAt) };
+
+    if (activity.type === "mcq") {
+      if (!option || !activity.options.some((o) => o.id === option)) throw new UserError("Choose an option.");
+      const changed = prior && prior.selectedOption !== option;
+      if (changed && prior.changeCount >= 2) throw new UserError("Your answer is locked after two changes.");
+      const isCorrect = option === activity.correctAnswer;
+      await LiveResponse.updateOne({ ...key, ...(changed && { changeCount: { $lt: 2 } }) }, {
+        $set: { ...base, selectedOption: option, isCorrect, marksEarned: isCorrect ? activity.marks : 0 },
+        ...(changed && { $inc: { changeCount: 1 }, $push: { answerHistory: { from: prior.selectedOption, to: option, changedAt: new Date() } } }),
+      }, { upsert: !prior });
+    } else {
+      if (!code?.trim()) throw new UserError("Write your solution before sending it.");
+      await rateLimit("livecode", user.id, 15, 600);
+      const saved = await LiveResponse.findOneAndUpdate(key, { $set: { ...base, submittedCode: code, pendingReview: true, isCorrect: false, marksEarned: 0, aiFeedback: "" } }, { upsert: true, returnDocument: "after" }).lean<LiveResponseDoc>();
+      if (saved) after(() => gradeLiveCode(String(saved._id)));
+    }
+    await touch(session._id);
+    return { message: "Answer sent" };
+  });
+}
+export async function markLiveAnswer(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, responseId: zId, marks: z.number().min(0) }), input, async ({ id, responseId, marks }, user) => {
+    await classForAction(id, user, true);
+    const r = await LiveResponse.findOne({ _id: responseId, batch: id }).lean<LiveResponseDoc>();
+    const a = r && (await LiveActivity.findById(r.activity).lean<LiveActivityDoc>());
+    if (!a) throw new UserError("That answer was removed.");
+    if (marks > a.marks) throw new UserError(`The most this question can score is ${a.marks}.`);
+    await LiveResponse.updateOne({ _id: responseId }, { marksEarned: marks, isCorrect: marks >= a.marks * 0.8, pendingReview: false });
+    await touch(r.session);
+    return { message: "Marks saved" };
+  });
+}
+export async function draftWithAi(input: unknown) {
+  return run([...STAFF], z.object({ type: z.enum(["mcq", "practical"]), prompt: zText(2000, "Prompt"), language: z.string().max(30).default("python") }), input, async ({ type, prompt, language }, user) => {
+    await rateLimit("ai", user.id, 60, 3600);
+    return { data: type === "mcq" ? { type, ...(await draftLiveMcq(prompt)) } : { type, ...(await draftLiveCode(prompt, language)) } };
+  });
+}

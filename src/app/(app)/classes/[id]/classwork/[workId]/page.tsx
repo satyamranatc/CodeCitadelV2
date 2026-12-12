@@ -1,0 +1,66 @@
+import { isValidObjectId } from "mongoose";
+import type { Metadata } from "next";
+import Link from "@/components/link";
+import { notFound } from "next/navigation";
+import { ClassworkEditor, DeleteClasswork, GradeForm, YourWork } from "@/components/classwork-forms";
+import { Comments } from "@/components/stream";
+import { Badge, Button, cx, Empty, Facts, Panel } from "@/components/ui";
+import { fmtDateTime, isPast, toLocalInput } from "@/lib/format";
+import { Classwork, Submission, User } from "@/lib/models";
+import { requirePageUser } from "@/lib/session";
+import { plain, type ClassworkDoc, type LinkItem, type SubmissionDoc, type UserDoc } from "@/lib/types";
+import { classForPage } from "@/server/classes";
+import { commentsFor } from "@/server/comments";
+export const metadata: Metadata = { title: "Classwork" };
+
+const LinkList = ({ links }: { links: LinkItem[] }) => links.length ? <ul className="mt-4 space-y-1">{links.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" className="break-all font-medium text-brand-strong underline underline-offset-4">{l.label || l.url}</a></li>)}</ul> : null;
+
+export default async function Work({ params, searchParams }: PageProps<"/classes/[id]/classwork/[workId]">) {
+  const user = await requirePageUser();
+  const { id, workId } = await params;
+  const { batch, canTeach } = await classForPage(id, user);
+  const work = isValidObjectId(workId) ? await Classwork.findOne({ _id: workId, batch: id }).lean<ClassworkDoc>() : null;
+  if (!work || (work.status === "draft" && !canTeach)) notFound();
+  const viewer = { id: user.id, canTeach };
+  const pub = (await commentsFor([work._id], viewer)).get(workId) ?? [];
+  const head = (
+    <div><div className="flex flex-wrap items-start justify-between gap-4"><h2 className="text-2xl">{work.title}</h2>
+      {canTeach && <div className="flex gap-2"><ClassworkEditor classId={id} topics={[]} trigger={<Button variant="secondary" size="sm">Edit</Button>} value={{ classworkId: workId, type: work.type, title: work.title, instructions: work.instructions, topic: work.topic, links: plain(work.links), points: work.points, dueAt: toLocalInput(work.dueAt), allowLate: work.allowLate, status: work.status }} /><DeleteClasswork classId={id} id={workId} /></div>}</div>
+      <p className="mt-1 text-muted">{[work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      {work.instructions && <p className="prose-text mt-5">{work.instructions}</p>}<LinkList links={work.links} /></div>
+  );
+  const classComments = <section className="mt-10 border-t border-line pt-6"><h3 className="mb-4">Class comments</h3><Comments classId={id} parent={workId} items={pub} canComment={canTeach || batch.studentsCanComment !== false} /></section>;
+  if (work.type === "material") return <div className="max-w-3xl">{head}{classComments}</div>;
+
+  if (!canTeach) {
+    const [sub, mine] = await Promise.all([Submission.findOne({ classwork: workId, student: user.id }).lean<SubmissionDoc>(), commentsFor([work._id], viewer, user.id)]);
+    const late = isPast(work.dueAt);
+    return (
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]"><div>{head}{classComments}</div>
+        <div className="space-y-6"><Panel className="p-5"><div className="mb-4 flex items-center justify-between"><h3>Your work</h3>{sub?.status === "returned" ? <Badge tone="brand">Returned</Badge> : sub?.status === "turned_in" ? <Badge tone="brand">{sub.late ? "Turned in late" : "Turned in"}</Badge> : late ? <Badge tone="danger">Missing</Badge> : <Badge tone="warn">To do</Badge>}</div>
+          {sub?.status === "returned" && <div className="mb-5 rounded-lg bg-brand-soft p-4">{sub.grade !== null && <p className="num text-2xl font-semibold">{sub.grade}<span className="text-base font-normal text-muted"> out of {work.points}</span></p>}{sub.feedback && <p className="prose-text mt-1">{sub.feedback}</p>}</div>}
+          <YourWork key={sub?.status} classId={id} workId={workId} status={sub?.status ?? "draft"} text={sub?.text ?? ""} links={plain(sub?.links ?? [])} locked={late && !work.allowLate} /></Panel>
+          <Panel className="p-5"><h3 className="mb-4">Private comments</h3><Comments classId={id} parent={workId} items={mine.get(workId) ?? []} canComment privateFor={user.id} label="Ask your teacher" /></Panel></div></div>
+    );
+  }
+
+  const [students, subs] = await Promise.all([User.find({ _id: { $in: batch.students } }).select("name").sort({ name: 1 }).lean<UserDoc[]>(), Submission.find({ classwork: workId }).lean<SubmissionDoc[]>()]);
+  const byStudent = new Map(subs.map((s) => [String(s.student), s]));
+  const order = (s: UserDoc) => ({ turned_in: 0, draft: 1, returned: 2 })[byStudent.get(String(s._id))?.status ?? "draft"];
+  students.sort((a, b) => order(a) - order(b));
+  const chosenId = (await searchParams).student, chosen = students.find((s) => String(s._id) === chosenId) ?? students[0];
+  const sub = chosen && byStudent.get(String(chosen._id)), priv = chosen ? (await commentsFor([work._id], viewer, String(chosen._id))).get(workId) ?? [] : [];
+  return (
+    <>{head}
+      <div className="mt-8"><Facts items={[["Turned in", subs.filter((s) => s.status === "turned_in").length], ["Returned", subs.filter((s) => s.status === "returned").length], ["In the class", students.length]]} /></div>
+      {!chosen ? <div className="mt-8"><Empty title="No students in this class yet">Share the class code from the Stream page.</Empty></div> : (
+        <div className="mt-8 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <Panel className="max-h-[36rem] overflow-y-auto"><ul>{students.map((s) => { const x = byStudent.get(String(s._id)); return <li key={String(s._id)} className="border-t border-line first:border-0"><Link scroll={false} replace href={`?student=${s._id}`} aria-current={s === chosen || undefined} className={cx("flex min-h-13 items-center justify-between gap-2 px-4", s === chosen ? "bg-brand-soft" : "hover:bg-sunken")}><span className="truncate font-medium">{s.name}</span><span className="text-sm whitespace-nowrap text-muted">{x?.status === "returned" ? x.grade ?? "Returned" : x?.status === "turned_in" ? <Badge tone="warn">{x.late ? "Late" : "To mark"}</Badge> : "Not yet"}</span></Link></li>; })}</ul></Panel>
+          <Panel className="p-6"><h3 className="text-xl">{chosen.name}</h3><p className="mb-5 text-muted">{sub?.turnedInAt ? `Turned in ${fmtDateTime(sub.turnedInAt)}${sub.late ? ", late" : ""}` : "Hasn't turned this in. You can still give marks and feedback."}</p>
+            {sub && sub.status !== "draft" && <>{sub.text && <pre className="code-block max-h-[30rem] overflow-y-auto">{sub.text}</pre>}<LinkList links={sub.links} /></>}
+            <div className="mt-6 grid gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${sub?.returnedAt}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={sub?.grade ?? null} feedback={sub?.feedback ?? ""} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>
+        </div>
+      )}{classComments}
+    </>
+  );
+}

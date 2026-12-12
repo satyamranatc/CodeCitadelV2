@@ -1,0 +1,88 @@
+# CodeCitadel
+
+The online classroom for The Prime Step: classes, live questions, classwork, exams with activity monitoring, leaderboards and certificates.
+
+Next.js 16, React 19, Tailwind 4, MongoDB, Auth0. Runs on Vercel.
+
+## Run it locally
+
+You need Node 22 or newer and MongoDB running on your computer.
+
+```bash
+npm install
+```
+```bash
+cp .env.example .env.local
+```
+
+For local work, put this in `.env.local`. It gives you demo people and skips Auth0:
+
+```
+MONGODB_URI=mongodb://127.0.0.1:27017/codecitadel_dev
+APP_BASE_URL=http://localhost:3000
+DEV_AUTH=1
+```
+
+```bash
+npm run db:seed
+```
+```bash
+npm run dev
+```
+
+Open http://localhost:3000/login and pick anyone. `db:seed` wipes the database first, so it refuses anything that isn't local and named `_dev` or `_test`.
+
+## Go live
+
+1. **Auth0.** In the tenant the original site uses, create a **Regular Web Application** (the original's is a single-page one, so it can't be reused). Enable the same login connections on it, so people keep their accounts. Then set:
+   - Allowed Callback URLs: `https://YOUR-SITE/auth/callback`
+   - Allowed Logout URLs: `https://YOUR-SITE`
+2. **Vercel.** Push this folder to a Git repository, import it, and add the variables from `.env.example`. Leave out `DEV_AUTH`.
+3. **MongoDB Atlas.** Let Vercel connect under Network Access. Take a backup before the first launch, because the original site shares this data.
+4. **Indexes.** Once, with the production `MONGODB_URI`, run `npm run db:indexes`. It only adds indexes to this app's own collections.
+5. **Check it.** Sign in as an address in `ADMIN_EMAILS`, approve a teacher, and run one short quiz with two students before a real exam.
+
+Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark code. Without them, code waits for the teacher.
+
+## Sharing a database with the original site
+
+- Classes, people, exams, attempts, live sessions and certificates are the same records. A change in one shows in the other.
+- This app adds fields but never renames or removes any. Its own collections are `classworks`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents` and `ratelimits`.
+- The original site deletes exams 15 days after they're created. Exams made here are kept; ones made there still go.
+- **The original backend used to accept an `x-user-email` header as proof of identity.** The fix is in that project's working copy. Deploy it before launching this app, because until then anyone can act as an admin on this shared data.
+
+## How it's organised
+
+```
+src/app          pages; (public) is signed out, (app) is signed in
+src/components   interface
+src/server       database work and access rules; actions/ holds everything that writes
+src/lib          auth, models, and exam rules with no database in them (exam-core.ts)
+scripts          indexes and demo data
+docs             plan for the notes module
+```
+
+- **Identity** comes only from the Auth0 session cookie (`src/lib/session.ts`). Every write goes through `run()` in `src/lib/action.ts`, which checks the role and the input.
+- **Live updates** are polling: 2.5 to 3 seconds for live class and the exam monitor, 10 seconds for a student's autosave. It works on Vercel with no extra service.
+- **Exam timing** is the server's. An attempt whose browser vanished is submitted when the teacher next opens the monitor or results.
+- **Student code is never run.** AI reads and marks it, and the teacher can change any mark.
+- **Alerts are signals, not proof.** A browser can't see a second phone on the desk.
+
+## Checks
+
+```bash
+npm run typecheck && npm run lint && npm test
+```
+```bash
+npm run test:db
+```
+
+`test:db` needs local MongoDB. It uses, then deletes, a database called `codecitadel_test`.
+
+## Landing page, motion and phones
+
+- `src/components/citadel-scene.ts` is the three.js citadel in the hero. It loads after the page and is skipped for reduced motion, data saver and browsers without WebGL, which keep the drawn version in `citadel.tsx`.
+- `src/components/page-motion.tsx` handles page entrances on every screen except the exam itself.
+- `src/components/exam-stage.tsx` is the exam demo, built on the stageshow kit in `src/components/stage/` (MIT, licence included).
+- `src/app/manifest.ts` and the icons in `public/` let people add CodeCitadel to a phone's home screen.
+- The institute's web address is in `src/lib/site.ts`.

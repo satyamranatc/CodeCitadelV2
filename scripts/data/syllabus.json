@@ -1,0 +1,2017 @@
+[
+ {
+  "name": "React",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "React Fundamentals",
+    "description": "Core concepts of React library, single page applications, virtual DOM vs real DOM, and JSX syntax.",
+    "order": 1,
+    "roadmapSteps": [
+     "Why We Need React",
+     "SPA vs MPA",
+     "Virtual DOM vs Real DOM",
+     "JSX Syntax & Expressions"
+    ]
+   },
+   {
+    "title": "Project Setup & Tooling",
+    "description": "Setting up a modern React development environment using Vite, Node.js, NPM, and scaffolding tools.",
+    "order": 2,
+    "roadmapSteps": [
+     "Folder Structure Overview",
+     "Bundler Architecture",
+     "Node.js & NPM Fundamentals",
+     "Vite Setup (`npm create vite@latest`)"
+    ]
+   },
+   {
+    "title": "Components",
+    "description": "Understanding functional components and historical class components.",
+    "order": 3,
+    "roadmapSteps": [
+     "Functional Components",
+     "Class Components (Legacy)"
+    ]
+   },
+   {
+    "title": "Props & Component Data Flow",
+    "description": "Passing data down component trees using single values, arrays, objects, functions, and children props.",
+    "order": 4,
+    "roadmapSteps": [
+     "Single Value Props",
+     "Array & Object Props",
+     "Function Props",
+     "Children Props (`props.children`)"
+    ]
+   },
+   {
+    "title": "State Management (useState)",
+    "description": "Local component state management, state-prop interactions, and state lifting pattern.",
+    "order": 5,
+    "roadmapSteps": [
+     "`useState` Hook",
+     "State + Props Syncing",
+     "State Lifting Pattern"
+    ]
+   },
+   {
+    "title": "Event Handling",
+    "description": "Handling user interactions and synthetic events in React.",
+    "order": 6,
+    "roadmapSteps": [
+     "`onClick` & `onSubmit` Events",
+     "`onChange`, `onBlur` & `onFocus`",
+     "Prevent Default (`e.preventDefault()`)",
+     "JavaScript Event Differences"
+    ]
+   },
+   {
+    "title": "Conditional Rendering & Lists",
+    "description": "Dynamic rendering using conditionals and rendering lists of items using keys.",
+    "order": 7,
+    "roadmapSteps": [
+     "`if` Conditionals",
+     "Ternary Operators (`? :`)",
+     "Logical AND (`&&`) Short-Circuit",
+     "Lists Rendering with `map()`",
+     "Importance of Unique Keys"
+    ]
+   },
+   {
+    "title": "Forms & Inputs",
+    "description": "Building interactive forms using controlled components and implementing client-side validation.",
+    "order": 8,
+    "roadmapSteps": [
+     "Controlled Components",
+     "Form State & Validation"
+    ]
+   },
+   {
+    "title": "Core Hooks",
+    "description": "Working with side effects, DOM references, and custom reusable hook abstractions.",
+    "order": 9,
+    "roadmapSteps": [
+     "`useEffect` Hook",
+     "`useRef` Hook",
+     "Custom Hooks Abstraction"
+    ]
+   },
+   {
+    "title": "Component Lifecycle",
+    "description": "Understanding component mounting, updating, unmounting, and cleanup phases.",
+    "order": 10,
+    "roadmapSteps": [
+     "Mounting Phase (Creation)",
+     "Updating Phase (State/Props Change)",
+     "Unmounting Phase (Cleanup)"
+    ]
+   },
+   {
+    "title": "Routing & Client-Side Navigation",
+    "description": "Building multi-view SPA navigation with React Router DOM v6.",
+    "order": 11,
+    "roadmapSteps": [
+     "React Router DOM Integration",
+     "`BrowserRouter`, `Routes` & `Route`",
+     "`Link` & `NavLink` Components",
+     "`useParams` & `useNavigate` Hooks"
+    ]
+   },
+   {
+    "title": "APIs & Data Fetching",
+    "description": "Fetching remote data using native Fetch API and Axios, managing loading state and error handling.",
+    "order": 12,
+    "roadmapSteps": [
+     "Fetch API",
+     "Axios Library",
+     "Loading State Management",
+     "Error Handling & Fallbacks"
+    ]
+   },
+   {
+    "title": "Styling React Applications",
+    "description": "Modern CSS strategies including CSS Modules, Tailwind CSS, component libraries, and animations.",
+    "order": 13,
+    "roadmapSteps": [
+     "CSS Modules",
+     "Tailwind CSS",
+     "shadcn/ui & Material UI (MUI)",
+     "Framer Motion Animations"
+    ]
+   },
+   {
+    "title": "Reducer & Complex State",
+    "description": "Managing complex or multi-subvalue state logic using the `useReducer` hook.",
+    "order": 14,
+    "roadmapSteps": [
+     "`useReducer` Hook",
+     "Action Dispatchers & Reducer Functions"
+    ]
+   },
+   {
+    "title": "Global State Management",
+    "description": "Scaling state management using Context API, Zustand, and Redux Toolkit.",
+    "order": 15,
+    "roadmapSteps": [
+     "Context API",
+     "Zustand (Clean & Easy State)",
+     "Redux Toolkit (Store, Slices, Selectors)"
+    ]
+   },
+   {
+    "title": "Optimization & Clean Code",
+    "description": "Optimizing React rendering performance and building error-resilient applications.",
+    "order": 16,
+    "roadmapSteps": [
+     "Component Composition Pattern",
+     "Lazy Loading (`React.lazy` & `Suspense`)",
+     "`React.memo` Memoization",
+     "`useMemo` & `useCallback` Hooks",
+     "Cleanup Functions",
+     "Error Boundaries"
+    ]
+   },
+   {
+    "title": "Architecture & Project Structure",
+    "description": "Designing scalable enterprise folder structures, reusable component libraries, and environment configs.",
+    "order": 17,
+    "roadmapSteps": [
+     "Big Project Architectural Approach",
+     "Clean & Scalable Folder Structure",
+     "Reusable UI Components",
+     "Environment Variables (`.env`)"
+    ]
+   },
+   {
+    "title": "Type Safety with TypeScript",
+    "description": "Integrating TypeScript with React for static typing, prop interfaces, and type safety.",
+    "order": 18,
+    "roadmapSteps": [
+     "TypeScript with React (Basics)",
+     "Prop & State Interfaces",
+     "Generic Event Handler Types"
+    ]
+   },
+   {
+    "title": "Theory & Internal Working",
+    "description": "Deep dive into React core internals, Virtual DOM diffing algorithm, and the React Fiber architecture.",
+    "order": 19,
+    "roadmapSteps": [
+     "Reconciliation Process",
+     "Diffing Algorithm",
+     "Rendering Mechanics",
+     "Hooks Internals & Execution Order",
+     "React Fiber Architecture (Intro)"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Career Readiness",
+    "description": "Mastering React technical interviews, live coding rounds, debugging, and resume preparation.",
+    "order": 20,
+    "roadmapSteps": [
+     "React Core Interview Questions",
+     "JavaScript Interview Questions for React",
+     "Coding Round Questions",
+     "Machine Coding Round Practice",
+     "React Debugging Techniques",
+     "React Best Practices",
+     "Common React Mistakes to Avoid",
+     "Performance Optimization Scenarios",
+     "Project Discussion & Resume Preparation",
+     "HR & Technical Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "REACT-01",
+    "title": "React JS – Assignment 01",
+    "topics": "JSX Basics, State, and Props",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Understand how to create React components, write JSX, manage data using State, and pass data using Props.",
+    "parts": [
+     {
+      "title": "Part 1: JSX Basics",
+      "tasks": [
+       "1. Create a React component named Welcome that displays: Your name, Your age, Your city.",
+       "2. Create a component named Student that displays student details using JSX.",
+       "3. Create a component that displays a list of 5 programming languages using HTML list elements.",
+       "4. Create a component named Product that displays: Product Name, Price, Category, Availability.",
+       "5. Create a simple profile card using JSX with an image, heading, paragraph, and button."
+      ]
+     },
+     {
+      "title": "Part 2: React State (useState)",
+      "tasks": [
+       "6. Create a counter application with Increment button, Decrement button, and Reset button.",
+       "7. Create a component that shows whether a bulb is ON or OFF. Add a button to toggle its state.",
+       "8. Create a show/hide password application using State.",
+       "9. Create a component with a button that changes the background color every time you click it.",
+       "10. Create a simple Like button that increases the like count whenever clicked."
+      ]
+     },
+     {
+      "title": "Part 3: React Props",
+      "tasks": [
+       "11. Create a Student component that accepts the following props: name, age, course.",
+       "12. Create a Product component and pass product details from the parent component using Props.",
+       "13. Create a UserCard component that accepts name, email and city as props. Display details of 3 different users.",
+       "14. Create a Welcome component that accepts a username through props and displays: Welcome, Rahul!",
+       "15. Create a CourseCard component that accepts course name, duration and fees through props. Display 3 different course cards."
+      ]
+     },
+     {
+      "title": "Part 4: Mini Project — Student Management Dashboard",
+      "tasks": [
+       "Final Task: Create a simple React application with the following features: Display a heading 'Student Management System', create a reusable StudentCard component, pass student name, age and course using Props, display at least 5 students, add a button to show/hide student details using State, and add a button to display the total number of students."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Complete all 15 questions.",
+     "Use functional components.",
+     "Use JSX for UI.",
+     "Use useState wherever required.",
+     "Use Props for reusable components.",
+     "Maintain proper folder structure.",
+     "Submit your complete React project."
+    ],
+    "bonusChallenge": "Try creating the entire Student Management Dashboard without using any CSS framework.",
+    "learningGoal": "By completing this assignment, students should understand how React components communicate, display data, and update the UI dynamically."
+   }
+  ]
+ },
+ {
+  "name": "JavaScript",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "JavaScript Fundamentals & Engine",
+    "description": "Understanding V8 engine internals, Just-In-Time compilation, call stack, memory heap, and execution paradigm.",
+    "order": 1,
+    "roadmapSteps": [
+     "Why JavaScript & Language Overview",
+     "V8 Engine & JIT Compiler",
+     "Memory Heap & Call Stack",
+     "Single-threaded Architecture & Event Model"
+    ]
+   },
+   {
+    "title": "Setup & Execution Environment",
+    "description": "Setting up Node.js, browser developer consoles, and script loading strategies (sync, async, defer).",
+    "order": 2,
+    "roadmapSteps": [
+     "Node.js Installation & REPL",
+     "Browser Developer Tools & Console",
+     "Script Tag Loading: Sync vs Async vs Defer"
+    ]
+   },
+   {
+    "title": "Variables, Scope & Data Types",
+    "description": "Mastering var vs let vs const, scope resolution, dynamic typing, primitive vs reference data types.",
+    "order": 3,
+    "roadmapSteps": [
+     "`var` vs `let` vs `const` Scope",
+     "Primitive Data Types (String, Number, Boolean, BigInt, Symbol, Undefined, Null)",
+     "Reference Types (Object, Array, Function)",
+     "Type Coercion & Strict Equality (`===`)"
+    ]
+   },
+   {
+    "title": "Operators & Expressions",
+    "description": "Arithmetic, bitwise, logical operators, short-circuiting, optional chaining, and nullish coalescing.",
+    "order": 4,
+    "roadmapSteps": [
+     "Arithmetic, Comparison & Logical Operators",
+     "Short-circuit Evaluation (`&&`, `||`)",
+     "Optional Chaining (`?.`)",
+     "Nullish Coalescing (`??`)"
+    ]
+   },
+   {
+    "title": "Control Flow & Iteration",
+    "description": "Conditional logic, loop structures, and iterative control flow mechanisms.",
+    "order": 5,
+    "roadmapSteps": [
+     "`if`, `else if`, `else` Conditionals",
+     "Switch-Case Statements",
+     "`for`, `while`, `do-while` Loops",
+     "`for...in` vs `for...of` Iterators",
+     "`break` & `continue` Statements"
+    ]
+   },
+   {
+    "title": "Functions, Scope & Closures",
+    "description": "Function declarations, expressions, arrow functions, lexical scope, hoisting, and closure mechanics.",
+    "order": 6,
+    "roadmapSteps": [
+     "Function Declarations vs Expressions",
+     "Arrow Functions & `this` Lexical Binding",
+     "Hoisting (Variable & Function)",
+     "Lexical Scope & Scope Chain",
+     "Closures & Real-world Applications"
+    ]
+   },
+   {
+    "title": "Objects & Prototypes",
+    "description": "Object manipulation, prototype chain, inheritance, getters/setters, and explicit `this` binding.",
+    "order": 7,
+    "roadmapSteps": [
+     "Object Literals & Dynamic Keys",
+     "Prototypal Inheritance & `__proto__`",
+     "`this` Keyword Mechanics",
+     "Explicit Binding (`call()`, `apply()`, `bind()`)",
+     "`Object.keys()`, `values()`, `entries()`, `assign()`"
+    ]
+   },
+   {
+    "title": "Arrays & Functional Methods",
+    "description": "Array data structures, mutating vs non-mutating methods, and high-order functional collection processing.",
+    "order": 8,
+    "roadmapSteps": [
+     "Array Indexing & Slicing",
+     "Mutating Methods (`push`, `pop`, `shift`, `unshift`, `splice`)",
+     "High-Order Methods (`map`, `filter`, `reduce`)",
+     "Searching Methods (`find`, `findIndex`, `includes`, `some`, `every`)"
+    ]
+   },
+   {
+    "title": "DOM Manipulation & Browser Events",
+    "description": "Interacting with the Document Object Model, modifying nodes, dynamic CSS, and event propagation.",
+    "order": 9,
+    "roadmapSteps": [
+     "DOM Selectors (`querySelector`, `getElementById`)",
+     "Creating, Appending & Deleting Nodes",
+     "Event Listeners & Event Object",
+     "Event Bubbling, Capturing & Delegation"
+    ]
+   },
+   {
+    "title": "Asynchronous JavaScript",
+    "description": "Understanding asynchronous flows, callback hell, Promises API, and clean async/await syntax.",
+    "order": 10,
+    "roadmapSteps": [
+     "Callbacks & Callback Hell",
+     "Promises (`resolve`, `reject`, `then`, `catch`)",
+     "`Promise.all()`, `race()`, `allSettled()`, `any()`",
+     "`async` / `await` Syntax & Error Handling"
+    ]
+   },
+   {
+    "title": "Web APIs & Browser Storage",
+    "description": "Making network calls using Fetch API/XHR and managing persistent state with client-side storage.",
+    "order": 11,
+    "roadmapSteps": [
+     "Fetch API & HTTP Request Handling",
+     "`XMLHttpRequest` (Legacy)",
+     "LocalStorage & SessionStorage",
+     "Cookies & Security Flags",
+     "IndexedDB Overview"
+    ]
+   },
+   {
+    "title": "Modern ES6+ Features",
+    "description": "Modern JavaScript enhancements including destructuring, rest/spread operators, modules, and new primitives.",
+    "order": 12,
+    "roadmapSteps": [
+     "Object & Array Destructuring",
+     "Spread (`...`) & Rest Parameters",
+     "ES Modules (`import` / `export`)",
+     "Maps, Sets, WeakMap & WeakSet"
+    ]
+   },
+   {
+    "title": "Classes & Object-Oriented JS",
+    "description": "ES6 class syntax, constructors, private fields, static methods, and inheritance.",
+    "order": 13,
+    "roadmapSteps": [
+     "ES6 Class Syntax & Constructors",
+     "Inheritance (`extends` & `super`)",
+     "Private Class Fields (`#privateField`)",
+     "Static Methods & Properties"
+    ]
+   },
+   {
+    "title": "Error Handling & Debugging",
+    "description": "Handling runtime errors, creating custom exceptions, console debugging, and browser breakpoints.",
+    "order": 14,
+    "roadmapSteps": [
+     "`try...catch...finally` Blocks",
+     "Creating Custom Error Classes",
+     "Debugging with Browser Developer Tools",
+     "Console API (`log`, `table`, `dir`, `trace`)"
+    ]
+   },
+   {
+    "title": "Modular JS & Build Tools",
+    "description": "Understanding CommonJS vs ESM, package managers, bundlers, and modern transpilers.",
+    "order": 15,
+    "roadmapSteps": [
+     "CommonJS (`require`) vs ES Modules (`import`)",
+     "NPM & `package.json` Configuration",
+     "Bundlers (Webpack, Vite)",
+     "Transpilation with Babel"
+    ]
+   },
+   {
+    "title": "Testing in JavaScript",
+    "description": "Unit testing JavaScript code using Jest/Vitest, assertions, and test mocks.",
+    "order": 16,
+    "roadmapSteps": [
+     "Unit Testing Concepts",
+     "Jest / Vitest Framework Setup",
+     "Assertions & Matchers",
+     "Mocking Functions & Modules"
+    ]
+   },
+   {
+    "title": "JavaScript Theory & Deep Internals",
+    "description": "Advanced internal mechanics including execution context creation, microtask queue, and garbage collection.",
+    "order": 17,
+    "roadmapSteps": [
+     "Execution Context Phase (Creation vs Execution)",
+     "Event Loop: Microtasks vs Macrotasks",
+     "Garbage Collection & Memory Leaks",
+     "Metaprogramming (Proxy & Reflect)"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Coding Challenges",
+    "description": "Mastering JavaScript interview questions, polyfill implementations, coding rounds, and performance tuning.",
+    "order": 18,
+    "roadmapSteps": [
+     "Core JavaScript Conceptual Questions",
+     "Tricky Output & Scope Questions",
+     "Building Polyfills (Map, Filter, Reduce, Promise, Bind)",
+     "Machine Coding Round Practice",
+     "JavaScript Debugging & Memory Optimization",
+     "JS Design Patterns (Singleton, Factory, Observer, PubSub)",
+     "Performance Optimization (Debounce & Throttle)",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "JS-01",
+    "title": "JavaScript – Assignment 01",
+    "topics": "Variables, Functions, Arrays & DOM Basics",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Build core fluency in ES6 variables, array methods (map, filter, reduce), functions, and interactive DOM manipulation.",
+    "parts": [
+     {
+      "title": "Part 1: Functions & Arrays",
+      "tasks": [
+       "1. Write a function to reverse a string without using built-in reverse().",
+       "2. Use map() to convert an array of Celsius temperatures into Fahrenheit.",
+       "3. Use filter() to extract all students who scored above 75 from an array of objects.",
+       "4. Use reduce() to compute the total cart price from an array of items."
+      ]
+     },
+     {
+      "title": "Part 2: DOM & Events",
+      "tasks": [
+       "5. Build a live character counter for a textarea using input event listeners.",
+       "6. Build a simple Todo list where users can add and delete tasks dynamically."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Use const and let instead of var.",
+     "Use arrow functions and template literals where appropriate.",
+     "Test all edge cases in the browser console."
+    ],
+    "bonusChallenge": "Persist the Todo list items in localStorage so they survive page refresh.",
+    "learningGoal": "Understand functional array transformations and how JavaScript updates the DOM in response to user events."
+   }
+  ]
+ },
+ {
+  "name": "Python",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "Python Fundamentals & Architecture",
+    "description": "Overview of Python language, CPython execution model, bytecode compilation, and dynamic typing.",
+    "order": 1,
+    "roadmapSteps": [
+     "Why Python & Language Paradigms",
+     "CPython Engine, Bytecode & Virtual Machine",
+     "Dynamic Typing & Object References",
+     "Interactive REPL & Script Execution"
+    ]
+   },
+   {
+    "title": "Setup & Development Environment",
+    "description": "Installing Python, setting up virtual environments, package management with PIP, and IDE configuration.",
+    "order": 2,
+    "roadmapSteps": [
+     "Python Installation & Path Variables",
+     "Virtual Environments (`venv` & `conda`)",
+     "PIP Package Manager & `requirements.txt`",
+     "IDE Setup (VS Code, PyCharm, Jupyter)"
+    ]
+   },
+   {
+    "title": "Variables & Data Types",
+    "description": "Variables, dynamic typing, primitive data types, type casting, and string formatting.",
+    "order": 3,
+    "roadmapSteps": [
+     "Variables & Naming Conventions",
+     "Primitive Types (int, float, complex, str, bool, None)",
+     "Type Conversion & Casting",
+     "String Operations & f-strings"
+    ]
+   },
+   {
+    "title": "Operators & Expressions",
+    "description": "Arithmetic, comparison, logical, bitwise, identity, and membership operators.",
+    "order": 4,
+    "roadmapSteps": [
+     "Arithmetic & Assignment Operators",
+     "Comparison & Logical Operators",
+     "Identity (`is`) vs Equality (`==`)",
+     "Membership Operators (`in`, `not in`)"
+    ]
+   },
+   {
+    "title": "Control Flow & Loops",
+    "description": "Conditional logic, loop structures, pattern matching (`match-case`), and loop control statements.",
+    "order": 5,
+    "roadmapSteps": [
+     "`if`, `elif`, `else` Conditionals",
+     "Structural Pattern Matching (`match-case`)",
+     "`for` Loops & `range()` Function",
+     "`while` Loops & Infinite Loop Handling",
+     "`break`, `continue` & `pass` Statements"
+    ]
+   },
+   {
+    "title": "Data Structures & Collections",
+    "description": "Built-in collections: Lists, Tuples, Dictionaries, Sets, and Python list/dict comprehensions.",
+    "order": 6,
+    "roadmapSteps": [
+     "Lists: Indexing, Slicing & Methods",
+     "Tuples: Immutability & Unpacking",
+     "Dictionaries: Key-Value Operations & Methods",
+     "Sets: Set Theory & Operations",
+     "List, Dict & Set Comprehensions"
+    ]
+   },
+   {
+    "title": "Functions & Functional Programming",
+    "description": "Defining functions, argument parameters (*args, **kwargs), scope rules (LEGB), lambdas, and decorators.",
+    "order": 7,
+    "roadmapSteps": [
+     "`def` Functions & `return` Statements",
+     "Positional, Keyword, `*args` & `**kwargs`",
+     "LEGB Scope Rule (Local, Enclosing, Global, Built-in)",
+     "Lambda Expressions & `map()`, `filter()`, `reduce()`",
+     "Decorators & Function Wrappers",
+     "Generators & `yield` Keyword"
+    ]
+   },
+   {
+    "title": "Object-Oriented Programming (OOP)",
+    "description": "Classes, objects, constructors, inheritance, polymorphism, encapsulation, and magic/dunder methods.",
+    "order": 8,
+    "roadmapSteps": [
+     "Classes, Objects & `__init__` Constructor",
+     "Instance vs Class Attributes & Methods",
+     "Inheritance (Single, Multiple, Multilevel)",
+     "Encapsulation & Access Modifiers (`_protected`, `__private`)",
+     "Polymorphism & Method Overriding",
+     "Dunder/Magic Methods (`__str__`, `__repr__`, `__len__`, `__add__`)"
+    ]
+   },
+   {
+    "title": "Modules, Packages & Ecosystem",
+    "description": "Organizing code with modules, packages, standard libraries, and publishing/consuming PyPI packages.",
+    "order": 9,
+    "roadmapSteps": [
+     "Modules & `import` Statements",
+     "`__name__ == '__main__'` Idiom",
+     "Standard Library Overview (`math`, `os`, `sys`, `datetime`, `re`)",
+     "Creating Custom Packages (`__init__.py`)"
+    ]
+   },
+   {
+    "title": "File I/O & Exception Handling",
+    "description": "Handling file streams, context managers, exception hierarchies, and custom error classes.",
+    "order": 10,
+    "roadmapSteps": [
+     "File I/O Operations (text, csv, json)",
+     "Context Managers & `with` Statement",
+     "`try`, `except`, `else`, `finally` Blocks",
+     "Raising & Creating Custom Exceptions"
+    ]
+   },
+   {
+    "title": "Advanced Python & Memory Management",
+    "description": "CPython memory management, garbage collection, dataclasses, typing hints, and metaprogramming.",
+    "order": 11,
+    "roadmapSteps": [
+     "Garbage Collection & Reference Counting",
+     "Mutability vs Immutability Deep Dive",
+     "Type Hints & `mypy` Static Analysis",
+     "`dataclasses` Module",
+     "Metaclass Fundamentals"
+    ]
+   },
+   {
+    "title": "Asynchronous Python & Concurrency",
+    "description": "Asynchronous I/O with `asyncio`, multithreading vs multiprocessing, and managing the Global Interpreter Lock (GIL).",
+    "order": 12,
+    "roadmapSteps": [
+     "`asyncio` Event Loop & `async`/`await`",
+     "`threading` Module & Thread Safety",
+     "`multiprocessing` Module for CPU-bound Tasks",
+     "Global Interpreter Lock (GIL) Mechanics"
+    ]
+   },
+   {
+    "title": "Database Integration & ORM",
+    "description": "Connecting Python applications to relational databases using SQLite, PostgreSQL, and SQLAlchemy ORM.",
+    "order": 13,
+    "roadmapSteps": [
+     "DB-API 2.0 & SQLite Integration",
+     "PostgreSQL Connection via `psycopg2`",
+     "SQLAlchemy ORM Models & Queries"
+    ]
+   },
+   {
+    "title": "Web Frameworks & API Development",
+    "description": "Building modern high-performance RESTful APIs using FastAPI and Pydantic schemas.",
+    "order": 14,
+    "roadmapSteps": [
+     "Intro to Web Frameworks (FastAPI vs Flask)",
+     "Routing & Request/Response Handling",
+     "Pydantic Schemas & Data Validation",
+     "Dependency Injection in FastAPI"
+    ]
+   },
+   {
+    "title": "Testing & Code Quality",
+    "description": "Writing unit tests with PyTest, test mocking, coverage reports, and code formatting tools.",
+    "order": 15,
+    "roadmapSteps": [
+     "Unit Testing with `pytest`",
+     "Fixtures & Parameterized Tests",
+     "`unittest.mock` Library",
+     "Code Quality Tools (`black`, `flake8`, `isort`)"
+    ]
+   },
+   {
+    "title": "Python Theory & Deep Internals",
+    "description": "Disassembling bytecode, understanding dis module, internal dictionary optimization, and C-extensions.",
+    "order": 16,
+    "roadmapSteps": [
+     "Bytecode Inspection with `dis` Module",
+     "Python Memory Allocator (PyMalloc)",
+     "Optimization Tricks & Memory Benchmarking"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Practice",
+    "description": "Comprehensive Python interview preparation, data structure challenges, system design, and mock interviews.",
+    "order": 17,
+    "roadmapSteps": [
+     "Core Python Interview Questions",
+     "Data Structure & Algorithm Coding in Python",
+     "Tricky Python Output Questions",
+     "Building Real-world CLI & Backend Tools",
+     "Debugging & Memory Profiling Scenarios",
+     "Python Best Practices & PEP 8 Standards",
+     "Project Architecture & Resume Review",
+     "HR & Technical Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "PY-01",
+    "title": "Python – Assignment 01",
+    "topics": "Data Types, Loops, Functions & Lists/Dicts",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Practice writing clean Python functions using loops, conditionals, lists, and dictionaries.",
+    "parts": [
+     {
+      "title": "Part 1: Control Flow & Functions",
+      "tasks": [
+       "1. Write a function is_prime(n) that checks whether a number is prime.",
+       "2. Write a function to count vowels and consonants in a given string.",
+       "3. Print a right-angled triangle star pattern for n rows."
+      ]
+     },
+     {
+      "title": "Part 2: Collections",
+      "tasks": [
+       "4. Given a list of integers, remove duplicates while preserving order.",
+       "5. Create a student marks dictionary and print the topper's name and average score."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Follow PEP 8 naming conventions.",
+     "Write clear function docstrings and test with sample inputs."
+    ],
+    "bonusChallenge": "Solve the duplicate-removal and word-frequency tasks using list/dict comprehensions.",
+    "learningGoal": "Gain confidence with Python's core data structures and writing modular functions."
+   }
+  ]
+ },
+ {
+  "name": "Java",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "Java Fundamentals & Ecosystem",
+    "description": "Overview of Java platform, JDK, JRE, JVM architecture, bytecode execution, and WORA principle.",
+    "order": 1,
+    "roadmapSteps": [
+     "Java Platform Overview & History",
+     "JDK vs JRE vs JVM Architecture",
+     "Bytecode Execution & JIT Compiler",
+     "Write Once, Run Anywhere (WORA) Principle"
+    ]
+   },
+   {
+    "title": "Development Setup & Tooling",
+    "description": "Installing JDK, configuring environment variables, working with IDEs, and build tools.",
+    "order": 2,
+    "roadmapSteps": [
+     "JDK Installation & `JAVA_HOME` Setup",
+     "IntelliJ IDEA & Eclipse IDE Setup",
+     "Command Line Compilation (`javac`, `java`)",
+     "JShell Interactive REPL"
+    ]
+   },
+   {
+    "title": "Data Types, Variables & Syntax",
+    "description": "Primitive data types, reference types, variable declarations, wrapper classes, and type conversion.",
+    "order": 3,
+    "roadmapSteps": [
+     "Primitive Types (byte, short, int, long, float, double, char, boolean)",
+     "Reference Types & Objects",
+     "Wrapper Classes & Autoboxing/Unboxing",
+     "Type Casting (Implicit vs Explicit)"
+    ]
+   },
+   {
+    "title": "Operators & Control Flow",
+    "description": "Operators, conditional statements, switch expressions, and loop control structures.",
+    "order": 4,
+    "roadmapSteps": [
+     "Arithmetic, Relational & Bitwise Operators",
+     "`if-else` & Ternary Conditionals",
+     "Modern `switch` Expressions",
+     "`for`, `enhanced-for`, `while`, `do-while` Loops"
+    ]
+   },
+   {
+    "title": "Strings & Memory Pool",
+    "description": "String immutability, String Constant Pool, StringBuilder, and StringBuffer for memory efficiency.",
+    "order": 5,
+    "roadmapSteps": [
+     "String Immutability & String Constant Pool",
+     "String Operations & Methods",
+     "StringBuilder vs StringBuffer",
+     "Memory Overhead Comparison"
+    ]
+   },
+   {
+    "title": "Arrays & Data Collections",
+    "description": "Single and multi-dimensional arrays, array iteration, and `java.util.Arrays` utility methods.",
+    "order": 6,
+    "roadmapSteps": [
+     "1D & Multi-dimensional Arrays",
+     "Array Initialization & Traversal",
+     "`Arrays` Utility Methods (`sort`, `binarySearch`, `copyOf`)"
+    ]
+   },
+   {
+    "title": "Object-Oriented Java Core",
+    "description": "Classes, objects, constructors, encapsulation, heap vs stack memory, and static members.",
+    "order": 7,
+    "roadmapSteps": [
+     "Classes & Object Instantiation",
+     "Constructors & Overloading (`this()`)",
+     "Encapsulation & Access Modifiers (`public`, `protected`, `default`, `private`)",
+     "Heap vs Stack Memory Allocation",
+     "`static` Variables, Methods & Static Blocks"
+    ]
+   },
+   {
+    "title": "Advanced OOP & Polymorphism",
+    "description": "Inheritance, method overriding, super keyword, abstract classes, interfaces, and polymorphism.",
+    "order": 8,
+    "roadmapSteps": [
+     "Inheritance (`extends`) & `super` Keyword",
+     "Method Overriding (`@Override`)",
+     "Polymorphic Reference Variables",
+     "Abstract Classes vs Interface Contracts",
+     "Default & Static Interface Methods"
+    ]
+   },
+   {
+    "title": "Java Collections Framework",
+    "description": "Mastering Lists, Sets, Maps, Queues, Iterators, and sorting with Comparable & Comparator.",
+    "order": 9,
+    "roadmapSteps": [
+     "List Interface: `ArrayList`, `LinkedList`, `Vector`",
+     "Set Interface: `HashSet`, `LinkedHashSet`, `TreeSet`",
+     "Map Interface: `HashMap`, `LinkedHashMap`, `TreeMap`",
+     "Queue & `PriorityQueue`",
+     "Iterators & ListIterators",
+     "`Comparable` vs `Comparator` Interfaces"
+    ]
+   },
+   {
+    "title": "Exception Handling & Java I/O",
+    "description": "Checked vs unchecked exceptions, custom exception classes, try-with-resources, and File NIO2.",
+    "order": 10,
+    "roadmapSteps": [
+     "Checked vs Unchecked Exception Hierarchy",
+     "`try-catch-finally` Exception Handling",
+     "Try-With-Resources & `AutoCloseable`",
+     "Custom Exceptions Creation",
+     "Java File I/O & NIO2 (`Path`, `Files`, `Streams`)"
+    ]
+   },
+   {
+    "title": "Concurrency & Multithreading",
+    "description": "Thread creation, synchronization, volatile keyword, explicit locks, ExecutorService, and thread pools.",
+    "order": 11,
+    "roadmapSteps": [
+     "Thread Class & `Runnable` Interface",
+     "Thread Lifecycle & State Transitions",
+     "Synchronization & Deadlock Scenarios",
+     "`volatile` & Atomic Variables (`AtomicInteger`)",
+     "Explicit Locks (`ReentrantLock`)",
+     "Executor Framework & Thread Pools"
+    ]
+   },
+   {
+    "title": "Modern Java Features (Java 8 to 21)",
+    "description": "Lambda expressions, functional interfaces, Streams API, Optional, Records, Sealed Classes, and Virtual Threads.",
+    "order": 12,
+    "roadmapSteps": [
+     "Functional Interfaces (`Function`, `Predicate`, `Consumer`, `Supplier`)",
+     "Lambda Expressions Syntax",
+     "Streams API (`map`, `filter`, `reduce`, `collect`)",
+     "`Optional` Class for Null Safety",
+     "Record Classes & Sealed Classes",
+     "Virtual Threads (Project Loom - Java 21)"
+    ]
+   },
+   {
+    "title": "JVM Memory Management & Tuning",
+    "description": "JVM memory structure (Heap, Metaspace, Stack), Garbage Collectors (G1, ZGC), and profiling.",
+    "order": 13,
+    "roadmapSteps": [
+     "JVM Memory Structure (Young Gen, Old Gen, Metaspace)",
+     "Garbage Collection Algorithms (G1, Parallel, ZGC)",
+     "Detecting Memory Leaks & Heap Dumps",
+     "JVM Tuning Flags (`-Xms`, `-Xmx`)"
+    ]
+   },
+   {
+    "title": "Testing & Build Management",
+    "description": "Unit testing Java applications with JUnit 5, Mockito framework, and Maven build lifecycles.",
+    "order": 14,
+    "roadmapSteps": [
+     "JUnit 5 Annotations & Assertions",
+     "Mockito Mocking & Verification",
+     "Maven Build Lifecycle (`pom.xml`, plugins)",
+     "Gradle Build Automation"
+    ]
+   },
+   {
+    "title": "Java Deep Internals & Reflection",
+    "description": "ClassLoader hierarchy, Java Reflection API, bytecode analysis, and annotation processing.",
+    "order": 15,
+    "roadmapSteps": [
+     "ClassLoader Hierarchy & Dynamic Loading",
+     "Java Reflection API (`java.lang.reflect`)",
+     "Custom Annotations Creation & Processing"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Practice",
+    "description": "Comprehensive Java interview preparation, coding rounds, multithreading scenarios, and mock interviews.",
+    "order": 16,
+    "roadmapSteps": [
+     "Core Java Technical Interview Questions",
+     "Tricky Java Output & Concurrency Questions",
+     "Data Structures & Algorithms Implementation in Java",
+     "Machine Coding Round Practice",
+     "Java Design Patterns (Singleton, Builder, Factory, Observer)",
+     "Performance Optimization & Memory Profiling",
+     "Project Discussion & Resume Preparation",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "JAVA-01",
+    "title": "Java – Assignment 01",
+    "topics": "OOP Basics, Classes, Constructors & Arrays",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Apply Object-Oriented Programming concepts in Java using classes, constructors, encapsulation, and arrays.",
+    "parts": [
+     {
+      "title": "Part 1: Classes & Objects",
+      "tasks": [
+       "1. Create a Student class with name, rollNo, and marks fields plus a parameterized constructor.",
+       "2. Add a method calculateGrade() that returns A, B, C, or F based on marks.",
+       "3. Create an array of 5 Student objects and print the details of all passing students."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Use private fields with public getters/setters.",
+     "Compile and run cleanly using javac and java."
+    ],
+    "bonusChallenge": "Sort the array of students in descending order of marks without using Collections.sort.",
+    "learningGoal": "Understand encapsulation, object instantiation, and working with arrays of objects in Java."
+   }
+  ]
+ },
+ {
+  "name": "Spring Boot",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "Spring Framework Architecture",
+    "description": "Understanding Spring Framework ecosystem, Inversion of Control (IoC), Dependency Injection, and Bean lifecycles.",
+    "order": 1,
+    "roadmapSteps": [
+     "Spring Ecosystem Overview",
+     "Inversion of Control (IoC) Principle",
+     "Dependency Injection (`@Autowired`, Constructor Injection)",
+     "Spring Bean Scopes & Lifecycle Hooks"
+    ]
+   },
+   {
+    "title": "Spring Boot Core & Setup",
+    "description": "Spring Boot auto-configuration, starter dependencies, application configuration, and profiles.",
+    "order": 2,
+    "roadmapSteps": [
+     "Spring Boot vs Spring Framework",
+     "Spring Initializr Setup",
+     "`@SpringBootApplication` & Auto-configuration",
+     "`application.properties` vs `application.yml`",
+     "Environment Profiles (`@Profile`)"
+    ]
+   },
+   {
+    "title": "REST API Development",
+    "description": "Building production-ready RESTful web services using Spring MVC controllers and annotations.",
+    "order": 3,
+    "roadmapSteps": [
+     "REST Principles & HTTP Verbs",
+     "`@RestController` & `@RequestMapping`",
+     "Path Variables (`@PathVariable`) & Query Params (`@RequestParam`)",
+     "Request Body (`@RequestBody`) & Response Entity (`ResponseEntity`)"
+    ]
+   },
+   {
+    "title": "Data Access with Spring Data JPA",
+    "description": "ORM concepts with Hibernate, JPA entities, repository interfaces, JPQL, and native queries.",
+    "order": 4,
+    "roadmapSteps": [
+     "ORM & Hibernate Fundamentals",
+     "JPA Entity Mapping (`@Entity`, `@Table`, `@Id`)",
+     "`JpaRepository` & `CrudRepository` Interfaces",
+     "Derived Query Methods",
+     "JPQL & Native SQL Queries"
+    ]
+   },
+   {
+    "title": "Database Mappings & Relationships",
+    "description": "Mapping relational entity relationships (1:1, 1:N, N:M), cascade options, and fetch strategies.",
+    "order": 5,
+    "roadmapSteps": [
+     "`@OneToOne` Mapping",
+     "`@OneToMany` & `@ManyToOne` Bi-directional Mappings",
+     "`@ManyToMany` & Join Tables",
+     "Cascade Types & Orphan Removal",
+     "Lazy vs Eager Fetch Strategies"
+    ]
+   },
+   {
+    "title": "Validation & Error Handling",
+    "description": "Input validation with Jakarta Validation and global exception handling with `@ControllerAdvice`.",
+    "order": 6,
+    "roadmapSteps": [
+     "Bean Validation (`@Valid`, `@NotNull`, `@Size`, `@Email`)",
+     "Global Exception Handling (`@ControllerAdvice`, `@ExceptionHandler`)",
+     "Custom Error Response Structures"
+    ]
+   },
+   {
+    "title": "Spring Security Architecture",
+    "description": "Spring Security filter chain, authentication vs authorization, password hashing, and user details services.",
+    "order": 7,
+    "roadmapSteps": [
+     "Spring Security Filter Chain Overview",
+     "Authentication vs Authorization",
+     "BCrypt Password Encoding",
+     "Custom `UserDetailsService` Implementation",
+     "Role & Authority Access Rules"
+    ]
+   },
+   {
+    "title": "JWT & Stateless Security Integration",
+    "description": "Stateless security with JSON Web Tokens (JWT), token generation, filter validation, and method security.",
+    "order": 8,
+    "roadmapSteps": [
+     "Stateless Authentication Concepts",
+     "JWT Generation, Claims & Secret Key Signing",
+     "Custom `OncePerRequestFilter` Validation",
+     "Method-Level Security (`@PreAuthorize`)"
+    ]
+   },
+   {
+    "title": "Microservices Architecture & Cloud",
+    "description": "Building distributed microservice systems with Eureka Service Discovery, API Gateway, and Resilience4j.",
+    "order": 9,
+    "roadmapSteps": [
+     "Monolith vs Microservices Architecture",
+     "Service Discovery with Netflix Eureka",
+     "API Gateway Routing & Filtering",
+     "Circuit Breakers with Resilience4j",
+     "Distributed Tracing with Micrometer & Zipkin"
+    ]
+   },
+   {
+    "title": "Asynchronous & Event-Driven Spring",
+    "description": "Asynchronous method execution, application events, and integration with messaging systems.",
+    "order": 10,
+    "roadmapSteps": [
+     "Asynchronous Execution with `@Async`",
+     "Spring Event Publisher & `@EventListener`",
+     "Message Queue Integration (RabbitMQ / Apache Kafka)"
+    ]
+   },
+   {
+    "title": "Actuator, Monitoring & Metrics",
+    "description": "Production monitoring using Spring Boot Actuator, health indicators, and Prometheus/Grafana.",
+    "order": 11,
+    "roadmapSteps": [
+     "Spring Boot Actuator Endpoints",
+     "Custom Health Indicators",
+     "Metrics Collection with Micrometer",
+     "Integration with Prometheus & Grafana"
+    ]
+   },
+   {
+    "title": "Testing Spring Boot Applications",
+    "description": "Unit and integration testing using `@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`, and MockMvc.",
+    "order": 12,
+    "roadmapSteps": [
+     "Unit Testing Service Layer with Mockito",
+     "`@WebMvcTest` Controller Integration",
+     "`@DataJpaTest` Database Layer Testing",
+     "Integration Testing with Testcontainers"
+    ]
+   },
+   {
+    "title": "Deployment, DevOps & Docker",
+    "description": "Packaging Spring Boot applications into JAR/WAR, containerizing with Docker, and cloud deployment.",
+    "order": 13,
+    "roadmapSteps": [
+     "Executable JAR Packaging",
+     "Dockerizing Spring Boot Applications",
+     "Environment Configuration Injection",
+     "Deployment to AWS / Kubernetes"
+    ]
+   },
+   {
+    "title": "Architecture & Enterprise Patterns",
+    "description": "Implementing Controller-Service-Repository pattern, DTO pattern, MapStruct, and clean architecture.",
+    "order": 14,
+    "roadmapSteps": [
+     "Layered Architecture Pattern",
+     "DTO & Mapper Patterns (MapStruct / ModelMapper)",
+     "Database Migration with Flyway / Liquibase",
+     "Clean Architecture Principles"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Practice",
+    "description": "Mastering Spring Boot technical interview questions, system design, security scenarios, and mock interviews.",
+    "order": 15,
+    "roadmapSteps": [
+     "Core Spring & Spring Boot Interview Questions",
+     "Microservice Architecture Design Scenarios",
+     "Spring Security & JWT Debugging",
+     "Database & JPA Performance Optimization",
+     "Live Coding & Machine Coding Round Practice",
+     "Resume & Project Architecture Defense",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "SB-01",
+    "title": "Spring Boot – Assignment 01",
+    "topics": "REST Controllers, RequestMapping & DTOs",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Build your first Spring Boot REST API with CRUD endpoints and clean JSON responses.",
+    "parts": [
+     {
+      "title": "Part 1: REST API Endpoints",
+      "tasks": [
+       "1. Initialize a Spring Boot project with Spring Web dependency.",
+       "2. Create a StudentController with GET, POST, PUT, and DELETE endpoints backed by an in-memory List.",
+       "3. Return proper ResponseEntity HTTP status codes (200, 201, 404)."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Test all endpoints using Postman or curl.",
+     "Follow Controller -> Service -> Model package structure."
+    ],
+    "bonusChallenge": "Add Jakarta Bean Validation (@NotBlank, @Min) on the request DTO.",
+    "learningGoal": "Understand how Spring Boot maps HTTP requests to controller methods and serializes JSON."
+   }
+  ]
+ },
+ {
+  "name": "AI",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "Introduction to AI, ML & Data Science",
+    "description": "Overview of Artificial Intelligence, Machine Learning paradigms, Deep Learning, and Mathematical foundations.",
+    "order": 1,
+    "roadmapSteps": [
+     "AI vs ML vs Deep Learning vs GenAI",
+     "Supervised, Unsupervised & Reinforcement Learning Overview",
+     "Mathematical Prerequisites (Linear Algebra, Calculus, Probability, Statistics)",
+     "Data Science Project Lifecycle"
+    ]
+   },
+   {
+    "title": "Python for Data Science",
+    "description": "Essential Python libraries for data processing and analysis: NumPy, Pandas, Matplotlib, and Seaborn.",
+    "order": 2,
+    "roadmapSteps": [
+     "NumPy N-Dimensional Arrays & Vectorization",
+     "Pandas DataFrames, Series & Indexing",
+     "Data Cleaning, Handling Missing Values & Outliers",
+     "Data Visualization with Matplotlib & Seaborn"
+    ]
+   },
+   {
+    "title": "Feature Engineering & Data Preprocessing",
+    "description": "Preparing raw data for machine learning models using encoding, scaling, and dimensionality reduction.",
+    "order": 3,
+    "roadmapSteps": [
+     "Numerical Feature Scaling (StandardScaler, MinMaxScaler)",
+     "Categorical Encoding (One-Hot, Label Encoding)",
+     "Feature Selection Techniques",
+     "Dimensionality Reduction with PCA"
+    ]
+   },
+   {
+    "title": "Supervised Machine Learning",
+    "description": "Building, training, and tuning classic supervised classification and regression algorithms.",
+    "order": 4,
+    "roadmapSteps": [
+     "Linear Regression & Regularization (L1 Ridge, L2 Lasso)",
+     "Logistic Regression for Binary & Multiclass",
+     "Decision Trees & Ensemble Methods (Random Forest, XGBoost, LightGBM)",
+     "Support Vector Machines (SVM)",
+     "K-Nearest Neighbors (KNN) & Naive Bayes"
+    ]
+   },
+   {
+    "title": "Unsupervised Machine Learning",
+    "description": "Clustering algorithms, density estimation, and anomaly detection techniques.",
+    "order": 5,
+    "roadmapSteps": [
+     "K-Means Clustering & Elbow Method",
+     "Hierarchical Clustering & Dendrograms",
+     "DBSCAN Density-Based Clustering",
+     "Anomaly Detection Algorithms"
+    ]
+   },
+   {
+    "title": "Model Evaluation & Hyperparameter Tuning",
+    "description": "Evaluating model performance, avoiding overfitting, and optimizing hyperparameter search space.",
+    "order": 6,
+    "roadmapSteps": [
+     "Classification Metrics (Accuracy, Precision, Recall, F1-Score, ROC-AUC)",
+     "Regression Metrics (MSE, RMSE, MAE, R²)",
+     "Train/Test Split & K-Fold Cross-Validation",
+     "Hyperparameter Tuning (GridSearchCV, RandomizedSearchCV, Optuna)"
+    ]
+   },
+   {
+    "title": "Deep Learning & Neural Networks",
+    "description": "Artificial Neural Networks (ANN), activation functions, backpropagation algorithm, and gradient descent.",
+    "order": 7,
+    "roadmapSteps": [
+     "Perceptron & Multi-Layer Perceptron (MLP)",
+     "Activation Functions (Sigmoid, Tanh, ReLU, Softmax)",
+     "Forward Pass & Backpropagation Mathematics",
+     "Optimizers (SGD, Adam, RMSprop) & Loss Functions"
+    ]
+   },
+   {
+    "title": "Deep Learning Frameworks (PyTorch & TensorFlow)",
+    "description": "Implementing deep learning models using modern PyTorch tensors, autograd, and neural network modules.",
+    "order": 8,
+    "roadmapSteps": [
+     "PyTorch Tensors & CUDA GPU Acceleration",
+     "PyTorch `nn.Module` Architecture",
+     "Dataset & DataLoader Pipelines",
+     "Training Loops & Validation Metrics"
+    ]
+   },
+   {
+    "title": "Computer Vision & Convolutional Networks",
+    "description": "Image processing, Convolutional Neural Networks (CNNs), transfer learning, and object detection.",
+    "order": 9,
+    "roadmapSteps": [
+     "Computer Vision Basics & Image Representations",
+     "Convolutional Neural Network (CNN) Layers (Conv2D, Pooling, Flatten)",
+     "Pretrained Architectures (ResNet, VGG, EfficientNet)",
+     "Object Detection Overview (YOLO)"
+    ]
+   },
+   {
+    "title": "Natural Language Processing (NLP)",
+    "description": "Text processing, tokenization, word embeddings, Recurrent Neural Networks, and LSTMs.",
+    "order": 10,
+    "roadmapSteps": [
+     "Text Preprocessing (Tokenization, Stemming, Lemmatization, Stop Words)",
+     "Vector Representation (TF-IDF, Word2Vec, GloVe)",
+     "Recurrent Neural Networks (RNN) & LSTM Architectures",
+     "Sequence-to-Sequence Models"
+    ]
+   },
+   {
+    "title": "Transformers & Generative AI",
+    "description": "Self-attention mechanism, Transformer architecture, BERT, GPT models, and GenAI paradigms.",
+    "order": 11,
+    "roadmapSteps": [
+     "Self-Attention Mechanism & Multi-Head Attention",
+     "Transformer Architecture (Encoder & Decoder)",
+     "BERT for Understanding & GPT for Generation",
+     "Generative AI Foundations & Diffusion Models"
+    ]
+   },
+   {
+    "title": "Large Language Models & RAG Systems",
+    "description": "Building AI applications with LLMs, prompt engineering, Retrieval-Augmented Generation (RAG), and vector DBs.",
+    "order": 12,
+    "roadmapSteps": [
+     "Prompt Engineering Strategies & In-Context Learning",
+     "Retrieval-Augmented Generation (RAG) Architecture",
+     "Vector Databases (Pinecone, ChromaDB, FAISS)",
+     "Building AI Agents with LangChain & LlamaIndex"
+    ]
+   },
+   {
+    "title": "Fine-tuning & Model Alignment",
+    "description": "Fine-tuning pretrained LLMs using Parameter-Efficient Fine-Tuning (PEFT/LoRA) and RLHF.",
+    "order": 13,
+    "roadmapSteps": [
+     "Parameter-Efficient Fine-Tuning (LoRA & QLoRA)",
+     "Reinforcement Learning from Human Feedback (RLHF)",
+     "Model Quantization (GGUF, AWQ, FP16 vs INT8)",
+     "Model Evaluation Benchmarking"
+    ]
+   },
+   {
+    "title": "MLOps & Model Deployment",
+    "description": "Deploying AI models to production, API creation, Docker containerization, and model monitoring.",
+    "order": 14,
+    "roadmapSteps": [
+     "Exporting Models (ONNX, Pickle, TorchScript)",
+     "Serving Models via FastAPI / Flask",
+     "Containerizing ML Services with Docker",
+     "MLOps Pipelines & Model Drift Monitoring"
+    ]
+   },
+   {
+    "title": "AI Ethics & Responsible AI",
+    "description": "Addressing model bias, fairness, transparency, privacy, and safety in AI deployment.",
+    "order": 15,
+    "roadmapSteps": [
+     "Detecting & Mitigating AI Bias",
+     "Explainable AI (SHAP & LIME)",
+     "Data Privacy & Synthetic Data Generation",
+     "Responsible AI Guardrails"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Practice",
+    "description": "Mastering Machine Learning & AI technical interviews, ML system design, and coding rounds.",
+    "order": 16,
+    "roadmapSteps": [
+     "Core ML & Deep Learning Conceptual Questions",
+     "Machine Learning System Design Scenarios",
+     "Coding ML Algorithms from Scratch in Python",
+     "LLM & GenAI Project Discussion",
+     "Portfolio Project Defense & Resume Review",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "AI-01",
+    "title": "AI & Data Science – Assignment 01",
+    "topics": "NumPy Arrays, Pandas DataFrames & Data Cleaning",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Explore tabular datasets using NumPy and Pandas, handle missing values, and compute summary statistics.",
+    "parts": [
+     {
+      "title": "Part 1: NumPy & Pandas Exploration",
+      "tasks": [
+       "1. Create a 2D NumPy array and compute row-wise and column-wise means.",
+       "2. Load a CSV file into a Pandas DataFrame and inspect head(), info(), and describe().",
+       "3. Fill missing numeric values with the column median and filter rows by condition."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Submit a clean Jupyter Notebook (.ipynb) or Python script.",
+     "Include markdown explanations for your observations."
+    ],
+    "bonusChallenge": "Plot a bar chart of category counts using Matplotlib.",
+    "learningGoal": "Master foundational data manipulation required before training ML models."
+   }
+  ]
+ },
+ {
+  "name": "C",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "C Language Fundamentals & Compilation",
+    "description": "History of C, procedural paradigm, compilation stages (preprocessing, compilation, assembly, linking), and memory model.",
+    "order": 1,
+    "roadmapSteps": [
+     "History of C & Procedural Paradigm",
+     "GCC Compilation Stages (Preprocess, Compile, Assemble, Link)",
+     "Main Entry Point & Return Codes",
+     "First Program & `printf` / `scanf` Basics"
+    ]
+   },
+   {
+    "title": "Variables, Data Types & Constants",
+    "description": "Primitive data types in C, memory size, signed vs unsigned integers, floating-point representations, and type qualifiers.",
+    "order": 2,
+    "roadmapSteps": [
+     "Primitive Data Types (`char`, `int`, `float`, `double`)",
+     "`sizeof` Operator & Type Alignment",
+     "Signed vs Unsigned Modifiers",
+     "Constants, `const` Qualifier & `#define` Macros"
+    ]
+   },
+   {
+    "title": "Operators & Expressions",
+    "description": "Arithmetic, relational, logical, bitwise, assignment, and increment/decrement operators.",
+    "order": 3,
+    "roadmapSteps": [
+     "Arithmetic & Assignment Operators",
+     "Relational & Logical Operators",
+     "Increment/Decrement (`++i` vs `i++`)",
+     "Bitwise Operators (`&`, `|`, `^`, `~`, `<<`, `>>`)",
+     "Operator Precedence & Associativity"
+    ]
+   },
+   {
+    "title": "Control Flow & Decision Making",
+    "description": "Branching logic with `if-else`, `switch-case`, conditional ternary operators, and loop control.",
+    "order": 4,
+    "roadmapSteps": [
+     "`if`, `else if`, `else` Conditionals",
+     "`switch-case` & Fall-through Behavior",
+     "Ternary Conditional Operator",
+     "`for`, `while`, `do-while` Loops",
+     "`break`, `continue` & `goto` Statements"
+    ]
+   },
+   {
+    "title": "Functions & Stack Memory",
+    "description": "Function prototypes, call-by-value vs call-by-reference, stack frames, and recursion mechanics.",
+    "order": 5,
+    "roadmapSteps": [
+     "Function Declarations, Definitions & Prototypes",
+     "Call-by-Value vs Call-by-Reference (via Pointers)",
+     "Stack Frames & Function Call Overhead",
+     "Recursion & Stack Overflow Pitfalls"
+    ]
+   },
+   {
+    "title": "Arrays & String Manipulation",
+    "description": "Single & multi-dimensional arrays, null-terminated C strings, and `string.h` library functions.",
+    "order": 6,
+    "roadmapSteps": [
+     "1D & 2D Arrays Memory Allocation",
+     "Null-terminated Strings (`char[]` vs `char*`)",
+     "`string.h` Functions (`strlen`, `strcpy`, `strcat`, `strcmp`)",
+     "Buffer Overflow Vulnerabilities & Safe String Functions"
+    ]
+   },
+   {
+    "title": "Pointers & Memory Architecture",
+    "description": "Pointer arithmetic, dereferencing, void pointers, function pointers, pointer to pointers, and memory addresses.",
+    "order": 7,
+    "roadmapSteps": [
+     "Pointers & Address-of Operator (`&`, `*`)",
+     "Pointer Arithmetic & Array Indexing Relationship",
+     "Void Pointers (`void*`) & Type Casting",
+     "Pointers to Pointers (`char**`)",
+     "Function Pointers & Callback Architecture"
+    ]
+   },
+   {
+    "title": "Dynamic Memory Allocation",
+    "description": "Managing heap memory using `malloc`, `calloc`, `realloc`, `free`, and avoiding memory leaks.",
+    "order": 8,
+    "roadmapSteps": [
+     "Stack vs Heap Memory Layout",
+     "`malloc()` vs `calloc()` Allocation",
+     "`realloc()` Resizing Arrays",
+     "`free()` & Preventing Memory Leaks / Dangling Pointers",
+     "Using Valgrind for Memory Leak Analysis"
+    ]
+   },
+   {
+    "title": "Structures, Unions & Enums",
+    "description": "Custom data types using `struct`, bit fields, padding/alignment, `union` memory sharing, and `typedef`.",
+    "order": 9,
+    "roadmapSteps": [
+     "`struct` Definitions & Dot / Arrow (`->`) Access",
+     "Struct Padding, Memory Alignment & `#pragma pack`",
+     "`union` Shared Memory Allocation",
+     "Enumerations (`enum`) & `typedef` Expressions"
+    ]
+   },
+   {
+    "title": "File I/O & Stream Management",
+    "description": "Opening, reading, writing, and closing text & binary files using `FILE*` streams.",
+    "order": 10,
+    "roadmapSteps": [
+     "`FILE*` Handles & File Modes (`r`, `w`, `a`, `b`)",
+     "Character I/O (`fgetc`, `fputc`) & Line I/O (`fgets`, `fputs`)",
+     "Formatted I/O (`fprintf`, `fscanf`)",
+     "Binary File I/O (`fread`, `fwrite`, `fseek`, `ftell`)"
+    ]
+   },
+   {
+    "title": "Bit Manipulation & Low-Level C",
+    "description": "Bitwise masks, setting/clearing bits, endianness (Little vs Big Endian), and volatile keyword.",
+    "order": 11,
+    "roadmapSteps": [
+     "Setting, Clearing & Toggling Specific Bits",
+     "Bitwise Masking & Shift Operations",
+     "Endianness Inspection (Big-Endian vs Little-Endian)",
+     "`volatile` & `register` Storage Classes"
+    ]
+   },
+   {
+    "title": "Data Structures in C",
+    "description": "Building fundamental data structures from scratch in C: Singly & Doubly Linked Lists, Stacks, Queues, Binary Search Trees.",
+    "order": 12,
+    "roadmapSteps": [
+     "Singly & Doubly Linked List Implementation",
+     "Stack Implementation (Array & Linked List)",
+     "Queue & Circular Queue Implementation",
+     "Binary Search Tree (BST) Traversal & Operations"
+    ]
+   },
+   {
+    "title": "Preprocessor Directives & Build Systems",
+    "description": "Macros, conditional compilation, header guards, and multi-file projects with Makefiles.",
+    "order": 13,
+    "roadmapSteps": [
+     "Macros (`#define`, `#ifdef`, `#ifndef`, `#pragma once`)",
+     "Header Guards & Modular C Files (`.h` and `.c`)",
+     "Writing Makefiles for Automated Builds"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Practice",
+    "description": "Pointer puzzles, memory debugging, C output challenges, system design in C, and mock interviews.",
+    "order": 14,
+    "roadmapSteps": [
+     "Tricky Pointer & Memory Interview Questions",
+     "Coding C Data Structures from Scratch",
+     "Debugging Memory Leaks & Segmentation Faults",
+     "C Standard Library vs POSIX APIs",
+     "Building a Real-world Memory Allocator CLI",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "C-01",
+    "title": "C Programming – Assignment 01",
+    "topics": "Loops, Functions, Arrays & Pointers Intro",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Strengthen procedural problem-solving in C using loops, functions, and 1D arrays.",
+    "parts": [
+     {
+      "title": "Part 1: Core C Programs",
+      "tasks": [
+       "1. Write a C program to find the largest and second-largest element in an array.",
+       "2. Write a function to swap two numbers using pointers (call by reference).",
+       "3. Check whether a given string is a palindrome without using strrev()."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Compile with gcc -Wall and ensure zero compiler warnings."
+    ],
+    "bonusChallenge": "Implement binary search on a sorted integer array.",
+    "learningGoal": "Understand memory addresses, pointers, and array traversal in C."
+   }
+  ]
+ },
+ {
+  "name": "C++",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "C++ Overview & Transition from C",
+    "description": "Evolution of C++, procedural vs object-oriented paradigms, namespaces, cin/cout I/O streams, and compilation.",
+    "order": 1,
+    "roadmapSteps": [
+     "C++ Evolution & Standards (C++98 to C++20)",
+     "`std::cout`, `std::cin` & Streams vs `printf`",
+     "`namespace` Paradigm & `using namespace std`",
+     "C++ Compilation Pipeline & G++ Compiler"
+    ]
+   },
+   {
+    "title": "References, Const & Memory",
+    "description": "Reference variables, pass-by-reference, `const` references, memory management with `new` and `delete`.",
+    "order": 2,
+    "roadmapSteps": [
+     "Reference Variables (`type&`) vs Pointers",
+     "Pass-by-Reference & Return-by-Reference",
+     "`const` References & `const` Functions",
+     "Dynamic Allocation (`new`, `delete`, `new[]`, `delete[]`)"
+    ]
+   },
+   {
+    "title": "Classes & Object-Oriented Architecture",
+    "description": "Classes, objects, constructors, destructors, initializer lists, copy constructors, and Rule of Three/Five.",
+    "order": 3,
+    "roadmapSteps": [
+     "Classes, Objects & Access Specifiers (`public`, `private`, `protected`)",
+     "Default, Parameterized & Copy Constructors",
+     "Member Initializer Lists",
+     "Destructors & RAII (Resource Acquisition Is Initialization)",
+     "Rule of Three / Rule of Five"
+    ]
+   },
+   {
+    "title": "Operator Overloading & Friend Functions",
+    "description": "Overloading arithmetic, comparison, assignment, stream operators (`<<`, `>>`), and friend classes.",
+    "order": 4,
+    "roadmapSteps": [
+     "Member vs Non-member Operator Overloading",
+     "Overloading `+`, `-`, `==`, `!=`, `=`, `[]` Operators",
+     "Stream Operator Overloading (`<<` and `>>`)",
+     "`friend` Functions & `friend` Classes"
+    ]
+   },
+   {
+    "title": "Inheritance & Polymorphism",
+    "description": "Single/Multiple inheritance, virtual functions, vtables, pure virtual functions, and abstract classes.",
+    "order": 5,
+    "roadmapSteps": [
+     "Inheritance Types & Base Class Initializers",
+     "Virtual Functions & Dynamic Binding",
+     "Virtual Table (vtable) & Virtual Pointer (vptr) Mechanics",
+     "Pure Virtual Functions & Abstract Classes",
+     "Virtual Destructors Importance"
+    ]
+   },
+   {
+    "title": "Templates & Generic Programming",
+    "description": "Function templates, class templates, template specialization, and type deduction.",
+    "order": 6,
+    "roadmapSteps": [
+     "Function Templates (`template <typename T>`)",
+     "Class Templates & Template Instantiation",
+     "Template Specialization (Full & Partial)",
+     "Variadic Templates"
+    ]
+   },
+   {
+    "title": "Standard Template Library (STL) - Containers",
+    "description": "Mastering STL sequential, associative, and unordered containers: `std::vector`, `std::list`, `std::map`, `std::set`, `std::unordered_map`.",
+    "order": 7,
+    "roadmapSteps": [
+     "Sequential Containers: `std::vector`, `std::deque`, `std::list`",
+     "Container Adapters: `std::stack`, `std::queue`, `std::priority_queue`",
+     "Associative Containers: `std::set`, `std::map`, `std::multimap`",
+     "Unordered Containers: `std::unordered_map` & Hash Tables"
+    ]
+   },
+   {
+    "title": "STL Iterators & Algorithms",
+    "description": "Iterator categories, `std::algorithm` methods (`sort`, `find`, `transform`, `binary_search`), and Lambda expressions.",
+    "order": 8,
+    "roadmapSteps": [
+     "Iterator Types (Input, Output, Forward, Bidirectional, Random Access)",
+     "`std::sort`, `std::find`, `std::transform`, `std::accumulate`",
+     "C++11 Lambda Expressions & Capture Clauses `[=]`, `[&]`",
+     "`std::function` & Function Objects (Functors)"
+    ]
+   },
+   {
+    "title": "Smart Pointers & Modern Memory Management",
+    "description": "Managing memory safely without leaks using `std::unique_ptr`, `std::shared_ptr`, and `std::weak_ptr`.",
+    "order": 9,
+    "roadmapSteps": [
+     "Problems with Raw Pointers",
+     "`std::unique_ptr` & Ownership Transfer (`std::move`)",
+     "`std::shared_ptr` & Reference Counting Mechanics",
+     "`std::weak_ptr` for Breaking Cyclic References",
+     "`std::make_unique` vs `std::make_shared`"
+    ]
+   },
+   {
+    "title": "Exception Handling & RAII",
+    "description": "Try-catch blocks, exception safety guarantees, custom exception classes, and RAII paradigm.",
+    "order": 10,
+    "roadmapSteps": [
+     "`try`, `catch`, `throw` Exception Syntax",
+     "Standard Exception Hierarchy (`std::exception`)",
+     "RAII (Resource Acquisition Is Initialization) Pattern",
+     "Strong vs Basic Exception Safety Guarantees"
+    ]
+   },
+   {
+    "title": "Modern C++ (C++11 / C++14 / C++17 / C++20)",
+    "description": "Modern language features: `auto`, move semantics, rvalue references (`&&`), `constexpr`, `std::optional`, concepts.",
+    "order": 11,
+    "roadmapSteps": [
+     "`auto` Type Inference & `decltype`",
+     "Move Semantics & Rvalue References (`T&&`)",
+     "`constexpr` & Compile-time Evaluation",
+     "`std::optional`, `std::variant`, `std::any` (C++17)",
+     "C++20 Concepts & Ranges Overview"
+    ]
+   },
+   {
+    "title": "Multithreading & Concurrency in C++",
+    "description": "Thread creation with `std::thread`, mutex locking with `std::mutex` / `std::lock_guard`, futures & promises.",
+    "order": 12,
+    "roadmapSteps": [
+     "`std::thread` Creation & Joining",
+     "`std::mutex`, `std::lock_guard`, `std::unique_lock`",
+     "`std::async`, `std::future` & `std::promise`",
+     "Atomic Operations & `std::atomic`"
+    ]
+   },
+   {
+    "title": "Interview Preparation & Practice",
+    "description": "C++ system design, DSA coding challenges in C++, memory & vtable debugging, and mock interviews.",
+    "order": 13,
+    "roadmapSteps": [
+     "Core C++ Conceptual Questions (Vtables, Smart Pointers, STL)",
+     "Data Structure & Algorithm Coding in C++",
+     "Tricky Output & Memory Leak Debugging Scenarios",
+     "Building High-Performance C++ Applications",
+     "Design Patterns in C++ (Singleton, Factory, Observer)",
+     "Technical & HR Mock Interviews"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "CPP-01",
+    "title": "C++ – Assignment 01",
+    "topics": "STL Vectors, Classes & Problem Solving",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Use C++ classes and STL containers (vector, map) to solve structured problems.",
+    "parts": [
+     {
+      "title": "Part 1: C++ & STL",
+      "tasks": [
+       "1. Read N integers into a std::vector and sort them using std::sort.",
+       "2. Count the frequency of each element using std::unordered_map.",
+       "3. Create a BankAccount class with deposit, withdraw, and displayBalance methods."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Use range-based for loops where appropriate."
+    ],
+    "bonusChallenge": "Prevent negative balances by throwing/handling an exception on invalid withdrawal.",
+    "learningGoal": "Combine C++ OOP principles with fast STL data structures."
+   }
+  ]
+ },
+ {
+  "name": "DevOps",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "DevOps Overview & Linux Administration",
+    "description": "Introduction to DevOps lifecycle, Linux shell scripting, file permissions, and system administration.",
+    "order": 1,
+    "roadmapSteps": [
+     "DevOps Philosophy & Culture",
+     "Linux Shell Commands & Bash Scripting",
+     "User & Group Permissions",
+     "Process Management & Systemd Services"
+    ]
+   },
+   {
+    "title": "Git & Source Code Management",
+    "description": "Branching strategies, repository workflows, and code integration patterns.",
+    "order": 2,
+    "roadmapSteps": [
+     "Git Basics & Working Tree",
+     "Branching Strategies (GitFlow)",
+     "Pull Requests & Code Reviews"
+    ]
+   },
+   {
+    "title": "Containerization with Docker",
+    "description": "Building docker images, managing containers, environment variables, volumes, and multi-container Docker Compose.",
+    "order": 3,
+    "roadmapSteps": [
+     "Containerization vs Virtual Machines",
+     "Dockerfiles & Image Layering",
+     "Docker Volumes & Networking",
+     "Docker Compose Multi-Container Specs"
+    ]
+   },
+   {
+    "title": "CI/CD Pipelines & Automation",
+    "description": "Continuous integration and continuous deployment pipelines using GitHub Actions, Jenkins, and automated testing.",
+    "order": 4,
+    "roadmapSteps": [
+     "CI/CD Pipeline Fundamentals",
+     "GitHub Actions Workflows",
+     "Jenkins Pipeline Scripts",
+     "Automated Testing & Build Automation"
+    ]
+   },
+   {
+    "title": "Container Orchestration with Kubernetes",
+    "description": "Deploying scalable container clusters using Kubernetes Pods, Deployments, Services, ConfigMaps, and Ingress controllers.",
+    "order": 5,
+    "roadmapSteps": [
+     "Kubernetes Architecture & Control Plane",
+     "Pods, Deployments & ReplicaSets",
+     "Services & Ingress Controllers",
+     "ConfigMaps & Secrets Management"
+    ]
+   },
+   {
+    "title": "Infrastructure as Code & Cloud Monitoring",
+    "description": "Provisioning cloud infrastructure with Terraform, web servers with Nginx, and monitoring metrics with Prometheus & Grafana.",
+    "order": 6,
+    "roadmapSteps": [
+     "Infrastructure as Code (Terraform)",
+     "Nginx Reverse Proxy & Load Balancing",
+     "Prometheus & Grafana Monitoring",
+     "Cloud Deployment Best Practices"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "DEVOPS-01",
+    "title": "DevOps – Assignment 01",
+    "topics": "Linux CLI, Shell Scripting & Docker Basics",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Automate a simple setup task with a Bash script and containerize a Node/Python app with Docker.",
+    "parts": [
+     {
+      "title": "Part 1: Linux & Docker",
+      "tasks": [
+       "1. Write a shell script that checks disk usage and logs a timestamped summary.",
+       "2. Write a Dockerfile for a simple web server and build the image locally.",
+       "3. Run the container with port mapping (-p) and verify it responds on localhost."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Include both the Dockerfile and a brief README with run commands."
+    ],
+    "bonusChallenge": "Use a multi-stage Dockerfile to minimize the final image size.",
+    "learningGoal": "Understand containerization fundamentals and reproducible environments."
+   }
+  ]
+ },
+ {
+  "name": "Git",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "Git Architecture & Basics",
+    "description": "Understanding Git internal data structures, local repositories, working tree, staging index, and commit tree.",
+    "order": 1,
+    "roadmapSteps": [
+     "Git Working Directory, Staging & HEAD",
+     "`git init`, `git status`, `git add` & `git commit`",
+     "`git log` & Commit Hash Inspection",
+     ".gitignore Patterns & Best Practices"
+    ]
+   },
+   {
+    "title": "Branching & Merging",
+    "description": "Creating, switching, and merging branches, resolving merge conflicts, and fast-forward vs 3-way merges.",
+    "order": 2,
+    "roadmapSteps": [
+     "Creating & Switching Branches (`git checkout -b` / `git switch`)",
+     "Fast-Forward vs 3-Way Merges",
+     "Resolving Merge Conflicts",
+     "Git Branching Strategies (GitFlow, GitHub Flow)"
+    ]
+   },
+   {
+    "title": "Remote Repositories & Collaboration",
+    "description": "Connecting local repos to GitHub/GitLab, pulling, pushing, tracking branches, and PR workflows.",
+    "order": 3,
+    "roadmapSteps": [
+     "`git remote add`, `git push` & `git pull`",
+     "`git fetch` vs `git pull`",
+     "Tracking Remote Branches",
+     "Forking, Pull Requests & Code Reviews"
+    ]
+   },
+   {
+    "title": "Advanced Git Tools & Recovery",
+    "description": "Interactive rebasing, stashing changes, cherry-picking commits, resetting, and reflog recovery.",
+    "order": 4,
+    "roadmapSteps": [
+     "`git stash` & `git stash pop`",
+     "Git Rebase vs Merge",
+     "`git cherry-pick` & Commit Isolation",
+     "`git reset` (soft, mixed, hard) & `git revert`",
+     "`git reflog` Emergency Commit Recovery"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "GIT-01",
+    "title": "Git & GitHub – Assignment 01",
+    "topics": "Commits, Branches, Merging & Pull Requests",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Practice clean Git branching, resolving a merge conflict, and opening a Pull Request.",
+    "parts": [
+     {
+      "title": "Part 1: Branching Workflow",
+      "tasks": [
+       "1. Initialize a repo, make 2 commits on main, and create a feature branch.",
+       "2. Make changes on both branches to trigger and manually resolve a merge conflict.",
+       "3. Push the repository to GitHub and open a Pull Request."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Write clear, descriptive commit messages."
+    ],
+    "bonusChallenge": "Squash 2 small commits into 1 using interactive rebase.",
+    "learningGoal": "Collaborate safely with Git branches without losing work."
+   }
+  ]
+ },
+ {
+  "name": "COA Basics",
+  "class": "Syllabus Path",
+  "modules": [
+   {
+    "title": "Digital Logic & Data Representation",
+    "description": "Binary arithmetic, 2's complement, floating point numbers, logic gates, and Boolean algebra.",
+    "order": 1,
+    "roadmapSteps": [
+     "Binary, Hexadecimal & Octal Number Systems",
+     "2's Complement & Signed Representation",
+     "IEEE 754 Floating Point Standard",
+     "Combinational & Sequential Circuits Overview"
+    ]
+   },
+   {
+    "title": "Von Neumann Architecture & CPU Structure",
+    "description": "Components of computer architecture: ALU, Control Unit, Registers, Bus interconnection, and Fetch-Execute cycle.",
+    "order": 2,
+    "roadmapSteps": [
+     "Von Neumann vs Harvard Architecture",
+     "CPU Registers (PC, MAR, MDR, IR, ACC)",
+     "Instruction Cycle (Fetch, Decode, Execute)",
+     "System Bus (Data Bus, Address Bus, Control Bus)"
+    ]
+   },
+   {
+    "title": "Memory Hierarchy & Cache Memory",
+    "description": "Memory organization, RAM/ROM, Cache mapping techniques (Direct, Associative, Set-Associative), and Cache hit/miss rates.",
+    "order": 3,
+    "roadmapSteps": [
+     "Memory Hierarchy Pyramid (Registers to Secondary Storage)",
+     "SRAM vs DRAM Mechanics",
+     "Cache Memory Direct & Set-Associative Mapping",
+     "Cache Write Policies (Write-Through vs Write-Back)"
+    ]
+   },
+   {
+    "title": "Pipelining & Instruction Set Architecture",
+    "description": "RISC vs CISC architectures, instruction formats, addressing modes, and CPU pipeline hazards.",
+    "order": 4,
+    "roadmapSteps": [
+     "RISC vs CISC Architecture Differences",
+     "Addressing Modes (Immediate, Direct, Indirect, Register)",
+     "Instruction Level Pipelining (5 Stages)",
+     "Pipeline Hazards (Structural, Data, Control)"
+    ]
+   }
+  ],
+  "assignments": [
+   {
+    "code": "COA-01",
+    "title": "COA Basics – Assignment 01",
+    "topics": "Number Systems, Binary Arithmetic & Logic Gates",
+    "level": "Beginner",
+    "order": 1,
+    "objective": "Convert between binary, octal, decimal, and hexadecimal, and analyze basic logic circuits.",
+    "parts": [
+     {
+      "title": "Part 1: Conversions & Logic",
+      "tasks": [
+       "1. Convert (157)10 to Binary, Octal, and Hexadecimal with step-by-step division.",
+       "2. Represent -45 in 8-bit 2's complement form.",
+       "3. Draw the truth table for a Half Adder using XOR and AND gates."
+      ]
+     }
+    ],
+    "guidelines": [
+     "Show all intermediate steps clearly."
+    ],
+    "bonusChallenge": "Design a Full Adder truth table using two Half Adders.",
+    "learningGoal": "Understand how computers represent numbers and perform binary addition at the hardware level."
+   }
+  ]
+ }
+]

@@ -1,0 +1,218 @@
+import "server-only";
+import mongoose, { Schema, type Model } from "mongoose";
+import type * as T from "./types";
+
+/**
+ * Models for collections shared with the original site keep its exact field names, enums
+ * and collection names. Fields marked "new" are additive, so the old API ignores them.
+ */
+const Ref = Schema.Types.ObjectId;
+const str = (d = "") => ({ type: String, default: d });
+const num = (d = 0) => ({ type: Number, default: d });
+const ref = (name: string, required = true) => ({ type: Ref, ref: name, required });
+
+function model<D>(name: string, schema: Schema, collection?: string): Model<D> {
+  return (mongoose.models[name] ?? mongoose.model(name, schema, collection)) as unknown as Model<D>;
+}
+const timestamps = { timestamps: true } as const;
+const noId = { _id: false } as const;
+
+const testResult = new Schema({
+  input: str(), expectedOutput: str(), actualOutput: str(),
+  passed: { type: Boolean, default: false }, error: { type: String, default: null },
+}, noId);
+const testCase = new Schema({ input: str(), output: str(), isSample: { type: Boolean, default: false } });
+const option = new Schema({ id: String, text: { type: String, trim: true } }, noId);
+const link = new Schema({ label: str(), url: { type: String, required: true } }, noId);
+
+export const User = model<T.UserDoc>("User", new Schema({
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  email: { type: String, required: true, lowercase: true, trim: true },
+  auth0Id: String, externalId: String,
+  username: String, password: { type: String, select: false },
+  role: { type: String, enum: ["admin", "teacher", "student", null], default: null },
+  isApproved: { type: Boolean, default: false },
+  class: str(),
+  rollNumber: { type: String, default: () => `STU-${Math.floor(100000 + Math.random() * 900000)}` },
+  profileImage: str(), enrolledSubjects: { type: [String], default: [] },
+}, timestamps));
+
+const evaluation = new Schema({
+  score: num(), maxScore: num(100), percentage: num(), grade: str("B"), summary: str(),
+  partScores: [new Schema({ partTitle: String, score: num(), maxScore: num(25), remarks: str() }, noId)],
+  strengths: [String], improvements: [String], evaluatedAt: { type: Date, default: Date.now },
+}, noId);
+
+export const Batch = model<T.BatchDoc>("Batch", new Schema({
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  code: { type: String, required: true, uppercase: true, trim: true },
+  teacherId: ref("User"), subjectId: ref("Subject", false),
+  students: [{ type: Ref, ref: "User" }],
+  lectures: [new Schema({
+    title: { type: String, required: true, trim: true }, description: str(), youtubeUrl: str(),
+    notesUrl: str(), moduleTitle: str(), date: { type: Date, default: Date.now }, tags: [String],
+    order: num(), createdAt: { type: Date, default: Date.now },
+  })],
+  studentProgress: [new Schema({
+    studentId: ref("User"), completedSteps: [String], completedLectures: [Ref],
+    completedAssignments: [String], completedAssignmentTasks: [String],
+    assignmentSubmissions: [new Schema({
+      assignmentCode: { type: String, required: true }, answerText: str(), link: str(), notes: str(),
+      status: { type: String, enum: ["pending", "graded"], default: "pending" },
+      evaluation: { type: evaluation, default: null }, submittedAt: { type: Date, default: Date.now },
+    }, noId)],
+    lastUpdated: { type: Date, default: Date.now },
+  })],
+  // new
+  section: String, room: String, description: String, archivedAt: Date, studentsCanComment: Boolean,
+}, timestamps));
+
+export const Subject = model<T.SubjectDoc>("Subject", new Schema({
+  name: { type: String, required: true, trim: true }, class: str(), createdBy: ref("User"),
+  modules: [new Schema({
+    title: { type: String, required: true }, description: str(), order: num(), roadmapSteps: [String],
+  })],
+  assignments: [new Schema({
+    code: { type: String, required: true }, title: { type: String, required: true }, topics: str(),
+    level: { type: String, enum: ["Beginner", "Intermediate", "Advanced"], default: "Beginner" },
+    objective: str(), parts: [new Schema({ title: String, tasks: [String] }, noId)],
+    guidelines: [String], bonusChallenge: str(), learningGoal: str(), order: num(1),
+  })],
+}, timestamps));
+
+export const Exam = model<T.ExamDoc>("Exam", new Schema({
+  title: { type: String, required: true, trim: true, maxlength: 200 }, teacherId: ref("User"),
+  class: { type: String, required: true }, subject: { type: String, required: true }, description: str(),
+  duration: { type: Number, required: true, min: 1 }, totalMarks: num(), passingMarks: num(),
+  negativeMarking: num(), shuffleQuestions: { type: Boolean, default: false },
+  shuffleOptions: { type: Boolean, default: false },
+  status: { type: String, enum: ["draft", "published", "expired"], default: "draft" },
+  startDate: { type: Date, required: true }, endDate: Date, questionCount: num(),
+  difficulty: { type: String, enum: ["easy", "medium", "hard", "mixed"], default: "medium" },
+  modules: [String], examType: { type: String, enum: ["classroom", "open"], default: "classroom" },
+  examFormat: { type: String, enum: ["mcq", "practical", "mixed"], default: "mcq" },
+  programmingLanguage: str("python"), learningObjectives: str(), notes: str(),
+  batches: [{ type: Ref, ref: "Batch" }],
+  // The original site has a TTL index that deletes exams at expiresAt (15 days by default).
+  // This app always writes an explicit null, which that index ignores, so exams are kept.
+  expiresAt: Date,
+  // new
+  kind: { type: String, enum: ["exam", "quiz"] }, maxAttempts: Number,
+  monitoring: { type: String, enum: ["off", "standard", "strict"] }, violationLimit: Number,
+  answerVisibility: { type: String, enum: ["after-submit", "after-close", "never"] },
+}, timestamps));
+
+export const Question = model<T.QuestionDoc>("Question", new Schema({
+  examId: ref("Exam"), question: { type: String, required: true, trim: true },
+  questionType: { type: String, enum: ["text", "image", "code", "practical"], default: "text" },
+  imageUrl: str(), codeSnippet: str(), options: [option], correctAnswer: str(),
+  testCases: [testCase], marks: { type: Number, required: true, min: 0 }, negativeMark: num(),
+  difficulty: { type: String, enum: ["easy", "medium", "hard"], default: "medium" }, explanation: str(),
+}, timestamps));
+
+const attemptFields = {
+  studentId: ref("User"), examId: ref("Exam"),
+  answers: [new Schema({
+    questionId: ref("Question"), selectedAnswer: { type: String, default: null },
+    submittedCode: { type: String, default: null }, testCaseResults: [testResult],
+    isCorrect: { type: Boolean, default: false }, marksEarned: num(), aiFeedback: str(),
+    markedForReview: { type: Boolean, default: false }, timeTaken: num(),
+    needsReview: Boolean, gradedBy: String, // new
+  }, noId)],
+  score: num(), totalMarks: num(), percentage: num(), correctCount: num(), wrongCount: num(),
+  skippedCount: num(), timeTaken: num(),
+  status: { type: String, enum: ["in-progress", "submitted", "auto-submitted"], default: "in-progress" },
+  violations: num(), startedAt: { type: Date, default: Date.now }, submittedAt: { type: Date, default: null },
+  // new
+  attemptNo: Number, extraMinutes: Number, lastSeenAt: Date, deviceId: String, currentQuestion: Number,
+  submitReason: String, notices: [new Schema({ text: String, at: Date })],
+};
+export const Attempt = model<T.AttemptDoc>("Attempt", new Schema(attemptFields, timestamps));
+/** Earlier attempts, kept when a student retakes. The live collection allows one per student. */
+export const AttemptArchive = model<T.AttemptDoc>("AttemptArchive", new Schema(attemptFields, timestamps));
+
+export const MonitorEvent = model<T.MonitorEventDoc>("MonitorEvent", new Schema({
+  attemptId: ref("Attempt"), examId: ref("Exam"), studentId: ref("User"),
+  type: { type: String, required: true }, at: { type: Date, required: true },
+  durationMs: num(), detail: str(),
+}));
+
+export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
+  batch: ref("Batch"), teacher: ref("User"), title: str("Live class"),
+  status: { type: String, enum: ["live", "ended"], default: "live" },
+  startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
+  lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
+  attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
+}, timestamps));
+
+export const LiveActivity = model<T.LiveActivityDoc>("LiveActivity", new Schema({
+  session: ref("LiveSession"), batch: ref("Batch"),
+  type: { type: String, enum: ["mcq", "practical"], required: true }, language: str("python"),
+  question: { type: String, required: true }, options: [option], correctAnswer: str(),
+  starterCode: str(), testCases: [new Schema({ input: str(), output: str(), isSample: { type: Boolean, default: true } }, noId)],
+  explanation: str(), marks: num(1), status: { type: String, enum: ["open", "closed"], default: "open" },
+  openedAt: { type: Date, default: Date.now }, closedAt: { type: Date, default: null },
+}, timestamps));
+
+export const LiveResponse = model<T.LiveResponseDoc>("LiveResponse", new Schema({
+  activity: ref("LiveActivity"), session: ref("LiveSession"), batch: ref("Batch"), student: ref("User"),
+  selectedOption: str(), changeCount: num(),
+  answerHistory: [new Schema({ from: String, to: String, changedAt: Date })],
+  submittedCode: str(), testResults: [testResult], isCorrect: { type: Boolean, default: false },
+  marksEarned: num(), aiFeedback: str(), timeTakenMs: num(), submittedAt: { type: Date, default: Date.now },
+  pendingReview: Boolean, // new
+}, timestamps));
+
+export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema({
+  title: { type: String, required: true, maxlength: 200 }, message: { type: String, required: true },
+  targetRole: { type: String, enum: ["all", "teacher", "student"], default: "all" },
+  createdBy: ref("User"), batchId: ref("Batch", false),
+}, timestamps));
+
+export const Certificate = model<T.CertificateDoc>("Certificate", new Schema({
+  certificateId: { type: String, required: true, uppercase: true, trim: true },
+  studentName: { type: String, required: true }, courseName: { type: String, required: true },
+  issueDate: { type: Date, default: Date.now }, duration: str(), grade: str(),
+  instituteName: str("The Prime Step"), remarks: str(),
+  status: { type: String, enum: ["valid", "revoked"], default: "valid" },
+  issuedBy: { type: Ref, ref: "User", default: null },
+}, timestamps));
+
+export const CallbackRequest = model<T.CallbackDoc>("CallbackRequest", new Schema({
+  name: { type: String, required: true }, classOrSchool: { type: String, required: true },
+  contactNumber: { type: String, required: true }, address: str(), message: str(),
+  status: { type: String, enum: ["pending", "contacted", "resolved"], default: "pending" }, adminNotes: str(),
+}, timestamps));
+
+/** Read-only here for now. See docs/NOTES_MODULE_PLAN.md. */
+export const ClassroomNote = model<T.NoteDoc>("ClassroomNote", new Schema({
+  batch: ref("Batch"), teacher: ref("User"), date: Date, title: String, summary: String,
+  keyPoints: [String], codeExamples: [new Schema({ title: String, language: String, code: String, explanation: String }, noId)],
+  quickRevision: [String], status: String, isPublished: Boolean,
+}, timestamps));
+
+/* ---- Collections owned by this app ---- */
+export const Classwork = model<T.ClassworkDoc>("Classwork", new Schema({
+  batch: ref("Batch"), createdBy: ref("User"),
+  type: { type: String, enum: ["assignment", "material"], required: true },
+  title: { type: String, required: true }, instructions: str(), topic: str(), links: [link],
+  points: { type: Number, default: null }, dueAt: { type: Date, default: null },
+  allowLate: { type: Boolean, default: true },
+  status: { type: String, enum: ["draft", "published"], default: "published" },
+}, timestamps), "classwork");
+
+export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
+  classwork: ref("Classwork"), batch: ref("Batch"), student: ref("User"), text: str(), links: [link],
+  status: { type: String, enum: ["draft", "turned_in", "returned"], default: "draft" },
+  turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
+  grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
+}, timestamps), "classworksubmissions");
+
+export const Comment = model<T.CommentDoc>("Comment", new Schema({
+  batch: ref("Batch"), parent: { type: Ref, required: true }, author: ref("User"),
+  text: { type: String, required: true, maxlength: 2000 }, privateFor: { type: Ref, ref: "User", default: null },
+}, timestamps), "classcomments");
+
+export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
+  _id: String, count: num(), expiresAt: Date,
+}), "ratelimits");
