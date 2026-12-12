@@ -20,6 +20,8 @@ export async function resultsForStudent(userId: string) {
   return all.map((a) => ({ attempt: a, exam: exams.get(String(a.examId)) ?? null, pending: a.answers.some((x) => x.needsReview) }));
 }
 
+export interface WeekItem { at: Date | string; title: string; href: string; what: string }
+
 export async function studentHome(user: ReadyUser) {
   const classes = await listClasses(user);
   const ids = classes.map((c) => c.id);
@@ -40,20 +42,28 @@ export async function studentHome(user: ReadyUser) {
       due: w.dueAt, urgent: w.dueAt && +new Date(w.dueAt) < Date.now() ? "Late" : "",
     })),
   ].sort((a, b) => Number(b.urgent === "In progress") - Number(a.urgent === "In progress") || +new Date(a.due ?? 8e15) - +new Date(b.due ?? 8e15));
-  return { classes, todo, results: results.slice(0, 5), upcoming: exams.filter((e) => e.phase === "upcoming") };
+  const upcoming = exams.filter((e) => e.phase === "upcoming").sort((a, b) => +new Date(a.exam.startDate) - +new Date(b.exam.startDate));
+  const week: WeekItem[] = [
+    ...todo.filter((t) => t.due).map((t) => ({ at: t.due!, title: t.title, href: t.href, what: "Due" })),
+    ...upcoming.map(({ exam: e }) => ({ at: e.startDate, title: e.title, href: `/exams/${e._id}`, what: "Opens" })),
+  ];
+  return { classes, todo, results: results.slice(0, 5), marked: results.filter((r) => !r.pending).slice(0, 8), upcoming, week };
 }
 
 export async function teacherHome(user: ReadyUser) {
   const own = user.role === "admin" ? {} : { teacherId: user.id };
   const [classes, exams] = await Promise.all([listClasses(user), Exam.find(own).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>()]);
   const examIds = exams.map((e) => e._id), classIds = classes.map((c) => c.id);
-  const [toMark, working, turnedIn, liveCode, teachers, enquiries] = await Promise.all([
+  const now = new Date(), soon = new Date(+now + 8 * 86_400_000);
+  const [toMark, working, turnedIn, liveCode, teachers, enquiries, students, dueSoon] = await Promise.all([
     Attempt.find({ examId: { $in: examIds }, "answers.needsReview": true, status: { $ne: "in-progress" } }).select("examId").lean<AttemptDoc[]>(),
     Attempt.find({ examId: { $in: examIds }, status: "in-progress" }).select("examId").lean<AttemptDoc[]>(),
     Submission.find({ batch: { $in: classIds }, status: "turned_in" }).select("classwork batch").lean<SubmissionDoc[]>(),
     LiveResponse.countDocuments({ batch: { $in: classIds }, pendingReview: true }),
     user.role === "admin" ? User.countDocuments({ role: "teacher", isApproved: false }) : 0,
     user.role === "admin" ? CallbackRequest.countDocuments({ status: "pending" }) : 0,
+    Batch.distinct("students", { ...own, archivedAt: null }).then((ids) => ids.length),
+    Classwork.find({ batch: { $in: classIds }, status: "published", dueAt: { $gte: now, $lt: soon } }).select("title batch dueAt").lean<ClassworkDoc[]>(),
   ]);
   const work = await Classwork.find({ _id: { $in: turnedIn.map((s) => s.classwork) } }).select("title batch").lean<ClassworkDoc[]>();
   const count = (rows: { examId: unknown }[], id: unknown) => rows.filter((r) => String(r.examId) === String(id)).length;
@@ -64,5 +74,11 @@ export async function teacherHome(user: ReadyUser) {
     ...work.map((w) => ({ href: `/classes/${w.batch}/classwork/${w._id}`, title: w.title, count: turnedIn.filter((s) => String(s.classwork) === String(w._id)).length })),
   ];
   const running = exams.filter((e) => examPhase(e) === "open").map((e) => ({ id: String(e._id), title: e.title, working: count(working, e._id), end: e.endDate ?? null })).sort((a, b) => b.working - a.working).slice(0, 8);
-  return { classes, review, running, liveCode, upcoming: exams.filter((e) => examPhase(e) === "upcoming") };
+  const upcoming = exams.filter((e) => examPhase(e) === "upcoming").sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate));
+  const week: WeekItem[] = [
+    ...running.filter((e) => e.end).map((e) => ({ at: e.end!, title: e.title, href: `/exams/${e.id}`, what: "Closes" })),
+    ...upcoming.map((e) => ({ at: e.startDate, title: e.title, href: `/exams/${e._id}`, what: "Opens" })),
+    ...dueSoon.map((w) => ({ at: w.dueAt!, title: w.title, href: `/classes/${w.batch}/classwork/${w._id}`, what: "Due" })),
+  ];
+  return { classes, review, running, liveCode, students, upcoming, week };
 }

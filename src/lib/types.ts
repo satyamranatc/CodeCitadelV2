@@ -157,3 +157,10 @@ export type Json<T> = T extends Types.ObjectId | Date ? string
   : T extends object ? { [K in keyof T]: Json<T[K]> }
   : T;
 export const plain = <T,>(value: T): Json<T> => JSON.parse(JSON.stringify(value));
+
+/* ---- Community ---- */
+export interface PostDoc { _id: Id; author: Id; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number } | null; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
+export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
+export interface PostImageDoc { _id: Id; owner: Id; data: Buffer }
+export interface MemberDoc { _id: Id; bio: string; following: Id[]; paused: boolean; seenAt?: Date }
+export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }

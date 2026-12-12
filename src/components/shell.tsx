@@ -1,5 +1,5 @@
 "use client";
-import { Award, BarChart3, BookOpen, ChevronLeft, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, type LucideIcon } from "lucide-react";
+import { Award, BarChart3, BookOpen, ChevronLeft, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "./link";
@@ -13,9 +13,9 @@ import { Avatar, cx, Logo } from "./ui";
 
 type Item = [href: string, label: string, icon: LucideIcon];
 const NAV: Record<Role, Item[]> = {
-  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/results", "Results", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
-  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
-  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
+  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/results", "Results", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
+  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
+  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
 };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
@@ -40,6 +40,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[2] === "classwork" && parts[3]) return [`/classes/${parts[1]}/classwork`, "Classwork"];
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
+  if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "attempts") return role === "student" ? ["/results", "Results"] : ["/exams", "Exams"];
   if (parts[0] === "admin" && parts[2]) return ["/admin/subjects", "Subjects"];
   return null;
@@ -49,7 +50,7 @@ function AppBar({ role }: { role: Role }) {
   const path = usePathname(), back = parentOf(path, role);
   const here = [...NAV[role], ["/settings", "Settings", Settings] as Item].find(([href]) => active(path, href))?.[1];
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[env(safe-area-inset-top)] lg:hidden">
       <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center px-2">
         {back
           ? <Link href={back[0]} className="flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg pr-3 font-medium text-brand-strong active:bg-brand-soft"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to </span>{back[1]}</Link>
@@ -63,14 +64,14 @@ function AppBar({ role }: { role: Role }) {
 
 function TabBar({ role, name }: { role: Role; name: string }) {
   const path = usePathname(), id = useId();
-  const tabs = NAV[role].slice(0, role === "student" ? 4 : 3), inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
+  const tabs = NAV[role].slice(0, 4), inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
   const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
   const pill = <m.span layoutId="tab-here" aria-hidden className="absolute top-1.5 -z-10 h-8 w-14 rounded-full bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />;
   return (
     <LayoutGroup id={id}>
-      <m.nav layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden", role === "student" ? "grid-cols-5" : "grid-cols-4")} aria-label="Main">
+      <m.nav layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden", "grid-cols-5")} aria-label="Main">
         {tabs.map(([href, label, Icon]) => {
-          const on = active(path, href) || (path.startsWith("/attempts") && href === (role === "student" ? "/results" : "/exams"));
+          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams");
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<Icon className="my-1 size-5.5" aria-hidden />{label}</Link>;
         })}
         <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<Menu className="my-1 size-5.5" aria-hidden />More</button>}>
@@ -83,7 +84,7 @@ function TabBar({ role, name }: { role: Role; name: string }) {
 
 export function Shell({ name, role, children }: { name: string; role: Role; children: React.ReactNode }) {
   return (
-    <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+    <div className="app min-h-dvh lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface p-4 lg:flex">
         <Link href="/dashboard" className="mb-7 flex items-center gap-2.5 px-2 pt-1 text-lg font-semibold [font-stretch:114%]"><Logo />CodeCitadel</Link>
@@ -92,7 +93,7 @@ export function Shell({ name, role, children }: { name: string; role: Role; chil
       </aside>
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">{children}</main>
+        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9">{children}</main>
       </div>
       <TabBar role={role} name={name} />
     </div>

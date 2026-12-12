@@ -54,7 +54,7 @@ export async function setArchived(input: unknown) {
   });
 }
 
-async function enrol(batch: BatchDoc, studentId: string) {
+async function enrol(batch: Pick<BatchDoc, "_id" | "subjectId">, studentId: string) {
   await Batch.updateOne({ _id: batch._id }, { $addToSet: { students: studentId } });
   const subject = batch.subjectId && (await Subject.findById(batch.subjectId).select("name").lean());
   if (subject) await User.updateOne({ _id: studentId }, { $addToSet: { enrolledSubjects: subject.name } });
@@ -117,6 +117,7 @@ export async function deleteAnnouncement(input: unknown) {
 export async function addComment(input: unknown) {
   return run([], z.object({ id: zId, parent: zId, text: zText(2000, "Comment"), privateFor: zId.optional() }), input, async ({ id, parent, text, privateFor }, user) => {
     const { batch, canTeach } = await classForAction(id, user);
+    await rateLimit("comment", user.id, 40, 3600);
     if (privateFor && !canTeach && privateFor !== user.id) throw new UserError("You can't comment there.");
     if (!privateFor && !canTeach && batch.studentsCanComment === false) throw new UserError("Your teacher has turned off comments in this class.");
     const exists = (await Announcement.exists({ _id: parent, batchId: id })) ??

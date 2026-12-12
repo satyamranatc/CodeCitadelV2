@@ -109,6 +109,7 @@ export async function openAttempt(examId: string, user: ReadyUser, deviceId: str
   }
 }
 
+const MAX_EVENTS = 1500;
 export interface SignalIn { type: string; agoMs: number; durationMs: number; detail: string }
 export interface AnswerIn { questionId: string; selected?: string | null; code?: string; marked?: boolean }
 
@@ -116,6 +117,8 @@ export interface AnswerIn { questionId: string; selected?: string | null; code?:
 async function recordSignals(attempt: Pick<AttemptDoc, "_id" | "examId" | "studentId">, signals: SignalIn[]) {
   const valid = signals.filter((s) => isSignal(s.type));
   if (!valid.length) return 0;
+  // Far more than any real exam produces. Past it, a script is writing, and the database is small.
+  if (await MonitorEvent.countDocuments({ attemptId: attempt._id }, { limit: MAX_EVENTS }) >= MAX_EVENTS) return 0;
   const now = Date.now();
   await MonitorEvent.insertMany(valid.map((s) => ({
     attemptId: attempt._id, examId: attempt.examId, studentId: attempt.studentId, type: s.type,

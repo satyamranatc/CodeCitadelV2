@@ -213,6 +213,25 @@ export const Comment = model<T.CommentDoc>("Comment", new Schema({
   text: { type: String, required: true, maxlength: 2000 }, privateFor: { type: Ref, ref: "User", default: null },
 }, timestamps), "classcomments");
 
+/* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
+export const Post = model<T.PostDoc>("CommunityPost", new Schema({
+  author: ref("User"), text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
+  image: { type: new Schema({ id: Ref, width: Number, height: Number }, noId), default: null },
+  likes: [Ref], saves: [Ref], reports: [Ref], replies: num(),
+}, timestamps), "communityposts");
+export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
+  post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, reports: [Ref],
+}, timestamps), "communityreplies");
+/** Photos are small JPEGs made in the browser. Kept apart from posts so reading a feed never loads them. */
+export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), data: { type: Buffer, required: true } }, timestamps), "communityimages");
+/** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
+export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
+  _id: Ref, bio: { ...str(), maxlength: 160 }, following: [Ref], paused: { type: Boolean, default: false }, seenAt: Date,
+}, timestamps), "communitymembers");
+export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
+  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },
+}), "communitynotices");
+
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
   _id: String, count: num(), expiresAt: Date,
 }), "ratelimits");

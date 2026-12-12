@@ -5,7 +5,7 @@
 import mongoose, { type Model } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { gradeAnswers, tally } from "@/lib/exam-core";
-import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Exam, LiveActivity, LiveResponse, LiveSession, MonitorEvent, Question, Subject, Submission, User } from "@/lib/models";
+import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Exam, LiveActivity, LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, Question, Reply, Subject, Submission, User } from "@/lib/models";
 import type { QuestionDoc } from "@/lib/types";
 import { createIndexes } from "./indexes";
 import syllabus from "./data/syllabus.json";
@@ -92,6 +92,17 @@ const [act] = await add(LiveActivity, { session: ended!._id, batch: python!._id,
 await add(LiveResponse, ...students.slice(0, 10).map((s, i) => ({ activity: act!._id, session: ended!._id, batch: python!._id, student: s._id, selectedOption: pick(["B", "B", "A"], i), isCorrect: i % 3 !== 2, marksEarned: i % 3 !== 2 ? 2 : 0, submittedAt: ago(2 * DAY) })));
 await add(Certificate, { certificateId: "TPS-2026-DEMO01", studentName: "Aarav Sharma", courseName: "Python Programming", issueDate: ago(30 * DAY), duration: "3 months", grade: "A", issuedBy: teacher!._id });
 await add(CallbackRequest, { name: "Neha Dubey", classOrSchool: "BCA second year", contactNumber: "9000000000", message: "Want to know about the Java batch timings." });
+const SAID: [who: number, text: string, code?: string][] = [
+  [5, "Two names, one list. This finally made sense to me today #python", "a = [1, 2, 3]\nb = a\nb.append(4)\nprint(a)   # [1, 2, 3, 4]"],
+  [3, "First page I've built without copying anything! #webdev"], [1, "Does anyone have a good way to remember which list methods return something and which don't? #python #doubt"],
+  [8, "Revision group in Room 2 on Saturday after class. Come with one question each. #exam"], [2, "Finished the electricity bill assignment. Handling the slabs from the top down made it much shorter. #python"],
+  [0, "Solved my first recursion problem without looking at the answer."], [6, "Git tip: commit when it works, not when you're tired. #git"], [4, "CSS grid or flexbox for a photo gallery? #webdev #doubt"],
+];
+const said = await add(Post, ...[...SAID].reverse().map(([w, text, code = ""], i) => ({ author: students[w]!._id, text, code, tags: [...text.matchAll(/#(\w+)/g)].map((m) => m[1]), likes: students.slice(0, (i * 5) % 11).map((s) => s._id), createdAt: ago((SAID.length - i) * 3 * 60 * MIN) })),
+  { author: teacher!._id, text: "Before Friday, try writing one function that does one thing, and share it here. I'll reply to every one. #python", tags: ["python"], likes: students.slice(0, 9).map((s) => s._id), createdAt: ago(40 * MIN), replies: 2 });
+await add(Reply, ...[{ post: said.at(-1)!._id, author: students[1]!._id, text: "Can it be something from the loops quiz?" }, { post: said.at(-1)!._id, author: teacher!._id, text: "Yes, that's a good place to start." }]);
+await add(Member, ...[{ _id: teacher!._id, bio: "I teach Python and web development. Ask me anything about loops.", following: [] }, ...students.slice(1, 8).map((s) => ({ _id: s._id, bio: "", following: [teacher!._id, students[0]!._id] }))]);
+await add(Notice, ...[2, 3].map((i) => ({ to: students[0]!._id, from: students[i]!._id, kind: "follow", at: ago(i * 50 * MIN) })));
 await Batch.updateOne({ _id: web!._id }, { description: "HTML, CSS and JavaScript from zero." });
 console.log(`Seeded ${name}: 2 classes, ${students.length} students, ${exams.length} exams. Sign in as anyone from /login with DEV_AUTH=1.`);
 await mongoose.disconnect();

@@ -29,12 +29,12 @@ test("watchers hear about changes once, never see the key early, and are told wh
   const leave = watchLive(id, (d) => heard.push(d));
   await vi.waitFor(() => expect(heard).toHaveLength(1), 3000);
 
-  await LiveResponse.create({ activity: activity._id, session: session._id, batch: batch._id, student: student._id, selectedOption: "B", isCorrect: true } as object);
+  await LiveResponse.create({ activity: activity._id, session: session._id, batch: batch._id, student: student._id, selectedOption: "B", isCorrect: true, marksEarned: 1 } as object);
   await touch(session._id);
   await vi.waitFor(() => expect(heard).toHaveLength(2), 5000);
   const mine = viewLive(heard[1]!, me, false), other = viewLive(heard[1]!, String(new Types.ObjectId()), false), staff = viewLive(heard[1]!, String(teacher), true);
   if (!mine.live || !other.live || !staff.live) throw new Error("should be live");
-  expect(mine.activities[0]).toMatchObject({ correctAnswer: null, counts: null, responses: 0, mine: { option: "B", isCorrect: null } });
+  expect(mine.activities[0]).toMatchObject({ correctAnswer: null, counts: null, responses: 0, mine: { option: "B", isCorrect: null, marks: 0 } });
   expect([other.activities[0]!.mine, other.roster, other.activities[0]!.answers]).toEqual([null, [], []]);
   expect(staff.activities[0]).toMatchObject({ correctAnswer: "B", responses: 1, answers: [{ name: "Asha", option: "B" }] });
 

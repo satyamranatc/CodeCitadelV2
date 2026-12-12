@@ -5,6 +5,7 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { aiConfigured, evaluateAssignment } from "@/lib/ai";
 import { Batch, Subject } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
 import { classForAction, subjectOf } from "../classes";
 
 const LIST = { step: "completedSteps", lecture: "completedLectures", task: "completedAssignmentTasks" } as const;
@@ -17,8 +18,17 @@ async function ensureProgress(batchId: string, studentId: string) {
 export async function setProgress(input: unknown) {
   const schema = z.object({ id: zId, kind: z.enum(["step", "lecture", "task"]), item: zText(400), done: z.boolean() });
   return run(["student"], schema, input, async ({ id, kind, item, done }, user) => {
-    await classForAction(id, user);
+    const { batch } = await classForAction(id, user);
+    await rateLimit("progress", user.id, 300, 600);
+    // Progress is stored inside the class itself, so only things that exist may be ticked: free text could fill it up.
+    if (done && kind === "lecture" && !batch.lectures.some((l) => String(l._id) === item)) throw new UserError("That lecture was removed.");
     if (kind === "lecture") zId.parse(item);
+    if (done && kind !== "lecture") {
+      const subject = await subjectOf(batch), [code, part, task] = item.split("::");
+      const known = kind === "step" ? subject?.modules.some((m) => m.roadmapSteps.includes(item))
+        : subject?.assignments.find((a) => a.code === code)?.parts[Number(part)]?.tasks[Number(task)] !== undefined && item === `${code}::${Number(part)}::${Number(task)}`;
+      if (!known) throw new UserError("That's no longer in the syllabus. Reload the page.");
+    }
     await ensureProgress(id, user.id);
     const field = `studentProgress.$.${LIST[kind]}`;
     await Batch.updateOne({ _id: id, "studentProgress.studentId": user.id }, { ...(done ? { $addToSet: { [field]: item } } : { $pull: { [field]: item } }), $set: { "studentProgress.$.lastUpdated": new Date() } });
@@ -33,6 +43,7 @@ export async function submitSyllabusAssignment(input: unknown) {
     const { batch } = await classForAction(id, user);
     const assignment = (await subjectOf(batch))?.assignments.find((a) => a.code === code);
     if (!assignment) throw new UserError("That assignment is no longer in the syllabus.");
+    await rateLimit("practice", user.id, 10, 3600);
     await ensureProgress(id, user.id);
     const mine = { _id: id, "studentProgress.studentId": user.id };
     const submittedAt = new Date();

@@ -11,7 +11,8 @@ export function cached<T>(key: string, ms: number, load: () => Promise<T>): Prom
   const now = Date.now(), hit = store.get(key);
   if (hit && hit.until > now) return hit.value as Promise<T>;
   if (store.size > 2000) for (const [k, v] of store) if (v.until <= now) store.delete(k);
-  const value = load();
+  // A Mongoose query runs again each time it is awaited. Resolving it here keeps the answer instead.
+  const value = Promise.resolve(load());
   const entry = { until: now + ms, value };
   store.set(key, entry);
   const forget = () => { if (store.get(key) === entry) store.delete(key); };

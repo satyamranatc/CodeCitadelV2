@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "@/components/link";
-import { Badge, Empty, LinkButton, PageHeader, Panel, type Tone } from "@/components/ui";
+import { Badge, DateTile, Empty, LinkButton, List, PageHeader, Row, Section, type Tone } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { examPhase, type ExamPhase } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
@@ -11,12 +10,10 @@ import { examsForStudent } from "@/server/dashboard";
 export const metadata: Metadata = { title: "Exams" };
 
 const when = (e: ExamDoc, p: ExamPhase) => p === "upcoming" ? `Opens ${fmtDateTime(e.startDate)}` : p === "closed" ? `Closed${e.endDate ? ` ${fmtDateTime(e.endDate)}` : ""}` : e.endDate ? `Closes ${fmtDateTime(e.endDate)}` : "No closing time";
-function Row({ exam, phase, end }: { exam: ExamDoc; phase: ExamPhase; end: React.ReactNode }) {
-  return <li className="border-t border-line first:border-0"><Link href={`/exams/${exam._id}`} className="flex min-h-19 items-center justify-between gap-4 px-5 py-3 hover:bg-sunken"><span className="min-w-0"><span className="block text-lg font-medium break-words">{exam.title}</span><span className="block text-sm text-muted">{exam.subject}, {plural(exam.questionCount, "question")}, {exam.duration} minutes. {when(exam, phase)}</span></span><span className="shrink-0">{end}</span></Link></li>;
-}
+type Line = { exam: ExamDoc; phase: ExamPhase; end: React.ReactNode };
 const GROUPS: [ExamPhase, string][] = [["open", "Open now"], ["upcoming", "Coming up"], ["draft", "Drafts"], ["closed", "Closed"]];
-function Grouped({ rows }: { rows: { exam: ExamDoc; phase: ExamPhase; end: React.ReactNode }[] }) {
-  return <div className="space-y-10">{GROUPS.map(([phase, title]) => { const own = rows.filter((r) => r.phase === phase); return own.length ? <section key={phase}><h2 className="mb-3">{title}</h2><Panel><ul>{own.map((r) => <Row key={String(r.exam._id)} {...r} />)}</ul></Panel></section> : null; })}</div>;
+function Grouped({ rows }: { rows: Line[] }) {
+  return <div className="space-y-10">{GROUPS.map(([phase, title]) => { const own = rows.filter((r) => r.phase === phase); return own.length ? <Section key={phase} title={title}><List>{own.map(({ exam: e, end }) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={phase === "open" || phase === "closed" ? e.endDate ?? null : e.startDate} tone={phase === "open" ? "brand" : "plain"} />} title={<span className="text-lg">{e.title}</span>} sub={`${e.subject}, ${plural(e.questionCount, "question")}, ${e.duration} minutes. ${when(e, phase)}`} end={end} />)}</List></Section> : null; })}</div>;
 }
 const tag = (tone: Tone, text: string) => <Badge tone={tone}>{text}</Badge>;
 

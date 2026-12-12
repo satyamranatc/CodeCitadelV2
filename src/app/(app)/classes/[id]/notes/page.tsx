@@ -15,7 +15,7 @@ export default async function Notes({ params }: PageProps<"/classes/[id]/notes">
   if (!notes.length) return <Empty title="No notes for this class yet">Writing and sharing notes here is planned for a later release. Until then, share notes as study material under Classwork.</Empty>;
   return (
     <div className="max-w-3xl space-y-3">{notes.map((n) => (
-      <Panel key={String(n._id)}><details><summary className="px-5 py-4 marker:text-brand"><span className="font-semibold">{n.title}</span><span className="ml-2 text-sm text-muted">{fmtDate(n.date)}</span></summary>
+      <Panel key={String(n._id)} className="overflow-hidden"><details><summary className="px-5 py-4 marker:text-brand"><span className="font-semibold">{n.title}</span><span className="ml-2 text-sm text-muted">{fmtDate(n.date)}</span></summary>
         <div className="space-y-5 border-t border-line p-5"><p className="prose-text">{n.summary}</p>{n.keyPoints?.length > 0 && <ul className="list-disc space-y-1 pl-5">{n.keyPoints.map((k) => <li key={k}>{k}</li>)}</ul>}{n.codeExamples?.map((c) => <div key={c.title}><h3 className="mb-2">{c.title}</h3><pre className="code-block">{c.code}</pre>{c.explanation && <p className="mt-2 text-muted">{c.explanation}</p>}</div>)}{n.quickRevision?.length > 0 && <div><h3 className="mb-1">Quick revision</h3><ul className="list-disc space-y-1 pl-5">{n.quickRevision.map((k) => <li key={k}>{k}</li>)}</ul></div>}</div></details></Panel>
     ))}</div>
   );

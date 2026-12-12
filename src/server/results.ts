@@ -36,13 +36,21 @@ export async function examResults(exam: ExamDoc) {
     questionsOf(exam._id), MonitorEvent.find({ examId: exam._id }).select("attemptId type durationMs").lean<MonitorEventDoc[]>(),
   ]);
   const names = new Map((await User.find({ _id: { $in: attempts.map((a) => a.studentId) } }).select("name rollNumber").lean<UserDoc[]>()).map((u) => [String(u._id), u]));
+  const byAttempt = Map.groupBy(events, (e) => String(e.attemptId));
+  const marks = new Map<string, { n: number; right: number }>();
+  for (const a of attempts) for (const x of a.answers) {
+    if (x.needsReview) continue;
+    const id = String(x.questionId), m = marks.get(id) ?? { n: 0, right: 0 };
+    m.n++; if (x.isCorrect) m.right++;
+    marks.set(id, m);
+  }
   const rows = attempts.map((a) => ({
     id: String(a._id), name: names.get(String(a.studentId))?.name ?? "Removed student", score: a.score, total: a.totalMarks, percentage: a.percentage, timeTaken: a.timeTaken, attemptNo: a.attemptNo ?? 1,
-    submittedAt: a.submittedAt, toMark: a.answers.filter((x) => x.needsReview).length, reason: a.submitReason ?? "", band: riskBand(riskScore(events.filter((e) => String(e.attemptId) === String(a._id)))),
+    submittedAt: a.submittedAt, toMark: a.answers.filter((x) => x.needsReview).length, reason: a.submitReason ?? "", band: riskBand(riskScore(byAttempt.get(String(a._id)) ?? [])),
   }));
   const stats = questions.map((q: QuestionDoc, i) => {
-    const own = attempts.flatMap((a) => a.answers.filter((x) => String(x.questionId) === String(q._id) && !x.needsReview));
-    return { id: String(q._id), n: i + 1, text: q.question, right: own.length ? Math.round((own.filter((x) => x.isCorrect).length / own.length) * 100) : null };
+    const m = marks.get(String(q._id));
+    return { id: String(q._id), n: i + 1, text: q.question, right: m ? Math.round((m.right / m.n) * 100) : null };
   });
   return { rows, stats };
 }

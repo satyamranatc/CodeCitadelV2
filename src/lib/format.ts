@@ -22,3 +22,15 @@ export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slic
 export function youtubeId(url: string) {
   return url.match(/(?:youtu\.be\/|v=|embed\/|live\/|shorts\/)([\w-]{11})/)?.[1] ?? null;
 }
+export function dayParts(d: D) {
+  const p = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", weekday: "short", timeZone: TZ }).formatToParts(new Date(d)), get = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return { day: get("day"), month: get("month"), weekday: get("weekday") };
+}
+/** The date in India as yyyy-mm-dd, for comparing days. */
+export const dayKey = (d: D) => toLocalInput(d).slice(0, 10);
+export const hourInIndia = () => new Date(Date.now() + 5.5 * 3600_000).getUTCHours();
+export function fmtAgo(d: D) {
+  const s = Math.max(0, (Date.now() - +new Date(d)) / 1000);
+  return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : s < 604800 ? `${Math.floor(s / 86400)} d` : fmtDay(d);
+}
+export const fmtTimeShort = (d: D) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(d));

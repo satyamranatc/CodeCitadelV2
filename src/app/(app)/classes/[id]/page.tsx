@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
 import { Comments, Composer, DeletePost } from "@/components/stream";
-import { Avatar, Empty, Panel } from "@/components/ui";
-import { fmtDateTime } from "@/lib/format";
+import { Avatar, DateTile, Empty, Panel } from "@/components/ui";
+import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { Announcement, Classwork, Exam, User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { AnnouncementDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
@@ -26,26 +26,29 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
     commentsFor(posts.map((p) => p._id), { id: user.id, canTeach }),
   ]);
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="space-y-5">
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}
-        {canTeach && <Composer classId={id} />}
+        {canTeach && <Composer classId={id} name={user.name} />}
         {posts.map((p) => {
           const author = names.get(String(p.createdBy)) ?? "Teacher";
           // Posts from the original site have a separate title; ones written here start with it.
           const titled = !p.message.startsWith(p.title);
           return (
             <Panel key={String(p._id)}>
-              <div className="p-5"><div className="mb-3 flex items-center gap-3"><Avatar name={author} /><div className="flex-1 leading-tight"><p className="font-medium">{author}</p><p className="text-sm text-muted">{fmtDateTime(p.createdAt)}</p></div>{canTeach && <DeletePost classId={id} id={String(p._id)} />}</div>{titled && <h2 className="mb-1">{p.title}</h2>}<p className="prose-text">{p.message}</p></div>
-              <div className="border-t border-line p-5 empty:hidden"><Comments classId={id} parent={String(p._id)} items={comments.get(String(p._id)) ?? []} canComment={canTeach || batch.studentsCanComment !== false} /></div>
+              <div className="p-5 sm:p-6"><div className="mb-3 flex items-center gap-3"><Avatar name={author} /><div className="flex-1 leading-tight"><p className="font-medium">{author}</p><p className="text-sm text-muted" title={fmtDateTime(p.createdAt)}>{fmtAgo(p.createdAt)}</p></div>{canTeach && <DeletePost classId={id} id={String(p._id)} />}</div>{titled && <h2 className="mb-1">{p.title}</h2>}<p className="prose-text">{p.message}</p></div>
+              <div className="border-t border-line p-5 sm:px-6"><Comments classId={id} parent={String(p._id)} items={comments.get(String(p._id)) ?? []} canComment={canTeach || batch.studentsCanComment !== false} /></div>
             </Panel>
           );
         })}
         {!posts.length && <Empty title="No announcements yet">{canTeach ? "Use the box above for timings, links and reminders." : "Messages from your teacher will appear here."}</Empty>}
       </div>
-      <aside className="space-y-8 max-lg:order-first">
-        {canTeach && <div><h2 className="text-base!">Class code</h2><p className="mt-1 mb-3 text-3xl font-semibold tracking-[0.12em]">{batch.code}</p><CopyButton text={batch.code} label="Copy code" /></div>}
-        <div><h2 className="text-base!">Coming up</h2><ul className="mt-2 space-y-3">{exams.map((e) => <li key={String(e._id)}><Link className="font-medium hover:underline" href={`/exams/${e._id}`}>{e.title}</Link><p className="text-sm text-muted">{+new Date(e.startDate) > +now ? `Opens ${fmtDateTime(e.startDate)}` : e.endDate ? `Closes ${fmtDateTime(e.endDate)}` : "Open now"}</p></li>)}{due.map((w) => <li key={String(w._id)}><Link className="font-medium hover:underline" href={`/classes/${id}/classwork/${w._id}`}>{w.title}</Link><p className="text-sm text-muted">Due {fmtDateTime(w.dueAt!)}</p></li>)}</ul>{!exams.length && !due.length && <p className="mt-2 text-muted">Nothing due soon.</p>}</div>
+      <aside className="space-y-5 max-lg:order-first">
+        {canTeach && <Panel className="p-5"><h2 className="text-base!">Class code</h2><p className="mt-2 mb-4 text-3xl font-semibold tracking-[0.12em]">{batch.code}</p><CopyButton text={batch.code} label="Copy code" /></Panel>}
+        <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-base!">Coming up</h2>{exams.length || due.length ? <ul className="pb-2">{[
+          ...exams.map((e) => ({ key: String(e._id), href: `/exams/${e._id}`, title: e.title, at: +new Date(e.startDate) > +now ? e.startDate : e.endDate ?? null, when: +new Date(e.startDate) > +now ? `Opens ${fmtDateTime(e.startDate)}` : e.endDate ? `Closes ${fmtDateTime(e.endDate)}` : "Open now" })),
+          ...due.map((w) => ({ key: String(w._id), href: `/classes/${id}/classwork/${w._id}`, title: w.title, at: w.dueAt, when: `Due ${fmtDateTime(w.dueAt!)}` })),
+        ].sort((a, b) => +new Date(a.at ?? 8e15) - +new Date(b.at ?? 8e15)).map((x) => <li key={x.key}><Link href={x.href} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken"><DateTile date={x.at} /><span className="min-w-0"><span className="block leading-snug font-medium break-words">{x.title}</span><span className="block text-sm text-muted">{x.when}</span></span></Link></li>)}</ul> : <p className="px-5 pb-5 text-muted">Nothing due soon.</p>}</Panel>
       </aside>
     </div>
   );

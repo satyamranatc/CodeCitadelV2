@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { LinkButton, PageHeader, Panel } from "@/components/ui";
+import { Check } from "lucide-react";
+import { Cover } from "@/components/cover";
+import { LinkButton, Panel } from "@/components/ui";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
 import { Attempt } from "@/lib/models";
@@ -27,9 +29,11 @@ export default async function Lobby({ params }: PageProps<"/exams/[id]">) {
     ...(level === "strict" && exam.violationLimit ? [`The exam is submitted automatically after ${exam.violationLimit} alerts.`] : []),
   ];
   return (
-    <div className="max-w-2xl"><PageHeader title={exam.title} lead={`${exam.subject}, ${plural(exam.questionCount, "question")}, ${plural(exam.totalMarks, "mark")}`} />
+    <div className="mx-auto max-w-3xl">
+      <Cover id="brand" className="mb-5 rounded-3xl p-6 sm:p-8"><h1 className="max-w-xl text-[1.75rem] break-words sm:text-[2.25rem]">{exam.title}</h1><p className="mt-1.5 text-lg">{exam.subject}</p>
+        <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4">{([["Questions", exam.questionCount], ["Minutes", exam.duration], ["Marks", exam.totalMarks], ["To pass", exam.passingMarks]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt>{k}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{v}</dd></div>)}</dl></Cover>
       {exam.description && <p className="prose-text mb-6">{exam.description}</p>}
-      {!attempt || working || left > 0 ? <Panel className="p-6"><h2>Before you start</h2><ul className="mt-3 list-disc space-y-2 pl-5">{rules.map((r) => <li key={r}>{r}</li>)}</ul></Panel> : null}
+      {!attempt || working || left > 0 ? <Panel className="p-5 sm:p-7"><h2>Before you start</h2><ul className="mt-4 space-y-3">{rules.map((r) => <li key={r} className="flex gap-3"><Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />{r}</li>)}</ul></Panel> : null}
       <div className="mt-7 flex flex-wrap items-center gap-3">
         {canStart && <LinkButton href={`/exams/${id}/take`}>{working ? "Continue exam" : used ? "Take it again" : "Start exam"}</LinkButton>}
         {attempt && !working && <LinkButton variant="secondary" href={`/attempts/${attempt._id}`}>See your result</LinkButton>}

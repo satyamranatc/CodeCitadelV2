@@ -1,0 +1,15 @@
+import { z } from "zod";
+import { api, zId } from "@/lib/action";
+import { requirePollingUser } from "@/lib/session";
+import { feed, refuseInExam } from "@/server/community";
+
+const query = z.object({ tab: z.enum(["all", "following", "saved", "photos"]).optional(), tag: z.string().max(30).optional(), by: zId.optional(), before: zId });
+
+/** The next page of posts, asked for as the reader nears the end of the last one. */
+export async function GET(req: Request) {
+  return api(async () => {
+    const user = await requirePollingUser();
+    await refuseInExam(user);
+    return feed(user, query.parse(Object.fromEntries(new URL(req.url).searchParams)));
+  });
+}

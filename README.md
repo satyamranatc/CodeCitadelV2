@@ -64,6 +64,7 @@ docs             plan for the notes module
 
 - **Identity** comes only from the Auth0 session cookie (`src/lib/session.ts`). Every write goes through `run()` in `src/lib/action.ts`, which checks the role and the input.
 - **Live class** is one open stream per person (`/api/live/[id]/stream`). Each server instance watches a class once, every 2 seconds, however many people are in it (`src/server/live-hub.ts`). If a network blocks streams, the screen asks every 5 seconds instead.
+- **Community** (`src/server/community.ts`, `src/server/actions/community.ts`) has five collections of its own and never writes to `users`. Photos are shrunk in the browser to at most 200 KB and stored in MongoDB, at most 1,200 in all. Teachers can remove students' posts and pause posting; the admin can do so for everyone. It is closed to a student while they write a graded exam.
 - **Exams** save 1 to 3 seconds after an answer and otherwise check in every 30 seconds. The teacher's monitor refreshes every 5.
 - **Built for the free tiers.** MongoDB's free cluster allows 100 operations a second, so anything a whole class does at once goes through `src/lib/cached.ts` or a single combined write. Use `src/components/link.tsx` for links inside the app; it loads a page ahead only when a pointer or finger is on the link.
 - **Exam timing** is the server's. An attempt whose browser vanished is submitted when the teacher next opens the monitor or results.

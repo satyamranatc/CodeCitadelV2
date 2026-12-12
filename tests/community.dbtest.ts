@@ -1,0 +1,138 @@
+import mongoose, { Types } from "mongoose";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { Attempt, Batch, Exam, Member, MonitorEvent, Notice, Post, PostImage, Reply, Subject, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
+import type { Role } from "@/lib/types";
+import * as act from "@/server/actions/community";
+import { setProgress } from "@/server/actions/syllabus";
+import { feed, onePost, PAGE, profile, reported } from "@/server/community";
+import { pulse } from "@/server/exams";
+
+let me: ReadyUser;
+vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/session", () => {
+  class AuthError extends Error {}
+  return {
+    AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me,
+    requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; },
+  };
+});
+const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
+if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
+process.env.MONGODB_URI = uri;
+
+const make = async (role: Role) => {
+  const u = (await User.create({ name: role, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId };
+  return { id: String(u._id), name: role, role } as ReadyUser;
+};
+const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
+const postAs = async (u: ReadyUser, extra: object = {}) => {
+  const r = await as(u, () => act.createPost({ text: "Hello #Python", ...extra }));
+  if (!r.ok) throw new Error(r.message);
+  return r.data!.id;
+};
+let asha: ReadyUser, ravi: ReadyUser, teacher: ReadyUser, other: ReadyUser, admin: ReadyUser;
+beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
+beforeEach(async () => { [asha, ravi, teacher, other, admin] = await Promise.all([make("student"), make("student"), make("teacher"), make("teacher"), make("admin")]); });
+afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
+
+test("following shows in both profiles and the feed, and can be undone", async () => {
+  const id = await postAs(ravi);
+  await as(asha, () => act.follow({ id: ravi.id, on: true }));
+  await as(asha, () => act.follow({ id: ravi.id, on: true }));
+  expect(await profile(ravi.id, asha)).toMatchObject({ followers: 1, isFollowed: true });
+  expect(await profile(asha.id, asha)).toMatchObject({ following: 1 });
+  expect((await feed(asha, { tab: "following" })).posts.map((p) => p.id)).toEqual([id]);
+  expect(await Notice.countDocuments({ to: ravi.id, kind: "follow" })).toBe(1);
+  await as(asha, () => act.follow({ id: ravi.id, on: false }));
+  expect((await feed(asha, { tab: "following" })).posts).toEqual([]);
+  expect((await as(asha, () => act.follow({ id: asha.id, on: true }))).ok).toBe(false);
+});
+
+test("people delete only their own posts; teachers look after students, the admin everyone", async () => {
+  const id = await postAs(asha), byTeacher = await postAs(teacher);
+  expect((await as(ravi, () => act.deletePost({ id }))).ok).toBe(false);
+  expect((await as(asha, () => act.deletePost({ id: byTeacher }))).ok).toBe(false);
+  expect((await as(other, () => act.deletePost({ id: byTeacher }))).ok).toBe(false);
+  expect((await as(teacher, () => act.deletePost({ id }))).ok).toBe(true);
+  expect((await as(admin, () => act.deletePost({ id: byTeacher }))).ok).toBe(true);
+  expect(await Post.countDocuments({ _id: { $in: [id, byTeacher] } })).toBe(0);
+});
+
+test("deleting a post takes its photo, replies and notices with it", async () => {
+  const data = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64");
+  const id = await postAs(asha, { image: { data, width: 10, height: 10 } });
+  await as(ravi, () => act.replyTo({ id, text: "Nice" }));
+  expect(await onePost(id, asha)).toMatchObject({ replies: 1 });
+  await as(asha, () => act.deletePost({ id }));
+  expect([await PostImage.countDocuments({ owner: asha.id }), await Reply.countDocuments({ post: id }), await Notice.countDocuments({ post: id })]).toEqual([0, 0, 0]);
+  const svg = Buffer.from(`<svg onload="alert(1)">${" ".repeat(200)}</svg>`).toString("base64");
+  expect((await as(asha, () => act.createPost({ image: { data: svg, width: 1, height: 1 } }))).ok).toBe(false);
+});
+
+test("a report reaches staff only, says nothing about who sent it, and can be cleared", async () => {
+  const id = await postAs(asha);
+  await as(ravi, () => act.report({ id, what: "post" }));
+  expect((await reported(teacher)).posts.find((p) => p.id === id)).toMatchObject({ reports: 1 });
+  expect(await onePost(id, asha)).toMatchObject({ reports: 0, reported: false });
+  expect(JSON.stringify(await onePost(id, teacher))).not.toContain(ravi.id);
+  expect((await as(ravi, () => act.clearReports({ id, what: "post" }))).ok).toBe(false);
+  expect((await as(teacher, () => act.clearReports({ id, what: "post" }))).ok).toBe(true);
+  expect((await reported(teacher)).posts.some((p) => p.id === id)).toBe(false);
+  const byTeacher = await postAs(teacher);
+  await as(ravi, () => act.report({ id: byTeacher, what: "post" }));
+  expect((await reported(other)).posts.some((p) => p.id === byTeacher)).toBe(false);
+  expect((await as(other, () => act.clearReports({ id: byTeacher, what: "post" }))).ok).toBe(false);
+});
+
+test("a paused student can read but not post, and can't lift it", async () => {
+  const id = await postAs(ravi);
+  expect((await as(teacher, () => act.pausePosting({ id: asha.id, on: true }))).ok).toBe(true);
+  expect((await as(asha, () => act.createPost({ text: "hi" }))).ok).toBe(false);
+  expect((await as(asha, () => act.replyTo({ id, text: "hi" }))).ok).toBe(false);
+  expect((await as(asha, () => act.pausePosting({ id: asha.id, on: false }))).ok).toBe(false);
+  expect((await as(teacher, () => act.pausePosting({ id: other.id, on: true }))).ok).toBe(false);
+  await as(teacher, () => act.pausePosting({ id: asha.id, on: false }));
+  expect((await as(asha, () => act.createPost({ text: "hi" }))).ok).toBe(true);
+});
+
+test("nobody can ask for answers here while their exam runs", async () => {
+  const id = await postAs(ravi);
+  const exam = (await Exam.create({ title: "T", subject: "P", class: "T", teacherId: teacher.id, duration: 30, status: "published", startDate: new Date(), kind: "exam" } as object)) as unknown as { _id: Types.ObjectId };
+  const attempt = (await Attempt.create({ studentId: asha.id, examId: exam._id, startedAt: new Date(), totalMarks: 1, answers: [] } as object)) as unknown as { _id: Types.ObjectId };
+  expect((await as(asha, () => act.createPost({ text: "Q3?" }))).ok).toBe(false);
+  expect((await as(asha, () => act.replyTo({ id, text: "Q3?" }))).ok).toBe(false);
+
+  // A script can't fill the database with made-up exam activity.
+  await MonitorEvent.insertMany(Array.from({ length: 1500 }, () => ({ attemptId: attempt._id, examId: exam._id, studentId: asha.id, type: "tab_hidden", at: new Date(), durationMs: 0, detail: "" })));
+  await pulse(String(attempt._id), asha, { deviceId: "device-1", answers: [], signals: [{ type: "tab_hidden", agoMs: 0, durationMs: 0, detail: "" }], current: 0 });
+  expect(await MonitorEvent.countDocuments({ attemptId: attempt._id })).toBe(1500);
+
+  await Attempt.updateOne({ _id: attempt._id }, { status: "submitted" });
+  expect((await as(asha, () => act.createPost({ text: "Done" }))).ok).toBe(true);
+});
+
+test("the feed pages without repeats, and posting too fast is stopped", async () => {
+  await Post.deleteMany({});
+  await Post.insertMany(Array.from({ length: PAGE + 4 }, (_, i) => ({ author: ravi.id, text: `n${i}`, tags: [] })));
+  const one = await feed(asha, {}), two = await feed(asha, { before: one.next! });
+  expect([one.posts.length, two.posts.length, two.next]).toEqual([PAGE, 4, null]);
+  expect(new Set([...one.posts, ...two.posts].map((p) => p.id)).size).toBe(PAGE + 4);
+  const tries = [];
+  for (let i = 0; i < 13; i++) tries.push((await as(asha, () => act.createPost({ text: `x${i}` }))).ok);
+  expect(tries).toEqual([...Array(12).fill(true), false]);
+  expect(await Member.countDocuments({ _id: asha.id })).toBe(0);
+});
+
+test("only things in the syllabus can be ticked", async () => {
+  const subject = (await Subject.create({ name: "Py", class: "X", createdBy: admin.id, modules: [{ title: "M", roadmapSteps: ["Loops"], order: 1 }], assignments: [{ code: "A1", title: "T", parts: [{ title: "P", tasks: ["Do it"] }] }] } as object)) as unknown as { _id: Types.ObjectId };
+  const batch = (await Batch.create({ name: "T", code: "SYL123", teacherId: teacher.id, students: [asha.id], subjectId: subject._id } as object)) as unknown as { _id: Types.ObjectId };
+  const tick = (kind: string, item: string, done = true) => as(asha, () => setProgress({ id: String(batch._id), kind, item, done }));
+  expect((await tick("step", "Loops")).ok).toBe(true);
+  expect((await tick("task", "A1::0::0")).ok).toBe(true);
+  expect((await tick("step", "x".repeat(300))).ok).toBe(false);
+  expect((await tick("task", "A1::0::9")).ok).toBe(false);
+  expect((await tick("lecture", String(new Types.ObjectId()))).ok).toBe(false);
+  expect((await tick("step", "Loops", false)).ok).toBe(true);
+});

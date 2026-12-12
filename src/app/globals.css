@@ -85,3 +85,27 @@
   @media (display-mode: standalone) { body { overscroll-behavior-y: none; } }
 }
 @keyframes sheet { from { transform: translateY(100%); } }
+
+/* Signed-in pages: white cards on a faintly tinted page, so structure shows without shadows. */
+.app { --bg: #f7f8fc; background: var(--bg); }
+.dark .app { --bg: #000000; }
+
+/* Motion with a job: bars and rings fill to their value, towers rise on the card being pointed at. */
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes ring { from { stroke-dasharray: 0 100; } }
+@keyframes burst { 40% { transform: scale(1.35); } }
+@utility grow-x { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@utility grow-y { transform-box: fill-box; transform-origin: bottom; animation: grow-y 550ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@utility ring-fill { animation: ring 900ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.rampart { transform: translateY(0); transition: transform 450ms cubic-bezier(0.2, 0.9, 0.2, 1); transition-delay: calc(var(--i) * 22ms); }
+@media (hover: hover) { .lift { transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 200ms; &:hover { transform: translateY(-3px); border-color: var(--brand); } &:hover .rampart { transform: translateY(calc(-5px - var(--i) * 1.6px)); } } }
+/* Everything that folds gets the same arrow, at the right, turning as it opens. */
+.app summary {
+  position: relative; list-style: none; padding-right: 3.25rem; transition: background-color 150ms;
+  &::-webkit-details-marker { display: none; }
+  &:hover { background: var(--sunken); }
+  &::after { content: ""; position: absolute; right: 1.25rem; top: 50%; width: 0.55rem; height: 0.55rem; margin-top: -0.4rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 220ms; }
+}
+.app details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
+.app details[open] > summary ~ * { animation: pop 260ms ease-out; }

@@ -8,11 +8,11 @@ import { Avatar, Button, Panel } from "./ui";
 
 export interface CommentView { id: string; author: string; text: string; at: string; canDelete: boolean }
 
-export function Composer({ classId }: { classId: string }) {
+export function Composer({ classId, name }: { classId: string; name: string }) {
   const { pending, run } = useAction(); const [text, setText] = useState(""), [open, setOpen] = useState(false);
   return (
-    <Panel className="p-4">
-      <textarea aria-label="Announcement" className="field" rows={open ? 4 : 1} placeholder="Announce something to the class" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} maxLength={4000} />
+    <Panel className="p-4 sm:p-5">
+      <div className="flex gap-3"><Avatar name={name} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea aria-label="Announcement" className="field" rows={open ? 4 : 1} placeholder="Announce something to the class" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} maxLength={4000} /></div>
       {open && <div className="mt-3 flex justify-end gap-2"><Button variant="secondary" onClick={() => { setOpen(false); setText(""); }}>Cancel</Button><Button disabled={pending || !text.trim()} onClick={() => run(() => postAnnouncement({ id: classId, message: text }), () => { setText(""); setOpen(false); })}>Post</Button></div>}
     </Panel>
   );

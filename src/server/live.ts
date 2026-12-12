@@ -21,13 +21,16 @@ export async function activeSession(batchId: AnyId) {
 /** Also how open screens learn that something changed: the live hub watches `updatedAt`. */
 export const touch = (id: AnyId) => LiveSession.updateOne({ _id: id }, { lastActivityAt: new Date() });
 
+/** Looked up by question, which is indexed. By session, the database would read every answer ever given. */
+const answersTo = (questions: LiveActivityDoc[]) => LiveResponse.find({ activity: { $in: questions.map((q) => q._id) } }).lean<LiveResponseDoc[]>().exec();
+
 /** Everything in a live class, read once and then shown to each person through `viewLive`. */
 export async function loadLive(batchId: AnyId) {
   const session = await activeSession(batchId);
   if (!session) return null;
+  const questions = LiveActivity.find({ session: session._id }).sort({ createdAt: -1 }).lean<LiveActivityDoc[]>().exec();
   const [activities, responses, students] = await Promise.all([
-    LiveActivity.find({ session: session._id }).sort({ createdAt: -1 }).lean<LiveActivityDoc[]>(),
-    LiveResponse.find({ session: session._id }).lean<LiveResponseDoc[]>(),
+    questions, questions.then(answersTo),
     cached(`roster:${batchId}`, 20_000, async () => {
       const batch = await Batch.findById(batchId).select("students").lean<BatchDoc>();
       return User.find({ _id: { $in: batch?.students ?? [] } }).select("name").sort({ name: 1 }).lean<UserDoc[]>().exec();
@@ -69,7 +72,8 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
         })) : [],
         mine: mine ? {
           option: mine.selectedOption, code: mine.submittedCode, changesLeft: Math.max(0, 2 - mine.changeCount),
-          pending: Boolean(mine.pendingReview), feedback: mine.aiFeedback, marks: mine.marksEarned,
+          // Marks on an open multiple-choice question would give the answer away while it can still be changed.
+          pending: Boolean(mine.pendingReview), feedback: mine.aiFeedback, marks: reveal || a.type === "practical" ? mine.marksEarned : 0,
           isCorrect: reveal ? mine.isCorrect : null,
         } : null,
       };
@@ -83,10 +87,8 @@ export type LiveRoom = Extract<LiveState, { live: true }>;
 export async function pastSessions(batchId: AnyId, userId: string) {
   const sessions = await LiveSession.find({ batch: batchId, status: "ended" }).sort({ endedAt: -1 }).limit(20).lean<LiveSessionDoc[]>();
   const ids = sessions.map((s) => s._id);
-  const [acts, resps] = await Promise.all([
-    LiveActivity.find({ session: { $in: ids } }).select("session marks").lean<LiveActivityDoc[]>(),
-    LiveResponse.find({ session: { $in: ids } }).select("session student isCorrect marksEarned").lean<LiveResponseDoc[]>(),
-  ]);
+  const acts = await LiveActivity.find({ session: { $in: ids } }).select("session marks").lean<LiveActivityDoc[]>();
+  const resps = await LiveResponse.find({ activity: { $in: acts.map((a) => a._id) } }).select("session student isCorrect marksEarned").lean<LiveResponseDoc[]>();
   return sessions.map((s) => {
     const is = (x: { session: unknown }) => String(x.session) === String(s._id);
     const questions = acts.filter(is), all = resps.filter(is), mine = all.filter((r) => String(r.student) === userId);

@@ -1,8 +1,7 @@
 import { BookOpen, ClipboardList } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "@/components/link";
 import { ClassworkEditor } from "@/components/classwork-forms";
-import { Badge, Button, Empty, Panel } from "@/components/ui";
+import { Badge, Button, DateTile, Empty, List, Row, Section } from "@/components/ui";
 import { fmtDateTime, isPast } from "@/lib/format";
 import { Classwork, Exam, Submission } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
@@ -33,13 +32,14 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
   };
   return (
     <div className="space-y-10">
-      {canTeach && <ClassworkEditor classId={id} topics={topics} trigger={<Button>Add classwork</Button>} />}
+      {canTeach && <div className="flex justify-end"><ClassworkEditor classId={id} topics={topics} trigger={<Button>Add classwork</Button>} /></div>}
       {groups.filter(([, g]) => g.length).map(([topic, items]) => (
-        <section key={topic}>{topic && <h2 className="mb-3">{topic}</h2>}<Panel><ul>{items.map((w) => (
-          <li key={String(w._id)} className="border-t border-line first:border-0"><Link href={`/classes/${id}/classwork/${w._id}`} className="flex min-h-18 items-center gap-4 px-5 py-3 hover:bg-sunken">{w.type === "material" ? <BookOpen className="size-5 shrink-0 text-brand" aria-label="Study material" /> : <ClipboardList className="size-5 shrink-0 text-brand" aria-label="Assignment" />}<span className="min-w-0 flex-1"><span className="block font-medium break-words">{w.title}</span><span className="block text-sm text-muted">{w.dueAt ? `Due ${fmtDateTime(w.dueAt)}` : `Posted ${fmtDateTime(w.createdAt)}`}</span></span>{status(w)}</Link></li>
-        ))}</ul></Panel></section>
+        <Section key={topic} title={topic || "Classwork"}><List>{items.map((w) => (
+          <Row key={String(w._id)} href={`/classes/${id}/classwork/${w._id}`} title={w.title} end={status(w)} sub={w.dueAt ? `Due ${fmtDateTime(w.dueAt)}` : `Posted ${fmtDateTime(w.createdAt)}`}
+            lead={<span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong">{w.type === "material" ? <BookOpen className="size-5" aria-label="Study material" /> : <ClipboardList className="size-5" aria-label="Assignment" />}</span>} />
+        ))}</List></Section>
       ))}
-      {exams.length > 0 && <section><h2 className="mb-3">Exams and quizzes</h2><Panel><ul>{exams.map((e) => <li key={String(e._id)} className="border-t border-line first:border-0"><Link href={`/exams/${e._id}`} className="flex min-h-18 items-center justify-between gap-4 px-5 py-3 hover:bg-sunken"><span><span className="block font-medium">{e.title}</span><span className="block text-sm text-muted">{fmtDateTime(e.startDate)}, {e.duration} minutes</span></span>{e.status === "draft" && <Badge>Draft</Badge>}</Link></li>)}</ul></Panel></section>}
+      {exams.length > 0 && <Section title="Exams and quizzes"><List>{exams.map((e) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={e.startDate} />} title={e.title} sub={`${fmtDateTime(e.startDate)}, ${e.duration} minutes`} end={e.status === "draft" && <Badge>Draft</Badge>} />)}</List></Section>}
       {!work.length && !exams.length && <Empty title="No classwork yet">{canTeach ? "Add an assignment with a due date, or share study material." : "Assignments and study material will appear here."}</Empty>}
     </div>
   );

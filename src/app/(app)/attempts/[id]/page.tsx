@@ -3,7 +3,7 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
-import { Badge, Facts, LinkButton, PageHeader, Panel } from "@/components/ui";
+import { Badge, Facts, LinkButton, PageHeader, Panel, Ring } from "@/components/ui";
 import { examPhase } from "@/lib/exam-core";
 import { fmtDateTime, fmtDuration, fmtTime, plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
@@ -22,13 +22,13 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   return (
     <>
       <PageHeader title={exam.title} lead={staff ? `${r.student?.name}, submitted ${fmtDateTime(a.submittedAt!)}` : `Submitted ${a.submittedAt ? fmtDateTime(a.submittedAt) : ""}`}><LinkButton variant="secondary" href={staff ? `/exams/${exam._id}/results` : `/exams/${exam._id}`}>{staff ? "All results" : "Exam details"}</LinkButton></PageHeader>
-      <section className="mb-10 flex flex-wrap items-end gap-x-14 gap-y-6">
-        <div><p className="num text-6xl font-semibold [font-stretch:115%]">{Math.round(a.percentage)}<span className="text-3xl">%</span></p><p className="num mt-1 flex items-center gap-2 text-muted">{a.score} out of {a.totalMarks} marks {waiting ? <Badge tone="warn">{plural(waiting, "answer")} still being marked</Badge> : <Badge tone={passed ? "brand" : "neutral"}>{passed ? "Passed" : "Below pass mark"}</Badge>}</p></div>
+      <Panel className="mb-8 flex flex-wrap items-center gap-x-12 gap-y-6 p-5 sm:p-7">
+        <div className="flex items-center gap-5"><Ring value={a.percentage} className="size-32 text-3xl" /><div><p className="num mb-2 text-lg font-medium">{a.score} out of {a.totalMarks} marks</p>{waiting ? <Badge tone="warn">{plural(waiting, "answer")} still being marked</Badge> : <Badge tone={passed ? "brand" : "neutral"}>{passed ? "Passed" : "Below pass mark"}</Badge>}</div></div>
         <Facts items={[["Correct", a.correctCount], ["Wrong", a.wrongCount], ["Skipped", a.skippedCount], ["Time taken", fmtDuration(a.timeTaken)]]} />
-      </section>
+      </Panel>
       {r.others.length > 0 && <p className="mb-8 text-muted">Other attempts: {r.others.map((o, i) => <span key={String(o._id)}>{i > 0 && ", "}<Link className="font-medium text-brand-strong underline" href={`/attempts/${o._id}`}>attempt {o.attemptNo}, {Math.round(o.percentage)}%</Link></span>)}</p>}
-      {staff && r.events.length > 0 && <Panel className="mb-10"><details><summary className="flex items-center gap-3 px-5 py-4"><span className="font-semibold">Activity during the exam</span><Badge tone={r.risk >= 50 ? "danger" : r.risk >= 20 ? "warn" : "neutral"}>Score {r.risk} of 100</Badge></summary><ol className="border-t border-line px-5 py-2">{r.events.map((e) => <li key={e.id} className="grid grid-cols-[5rem_1fr] gap-3 border-t border-line py-2 first:border-0"><span className="num text-muted">{fmtTime(e.at)}</span><span>{e.label}{e.durationMs >= 1000 && `, away ${fmtDuration(Math.round(e.durationMs / 1000))}`}{e.detail && <span className="block font-mono text-sm break-all text-muted">{e.detail}</span>}</span></li>)}</ol></details></Panel>}
-      {!showKey && (exam.answerVisibility === "never" || examPhase(exam) !== "closed") && <p className="mb-6 rounded-lg bg-sunken px-4 py-3">{exam.answerVisibility === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers appear here after the exam closes."}</p>}
+      {staff && r.events.length > 0 && <Panel className="mb-8 overflow-hidden"><details><summary className="flex items-center gap-3 px-5 py-4"><span className="font-semibold">Activity during the exam</span><Badge tone={r.risk >= 50 ? "danger" : r.risk >= 20 ? "warn" : "neutral"}>Score {r.risk} of 100</Badge></summary><ol className="border-t border-line px-5 py-2">{r.events.map((e) => <li key={e.id} className="grid grid-cols-[5rem_1fr] gap-3 border-t border-line py-2 first:border-0"><span className="num text-muted">{fmtTime(e.at)}</span><span>{e.label}{e.durationMs >= 1000 && `, away ${fmtDuration(Math.round(e.durationMs / 1000))}`}{e.detail && <span className="block font-mono text-sm break-all text-muted">{e.detail}</span>}</span></li>)}</ol></details></Panel>}
+      {!showKey && (exam.answerVisibility === "never" || examPhase(exam) !== "closed") && <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-4">{exam.answerVisibility === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers appear here after the exam closes."}</p>}
       <ol className="space-y-4">{items.map(({ a: ans, q }, i) => {
         // Strip the key on the server: hiding it in the browser would still send it.
         const safe = plain({ question: q.question, imageUrl: q.imageUrl, codeSnippet: q.questionType === "practical" ? "" : q.codeSnippet, options: q.options, questionType: q.questionType, testCases: showKey ? q.testCases : q.testCases.filter((t) => t.isSample), correctAnswer: showKey ? q.correctAnswer : undefined });

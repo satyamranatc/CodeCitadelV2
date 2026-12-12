@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { isValidObjectId } from "mongoose";
 import { UserError } from "@/lib/action";
@@ -10,11 +11,14 @@ import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc } from "@/lib/types";
 
 export const IDLE_LIMIT_MS = 90 * 60_000;
 
+export type ClassDoc = Omit<BatchDoc, "studentProgress">;
+
 /** The one place that decides who may see or run a classroom. */
 export async function findClass(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
   await connectDb();
-  const batch = await Batch.findById(id).lean<BatchDoc>();
+  // Progress holds every student's submitted work, so only the syllabus page asks for it.
+  const batch = await Batch.findById(id).select("-studentProgress").lean<ClassDoc>();
   if (!batch) return null;
   const canTeach = user.role === "admin" || String(batch.teacherId) === user.id;
   const isMember = batch.students.some((s) => String(s) === user.id);
@@ -28,9 +32,10 @@ export async function liveAccess(id: string, user: ReadyUser) {
   if (!canTeach && !batch?.students.some((s) => String(s) === user.id)) throw new UserError("You're not a member of that class.");
   return { canTeach };
 }
-export async function classForPage(id: string, user: ReadyUser) {
-  return (await findClass(id, user)) ?? notFound();
-}
+/** Remembered for one page view, because the class layout and the page inside it both ask. */
+export const classForPage = cache(async (id: string, user: ReadyUser) => (await findClass(id, user)) ?? notFound());
+/** Call only after classForPage has let this person in. */
+export const progressIn = async (id: Id) => (await Batch.findById(id).select("studentProgress").lean<BatchDoc>())?.studentProgress ?? [];
 export async function classForAction(id: string, user: ReadyUser, teach = false) {
   const found = await findClass(id, user);
   if (!found) throw new UserError("You're not a member of that class.");
@@ -61,7 +66,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
 }
 export type ClassCard = Awaited<ReturnType<typeof listClasses>>[number];
 
-export async function subjectOf(batch: BatchDoc) {
+export async function subjectOf(batch: Pick<BatchDoc, "subjectId">) {
   return batch.subjectId ? Subject.findById(batch.subjectId as Id).lean<SubjectDoc>() : null;
 }
 export const subjectOptions = async () => {

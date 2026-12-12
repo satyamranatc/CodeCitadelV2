@@ -46,7 +46,7 @@ export async function api(handler: () => Promise<unknown>) {
   } catch (err) {
     if (err instanceof AuthError) return Response.json({ message: err.message }, { status: 401, headers });
     if (err instanceof UserError) return Response.json({ message: err.message }, { status: 400, headers });
-    if (err instanceof z.ZodError) return Response.json({ message: "Invalid request." }, { status: 400, headers });
+    if (err instanceof z.ZodError || err instanceof SyntaxError) return Response.json({ message: "Invalid request." }, { status: 400, headers });
     console.error("[api]", err);
     return Response.json({ message: "Something went wrong on our side." }, { status: 500, headers });
   }
