@@ -64,6 +64,17 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3d6c01a1-0568-43b5-8710-f2a5d553c066"
+      }
+    },
+    "owner": "satyamrana"
   }
 }
