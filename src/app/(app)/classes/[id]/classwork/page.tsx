@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList } from "@/components/icons";
+import { BookOpen, ClipboardList, Code2 } from "@/components/icons";
 import type { Metadata } from "next";
 import { ClassworkEditor } from "@/components/classwork-forms";
 import { Badge, Button, DateTile, Empty, List, Row, Section } from "@/components/ui";
@@ -36,7 +36,7 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
       {groups.filter(([, g]) => g.length).map(([topic, items]) => (
         <Section key={topic} title={topic || "Classwork"}><List>{items.map((w) => (
           <Row key={String(w._id)} href={`/classes/${id}/classwork/${w._id}`} title={w.title} end={status(w)} sub={w.dueAt ? `Due ${fmtDateTime(w.dueAt)}` : `Posted ${fmtDateTime(w.createdAt)}`}
-            lead={<span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong">{w.type === "material" ? <BookOpen className="size-5" aria-label="Study material" /> : <ClipboardList className="size-5" aria-label="Assignment" />}</span>} />
+            lead={<span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong">{w.code ? <Code2 className="size-5" aria-label="Coding problem" /> : w.type === "material" ? <BookOpen className="size-5" aria-label="Study material" /> : <ClipboardList className="size-5" aria-label="Assignment" />}</span>} />
         ))}</List></Section>
       ))}
       {exams.length > 0 && <Section title="Exams and quizzes"><List>{exams.map((e) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={e.startDate} />} title={e.title} sub={`${fmtDateTime(e.startDate)}, ${e.duration} minutes`} end={e.status === "draft" && <Badge>Draft</Badge>} />)}</List></Section>}

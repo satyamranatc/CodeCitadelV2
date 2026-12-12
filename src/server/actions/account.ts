@@ -38,6 +38,15 @@ export async function updateProfile(input: unknown) {
   });
 }
 
+/** Hiding takes the photo out of the database, so no page can show it by mistake. It comes back from Google when shown again. */
+export async function hidePhoto(input: unknown) {
+  return run([], z.object({ hide: z.boolean() }), input, async ({ hide }, user) => {
+    await User.updateOne({ _id: user.id }, { $set: { photoHidden: hide, ...(hide && { photo: "" }) } });
+    revalidatePath("/", "layout");
+    return { message: hide ? "Your photo is hidden" : "Your photo is back" };
+  });
+}
+
 /** For a lost or shared phone: every app sign-in stops working at once. */
 export async function signOutApps() {
   return run([], z.object({}), {}, async (_d, user) => { await dropAll(user.id); return { message: "Signed out of the app on every phone" }; });

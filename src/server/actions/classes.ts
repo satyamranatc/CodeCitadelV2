@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
 import { fromLocalInput } from "@/lib/format";
+import { canCheck } from "@/lib/checks";
 import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
@@ -141,16 +142,23 @@ export async function deleteComment(input: unknown) {
 }
 
 /* ---- Classwork ---- */
+const zCode = z.object({
+  lang: z.string().refine(canCheck, "Pick a language from the list."), starter: z.string().max(20_000).default(""), solution: z.string().max(20_000).default(""),
+  tests: z.array(z.object({ input: z.string().max(2000).default(""), output: z.string().max(3000, "An expected output can be at most 3,000 characters."), hidden: z.boolean().default(false) })).min(1, "Add at least one test.").max(12)
+    .refine((t) => t.every((x) => x.output.trim()), "Every test needs an expected output."),
+});
 export async function saveClasswork(input: unknown) {
   const schema = z.object({
     id: zId, classworkId: zId.optional(), type: z.enum(["assignment", "material"]), title: zText(200, "Title"),
     instructions: zOptional(10_000), topic: zOptional(80), links: zLinks, dueAt: zDate, allowLate: z.boolean().default(true),
     points: z.number().min(1).max(1000).nullable().default(null), status: z.enum(["draft", "published"]),
+    // Left out by the phone app, which then keeps the problem as it is.
+    code: zCode.nullable().optional(),
   });
   return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, ...d }, user) => {
     await classForAction(id, user, true);
     const isAssignment = d.type === "assignment";
-    const doc = { ...d, dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
+    const doc = { ...d, ...(isAssignment ? {} : { code: null }), dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
     if (classworkId) await Classwork.updateOne({ _id: classworkId, batch: id }, doc);
     else classworkId = String((await Classwork.create({ ...doc, batch: id, createdBy: user.id }))._id);
     refresh(id);

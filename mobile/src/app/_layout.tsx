@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Button, Empty, ToastProvider } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { ReminderLink } from "@/lib/reminders";
 import { font, useColors, useDark } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -36,6 +37,8 @@ function Screens() {
           <Stack.Screen name="exams/[id]/take" options={{ headerShown: false, gestureEnabled: false, animation: "fade" }} />
           <Stack.Screen name="attempts/[id]" options={{ title: "Result" }} />
           <Stack.Screen name="results" options={{ title: "Report card" }} />
+          <Stack.Screen name="timetable" options={{ title: "Timetable" }} />
+          <Stack.Screen name="labs" options={{ title: "Labs" }} />
           <Stack.Screen name="leaderboard" options={{ title: "Leaderboard" }} />
           <Stack.Screen name="profile" options={{ title: "Your details" }} />
           <Stack.Screen name="community/[postId]" options={{ title: "Post" }} />
@@ -47,6 +50,7 @@ function Screens() {
         <Stack.Protected guard={Boolean(me) && !ready}><Stack.Screen name="welcome" options={{ headerShown: false }} /></Stack.Protected>
         <Stack.Protected guard={!me}><Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} /></Stack.Protected>
       </Stack>
+      {ready && <ReminderLink />}
     </ThemeProvider>
   );
 }

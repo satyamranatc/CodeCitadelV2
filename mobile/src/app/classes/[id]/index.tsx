@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { BookOpen, CalendarClock, ClipboardList, Trash2 } from "@/components/icons";
 import { useState } from "react";
 import { Share, View } from "react-native";
+import { AttendanceTab } from "@/components/attendance";
 import { LiveDot } from "@/components/classes";
 import { Comments } from "@/components/comments";
 import { LiveClass } from "@/components/live";
@@ -13,7 +14,7 @@ import { ago, date, dateTime, localInput, plural } from "@/lib/format";
 import { go } from "@/lib/go";
 import { useColors } from "@/lib/theme";
 
-const TABS = [["stream", "Stream"], ["classwork", "Classwork"], ["live", "Live class"], ["syllabus", "Syllabus"], ["notes", "Notes"], ["people", "People"]] as const;
+const TABS = [["stream", "Stream"], ["classwork", "Classwork"], ["live", "Live class"], ["attendance", "Attendance"], ["syllabus", "Syllabus"], ["notes", "Notes"], ["people", "People"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function ClassScreen() {
@@ -28,7 +29,7 @@ export default function ClassScreen() {
         {h.archived && <Note tone="warn">This class is archived.</Note>}
         <Segments label="Class sections" items={TABS} value={tab} onChange={setTab} />
       </>}</Ready>
-      {head && (tab === "stream" ? <StreamTab data={view.data!} reload={() => void view.load()} /> : tab === "classwork" ? <ClassworkTab id={p.id} canTeach={head.canTeach} /> : tab === "live" ? <LiveClass classId={p.id} canTeach={head.canTeach} archived={head.archived} /> : tab === "syllabus" ? <SyllabusTab id={p.id} /> : tab === "notes" ? <NotesTab id={p.id} /> : <PeopleTab id={p.id} canTeach={head.canTeach} code={head.code} />)}
+      {head && (tab === "stream" ? <StreamTab data={view.data!} reload={() => void view.load()} /> : tab === "classwork" ? <ClassworkTab id={p.id} canTeach={head.canTeach} /> : tab === "live" ? <LiveClass classId={p.id} canTeach={head.canTeach} archived={head.archived} /> : tab === "attendance" ? <AttendanceTab id={p.id} /> : tab === "syllabus" ? <SyllabusTab id={p.id} /> : tab === "notes" ? <NotesTab id={p.id} /> : <PeopleTab id={p.id} canTeach={head.canTeach} code={head.code} />)}
     </Page>
   );
 }
@@ -41,7 +42,7 @@ function StreamTab({ data: { head: h, posts, soon }, reload }: { data: Stream; r
     {h.canTeach && <Card style={[ui.row, { gap: 14 }]}><View style={{ flex: 1 }}><Muted size="small">Class code</Muted><T size="h1" selectable style={{ letterSpacing: 3 }}>{h.code}</T></View><Button small kind="secondary" onPress={() => void Share.share({ message: `Join ${h.name} on CodeCitadel with the code ${h.code}` })}>Share</Button></Card>}
     {soon.length > 0 && <Section title="Coming up"><List>{soon.map((x) => <Row key={x.key} lead={<DateTile at={x.at} icon={<CalendarClock size={20} color={c.ink} />} />} title={x.title} sub={when(x)} onPress={() => go(x.href)} />)}</List></Section>}
     <Section title="Announcements" action={h.canTeach && <Button small onPress={() => setWrite(true)}>New</Button>}>
-      {posts.map((p) => <Card key={p.id} pad={false}><View style={{ padding: 18, gap: 12 }}><View style={[ui.row, { gap: 12 }]}><Avatar name={p.author} /><View style={{ flex: 1 }}><T weight="medium">{p.author}</T><Muted size="small">{ago(p.at)}</Muted></View>{h.canTeach && <Press label="Delete announcement" style={ui.icon} onPress={() => confirm("Delete this announcement?", "Its comments go too. This can't be undone.", "Delete", () => void run("deleteAnnouncement", { id: h.id, announcementId: p.id }, reload))}><Trash2 size={18} color={c.muted} /></Press>}</View>{Boolean(p.title) && <T size="h3">{p.title}</T>}<T selectable>{p.message}</T></View><View style={{ borderTopWidth: 1, borderColor: c.line, padding: 18 }}><Comments classId={h.id} parent={p.id} items={p.comments} canComment={h.canComment} onDone={reload} /></View></Card>)}
+      {posts.map((p) => <Card key={p.id} pad={false}><View style={{ padding: 18, gap: 12 }}><View style={[ui.row, { gap: 12 }]}><Avatar name={p.author} photo={p.photo} /><View style={{ flex: 1 }}><T weight="medium">{p.author}</T><Muted size="small">{ago(p.at)}</Muted></View>{h.canTeach && <Press label="Delete announcement" style={ui.icon} onPress={() => confirm("Delete this announcement?", "Its comments go too. This can't be undone.", "Delete", () => void run("deleteAnnouncement", { id: h.id, announcementId: p.id }, reload))}><Trash2 size={18} color={c.muted} /></Press>}</View>{Boolean(p.title) && <T size="h3">{p.title}</T>}<T selectable>{p.message}</T></View><View style={{ borderTopWidth: 1, borderColor: c.line, padding: 18 }}><Comments classId={h.id} parent={p.id} items={p.comments} canComment={h.canComment} onDone={reload} /></View></Card>)}
       {!posts.length && <Empty title="No announcements yet">{h.canTeach ? "Post timings, links and reminders for the class." : "Messages from your teacher will appear here."}</Empty>}
     </Section>
     <Sheet open={write} onClose={() => setWrite(false)} title="New announcement"><Field label="Message" multiline autoFocus value={text} onChangeText={setText} maxLength={4000} style={{ minHeight: 160 }} /><Button busy={busy} disabled={!text.trim()} onPress={() => void run("postAnnouncement", { id: h.id, message: text }, () => { setText(""); setWrite(false); reload(); })}>Post to class</Button></Sheet>
@@ -80,8 +81,8 @@ function NotesTab({ id }: { id: string }) {
 function PeopleTab({ id, canTeach, code }: { id: string; canTeach: boolean; code: string }) {
   const view = useView<People>(`classes/${id}/people`), { busy, run } = useAct();
   return <Ready view={view}>{(p) => <>
-    <Section title="Teacher"><List>{[<Row key="t" lead={<Avatar name={p.teacher} />} title={p.teacher} sub="Class teacher" />]}</List></Section>
-    <Section title={plural(p.students.length, "student")}>{p.students.length ? <List>{p.students.map((s) => <Row key={s.id} lead={<Avatar name={s.name} />} title={s.me ? `${s.name} (you)` : s.name} sub={s.email} onPress={() => router.push(`/community/people/${s.id}`)} />)}</List> : <Empty title="No students yet">{canTeach ? `Share the code ${code}. Students enter it after signing in.` : ""}</Empty>}</Section>
+    <Section title="Teacher"><List>{[<Row key="t" lead={<Avatar name={p.teacher} photo={p.teacherPhoto} />} title={p.teacher} sub="Class teacher" />]}</List></Section>
+    <Section title={plural(p.students.length, "student")}>{p.students.length ? <List>{p.students.map((s) => <Row key={s.id} lead={<Avatar name={s.name} photo={s.photo} />} title={s.me ? `${s.name} (you)` : s.name} sub={s.email} onPress={() => router.push(`/community/people/${s.id}`)} />)}</List> : <Empty title="No students yet">{canTeach ? `Share the code ${code}. Students enter it after signing in.` : ""}</Empty>}</Section>
     {!canTeach && <Button kind="danger" busy={busy} onPress={() => confirm("Leave this class?", "You'll need the class code to come back.", "Leave class", () => void run("leaveClass", { id }, () => router.back()))}>Leave class</Button>}
   </>}</Ready>;
 }

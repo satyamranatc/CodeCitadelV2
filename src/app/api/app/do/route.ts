@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { api } from "@/lib/action";
 import { getUser, AuthError, requirePollingUser } from "@/lib/session";
-import { pickRole, updateProfile } from "@/server/actions/account";
+import { hidePhoto, pickRole, updateProfile } from "@/server/actions/account";
+import { clearAttendance, markNoClass, saveAttendance } from "@/server/actions/attendance";
 import * as classes from "@/server/actions/classes";
 import * as community from "@/server/actions/community";
 import { beginAttempt, markAnswer, startFeedback, superviseAttempt } from "@/server/actions/exams";
@@ -19,7 +20,7 @@ const { joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment,
 const { startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi } = live;
 const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen } = community;
 const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
-  updateProfile, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
+  updateProfile, hidePhoto, saveAttendance, markNoClass, clearAttendance, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
   startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment, answerDay, markDay, startPlan,
   beginAttempt, markAnswer, superviseAttempt, startFeedback, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
 }));

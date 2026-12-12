@@ -7,8 +7,8 @@ import { Comments } from "@/components/comments";
 import { Avatar, Badge, Button, Card, Code, Empty, Field, List, Muted, Note, Page, Press, Ready, Row, Section, Sheet, T, ui, useAct } from "@/components/ui";
 import { useView } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { dateTime, isPast } from "@/lib/format";
-import { openLink } from "@/lib/go";
+import { dateTime, isPast, plural } from "@/lib/format";
+import { go, openLink } from "@/lib/go";
 import { useColors } from "@/lib/theme";
 
 function Links({ links }: { links: LinkItem[] }) { const c = useColors(); return links.map((l) => <Press key={l.url} role="link" label={l.label || l.url} onPress={() => openLink(l.url)} style={[ui.row, { gap: 10, minHeight: 40 }]}><Link2 size={17} color={c.brandStrong} /><T weight="medium" color={c.brandStrong} style={{ flex: 1 }} numberOfLines={2}>{l.label || l.url}</T></Press>); }
@@ -19,11 +19,20 @@ export default function WorkScreen() {
     <Page view={view}><Ready view={view}>{(w) => <>
       <View style={{ gap: 8 }}><T size="h1">{w.title}</T><Muted>{[w.draft && "Draft, only you can see it", w.points && `${w.points} points`, w.due && `Due ${dateTime(w.due)}`].filter(Boolean).join(". ") || `Posted ${dateTime(w.posted)}`}</Muted></View>
       {(Boolean(w.instructions) || w.links.length > 0) && <Card style={{ gap: 12 }}>{Boolean(w.instructions) && <T selectable>{w.instructions}</T>}<Links links={w.links} /></Card>}
-      {w.type === "assignment" && (w.canTeach ? <Marking w={w} reload={reload} /> : <Mine key={`${w.mine?.status}${w.mine?.at}`} w={w} reload={reload} />)}
+      {w.type === "assignment" && (w.canTeach ? <Marking w={w} reload={reload} /> : w.coding ? <Solve w={w} /> : <Mine key={`${w.mine?.status}${w.mine?.at}`} w={w} reload={reload} />)}
       {!w.canTeach && w.type === "assignment" && <Section title="Ask your teacher privately"><Card><Comments classId={id} parent={workId} items={w.privateComments} canComment label="Write to your teacher" privateFor={me.id} onDone={reload} /></Card></Section>}
       <Section title="Class comments"><Card><Comments classId={id} parent={workId} items={w.comments} canComment={w.canComment} onDone={reload} /></Card></Section>
     </>}</Ready></Page>
   );
+}
+
+/** Solved in Labs, where the tests run and give the marks. */
+function Solve({ w }: { w: Work }) {
+  const m = w.mine, done = m && m.status !== "draft", closed = isPast(w.due) && !w.allowLate, t = m?.tests;
+  return <Section title="Your work" action={<Badge tone={done ? "brand" : isPast(w.due) ? "danger" : "warn"}>{m?.status === "returned" ? (m.grade !== null && w.points !== null ? `${m.grade} of ${w.points}` : "Returned") : done ? "Turned in" : isPast(w.due) ? "Missing" : "To do"}</Badge>}><Card style={{ gap: 14 }}>
+    {done ? <>{t && <T weight="semi">{t.passed === t.total ? "Every test passed" : `${t.passed} of ${t.total} tests passed`}</T>}{Boolean(m.feedback) && <T>{m.feedback}</T>}{Boolean(m.text) && <Code>{m.text}</Code>}</> : <T>Write this in {w.coding!.lang}. Your code is checked with {plural(w.coding!.tests, "test")}, and you see your marks at once.</T>}
+    {!closed ? <Button kind={done ? "secondary" : "primary"} onPress={() => go(`/labs/${w.id}`)}>{done ? "Open in Labs" : "Solve in Labs"}</Button> : !done && <Muted>The due date has passed and late work isn&apos;t accepted.</Muted>}
+  </Card></Section>;
 }
 
 function Mine({ w, reload }: { w: Work; reload: () => void }) {
@@ -50,14 +59,14 @@ function Marking({ w, reload }: { w: Work; reload: () => void }) {
   const order = (s: Submission | null) => (s?.status === "turned_in" ? 0 : s ? 2 : 1), list = [...w.students].sort((a, b) => order(a.submission) - order(b.submission)), waiting = w.students.filter((s) => s.submission?.status === "turned_in").length;
   return (
     <Section title="Students" action={<Muted>{waiting} to mark</Muted>}>
-      {list.length ? <List>{list.map((s) => <Row key={s.id} lead={<Avatar name={s.name} size={40} />} title={s.name} sub={s.comments.at(-1)?.author === s.name ? "Sent you a private message" : undefined} end={s.submission ? <Badge tone={s.submission.status === "returned" ? "brand" : "warn"}>{s.submission.status === "returned" ? (s.submission.grade !== null ? `${s.submission.grade}/${w.points}` : "Returned") : s.submission.late ? "Late" : "To mark"}</Badge> : <Muted size="small">Not yet</Muted>} onPress={() => setPicked(s.id)} />)}</List> : <Empty title="No students in this class yet" />}
+      {list.length ? <List>{list.map((s) => <Row key={s.id} lead={<Avatar name={s.name} photo={s.photo} size={40} />} title={s.name} sub={s.comments.at(-1)?.author === s.name ? "Sent you a private message" : undefined} end={s.submission ? <Badge tone={s.submission.status === "returned" ? "brand" : "warn"}>{s.submission.status === "returned" ? (s.submission.grade !== null ? `${s.submission.grade}/${w.points}` : "Returned") : s.submission.late ? "Late" : "To mark"}</Badge> : <Muted size="small">Not yet</Muted>} onPress={() => setPicked(s.id)} />)}</List> : <Empty title="No students in this class yet" />}
       <Sheet open={Boolean(pick)} onClose={() => setPicked("")} title={pick?.name ?? ""}>{pick && <Grade key={pick.id} w={w} s={pick} reload={reload} onDone={() => { setPicked(""); reload(); }} />}</Sheet>
     </Section>
   );
 }
 function Grade({ w, s, reload, onDone }: { w: Work; s: Work["students"][number]; reload: () => void; onDone: () => void }) {
   const { busy, run } = useAct(), x = s.submission, [grade, setGrade] = useState(x?.grade?.toString() ?? ""), [feedback, setFeedback] = useState(x?.feedback ?? "");
-  return <>{x ? <><Muted>{x.at ? `Turned in ${dateTime(x.at)}${x.late ? ", late" : ""}` : ""}</Muted>{Boolean(x.text) && <Code>{x.text}</Code>}<Links links={x.links} /></> : <Note tone="neutral">Hasn&apos;t turned this in. You can still give marks and feedback.</Note>}
+  return <>{x ? <><Muted>{x.at ? `Turned in ${dateTime(x.at)}${x.late ? ", late" : ""}` : ""}</Muted>{x.tests && <T weight="semi">{x.tests.passed} of {x.tests.total} tests passed</T>}{Boolean(x.text) && <Code>{x.text}</Code>}<Links links={x.links} /></> : <Note tone="neutral">Hasn&apos;t turned this in. You can still give marks and feedback.</Note>}
     {w.points !== null && <Field label={`Marks out of ${w.points}`} value={grade} onChangeText={(v) => setGrade(v.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" maxLength={6} />}<Field label="Feedback" value={feedback} onChangeText={setFeedback} multiline maxLength={4000} />
     <Button busy={busy} onPress={() => void run("returnWork", { id: w.classId, classworkId: w.id, studentId: s.id, grade: grade.trim() ? Number(grade) : null, feedback }, onDone)}>Return to student</Button>
     <Section title="Private messages"><Card><Comments classId={w.classId} parent={w.id} items={s.comments} canComment label={`Write to ${s.name.split(" ")[0]}`} privateFor={s.id} onDone={reload} /></Card></Section></>;

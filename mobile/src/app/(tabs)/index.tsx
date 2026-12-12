@@ -4,19 +4,17 @@ import { CalendarClock } from "@/components/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ClassRow, ClassTile, JoinClass, LiveDot } from "@/components/classes";
+import { ClassRow, ClassTile, JoinClass } from "@/components/classes";
+import { AskReminders, CodingWeek, ComingUp, Hero, NextStep, TodayCount, TodayList } from "@/components/today";
 import { DayBars, FeedCard } from "@/components/home";
 import { Feed } from "@/components/posts";
-import { Avatar, Badge, Button, Card, Cover, DateTile, Empty, Link, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, T, ui } from "@/components/ui";
+import { Avatar, Badge, Button, Card, DateTile, Empty, Link, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, T, ui } from "@/components/ui";
 import { useView } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { ago, dateTime, dayKey, first, greeting, parts, plural } from "@/lib/format";
 import { go } from "@/lib/go";
 import { useColors } from "@/lib/theme";
 
-function Focus({ id = "brand", title, text, cta, href, live }: { id?: string; title: string; text: string; cta: string; href: string; live?: boolean }) {
-  return <Cover id={id} style={{ minHeight: 176, justifyContent: "flex-end", gap: 4 }}>{live && <View style={[ui.row, { gap: 8, marginBottom: 6 }]}><LiveDot color="#fff" /><T color="#fff" weight="medium">Live now</T></View>}<T size="h1" color="#fff">{title}</T><T size="lead" color="#fff">{text}</T><Button kind="light" onPress={() => go(href)} style={{ marginTop: 16 }}>{cta}</Button></Cover>;
-}
 function Week({ items }: { items: WeekItem[] }) {
   const c = useColors(), [pick, setPick] = useState<string | null>(null), [today] = useState(() => Date.now()), days = Array.from({ length: 7 }, (_, i) => today + i * 86_400_000), on = (k: string) => items.filter((x) => dayKey(x.at) === k);
   const shown = pick ? on(pick) : [];
@@ -42,10 +40,13 @@ export default function HomeScreen() {
 function StudentHome({ h, closed, reload }: { h: Student; closed: boolean; reload: () => void }) {
   const me = useMe(), inset = useSafeAreaInsets(), [join, setJoin] = useState(false);
   return <View style={{ flex: 1 }}>
-    <Feed top={inset.top} path="community?tab=all" off={closed} onRefresh={reload} empty="Share something you built, or ask a question." cards={h.cards.map((card) => ({ key: card.key, node: <FeedCard card={card} /> }))} header={<View style={{ gap: 18 }}>
-      <View style={{ gap: 2 }}><T size="h1" accessibilityRole="header">{`${greeting()}, ${first(me.name)}`}</T><Muted>{h.todo.length ? `You have ${plural(h.todo.length, "thing")} to do.` : "You're all caught up."}</Muted></View>
+    <Feed top={inset.top} path="community?tab=all" off={closed} onRefresh={reload} empty="Share something you built, or ask a question." cards={h.cards.filter((x) => x.kind !== "todo" && x.kind !== "opens").map((card) => ({ key: card.key, node: <FeedCard card={card} /> }))} header={<View style={{ gap: 18 }}>
+      <View style={{ gap: 2 }}><T size="h1" accessibilityRole="header">{`${greeting()}, ${first(me.name)}`}</T><Muted>{h.day.lead}</Muted></View>
+      {h.classes.length > 0 && <NextStep day={h.day} />}
+      <AskReminders staff={false} />
       <ClassRow classes={h.classes} onJoin={() => setJoin(true)} />
-      {h.week.length > 0 && <Week items={h.week} />}
+      {h.day.soon.length > 0 && <ComingUp items={h.day.soon} />}
+      {h.classes.length > 0 && <CodingWeek coding={h.day.coding} />}
       {closed && <Note>Community posts come back as soon as you submit your exam.</Note>}
     </View>} />
     <JoinClass open={join} onClose={() => setJoin(false)} onDone={reload} />
@@ -53,18 +54,21 @@ function StudentHome({ h, closed, reload }: { h: Student; closed: boolean; reloa
 }
 
 function TeacherHome({ h, waiting }: { h: Teacher; waiting: number }) {
-  const c = useColors(), n = h.insights, live = h.classes.find((k) => k.live), run = h.running.find((r) => r.working > 0);
+  const me = useMe(), c = useColors(), n = h.insights;
   const stats = [["Students", h.students], ["Waiting for you", waiting], ["Exams taken, 30 days", n.taken], ["Average score", n.average === null ? "None yet" : `${n.average}%`]] as const;
   return <>
-    {live ? <Focus live id={live.id} title={live.name} text="Your class is running." cta="Open live class" href={`/classes/${live.id}/live`} /> : run && <Focus title={run.title} text={`${plural(run.working, "student is", "students are")} writing right now.`} cta="Open monitor" href={`/exams/${run.id}`} />}
-    <Card pad={false} style={{ flexDirection: "row", flexWrap: "wrap" }}>{stats.map(([k, v], i) => <View key={k} style={{ width: "50%", padding: 16, borderColor: c.line, borderLeftWidth: i % 2, borderTopWidth: i > 1 ? 1 : 0 }}><T size="h1" style={{ fontSize: 26 }}>{v}</T><Muted size="small">{k}</Muted></View>)}</Card>
+    {h.classes.length > 0 && <Hero next={h.day.next}><TodayCount items={h.day.today} students={h.students} /></Hero>}
+    <AskReminders staff />
+    {h.classes.length > 0 && <Section title="Today" action={<Link onPress={() => router.push("/timetable")}>Timetable</Link>}>{h.day.today.length ? <TodayList items={h.day.today} showTeacher={me.role === "admin"} /> : <Card><Muted>{h.day.timed ? "No class is planned today." : "Add your batch timings on the website to see your day here and take attendance in one tap."}</Muted></Card>}</Section>}
     {h.review.length > 0 && <Section title="Waiting for you"><List>{h.review.map((r) => <Row key={r.href} lead={<View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: c.warnSoft, alignItems: "center", justifyContent: "center" }}><T weight="semi" color={c.warn}>{r.count}</T></View>} title={r.title} sub={r.href.startsWith("/admin") ? "Opens on the website" : "To mark"} onPress={() => go(r.href)} />)}</List></Section>}
-    <Section title="Exams handed in"><Card><DayBars days={n.days} /></Card></Section>
-    {n.exams.length > 0 && <Section title="How exams are going"><Card style={{ gap: 18 }}>{n.exams.map((e) => <Press key={e.id} label={`${e.title}, ${e.average} percent average`} onPress={() => go(`/exams/${e.id}`)} style={{ gap: 7 }}><View style={[ui.row, { gap: 12 }]}><T weight="medium" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T><T weight="semi">{e.average}%</T></View><Meter value={e.average} /><Muted size="small">{plural(e.count, "student")}</Muted></Press>)}</Card></Section>}
-    {n.help.length > 0 && <Section title="Students who may need help"><List>{n.help.map((s) => <Row key={s.id} lead={<Avatar name={s.name} />} title={s.name} sub={`${plural(s.count, "exam")} in 30 days`} end={<Badge tone="danger">{`${s.average}%`}</Badge>} onPress={() => go(`/attempts/${s.attemptId}`)} />)}</List></Section>}
+    {h.day.away.length > 0 && <Section title="Missing from class"><List>{h.day.away.map((x) => <Row key={x.classId + x.student} lead={<Avatar name={x.name} photo={x.photo} />} title={x.name} sub={x.className} end={<Badge tone="danger">{`Missed ${x.missed} in a row`}</Badge>} onPress={() => go(`/classes/${x.classId}/attendance`)} />)}</List></Section>}
+    {n.help.length > 0 && <Section title="Students who may need help"><List>{n.help.map((s) => <Row key={s.id} lead={<Avatar name={s.name} photo={s.photo} />} title={s.name} sub={`${plural(s.count, "exam")} in 30 days`} end={<Badge tone="danger">{`${s.average}%`}</Badge>} onPress={() => go(`/attempts/${s.attemptId}`)} />)}</List></Section>}
     {h.week.length > 0 && <Section title="This week"><Week items={h.week} /></Section>}
     <Section title="Your classes">{h.classes.length ? <View style={{ gap: 14 }}>{h.classes.slice(0, 4).map((k) => <ClassTile key={k.id} c={k} staff />)}{h.classes.length > 4 && <Button kind="secondary" onPress={() => router.navigate("/classes")}>All classes</Button>}</View> : <Empty title="No classes yet">Create your first class on the website. It appears here straight away.</Empty>}</Section>
+    <Section title="Last 30 days"><Card pad={false} style={{ flexDirection: "row", flexWrap: "wrap" }}>{stats.map(([k, v], i) => <View key={k} style={{ width: "50%", padding: 16, borderColor: c.line, borderLeftWidth: i % 2, borderTopWidth: i > 1 ? 1 : 0 }}><T size="h1" style={{ fontSize: 26 }}>{v}</T><Muted size="small">{k}</Muted></View>)}</Card></Section>
+    <Section title="Exams handed in"><Card><DayBars days={n.days} /></Card></Section>
+    {n.exams.length > 0 && <Section title="How exams are going"><Card style={{ gap: 18 }}>{n.exams.map((e) => <Press key={e.id} label={`${e.title}, ${e.average} percent average`} onPress={() => go(`/exams/${e.id}`)} style={{ gap: 7 }}><View style={[ui.row, { gap: 12 }]}><T weight="medium" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T><T weight="semi">{e.average}%</T></View><Meter value={e.average} /><Muted size="small">{plural(e.count, "student")}</Muted></Press>)}</Card></Section>}
     {h.running.length > 0 && <Section title="Open exams"><List>{h.running.map((r) => <Row key={r.id} lead={<DateTile at={r.end} icon={<CalendarClock size={20} color={c.ink} />} />} title={r.title} sub={r.end ? `Closes ${dateTime(r.end)}` : "No closing time"} end={r.working ? <Badge tone="brand">{`${r.working} writing`}</Badge> : null} onPress={() => go(`/exams/${r.id}`)} />)}</List></Section>}
-    {n.posts.length > 0 && <Section title="In the community" action={n.reported > 0 ? <Link onPress={() => router.push("/community/reports")}>{`${n.reported} reported`}</Link> : undefined}><List>{n.posts.map((p) => <Row key={p.id} lead={<Avatar name={p.author} />} title={p.author} sub={`${p.text.slice(0, 80) || (p.photo ? "Shared a photo" : "Shared some code")}\n${ago(p.at)}`} onPress={() => go(`/community/${p.id}`)} />)}</List></Section>}
+    {n.posts.length > 0 && <Section title="In the community" action={n.reported > 0 ? <Link onPress={() => router.push("/community/reports")}>{`${n.reported} reported`}</Link> : undefined}><List>{n.posts.map((p) => <Row key={p.id} lead={<Avatar name={p.author} photo={p.face} />} title={p.author} sub={`${p.text.slice(0, 80) || (p.photo ? "Shared a photo" : "Shared some code")}\n${ago(p.at)}`} onPress={() => go(`/community/${p.id}`)} />)}</List></Section>}
   </>;
 }

@@ -34,7 +34,7 @@ export const User = model<T.UserDoc>("User", new Schema({
   isApproved: { type: Boolean, default: false },
   class: str(),
   rollNumber: { type: String, default: () => `STU-${Math.floor(100000 + Math.random() * 900000)}` },
-  profileImage: str(), photo: String, enrolledSubjects: { type: [String], default: [] },
+  profileImage: str(), photo: String, photoHidden: Boolean, enrolledSubjects: { type: [String], default: [] },
 }, timestamps));
 
 const evaluation = new Schema({
@@ -219,6 +219,7 @@ export const Classwork = model<T.ClassworkDoc>("Classwork", new Schema({
   points: { type: Number, default: null }, dueAt: { type: Date, default: null },
   allowLate: { type: Boolean, default: true },
   status: { type: String, enum: ["draft", "published"], default: "published" },
+  code: { type: new Schema({ lang: String, starter: str(), solution: str(), tests: [new Schema({ input: str(), output: str(), hidden: Boolean }, { _id: false })] }, { _id: false }) },
 }, timestamps), "classwork");
 
 export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
@@ -226,6 +227,7 @@ export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
   status: { type: String, enum: ["draft", "turned_in", "returned"], default: "draft" },
   turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
   grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
+  check: { type: new Schema({ rows: [new Schema({ pass: Boolean, hidden: Boolean, input: str(), expected: str(), got: str(), err: str(), ended: String }, { _id: false })], passed: Number, total: Number, marks: { type: Number, default: null }, at: Date }, { _id: false }) },
 }, timestamps), "classworksubmissions");
 
 export const Comment = model<T.CommentDoc>("Comment", new Schema({

@@ -2,12 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteClasswork, returnWork, saveClasswork, saveWork, unsubmitWork } from "@/server/actions/classes";
+import type { CodeTask } from "@/lib/checks";
+import { BLANK_TASK, CodeTaskFields } from "./checks";
 import { ActionButton, CodeInput, LinkFields, Modal, useAction } from "./client";
 import { Button, Check, Field } from "./ui";
 
 type Links = { label: string; url: string }[];
-export interface WorkValues { classworkId?: string; type: "assignment" | "material"; title: string; instructions: string; topic: string; links: Links; points: number | null; dueAt: string; allowLate: boolean; status: "draft" | "published" }
-const BLANK: WorkValues = { type: "assignment", title: "", instructions: "", topic: "", links: [], points: 100, dueAt: "", allowLate: true, status: "published" };
+export interface WorkValues { classworkId?: string; type: "assignment" | "material"; title: string; instructions: string; topic: string; links: Links; points: number | null; dueAt: string; allowLate: boolean; status: "draft" | "published"; code: CodeTask | null }
+const BLANK: WorkValues = { type: "assignment", title: "", instructions: "", topic: "", links: [], points: 100, dueAt: "", allowLate: true, status: "published", code: null };
 
 export function ClassworkEditor({ classId, topics, value, trigger }: { classId: string; topics: string[]; value?: WorkValues; trigger: React.ReactNode }) {
   const { pending, run } = useAction(); const router = useRouter();
@@ -18,13 +20,14 @@ export function ClassworkEditor({ classId, topics, value, trigger }: { classId: 
       const save = (status: WorkValues["status"]) => run(() => saveClasswork({ id: classId, ...w, status }), () => { close(); if (!value) setW(BLANK); router.refresh(); });
       return (
         <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save("published"); }}>
-          <fieldset className="flex gap-6"><legend className="sr-only">Type</legend>{(["assignment", "material"] as const).map((t) => <label key={t} className="flex items-center gap-2 font-medium"><input type="radio" name="type" className="size-4.5 accent-brand" checked={w.type === t} onChange={() => set({ type: t })} />{t === "assignment" ? "Assignment" : "Study material"}</label>)}</fieldset>
+          <fieldset className="flex flex-wrap gap-x-6"><legend className="sr-only">Type</legend>{([["Assignment", "assignment", false], ["Coding problem", "assignment", true], ["Study material", "material", false]] as const).map(([label, type, code]) => <label key={label} className="flex min-h-11 items-center gap-2 font-medium"><input type="radio" name="type" className="size-4.5 accent-brand" checked={w.type === type && Boolean(w.code) === code} onChange={() => set({ type, code: code ? (w.code ?? BLANK_TASK) : null })} />{label}</label>)}</fieldset>
           <Field label="Title"><input className="field" required maxLength={200} value={w.title} onChange={(e) => set({ title: e.target.value })} /></Field>
           <Field label="Instructions (optional)"><textarea className="field" rows={5} maxLength={10000} value={w.instructions} onChange={(e) => set({ instructions: e.target.value })} /></Field>
+          {w.code && <CodeTaskFields value={w.code} onChange={(code) => set({ code })} title={w.title} instructions={w.instructions} onDraft={(instructions) => set({ instructions })} />}
           <LinkFields value={w.links} onChange={(links) => set({ links })} />
           <Field label="Topic (optional)" hint="Groups classwork on the page."><input className="field" list="topics" maxLength={80} value={w.topic} onChange={(e) => set({ topic: e.target.value })} /></Field>
           <datalist id="topics">{topics.map((t) => <option key={t} value={t} />)}</datalist>
-          {w.type === "assignment" && <><div className="grid gap-5 sm:grid-cols-2"><Field label="Points" hint="Leave empty if it isn't graded."><input className="field" type="number" min={1} max={1000} value={w.points ?? ""} onChange={(e) => set({ points: e.target.value ? Number(e.target.value) : null })} /></Field><Field label="Due (optional)" hint="India time."><input className="field" type="datetime-local" value={w.dueAt} onChange={(e) => set({ dueAt: e.target.value })} /></Field></div><Check label="Accept late work" hint="Late submissions are marked as late." checked={w.allowLate} onChange={(e) => set({ allowLate: e.target.checked })} /></>}
+          {w.type === "assignment" && <><div className="grid gap-5 sm:grid-cols-2"><Field label="Points" hint={w.code ? "Shared out between the tests." : "Leave empty if it isn't graded."}><input className="field" type="number" min={1} max={1000} value={w.points ?? ""} onChange={(e) => set({ points: e.target.value ? Number(e.target.value) : null })} /></Field><Field label="Due (optional)" hint="India time."><input className="field" type="datetime-local" value={w.dueAt} onChange={(e) => set({ dueAt: e.target.value })} /></Field></div><Check label="Accept late work" hint="Late submissions are marked as late." checked={w.allowLate} onChange={(e) => set({ allowLate: e.target.checked })} /></>}
           <div className="flex justify-end gap-2"><Button variant="secondary" disabled={pending} onClick={() => save("draft")}>Save draft</Button><Button type="submit" disabled={pending}>Publish</Button></div>
         </form>
       );

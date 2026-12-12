@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { citadel, FULL, progressOf } from "@/lib/citadel";
 vi.mock("@/lib/session", () => ({})); vi.mock("@/server/labs", () => ({ labDays: async () => [] })); vi.mock("@/server/attendance", () => ({ myAttendance: async () => ({}) }));
-import { monthOf, nextUp } from "@/server/student-home";
+import { monthOf, nextUp, teacherNext } from "@/server/student-home";
 
 test("the citadel grows from the ground and never floats", () => {
   expect(citadel(0).filter((b) => b.built)).toHaveLength(0); expect(citadel(9999).every((b) => b.built)).toBe(true);
@@ -22,4 +22,12 @@ test("the next step is the most pressing one", () => {
   expect(up([job("exam", 1, "In progress")], [later], true)).toBe("exam"); expect(up([job("x", 1)], [later], true)).toBe("Python");
   expect(up([job("soon", 5)], [later])).toBe("soon"); expect(up([job("far", 60)], [later])).toBe("Python"); expect(up([job("far", 60)])).toBe("far"); expect(up([])).toMatch(/code/);
   expect(up([job("far", 60)], [{ ...later, register: { held: false, note: "", here: 0, of: 0 } } as unknown as typeof later])).toBe("far");
+});
+test("a teacher is told about attendance before marking, and about a live class first", () => {
+  const on = { key: "a", id: "c1", name: "Python", teacher: "", room: "", next: "", slot: { day: 0, start: "18:00", end: "19:00" }, phase: "now" as "now" | "over" | "later", live: false, students: 5, register: null as null | { held: boolean; note: string; here: number; of: number } };
+  const done = { held: true, note: "", here: 4, of: 5 }, work = [{ href: "/w", title: "Essay", count: 3 }];
+  const next = (now: (typeof on)[], live = false, review = work) => teacherNext({ classes: [{ id: "c1", name: "Python", live }], running: [], review }, now as Parameters<typeof teacherNext>[1]);
+  expect(next([on], true).cta).toBe("Go to live class"); expect(next([on]).cta).toBe("Take attendance"); expect(next([{ ...on, register: done }]).cta).toBe("Open class");
+  expect(next([{ ...on, phase: "over" }]).label).toBe("Attendance not taken"); expect(next([{ ...on, phase: "over", register: { ...done, held: false } }]).title).toBe("Essay");
+  expect(next([{ ...on, phase: "over", students: 0 }]).title).toBe("Essay"); expect(next([], false, []).label).toBe("All caught up");
 });

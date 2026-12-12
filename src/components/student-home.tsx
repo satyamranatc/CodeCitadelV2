@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { span, WEEKDAYS } from "@/lib/attendance";
 import { FULL, progressOf } from "@/lib/citadel";
 import { dayParts, fmtDateTime, initials } from "@/lib/format";
@@ -9,9 +10,8 @@ import { ArrowRight } from "./icons";
 import Link from "./link";
 import { Badge, buttonClass, cx, DateTile, LiveDot, Panel, Ring } from "./ui";
 
-/** The one thing to do next, beside the citadel the student is building. */
-export function NextStep({ next, blocks }: { next: NextUp; blocks: number }) {
-  const c = progressOf(blocks);
+/** The one thing to do next, with something beside it. */
+export function Hero({ next, children }: { next: NextUp; children: ReactNode }) {
   return (
     <Cover id="brand" className="grid items-center gap-x-4 rounded-3xl sm:grid-cols-[minmax(0,1fr)_15.5rem]">
       <div className="flex h-full flex-col items-start justify-center p-6 sm:py-9 sm:pr-0 sm:pl-9">
@@ -21,10 +21,19 @@ export function NextStep({ next, blocks }: { next: NextUp; blocks: number }) {
         <Link href={next.href} className={cx(buttonClass(), "group mt-6 bg-white! px-6! text-[#1e1b4b]! hover:bg-[#eef2ff]! max-sm:w-full")}>{next.cta}<ArrowRight className="transition-transform group-hover:translate-x-0.5" /></Link>
       </div>
       <div className="px-6 pb-6 text-center max-sm:flex max-sm:items-center max-sm:gap-5 max-sm:border-t max-sm:border-white/20 max-sm:pt-5 max-sm:text-left sm:py-6 sm:pr-8 sm:pl-0">
-        <MyCitadel count={c.built} className="mx-auto w-full max-sm:mx-0 max-sm:w-28 max-sm:shrink-0" />
-        <p className="leading-snug sm:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">Each class, exam and coding day adds one.</span></p>
+        {children}
       </div>
     </Cover>
+  );
+}
+/** A student's next step, beside the citadel they are building. */
+export function NextStep({ next, blocks }: { next: NextUp; blocks: number }) {
+  const c = progressOf(blocks);
+  return (
+    <Hero next={next}>
+        <MyCitadel count={c.built} className="mx-auto w-full max-sm:mx-0 max-sm:w-28 max-sm:shrink-0" />
+        <p className="leading-snug sm:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">Each class, exam and coding day adds one.</span></p>
+    </Hero>
   );
 }
 

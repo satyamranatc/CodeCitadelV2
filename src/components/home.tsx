@@ -1,23 +1,19 @@
-import type { ReactNode } from "react";
+import type { TodayClass } from "@/server/attendance";
 import { dayKey, dayParts, fmtTimeShort, hourInIndia } from "@/lib/format";
 import type { WeekItem } from "@/server/dashboard";
-import { Cover } from "./cover";
 import Link from "./link";
-import { buttonClass, cx, LiveDot, Panel } from "./ui";
+import { cx, Panel } from "./ui";
 
 export function greeting(name: string) {
   const h = hourInIndia();
   return `Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}, ${name.split(" ")[0]}`;
 }
 
-/** The one thing worth doing next, said once and large. Everything else on the page is quieter. */
-export function Focus({ id = "brand", title, children, action, live }: { id?: string; title: string; children: ReactNode; action?: { href: string; label: string }; live?: boolean }) {
-  return (
-    <Cover id={id} className="flex min-h-44 flex-col items-start justify-end gap-5 rounded-3xl p-6 sm:min-h-52 sm:flex-row sm:items-end sm:justify-between sm:p-8">
-      <div className="max-w-xl">{live && <p className="mb-3 inline-flex items-center gap-2 font-medium"><LiveDot />Live now</p>}<h2 className="text-2xl break-words sm:text-[2rem]">{title}</h2><p className="mt-2 text-lg">{children}</p></div>
-      {action && <Link href={action.href} className={cx(buttonClass(), "bg-white! px-6! text-[#1e1b4b]! hover:bg-[#eef2ff]! max-sm:w-full")}>{action.label}</Link>}
-    </Cover>
-  );
+/** How today went so far, beside a teacher's next step. */
+export function TodayCount({ items, students }: { items: TodayClass[]; students: number }) {
+  const held = items.filter((x) => x.register?.held !== false), over = held.filter((x) => x.phase === "over").length, taken = held.flatMap((x) => (x.register ? [x.register] : [])), here = taken.reduce((n, r) => n + r.here, 0), of = taken.reduce((n, r) => n + r.of, 0);
+  const rows: [string, string][] = held.length ? [[`${over} of ${held.length}`, held.length === 1 ? "class done today" : "classes done today"], ...(of ? [[`${here} of ${of}`, "students came"] as [string, string]] : [])] : [[String(students), students === 1 ? "student" : "students"]];
+  return <dl className="flex w-full flex-wrap gap-x-8 gap-y-4 text-left sm:flex-col sm:border-l sm:border-white/25 sm:pl-7">{rows.map(([n, what]) => <div key={what} className="flex flex-col-reverse"><dt>{what}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{n}</dd></div>)}</dl>;
 }
 
 /** Seven days from today. Days with something on them name it on wide screens and show dots on phones. */

@@ -3,6 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { aiConfigured } from "@/lib/ai";
 import type * as A from "@/lib/app-api";
 import { connectDb } from "@/lib/db";
+import { langOf } from "@/lib/labs";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
 import { isPast, youtubeId } from "@/lib/format";
 import { Announcement, Attempt, ClassroomNote, Classwork, Comment, Exam, Submission, User } from "@/lib/models";
@@ -10,6 +11,7 @@ import { AuthError, getUser, isStaff, requireUser, type ReadyUser } from "@/lib/
 import type { AnnouncementDoc, AttemptDoc, ClassworkDoc, ExamDoc, LinkItem, NoteDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { findClass, listClasses, progressIn, subjectOf } from "./classes";
 import { commentsFor } from "./comments";
+import { attendance, labs, reminders, studentDay, teacherDay, timetable } from "./app-day";
 import { activity, around, feed, inExam, onePost, profile, refuseInExam, repliesTo, reported } from "./community";
 import { examsForStudent, resultsForStudent, studentHome, teacherHome } from "./dashboard";
 import { findExam, ownsExam, studentCanOpen } from "./exams";
@@ -36,7 +38,10 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
   await connectDb();
   switch (area) {
     case "home": return home(user);
-    case "classes": return id ? classView(user, id, part, sub) : listClasses(user);
+    case "classes": return id ? classView(user, id, q, part, sub) : listClasses(user);
+    case "timetable": return timetable(user);
+    case "labs": return labs(user);
+    case "reminders": return reminders(user);
     case "exams": return id ? exam(user, id) : exams(user);
     case "results": return user.role === "student" ? results(user) : null;
     case "report": return user.role === "student" ? reportFor(user, q.get("subject") ?? undefined) : null;
@@ -51,22 +56,22 @@ async function me(): Promise<A.Me> {
   const u = await getUser();
   if (!u) throw new AuthError("Your session has ended. Sign in again.");
   await connectDb();
-  const { id, name, email, role, approved, className, rollNumber } = u;
-  return { id, name, email, role, approved, className, rollNumber, hasAi: aiConfigured(), inExam: role ? await inExam(u as ReadyUser) : false };
+  const { id, name, email, role, approved, className, rollNumber, photo, photoHidden } = u;
+  return { id, name, email, role, approved, className, rollNumber, photo, photoHidden, hasAi: aiConfigured(), inExam: role ? await inExam(u as ReadyUser) : false };
 }
 
 async function home(user: ReadyUser): Promise<A.Home> {
   const week = (w: { at: Date | string; title: string; href: string; what: string }[]) => w.map((x) => ({ ...x, at: at(x.at) }));
   if (user.role === "student") {
     const h = await studentHome(user);
-    return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })), cards: await studentCards(user, h) };
+    return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })), cards: await studentCards(user, h), day: await studentDay(user, h) };
   }
   const h = await teacherHome(user);
-  return { kind: "teacher", classes: h.classes, week: week(h.week), students: h.students, liveCode: h.liveCode, review: h.review, running: h.running.map((r) => ({ ...r, end: iso(r.end) })), insights: await insightsFor(user, h.exams) };
+  return { kind: "teacher", classes: h.classes, week: week(h.week), students: h.students, liveCode: h.liveCode, review: h.review, running: h.running.map((r) => ({ ...r, end: iso(r.end) })), insights: await insightsFor(user, h.exams), day: await teacherDay(user, h) };
 }
 
 /* ---- Classes ---- */
-async function classView(user: ReadyUser, id: string, part?: string, sub?: string) {
+async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?: string, sub?: string) {
   const found = await findClass(id, user);
   if (!found) return null;
   const { batch, canTeach } = found, viewer = { id: user.id, canTeach };
@@ -78,11 +83,11 @@ async function classView(user: ReadyUser, id: string, part?: string, sub?: strin
       Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
       activeSession(batch._id),
     ]);
-    const [people, comments] = await Promise.all([User.find({ _id: { $in: posts.map((p) => p.createdBy) } }).select("name").lean<UserDoc[]>(), commentsFor(posts.map((p) => p._id), viewer)]);
-    const names = new Map(people.map((u) => [String(u._id), u.name]));
+    const [people, comments] = await Promise.all([User.find({ _id: { $in: posts.map((p) => p.createdBy) } }).select("name photo").lean<UserDoc[]>(), commentsFor(posts.map((p) => p._id), viewer)]);
+    const names = new Map(people.map((u) => [String(u._id), u]));
     return {
       head: { id, name: batch.name, section: batch.section ?? "", room: batch.room ?? "", description: batch.description ?? "", code: canTeach ? batch.code : "", students: batch.students.length, canTeach, canComment: canTeach || batch.studentsCanComment !== false, archived: Boolean(batch.archivedAt), live: Boolean(live) },
-      posts: posts.map((p) => ({ id: String(p._id), author: names.get(String(p.createdBy)) ?? "Teacher", at: at(p.createdAt), title: p.message.startsWith(p.title) ? "" : p.title, message: p.message, comments: comments.get(String(p._id)) ?? [] })),
+      posts: posts.map((p) => ({ id: String(p._id), author: names.get(String(p.createdBy))?.name ?? "Teacher", photo: names.get(String(p.createdBy))?.photo, at: at(p.createdAt), title: p.message.startsWith(p.title) ? "" : p.title, message: p.message, comments: comments.get(String(p._id)) ?? [] })),
       soon: [
         ...exams.map((e) => { const later = +new Date(e.startDate) > +now; return { key: String(e._id), href: `/exams/${e._id}`, title: e.title, at: iso(later ? e.startDate : e.endDate), when: later ? "opens" as const : e.endDate ? "closes" as const : "open" as const }; }),
         ...due.map((w) => ({ key: String(w._id), href: `/classes/${id}/classwork/${w._id}`, title: w.title, at: iso(w.dueAt), when: "due" as const })),
@@ -112,12 +117,12 @@ async function classView(user: ReadyUser, id: string, part?: string, sub?: strin
   if (part === "classwork" && sub) {
     const w = isValidObjectId(sub) ? await Classwork.findOne({ _id: sub, batch: id }).lean<ClassworkDoc>() : null;
     if (!w || (w.status === "draft" && !canTeach)) return null;
-    const shape = (s: SubmissionDoc): A.Submission => ({ status: s.status, text: s.text ?? "", links: links(s.links), late: Boolean(s.late), at: iso(s.turnedInAt), grade: s.grade ?? null, feedback: s.feedback ?? "" });
+    const shape = (s: SubmissionDoc): A.Submission => ({ status: s.status, text: s.text ?? "", links: links(s.links), late: Boolean(s.late), at: iso(s.turnedInAt), grade: s.grade ?? null, feedback: s.feedback ?? "", tests: s.check ? { passed: s.check.passed, total: s.check.total } : null });
     const teach = canTeach && w.type === "assignment";
     const [pub, priv, subs, people] = await Promise.all([
       commentsFor([w._id], viewer), canTeach ? null : commentsFor([w._id], viewer, user.id),
       Submission.find({ classwork: sub, ...(canTeach ? {} : { student: user.id }) }).lean<SubmissionDoc[]>(),
-      teach ? User.find({ _id: { $in: batch.students } }).select("name").sort({ name: 1 }).lean<UserDoc[]>() : [],
+      teach ? User.find({ _id: { $in: batch.students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [],
     ]);
     // Only the students who wrote something privately, so a big class doesn't mean a query each.
     const asked = teach ? (await Comment.distinct("privateFor", { parent: sub, privateFor: { $ne: null } })).map(String) : [];
@@ -126,11 +131,13 @@ async function classView(user: ReadyUser, id: string, part?: string, sub?: strin
     return {
       id: sub, classId: id, type: w.type, title: w.title, instructions: w.instructions ?? "", links: links(w.links), points: w.points ?? null, due: iso(w.dueAt), allowLate: Boolean(w.allowLate), draft: w.status === "draft", posted: at(w.createdAt),
       canTeach, canComment: canTeach || batch.studentsCanComment !== false, comments: pub.get(sub) ?? [], privateComments: priv?.get(sub) ?? [],
+      coding: w.code ? { lang: langOf(w.code.lang)?.name ?? w.code.lang, tests: w.code.tests.length } : null,
       mine: !canTeach && subs[0] ? shape(subs[0]) : null,
       // A student's unfinished draft stays private until they turn it in, as on the website.
-      students: people.map((p) => { const s = byStudent.get(String(p._id)); return { id: String(p._id), name: p.name, submission: s && s.status !== "draft" ? shape(s) : null, comments: asides.get(String(p._id)) ?? [] }; }),
+      students: people.map((p) => { const s = byStudent.get(String(p._id)); return { id: String(p._id), name: p.name, photo: p.photo, submission: s && s.status !== "draft" ? shape(s) : null, comments: asides.get(String(p._id)) ?? [] }; }),
     } satisfies A.Work;
   }
+  if (part === "attendance") return attendance(user, batch, canTeach, q.get("day"));
   if (part === "syllabus") {
     const [subject, progress, plan] = await Promise.all([subjectOf(batch), progressIn(batch._id), planView(batch._id, batch.students, user, canTeach)]), student = user.role === "student";
     const mine = progress.find((p) => String(p.studentId) === user.id), steps = new Set(mine?.completedSteps), seen = new Set(mine?.completedLectures.map(String)), tasks = new Set(mine?.completedAssignmentTasks);
@@ -146,8 +153,8 @@ async function classView(user: ReadyUser, id: string, part?: string, sub?: strin
     } satisfies A.Syllabus;
   }
   if (part === "people") {
-    const [teacher, students] = await Promise.all([User.findById(batch.teacherId).select("name").lean<UserDoc>(), User.find({ _id: { $in: batch.students } }).select("name email").sort({ name: 1 }).lean<UserDoc[]>()]);
-    return { teacher: teacher?.name ?? "Teacher left", students: students.map((s) => ({ id: String(s._id), name: s.name, email: canTeach ? s.email : "", me: String(s._id) === user.id })) } satisfies A.People;
+    const [teacher, students] = await Promise.all([User.findById(batch.teacherId).select("name photo").lean<UserDoc>(), User.find({ _id: { $in: batch.students } }).select("name email photo").sort({ name: 1 }).lean<UserDoc[]>()]);
+    return { teacher: teacher?.name ?? "Teacher left", teacherPhoto: teacher?.photo, students: students.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo, email: canTeach ? s.email : "", me: String(s._id) === user.id })) } satisfies A.People;
   }
   if (part === "notes") {
     const notes = await ClassroomNote.find({ batch: id, status: "ready", isPublished: { $ne: false } }).sort({ date: -1 }).limit(60).lean<NoteDoc[]>();

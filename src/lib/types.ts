@@ -1,3 +1,4 @@
+import type { CheckRow, CodeTask } from "./checks";
 import type { Mark, Slot } from "./attendance";
 import type { Types } from "mongoose";
 
@@ -8,7 +9,7 @@ export type Role = "admin" | "teacher" | "student";
 export interface UserDoc {
   _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
   role: Role | null; isApproved: boolean; class: string; rollNumber: string;
-  profileImage: string; photo?: string; enrolledSubjects: string[]; createdAt: Date;
+  profileImage: string; photo?: string; photoHidden?: boolean; enrolledSubjects: string[]; createdAt: Date;
 }
 
 export interface Lecture {
@@ -156,11 +157,15 @@ export interface ClassworkDoc {
   _id: Id; batch: Id; createdBy: Id; type: "assignment" | "material"; title: string;
   instructions: string; topic: string; links: LinkItem[]; points: number | null;
   dueAt: Date | null; allowLate: boolean; status: "draft" | "published"; createdAt: Date;
+  /** Set for a coding problem that marks itself. */
+  code?: CodeTask | null;
 }
 export interface SubmissionDoc {
   _id: Id; classwork: Id; batch: Id; student: Id; text: string; links: LinkItem[];
   status: "draft" | "turned_in" | "returned"; turnedInAt: Date | null; late: boolean;
   grade: number | null; feedback: string; returnedAt: Date | null; updatedAt: Date;
+  /** The last time this work was run against the tests. `marks` is what the tests alone gave. */
+  check?: { rows: CheckRow[]; passed: number; total: number; marks: number | null; at: Date } | null;
 }
 export interface CommentDoc {
   _id: Id; batch: Id; parent: Id; author: Id; text: string;

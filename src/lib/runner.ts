@@ -1,0 +1,40 @@
+import { checkProgram, readResults, type RunResult } from "./checks";
+import type { LabFile } from "./labs";
+
+const HOST = "https://onecompiler.com";
+let frame: HTMLIFrameElement | null = null, shownLang = "", line: Promise<unknown> = Promise.resolve();
+
+/** Opens the compiler out of sight, so the editor someone is typing in is never touched. */
+function open(lang: string) {
+  if (frame?.isConnected && shownLang === lang) return frame;
+  frame?.remove();
+  const f = document.createElement("iframe");
+  f.src = `${HOST}/embed/${lang}?hideRun=true&listenToEvents=true&codeChangeEvent=true`;
+  f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.title = "Checker";
+  f.style.cssText = "position:fixed;left:0;bottom:0;width:900px;height:500px;border:0;opacity:0;pointer-events:none;z-index:-1;transform:translateX(-100%)";
+  document.body.append(f); shownLang = lang;
+  return (frame = f);
+}
+function once(lang: string, files: LabFile[], inputs: string[]): Promise<RunResult[] | null> {
+  const mark = `R${crypto.randomUUID().replaceAll("-", "")}`, program = checkProgram(lang, files, inputs, mark), f = open(lang), script = program[1]!.content;
+  return new Promise((done) => {
+    const tell = (m: object) => f.contentWindow?.postMessage(m, HOST);
+    let filled = false, again: ReturnType<typeof setInterval>;
+    const end = (r: RunResult[] | null) => { clearInterval(fill); clearInterval(again); clearTimeout(limit); window.removeEventListener("message", hear); done(r); };
+    const fill = setInterval(() => tell({ eventType: "populateCode", language: lang, files: program }), 400);
+    const limit = setTimeout(() => end(null), 45_000);
+    const hear = (e: MessageEvent) => {
+      if (e.origin !== HOST || e.source !== f.contentWindow || !e.data || typeof e.data !== "object") return;
+      const held = Array.isArray(e.data.files) && e.data.files.some((x: LabFile) => x?.content?.trim() === script.trim());
+      if (!filled && held) { filled = true; clearInterval(fill); const go = () => tell({ eventType: "triggerRun" }); setTimeout(go, 500); /* A run asked for too early is ignored, so it is asked for again. Asking twice does nothing. */ again = setInterval(go, 4000); }
+      if (held && e.data.action === "runComplete") { const r = readResults(String(e.data.result?.stdout ?? ""), mark, inputs.length); if (r) end(r); }
+    };
+    window.addEventListener("message", hear);
+  });
+}
+/** Runs one program against every input, one program at a time. Null means the compiler couldn't be reached. */
+export function runTests(lang: string, files: LabFile[], inputs: string[]) {
+  const job = line.then(async () => (await once(lang, files, inputs)) ?? (frame?.remove(), once(lang, files, inputs)));
+  line = job.catch(() => null);
+  return job;
+}

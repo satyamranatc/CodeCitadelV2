@@ -14,7 +14,7 @@ const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitad
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
 
-const who = (role: ReadyUser["role"]): ReadyUser => ({ id: String(new Types.ObjectId()), name: role, email: `${role}@example.com`, photo: "", role, approved: true, rollNumber: "", className: "" });
+const who = (role: ReadyUser["role"]): ReadyUser => ({ id: String(new Types.ObjectId()), name: role, email: `${role}@example.com`, photo: "", photoHidden: false, role, approved: true, rollNumber: "", className: "" });
 const student = who("student"), outsider = who("student"), teacher = who("teacher"), otherTeacher = who("teacher");
 const A = "device-aaaa", B = "device-bbbb", idle = { signals: [], answers: [], current: 0 };
 let examId: string, qid: string[];

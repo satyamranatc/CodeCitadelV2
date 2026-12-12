@@ -13,7 +13,7 @@ import { googlePhoto } from "./photo";
 import type { Role, UserDoc } from "./types";
 
 export interface SessionUser {
-  id: string; name: string; email: string; photo: string; role: Role | null;
+  id: string; name: string; email: string; photo: string; photoHidden: boolean; role: Role | null;
   approved: boolean; rollNumber: string; className: string;
 }
 
@@ -26,7 +26,7 @@ function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   const isAdmin = user.role === "admin" || (emailVerified && adminEmails().includes(user.email));
   const role = isAdmin ? "admin" : user.role;
   return {
-    id: String(user._id), name: user.name, email: user.email, photo: user.photo || "",
+    id: String(user._id), name: user.name, email: user.email, photo: user.photo || "", photoHidden: Boolean(user.photoHidden),
     role, approved: role !== "teacher" || user.isApproved, rollNumber: user.rollNumber || "",
     className: user.class || "",
   };
@@ -67,14 +67,14 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   const bySub = await read(profile.sub, () => User.findOne({ $or: [{ auth0Id: profile.sub }, { externalId: profile.sub }] }).lean<UserDoc>().exec());
   const photo = googlePhoto(profile.picture);
   // Written only when it changes, so people who joined before photos were shown get theirs on their next visit.
-  if (bySub && photo && bySub.photo !== photo) { await User.updateOne({ _id: bySub._id }, { $set: { photo } }); bySub.photo = photo; }
+  if (bySub && photo && !bySub.photoHidden && bySub.photo !== photo) { await User.updateOne({ _id: bySub._id, photoHidden: { $ne: true } }, { $set: { photo } }); bySub.photo = photo; }
   if (bySub) return { state: "ok", user: toSession(bySub, verified), verified };
 
   const email = profile.email?.trim().toLowerCase();
   if (!email || !verified) return { state: "unverified" };
 
   const byEmail = await User.findOneAndUpdate(
-    { email }, { $set: { auth0Id: profile.sub, ...(photo && { photo }) } }, { returnDocument: "after" },
+    { email }, { $set: { auth0Id: profile.sub } }, { returnDocument: "after" },
   ).lean<UserDoc>();
   if (byEmail) return { state: "ok", user: toSession(byEmail, true), verified: true };
 

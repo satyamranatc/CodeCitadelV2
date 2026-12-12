@@ -3,7 +3,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { countLines, langOf, spent, type LabFile } from "@/lib/labs";
+import { tidy, type CheckRow } from "@/lib/checks";
+import { fmtDateTime, plural } from "@/lib/format";
+import type { Problem } from "@/server/labs";
+import { checkWork } from "@/server/actions/checks";
 import { deleteLab, saveLab } from "@/server/actions/labs";
+import { runnerFailed, runTests, TestResults } from "./checks";
 import { ActionButton, CopyButton } from "./client";
 import { CloudOff, Check, Play, Trash2 } from "./icons";
 import { LangMark } from "./lab-bits";
@@ -18,9 +23,10 @@ const same = (a: LabFile[], b: LabFile[]) => a.length === b.length && a.every((f
 export interface LabStart { id: string; title: string; lang: string; files: LabFile[]; task: string; saved: boolean; today: number }
 
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
-export function LabRoom({ start }: { start: LabStart }) {
+export function LabRoom({ start, problem }: { start: LabStart; problem?: Problem }) {
   const lang = langOf(start.lang)!, router = useRouter(), frame = useRef<HTMLIFrameElement>(null);
-  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"code" | "output">("code");
+  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem ? "task" : "code");
+  const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<{ rows: CheckRow[]; passed: number; total: number; marks: number | null; given: boolean } | null>(null), [grade, setGrade] = useState(problem?.grade ?? null);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(start.saved ? "saved" : "new"), [running, setRunning] = useState(false), [today, setToday] = useState(start.today);
   // What the editor holds right now. Nothing on this page draws it, so it doesn't need to redraw anything.
   const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), last: 0, ready: false, dirty: false, saving: false, asked: 0 });
@@ -95,27 +101,47 @@ export function LabRoom({ start }: { start: LabStart }) {
     setRunning(true); setTimeout(() => setRunning(false), 2500);
     if (!n.exists) touch();
   };
-  const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(dark ? { theme: "dark" } : {}) })}`;
+  const check = async (turnIn: boolean) => {
+    const p = problem!, n = now.current, file = n.files[0]!, code = file.content;
+    setSide("task"); setChecking(turnIn ? "turn in" : "check"); n.last = Date.now(); count.current.runs++;
+    const results = await runTests(key, [{ name: lang.files[0]!.name, content: code }], p.inputs).catch(() => null);
+    if (!results) { setChecking(""); return runnerFailed(); }
+    const r = await checkWork({ id: p.classId, classworkId: p.workId, code, key: p.key, results, turnIn }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    setChecking("");
+    if (!r.ok) return void toast.error(r.message);
+    setFound({ ...r.data!, given: turnIn }); if (turnIn) { setGrade(r.data!.marks); toast.success(r.message); }
+  };
+  const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(problem ? { hideNewFileOption: "true" } : {}), ...(dark ? { theme: "dark" } : {}) })}`;
   return (
     <div className="flex h-[calc(100dvh-11.5rem)] min-h-[34rem] flex-col lg:h-[calc(100dvh-4.5rem)]">
       <div className="mb-3 flex items-center gap-3">
         <LangMark lang={key} className="size-11 text-base max-sm:hidden" />
         <div className="min-w-0 flex-1">
-          <input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" />
+          {problem ? <h1 className="truncate text-xl">{problem.title}</h1> : <input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" />}
           <p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : <><span className="max-sm:hidden">Saves by itself once you type</span><span className="sm:hidden">Not started</span></>}<span className="text-line-strong" aria-hidden>·</span><span className="num">{spent(today)}<span className="max-sm:hidden"> today</span></span></p>
         </div>
         <div className="flex items-center gap-2">
-          {state !== "new" && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
-          <Button onClick={play} disabled={!ready || running} className="min-w-28"><Play filled aria-hidden className={cx(running && "animate-pulse")} />{running ? "Running" : "Run"}</Button>
+          {state !== "new" && !problem && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
+          {problem && !problem.closed && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
+          <Button onClick={play} disabled={!ready || running} className={cx("min-w-28", problem && "max-sm:min-w-0")}><Play filled aria-hidden className={cx(running && "animate-pulse")} />{running ? "Running" : "Run"}</Button>
         </div>
       </div>
       {task && <details open className="mb-3 rounded-xl bg-brand-soft px-4 py-3"><summary className="cursor-pointer font-medium text-brand-strong">Your task</summary><p className="mt-1">{task}</p></details>}
       {/* Phones get one side at a time. The editor gives 40px to its file list and splits the rest 60/40, so it is drawn wider than the screen and slid across. */}
-      <div role="group" aria-label="Show" className="relative mb-3 grid grid-cols-2 rounded-xl bg-sunken p-1 sm:hidden"><span aria-hidden className={cx("absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-surface shadow-sm transition-transform duration-200", side === "output" && "translate-x-full")} />{([["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("relative min-h-10 font-medium transition-colors", side === k ? "text-ink" : "text-muted")}>{label}</button>)}</div>
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-line bg-surface">
+      <div role="group" aria-label="Show" className="relative mb-3 flex rounded-xl bg-sunken p-1 sm:hidden">{([...(problem ? [["task", "Problem"] as const] : []), ["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
+      <div className="relative flex min-h-0 flex-1 gap-4">
+      {problem && <section aria-label="Problem" className={cx("overflow-y-auto rounded-2xl border border-line bg-surface p-5 max-sm:absolute max-sm:inset-0 max-sm:z-10 sm:w-72 sm:shrink-0 xl:w-96", side !== "task" && "max-sm:hidden")}>
+        <p className="text-sm text-muted">{[problem.points && plural(problem.points, "point"), problem.due && `due ${fmtDateTime(problem.due)}`].filter(Boolean).join(", ")}</p>
+        <div aria-live="polite">{found ? <><h2 className="mt-1 text-2xl">{found.passed === found.total ? "All tests passed" : `${found.passed} of ${found.total} tests passed`}</h2><p className="mb-4 text-muted">{found.given ? "Turned in. " : ""}{found.marks !== null && `${found.marks} out of ${problem.points}`}</p></> : grade !== null && <h2 className="mt-1 text-2xl">You have {grade} out of {problem.points}</h2>}</div>
+        {found && <TestResults rows={found.rows} />}
+        {problem.closed ? <p className="mt-4 rounded-xl bg-warn-soft p-3">This closed on {fmtDateTime(problem.due!)}. You can still practise.</p> : found && !found.given && <Button className="mt-4 w-full" disabled={checking !== "" || !ready} onClick={() => void check(true)}>{checking === "turn in" ? "Turning in" : "Turn in"}</Button>}
+        {problem.text && <p className={cx("prose-text", found ? "mt-6 border-t border-line pt-5" : "mt-3")}>{problem.text}</p>}
+        {!found && <div className="mt-6 space-y-4">{problem.tests.filter((t) => !t.hidden).map((t, i) => <div key={i} className="rounded-xl bg-sunken p-3"><h3 className="text-base">Example {i + 1}</h3><dl className="mt-1.5 space-y-2 text-sm">{t.input && <div><dt className="text-muted">Given</dt><dd><pre className="font-mono whitespace-pre-wrap">{tidy(t.input)}</pre></dd></div>}<div><dt className="text-muted">Should print</dt><dd><pre className="font-mono whitespace-pre-wrap">{tidy(t.output)}</pre></dd></div></dl></div>)}{problem.tests.some((t) => t.hidden) && <p className="text-sm text-muted">And {plural(problem.tests.filter((t) => t.hidden).length, "hidden test")}.</p>}<p className="text-sm text-muted">{key === "python" ? "Print only the answer. Words inside input() are fine." : "Print only the answer, without words like “Enter a number”."}</p></div>}
+      </section>}
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-surface">
         {dark !== null && <iframe key={`${dark}${turn}`} ref={frame} src={src} title={`${lang.name} editor`} allow="clipboard-read; clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads" className={cx("absolute top-0 left-0 h-full w-full max-w-none border-0 transition-transform duration-300 ease-out max-sm:w-[calc(100%/0.6+40px)]", side === "code" ? "max-sm:-translate-x-10" : "max-sm:translate-x-[calc(-40%-24px)]")} />}
         {!ready && <div className="absolute inset-0 grid place-items-center bg-surface p-6 text-center">{slow ? <div><h2 className="text-lg">The editor didn&rsquo;t open</h2><p className="mt-1 text-muted">Check your internet, then try again.</p><div className="mt-4 flex justify-center gap-2"><Button onClick={() => { setSlow(false); setTurn((t) => t + 1); }}>Try again</Button><Button variant="secondary" onClick={() => router.push("/labs")}>Back to Labs</Button></div></div> : <div role="status"><LangMark lang={key} className="mx-auto mb-3 size-14 animate-pulse text-xl" />Opening {lang.name}</div>}</div>}
-      </div>
+      </div></div>
       <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted"><p>Code runs on OneCompiler. Keep passwords out of it.</p>{ready && <span className="shrink-0 max-sm:hidden"><CopyNow read={() => now.current.files} /></span>}</div>
     </div>
   );

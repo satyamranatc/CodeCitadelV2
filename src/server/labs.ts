@@ -4,9 +4,10 @@ import { isValidObjectId } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { dayKey } from "@/lib/format";
 import { COUNTS, PLAN_LANG, shiftDay, type LabDay as Day } from "@/lib/labs";
-import { Batch, ClassPlan, Lab, LabDay, User } from "@/lib/models";
+import { testsKey } from "@/lib/checks";
+import { Batch, ClassPlan, Classwork, Lab, LabDay, Submission, User } from "@/lib/models";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
-import type { BatchDoc, ClassPlanDoc, LabDayDoc, LabDoc, UserDoc } from "@/lib/types";
+import type { BatchDoc, ClassPlanDoc, ClassworkDoc, LabDayDoc, LabDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { findClass } from "./classes";
 import { inExam } from "./community";
 import { dayState } from "./plan";
@@ -27,6 +28,29 @@ export async function labWork(user: ReadyUser) {
 export async function labFor(user: ReadyUser, id: string) {
   const r = isValidObjectId(id) ? await Lab.findById(labId(user, id)).lean<LabDoc>() : null;
   return r && { id, title: r.title, lang: r.lang, files: r.files.map(({ name, content }) => ({ name, content })), task: r.task };
+}
+
+/** A coding problem from one of this student's classes, with nothing that gives an answer away. */
+export async function labProblem(user: ReadyUser, workId: string) {
+  if (user.role !== "student" || !isValidObjectId(workId)) return null;
+  const w = await Classwork.findOne({ _id: workId, type: "assignment", status: "published", code: { $ne: null } }).lean<ClassworkDoc>(), found = w?.code && (await findClass(String(w.batch), user));
+  if (!w?.code || !found) return null;
+  const sub = await Submission.findOne({ classwork: workId, student: user.id }).select("status grade text check.passed").lean<SubmissionDoc>(), { lang, starter, tests } = w.code;
+  return {
+    classId: String(w.batch), workId, title: w.title, lang, starter, text: w.instructions, points: w.points, due: w.dueAt ? new Date(w.dueAt).toISOString() : null,
+    closed: Boolean(w.dueAt && !w.allowLate && Date.now() > +new Date(w.dueAt)), tests: tests.map((t) => ({ input: t.hidden ? "" : t.input, output: t.hidden ? "" : t.output, hidden: t.hidden })),
+    inputs: tests.map((t) => t.input), key: testsKey(tests), grade: sub?.status === "returned" ? sub.grade : null, handedIn: sub && sub.status !== "draft" ? sub.text : null,
+  };
+}
+export type Problem = NonNullable<Awaited<ReturnType<typeof labProblem>>>;
+/** Coding problems this student still has to solve, soonest first. */
+export async function labProblems(user: ReadyUser) {
+  if (user.role !== "student") return [];
+  const classes = await Batch.find({ students: user.id, archivedAt: null }).select("name").lean<BatchDoc[]>();
+  const work = await Classwork.find({ batch: { $in: classes.map((c) => c._id) }, type: "assignment", status: "published", code: { $ne: null } }).select("title batch dueAt allowLate points code.lang").sort({ createdAt: -1 }).limit(40).lean<ClassworkDoc[]>();
+  const done = new Set((await Submission.find({ student: user.id, classwork: { $in: work.map((w) => w._id) }, status: { $ne: "draft" } }).select("classwork").lean<SubmissionDoc[]>()).map((s) => String(s.classwork)));
+  const open = work.filter((w) => !done.has(String(w._id)) && !(w.dueAt && !w.allowLate && Date.now() > +new Date(w.dueAt)));
+  return open.sort((a, b) => +(a.dueAt ?? Infinity) - +(b.dueAt ?? Infinity)).slice(0, 6).map((w) => ({ id: String(w._id), title: w.title, where: classes.find((c) => String(c._id) === String(w.batch))!.name, lang: w.code!.lang, points: w.points, due: w.dueAt }));
 }
 
 /** The "try at home" work from classes already taught, newest first. */

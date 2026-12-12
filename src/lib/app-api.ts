@@ -4,13 +4,13 @@ export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
 export type Tone = "brand" | "warn" | "danger" | "neutral";
 type At = string | null;
 
-export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean }
+export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean; photo: string; photoHidden: boolean }
 export interface ClassCard { id: string; name: string; code: string; section: string; room: string; teacher: string; subject: string; students: number; live: boolean; plan?: { done: number; total: number; next: string } | null }
 export interface WeekItem { at: string; title: string; href: string; what: string }
 export interface StudentHome {
   kind: "student"; classes: ClassCard[]; week: WeekItem[];
   todo: { key: string; href: string; title: string; kind: string; where: string; due: At; urgent: string }[];
-  scores: { id: string; title: string; percentage: number }[]; cards: HomeCard[];
+  scores: { id: string; title: string; percentage: number }[]; cards: HomeCard[]; day: StudentDay;
 }
 /** What the student's home mixes in between community posts. */
 export type HomeCard = { key: string } & (
@@ -27,24 +27,51 @@ export interface Insights {
 }
 export interface TeacherHome {
   kind: "teacher"; classes: ClassCard[]; week: WeekItem[]; students: number; liveCode: number;
-  review: { href: string; title: string; count: number }[]; running: { id: string; title: string; working: number; end: At }[]; insights: Insights;
+  review: { href: string; title: string; count: number }[]; running: { id: string; title: string; working: number; end: At }[]; insights: Insights; day: TeacherDay;
 }
+/** The one thing to do next. */
+export interface NextUp { label: string; title: string; text: string; href: string; cta: string; live: boolean }
+export interface StudentDay {
+  next: NextUp; blocks: number; lead: string; came: { held: number; attended: number } | null;
+  coding: { total: string; compare: string; any: boolean; days: { day: string; at: string; seconds: number; text: string }[] };
+  soon: { href: string; title: string; kind: string; what: string; at: At; urgent: string }[];
+}
+export interface TodayRow { key: string; id: string; name: string; teacher: string; time: string; room: string; phase: "later" | "now" | "over"; students: number; register: { held: boolean; note: string; here: number; of: number } | null }
+export interface TeacherDay { next: NextUp; today: TodayRow[]; timed: boolean; away: { student: string; classId: string; name: string; photo?: string; className: string; missed: number }[] }
+export interface Timetable { days: { day: string; at: string; items: { key: string; id: string; name: string; time: string; sub: string }[] }[]; without: { id: string; name: string }[]; classes: number }
+export type Mark = "present" | "late" | "absent";
+export interface MyAttendance { kind: "mine"; held: number; attended: number; late: number; absent: number; percent: number | null; days: { day: string; at: string; mark: Mark | null; note: string }[] }
+export interface TakeAttendance {
+  kind: "take"; day: string; at: string; today: boolean; time: string; before: string | null; after: string | null; taken: boolean; held: boolean; note: string;
+  students: { id: string; name: string; photo?: string; roll: string; mark: Mark | null }[]; all: { id: string; name: string; photo?: string; percent: number; low: boolean; sub: string }[];
+}
+export type Attendance = MyAttendance | TakeAttendance;
+interface LabLook { lang: string; short: string; tint: string; href: string }
+export type Labs = { closed: true } | {
+  closed: false; week: string; today: string; streak: number; langs: (LabLook & { about: string })[];
+  problems: (LabLook & { id: string; title: string; where: string; due: At; points: number | null })[]; tasks: (LabLook & { id: string; title: string; text: string; where: string })[]; work: (LabLook & { id: string; title: string; at: string })[];
+};
+/** `later` is shown by the phone at that time. `news` has already happened, and each key is shown once. */
+export interface Reminder { key: string; at: number; title: string; body: string; href: string }
+export interface Reminders { later: Reminder[]; news: Omit<Reminder, "at">[] }
 export type Home = StudentHome | TeacherHome;
 
-export interface Comment { id: string; author: string; text: string; at: string; canDelete: boolean }
+export interface Comment { id: string; author: string; photo?: string; text: string; at: string; canDelete: boolean }
 export interface ClassHead { id: string; name: string; section: string; room: string; description: string; code: string; students: number; canTeach: boolean; canComment: boolean; archived: boolean; live: boolean }
-export interface Stream { head: ClassHead; posts: { id: string; author: string; at: string; title: string; message: string; comments: Comment[] }[]; soon: { key: string; href: string; title: string; at: At; when: "opens" | "closes" | "due" | "open" }[] }
+export interface Stream { head: ClassHead; posts: { id: string; author: string; photo?: string; at: string; title: string; message: string; comments: Comment[] }[]; soon: { key: string; href: string; title: string; at: At; when: "opens" | "closes" | "due" | "open" }[] }
 export interface Classwork {
   work: { id: string; type: "assignment" | "material"; title: string; topic: string; due: At; posted: string; status: string; tone: Tone }[];
   exams: { id: string; title: string; starts: string; minutes: number; draft: boolean }[];
 }
 export interface LinkItem { label: string; url: string }
-export interface Submission { status: "draft" | "turned_in" | "returned"; text: string; links: LinkItem[]; late: boolean; at: At; grade: number | null; feedback: string }
+export interface Submission { status: "draft" | "turned_in" | "returned"; text: string; links: LinkItem[]; late: boolean; at: At; grade: number | null; feedback: string; /** Tests passed, for a coding problem. */ tests: { passed: number; total: number } | null }
 export interface Work {
   id: string; classId: string; type: "assignment" | "material"; title: string; instructions: string; links: LinkItem[]; points: number | null; due: At; allowLate: boolean; draft: boolean; posted: string;
   canTeach: boolean; canComment: boolean; comments: Comment[];
+  /** A coding problem is solved in Labs, where the tests mark it. */
+  coding: { lang: string; tests: number } | null;
   mine: Submission | null; privateComments: Comment[];
-  students: { id: string; name: string; submission: Submission | null; comments: Comment[] }[];
+  students: { id: string; name: string; photo?: string; submission: Submission | null; comments: Comment[] }[];
 }
 export type DayState = "todo" | "now" | "done";
 export type DayMark = "clear" | "stuck" | "";
@@ -63,7 +90,7 @@ export interface Syllabus {
   modules: { id: string; title: string; description: string; steps: { text: string; done: boolean; classDone: number }[] }[];
   practice: { code: string; title: string; level: string; objective: string; bonus: string; parts: { title: string; tasks: { key: string; text: string; done: boolean }[] }[]; submitted: boolean; result: { percentage: number; grade: string; summary: string; improvements: string[] } | null }[];
 }
-export interface People { teacher: string; students: { id: string; name: string; email: string; me: boolean }[] }
+export interface People { teacher: string; teacherPhoto?: string; students: { id: string; name: string; photo?: string; email: string; me: boolean }[] }
 export interface Note { id: string; title: string; at: string; summary: string; keyPoints: string[]; code: { title: string; code: string; explanation: string }[]; revision: string[] }
 
 export interface ExamRow { id: string; title: string; subject: string; questions: number; minutes: number; phase: ExamPhase; starts: string; ends: At; tag: string; tone: Tone }
@@ -96,7 +123,7 @@ export interface AttemptView {
   items: { id: string; n: number; text: string; imageUrl: string; code: string; coding: boolean; options: { id: string; text: string }[]; chosen: string; right: string; answerCode: string; verdict: string; tone: Tone; marks: number; max: number; feedback: string; byAi: boolean; explanation: string }[];
   aiFeedback: FeedbackView; reason: string;
 }
-export interface Standing { id: string; name: string; points: number; exams: number; average: number | null; live: number; rank: number }
+export interface Standing { id: string; name: string; photo?: string; points: number; exams: number; average: number | null; live: number; rank: number }
 export interface Board { classes: { id: string; name: string }[]; rows: Standing[] }
 
 /** The exam itself: same shape the website's exam room uses. */
@@ -111,7 +138,7 @@ export interface Post { id: string; author: Person; text: string; code: string; 
 export interface Reply { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: Post[]; next: string | null }
 export interface Around { tags: { tag: string; count: number }[]; people: Person[]; paused: boolean; news: boolean }
-export interface Profile { id: string; name: string; role: Role; since: string; bio: string; paused: boolean; followers: number; following: number; posts: number; isFollowed: boolean; isMe: boolean; canModerate: boolean }
+export interface Profile { id: string; name: string; photo?: string; role: Role; since: string; bio: string; paused: boolean; followers: number; following: number; posts: number; isFollowed: boolean; isMe: boolean; canModerate: boolean }
 export interface Activity { id: string; kind: "like" | "reply" | "follow"; from: Person; at: string; isNew: boolean; post: string; text: string }
 
 export interface LiveActivity {

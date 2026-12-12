@@ -1,5 +1,6 @@
 import type { Tone } from "@api";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { ChevronRight, X } from "./icons";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from "react-native";
@@ -66,9 +67,10 @@ export function Badge({ children, tone = "neutral" }: { children: string; tone?:
   const c = useColors(), [bg, fg] = { brand: [c.brandSoft, c.brandStrong], warn: [c.warnSoft, c.warn], danger: [c.dangerSoft, c.danger], neutral: [c.sunken, c.muted] }[tone] as [string, string];
   return <View style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, alignSelf: "flex-start" }}><T size="small" weight="medium" color={fg}>{children}</T></View>;
 }
-export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+/** The person's Google photo, or their first letters when there is none or it doesn't load. */
+export function Avatar({ name, photo, size = 44 }: { name: string; photo?: string; size?: number }) {
   const t = tintOf(name, useColors());
-  return <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: size, height: size, borderRadius: size, backgroundColor: t.bg, alignItems: "center", justifyContent: "center" }}><Text allowFontScaling={false} style={{ fontFamily: font.semi, fontSize: size * 0.36, color: t.fg }}>{initials(name)}</Text></View>;
+  return <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: size, height: size, borderRadius: size, backgroundColor: t.bg, alignItems: "center", justifyContent: "center" }}><Text allowFontScaling={false} style={{ fontFamily: font.semi, fontSize: size * 0.36, color: t.fg }}>{initials(name)}</Text>{photo ? <Image source={photo} recyclingKey={photo} cachePolicy="memory-disk" transition={120} contentFit="cover" style={[StyleSheet.absoluteFill, { borderRadius: size }]} /> : null}</View>;
 }
 export function DateTile({ at, strong, icon }: { at: string | null; strong?: boolean; icon?: ReactNode }) {
   const c = useColors(), fg = strong ? c.onBrand : c.ink, p = at ? parts(at) : null;

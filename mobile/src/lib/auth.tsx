@@ -3,6 +3,7 @@ import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError, BASE, call, clearCache, setToken, whenSignedOut } from "./api";
+import { forgetReminders } from "./reminders";
 import { clearToken, readToken, saveToken } from "./store";
 
 type State = { phase: "loading" | "out" | "offline" } | { phase: "in"; me: Me };
@@ -17,7 +18,7 @@ const random = (n: number) => url64(btoa(String.fromCharCode(...Crypto.getRandom
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ phase: "loading" });
-  const forget = useCallback(async () => { setToken(null); await clearToken(); clearCache(); setState({ phase: "out" }); }, []);
+  const forget = useCallback(async () => { setToken(null); await clearToken(); void forgetReminders(); clearCache(); setState({ phase: "out" }); }, []);
   const reload = useCallback(async () => {
     try { setState({ phase: "in", me: await call<Me>("/api/app/view/me") }); }
     catch (e) { if ((e as ApiError).status === 401) await forget(); else setState((s) => (s.phase === "in" ? s : { phase: "offline" })); }

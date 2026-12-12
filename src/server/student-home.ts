@@ -27,6 +27,20 @@ export function nextUp({ classes, todo }: Pick<Home, "classes" | "todo">, now: T
   return { label: "All caught up", title: "Ten minutes of code?", text: "Nothing is due. A little practice keeps it fresh.", href: "/labs", cta: "Open Labs" };
 }
 
+/** A teacher's next step: what is running, then attendance for the class that is on, then today's next class, then marking. */
+export function teacherNext({ classes, running, review }: { classes: { id: string; name: string; live: boolean }[]; running: { id: string; title: string; working: number }[]; review: { href: string; title: string; count: number }[] }, now: TodayClass[]): NextUp {
+  const live = classes.find((c) => c.live), busy = running.find((e) => e.working), held = now.filter((x) => x.register?.held !== false), open = (x: TodayClass) => !x.register && x.students > 0;
+  const on = held.find((x) => x.phase === "now"), missed = held.findLast((x) => x.phase === "over" && open(x)), later = held.find((x) => x.phase === "later"), waiting = review.reduce((n, r) => n + r.count, 0);
+  const about = (x: TodayClass) => [x.room && `Room ${x.room}.`, x.next && `Next topic: ${x.next}.`].filter(Boolean).join(" ");
+  if (live) return { label: "Live now", title: live.name, text: "Your class is running.", href: `/classes/${live.id}/live`, cta: "Go to live class", live: true };
+  if (busy) return { label: `${plural(busy.working, "student")} writing now`, title: busy.title, text: "Watch how the exam is going.", href: `/exams/${busy.id}/monitor`, cta: "Open monitor" };
+  if (on) return { label: `In class until ${clock(on.slot.end)}`, title: on.name, text: about(on), ...(open(on) ? { href: `/classes/${on.id}/attendance`, cta: "Take attendance" } : { href: `/classes/${on.id}`, cta: "Open class" }) };
+  if (missed) return { label: "Attendance not taken", title: missed.name, text: `This class ended at ${clock(missed.slot.end)}.`, href: `/classes/${missed.id}/attendance`, cta: "Take attendance" };
+  if (later) return { label: `Today at ${clock(later.slot.start)}`, title: later.name, text: about(later), href: `/classes/${later.id}`, cta: "Open class" };
+  if (waiting) return { label: "Ready to mark", title: review[0]!.title, text: waiting > review[0]!.count ? `${plural(waiting, "item")} waiting for you in all.` : `${plural(waiting, "item")} waiting for you.`, href: review[0]!.href, cta: "Open" };
+  return { label: "All caught up", title: "Set a problem that marks itself", text: "Add a coding problem to a class. Students solve it in Labs and see their marks at once.", href: classes[0] ? `/classes/${classes[0].id}/classwork` : "/classes", cta: "Open classwork" };
+}
+
 /** The next time a class meets, within a week. */
 function meeting(slots: Slot[], today: string, time: string): Course["meets"] {
   for (let i = 0; i < 8; i++) {

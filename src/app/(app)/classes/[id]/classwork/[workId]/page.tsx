@@ -2,10 +2,13 @@ import { isValidObjectId } from "mongoose";
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
+import { RunAgain, TestResults } from "@/components/checks";
 import { ClassworkEditor, DeleteClasswork, GradeForm, YourWork } from "@/components/classwork-forms";
 import { Comments } from "@/components/stream";
-import { Avatar, Badge, Button, cx, Empty, Facts, Panel } from "@/components/ui";
+import { Avatar, Badge, Button, buttonClass, cx, Empty, Facts, Panel } from "@/components/ui";
+import { forStudent, testsKey } from "@/lib/checks";
 import { fmtDateTime, isPast, toLocalInput } from "@/lib/format";
+import { langOf } from "@/lib/labs";
 import { Classwork, Submission, User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import { plain, type ClassworkDoc, type LinkItem, type SubmissionDoc, type UserDoc } from "@/lib/types";
@@ -25,8 +28,8 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   const pub = (await commentsFor([work._id], viewer)).get(workId) ?? [];
   const head = (
     <Panel className="p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><h2 className="text-2xl">{work.title}</h2>
-      {canTeach && <div className="flex gap-2"><ClassworkEditor classId={id} topics={[]} trigger={<Button variant="secondary" size="sm">Edit</Button>} value={{ classworkId: workId, type: work.type, title: work.title, instructions: work.instructions, topic: work.topic, links: plain(work.links), points: work.points, dueAt: toLocalInput(work.dueAt), allowLate: work.allowLate, status: work.status }} /><DeleteClasswork classId={id} id={workId} /></div>}</div>
-      <p className="mt-1 text-muted">{[work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      {canTeach && <div className="flex gap-2"><ClassworkEditor classId={id} topics={[]} trigger={<Button variant="secondary" size="sm">Edit</Button>} value={{ classworkId: workId, type: work.type, title: work.title, instructions: work.instructions, topic: work.topic, links: plain(work.links), points: work.points, dueAt: toLocalInput(work.dueAt), allowLate: work.allowLate, status: work.status, code: work.code ? plain(work.code) : null }} /><DeleteClasswork classId={id} id={workId} /></div>}</div>
+      <p className="mt-1 text-muted">{[work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
       {work.instructions && <p className="prose-text mt-5">{work.instructions}</p>}<LinkList links={work.links} /></Panel>
   );
   const classComments = <Panel className="mt-5 p-5 sm:p-7"><h3 className="mb-4">Class comments</h3><Comments classId={id} parent={workId} items={pub} canComment={canTeach || batch.studentsCanComment !== false} /></Panel>;
@@ -39,7 +42,8 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]"><div>{head}{classComments}</div>
         <div className="space-y-6"><Panel className="p-5"><div className="mb-4 flex items-center justify-between"><h3>Your work</h3>{sub?.status === "returned" ? <Badge tone="brand">Returned</Badge> : sub?.status === "turned_in" ? <Badge tone="brand">{sub.late ? "Turned in late" : "Turned in"}</Badge> : late ? <Badge tone="danger">Missing</Badge> : <Badge tone="warn">To do</Badge>}</div>
           {sub?.status === "returned" && <div className="mb-5 rounded-xl bg-brand-soft p-4">{sub.grade !== null && <p className="num text-2xl font-semibold">{sub.grade}<span className="text-base font-normal text-muted"> out of {work.points}</span></p>}{sub.feedback && <p className="prose-text mt-1">{sub.feedback}</p>}</div>}
-          <YourWork key={sub?.status} classId={id} workId={workId} status={sub?.status ?? "draft"} text={sub?.text ?? ""} links={plain(sub?.links ?? [])} locked={late && !work.allowLate} /></Panel>
+          {work.code ? <div className="space-y-5">{sub?.check && <div><p className="mb-3 font-medium">{sub.check.passed} of {sub.check.total} tests passed</p><TestResults rows={forStudent(plain(sub.check.rows))} /></div>}{late && !work.allowLate ? <p className="text-muted">The due date has passed and late work isn&rsquo;t accepted.</p> : <><Link href={`/labs/${workId}`} className={buttonClass("primary")}>{sub?.check ? "Open in Labs again" : "Solve it in Labs"}</Link>{!sub?.check && <p className="text-sm text-muted">Your code is run against {work.code.tests.length} tests. You see your marks straight away and can try again.</p>}</>}</div>
+            : <YourWork key={sub?.status} classId={id} workId={workId} status={sub?.status ?? "draft"} text={sub?.text ?? ""} links={plain(sub?.links ?? [])} locked={late && !work.allowLate} />}</Panel>
           <Panel className="p-5"><h3 className="mb-4">Private comments</h3><Comments classId={id} parent={workId} items={mine.get(workId) ?? []} canComment privateFor={user.id} label="Ask your teacher" /></Panel></div></div>
     );
   }
@@ -49,15 +53,19 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   const order = (s: UserDoc) => ({ turned_in: 0, draft: 1, returned: 2 })[byStudent.get(String(s._id))?.status ?? "draft"];
   students.sort((a, b) => order(a) - order(b));
   const chosenId = (await searchParams).student, chosen = students.find((s) => String(s._id) === chosenId) ?? students[0];
+  const code = work.code ? { classId: id, workId, lang: work.code.lang, inputs: work.code.tests.map((t) => t.input), testsKey: testsKey(work.code.tests) } : null;
+  const runnable = subs.filter((s) => s.status !== "draft" && s.text).map((s) => ({ studentId: String(s.student), code: s.text }));
   const sub = chosen && byStudent.get(String(chosen._id)), priv = chosen ? (await commentsFor([work._id], viewer, String(chosen._id))).get(workId) ?? [] : [];
   return (
     <>{head}
       <div className="mt-7"><Facts items={[["Turned in", subs.filter((s) => s.status === "turned_in").length], ["Returned", subs.filter((s) => s.status === "returned").length], ["In the class", students.length]]} /></div>
+      {code && runnable.length > 0 && <div className="mt-5"><RunAgain {...code} work={runnable}>Run every answer again</RunAgain></div>}
       {!chosen ? <div className="mt-8"><Empty title="No students in this class yet">Share the class code from the Stream page.</Empty></div> : (
         <div className="mt-8 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
           <Panel className="max-h-[36rem] overflow-y-auto"><ul>{students.map((s) => { const x = byStudent.get(String(s._id)); return <li key={String(s._id)} className="border-t border-line first:border-0"><Link scroll={false} replace href={`?student=${s._id}`} aria-current={s === chosen || undefined} className={cx("flex min-h-13 items-center justify-between gap-2 px-4", s === chosen ? "bg-brand-soft" : "hover:bg-sunken")}><span className="flex min-w-0 items-center gap-2.5"><Avatar name={s.name} photo={s.photo} className="size-8 text-xs" /><span className="truncate font-medium">{s.name}</span></span><span className="text-sm whitespace-nowrap text-muted">{x?.status === "returned" ? x.grade ?? "Returned" : x?.status === "turned_in" ? <Badge tone="warn">{x.late ? "Late" : "To mark"}</Badge> : "Not yet"}</span></Link></li>; })}</ul></Panel>
           <Panel className="p-6"><h3 className="text-xl">{chosen.name}</h3><p className="mb-5 text-muted">{sub?.turnedInAt ? `Turned in ${fmtDateTime(sub.turnedInAt)}${sub.late ? ", late" : ""}` : "Hasn't turned this in. You can still give marks and feedback."}</p>
             {sub && sub.status !== "draft" && <>{sub.text && <pre className="code-block max-h-[30rem] overflow-y-auto">{sub.text}</pre>}<LinkList links={sub.links} /></>}
+            {code && sub && sub.status !== "draft" && sub.text && <div className="mt-6"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h4 className="font-medium">{sub.check ? `${sub.check.passed} of ${sub.check.total} tests passed` : "Not run yet"}</h4><RunAgain key={String(chosen._id)} {...code} work={[{ studentId: String(chosen._id), code: sub.text }]}>{sub.check ? "Run it again" : "Run the tests"}</RunAgain></div>{sub.check && <TestResults rows={plain(sub.check.rows)} />}</div>}
             <div className="mt-6 grid gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${sub?.returnedAt}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={sub?.grade ?? null} feedback={sub?.feedback ?? ""} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>
         </div>
       )}{classComments}

@@ -14,7 +14,7 @@ const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitad
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri; process.env.GROQ_API_KEY = "test"; delete process.env.GEMINI_API_KEY;
 
-const who = (role: ReadyUser["role"]): ReadyUser => ({ id: String(new Types.ObjectId()), name: "SECRET NAME", email: "secret@example.com", photo: "", role, approved: true, rollNumber: "", className: "" });
+const who = (role: ReadyUser["role"]): ReadyUser => ({ id: String(new Types.ObjectId()), name: "SECRET NAME", email: "secret@example.com", photo: "", photoHidden: false, role, approved: true, rollNumber: "", className: "" });
 let student: ReadyUser, examId: string; const other = who("student"), teacher = who("teacher"), idle = { deviceId: "device-aaaa", signals: [], answers: [], current: 0 };
 const good = { summary: "You know the basics of lists.", goodAt: ["You know len."], topics: [{ name: "Lists", questions: [1, 2, 3] }], mistakes: [{ question: 2, whatHappened: "Mixed up", remember: "Count from zero" }], roadmap: [{ title: "Lists", what: "Index", practice: "Print item 0", days: 2 }, { title: "Loops", what: "For", practice: "Print 1 to 5", days: 2 }], nextGoal: "Get 2 right" };
 const reply = (body: unknown) => Response.json({ choices: [{ message: { content: typeof body === "string" ? body : JSON.stringify(body) } }] });

@@ -14,7 +14,7 @@ export function Comments({ classId, parent, items, canComment, label = "Add a cl
   const c = useColors(), { busy, run } = useAct();
   return (
     <View style={{ gap: 14 }}>
-      {items.map((x) => <View key={x.id} style={[ui.row, { gap: 12, alignItems: "flex-start" }]}><Avatar name={x.author} size={34} /><View style={{ flex: 1 }}><T size="small" weight="medium">{x.author} <Muted size="small">{ago(x.at)}</Muted></T><T selectable>{x.text}</T></View>{x.canDelete && <Press label="Delete comment" style={ui.icon} onPress={() => confirm("Delete this comment?", "This can't be undone.", "Delete", () => void run("deleteComment", { id: classId, commentId: x.id }, onDone, true))}><Trash2 size={16} color={c.muted} /></Press>}</View>)}
+      {items.map((x) => <View key={x.id} style={[ui.row, { gap: 12, alignItems: "flex-start" }]}><Avatar name={x.author} photo={x.photo} size={34} /><View style={{ flex: 1 }}><T size="small" weight="medium">{x.author} <Muted size="small">{ago(x.at)}</Muted></T><T selectable>{x.text}</T></View>{x.canDelete && <Press label="Delete comment" style={ui.icon} onPress={() => confirm("Delete this comment?", "This can't be undone.", "Delete", () => void run("deleteComment", { id: classId, commentId: x.id }, onDone, true))}><Trash2 size={16} color={c.muted} /></Press>}</View>)}
       {canComment ? <SendBox label={label} busy={busy} max={2000} onSend={(text, clear) => void run("addComment", { id: classId, parent, text, ...(privateFor ? { privateFor } : {}) }, () => { clear(); onDone(); })} /> : !items.length && <Muted size="small">Comments are turned off in this class.</Muted>}
     </View>
   );

@@ -99,6 +99,19 @@ A class's weekly timings live on the class (`slots`), and each day's register is
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.
 
+## Coding problems that mark themselves
+
+A teacher adds classwork of the kind "Coding problem": a language, tests (input and expected output, some hidden), and optionally their own solution, which can fill in the expected outputs. Students solve it at `/labs/<classwork id>`.
+
+- `src/lib/checks.ts` turns a student's code and the inputs into one small program. `src/lib/runner.ts` runs it in a hidden OneCompiler frame in the browser. Nothing a student writes runs on our servers.
+- Python, Java, JavaScript, C and C++ are supported. In Python, the words inside `input("...")` don't count as output.
+- The server compares the outputs (`src/server/actions/checks.ts`), so expected answers of hidden tests never reach a student's browser. Their inputs do, because the browser has to run them.
+- Results come from the student's browser, so someone determined could send made-up outputs. "Run every answer again" on the teacher's page runs the same code on the teacher's screen and settles it. Marks a teacher typed are never replaced.
+
+## Automatic checks
+
+`.github/workflows/checks.yml` runs the type check, lint and all tests on every push, with a throwaway database.
+
 ## Landing page, motion and phones
 
 - `src/components/citadel-scene.ts` is the three.js citadel in the hero. It loads after the page and is skipped for reduced motion, data saver and browsers without WebGL, which keep the drawn version in `citadel.tsx`.
