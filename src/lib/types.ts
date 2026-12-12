@@ -1,3 +1,4 @@
+import type { Mark, Slot } from "./attendance";
 import type { Types } from "mongoose";
 
 export type Id = Types.ObjectId;
@@ -34,6 +35,7 @@ export interface BatchDoc {
   /* added by this app */
   section?: string; room?: string; description?: string; archivedAt?: Date | null;
   studentsCanComment?: boolean;
+  slots?: Slot[];
 }
 
 export interface SyllabusAssignment {
@@ -59,6 +61,9 @@ export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDa
 export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; createdAt: Date; updatedAt: Date }
 /** One person's coding on one day. `_id` is "person:yyyy-mm-dd". */
 export interface LabDayDoc { _id: string; seconds: number; runs: number; ok: number; lines: number; langs: Record<string, number>; at: Date }
+
+/** One class's register for one day. `_id` is "class:yyyy-mm-dd", so a class has at most one a day and no new index is needed. */
+export interface RegisterDoc { _id: string; held: boolean; note: string; marks: { student: Id; mark: Mark }[]; by: Id; updatedAt: Date }
 
 export type MonitoringLevel = "off" | "standard" | "strict";
 export type AnswerVisibility = "after-submit" | "after-close" | "never";

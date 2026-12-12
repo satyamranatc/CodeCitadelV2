@@ -49,7 +49,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
   const who = user.role === "student" ? { students: user.id } : user.role === "teacher" ? { teacherId: user.id } : {};
   // Matching null also finds classes from the original site, which have no archivedAt field.
   const batches = await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
-    .select("name code teacherId subjectId students section room archivedAt createdAt")
+    .select("name code teacherId subjectId students section room slots archivedAt createdAt")
     .populate("teacherId", "name profileImage").populate("subjectId", "name")
     .sort({ createdAt: -1 }).lean();
   const [plans, live] = await Promise.all([planProgress(batches.map((b) => b._id)), LiveSession.find({
@@ -62,6 +62,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
       teacher: teacher?.name ?? "Teacher", subject: subject?.name ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
+      slots: (b.slots ?? []).map(({ day, start, end }) => ({ day, start, end })),
     };
   });
 }

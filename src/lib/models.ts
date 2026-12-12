@@ -65,6 +65,7 @@ export const Batch = model<T.BatchDoc>("Batch", new Schema({
   })],
   // new
   section: String, room: String, description: String, archivedAt: Date, studentsCanComment: Boolean,
+  slots: { type: [new Schema({ day: Number, start: String, end: String }, noId)], default: undefined },
 }, timestamps));
 
 export const Subject = model<T.SubjectDoc>("Subject", new Schema({
@@ -93,6 +94,11 @@ export const Lab = model<T.LabDoc>("Lab", new Schema({
   _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(),
 }, timestamps), "labs");
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
+
+export const Register = model<T.RegisterDoc>("Register", new Schema({
+  _id: String, held: { type: Boolean, default: true }, note: str(), by: Ref,
+  marks: [new Schema({ student: Ref, mark: { type: String, enum: ["present", "late", "absent"] } }, noId)],
+}, timestamps), "registers");
 
 export const Exam = model<T.ExamDoc>("Exam", new Schema({
   title: { type: String, required: true, trim: true, maxlength: 200 }, teacherId: ref("User"),

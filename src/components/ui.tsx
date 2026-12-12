@@ -62,7 +62,7 @@ const TINTS = ["#4f46e5", "#0284c7", "#b45309", "#059669", "#db2777", "#9333ea"]
 /** Initials on a tint taken from the name, so the same person looks the same on every page. */
 export function Avatar({ name, className = "size-9 text-sm" }: { name: string; className?: string }) {
   const tint = TINTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
-  return <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-full font-semibold", className)} style={{ background: `color-mix(in oklab, ${tint} 15%, var(--surface))`, color: `color-mix(in oklab, ${tint} 72%, var(--ink))` }}>{initials(name)}</span>;
+  return <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-full font-semibold", className)} style={{ background: `color-mix(in oklab, ${tint} 15%, var(--surface))`, color: `color-mix(in oklab, ${tint} var(--tint, 72%), var(--ink))` }}>{initials(name)}</span>;
 }
 
 /** Progress as a staircase: the mark of The Prime Step, and it reads at a glance in a list. */

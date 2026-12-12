@@ -91,6 +91,10 @@ The iPhone and Android app is in `mobile/`, with its own README. It reads screen
 
 Students write and run code at `/labs`. The editor and compiler are OneCompiler's free embed, shown in our frame (`src/components/lab.tsx`), so runs need no key and no server. `src/lib/labs.ts` lists the languages. The page counts time only while someone is typing or running, and `addTime` in `src/server/labs.ts` never accepts more time than has really passed. Ids in `labs` and `labdays` start with the owner's id, so no extra index is needed. Labs is closed while a student's exam runs.
 
+## Timetable and attendance
+
+A class's weekly timings live on the class (`slots`), and each day's register is one document in `registers` whose id is `class:yyyy-mm-dd`, so no extra index is needed. Rules are in `src/lib/attendance.ts`, reads in `src/server/attendance.ts`. Late counts as coming. A day marked as no class counts for nobody. Registers can be taken or corrected for 60 days. A student only ever reads their own marks.
+
 ## Landing page, motion and phones
 
 - `src/components/citadel-scene.ts` is the three.js citadel in the hero. It loads after the page and is skipped for reduced motion, data saver and browsers without WebGL, which keep the drawn version in `citadel.tsx`.

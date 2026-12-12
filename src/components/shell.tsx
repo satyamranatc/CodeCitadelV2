@@ -1,12 +1,13 @@
 "use client";
-import { Award, BarChart3, BookOpen, ChevronLeft, Code2, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
+import { ArrowDown, Award, BarChart3, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, useGoing } from "./going";
 import Link from "./link";
 import { usePathname } from "next/navigation";
 import { useId } from "react";
-import { PRIME_STEP } from "@/lib/site";
+import Image from "next/image";
+import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
 import { Modal, ThemeToggle } from "./client";
@@ -14,18 +15,18 @@ import { Avatar, cx, Logo, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NAV: Record<Role, Item[]> = {
-  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/labs", "Labs", Code2], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
-  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/labs", "Labs", Code2], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
-  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/labs", "Labs", Code2], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
+  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
+  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
+  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
 };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
 function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   return (
-    <LayoutGroup id={id}><ul className="space-y-0.5">
+    <LayoutGroup id={id}><ul className="space-y-1">
       {[...NAV[role], ["/settings", "Settings", Settings] as Item].map(([href, label, Icon]) => (
-        <li key={href}><Link href={href} onClick={onGo} aria-current={active(path, href) ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors", active(path, href) ? "text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}>{active(path, href) && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-lg bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={active(path, href)} className="size-[1.3rem]" />{label}</Link></li>
+        <li key={href}><Link href={href} onClick={onGo} aria-current={active(path, href) ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", active(path, href) ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{active(path, href) && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={active(path, href)} className="size-[1.3rem]" />{label}</Link></li>
       ))}
     </ul></LayoutGroup>
   );
@@ -34,6 +35,14 @@ const Person = ({ name, role }: { name: string; role: Role }) => (
   <div className="flex min-w-0 items-center gap-3"><Avatar name={name} /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
 );
 const SignOut = () => <form action={signOut}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
+
+/** The phone app, with its real home screen looking over the edge. Left out where a short window needs the room for the menu. */
+const GetApp = () => (
+  <a href={ANDROID_APP} className="group relative mt-4 block h-33 shrink-0 overflow-hidden rounded-2xl bg-brand text-on-brand [@media(max-height:49rem)]:hidden">
+    <span className="absolute bottom-4 left-4 w-24 leading-tight"><span className="mb-3 grid size-9 place-items-center rounded-full bg-on-brand text-brand transition-transform duration-200 group-hover:translate-y-0.5"><ArrowDown className="size-4.5" /></span><span className="block font-semibold">Get the Android app</span></span>
+    <Image src="/phone-android.webp" alt="" width={520} height={1081} sizes="96px" className="absolute top-4 right-3 h-auto w-24 rotate-6 transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:rotate-3" />
+  </a>
+);
 
 /** Where "back" goes on a phone: the list this page was opened from. Main pages have none. */
 function parentOf(path: string, role: Role): [href: string, label: string] | null {
@@ -86,13 +95,14 @@ function TabBar({ role, name }: { role: Role; name: string }) {
 
 export function Shell({ name, role, children }: { name: string; role: Role; children: React.ReactNode }) {
   return (
-    <div className="app min-h-dvh lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] print:block!">
+    <div className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
       <Going />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface p-4 lg:flex print:hidden">
-        <Link href="/dashboard" className="mb-7 inline-flex min-h-11 items-center px-2 pt-1"><Wordmark /></Link>
-        <m.nav layoutRoot className="flex-1 overflow-y-auto" aria-label="Main"><NavList role={role} /></m.nav>
-        <div className="mt-4 border-t border-line pt-4"><div className="flex items-center justify-between gap-1 px-2 pb-2"><Person name={name} role={role} /><ThemeToggle className="shrink-0" /></div><SignOut /></div>
+      <aside className="rail sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl p-4 lg:flex print:hidden">
+        <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
+        <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} /></m.nav>
+        {role !== "admin" && <GetApp />}
+        <div className="mt-4 flex items-center gap-0.5 pl-1"><div className="min-w-0 flex-1"><Person name={name} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
       </aside>
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />

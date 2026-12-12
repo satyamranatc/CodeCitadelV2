@@ -1,0 +1,26 @@
+import { expect, test } from "vitest";
+import { addDays, clock, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, span, tally, type Mark } from "@/lib/attendance";
+
+test("timings are checked and read naturally", () => {
+  const at = (day: number, start: string, end: string) => ({ day, start, end });
+  expect(slotProblem([at(1, "18:00", "19:30"), at(1, "19:30", "20:00")])).toBeNull();
+  expect(slotProblem([at(1, "18:00", "19:30"), at(1, "19:00", "20:00")])).toMatch(/overlap/);
+  expect(slotProblem([at(1, "18:00", "18:00")])).toMatch(/end after/);
+  const g = grouped([at(0, "10:00", "12:00"), at(5, "18:00", "19:30"), at(1, "18:00", "19:30")]);
+  expect(g.map((x) => dayNames(x.days))).toEqual(["Mon, Fri", "Sun"]);
+  expect([clock("00:05"), clock("12:00"), clock("18:30")]).toEqual(["12:05 am", "12:00 pm", "6:30 pm"]);
+  expect([dayNames([0, 1, 2, 3, 4, 5]), dayNames([6, 0]), dayNames([1, 3, 5])]).toEqual(["Mon to Fri, Sun", "Sat, Sun", "Mon, Wed, Fri"]);
+  expect([span({ start: "18:00", end: "19:30" }), span({ start: "10:00", end: "12:00" })]).toEqual(["6 to 7:30 pm", "10 am to 12 pm"]);
+  // 13 December 2026 is a Sunday.
+  expect(slotsOn([at(0, "16:00", "17:00"), at(0, "10:00", "12:00"), at(1, "10:00", "12:00")], "2026-12-13").map((s) => s.start)).toEqual(["10:00", "16:00"]);
+});
+test("dates that don't exist are refused", () => {
+  expect(["2026-12-13", "2026-02-30", "2026-13-01", "13-12-2026", undefined, ["2026-12-13"]].map(isDay)).toEqual([true, false, false, false, false, false]);
+  expect(addDays("2026-12-31", 1)).toBe("2027-01-01"); expect(addDays("2028-03-01", -1)).toBe("2028-02-29");
+});
+test("late counts as coming, and runs of absence stand out", () => {
+  const t = (s: string) => tally([...s].map((c) => ({ p: "present", l: "late", a: "absent" })[c] as Mark));
+  expect(t("pplap")).toMatchObject({ held: 5, attended: 4, late: 1, absent: 1, percent: 80, missedInARow: 0 });
+  expect(t("paaa").missedInARow).toBe(3); expect(t("aaa").missedInARow).toBe(3); expect(t("")).toMatchObject({ percent: null, missedInARow: 0 });
+  expect(needsCall(t("ppppppppppppaaa"))).toBe(true); expect(needsCall(t("ap"))).toBe(false); expect(needsCall(t("apapp"))).toBe(true);
+});
