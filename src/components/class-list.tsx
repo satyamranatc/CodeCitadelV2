@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { Users } from "./icons";
 import Link from "./link";
 import { plural } from "@/lib/format";
 import type { ClassCard } from "@/server/classes";

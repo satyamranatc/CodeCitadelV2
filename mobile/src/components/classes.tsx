@@ -1,6 +1,6 @@
 import type { ClassCard } from "@api";
 import { router } from "expo-router";
-import { UsersRound } from "lucide-react-native";
+import { UsersRound } from "./icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { colorOf, useColors } from "@/lib/theme";

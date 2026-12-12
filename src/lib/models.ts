@@ -239,3 +239,9 @@ export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; ki
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
   _id: String, count: num(), expiresAt: Date,
 }), "ratelimits");
+
+/** Written by AI after an exam and kept for good, one per attempt. */
+export const Feedback = model<T.FeedbackDoc>("ExamFeedback", new Schema({
+  student: ref("User"), exam: ref("Exam"), subject: str(), status: { type: String, enum: ["working", "ready", "failed", "busy"] },
+  startedAt: Date, tries: num(), content: { type: Schema.Types.Mixed, default: null }, withAnswers: { type: Boolean, default: false }, basis: str(), readyAt: Date,
+}), "examfeedback");

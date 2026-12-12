@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { Cover } from "@/components/cover";
 import { LinkButton, Panel } from "@/components/ui";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";

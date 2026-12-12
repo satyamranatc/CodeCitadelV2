@@ -35,7 +35,7 @@ function Screens() {
           <Stack.Screen name="exams/[id]/index" />
           <Stack.Screen name="exams/[id]/take" options={{ headerShown: false, gestureEnabled: false, animation: "fade" }} />
           <Stack.Screen name="attempts/[id]" options={{ title: "Result" }} />
-          <Stack.Screen name="results" options={{ title: "Your results" }} />
+          <Stack.Screen name="results" options={{ title: "Report card" }} />
           <Stack.Screen name="leaderboard" options={{ title: "Leaderboard" }} />
           <Stack.Screen name="profile" options={{ title: "Your details" }} />
           <Stack.Screen name="community/[postId]" options={{ title: "Post" }} />

@@ -1,6 +1,6 @@
 import type { Classwork, Note as NoteItem, People, Stream } from "@api";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { BookOpen, CalendarClock, ClipboardList, Trash2 } from "lucide-react-native";
+import { BookOpen, CalendarClock, ClipboardList, Trash2 } from "@/components/icons";
 import { useState } from "react";
 import { Share, View } from "react-native";
 import { LiveDot } from "@/components/classes";

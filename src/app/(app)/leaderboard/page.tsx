@@ -1,4 +1,4 @@
-import { Crown } from "lucide-react";
+import { Crown } from "@/components/icons";
 import { isValidObjectId } from "mongoose";
 import type { Metadata } from "next";
 import Form from "next/form";

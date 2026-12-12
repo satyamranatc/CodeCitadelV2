@@ -1,6 +1,6 @@
 import type { LinkItem, Submission, Work } from "@api";
 import { useLocalSearchParams } from "expo-router";
-import { Link2, Plus, X } from "lucide-react-native";
+import { Link2, Plus, X } from "@/components/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { Comments } from "@/components/comments";

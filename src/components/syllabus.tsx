@@ -1,14 +1,13 @@
 "use client";
-import { useOptimistic, useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { saveLecture } from "@/server/actions/classes";
 import { setProgress, submitSyllabusAssignment } from "@/server/actions/syllabus";
-import { CodeInput, Modal, useAction } from "./client";
+import { CodeInput, Modal, useAction, useInstant } from "./client";
 import { Button, cx, Field } from "./ui";
 
 export function Tick({ classId, kind, item, done, label }: { classId: string; kind: "step" | "lecture" | "task"; item: string; done: boolean; label: string }) {
-  const [on, setOn] = useOptimistic(done); const [, start] = useTransition();
-  return <label className="-mx-2 flex gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-sunken"><input type="checkbox" checked={on} className="mt-0.5 size-5 shrink-0 accent-brand" onChange={(e) => { const v = e.target.checked; start(async () => { setOn(v); const r = await setProgress({ id: classId, kind, item, done: v }); if (!r.ok) toast.error(r.message); }); }} /><span className={cx(on && "text-muted")}>{label}</span></label>;
+  const [on, change] = useInstant(done, (v) => setProgress({ id: classId, kind, item, done: v }));
+  return <label className="-mx-2 flex gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-sunken"><input type="checkbox" checked={on} className="mt-0.5 size-5 shrink-0 accent-brand" onChange={(e) => change(e.target.checked)} /><span className={cx(on && "text-muted")}>{label}</span></label>;
 }
 export function SubmitPractice({ classId, code, again }: { classId: string; code: string; again: boolean }) {
   const { pending, run } = useAction(); const [answerText, setText] = useState(""), [link, setLink] = useState("");

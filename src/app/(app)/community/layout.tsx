@@ -1,4 +1,4 @@
-import { Bell, ShieldCheck } from "lucide-react";
+import { Bell, ShieldCheck } from "@/components/icons";
 import { ClosedForExam, FollowButton } from "@/components/community";
 import Link from "@/components/link";
 import { Avatar, Panel } from "@/components/ui";

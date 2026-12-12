@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
-import { Bookmark, Check, CloudOff, LayoutGrid, RefreshCw } from "lucide-react-native";
+import { Bookmark, Check, CloudOff, LayoutGrid, RefreshCw } from "@/components/icons";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -64,7 +64,7 @@ function Room({ paper, device, kept, offset, examId, restart }: { paper: Paper; 
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 18, width: "100%", maxWidth: 720, alignSelf: "center" }}>
         {Boolean(x.problem) && <Note tone="danger">{x.problem}</Note>}
         {x.notice && <View accessibilityRole="alert" style={{ backgroundColor: c.goldSoft, borderRadius: 14, padding: 14, gap: 4 }}><T color={c.gold}><T weight="semi" color={c.gold}>Your teacher: </T>{x.notice.text}</T><Press label="Dismiss message" onPress={x.dismiss} style={{ alignSelf: "flex-start", paddingVertical: 6 }}><T weight="semi" color={c.gold}>Dismiss</T></Press></View>}
-        <View style={[ui.row, { justifyContent: "space-between" }]}><Muted weight="medium">Question {x.index + 1} of {x.questions.length}, {plural(q.marks, "mark")}</Muted><Press role="checkbox" selected={q.marked} buzz label="Check later" onPress={() => x.change({ marked: !q.marked })} style={[ui.row, { gap: 7, minHeight: 42, paddingHorizontal: 12, borderRadius: 10, backgroundColor: q.marked ? c.goldSoft : undefined }]}><Bookmark size={17} color={q.marked ? c.gold : c.muted} fill={q.marked ? c.gold : "transparent"} /><T weight="medium" size="small" color={q.marked ? c.gold : c.muted}>{q.marked ? "Marked" : "Check later"}</T></Press></View>
+        <View style={[ui.row, { justifyContent: "space-between" }]}><Muted weight="medium">Question {x.index + 1} of {x.questions.length}, {plural(q.marks, "mark")}</Muted><Press role="checkbox" selected={q.marked} buzz label="Check later" onPress={() => x.change({ marked: !q.marked })} style={[ui.row, { gap: 7, minHeight: 42, paddingHorizontal: 12, borderRadius: 10, backgroundColor: q.marked ? c.goldSoft : undefined }]}><Bookmark size={17} color={q.marked ? c.gold : c.muted} filled={q.marked} /><T weight="medium" size="small" color={q.marked ? c.gold : c.muted}>{q.marked ? "Marked" : "Check later"}</T></Press></View>
         <T size="lead" weight="medium" selectable={false} style={{ fontSize: 20, lineHeight: 30 }}>{q.text}</T>
         {Boolean(q.imageUrl) && <Image source={q.imageUrl} contentFit="contain" accessibilityLabel="Shown with the question" style={{ width: "100%", height: 240, borderRadius: 12, backgroundColor: c.sunken }} />}
         {Boolean(q.code) && !q.practical && <Code>{q.code}</Code>}

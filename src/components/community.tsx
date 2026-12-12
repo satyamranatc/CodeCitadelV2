@@ -1,13 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
-import { Bookmark, Check, Code2, Flag, Heart, ImagePlus, Link2, MessageCircle, MoreHorizontal, Trash2, X } from "lucide-react";
+import { Bookmark, Check, Code2, Flag, Heart, ImagePlus, Link2, MessageCircle, MoreHorizontal, Trash2, X } from "./icons";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
+import { mix } from "@/lib/mix";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
 import { clearReports, createPost, deletePost, deleteReply, follow, likePost, markSeen, pausePosting, replyTo, report, saveBio, savePost } from "@/server/actions/community";
-import { ActionButton, CodeInput, Modal, useAction } from "./client";
+import { ActionButton, CodeInput, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
 
@@ -76,11 +77,11 @@ function Compose({ name, onPosted }: { name: string; onPosted: (p: PostView) => 
 
 /* ---- Reading posts ---- */
 function Mark({ on, count, label, offLabel, icon: Icon, act, tone }: { on: boolean; count?: number; label: string; offLabel: string; icon: typeof Heart; act: (on: boolean) => Promise<{ ok: boolean; message?: string }>; tone: string }) {
-  const [real, setReal] = useState({ on, count }), [now, setNow] = useOptimistic(real), [, start] = useTransition(), [hit, setHit] = useState(0);
+  const [now, change] = useInstant({ on, count }, (next) => act(next.on)), [hit, setHit] = useState(0);
   return (
     <button type="button" aria-pressed={now.on} aria-label={now.on ? offLabel : label} className={cx("flex min-h-11 min-w-11 items-center gap-2 rounded-full px-3 font-medium transition-colors", now.on ? tone : "text-muted hover:bg-sunken hover:text-ink")}
-      onClick={() => { const next = { on: !now.on, count: now.count === undefined ? undefined : now.count + (now.on ? -1 : 1) }; setHit(hit + 1); start(async () => { setNow(next); const r = await act(next.on); if (r.ok) setReal(next); else toast.error(r.message ?? "That didn't save."); }); }}>
-      <Icon key={hit} className={cx("size-5", now.on && "fill-current", hit > 0 && now.on && "animate-[burst_320ms_ease-out]")} aria-hidden />{now.count ? <span className="num">{now.count}</span> : null}
+      onClick={() => { const next = { on: !now.on, count: now.count === undefined ? undefined : now.count + (now.on ? -1 : 1) }; setHit(hit + 1); change(next); }}>
+      <Icon key={hit} filled={now.on} className={cx("size-5", hit > 0 && now.on && "animate-[burst_320ms_ease-out]")} aria-hidden />{now.count ? <span className="num">{now.count}</span> : null}
     </button>
   );
 }
@@ -122,7 +123,7 @@ export function PostCard({ post, onGone, whole }: { post: PostView; onGone?: () 
 }
 
 /** The list keeps loading as you scroll. `query` is the same filter the server used for the first page. */
-export function Feed({ first, query, name, canPost, empty }: { first: FeedPage; query: Record<string, string>; name?: string; canPost?: boolean; empty: ReactNode }) {
+export function Feed({ first, query, name, canPost, empty, cards = [] }: { first: FeedPage; query: Record<string, string>; name?: string; canPost?: boolean; empty: ReactNode; cards?: { key: string; node: ReactNode }[] }) {
   const [posts, setPosts] = useState(first.posts), [next, setNext] = useState(first.next), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const end = useRef<HTMLDivElement>(null), busy = useRef(false);
   async function more() {
@@ -147,8 +148,8 @@ export function Feed({ first, query, name, canPost, empty }: { first: FeedPage; 
   return (
     <div className="space-y-4">
       {canPost && name && <Compose name={name} onPosted={(p) => setPosts((x) => [p, ...x])} />}
-      {posts.map((p) => <PostCard key={p.id} post={p} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} />)}
-      {!posts.length && empty}
+      {mix(posts, cards).map(({ post: p, card }) => p ? <PostCard key={p.id} post={p} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} /> : <div key={card!.key} data-reveal>{card!.node}</div>)}
+      {!posts.length && !cards.length && empty}
       {next && <div ref={end} className="flex min-h-16 items-center justify-center text-muted" role="status">{state === "failed" ? <Button variant="secondary" size="sm" onClick={() => void more()}>Load more</Button> : "Loading more posts"}</div>}
     </div>
   );
@@ -173,8 +174,8 @@ export function Replies({ postId, name, first, canReply }: { postId: string; nam
 
 /* ---- People ---- */
 export function FollowButton({ id, on, size, light }: { id: string; on: boolean; size?: "sm" | "md"; light?: boolean }) {
-  const [real, setReal] = useState(on), [now, setNow] = useOptimistic(real), [, start] = useTransition();
-  return <button type="button" aria-pressed={now} className={cx(buttonClass(now ? "secondary" : "primary", size), light && "border-0! bg-white! text-[#1e1b4b]!")} onClick={() => start(async () => { setNow(!now); const r = await follow({ id, on: !now }); if (r.ok) setReal(!now); else toast.error(r.message); })}>{now && <Check />}{now ? "Following" : "Follow"}</button>;
+  const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
+  return <button type="button" aria-pressed={now} className={cx(buttonClass(now ? "secondary" : "primary", size), light && "border-0! bg-white! text-[#1e1b4b]!")} onClick={() => change(!now)}>{now && <Check />}{now ? "Following" : "Follow"}</button>;
 }
 export function EditBio({ bio }: { bio: string }) {
   const { pending, run } = useAction();

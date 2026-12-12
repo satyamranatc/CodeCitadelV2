@@ -1,29 +1,42 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check as CheckIcon, Copy, Moon, Sun, X } from "lucide-react";
+import { Check as CheckIcon, Copy, Moon, Sun, X } from "./icons";
 import { LayoutGroup, useDragControls } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "./link";
 import { usePathname, useRouter } from "next/navigation";
-import { useId, useState, useTransition, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Result } from "@/lib/action";
 import { Button, buttonClass, cx } from "./ui";
 
-/** Runs a server action, reports the outcome, and says whether it worked. */
+/**
+ * Runs a server action, reports the outcome, and says whether it worked. This is plain state on purpose:
+ * inside a React transition, one slow save would hold back every page change until it finished.
+ */
 export function useAction() {
-  const [pending, start] = useTransition();
-  function run<T>(call: () => Promise<Result<T>>, onDone?: (data: T | undefined) => void) {
-    start(async () => {
-      try {
-        const r = await call();
-        if (!r.ok) { toast.error(r.message); return; }
-        if (r.message) toast.success(r.message);
-        onDone?.(r.data);
-      } catch { toast.error("Couldn't reach the server. Check your connection and try again."); }
-    });
+  const [pending, setPending] = useState(false);
+  async function run<T>(call: () => Promise<Result<T>>, onDone?: (data: T | undefined) => void) {
+    setPending(true);
+    try {
+      const r = await call();
+      if (!r.ok) { toast.error(r.message); return; }
+      if (r.message) toast.success(r.message);
+      onDone?.(r.data);
+    } catch { toast.error("Couldn't reach the server. Check your connection and try again."); }
+    finally { setPending(false); }
   }
-  return { pending, run };
+  return { pending, run: <T,>(call: () => Promise<Result<T>>, onDone?: (data: T | undefined) => void) => void run(call, onDone) };
+}
+/** Shows a change at once and takes it back if the server refuses. It never holds up page changes either. */
+export function useInstant<T>(server: T, save: (next: T) => Promise<{ ok: boolean; message?: string }>) {
+  const [mine, setMine] = useState<{ value: T } | null>(null), now = mine ? mine.value : server;
+  const change = async (next: T) => {
+    setMine({ value: next });
+    const r = await save(next).catch(() => ({ ok: false, message: "Couldn't reach the server. Check your connection and try again." }));
+    if (!r.ok) { setMine({ value: now }); toast.error(r.message ?? "That didn't save."); }
+  };
+  return [now, (next: T) => void change(next)] as const;
 }
 
 /** A centred dialog on larger screens, and a sheet on phones that can be dragged down to close. */

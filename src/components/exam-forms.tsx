@@ -1,5 +1,5 @@
 "use client";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "./icons";
 import { useRouter } from "next/navigation";
 import Papa from "papaparse";
 import { useState } from "react";

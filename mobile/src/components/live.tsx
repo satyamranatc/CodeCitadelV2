@@ -1,7 +1,7 @@
 import type { Live, LiveActivity } from "@api";
 import { useIsFocused } from "expo-router";
 import { fetch as streamFetch } from "expo/fetch";
-import { Plus } from "lucide-react-native";
+import { Plus } from "./icons";
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";

@@ -1,6 +1,6 @@
 import type { Home, WeekItem } from "@api";
 import { router } from "expo-router";
-import { CalendarClock } from "lucide-react-native";
+import { CalendarClock } from "@/components/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { ClassTile, JoinClass, LiveDot } from "@/components/classes";
@@ -37,7 +37,7 @@ export default function HomeScreen() {
             {live ? <Focus live id={live.id} title={live.name} text={`${live.teacher} is teaching.`} cta="Join live class" href={`/classes/${live.id}/live`} /> : next && <Focus title={next.title} text={next.urgent === "In progress" ? "Your timer is running." : `${next.kind}${next.due ? `, due ${dateTime(next.due)}` : `, ${next.where}`}`} cta={next.kind === "Assignment" ? "Open assignment" : `Go to ${next.kind.toLowerCase()}`} href={next.href} />}
             {h.week.length > 0 && <Section title="This week"><Week items={h.week} /></Section>}
             {h.todo.length > 0 && <Section title="To do"><List>{h.todo.slice(0, 8).map((t) => <Row key={t.key} lead={<DateTile at={t.due} icon={<CalendarClock size={20} color={c.ink} />} />} title={t.title} sub={`${t.kind} in ${t.where}`} end={t.urgent ? <Badge tone={t.urgent === "Late" ? "danger" : "warn"}>{t.urgent}</Badge> : null} onPress={() => go(t.href)} />)}</List></Section>}
-            {h.scores.length > 0 && <Section title="Your scores" action={<Link onPress={() => router.push("/results")}>All results</Link>}><Card style={[ui.row, { gap: 20 }]}><Ring size={84} value={h.scores.reduce((n, s) => n + s.percentage, 0) / h.scores.length} /><View style={{ flex: 1 }}><T weight="medium">{h.scores.length === 1 ? "From your first result" : `Average of your last ${h.scores.length}`}</T><Muted size="small">Latest: {h.scores[0]!.title}, {h.scores[0]!.percentage}%</Muted></View></Card></Section>}
+            {h.scores.length > 0 && <Section title="Your scores" action={<Link onPress={() => router.push("/results")}>Report card</Link>}><Card style={[ui.row, { gap: 20 }]}><Ring size={84} value={h.scores.reduce((n, s) => n + s.percentage, 0) / h.scores.length} /><View style={{ flex: 1 }}><T weight="medium">{h.scores.length === 1 ? "From your first result" : `Average of your last ${h.scores.length}`}</T><Muted size="small">Latest: {h.scores[0]!.title}, {h.scores[0]!.percentage}%</Muted></View></Card></Section>}
             {classes}
           </>;
         }

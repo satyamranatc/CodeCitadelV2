@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/client";
 import { LectureEditor, SubmitPractice, Tick } from "@/components/syllabus";

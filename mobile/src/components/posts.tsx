@@ -2,7 +2,7 @@ import type { FeedPage, Person, Post } from "@api";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Bookmark, Ellipsis, Heart, MessageCircle } from "lucide-react-native";
+import { Bookmark, Ellipsis, Heart, MessageCircle } from "./icons";
 import { memo, useState, type ReactElement } from "react";
 import { ActivityIndicator, FlatList, Platform, RefreshControl, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from "react-native-reanimated";
@@ -47,9 +47,9 @@ export const PostCard = memo(function PostCard({ p, full, onGone }: { p: Post; f
       {Boolean(p.code) && <Code>{p.code}</Code>}
       {p.image && <Press label="Open photo" onPress={() => setBig(true)}><Image source={photoSource(p.image.id)} contentFit="cover" transition={160} cachePolicy="memory" accessibilityLabel={`Photo from ${p.author.name}`} style={{ width: "100%", aspectRatio: Math.max(0.8, p.image.width / p.image.height), borderRadius: 14, backgroundColor: c.sunken }} /></Press>}
       <View style={[ui.row, { gap: 4, marginLeft: -10, marginVertical: -6 }]}>
-        <Press label={`${p.liked ? "Unlike" : "Like"}, ${p.likes} likes`} selected={p.liked} onPress={() => void toggle("likePost", !p.liked)} style={act_}><Animated.View style={heart}><Heart size={21} color={p.liked ? c.danger : c.muted} fill={p.liked ? c.danger : "transparent"} /></Animated.View><T weight="medium" color={p.liked ? c.danger : c.muted}>{p.likes}</T></Press>
+        <Press label={`${p.liked ? "Unlike" : "Like"}, ${p.likes} likes`} selected={p.liked} onPress={() => void toggle("likePost", !p.liked)} style={act_}><Animated.View style={heart}><Heart size={21} color={p.liked ? c.danger : c.muted} filled={p.liked} /></Animated.View><T weight="medium" color={p.liked ? c.danger : c.muted}>{p.likes}</T></Press>
         <Press label={`${p.replies} replies`} onPress={open} style={act_}><MessageCircle size={21} color={c.muted} /><Muted weight="medium">{p.replies}</Muted></Press><View style={{ flex: 1 }} />
-        <Press label={p.saved ? "Remove from saved" : "Save"} selected={p.saved} onPress={() => void toggle("savePost", !p.saved)} style={act_}><Bookmark size={21} color={p.saved ? c.brandStrong : c.muted} fill={p.saved ? c.brandStrong : "transparent"} /></Press>
+        <Press label={p.saved ? "Remove from saved" : "Save"} selected={p.saved} onPress={() => void toggle("savePost", !p.saved)} style={act_}><Bookmark size={21} color={p.saved ? c.brandStrong : c.muted} filled={p.saved} /></Press>
       </View>
       {p.reports > 0 && me.role !== "student" && <View style={[ui.row, { gap: 10 }]}><Badge tone="warn">{`Reported by ${p.reports}`}</Badge><Link onPress={() => void run("clearReports", { id: p.id, what: "post" }, () => patchPost(p.id, (x) => ({ ...x, reports: 0 })))}>Keep post</Link></View>}
       <Sheet open={menu} onClose={() => setMenu(false)} title="Post"><Button kind="secondary" onPress={() => { setMenu(false); openPerson(p.author.id); }}>{`See ${p.author.name.split(" ")[0]}'s profile`}</Button>{p.author.id !== me.id && <Button kind="secondary" disabled={p.reported} onPress={() => { setMenu(false); void run("report", { id: p.id, what: "post" }, () => patchPost(p.id, (x) => ({ ...x, reported: true }))); }}>{p.reported ? "You reported this" : "Report to a teacher"}</Button>}{p.canDelete && <Button kind="danger" onPress={() => confirm("Delete this post?", "Its replies and photo go too. This can't be undone.", "Delete", () => { setMenu(false); void run("deletePost", { id: p.id }, () => { onGone?.(); patchPost(p.id, () => null); }); })}>Delete post</Button>}</Sheet>

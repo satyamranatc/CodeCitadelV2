@@ -1,5 +1,5 @@
 "use client";
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "./icons";
 import { useState } from "react";
 import { fmtDateTime, plural } from "@/lib/format";
 import { addComment, deleteAnnouncement, deleteComment, postAnnouncement } from "@/server/actions/classes";

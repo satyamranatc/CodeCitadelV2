@@ -4,7 +4,7 @@ import { getUser, AuthError, requirePollingUser } from "@/lib/session";
 import { pickRole, updateProfile } from "@/server/actions/account";
 import * as classes from "@/server/actions/classes";
 import * as community from "@/server/actions/community";
-import { beginAttempt, markAnswer, superviseAttempt } from "@/server/actions/exams";
+import { beginAttempt, markAnswer, startFeedback, superviseAttempt } from "@/server/actions/exams";
 import * as live from "@/server/actions/live";
 import { setProgress, submitSyllabusAssignment } from "@/server/actions/syllabus";
 
@@ -20,7 +20,7 @@ const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report
 const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
   updateProfile, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
   startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment,
-  beginAttempt, markAnswer, superviseAttempt, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
+  beginAttempt, markAnswer, superviseAttempt, startFeedback, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
 }));
 
 export async function POST(req: Request) {

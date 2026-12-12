@@ -1,4 +1,4 @@
-import { GraduationCap, Presentation } from "lucide-react-native";
+import { GraduationCap, Presentation } from "@/components/icons";
 import { View } from "react-native";
 import { Button, Card, confirm, Page, Press, T, Muted, ui, useAct } from "@/components/ui";
 import { useAuth, useMe } from "@/lib/auth";

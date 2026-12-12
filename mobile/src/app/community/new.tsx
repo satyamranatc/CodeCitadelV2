@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { Camera, CodeXml, ImageIcon, X } from "lucide-react-native";
+import { Camera, CodeXml, ImageIcon, X } from "@/components/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { Button, CodeField, confirm, Field, Muted, Page, Press, T, ui, useAct, useToast } from "@/components/ui";

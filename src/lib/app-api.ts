@@ -10,11 +10,24 @@ export interface WeekItem { at: string; title: string; href: string; what: strin
 export interface StudentHome {
   kind: "student"; classes: ClassCard[]; week: WeekItem[];
   todo: { key: string; href: string; title: string; kind: string; where: string; due: At; urgent: string }[];
-  scores: { id: string; title: string; percentage: number }[];
+  scores: { id: string; title: string; percentage: number }[]; cards: HomeCard[];
+}
+/** What the student's home mixes in between community posts. */
+export type HomeCard = { key: string } & (
+  | { kind: "todo"; href: string; title: string; what: string; where: string; due: At; urgent: string }
+  | { kind: "result"; href: string; title: string; subject: string; percentage: number; score: number; total: number; pending: boolean; at: At }
+  | { kind: "notice"; href: string; className: string; author: string; title: string; text: string; at: string }
+  | { kind: "opens"; href: string; title: string; where: string; at: string; minutes: number; questions: number }
+  | { kind: "practise"; topics: Topic[] }
+  | { kind: "progress"; average: number; scores: { id: string; title: string; percentage: number }[] });
+/** The teacher's and office's numbers for the last 30 days. */
+export interface Insights {
+  average: number | null; taken: number; days: { at: string; count: number }[]; exams: { id: string; title: string; average: number; count: number }[];
+  help: { id: string; name: string; average: number; count: number; attemptId: string }[]; posts: { id: string; author: string; text: string; photo: boolean; at: string; replies: number }[]; reported: number;
 }
 export interface TeacherHome {
   kind: "teacher"; classes: ClassCard[]; week: WeekItem[]; students: number; liveCode: number;
-  review: { href: string; title: string; count: number }[]; running: { id: string; title: string; working: number; end: At }[];
+  review: { href: string; title: string; count: number }[]; running: { id: string; title: string; working: number; end: At }[]; insights: Insights;
 }
 export type Home = StudentHome | TeacherHome;
 
@@ -52,10 +65,25 @@ export interface ExamStaff {
   rows: { id: string; name: string; score: number; total: number; percentage: number; toMark: number; band: string }[];
 }
 export interface ResultRow { id: string; title: string; subject: string; percentage: number; score: number; total: number; at: At; attemptNo: number; pending: boolean; open: boolean }
+export interface Feedback {
+  summary: string; goodAt: string[]; topics: { name: string; right: number; total: number }[]; mistakes: { question: number; whatHappened: string; remember: string }[];
+  roadmap: { title: string; what: string; practice: string; days: number }[]; nextGoal: string;
+}
+/** todo: can be written now. busy: the AI is full, and this turns back into todo by itself. marking and later: not yet. none: nothing to show. Content can be there while a newer one is written. */
+export interface FeedbackView { state: "ready" | "working" | "todo" | "busy" | "failed" | "marking" | "later" | "none"; content: Feedback | null; at: At }
+export interface ReportRow extends ResultRow { kind: "Exam" | "Quiz"; passed: boolean | null; correct: number; wrong: number; skipped: number; seconds: number; minutes: number | null; classAverage: number | null; feedback: boolean }
+export interface Report {
+  student: { name: string; roll: string; className: string }; subjects: string[]; subject: string; rows: ReportRow[];
+  totals: { marked: number; average: number; best: number; passed: number; judged: number; correct: number; wrong: number; skipped: number; seconds: number };
+  bySubject: { name: string; average: number; best: number; count: number }[]; progress: { id: string; title: string; at: At; you: number; classAverage: number | null }[];
+  topics: { weak: Topic[]; strong: Topic[] }; notes: string[];
+}
+export interface Topic { name: string; subject: string; right: number; total: number }
 export interface AttemptView {
   id: string; examId: string; title: string; student: string; staff: boolean; working: boolean; score: number; total: number; percentage: number; passed: boolean; waiting: number;
   correct: number; wrong: number; skipped: number; seconds: number; at: At; showKey: boolean; keyRule: "never" | "later" | ""; canMark: boolean;
   items: { id: string; n: number; text: string; imageUrl: string; code: string; coding: boolean; options: { id: string; text: string }[]; chosen: string; right: string; answerCode: string; verdict: string; tone: Tone; marks: number; max: number; feedback: string; byAi: boolean; explanation: string }[];
+  aiFeedback: FeedbackView; reason: string;
 }
 export interface Standing { id: string; name: string; points: number; exams: number; average: number | null; live: number; rank: number }
 export interface Board { classes: { id: string; name: string }[]; rows: Standing[] }

@@ -14,9 +14,9 @@ export async function examsForStudent(user: ReadyUser) {
 }
 
 export async function resultsForStudent(userId: string) {
-  const find = (m: typeof Attempt) => m.find({ studentId: userId, status: { $ne: "in-progress" } }).select("examId score totalMarks percentage submittedAt attemptNo status answers.needsReview").lean<AttemptDoc[]>();
+  const find = (m: typeof Attempt) => m.find({ studentId: userId, status: { $ne: "in-progress" } }).select("examId score totalMarks percentage submittedAt attemptNo status correctCount wrongCount skippedCount timeTaken answers.needsReview").lean<AttemptDoc[]>();
   const all = [...(await find(Attempt)), ...(await find(AttemptArchive))].sort((a, b) => +new Date(b.submittedAt ?? 0) - +new Date(a.submittedAt ?? 0));
-  const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
+  const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks duration kind").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
   return all.map((a) => ({ attempt: a, exam: exams.get(String(a.examId)) ?? null, pending: a.answers.some((x) => x.needsReview) }));
 }
 
@@ -80,5 +80,5 @@ export async function teacherHome(user: ReadyUser) {
     ...upcoming.map((e) => ({ at: e.startDate, title: e.title, href: `/exams/${e._id}`, what: "Opens" })),
     ...dueSoon.map((w) => ({ at: w.dueAt!, title: w.title, href: `/classes/${w.batch}/classwork/${w._id}`, what: "Due" })),
   ];
-  return { classes, review, running, liveCode, students, upcoming, week };
+  return { classes, exams, review, running, liveCode, students, upcoming, week };
 }

@@ -1,20 +1,23 @@
 import type { AttemptView } from "@api";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { ExamFeedback } from "@/components/feedback";
 import { Badge, Button, Card, Code, Empty, Field, Muted, Note, Option, Page, Ready, Ring, T, ui, useAct } from "@/components/ui";
 import { useView } from "@/lib/api";
 import { dateTime, duration } from "@/lib/format";
 import { useColors } from "@/lib/theme";
 
 export default function Attempt() {
-  const { id } = useLocalSearchParams<{ id: string }>(), view = useView<AttemptView>(`attempts/${id}`, 30_000), c = useColors();
+  const { id } = useLocalSearchParams<{ id: string }>(), view = useView<AttemptView>(`attempts/${id}`, 30_000), c = useColors(), { load } = view, writing = view.data?.aiFeedback?.state === "working";
+  useEffect(() => { if (!writing) return; const t = setInterval(() => void load(), 3000); return () => clearInterval(t); }, [writing, load]);
   return (
     <Page view={view}><Ready view={view}>{(a) => a.working ? <Empty title={a.staff ? `${a.student} is still writing` : "You're still writing this exam"} action={<Button onPress={() => router.replace(`/exams/${a.examId}`)}>{a.staff ? "Open monitor" : "Continue exam"}</Button>} /> : <>
       <View style={{ gap: 4 }}><T size="h1">{a.title}</T><Muted>{[a.staff && a.student, a.at && `Submitted ${dateTime(a.at)}`].filter(Boolean).join(", ")}</Muted></View>
       <Card style={{ gap: 20 }}><View style={[ui.row, { gap: 20 }]}><Ring size={108} value={a.percentage} /><View style={{ flex: 1, gap: 8 }}><T size="h2">{a.score} out of {a.total}</T>{a.waiting ? <Badge tone="warn">{`${a.waiting} ${a.staff ? "to mark" : "being marked"}`}</Badge> : <Badge tone={a.passed ? "brand" : "neutral"}>{a.passed ? "Passed" : "Below pass mark"}</Badge>}</View></View>
         <View style={[ui.row, { borderTopWidth: 1, borderColor: c.line, paddingTop: 16 }]}>{([["Correct", a.correct], ["Wrong", a.wrong], ["Skipped", a.skipped], ["Time", duration(a.seconds)]] as const).map(([k, v]) => <View key={k} style={{ flex: 1 }}><T size="h3">{v}</T><Muted size="small">{k}</Muted></View>)}</View></Card>
+      {a.aiFeedback && <ExamFeedback attemptId={a.id} view={a.aiFeedback} staff={a.staff} reload={load} />}
       {Boolean(a.keyRule) && <Note tone="neutral">{a.keyRule === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers appear here after the exam closes."}</Note>}
       <View style={{ gap: 14 }}>{a.items.map((q) => <Card key={q.id} style={{ gap: 14 }}>
         <View style={[ui.row, { justifyContent: "space-between" }]}><Muted>Question {q.n}</Muted>{Boolean(q.verdict) && <Badge tone={q.tone}>{q.verdict}</Badge>}</View><T weight="medium" selectable>{q.text}</T>

@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList } from "lucide-react";
+import { BookOpen, ClipboardList } from "@/components/icons";
 import type { Metadata } from "next";
 import { ClassworkEditor } from "@/components/classwork-forms";
 import { Badge, Button, DateTile, Empty, List, Row, Section } from "@/components/ui";

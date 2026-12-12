@@ -1,0 +1,103 @@
+import "server-only";
+import { after } from "next/server";
+import { UserError } from "@/lib/action";
+import { AiBusy, aiConfigured, writeFeedback } from "@/lib/ai";
+import type { FeedbackView } from "@/lib/app-api";
+import { attemptsAllowed, deadlineOf, isOverdue } from "@/lib/exam-core";
+import { basisOf, feedbackMode } from "@/lib/feedback-core";
+import { Attempt, Exam, Feedback } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
+import type { ReadyUser } from "@/lib/session";
+import type { AttemptDoc, ExamDoc, FeedbackDoc } from "@/lib/types";
+import { resultsForStudent } from "./dashboard";
+import { finalize, gradePendingCode } from "./exams";
+import { attemptForPage } from "./results";
+
+/** All AI tries together must finish inside the 60 second server limit. After STUCK_MS the server that was writing is gone. */
+const BUDGET_MS = 45_000, STUCK_MS = 75_000, RETRY_MS = 10 * 60_000, MAX_TRIES = 6, DAY = 86_400_000;
+type Page = NonNullable<Awaited<ReturnType<typeof attemptForPage>>>;
+
+const modeOf = ({ exam, attempt, latestNo }: Page) => feedbackMode(exam, attempt.status, latestNo < attemptsAllowed(exam));
+const age = (d: FeedbackDoc) => Date.now() - +new Date(d.startedAt);
+/** Being told "full" is nobody's mistake, so it never uses up the tries. It only waits longer each time, up to five minutes. */
+const canTry = (d: FeedbackDoc) => d.status === "busy" || d.tries < MAX_TRIES || age(d) > DAY;
+const resting = (d: FeedbackDoc) => d.status === "busy" && age(d) < Math.min(10, d.tries) * 30_000;
+
+/** What the result page should show: the saved feedback, or plainly why there is none yet. */
+export async function feedbackFor(page: Page): Promise<FeedbackView> {
+  const nothing = (state: FeedbackView["state"]): FeedbackView => ({ state, content: null, at: null });
+  const { attempt, staff, items } = page;
+  if (attempt.status === "in-progress" || !items.length) return nothing("none");
+  const doc = await Feedback.findById(attempt._id).lean<FeedbackDoc>();
+  const saved = doc?.content ? { content: doc.content, at: doc.readyAt ? new Date(doc.readyAt).toISOString() : null } : null;
+  if (staff) return saved ? { state: "ready", ...saved } : nothing("none");
+
+  const mode = modeOf(page);
+  // A reopened exam hides saved feedback that explains the answers, until it closes again.
+  if (!mode || (doc?.withAnswers && mode !== "full")) return nothing("later");
+  if (items.some((x) => x.a.needsReview)) return saved ? { state: "ready", ...saved } : nothing("marking");
+  const show = (state: FeedbackView["state"]) => ({ state, content: saved?.content ?? null, at: saved?.at ?? null });
+  if (doc?.status === "ready" && doc.basis === basisOf(items)) return show("ready");
+  if (!aiConfigured()) return saved ? show("ready") : nothing("none");
+  if (!doc) return nothing("todo");
+  if (doc.status === "working" && age(doc) < STUCK_MS) return show("working");
+  if (doc.status === "busy") return show(resting(doc) ? "busy" : "todo");
+  if (!canTry(doc)) return show(saved ? "ready" : "failed");
+  // Marks changed since it was written, or an old failure: start again without being asked.
+  return show(doc.status === "ready" || age(doc) > RETRY_MS ? "todo" : "failed");
+}
+
+/** Only one writer at a time per attempt, however many tabs or phones have the page open. */
+export async function beginFeedback(attemptId: string, user: ReadyUser) {
+  const page = await attemptForPage(attemptId, user);
+  if (!page || page.staff) throw new UserError("That result isn't available.");
+  const { exam, items } = page, mode = modeOf(page);
+  if (!mode) throw new UserError("Feedback opens after the exam closes.");
+  if (!items.length) throw new UserError("The questions of this exam were removed, so there is nothing to look at.");
+  if (items.some((x) => x.a.needsReview)) throw new UserError("Feedback comes after all your answers are marked.");
+  if (!aiConfigured()) throw new UserError("Feedback isn't switched on yet.");
+  const existing = await Feedback.findById(attemptId).lean<FeedbackDoc>(), basis = basisOf(items), startedAt = new Date();
+  if (existing?.status === "ready" && existing.basis === basis) return;
+  if (existing && !canTry(existing)) throw new UserError("This didn't work several times. Try again tomorrow.");
+  if (existing && ((existing.status === "working" && age(existing) < STUCK_MS) || resting(existing))) return;
+  await rateLimit("feedback", user.id, 40, 3600);
+  if (existing) {
+    const claimed = await Feedback.updateOne({ _id: attemptId, startedAt: existing.startedAt, status: existing.status }, { $set: { status: "working", startedAt }, $inc: { tries: 1 } });
+    if (!claimed.modifiedCount) return; // another tab got there first
+  } else {
+    try { await Feedback.create({ _id: attemptId, student: user.id, exam: exam._id, subject: exam.subject, status: "working", startedAt, tries: 1 } as object); }
+    catch (err) { if ((err as { code?: number }).code === 11000) return; throw err; }
+  }
+  after(() => write(page, mode === "full", startedAt, basis));
+}
+
+async function write({ attempt, exam, items }: Page, full: boolean, startedAt: Date, basis: string) {
+  // If this ran so long that someone else took over, their result stands.
+  const mine = { _id: attempt._id, startedAt };
+  try {
+    const student = String(attempt.studentId), ended = +new Date(attempt.submittedAt ?? Date.now());
+    const [results, notes] = await Promise.all([
+      resultsForStudent(student),
+      Feedback.find({ student, subject: exam.subject, _id: { $ne: attempt._id }, "content.topics": { $exists: true } }).sort({ readyAt: -1 }).limit(8).select("content.topics.name").lean<FeedbackDoc[]>(),
+    ]);
+    const past = results.filter((r) => !r.pending && r.exam?.subject === exam.subject && String(r.attempt._id) !== String(attempt._id) && +new Date(r.attempt.submittedAt ?? 0) < ended)
+      .slice(0, 5).reverse().map((r) => ({ title: r.exam!.title, percentage: r.attempt.percentage }));
+    const topics = [...new Set(notes.flatMap((n) => n.content?.topics.map((t) => t.name) ?? []))].slice(0, 15);
+    const content = await writeFeedback({ exam, attempt, items, past, topics, full }, BUDGET_MS);
+    await Feedback.updateOne(mine, { $set: { status: "ready", content, withAnswers: full, basis, readyAt: new Date(), tries: 0 } });
+  } catch (err) {
+    console.warn("[feedback]", err instanceof Error ? err.message : err);
+    await Feedback.updateOne(mine, { $set: { status: err instanceof AiBusy ? "busy" : "failed" } }).catch(() => {});
+  }
+}
+
+/** An exam left open when the browser closed is handed in with its saved answers, so history is complete. */
+export async function closeOverdue(studentId: string) {
+  const open = await Attempt.find({ studentId, status: "in-progress" }).select("examId startedAt extraMinutes").lean<AttemptDoc[]>();
+  if (!open.length) return;
+  const minutes = new Map((await Exam.find({ _id: { $in: open.map((a) => a.examId) } }).select("duration").lean<ExamDoc[]>()).map((e) => [String(e._id), e.duration]));
+  const late = open.filter((a) => { const m = minutes.get(String(a.examId)); return m !== undefined && isOverdue(deadlineOf(a, m)); }).map((a) => String(a._id));
+  if (!late.length) return;
+  await Promise.all(late.map((id) => finalize(id, "time")));
+  after(() => Promise.all(late.map(gradePendingCode)));
+}

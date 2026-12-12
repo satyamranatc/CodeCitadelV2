@@ -15,6 +15,7 @@ const OWN: Spec[] = [
   ["classworksubmissions", { batch: 1, status: 1 }], ["classworksubmissions", { student: 1, status: 1 }],
   ["classcomments", { parent: 1, privateFor: 1, createdAt: 1 }],
   ["attemptarchives", { examId: 1, studentId: 1 }], ["attemptarchives", { studentId: 1, submittedAt: -1 }],
+  ["examfeedback", { student: 1, readyAt: -1 }],
   ["monitorevents", { examId: 1, _id: 1 }], ["monitorevents", { attemptId: 1, at: 1 }],
   ["communityposts", { author: 1, _id: -1 }], ["communityposts", { tags: 1, _id: -1 }], ["communityposts", { saves: 1, _id: -1 }], ["communityreplies", { post: 1, _id: 1 }],
   ["communitymembers", { following: 1 }], ["communitynotices", { to: 1, at: -1 }], ["communitynotices", { at: 1 }, { expireAfterSeconds: 90 * 86_400 }],

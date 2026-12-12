@@ -26,7 +26,7 @@ export async function attemptForPage(id: string, user: ReadyUser) {
   ]);
   const byId = new Map(questions.map((q) => [String(q._id), q]));
   const items = attempt.answers.flatMap((a) => { const q = byId.get(String(a.questionId)); return q ? [{ a, q }] : []; });
-  return { attempt, exam, staff, archived: !current, showKey, items, student, others, risk: riskScore(events), events: events.map((e) => ({ id: String(e._id), label: isSignal(e.type) ? SIGNALS[e.type].label : e.type, at: e.at, durationMs: e.durationMs, detail: e.detail })) };
+  return { attempt, exam, staff, archived: !current, latestNo, showKey, items, student, others, risk: riskScore(events), events: events.map((e) => ({ id: String(e._id), label: isSignal(e.type) ? SIGNALS[e.type].label : e.type, at: e.at, durationMs: e.durationMs, detail: e.detail })) };
 }
 
 export async function examResults(exam: ExamDoc) {

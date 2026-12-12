@@ -1,6 +1,6 @@
 import type { Around } from "@api";
 import { router, useLocalSearchParams } from "expo-router";
-import { Bell, PenLine, X } from "lucide-react-native";
+import { Bell, PenLine, X } from "@/components/icons";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

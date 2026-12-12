@@ -1,25 +1,43 @@
 import type { Metadata } from "next";
-import { ScoreBars } from "@/components/home";
-import { Badge, DateTile, Empty, List, Meter, PageHeader, Panel, Ring, Row, Section } from "@/components/ui";
+import Link from "@/components/link";
+import { PrintButton } from "@/components/print-button";
+import { AnswerSplit, Progress, TopicList } from "@/components/report";
+import { Badge, cx, DateTile, Empty, Facts, List, Meter, PageHeader, Panel, Ring, Row, Section } from "@/components/ui";
 import { connectDb } from "@/lib/db";
-import { fmtDate, plural } from "@/lib/format";
+import { fmtDate, fmtDuration, fmtTimeShort, plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
-import { resultsForStudent } from "@/server/dashboard";
-export const metadata: Metadata = { title: "Results" };
-export default async function MyResults() {
-  const user = await requirePageUser("student");
+import { reportFor } from "@/server/report";
+export const metadata: Metadata = { title: "Report card" };
+
+export default async function ReportCard({ searchParams }: PageProps<"/results">) {
+  const user = await requirePageUser("student"), { subject } = await searchParams;
   await connectDb();
-  const rows = await resultsForStudent(user.id);
-  const marked = rows.filter((r) => !r.pending), average = marked.length ? marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length : 0;
-  const subjects = [...new Set(rows.filter((r) => !r.pending).map((r) => r.exam?.subject).filter((s): s is string => Boolean(s)))].map((s) => { const own = rows.filter((r) => !r.pending && r.exam?.subject === s); return { s, avg: Math.round(own.reduce((n, r) => n + r.attempt.percentage, 0) / own.length), n: own.length }; }).sort((a, b) => a.avg - b.avg);
-  if (!rows.length) return <><PageHeader title="Your results" /><Empty title="No results yet">Finish an exam or quiz and your marks will be kept here.</Empty></>;
+  const r = await reportFor(user, typeof subject === "string" ? subject : undefined), { totals: t } = r;
+  if (!r.rows.length) return <><PageHeader title="Report card" /><Empty title="Nothing here yet">Finish an exam or quiz. Your marks, feedback and charts will be kept here.</Empty></>;
+  const chip = (href: string, label: string, on: boolean) => <Link key={label} href={href} aria-current={on ? "page" : undefined} className={cx("inline-flex min-h-11 items-center rounded-full border px-4 font-medium whitespace-nowrap transition-colors", on ? "border-brand bg-brand text-on-brand" : "border-line bg-surface text-muted hover:text-ink")}>{label}</Link>;
   return (
-    <><PageHeader title="Your results" lead={marked.length ? `${plural(marked.length, "result")} so far.` : "Your answers are still being marked."} />
-      {marked.length > 0 && <Panel className="mb-10 grid gap-x-12 gap-y-8 p-5 sm:p-7 lg:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="flex items-center gap-5"><Ring value={average} className="size-32 text-3xl" /><div><h2>Average</h2><p className="text-muted">Best {Math.round(Math.max(...marked.map((r) => r.attempt.percentage)))}%</p></div></div>
-        <div className="grid gap-x-12 gap-y-8 md:grid-cols-2"><section><h2 className="mb-4 text-base!">By subject</h2><ul className="space-y-4">{subjects.map((x) => <li key={x.s}><p className="mb-1.5 flex justify-between gap-4"><span className="truncate font-medium">{x.s}</span><span className="num font-medium">{x.avg}%</span></p><Meter value={x.avg} label={`${x.avg}%`} /></li>)}</ul></section>
-          {marked.length > 2 && <section><h2 className="mb-4 text-base!">Latest scores</h2><ScoreBars scores={marked.slice(0, 10).reverse().map(({ attempt, exam }) => ({ href: `/attempts/${attempt._id}`, title: exam?.title ?? "Removed exam", value: Math.round(attempt.percentage) }))} /></section>}</div>
-      </Panel>}
-      <Section title="Every attempt"><List>{rows.map(({ attempt: a, exam, pending }) => <Row key={String(a._id)} href={exam ? `/attempts/${a._id}` : undefined} lead={pending ? <DateTile date={a.submittedAt} /> : <Ring value={a.percentage} className="size-12 text-sm" />} title={<>{exam?.title ?? "Removed exam"}{(a.attemptNo ?? 1) > 1 && <span className="font-normal text-muted">, attempt {a.attemptNo}</span>}</>} sub={[exam?.subject, a.submittedAt && fmtDate(a.submittedAt)].filter(Boolean).join(", ")} end={pending ? <Badge tone="warn">Being marked</Badge> : <span className="num text-sm text-muted">{a.score} of {a.totalMarks}</span>} />)}</List></Section></>
+    <>
+      <PageHeader title="Report card" lead={[r.student.name, r.student.roll, r.subject || r.student.className].filter(Boolean).join(", ")}><PrintButton /></PageHeader>
+      {r.subjects.length > 1 && <nav aria-label="Subject" className="-mx-4 mb-8 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 print:hidden">{chip("/results", "All subjects", !r.subject)}{r.subjects.map((s) => chip(`/results?subject=${encodeURIComponent(s)}`, s, r.subject === s))}</nav>}
+      {t.marked === 0 ? <p className="mb-8 rounded-2xl border border-line bg-surface px-5 py-4">Your answers are still being marked. Your charts appear here after that.</p> : <div className="mb-10 space-y-5">
+        <Panel className="flex flex-wrap items-center gap-x-14 gap-y-6 p-5 sm:p-7">
+          <div className="flex items-center gap-5"><Ring value={t.average} className="size-32 text-3xl" /><div><h2>Average score</h2><p className="text-muted">From {plural(t.marked, "result")}</p></div></div>
+          <Facts items={[["Best", `${t.best}%`], ...(t.judged ? [["Passed", `${t.passed} of ${t.judged}`] as [string, string]] : []), ["Time in exams", fmtDuration(t.seconds)]]} />
+        </Panel>
+        {r.notes.length > 0 && <Panel className="p-5 sm:p-7"><h2 className="mb-3">What your results show</h2><ul className="max-w-[72ch] list-disc space-y-2 pl-5 marker:text-brand">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul></Panel>}
+        <div className="grid gap-5 lg:grid-cols-2">
+          {r.progress.length > 1 && <Panel className="p-5 sm:p-7 lg:col-span-2"><h2 className="mb-6">Your scores over time</h2><Progress points={r.progress} /></Panel>}
+          <Panel className="p-5 sm:p-7"><h2 className="mb-5">How you answered</h2><AnswerSplit {...t} /></Panel>
+          {r.bySubject.length > 0 && !r.subject && <Panel className="p-5 sm:p-7"><h2 className="mb-5">By subject</h2><ul className="space-y-4">{r.bySubject.map((s) => <li key={s.name}><p className="mb-1.5 flex justify-between gap-4"><span className="min-w-0 truncate font-medium">{s.name}<span className="font-normal text-muted">, {plural(s.count, "result")}</span></span><span className="num font-medium">{s.average}%</span></p><Meter value={s.average} label={`${s.average}% average`} /></li>)}</ul></Panel>}
+          {r.topics.weak.length > 0 && <Panel className="p-5 sm:p-7"><h2>Practise these first</h2><p className="mt-1 mb-5 text-muted">Questions you got right, from all your feedback.</p><TopicList topics={r.topics.weak} showSubject={!r.subject} /></Panel>}
+          {r.topics.strong.length > 0 && <Panel className="p-5 sm:p-7"><h2>You know these well</h2><p className="mt-1 mb-5 text-muted">Questions you got right, from all your feedback.</p><TopicList topics={r.topics.strong} showSubject={!r.subject} /></Panel>}
+        </div>
+      </div>}
+      <Section title="Past exams" end={<span className="num text-muted">{r.rows.length}</span>}><List>{r.rows.map((x) => <Row key={x.id} href={x.open ? `/attempts/${x.id}` : undefined}
+        lead={x.pending ? <DateTile date={x.at} /> : <Ring value={x.percentage} className="size-12 text-sm" />}
+        title={<>{x.title}{x.attemptNo > 1 && <span className="font-normal text-muted">, attempt {x.attemptNo}</span>}</>}
+        sub={<><span className="block">{[x.subject, x.at && `${fmtDate(x.at)}, ${fmtTimeShort(x.at)}`].filter(Boolean).join(", ")}</span>{!x.pending && <span className="num block">{[`${x.correct} right`, `${x.wrong} wrong`, `${x.skipped} skipped`, `took ${fmtDuration(x.seconds)}`, x.classAverage !== null && `class average ${x.classAverage}%`].filter(Boolean).join(", ")}</span>}</>}
+        end={x.pending ? <Badge tone="warn">Being marked</Badge> : <span className="flex flex-col items-end gap-1.5"><span className="num font-medium">{x.score} of {x.total}</span>{x.passed !== null && <Badge tone={x.passed ? "brand" : "neutral"}>{x.passed ? "Passed" : "Not passed"}</Badge>}{x.feedback && <span className="text-sm text-muted print:hidden">Feedback saved</span>}</span>} />)}</List></Section>
+    </>
   );
 }

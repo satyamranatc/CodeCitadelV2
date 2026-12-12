@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { CalendarClock, ChevronRight } from "lucide-react";
+import { CalendarClock, ChevronRight } from "./icons";
 import Link from "./link";
 import type { ComponentProps, ReactNode } from "react";
 import { dayParts, initials } from "@/lib/format";

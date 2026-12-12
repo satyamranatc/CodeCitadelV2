@@ -164,3 +164,15 @@ export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports
 export interface PostImageDoc { _id: Id; owner: Id; data: Buffer }
 export interface MemberDoc { _id: Id; bio: string; following: Id[]; paused: boolean; seenAt?: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
+
+/* ---- Exam feedback ---- */
+export interface FeedbackContent {
+  summary: string; goodAt: string[]; topics: { name: string; right: number; total: number }[];
+  mistakes: { question: number; whatHappened: string; remember: string }[];
+  roadmap: { title: string; what: string; practice: string; days: number }[]; nextGoal: string;
+}
+/** Its id is the attempt's id, which stays the same when a retake moves the attempt to the archive. */
+export interface FeedbackDoc {
+  _id: Id; student: Id; exam: Id; subject: string; status: "working" | "ready" | "failed" | "busy";
+  startedAt: Date; tries: number; content?: FeedbackContent | null; withAnswers: boolean; basis: string; readyAt?: Date | null;
+}

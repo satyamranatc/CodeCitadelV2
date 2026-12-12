@@ -13,8 +13,11 @@ import { commentsFor } from "./comments";
 import { activity, around, feed, inExam, onePost, profile, refuseInExam, repliesTo, reported } from "./community";
 import { examsForStudent, resultsForStudent, studentHome, teacherHome } from "./dashboard";
 import { findExam, ownsExam, studentCanOpen } from "./exams";
+import { feedbackFor } from "./feedback";
+import { insightsFor, studentCards } from "./home";
 import { leaderboard } from "./leaderboard";
 import { activeSession } from "./live";
+import { reportFor } from "./report";
 import { attemptForPage, examResults } from "./results";
 
 /**
@@ -35,6 +38,7 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
     case "classes": return id ? classView(user, id, part, sub) : listClasses(user);
     case "exams": return id ? exam(user, id) : exams(user);
     case "results": return user.role === "student" ? results(user) : null;
+    case "report": return user.role === "student" ? reportFor(user, q.get("subject") ?? undefined) : null;
     case "attempts": return id ? attempt(user, id) : null;
     case "leaderboard": { const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, q.get("period") === "month")) satisfies A.Board; }
     case "community": return community(user, q, id, part);
@@ -54,10 +58,10 @@ async function home(user: ReadyUser): Promise<A.Home> {
   const week = (w: { at: Date | string; title: string; href: string; what: string }[]) => w.map((x) => ({ ...x, at: at(x.at) }));
   if (user.role === "student") {
     const h = await studentHome(user);
-    return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })) };
+    return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })), cards: await studentCards(user, h) };
   }
   const h = await teacherHome(user);
-  return { kind: "teacher", classes: h.classes, week: week(h.week), students: h.students, liveCode: h.liveCode, review: h.review, running: h.running.map((r) => ({ ...r, end: iso(r.end) })) };
+  return { kind: "teacher", classes: h.classes, week: week(h.week), students: h.students, liveCode: h.liveCode, review: h.review, running: h.running.map((r) => ({ ...r, end: iso(r.end) })), insights: await insightsFor(user, h.exams) };
 }
 
 /* ---- Classes ---- */
@@ -182,7 +186,7 @@ async function attempt(user: ReadyUser, id: string): Promise<A.AttemptView | nul
   const { attempt: a, exam: e, staff, showKey } = r, working = a.status === "in-progress";
   return {
     id, examId: String(e._id), title: e.title, student: r.student?.name ?? "Removed student", staff, working, score: a.score, total: a.totalMarks, percentage: Math.round(a.percentage), passed: a.score >= e.passingMarks, waiting: r.items.filter((x) => x.a.needsReview).length,
-    correct: a.correctCount, wrong: a.wrongCount, skipped: a.skippedCount, seconds: a.timeTaken, at: iso(a.submittedAt), showKey, keyRule: showKey ? "" : e.answerVisibility === "never" ? "never" : examPhase(e) !== "closed" ? "later" : "", canMark: staff && !r.archived && !working,
+    correct: a.correctCount, wrong: a.wrongCount, skipped: a.skippedCount, seconds: a.timeTaken, at: iso(a.submittedAt), showKey, keyRule: showKey ? "" : e.answerVisibility === "never" ? "never" : examPhase(e) !== "closed" ? "later" : "", canMark: staff && !r.archived && !working, aiFeedback: await feedbackFor(r), reason: staff ? "" : a.submitReason ?? "",
     // While the exam is being written nothing is sent, and afterwards the key only if the teacher's rule allows it.
     items: working ? [] : r.items.map(({ a: ans, q }, i) => {
       const coding = q.questionType === "practical", skipped = coding ? !ans.submittedCode?.trim() : !ans.selectedAnswer, show = showKey || coding || skipped;

@@ -1,5 +1,5 @@
 import type { Comment } from "@api";
-import { Send, Trash2 } from "lucide-react-native";
+import { Send, Trash2 } from "./icons";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 import { ago } from "@/lib/format";

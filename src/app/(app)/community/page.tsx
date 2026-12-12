@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { Bell } from "@/components/icons";
 import type { Metadata } from "next";
 import { Feed } from "@/components/community";
 import Link from "@/components/link";

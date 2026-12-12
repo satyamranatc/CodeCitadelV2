@@ -1,6 +1,6 @@
 import type { Post, Reply } from "@api";
 import { router, useLocalSearchParams } from "expo-router";
-import { Flag, Trash2 } from "lucide-react-native";
+import { Flag, Trash2 } from "@/components/icons";
 import { View } from "react-native";
 import { SendBox } from "@/components/comments";
 import { patchPost, PostCard, Rich, Role } from "@/components/posts";

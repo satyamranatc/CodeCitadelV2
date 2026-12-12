@@ -1,54 +1,68 @@
 import "server-only";
 import { z } from "zod";
 import { UserError } from "./action";
+import { feedbackPrompt, feedbackSchema, toContent, type PromptInput } from "./feedback-core";
 import type { TestCase, TestResult } from "./types";
 
-const GROQ_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"];
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-flash-latest"];
+// Best first. On Groq's free plan each model has its own limit of 8,000 tokens a minute, so a busy class spills over to the next.
+const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
 
 export const aiConfigured = () => Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY);
 
-async function groq(model: string, system: string, prompt: string) {
+/** The service is full right now, so the same request is worth repeating a little later. */
+export class AiBusy extends UserError {}
+class HttpError extends Error { constructor(model: string, readonly status: number) { super(`${model}: HTTP ${status}`); } }
+
+async function groq(model: string, system: string, prompt: string, ms = 45_000) {
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST", signal: AbortSignal.timeout(45_000),
+    method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
     body: JSON.stringify({
       model, temperature: 0.2, response_format: { type: "json_object" },
       messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     }),
   });
-  if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
+  if (!res.ok) throw new HttpError(model, res.status);
   return (await res.json()).choices?.[0]?.message?.content as string;
 }
-async function gemini(model: string, system: string, prompt: string) {
+async function gemini(model: string, system: string, prompt: string, ms = 60_000) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST", signal: AbortSignal.timeout(60_000),
+    method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: prompt }] }],
       generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
     }),
   });
-  if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
+  if (!res.ok) throw new HttpError(model, res.status);
   return (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text as string;
 }
 
-/** Tries each configured model until one returns JSON that matches the schema. */
-async function askJson<S extends z.ZodType>(schema: S, system: string, prompt: string): Promise<z.output<S>> {
+/**
+ * Tries each configured model until one returns JSON that matches the schema. With `feedback`, the models that
+ * write the plainest English go first, and everything together has to finish inside the time given.
+ */
+async function askJson<S extends z.ZodType>(schema: S, system: string, prompt: string, feedback?: { budgetMs: number }): Promise<z.output<S>> {
+  const end = feedback ? Date.now() + feedback.budgetMs : Infinity, limit = () => (feedback ? Math.min(20_000, end - Date.now()) : undefined);
+  const [big, plain, small] = GROQ_MODELS, first = feedback ? [plain, big, small] : GROQ_MODELS, second = feedback ? GEMINI_MODELS.toReversed() : GEMINI_MODELS;
   const tries = [
-    ...(process.env.GROQ_API_KEY ? GROQ_MODELS.map((m) => () => groq(m, system, prompt)) : []),
-    ...(process.env.GEMINI_API_KEY ? GEMINI_MODELS.map((m) => () => gemini(m, system, prompt)) : []),
+    ...(process.env.GROQ_API_KEY ? first.map((m) => () => groq(m!, system, prompt, limit())) : []),
+    ...(process.env.GEMINI_API_KEY ? second.map((m) => () => gemini(m, system, prompt, limit())) : []),
   ];
   if (!tries.length) throw new UserError("AI is not set up on this server. Add GROQ_API_KEY or GEMINI_API_KEY.");
+  let busy = false;
   for (const attempt of tries) {
+    if (end - Date.now() < 3000) break;
     try {
-      const text = (await attempt()).replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+      const text = (await attempt()).replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
       return schema.parse(JSON.parse(text));
     } catch (err) {
+      if (err instanceof HttpError && (err.status === 429 || err.status === 503)) busy = true;
       console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);
     }
   }
-  throw new UserError("The AI service didn't return a usable answer. Try again in a minute.");
+  throw new (busy ? AiBusy : UserError)("The AI service didn't return a usable answer. Try again in a minute.");
 }
 
 const text = z.coerce.string().default("");
@@ -144,4 +158,11 @@ Return {"summary": string, "partScores": [{"partTitle": string, "score": number,
   const grade = percentage >= 90 ? "A+" : percentage >= 80 ? "A" : percentage >= 70 ? "B+" : percentage >= 60 ? "B"
     : percentage >= 50 ? "C" : percentage >= 40 ? "D" : "Needs Revision";
   return { score, maxScore, percentage, grade, summary: r.summary, partScores, strengths: r.strengths.slice(0, 4), improvements: r.improvements.slice(0, 4), evaluatedAt: new Date() };
+}
+
+/** The student's name is never sent. Scores and counts in the result come from the marks, not from the AI. */
+export async function writeFeedback(input: PromptInput, budgetMs: number) {
+  const { system, prompt } = feedbackPrompt(input, `EXAM_${crypto.randomUUID()}`);
+  const usable = feedbackSchema.transform((r, ctx) => toContent(r, input.items, input.full) ?? (ctx.addIssue("gave an answer away, or too little was left"), z.NEVER));
+  return askJson(usable, system, prompt, { budgetMs });
 }

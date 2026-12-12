@@ -10,6 +10,7 @@ import { parseRow } from "@/lib/question-import";
 import { rateLimit } from "@/lib/rate-limit";
 import type { AttemptDoc, QuestionDoc } from "@/lib/types";
 import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, type Paper } from "../exams";
+import { beginFeedback } from "../feedback";
 
 const STAFF = ["teacher", "admin"] as const;
 const refresh = (id: string) => revalidatePath(`/exams/${id}`, "layout");
@@ -190,4 +191,8 @@ export async function markAnswer(input: unknown) {
     revalidatePath(`/attempts/${attemptId}`); refresh(String(attempt.examId));
     return { message: "Marks saved" };
   });
+}
+/** Begins writing exam feedback and returns at once. The page keeps checking until it is ready. */
+export async function startFeedback(input: unknown) {
+  return run(["student"], z.object({ attemptId: zId }), input, async ({ attemptId }, user) => { await beginFeedback(attemptId, user); });
 }
