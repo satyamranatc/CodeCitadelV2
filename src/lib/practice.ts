@@ -4,7 +4,7 @@
  */
 export interface Problem { title: string; ask: string; code: string; out: string; why: string }
 export interface PracticeSet {
-  slug: string; name: string; lang: "python" | "java" | "javascript" | "sql"; course: string | null; updated: string;
+  slug: string; name: string; lang: "python" | "java" | "javascript" | "sql"; notes: string | null; updated: string;
   /** For search results. Each one answers a different search, so no two pages compete. */
   title: string; description: string; h1: string; intro: string[]; setup?: string;
   groups: { name: string; about: string; problems: Problem[] }[];
@@ -13,7 +13,7 @@ export interface PracticeSet {
 const r = String.raw;
 
 const PYTHON: PracticeSet = {
-  slug: "python", name: "Python", lang: "python", course: "python", updated: "2026-12-13",
+  slug: "python", name: "Python", lang: "python", notes: "python", updated: "2026-12-13",
   title: "Python Practice Programs for Beginners, With Solutions",
   description: "12 Python practice programs for beginners, from a bill maker to counting words. Each has the solution, its output and a plain explanation of why it works.",
   h1: "Python practice programs for beginners",
@@ -137,7 +137,7 @@ print(account.owner, account.balance)`, out: "Not enough money\nAsha 400", why: 
 };
 
 const JAVA: PracticeSet = {
-  slug: "java", name: "Java", lang: "java", course: "java", updated: "2026-12-13",
+  slug: "java", name: "Java", lang: "java", notes: "java", updated: "2026-12-13",
   title: "Java Programs for Practice: 10 Solved Problems",
   description: "10 core Java programs to practise: loops, arrays, strings, OOP and collections. Full code you can run, the expected output and the reason behind each answer.",
   h1: "Java programs for practice, solved and explained",
@@ -287,7 +287,7 @@ public class Main {
 };
 
 const JAVASCRIPT: PracticeSet = {
-  slug: "javascript", name: "JavaScript", lang: "javascript", course: "javascript", updated: "2026-12-13",
+  slug: "javascript", name: "JavaScript", lang: "javascript", notes: "javascript", updated: "2026-12-13",
   title: "JavaScript Practice Problems With Solutions and Output",
   description: "10 JavaScript problems on arrays, objects, closures and async code. Guess the output, then read a short, clear reason for it. Made for beginners heading to React.",
   h1: "JavaScript practice problems with solutions",
@@ -396,7 +396,7 @@ INSERT INTO employees VALUES
 CREATE TABLE orders (id INTEGER PRIMARY KEY, employee_id INTEGER, amount INTEGER);
 INSERT INTO orders VALUES (1, 3, 12000), (2, 3, 8000), (3, 4, 5000);`;
 const SQL: PracticeSet = {
-  slug: "sql", name: "SQL", lang: "sql", course: null, updated: "2026-12-13", setup: EMP,
+  slug: "sql", name: "SQL", lang: "sql", notes: "sql", updated: "2026-12-13", setup: EMP,
   title: "SQL Practice Questions With Answers (Employee Table)",
   description: "10 SQL queries to practise on one small employee table: WHERE, GROUP BY, JOIN, subqueries and ranking. Includes the table, every answer and its result.",
   h1: "SQL practice questions with answers",
@@ -457,7 +457,7 @@ ORDER BY dept, place, name;`, out: "HR|Neha|1\nIT|Asha|1\nIT|Ravi|2\nSales|Kabir
 };
 
 const DSA: PracticeSet = {
-  slug: "dsa", name: "DSA", lang: "python", course: null, updated: "2026-12-13",
+  slug: "dsa", name: "DSA", lang: "python", notes: null, updated: "2026-12-13",
   title: "DSA Practice for Beginners: 10 Patterns in Python",
   description: "Learn data structures and algorithms by pattern, not by memory. 10 solved DSA problems in Python, from two pointers to BFS, each with its time complexity.",
   h1: "DSA practice for beginners, one pattern at a time",

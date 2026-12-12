@@ -5,7 +5,7 @@ import { LinkButton, Wordmark } from "@/components/ui";
 import { AUTHOR, PRIME_STEP } from "@/lib/site";
 
 export const metadata: Metadata = { robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } } };
-const READ = [["/courses", "Courses"], ["/practice", "Practice"], ["/notes", "Notes"]] as const;
+const READ = [["/practice", "Practice"], ["/notes", "Notes"]] as const;
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (

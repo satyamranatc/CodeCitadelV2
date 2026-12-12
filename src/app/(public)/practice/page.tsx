@@ -14,7 +14,7 @@ export default function Practice() {
           <h2 className="text-3xl group-hover:text-brand-strong">{p.name}</h2><p className="max-w-[64ch] text-muted">{p.groups.map((g) => g.name).join(" · ")}</p><span className="num text-lg text-muted">{problemsIn(p).length} problems</span>
         </Link></li>
       ))}</ul>
-      <ReadNext title="Want the lessons too?" items={[{ href: "/courses", title: "Course syllabuses", about: "What each class covers, from the first day to the final project." }, { href: "/notes", title: "Notes", about: "Every subject and its chapters, with written notes being added." }]} />
+      <ReadNext title="Want the lessons too?" items={[{ href: "/notes", title: "Notes", about: "Every subject and its chapters, with written notes being added." }]} />
     </PublicPage>
   );
 }

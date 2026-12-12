@@ -42,6 +42,10 @@ const nextConfig: NextConfig = {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },
   },
+  // Courses belong to the institute's own website. These addresses were public here for a short while.
+  async redirects() {
+    return [{ source: "/courses/:path*", destination: "https://www.theprimestep.com/", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -19,7 +19,7 @@ export default function Notes() {
           ))}</ul>
         </section>
       ))}</div>
-      <ReadNext title="While the notes are written" items={[{ href: "/practice", title: "Practice problems", about: "52 solved problems in Python, Java, JavaScript, SQL and DSA." }, { href: "/courses", title: "Course syllabuses", about: "What each class covers, day by day." }]} />
+      <ReadNext title="While the notes are written" items={[{ href: "/practice", title: "Practice problems", about: "52 solved problems in Python, Java, JavaScript, SQL and DSA." }]} />
     </PublicPage>
   );
 }

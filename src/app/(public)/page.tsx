@@ -6,7 +6,6 @@ import Link from "@/components/link";
 import { LiveDemo } from "@/components/live-demo";
 import { Story } from "@/components/story";
 import { Badge, buttonClass, LinkButton } from "@/components/ui";
-import { COURSES } from "@/lib/courses";
 import { SUBJECTS } from "@/lib/notes";
 import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
 import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
@@ -86,8 +85,8 @@ export default function Landing() {
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>
-          <h2 className="text-lg">{SUBJECTS.length} subjects, each with a roadmap</h2>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={COURSES.some((c) => c.slug === s.slug) ? `/courses/${s.slug}` : `/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
+          <h2 className="text-lg">{SUBJECTS.length} subjects, with notes on the way</h2>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={`/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
         </div>
       </section>
 
@@ -173,12 +172,12 @@ export default function Landing() {
       <section className={`${WIDE} pb-16 sm:pb-28`}>
         <div data-reveal className="flex flex-col gap-8 rounded-3xl bg-[#312e81] px-6 py-12 text-white sm:px-14 sm:py-16 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h2 className={`${H2} max-w-[18ch]`}>Not sure which course to start with?</h2>
-            <p className="mt-4 max-w-[48ch] text-lg text-[#e0e7ff]">Leave your number and someone from The Prime Step will call to talk it through.</p>
+            <h2 className={`${H2} max-w-[18ch]`}>Want to join a class?</h2>
+            <p className="mt-4 max-w-[48ch] text-lg text-[#e0e7ff]">Courses, timings and fees are on The Prime Step&rsquo;s own website. CodeCitadel is where its students learn once they join.</p>
           </div>
           <div className="grid gap-3 sm:flex">
-            <LinkButton href="/callback" className="min-h-13! bg-white! px-6! text-lg text-[#312e81]! hover:bg-[#e0e7ff]!">Ask for a call</LinkButton>
-            <a href={PRIME_STEP} target="_blank" rel="noopener" className="inline-flex min-h-13 items-center justify-center rounded-lg border border-[#a5b4fc] px-6 text-lg font-medium transition-colors hover:bg-[#3730a3]">Visit The Prime Step</a>
+            <a href={PRIME_STEP} target="_blank" rel="noopener" className="inline-flex min-h-13 items-center justify-center rounded-lg bg-white px-6 text-lg font-medium text-[#312e81] transition-colors hover:bg-[#e0e7ff]">Visit The Prime Step</a>
+            <Link href="/callback" className="inline-flex min-h-13 items-center justify-center rounded-lg border border-[#a5b4fc] px-6 text-lg font-medium transition-colors hover:bg-[#3730a3]">Ask for a call</Link>
           </div>
         </div>
       </section>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Byline, H2, PublicPage, Questions, ReadNext, type Next } from "@/components/public-page";
-import { courseFor } from "@/lib/courses";
+import { notesFor } from "@/lib/notes";
 import { anchor, PRACTICE, practiceFor, problemsIn } from "@/lib/practice";
 import { PERSON, seo } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -20,10 +20,9 @@ const Code = ({ children, label }: { children: string; label: string }) => (
 export default async function PracticePage({ params }: PageProps<"/practice/[slug]">) {
   const p = practiceFor((await params).slug);
   if (!p) notFound();
-  const all = problemsIn(p), path = `/practice/${p.slug}`, course = p.course ? courseFor(p.course) : undefined;
+  const all = problemsIn(p), path = `/practice/${p.slug}`, notes = p.notes ? notesFor(p.notes) : undefined;
   const next: Next[] = [
-    ...(course ? [{ href: `/courses/${course.slug}`, title: `${course.name} syllabus`, about: course.description }] : []),
-    ...(p.slug === "sql" ? [{ href: "/notes/sql", title: "SQL notes", about: "The chapters of SQL, from tables and keys to window functions." }] : []),
+    ...(notes ? [{ href: `/notes/${notes.slug}`, title: `${notes.name} notes`, about: `${notes.chapters.length} chapters, starting with ${notes.chapters[0]!.title}.` }] : []),
     ...p.next.map((s) => practiceFor(s)!).map((n) => ({ href: `/practice/${n.slug}`, title: `${n.name} practice`, about: n.description })),
   ];
   return (
