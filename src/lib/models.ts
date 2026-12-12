@@ -89,6 +89,11 @@ export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
   })],
 }, timestamps), "classplans");
 
+export const Lab = model<T.LabDoc>("Lab", new Schema({
+  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(),
+}, timestamps), "labs");
+export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
+
 export const Exam = model<T.ExamDoc>("Exam", new Schema({
   title: { type: String, required: true, trim: true, maxlength: 200 }, teacherId: ref("User"),
   class: { type: String, required: true }, subject: { type: String, required: true }, description: str(),

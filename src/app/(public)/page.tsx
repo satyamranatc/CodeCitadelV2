@@ -1,9 +1,10 @@
+import Image from "next/image";
 import { Citadel } from "@/components/citadel";
 import { ExamStage } from "@/components/exam-stage";
 import { LiveDemo } from "@/components/live-demo";
 import { Story } from "@/components/story";
-import { Badge, LinkButton } from "@/components/ui";
-import { AUTHOR, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
+import { Badge, buttonClass, LinkButton } from "@/components/ui";
+import { ANDROID_APP, AUTHOR, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
 
 /** Told one after another on large screens while the castle's block climbs its stairs. */
 const STEPS: [title: string, body: string][] = [
@@ -16,6 +17,7 @@ const SUBJECTS = ["Python", "C", "C++", "Java", "Spring Boot", "HTML", "CSS", "J
 const INSIDE: { who: string; items: [name: string, what: string][] }[] = [
   { who: "For students", items: [
     ["Live class", "Answer questions as they're asked, from a phone or a laptop. Joining marks you present."],
+    ["Labs", "Write and run code in 18 languages, right in the browser, and see how much you practise each day."],
     ["Roadmaps", "Every subject split into modules, with practice assignments and a record of what you've finished."],
     ["Assignments", "Due dates, private questions to your teacher, and work returned with marks."],
     ["Results", "Your score, rank and answer review, once your teacher releases them."],
@@ -41,7 +43,7 @@ const START = [
 ];
 
 const QUESTIONS = [
-  ["Do I need a laptop for a live class?", "No. Live questions, assignments and exams all work in a phone's browser. You can add CodeCitadel to your home screen and open it like an app."],
+  ["Do I need a laptop for a live class?", "No. Live questions, assignments and exams all work in a phone's browser. There is also an Android app you can download from this page."],
   ["What happens if my internet drops during an exam?", "Keep going. Your answers stay on your device and are sent when you're back online. The timer keeps running, and your teacher can add time."],
   ["How are exams kept fair?", "Questions and options are shuffled for each student. Your teacher can see if you leave the exam, paste text or open it on a second device."],
 ];
@@ -142,6 +144,23 @@ export default function Landing() {
               <p className="max-w-[58ch] pb-5 text-muted">{a}</p>
             </details>
           ))}</div>
+        </div>
+      </section>
+
+      <section id="app" className={`${WIDE} scroll-mt-20 pb-20 sm:pb-28`}>
+        <div data-reveal className="grid gap-x-12 overflow-hidden rounded-3xl bg-brand-soft lg:grid-cols-[1fr_34rem]">
+          <div className="px-6 py-12 sm:px-14 sm:py-16">
+            <h2 className={`${H2} max-w-[14ch]`}>Your class, on your phone.</h2>
+            <p className="mt-5 max-w-[46ch] text-lg text-muted">Live classes, exams, results and Community in the CodeCitadel app. It uses the same account as the website.</p>
+            <div className="mt-8"><a href={ANDROID_APP} className={buttonClass("primary", "md", "min-h-13! px-6! text-lg")}>Download for Android</a></div>
+            <ol className="mt-8 max-w-[52ch] list-decimal space-y-1.5 pl-5 text-muted marker:font-semibold marker:text-ink">
+              <li>Open the file once it has downloaded.</li>
+              <li>If your phone asks, allow installing apps from your browser.</li>
+              <li>Sign in as you do here.</li>
+            </ol>
+            <p className="mt-6 max-w-[52ch] text-muted">On iPhone, open this site in Safari, tap Share, then Add to Home Screen.</p>
+          </div>
+          <div className="flex items-center justify-center gap-4 px-5 pb-12 sm:gap-6 lg:py-14 lg:pr-14 lg:pl-0"><Image src="/phone-android.webp" alt="The Android app's home screen, with classes, this week and an assignment" width={520} height={1081} sizes="240px" className="h-auto w-1/2 max-w-60" /><Image src="/phone-iphone.webp" alt="CodeCitadel on an iPhone, showing a syllabus and the class happening now" width={520} height={1064} sizes="240px" className="mt-12 h-auto w-1/2 max-w-60" /></div>
         </div>
       </section>
 

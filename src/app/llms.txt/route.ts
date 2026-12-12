@@ -17,7 +17,9 @@ CodeCitadel is built and maintained by ${AUTHOR.name} (${AUTHOR.alternateName}) 
 ## Features
 
 - Live class questions answerable from a phone
+- Labs: write and run code in 18 languages in the browser, with practice time tracked
 - Assignments, roadmaps and leaderboards
+- An Android app, downloadable from the home page
 - Timed multiple-choice and coding exams with activity monitoring
 
 ## Related

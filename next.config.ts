@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
 // Scripts need 'unsafe-inline' for Next's inline bootstrap and the theme script; a nonce would force every
-// page to render dynamically. Everything else is locked down. Question images may come from any https host.
+// page to render dynamically. Everything else is locked down. Labs shows its code editor from OneCompiler. Question images may come from any https host.
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -10,6 +10,7 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self'",
+  "frame-src https://onecompiler.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",

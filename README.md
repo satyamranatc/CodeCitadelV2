@@ -87,6 +87,10 @@ npm run test:db
 
 The iPhone and Android app is in `mobile/`, with its own README. It reads screens from `/api/app/view`, makes changes through `/api/app/do`, and signs in at `/app/connect`. Those routes call the website's own code, so the access rules are the same. `src/lib/app-api.ts` is the shared list of data shapes: change it and both sides are type checked. Deploy the website before releasing an app that needs something new, and keep old fields while people still have an older app.
 
+## Labs
+
+Students write and run code at `/labs`. The editor and compiler are OneCompiler's free embed, shown in our frame (`src/components/lab.tsx`), so runs need no key and no server. `src/lib/labs.ts` lists the languages. The page counts time only while someone is typing or running, and `addTime` in `src/server/labs.ts` never accepts more time than has really passed. Ids in `labs` and `labdays` start with the owner's id, so no extra index is needed. Labs is closed while a student's exam runs.
+
 ## Landing page, motion and phones
 
 - `src/components/citadel-scene.ts` is the three.js citadel in the hero. It loads after the page and is skipped for reduced motion, data saver and browsers without WebGL, which keep the drawn version in `citadel.tsx`.

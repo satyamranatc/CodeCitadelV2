@@ -55,6 +55,11 @@ export interface PlanDayDoc {
 }
 export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
 
+/** `_id` starts with the owner's id, so the built-in index finds one person's work and no new one is needed. */
+export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; createdAt: Date; updatedAt: Date }
+/** One person's coding on one day. `_id` is "person:yyyy-mm-dd". */
+export interface LabDayDoc { _id: string; seconds: number; runs: number; ok: number; lines: number; langs: Record<string, number>; at: Date }
+
 export type MonitoringLevel = "off" | "standard" | "strict";
 export type AnswerVisibility = "after-submit" | "after-close" | "never";
 
