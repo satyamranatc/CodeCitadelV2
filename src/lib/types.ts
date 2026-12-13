@@ -118,6 +118,8 @@ export interface LiveSessionDoc {
   _id: Id; batch: Id; teacher: Id; title: string; status: "live" | "ended"; startedAt: Date;
   endedAt: Date | null; lastActivityAt: Date; endReason: string;
   attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
+  /** A lab the teacher opened for this class: every student codes in their own copy, and the teacher watches. `key` is each copy's program id. */
+  lab?: { key: string; lang: string; task: string; openedAt: Date } | null;
 }
 export interface LiveActivityDoc {
   _id: Id; session: Id; batch: Id; type: "mcq" | "practical"; language: string; question: string;

@@ -163,6 +163,7 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
   lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
   attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
+  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date }, noId), default: null },
 }, timestamps));
 
 export const LiveActivity = model<T.LiveActivityDoc>("LiveActivity", new Schema({

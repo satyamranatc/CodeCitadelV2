@@ -51,6 +51,7 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
     presentCount: present.size, joined: present.has(userId),
+    lab: session.lab ? { lang: session.lab.lang, task: session.lab.task } : null,
     roster: students.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo, present: present.has(String(s._id)) })),
     activities: activities.map((a) => {
       const own = byActivity.get(String(a._id)) ?? [];

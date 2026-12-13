@@ -24,7 +24,7 @@ export default async function ClassLayout({ children, params }: LayoutProps<"/cl
       <Tabs items={[
         { href: base, label: "Stream" }, { href: `${base}/classwork`, label: "Classwork" }, { href: `${base}/live`, label: "Live class", live: Boolean(live) },
         { href: `${base}/attendance`, label: "Attendance" }, { href: `${base}/syllabus`, label: "Syllabus" }, { href: `${base}/notes`, label: "Notes" }, { href: `${base}/people`, label: "People" },
-        ...(canTeach ? [{ href: `${base}/grades`, label: "Grades" }, { href: `${base}/settings`, label: "Settings" }] : []),
+        ...(canTeach ? [{ href: `${base}/labs`, label: "Labs", live: Boolean(live?.lab) }, { href: `${base}/grades`, label: "Grades" }, { href: `${base}/settings`, label: "Settings" }] : []),
       ]} />
       {children}
     </>

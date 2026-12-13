@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { fmtTime, plural } from "@/lib/format";
-import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, startLive } from "@/server/actions/live";
+import { LANGS, langOf } from "@/lib/labs";
+import { answerLive, askQuestion, closeLiveLab, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, openLiveLab, startLive } from "@/server/actions/live";
 import type { LiveRoom as Room, LiveState } from "@/server/live";
 import { ActionButton, CodeInput, useAction } from "./client";
-import { Avatar, Badge, Button, cx, Empty, Field, LiveDot, Panel, Ring } from "./ui";
+import { LangMark } from "./lab-bits";
+import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Panel, Ring } from "./ui";
 
 type Activity = Room["activities"][number];
 const fetcher = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(); return (await r.json()) as LiveState; };
@@ -58,15 +60,49 @@ export function LiveClass({ classId, initial, canTeach, hasAi, archived }: { cla
         {canTeach && <ActionButton variant="danger" action={async () => { const r = await endLive({ id: classId }); void mutate(); return r; }} confirm={{ title: "End the live class?", body: "Any open question closes. Attendance and answers are kept.", cta: "End class" }}>End class</ActionButton>}</Panel>
       <div className={cx("grid items-start gap-6", canTeach && "lg:grid-cols-[minmax(0,1fr)_18rem]")}>
         <div className="space-y-6">
+          {!canTeach && room.lab && <StudentLab classId={classId} lab={room.lab} />}
           {current ? canTeach ? <TeacherQuestion key={current.id} a={current} classId={classId} present={room.presentCount} refresh={() => void mutate()} /> : <StudentQuestion key={current.id} a={current} classId={classId} refresh={() => void mutate()} /> : !canTeach && <Empty title="Waiting for the next question">It will appear here by itself. Keep this page open.</Empty>}
           {canTeach && <Ask classId={classId} hasAi={hasAi} replacing={Boolean(current)} refresh={() => void mutate()} />}
           {past.length > 0 && <section><h2 className="mb-3">Earlier questions</h2><div className="space-y-3">{past.map((a) => canTeach ? <TeacherQuestion key={a.id} a={a} classId={classId} present={room.presentCount} refresh={() => void mutate()} /> : <StudentQuestion key={a.id} a={a} classId={classId} refresh={() => void mutate()} />)}</div></section>}
         </div>
-        {canTeach && <aside><Panel className="p-5"><div className="flex items-center gap-4"><Ring value={room.roster.length ? (room.presentCount / room.roster.length) * 100 : 0} className="size-18 text-base"><strong className="font-semibold">{room.presentCount}</strong><span className="block text-xs text-muted">of {room.roster.length}</span></Ring><h2 className="text-base!">Here today</h2></div><ul className="mt-3 max-h-[32rem] overflow-y-auto">{[...room.roster].sort((a, b) => Number(b.present) - Number(a.present)).map((s) => <li key={s.id} className={cx("flex items-center gap-2 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-8 text-xs transition-opacity duration-500", !s.present && "opacity-40")} /><span className="truncate">{s.name}</span>{!s.present && <span className="ml-auto text-sm">absent</span>}</li>)}</ul></Panel></aside>}
+        {canTeach && <aside className="space-y-6"><Panel className="p-5"><div className="flex items-center gap-4"><Ring value={room.roster.length ? (room.presentCount / room.roster.length) * 100 : 0} className="size-18 text-base"><strong className="font-semibold">{room.presentCount}</strong><span className="block text-xs text-muted">of {room.roster.length}</span></Ring><h2 className="text-base!">Here today</h2></div><ul className="mt-3 max-h-[32rem] overflow-y-auto">{[...room.roster].sort((a, b) => Number(b.present) - Number(a.present)).map((s) => <li key={s.id} className={cx("flex items-center gap-2 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-8 text-xs transition-opacity duration-500", !s.present && "opacity-40")} /><span className="truncate">{s.name}</span>{!s.present && <span className="ml-auto text-sm">absent</span>}</li>)}</ul></Panel>
+          <TeacherLab classId={classId} lab={room.lab} refresh={() => void mutate()} /></aside>}
       </div>
     </>
   );
 }
+type RoomLab = Room["lab"];
+/** Students code along in their own copy of the class's lab. It opens in a new tab so live questions keep arriving here. */
+function StudentLab({ classId, lab }: { classId: string; lab: NonNullable<RoomLab> }) {
+  return (
+    <Panel className="flex flex-wrap items-center gap-4 border-brand p-5 sm:p-6">
+      <LangMark lang={lab.lang} />
+      <div className="min-w-0 flex-1"><h2>Your teacher opened a {langOf(lab.lang)?.name ?? ""} lab</h2>{lab.task ? <p className="prose-text mt-1 text-muted">{lab.task}</p> : <p className="mt-1 text-muted">Write and run your code there. Your teacher can see it as you type.</p>}</div>
+      <LinkButton href={`/labs/new?live=${classId}`} target="_blank">Open the lab</LinkButton>
+    </Panel>
+  );
+}
+/** The teacher opens one lab for the whole class, then watches every student's code on its own page. */
+function TeacherLab({ classId, lab, refresh }: { classId: string; lab: RoomLab; refresh: () => void }) {
+  const { pending, run } = useAction(), [lang, setLang] = useState("python"), [task, setTask] = useState("");
+  if (lab) return (
+    <Panel className="p-5">
+      <div className="flex items-center gap-3"><LangMark lang={lab.lang} className="size-10 text-sm" /><div><h2 className="text-base!">Class lab is open</h2><p className="text-sm text-muted">{langOf(lab.lang)?.name}</p></div></div>
+      {lab.task && <p className="prose-text mt-3 text-sm">{lab.task}</p>}
+      <div className="mt-4 grid gap-2"><LinkButton href={`/classes/${classId}/labs`} target="_blank">Watch students&rsquo; code</LinkButton>
+        <ActionButton variant="secondary" action={async () => { const r = await closeLiveLab({ id: classId }); refresh(); return r; }} confirm={{ title: "Close the class lab?", body: "Students keep what they wrote in their own Labs. You can still read it on the Labs tab.", cta: "Close lab" }}>Close lab</ActionButton></div>
+    </Panel>
+  );
+  return (
+    <Panel className="p-5"><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => openLiveLab({ id: classId, lang, task }), () => { setTask(""); refresh(); }); }}>
+      <div><h2 className="text-base!">Open a lab for the class</h2><p className="mt-1 text-sm text-muted">Everyone codes in their own copy. You see each student&rsquo;s code as they type.</p></div>
+      <Field label="Language"><select className="field" value={lang} onChange={(e) => setLang(e.target.value)}>{LANGS.map((l) => <option key={l.key} value={l.key}>{l.name}</option>)}</select></Field>
+      <Field label="Task (optional)"><textarea className="field" rows={3} maxLength={1000} placeholder="e.g. Ask for two numbers and print the larger one" value={task} onChange={(e) => setTask(e.target.value)} /></Field>
+      <Button type="submit" className="w-full" disabled={pending}>Open lab</Button>
+    </form></Panel>
+  );
+}
+
 function StartForm({ classId, refresh }: { classId: string; refresh: () => void }) {
   const { pending, run } = useAction();
   return <form className="flex max-w-xl flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); const title = String(new FormData(e.currentTarget).get("title")); run(() => startLive({ id: classId, title }), refresh); }}><input name="title" className="field" aria-label="Today's topic" placeholder="Today's topic (optional)" maxLength={120} /><Button type="submit" disabled={pending}>Start live class</Button></form>;

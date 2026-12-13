@@ -1,9 +1,11 @@
 "use server";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
+import { Types } from "mongoose";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { draftLiveCode, draftLiveMcq } from "@/lib/ai";
+import { langOf } from "@/lib/labs";
 import { LiveActivity, LiveResponse, LiveSession } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
@@ -91,6 +93,25 @@ export async function answerLive(input: unknown) {
     }
     await touch(session._id);
     return { message: "Answer sent" };
+  });
+}
+/** Opens a lab for everyone in the class. Each student gets their own program, which the teacher can watch. */
+export async function openLiveLab(input: unknown) {
+  const schema = z.object({ id: zId, lang: z.string().refine((k) => Boolean(langOf(k)), "Pick a language from the list."), task: zOptional(1000) });
+  return run([...STAFF], schema, input, async ({ id, lang, task }, user) => {
+    await classForAction(id, user, true);
+    const session = await currentSession(id);
+    await LiveSession.updateOne({ _id: session._id }, { lab: { key: String(new Types.ObjectId()), lang, task: task ?? "", openedAt: new Date() }, lastActivityAt: new Date() });
+    return { message: "Lab opened for the class" };
+  });
+}
+export async function closeLiveLab(input: unknown) {
+  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user, true);
+    const session = await currentSession(id);
+    // Students' programs stay saved in their Labs. Only the class's link to them closes.
+    await LiveSession.updateOne({ _id: session._id }, { lab: null, lastActivityAt: new Date() });
+    return { message: "Lab closed" };
   });
 }
 export async function markLiveAnswer(input: unknown) {
