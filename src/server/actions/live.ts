@@ -6,11 +6,13 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { draftLiveCode, draftLiveMcq } from "@/lib/ai";
 import { langOf } from "@/lib/labs";
-import { LiveActivity, LiveResponse, LiveSession } from "@/lib/models";
+import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
 import { classForAction } from "../classes";
+import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
+import { poke } from "../live-hub";
 
 const STAFF = ["teacher", "admin"] as const;
 async function currentSession(id: string) {
@@ -55,6 +57,7 @@ export async function askQuestion(input: unknown) {
     await LiveActivity.updateMany({ session: session._id, status: "open" }, { status: "closed", closedAt: new Date() });
     await LiveActivity.create({ ...d, session: session._id, batch: id });
     await touch(session._id);
+    poke(id);
     return { message: "Question sent to the class" };
   });
 }
@@ -101,7 +104,8 @@ export async function openLiveLab(input: unknown) {
   return run([...STAFF], schema, input, async ({ id, lang, task }, user) => {
     await classForAction(id, user, true);
     const session = await currentSession(id);
-    await LiveSession.updateOne({ _id: session._id }, { lab: { key: String(new Types.ObjectId()), lang, task: task ?? "", openedAt: new Date() }, lastActivityAt: new Date() });
+    await LiveSession.updateOne({ _id: session._id }, { lab: { key: String(new Types.ObjectId()), lang, task: task ?? "", openedAt: new Date(), by: user.id }, lastActivityAt: new Date() });
+    poke(id);
     return { message: "Lab opened for the class" };
   });
 }
@@ -111,7 +115,28 @@ export async function closeLiveLab(input: unknown) {
     const session = await currentSession(id);
     // Students' programs stay saved in their Labs. Only the class's link to them closes.
     await LiveSession.updateOne({ _id: session._id }, { lab: null, lastActivityAt: new Date() });
+    poke(id);
     return { message: "Lab closed" };
+  });
+}
+/** Anyone in the class can ask or answer out loud. Students writing an exam can't, as in the community. */
+export async function sayLive(input: unknown) {
+  return run([], z.object({ id: zId, text: zText(1000, "Your message") }), input, async ({ id, text }, user) => {
+    const { canTeach } = await classForAction(id, user), session = await currentSession(id);
+    if (await inExam(user)) throw new UserError("The discussion is closed to you until your exam ends.");
+    await rateLimit("livesay", user.id, 40, 300);
+    await LiveMessage.create({ _id: `${session._id}:${new Types.ObjectId()}`, by: user.id, name: user.name, staff: canTeach, text, at: new Date() } as object);
+    await touch(session._id);
+    poke(id);
+  });
+}
+export async function unsayLive(input: unknown) {
+  return run([], z.object({ id: zId, messageId: zId }), input, async ({ id, messageId }, user) => {
+    const { canTeach } = await classForAction(id, user), session = await currentSession(id);
+    await LiveMessage.deleteOne({ _id: `${session._id}:${messageId}`, ...(!canTeach && { by: user.id }) } as object);
+    await touch(session._id);
+    poke(id);
+    return { message: "Message removed" };
   });
 }
 export async function markLiveAnswer(input: unknown) {

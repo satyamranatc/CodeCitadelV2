@@ -1,8 +1,8 @@
 import "server-only";
 import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
-import { Batch, LiveActivity, LiveResponse, LiveSession, User } from "@/lib/models";
-import type { AnyId, BatchDoc, LiveActivityDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
+import { Batch, LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
+import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
 import { IDLE_LIMIT_MS } from "./classes";
 
 export async function endSession(id: AnyId, reason: "manual" | "idle-timeout") {
@@ -29,19 +29,22 @@ export async function loadLive(batchId: AnyId) {
   const session = await activeSession(batchId);
   if (!session) return null;
   const questions = LiveActivity.find({ session: session._id }).sort({ createdAt: -1 }).lean<LiveActivityDoc[]>().exec();
-  const [activities, responses, students] = await Promise.all([
+  const [activities, responses, students, messages] = await Promise.all([
     questions, questions.then(answersTo),
     cached(`roster:${batchId}`, 20_000, async () => {
       const batch = await Batch.findById(batchId).select("students").lean<BatchDoc>();
       return User.find({ _id: { $in: batch?.students ?? [] } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>().exec();
     }),
+    LiveMessage.find({ _id: { $gte: `${session._id}:`, $lt: `${session._id};` } }).sort({ _id: -1 }).limit(100).lean<LiveMessageDoc[]>().exec(),
   ]);
   const byActivity = Map.groupBy(responses, (r) => String(r.activity));
   return {
-    session, activities, byActivity, students, names: new Map(students.map((s) => [String(s._id), s.name])),
+    session, activities, byActivity, students, messages: messages.sort((a, b) => +a.at - +b.at), names: new Map(students.map((s) => [String(s._id), s.name])),
     present: new Set(session.attendance.map((a) => String(a.student))),
   };
 }
+/** Whose code the whole class sees. */
+export const labHost = (s: LiveSessionDoc) => s.lab?.by ?? String(s.teacher);
 export type LiveData = NonNullable<Awaited<ReturnType<typeof loadLive>>>;
 
 /** What one person may see. Pure, so one read of the class can serve everybody in it. */
@@ -51,7 +54,9 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
     presentCount: present.size, joined: present.has(userId),
-    lab: session.lab ? { lang: session.lab.lang, task: session.lab.task } : null,
+    // Labs opened before `by` was kept belong to the person who started the class.
+    lab: session.lab ? { key: session.lab.key, lang: session.lab.lang, task: session.lab.task, by: labHost(session) } : null,
+    messages: data.messages.map((m) => ({ id: m._id.split(":")[1]!, name: m.name, staff: m.staff, text: m.text, at: +new Date(m.at), mine: String(m.by) === userId })),
     roster: students.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo, present: present.has(String(s._id)) })),
     activities: activities.map((a) => {
       const own = byActivity.get(String(a._id)) ?? [];

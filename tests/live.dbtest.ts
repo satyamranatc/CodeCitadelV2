@@ -1,11 +1,12 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Attempt, Batch, Exam, LiveActivity, LiveResponse, LiveSession, MonitorEvent, Question, User } from "@/lib/models";
+import { Attempt, Batch, Exam, Lab, LiveActivity, LiveMessage, LiveResponse, LiveSession, MonitorEvent, Question, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc } from "@/lib/types";
 import { openAttempt, pulse } from "@/server/exams";
 import { endSession, touch, viewLive, type LiveData } from "@/server/live";
-import { watchLive } from "@/server/live-hub";
+import { poke, pushCode, watchLive } from "@/server/live-hub";
+import type { LiveCodes } from "@/server/live-lab";
 import { monitorSnapshot } from "@/server/monitor";
 
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
@@ -65,3 +66,41 @@ test("several answers save together, and the monitor picks up new activity", asy
   expect((await look()).events).toHaveLength(1);
   expect(await MonitorEvent.countDocuments({ examId: exam._id })).toBe(1);
 });
+
+test("in the class lab, students see only the teacher's code and the teacher sees everyone's", async () => {
+  const id = String(batch._id), me = String(student._id), boss = String(teacher), key = String(new Types.ObjectId());
+  const session = (await LiveSession.create({ batch: batch._id, teacher, lab: { key, lang: "python", openedAt: new Date(), by: boss } } as object)) as unknown as { _id: Types.ObjectId };
+  const save = (who: string, content: string) => Lab.updateOne({ _id: `${who}:${key}` }, { $set: { lang: "python", files: [{ name: "main.py", content }] } }, { upsert: true });
+  await save(me, "old work");
+  const pupil: LiveCodes[] = [], staff: LiveCodes[] = [], said = (l: LiveCodes[]) => l.flatMap((c) => c.codes.map((x) => `${x.user === boss ? "teacher" : "student"}: ${x.files[0]!.content}`));
+  // The student is first, so only the teacher's code has been read when the teacher arrives.
+  const leave = [watchLive(id, () => {}, { all: false, tell: (c) => pupil.push(c) })];
+  await new Promise((r) => setTimeout(r, 300));
+  leave.push(watchLive(id, () => {}, { all: true, tell: (c) => staff.push(c) }));
+  await vi.waitFor(() => expect(said(staff)).toEqual(["student: old work"]), 5000);
+
+  // Saved by another server instance: found by looking. Saved by this one: handed over without a look, once.
+  await save(boss, "a = 1");
+  await vi.waitFor(() => expect(said(pupil)).toEqual(["teacher: a = 1"]), 5000);
+  const at = Date.now() + 1;
+  pushCode(id, key, { user: me, files: [{ name: "main.py", content: "new work" }], out: "", at });
+  pushCode(id, key, { user: me, files: [{ name: "main.py", content: "new work" }], out: "", at });
+  pushCode(id, String(new Types.ObjectId()), { user: boss, files: [{ name: "main.py", content: "another lab" }], out: "", at });
+  expect(said(staff)).toEqual(["student: old work", "teacher: a = 1", "student: new work"]);
+  expect(said(pupil)).toEqual(["teacher: a = 1"]);
+  leave.forEach((l) => l());
+  await endSession(session._id, "manual");
+}, 20_000);
+
+test("chat reaches the class in order, and belongs to one live class", async () => {
+  const session = (await LiveSession.create({ batch: batch._id, teacher } as object)) as unknown as { _id: Types.ObjectId }, id = String(batch._id), me = String(student._id);
+  const say = (s: unknown, by: unknown, text: string, at: number) => LiveMessage.create({ _id: `${s}:${new Types.ObjectId()}`, by, name: "N", staff: false, text, at: new Date(at) } as object);
+  const heard: (LiveData | null)[] = [], leave = watchLive(id, (d) => heard.push(d));
+  await vi.waitFor(() => expect(heard).toHaveLength(1), 3000);
+  await say(session._id, teacher, "second", 2000); await say(session._id, student._id, "first", 1000); await say(new Types.ObjectId(), teacher, "another class", 1500);
+  await touch(session._id); poke(id);
+  await vi.waitFor(() => expect(heard).toHaveLength(2), 5000);
+  const view = viewLive(heard[1]!, me, false);
+  expect(view.live && view.messages.map((m) => [m.text, m.mine])).toEqual([["first", true], ["second", false]]);
+  leave(); await endSession(session._id, "manual");
+}, 20_000);

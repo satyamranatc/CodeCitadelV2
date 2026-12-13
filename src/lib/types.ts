@@ -1,5 +1,6 @@
 import type { CheckRow, CodeTask } from "./checks";
 import type { Mark, Slot } from "./attendance";
+import type { Focus, InterviewReport, Level, ResumeReport, Turn, Voice } from "./career";
 import type { Types } from "mongoose";
 
 export type Id = Types.ObjectId;
@@ -59,7 +60,14 @@ export interface PlanDayDoc {
 export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
 
 /** `_id` starts with the owner's id, so the built-in index finds one person's work and no new one is needed. */
-export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; createdAt: Date; updatedAt: Date }
+export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; createdAt: Date; updatedAt: Date }
+/** A resume's words and what was said about it. The file itself is never kept. `_id` starts with the owner's id. */
+export interface ResumeDoc { _id: string; file: string; role: string; job: string; text: string; report: ResumeReport; createdAt: Date }
+/** One practice interview. `about` is the resume it asks from, kept only until it ends. `_id` starts with the owner's id. */
+export interface InterviewDoc {
+  _id: string; role: string; focus: Focus; level: Level; length: number; voice: Voice; name: string; about: string; resume: string; status: "active" | "done";
+  turns: Turn[]; report: InterviewReport | null; createdAt: Date; finishedAt: Date | null;
+}
 /** One person's coding on one day. `_id` is "person:yyyy-mm-dd". */
 export interface LabDayDoc { _id: string; seconds: number; runs: number; ok: number; lines: number; langs: Record<string, number>; at: Date }
 
@@ -118,9 +126,11 @@ export interface LiveSessionDoc {
   _id: Id; batch: Id; teacher: Id; title: string; status: "live" | "ended"; startedAt: Date;
   endedAt: Date | null; lastActivityAt: Date; endReason: string;
   attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
-  /** A lab the teacher opened for this class: every student codes in their own copy, and the teacher watches. `key` is each copy's program id. */
-  lab?: { key: string; lang: string; task: string; openedAt: Date } | null;
+  /** A lab the teacher opened for this class. Everyone codes in their own copy, whose program id is `key`. `by` is the person whose copy the class sees. */
+  lab?: { key: string; lang: string; task: string; openedAt: Date; by?: string } | null;
 }
+/** Something said in a live class. _id is "session:message", so one class's messages are read without another index. */
+export interface LiveMessageDoc { _id: string; by: Id; name: string; staff: boolean; text: string; at: Date }
 export interface LiveActivityDoc {
   _id: Id; session: Id; batch: Id; type: "mcq" | "practical"; language: string; question: string;
   options: { id: string; text: string }[]; correctAnswer: string; starterCode: string;

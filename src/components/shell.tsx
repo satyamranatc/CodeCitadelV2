@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, Award, BarChart3, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
+import { ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, useGoing } from "./going";
@@ -15,9 +15,9 @@ import { Avatar, cx, Logo, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NAV: Record<Role, Item[]> = {
-  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/notes", "Notes", BookOpen], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
-  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/notes", "Notes", BookOpen], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
-  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/notes", "Notes", BookOpen], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
+  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
+  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
+  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
 };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
@@ -51,6 +51,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
+  if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "attempts") return role === "student" ? ["/results", "Report card"] : ["/exams", "Exams"];
   if (parts[0] === "admin" && parts[2]) return ["/admin/subjects", "Subjects"];

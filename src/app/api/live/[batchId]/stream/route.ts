@@ -12,6 +12,8 @@ const lifetime = () => 240_000 + Math.random() * 40_000; // spread out, so a cla
 export async function GET(req: Request, { params }: RouteContext<"/api/live/[batchId]/stream">) {
   try {
     const user = await requirePollingUser(), id = (await params).batchId;
+    // Asked for by name: installed phone apps read every event here as the state of the class.
+    const withCode = new URL(req.url).searchParams.has("lab");
     await connectDb();
     const { canTeach } = await liveAccess(id, user);
     const text = new TextEncoder();
@@ -31,7 +33,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
           const next = JSON.stringify(viewLive(data, user.id, canTeach));
           if (next !== last) { last = next; write(`data: ${next}\n\n`); }
           if (!data) close();
-        });
+        }, withCode ? { all: canTeach, tell: (c) => write(`event: code\ndata: ${JSON.stringify(c)}\n\n`) } : undefined);
         if (!open) leave(); // the class had already ended, so it closed before `leave` was known
         req.signal.addEventListener("abort", () => close());
       },

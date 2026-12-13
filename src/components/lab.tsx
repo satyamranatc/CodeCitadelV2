@@ -17,37 +17,46 @@ import { Button, cx } from "./ui";
 const HOST = "https://onecompiler.com";
 /** Time stops a minute after the last key press or run, so leaving the page open doesn't count. */
 const IDLE_MS = 60_000, REPORT_S = 30;
-type Message = { language?: string; files?: LabFile[]; action?: string; result?: { stderr?: string; exception?: string } | null };
+type Message = { language?: string; files?: LabFile[]; action?: string; result?: { stdout?: string; output?: string; stderr?: string; exception?: string } | null };
 const same = (a: LabFile[], b: LabFile[]) => a.length === b.length && a.every((f, i) => f.content.trim() === b[i]!.content.trim() && f.name === b[i]!.name);
 
 export interface LabStart { id: string; title: string; lang: string; files: LabFile[]; task: string; saved: boolean; today: number }
 
+/** Inside a live class the code is sent every `pace` ms while typing, so others see it as it's written, instead of once typing stops. */
+export interface LiveLink { classId: string; pace: number; name: string }
+
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
-export function LabRoom({ start, problem }: { start: LabStart; problem?: Problem }) {
+export function LabRoom({ start, problem, live }: { start: LabStart; problem?: Problem; live?: LiveLink }) {
   const lang = langOf(start.lang)!, router = useRouter(), frame = useRef<HTMLIFrameElement>(null);
   const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem ? "task" : "code");
   const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<{ rows: CheckRow[]; passed: number; total: number; marks: number | null; given: boolean } | null>(null), [grade, setGrade] = useState(problem?.grade ?? null);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(start.saved ? "saved" : "new"), [running, setRunning] = useState(false), [today, setToday] = useState(start.today);
   // What the editor holds right now. Nothing on this page draws it, so it doesn't need to redraw anything.
-  const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), last: 0, ready: false, dirty: false, saving: false, asked: 0 });
+  const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), out: "", last: 0, ready: false, dirty: false, saving: false, asked: 0 });
   const count = useRef({ seconds: 0, runs: 0, ok: 0, lines: 0 }), timer = useRef<ReturnType<typeof setTimeout>>(undefined), saveRef = useRef<() => void>(() => {});
-  const { id, task } = start, key = start.lang;
+  const { id, task } = start, key = start.lang, room = live?.classId, pace = live?.pace ?? 0;
 
-  const later = useCallback((ms: number) => { clearTimeout(timer.current); timer.current = setTimeout(() => saveRef.current(), ms); }, []);
+  const later = useCallback((ms: number) => { if (pace && timer.current) return; clearTimeout(timer.current); timer.current = setTimeout(() => { timer.current = undefined; saveRef.current(); }, ms); }, [pace]);
   const save = useCallback(async () => {
     const n = now.current;
     if (!n.dirty) return;
     if (n.saving) return later(800);
     n.saving = true; n.dirty = false; setState("saving");
+    if (room) {
+      const sent = await fetch(`/api/live/${room}/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: id, files: n.files, out: n.out }) }).catch(() => null);
+      if (sent?.ok) { n.saving = false; n.exists = true; setState(n.dirty ? "saving" : "saved"); return; }
+      // No answer means no connection. If the lab has just closed, the code still belongs in their own Labs, so it is saved there below.
+      if (sent?.status !== 400) { n.saving = false; n.dirty = true; setState("failed"); later(3000); return; }
+    }
     const r = await saveLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files }).catch(() => null);
     n.saving = false;
-    if (r?.ok) { if (!n.exists) { n.exists = true; window.history.replaceState(null, "", `/labs/${id}`); } setState(n.dirty ? "saving" : "saved"); return; }
+    if (r?.ok) { if (!n.exists) { n.exists = true; if (!room) window.history.replaceState(null, "", `/labs/${id}`); } setState(n.dirty ? "saving" : "saved"); return; }
     n.dirty = true; setState("failed");
     // No answer means no connection, so try again. A refusal won't change by itself.
     if (r) toast.error(r.message, { id: "lab" }); else later(5000);
-  }, [id, key, task, lang.name, later]);
+  }, [id, key, task, lang.name, later, room]);
   useEffect(() => { saveRef.current = () => void save(); }, [save]);
-  const touch = useCallback(() => { now.current.dirty = true; later(1500); }, [later]);
+  const touch = useCallback(() => { now.current.dirty = true; later(pace || 1500); }, [later, pace]);
 
   /** Sends what was counted since the last report. If it doesn't arrive, it is added back for the next one. */
   const report = useCallback(() => {
@@ -65,7 +74,7 @@ export function LabRoom({ start, problem }: { start: LabStart; problem?: Problem
     const tick = setInterval(() => { const n = now.current; if (document.visibilityState === "visible" && n.last && Date.now() - n.last < IDLE_MS) count.current.seconds++; if (count.current.seconds >= REPORT_S) report(); }, 1000);
     const leave = () => { if (document.visibilityState === "hidden") { saveRef.current(); report(); } };
     document.addEventListener("visibilitychange", leave); window.addEventListener("pagehide", report);
-    return () => { watch.disconnect(); clearInterval(tick); document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", report); clearTimeout(timer.current); saveRef.current(); report(); };
+    return () => { watch.disconnect(); clearInterval(tick); document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", report); clearTimeout(timer.current); timer.current = undefined; saveRef.current(); report(); };
   }, [report]);
 
   const tell = (m: object) => frame.current?.contentWindow?.postMessage(m, HOST);
@@ -87,12 +96,13 @@ export function LabRoom({ start, problem }: { start: LabStart; problem?: Problem
       if (e.data.action === "runComplete") {
         n.last = Date.now(); setRunning(false);
         if (!n.asked) count.current.runs++; else n.asked--;
-        if (!e.data.result?.stderr && !e.data.result?.exception) count.current.ok++;
+        const r = e.data.result; if (!r?.stderr && !r?.exception) count.current.ok++;
+        if (room) { n.out = [r?.stdout ?? r?.output, r?.stderr, r?.exception].filter((t) => typeof t === "string" && t.trim()).join("\n").slice(0, 4000); touch(); }
       }
     };
     window.addEventListener("message", hear);
     return () => { clearInterval(fill); clearTimeout(wait); clearTimeout(shown); window.removeEventListener("message", hear); };
-  }, [dark, turn, key, touch]);
+  }, [dark, turn, key, touch, room]);
 
   const play = () => {
     const n = now.current; setSide("output");
@@ -113,20 +123,20 @@ export function LabRoom({ start, problem }: { start: LabStart; problem?: Problem
   };
   const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(problem ? { hideNewFileOption: "true" } : {}), ...(dark ? { theme: "dark" } : {}) })}`;
   return (
-    <div className="flex h-[calc(100dvh-11.5rem)] min-h-[34rem] flex-col lg:h-[calc(100dvh-4.5rem)]">
+    <div className={cx("flex flex-col", live ? "h-full min-h-0" : "h-[calc(100dvh-11.5rem)] min-h-[34rem] lg:h-[calc(100dvh-4.5rem)]")}>
       <div className="mb-3 flex items-center gap-3">
-        <LangMark lang={key} className="size-11 text-base max-sm:hidden" />
+        <LangMark lang={key} className={cx("size-11 text-base max-sm:hidden", live && "hidden")} />
         <div className="min-w-0 flex-1">
-          {problem ? <h1 className="truncate text-xl">{problem.title}</h1> : <input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" />}
+          {live ? <h2 className="truncate text-lg">{live.name}</h2> : problem ? <h1 className="truncate text-xl">{problem.title}</h1> : <input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" />}
           <p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : <><span className="max-sm:hidden">Saves by itself once you type</span><span className="sm:hidden">Not started</span></>}<span className="text-line-strong" aria-hidden>·</span><span className="num">{spent(today)}<span className="max-sm:hidden"> today</span></span></p>
         </div>
         <div className="flex items-center gap-2">
-          {state !== "new" && !problem && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
+          {state !== "new" && !problem && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
           {problem && !problem.closed && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
           <Button onClick={play} disabled={!ready || running} className={cx("min-w-28", problem && "max-sm:min-w-0")}><Play filled aria-hidden className={cx(running && "animate-pulse")} />{running ? "Running" : "Run"}</Button>
         </div>
       </div>
-      {task && <details open className="mb-3 rounded-xl bg-brand-soft px-4 py-3"><summary className="cursor-pointer font-medium text-brand-strong">Your task</summary><p className="mt-1">{task}</p></details>}
+      {task && !live && <details open className="mb-3 rounded-xl bg-brand-soft px-4 py-3"><summary className="cursor-pointer font-medium text-brand-strong">Your task</summary><p className="mt-1">{task}</p></details>}
       {/* Phones get one side at a time. The editor gives 40px to its file list and splits the rest 60/40, so it is drawn wider than the screen and slid across. */}
       <div role="group" aria-label="Show" className="relative mb-3 flex rounded-xl bg-sunken p-1 sm:hidden">{([...(problem ? [["task", "Problem"] as const] : []), ["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
       <div className="relative flex min-h-0 flex-1 gap-4">

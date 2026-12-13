@@ -91,9 +91,19 @@ export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
 }, timestamps), "classplans");
 
 export const Lab = model<T.LabDoc>("Lab", new Schema({
-  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(),
+  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(),
 }, timestamps), "labs");
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
+
+export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");
+const turn = new Schema({
+  question: str(), topic: str(), kind: String, followUp: { type: Boolean, default: false }, answer: { type: String, default: null }, spoken: { type: Boolean, default: false }, seconds: num(),
+  score: { type: Number, default: null }, good: str(), missing: str(), better: str(),
+}, noId);
+export const Interview = model<T.InterviewDoc>("Interview", new Schema({
+  _id: String, role: str(), focus: String, level: String, length: num(8), voice: String, name: str(), about: str(), resume: str(), status: { type: String, enum: ["active", "done"], default: "active" },
+  turns: [turn], report: { type: Schema.Types.Mixed, default: null }, finishedAt: { type: Date, default: null },
+}, timestamps), "interviews");
 
 export const Register = model<T.RegisterDoc>("Register", new Schema({
   _id: String, held: { type: Boolean, default: true }, note: str(), by: Ref,
@@ -163,8 +173,9 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
   lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
   attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
-  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date }, noId), default: null },
+  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null },
 }, timestamps));
+export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
 
 export const LiveActivity = model<T.LiveActivityDoc>("LiveActivity", new Schema({
   session: ref("LiveSession"), batch: ref("Batch"),

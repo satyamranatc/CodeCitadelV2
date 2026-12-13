@@ -12,18 +12,18 @@ export const aiConfigured = () => Boolean(process.env.GROQ_API_KEY || process.en
 
 /** The service is full right now, so the same request is worth repeating a little later. */
 export class AiBusy extends UserError {}
-class HttpError extends Error { constructor(model: string, readonly status: number) { super(`${model}: HTTP ${status}`); } }
+class HttpError extends Error { constructor(model: string, readonly status: number, readonly waitMs = 0, why = "") { super(`${model}: HTTP ${status} ${why}`); } }
 
-async function groq(model: string, system: string, prompt: string, ms = 45_000) {
+async function groq(model: string, system: string, prompt: string, ms = 45_000, more: object = {}) {
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
     body: JSON.stringify({
       model, temperature: 0.2, response_format: { type: "json_object" },
-      messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+      messages: [{ role: "system", content: system }, { role: "user", content: prompt }], ...more,
     }),
   });
-  if (!res.ok) throw new HttpError(model, res.status);
+  if (!res.ok) throw new HttpError(model, res.status, (Number(res.headers.get("retry-after")) || 0) * 1000, ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code);
   return (await res.json()).choices?.[0]?.message?.content as string;
 }
 async function gemini(model: string, system: string, prompt: string, ms = 60_000) {
@@ -37,6 +37,36 @@ async function gemini(model: string, system: string, prompt: string, ms = 60_000
   });
   if (!res.ok) throw new HttpError(model, res.status);
   return (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text as string;
+}
+
+const readJson = (answer: string): unknown => JSON.parse(answer.replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "").trim());
+
+/** A short list of sentences or names. A model that has only one thing to say sometimes sends it without the list. */
+export const words = (n: number) => z.union([z.array(z.coerce.string()), z.string().transform((s) => s.split(/(?<=[.!?])\s+/))]).nullish().transform((l) => (l ?? []).map((s) => s.trim()).filter(Boolean).slice(0, n));
+
+export const groqConfigured = () => Boolean(process.env.GROQ_API_KEY);
+/**
+ * Resumes and interviews go to Groq only, never to a second company. `quick` is for someone waiting on a reply: the models
+ * think less before answering. Everything has to finish inside the time a request is allowed.
+ */
+export async function askGroq<S extends z.ZodType>(schema: S, system: string, prompt: string, { quick = false, budgetMs = 50_000 } = {}): Promise<z.output<S>> {
+  if (!groqConfigured()) throw new UserError("AI is not set up on this server. Add GROQ_API_KEY.");
+  const end = Date.now() + budgetMs, free = new Map<string, number>(); let busy = false;
+  // Twice through. Groq says how long a full model needs, usually a few seconds, and waiting that long beats asking a person to press a button.
+  for (const model of [...GROQ_MODELS, ...GROQ_MODELS]) {
+    const wait = Math.max(0, (free.get(model) ?? 0) - Date.now());
+    if (wait > 0 && end - Date.now() - wait < 8000) continue;
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const left = end - Date.now();
+    if (left < 3000) break;
+    try {
+      return schema.parse(readJson(await groq(model, system, prompt, Math.min(left, quick ? 15_000 : 35_000), { ...(model.startsWith("openai/") && { reasoning_effort: "low" }), ...(quick && { temperature: 0.5 }) })));
+    } catch (err) {
+      if (err instanceof HttpError && (err.status === 429 || err.status === 503)) { busy = true; free.set(model, Date.now() + Math.max(err.waitMs, 1500)); }
+      console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);
+    }
+  }
+  throw new (busy ? AiBusy : UserError)(busy ? "The AI is busy right now. Try again in a minute." : "The AI didn't return a usable answer. Try again.");
 }
 
 /**
@@ -55,8 +85,7 @@ async function askJson<S extends z.ZodType>(schema: S, system: string, prompt: s
   for (const attempt of tries) {
     if (end - Date.now() < 3000) break;
     try {
-      const text = (await attempt()).replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
-      return schema.parse(JSON.parse(text));
+      return schema.parse(readJson(await attempt()));
     } catch (err) {
       if (err instanceof HttpError && (err.status === 429 || err.status === 503)) busy = true;
       console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);

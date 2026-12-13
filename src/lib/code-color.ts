@@ -1,0 +1,34 @@
+/** Light colouring for code people only read, such as a classmate's or teacher's screen in a live lab. The real editor does its own. */
+export type Kind = "word" | "text" | "number" | "note" | "";
+export type Piece = [kind: Kind, text: string];
+
+const WORDS = new Set("abstract and as async await bool boolean break case catch char class const continue def default del do done double echo elif else end enum except export extends false False final finally fi float fn for foreach from func function fun go if impl implements import in include int interface is lambda let long match mut namespace new nil None not null NULL or package pass private protected pub public raise return self static string struct switch then this throw True true try type typeof undefined using val var void while with yield".split(" "));
+const SQL = new Set("select from where and or not null insert into values create table update set delete drop alter add primary key foreign references join left right inner outer on as group by order having limit distinct union all count sum avg min max int varchar text date decimal auto_increment default like in between is desc asc case when then else end".split(" "));
+const HASH = new Set(["python", "ruby", "r", "bash"]);
+const STRING = String.raw`"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?`, NUMBER = String.raw`\b\d[\d._]*\b`, NAME = String.raw`[A-Za-z_$][\w$]*`;
+const C_NOTE = String.raw`\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)`;
+
+function rules(lang: string, file: string) {
+  if (file.endsWith(".html")) return new RegExp(String.raw`(<!--[\s\S]*?(?:-->|$))|("[^"\n]*")|($^)|(<\/?[\w-]+|\/?>)`, "g");
+  if (file.endsWith(".css")) return new RegExp(String.raw`(\/\*[\s\S]*?(?:\*\/|$))|(${STRING})|(-?\b\d[\w.%]*)|([\w-]+(?=\s*:))`, "g");
+  const note = HASH.has(lang) ? String.raw`#[^\n]*` : lang === "mysql" ? String.raw`--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)` : lang === "php" ? `${C_NOTE}|#[^\\n]*` : C_NOTE;
+  // An apostrophe in Rust is usually a lifetime, not the start of text.
+  const text = lang === "python" ? String.raw`"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|${STRING}` : lang === "rust" ? String.raw`"(?:[^"\\]|\\.)*"?` : ["javascript", "typescript", "go", "html"].includes(lang) ? `\`(?:[^\`\\\\]|\\\\[\\s\\S])*\`?|${STRING}` : STRING;
+  return new RegExp(`(${note})|(${text})|(${NUMBER})|(${NAME})`, "g");
+}
+
+/** The code line by line, each cut into coloured pieces. Joining every piece gives back exactly what went in. */
+export function colorLines(code: string, lang: string, file = ""): Piece[][] {
+  const lines: Piece[][] = [[]];
+  const put = (kind: Kind, text: string) => text.split("\n").forEach((part, i) => { if (i) lines.push([]); if (part) lines.at(-1)!.push([kind, part]); });
+  const markup = /\.(html|css)$/.test(file);
+  let at = 0;
+  for (const m of code.matchAll(rules(lang, file))) {
+    const [all, note, text, number, name] = m;
+    put("", code.slice(at, m.index));
+    put(note ? "note" : text ? "text" : number ? "number" : name && (markup || WORDS.has(name) || (lang === "mysql" && SQL.has(name.toLowerCase()))) ? "word" : "", all);
+    at = m.index + all.length;
+  }
+  put("", code.slice(at));
+  return lines;
+}

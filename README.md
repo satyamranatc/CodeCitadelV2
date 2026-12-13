@@ -42,12 +42,12 @@ Open http://localhost:3000/login and pick anyone. `db:seed` wipes the database f
 4. **Indexes.** Once, with the production `MONGODB_URI`, run `npm run db:indexes`. It only adds indexes to this app's own collections.
 5. **Check it.** Sign in as an address in `ADMIN_EMAILS`, approve a teacher, and run one short quiz with two students before a real exam.
 
-Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark code. Without them, code waits for the teacher.
+Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark code. Without them, code waits for the teacher. Career needs `GROQ_API_KEY`, and `CARTESIA_API_KEY` gives its interviewer a natural voice.
 
 ## Sharing a database with the original site
 
 - Classes, people, exams, attempts, live sessions and certificates are the same records. A change in one shows in the other.
-- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents`, `ratelimits` and `appsessions`.
+- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents`, `ratelimits`, `appsessions` and `livemessages`.
 - The original site deletes exams 15 days after they're created. Exams made here are kept; ones made there still go.
 - **Deploy the pending updates to the original backend before launching this app.** Both share one database, so the data is only as safe as the older of the two.
 
@@ -65,6 +65,7 @@ docs             plan for the notes module
 
 - **Identity** comes only from the Auth0 session cookie (`src/lib/session.ts`). Every write goes through `run()` in `src/lib/action.ts`, which checks the role and the input.
 - **Live class** is one open stream per person (`/api/live/[id]/stream`). Each server instance watches a class once, every 2 seconds, however many people are in it (`src/server/live-hub.ts`). If a network blocks streams, the screen asks every 5 seconds instead.
+- **The live room** is `/live/[id]`, a page of its own with two tabs. Discussion has questions and the class chat. Lab shows the teacher's code to the whole class as it is typed, and every student's code to the teacher only. Code is saved to each person's own program in `labs` (about twice a second for the teacher, every 1.5 seconds for students) and sent on the same stream, opened with `?lab=1`. Phone apps don't ask for it, because older ones would read a code update as the state of the class. Code saved through the same server instance is shown at once; other instances see it within a second.
 - **Community** (`src/server/community.ts`, `src/server/actions/community.ts`) has five collections of its own and never writes to `users`. Photos are shrunk in the browser to at most 200 KB and stored in MongoDB, at most 1,200 in all. Teachers can remove students' posts and pause posting; the admin can do so for everyone. It is closed to a student while they write a graded exam.
 - **Exams** save 1 to 3 seconds after an answer and otherwise check in every 30 seconds. The teacher's monitor refreshes every 5.
 - **Built for the free tiers.** MongoDB's free cluster allows 100 operations a second, so anything a whole class does at once goes through `src/lib/cached.ts` or a single combined write. Use `src/components/link.tsx` for links inside the app; it loads a page ahead only when a pointer or finger is on the link.
@@ -90,6 +91,17 @@ The iPhone and Android app is in `mobile/`, with its own README. It reads screen
 ## Labs
 
 Students write and run code at `/labs`. The editor and compiler are OneCompiler's free embed, shown in our frame (`src/components/lab.tsx`), so runs need no key and no server. `src/lib/labs.ts` lists the languages. The page counts time only while someone is typing or running, and `addTime` in `src/server/labs.ts` never accepts more time than has really passed. Ids in `labs` and `labdays` start with the owner's id, so no extra index is needed. Labs is closed while a student's exam runs.
+
+## Career
+
+`/career` checks a resume against a job and runs practice interviews. The rules and scores that can be counted are in `src/lib/career.ts`; the AI only judges the rest. The server side is in `src/server/career/`, and keys are read there only.
+
+- **Resume.** A PDF or .docx is read in memory (`extract.ts`) and only its text is saved. Emails and phone numbers are removed before the text goes to Groq. Corrections that don't quote the resume, or that add numbers it never had, are dropped.
+- **Interview.** `/interview/[id]` is a full-window room. An answer is saved before the AI is asked about it, so a busy AI never loses one, and a reload goes on from the same question. Marks stay hidden until the report.
+- **Voice.** Speech becomes text with Whisper on Groq, and the recording isn't kept. Questions are read by Cartesia (about one credit a character), or by the browser if `CARTESIA_API_KEY` is missing or used up. The camera picture stays in the browser and is never judged.
+- **Limits.** Groq's free plan allows 8,000 tokens a minute per model for the whole organisation. A few people can practise at once; a full class needs its paid plan.
+
+Ids in `resumes` and `interviews` start with the owner's id. Career is closed while a student's exam runs.
 
 ## Timetable and attendance
 
