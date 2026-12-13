@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type * as A from "@/lib/app-api";
 import { weekdayOf } from "@/lib/attendance";
 import { dayKey } from "@/lib/format";
-import { Announcement, Batch, Classwork, Exam, Register, Submission, User } from "@/lib/models";
+import { Announcement, Batch, Classwork, Exam, Post, Register, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { awake, classReminders } from "@/server/app-day";
@@ -19,7 +19,7 @@ vi.mock("@/lib/session", () => {
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
-const make = async (role: Role) => { const u = (await User.create({ name: role, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name: role, role } as ReadyUser; };
+const make = async (role: Role) => { const u = (await User.create({ name: role, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name: role, role, approved: true } as ReadyUser; };
 const see = async <T>(u: ReadyUser, path: string, q = "") => { me = u; return (await view(path.split("/"), new URLSearchParams(q))) as T; };
 const idOf = (d: unknown) => String((d as { _id: Types.ObjectId })._id), hours = (n: number) => new Date(Date.now() + n * 3600_000);
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
@@ -67,6 +67,18 @@ test("the phone gets its own day, and nobody else's", async () => {
   expect(r.later.every((x, i, l) => x.at > Date.now() && (!i || l[i - 1]!.at <= x.at))).toBe(true);
   expect(r.news).toEqual([{ key: expect.stringContaining("n:"), title: "Java", body: "Bring your notes", href: `/classes/${c}` }]);
   expect(await see<A.Reminders>(ravi, "reminders")).toEqual({ later: [], news: [] });
+
+  // The practice tools wait for a post, on the phone as on the website. Classwork doesn't.
+  for (const p of ["labs", "practice", "leaderboard"]) await expect(see(asha, p)).rejects.toThrow("Post something");
+  expect((await see<A.Me>(asha, "me")).unlock).toMatchObject({ done: 0, goal: 3, paused: false });
+  await Post.create({ author: asha.id, text: "Today I learnt how loops work" } as object);
+  expect((await see<A.Me>(asha, "me")).unlock).toBeNull();
+  const book = await see<A.Practice & { closed: false }>(asha, "practice");
+  expect(book).toMatchObject({ closed: false, solved: 0, shown: 0, next: { half: false } });
+  expect(book.levels[0]!.open).toBe(true); expect(book.levels[1]!.need).toContain("to open this");
+  const card = await see<A.Report>(asha, "report");
+  expect(card.whole!.parts).toHaveLength(8); expect(card.whole!.parts.reduce((n, x) => n + x.counts, 0)).toBeGreaterThanOrEqual(99);
+  expect((await see<A.Report>(asha, "report", "subject=Java")).whole).toBeUndefined();
 
   const open = await see<A.Work>(asha, `classes/${c}/classwork/${work}`), labs = await see<A.Labs>(asha, "labs");
   expect(open.coding).toEqual({ lang: "Python", tests: 1 });

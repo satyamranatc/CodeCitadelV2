@@ -71,6 +71,12 @@ export interface InterviewDoc {
 /** One person's coding on one day. `_id` is "person:yyyy-mm-dd". */
 export interface LabDayDoc { _id: string; seconds: number; runs: number; ok: number; lines: number; langs: Record<string, number>; at: Date }
 
+/** One person's note reading on one day. `_id` is "person:yyyy-mm-dd" and `pages` has the seconds for each page. */
+export interface ReadDayDoc { _id: string; seconds: number; pages: Record<string, number>; at: Date }
+
+/** One person's work on one workbook question in one language. `_id` is "person:question:language". */
+export interface SolveDoc { _id: string; user: Id; problem: string; lang: string; code: string; tries: number; best: number; total: number; solvedAt: Date | null; at: Date }
+
 /** One class's register for one day. `_id` is "class:yyyy-mm-dd", so a class has at most one a day and no new index is needed. */
 export interface RegisterDoc { _id: string; held: boolean; note: string; marks: { student: Id; mark: Mark }[]; by: Id; updatedAt: Date }
 

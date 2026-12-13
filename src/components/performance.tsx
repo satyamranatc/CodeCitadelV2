@@ -1,0 +1,61 @@
+import { fmtDate, fmtDay } from "@/lib/format";
+import { labWeeks, langOf } from "@/lib/labs";
+import { dayText, kindsOf, type Lately, type PartKey, type PartScore, type Performance } from "@/lib/performance";
+import { ArrowRight, BookOpen, Briefcase, CalendarClock, ClipboardList, Dumbbell, Flame, Layers, Mic, UsersRound, type Icon } from "./icons";
+import Link from "./link";
+import { SkillWeb } from "./report";
+import { cx, LinkButton, Meter, Panel } from "./ui";
+
+const ICON: Record<PartKey, Icon> = { exams: ClipboardList, homework: BookOpen, attendance: CalendarClock, practice: Dumbbell, live: Layers, study: Flame, interviews: Briefcase, community: UsersRound };
+const WHAT: Record<Lately["kind"], Icon> = { exam: ClipboardList, homework: BookOpen, interview: Mic };
+
+/** How the parts compare. With fewer than three there is no shape to draw, so the list below is enough. */
+export function PartsWeb({ parts }: { parts: PartScore[] }) {
+  const known = parts.filter((p) => p.value !== null);
+  return known.length >= 3 ? <SkillWeb skills={known.map((p) => ({ name: p.name, value: p.value!, note: p.detail }))} /> : <p className="text-muted">The shape of your work appears here once three of the parts below have a score.</p>;
+}
+
+export function PartCards({ parts, linked }: { parts: PartScore[]; linked: boolean }) {
+  const share = parts.filter((p) => p.value !== null).reduce((n, p) => n + p.weight, 0);
+  return <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">{parts.map((p) => {
+    const I = ICON[p.key], on = p.value !== null, body = <><span className="flex items-center gap-2.5"><I className={cx("size-5 shrink-0", on ? "text-brand" : "text-muted")} /><span className="min-w-0 truncate font-medium">{p.name}</span></span>
+      <span className="num mt-3 block text-3xl font-semibold [font-stretch:112%]">{on ? `${p.value}%` : <span className="text-muted">–</span>}</span><span className="mt-0.5 mb-3 block flex-1 text-sm leading-snug text-muted">{p.detail}</span><Meter value={p.value ?? 0} label={on ? `${p.name}: ${p.value}%` : `${p.name}: no score yet`} /><span className="mt-2 block text-sm text-muted">{on ? `Counts ${Math.round((p.weight / share) * 100)}%` : "Not counted yet"}</span></>;
+    const box = "flex h-full flex-col rounded-2xl border border-line bg-surface p-4 sm:p-5";
+    return <li key={p.key}>{linked ? <Link href={p.href} className={cx(box, "transition-[border-color,translate] duration-150 hover:-translate-y-0.5 hover:border-brand")}>{body}</Link> : <div className={box}>{body}</div>}</li>;
+  })}</ul>;
+}
+export const HowItCounts = ({ parts }: { parts: PartScore[] }) => (
+  <details className="mt-3 rounded-2xl border border-line bg-surface print:hidden"><summary className="min-h-12 px-5 py-3 font-medium">How the overall score is worked out</summary><dl className="grid gap-x-10 gap-y-4 border-t border-line p-5 sm:grid-cols-2">{parts.map((p) => <div key={p.key}><dt className="font-medium">{p.name} <span className="num font-normal text-muted">{p.weight} of 100</span></dt><dd className="text-muted">{p.how}</dd></div>)}</dl><p className="px-5 pb-5 text-muted">A part with nothing in it yet is left out, and the others share its weight.</p></details>
+);
+
+const SHADES = ["bg-line", "bg-brand-pale", "bg-brand-mid", "bg-brand"];
+/** One square for each day, darker when more kinds of work were done on it. */
+export function ActivityMap({ p, today, weeks = 26 }: { p: Performance; today: string; weeks?: number }) {
+  const by = new Map(p.days.map((d) => [d.day, d])), grid = labWeeks(p.days.map((d) => ({ day: d.day, seconds: kindsOf(d), runs: 0, lines: 0, langs: {} })), today, weeks), on = grid.flat().filter((d) => d && d.seconds > 0).length;
+  return (
+    <figure>
+      <div role="img" aria-label={`Active on ${on} of the last ${weeks * 7} days`} className="flex gap-[3px]">{grid.map((week, w) => <div key={w} className={cx("flex flex-1 flex-col gap-[3px]", w < weeks - 18 && "max-sm:hidden")}>{week.map((d, i) => <span key={i} title={d ? `${fmtDay(d.day)}: ${by.has(d.day) ? dayText(by.get(d.day)!) : "nothing recorded"}` : undefined} className={cx("aspect-square rounded-[3px]", d ? SHADES[Math.min(3, d.seconds)] : "bg-transparent", d?.day === today && "outline-2 outline-offset-1 outline-brand")} />)}</div>)}</div>
+      <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-muted"><span>Classes, code, practice, notes, exams, homework, interviews and posts</span><span className="flex items-center gap-1">Less{SHADES.map((s) => <span key={s} aria-hidden className={cx("size-2.5 rounded-[3px]", s)} />)}More</span></figcaption>
+    </figure>
+  );
+}
+/** The last 30 days beside the 30 before them. */
+export const Months = ({ month }: { month: Performance["month"] }) => (
+  <dl className="divide-y divide-line">{month.map((m) => { const up = m.now - m.before, part = m.before ? Math.round((Math.abs(up) / m.before) * 100) : 0; return <div key={m.name} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0"><dt className="text-muted">{m.name}</dt><dd className="text-right"><span className="num text-lg font-semibold">{m.text}</span>{m.before > 0 && part > 0 && <span className={cx("num block text-sm", up > 0 ? "text-brand-strong" : "text-muted")}>{part > 300 ? "far more" : `${part}% ${up > 0 ? "more" : "less"}`} than before</span>}</dd></div>; })}</dl>
+);
+export const NextSteps = ({ next }: { next: Performance["next"] }) => (
+  <ol className="grid gap-3 lg:grid-cols-3">{next.map((n) => { const I = ICON[n.key]; return <li key={n.key}><Link href={n.href} className="group flex h-full flex-col rounded-2xl bg-brand-soft p-5"><I filled className="mb-3 size-6 text-brand" /><span className="font-semibold">{n.title}</span><span className="mt-1 flex-1">{n.text}</span><span className="mt-3 flex items-center gap-1.5 font-medium text-brand-strong">{n.cta}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" /></span></Link></li>; })}</ol>
+);
+/** Where someone is in the workbook, stage by stage. */
+export function Stages({ logic, linked }: { logic: Performance["logic"]; linked: boolean }) {
+  return (
+    <div>
+      <ol className="grid gap-x-10 gap-y-4 sm:grid-cols-2">{logic.stages.map((s) => <li key={s.name}><p className="mb-1.5 flex justify-between gap-4"><span className="min-w-0 truncate font-medium">{s.name}</span><span className="num shrink-0 text-muted">{s.done} of {s.total}</span></p><Meter value={(s.done / s.total) * 100} label={`${s.done} of ${s.total} solved`} /></li>)}</ol>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">{logic.langs.length > 0 ? <p className="text-muted">Solved in {logic.langs.map(([k, n]) => `${langOf(k)?.name ?? k} (${n})`).join(", ")}.</p> : <span />}{linked && <LinkButton href="/problems" variant="secondary" size="sm" className="print:hidden">Open practice</LinkButton>}</div>
+    </div>
+  );
+}
+export const LatelyList = ({ items, linked }: { items: Lately[]; linked: boolean }) => (
+  <ul className="divide-y divide-line">{items.map((x) => { const I = WHAT[x.kind], row = <><I className="size-5 shrink-0 text-muted" /><span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-medium">{x.title}</span><span className="text-sm text-muted">{fmtDate(x.at)}</span></span><span className="num shrink-0 text-right font-medium">{x.text}</span></>; return <li key={x.href + x.at}>{linked ? <Link href={x.href} className="flex min-h-14 items-center gap-3 py-2.5 hover:text-brand-strong">{row}</Link> : <div className="flex min-h-14 items-center gap-3 py-2.5">{row}</div>}</li>; })}</ul>
+);
+export const Totals = ({ totals }: { totals: Performance["totals"] }) => <Panel className="overflow-hidden"><dl className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">{totals.map((t) => <div key={t.name} className="flex flex-col-reverse justify-end bg-surface p-4 sm:p-5"><dt className="text-sm text-muted">{t.name}</dt><dd className="num text-2xl font-semibold">{t.value}</dd></div>)}</dl></Panel>;

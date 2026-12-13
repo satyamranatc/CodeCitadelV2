@@ -8,6 +8,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Button, CodeField, confirm, Field, Muted, Page, Press, T, ui, useAct, useToast } from "@/components/ui";
 import { patch } from "@/lib/api";
+import { useAuth, useMe } from "@/lib/auth";
 import { useColors } from "@/lib/theme";
 
 interface Photo { uri: string; data: string; width: number; height: number }
@@ -22,7 +23,7 @@ async function shrink(uri: string, width: number, height: number): Promise<Photo
   return null;
 }
 export default function NewPost() {
-  const c = useColors(), toast = useToast(), { busy, run } = useAct(), [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [loading, setLoading] = useState(false);
+  const me = useMe(), { reload } = useAuth(), c = useColors(), toast = useToast(), { busy, run } = useAct(), [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [loading, setLoading] = useState(false);
   const pick = async (camera: boolean) => {
     try {
       if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return toast("Allow the camera in your phone's settings to take a photo.", true);
@@ -35,7 +36,7 @@ export default function NewPost() {
     finally { setLoading(false); }
   };
   const has = Boolean(text.trim() || code?.trim() || photo);
-  const send = () => void run<Post>("createPost", { text, code: code ?? "", image: photo && { data: photo.data, width: photo.width, height: photo.height } }, (p) => { if (p) patch("community?tab=all", (v) => { const f = v as FeedPage; return { ...f, posts: [p, ...f.posts] }; }); router.back(); });
+  const send = () => void run<Post>("createPost", { text, code: code ?? "", image: photo && { data: photo.data, width: photo.width, height: photo.height } }, (p) => { if (me.unlock) void reload(); if (p) patch("community?tab=all", (v) => { const f = v as FeedPage; return { ...f, posts: [p, ...f.posts] }; }); router.back(); });
   const tool = (label: string, Icon: typeof Camera, f: () => void) => <Press label={label} disabled={loading} onPress={f} style={[ui.row, { gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.sunken }]}><Icon size={18} color={c.ink} /><T weight="medium" size="small">{label}</T></Press>;
   return (
     <Page>

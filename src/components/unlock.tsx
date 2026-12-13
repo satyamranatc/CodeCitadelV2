@@ -1,14 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { GOAL, JOKES, lockedName, type Unlock } from "@/lib/unlock";
+import { GOAL, jokeFor, lockedName, type Unlock } from "@/lib/unlock";
 import { Modal } from "./client";
 import { Check } from "./icons";
 import Link from "./link";
 import { buttonClass, cx } from "./ui";
 
-/** The message changes through the week, and stays the same on one screen. */
-const jokeFor = (u: Unlock, tool: string) => JOKES[(Math.floor(u.next / 86_400_000) + tool.length + u.done) % JOKES.length]!;
 export function UnlockCard({ unlock: u, tool, onGo }: { unlock: Unlock; tool: string; onGo?: () => void }) {
   const [face, title, text] = jokeFor(u, tool);
   return (

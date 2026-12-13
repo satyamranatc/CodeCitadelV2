@@ -6,6 +6,8 @@ import { BASE } from "./api";
 export function go(href: string) {
   const m = href.match(/^\/(classes|exams|attempts|community)\/([a-f\d]{24})(?:\/(\w+))?(?:\/([a-f\d]{24}))?/i);
   if (href === "/labs" || href === "/timetable" || href === "/classes" || href === "/results") return router.push(href as never);
+  if (href === "/problems") return router.push("/practice");
+  if (href === "/exams" || href === "/community" || href === "/leaderboard") return router.push(href as never);
   if (!m) return void openWeb(href);
   const [, area, id, part, sub] = m;
   if (area === "classes") return part === "classwork" && sub ? router.push(`/classes/${id}/classwork/${sub}`) : router.push({ pathname: "/classes/[id]", params: { id: id!, ...(part ? { tab: part } : {}) } });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/components/link";
+import { ReadingTime } from "@/components/reading";
 import { NotesSide } from "@/components/notes-side";
 import { notesFor, SUBJECTS } from "@/lib/notes";
 import { crumbs, JsonLd, seo } from "@/lib/seo";
@@ -23,7 +24,7 @@ export default async function ChapterNotes({ params }: PageProps<"/notes/[subjec
   const { s, c, at } = f, path = `/notes/${s.slug}/${c.slug}`, before = s.chapters[at - 1], after = s.chapters[at + 1];
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:grid lg:grid-cols-[19rem_1fr]">
-      <NotesSide subject={s} at={c.slug} />
+      {c.body && <ReadingTime page={`${s.slug}/${c.slug}`} />}<NotesSide subject={s} at={c.slug} />
       <article className="min-w-0 pt-8 pb-20 lg:py-16 lg:pl-14">
         <p className="num text-muted">Chapter {at + 1} of {s.chapters.length}</p>
         <h1 className="mt-2 max-w-[22ch] text-3xl leading-[1.1] tracking-[-0.02em] sm:text-5xl">{c.title}</h1>

@@ -47,7 +47,7 @@ Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark co
 ## Sharing a database with the original site
 
 - Classes, people, exams, attempts, live sessions and certificates are the same records. A change in one shows in the other.
-- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents`, `ratelimits`, `appsessions` and `livemessages`.
+- This app adds fields but never renames or removes any. Its own collections are `classwork`, `classworksubmissions`, `classcomments`, `attemptarchives`, `monitorevents`, `ratelimits`, `appsessions`, `livemessages`, `solves` and `readdays`.
 - The original site deletes exams 15 days after they're created. Exams made here are kept; ones made there still go.
 - **Deploy the pending updates to the original backend before launching this app.** Both share one database, so the data is only as safe as the older of the two.
 
@@ -96,6 +96,15 @@ The iPhone and Android app is in `mobile/`, with its own README. It reads screen
 
 Students write and run code at `/labs`. The editor and compiler are OneCompiler's free embed, shown in our frame (`src/components/lab.tsx`), so runs need no key and no server. `src/lib/labs.ts` lists the languages. The page counts time only while someone is typing or running, and `addTime` in `src/server/labs.ts` never accepts more time than has really passed. Ids in `labs` and `labdays` start with the owner's id, so no extra index is needed. Labs is closed while a student's exam runs.
 
+## Practice workbook
+
+`/problems` has 302 questions in ten stages, solved in Python, C, C++, Java or JavaScript.
+
+- The questions are written in `scripts/logic/`, each with a solution that works out its expected outputs. After a change run `npm run logic`, which writes `src/lib/logic/workbook.json`. `npx tsx scripts/logic/try.ts` runs every kind of starter code with the compilers on this computer.
+- A level opens when 60% of the one before it, or just its last question, is solved (`src/lib/logic.ts`). A question's id is kept with each student's progress, so don't change the title of one that is in use.
+- It is marked the way coding homework is: the browser runs the code in OneCompiler and the server compares (`src/server/actions/logic.ts`). Hidden outputs stay on the server, but a determined student could send made-up ones, so treat it as practice and not as an exam.
+- Each question solved is one point on the leaderboard, however many languages it was solved in.
+
 ## Career
 
 `/career` checks a resume against a job and runs practice interviews. The rules and scores that can be counted are in `src/lib/career.ts`; the AI only judges the rest. The server side is in `src/server/career/`, and keys are read there only.
@@ -114,6 +123,12 @@ A class's weekly timings live on the class (`slots`), and each day's register is
 ## Student home, report card and photos
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.
+
+## One report for everything
+
+`/results`, and a teacher's view of it at `/classes/<class>/people/<student>`, join eight parts into one score: exams, homework, attendance, practice, live class, study days, interviews and community. The weights and rules are in `src/lib/performance.ts`, which has no database in it, and the reads are in `src/server/performance.ts`. A part with nothing to judge yet is left out and the others share its weight. Teachers see scores only, not interview answers.
+
+Note reading is timed in `src/components/reading.tsx` and stored in `readdays`, one document for each person and day. Like coding time, the server never accepts more than has really passed.
 
 ## Coding problems that mark themselves
 

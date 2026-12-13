@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { examPhase } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveResponse, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
@@ -13,12 +14,13 @@ export async function examsForStudent(user: ReadyUser) {
   return exams.map((exam) => ({ exam, phase: examPhase(exam), attempt: byExam.get(String(exam._id)) ?? null }));
 }
 
-export async function resultsForStudent(userId: string) {
+/** Kept for the length of one page: the report card needs it twice. */
+export const resultsForStudent = cache(async (userId: string) => {
   const find = (m: typeof Attempt) => m.find({ studentId: userId, status: { $ne: "in-progress" } }).select("examId score totalMarks percentage submittedAt attemptNo status correctCount wrongCount skippedCount timeTaken answers.needsReview").lean<AttemptDoc[]>();
   const all = (await Promise.all([find(Attempt), find(AttemptArchive)])).flat().sort((a, b) => +new Date(b.submittedAt ?? 0) - +new Date(a.submittedAt ?? 0));
   const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks duration kind").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
   return all.map((a) => ({ attempt: a, exam: exams.get(String(a.examId)) ?? null, pending: a.answers.some((x) => x.needsReview) }));
-}
+});
 
 export interface WeekItem { at: Date | string; title: string; href: string; what: string }
 

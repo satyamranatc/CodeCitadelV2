@@ -6,12 +6,15 @@ import { countLines, langOf, spent, type LabFile } from "@/lib/labs";
 import { tidy, type CheckRow } from "@/lib/checks";
 import { fmtDateTime, plural } from "@/lib/format";
 import type { Problem } from "@/server/labs";
+import type { LogicProblem } from "@/server/logic";
 import { checkWork } from "@/server/actions/checks";
+import { judge as mark, saveSolve } from "@/server/actions/logic";
 import { deleteLab, saveLab } from "@/server/actions/labs";
 import { runnerFailed, runTests, TestResults } from "./checks";
 import { ActionButton, CopyButton } from "./client";
 import { CloudOff, Check, Play, Trash2 } from "./icons";
 import { LangMark } from "./lab-bits";
+import { JudgePanel, type Verdict } from "./judge";
 import { Button, cx } from "./ui";
 
 const HOST = "https://onecompiler.com";
@@ -26,15 +29,15 @@ export interface LabStart { id: string; title: string; lang: string; files: LabF
 export interface LiveLink { classId: string; pace: () => number; name: string; push: (key: string, files: LabFile[], out: string) => number }
 
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
-export function LabRoom({ start, problem, live }: { start: LabStart; problem?: Problem; live?: LiveLink }) {
+export function LabRoom({ start, problem, live, judge }: { start: LabStart; problem?: Problem; live?: LiveLink; judge?: LogicProblem }) {
   const lang = langOf(start.lang)!, router = useRouter(), frame = useRef<HTMLIFrameElement>(null);
-  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem ? "task" : "code");
-  const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<{ rows: CheckRow[]; passed: number; total: number; marks: number | null; given: boolean } | null>(null), [grade, setGrade] = useState(problem?.grade ?? null);
+  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem || judge ? "task" : "code");
+  const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<{ rows: CheckRow[]; passed: number; total: number; marks: number | null; given: boolean } | null>(null), [grade, setGrade] = useState(problem?.grade ?? null), [verdict, setVerdict] = useState<Verdict | null>(null);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(start.saved ? "saved" : "new"), [running, setRunning] = useState(false), [today, setToday] = useState(start.today);
   // What the editor holds right now. Nothing on this page draws it, so it doesn't need to redraw anything.
   const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), out: "", last: 0, ready: false, dirty: false, saving: false, asked: 0 });
   const count = useRef({ seconds: 0, runs: 0, ok: 0, lines: 0 }), timer = useRef<ReturnType<typeof setTimeout>>(undefined), saveRef = useRef<() => void>(() => {});
-  const { id, task } = start, key = start.lang, room = live?.classId, pace = live?.pace, push = live?.push, rev = useRef(0);
+  const { id, task } = start, key = start.lang, room = live?.classId, quiz = judge?.id, pace = live?.pace, push = live?.push, rev = useRef(0);
 
   const later = useCallback((ms: number) => { if (pace && timer.current) return; clearTimeout(timer.current); timer.current = setTimeout(() => { timer.current = undefined; saveRef.current(); }, ms); }, [pace]);
   const save = useCallback(async () => {
@@ -48,13 +51,13 @@ export function LabRoom({ start, problem, live }: { start: LabStart; problem?: P
       // No answer means no connection. If the lab has just closed, the code still belongs in their own Labs, so it is saved there below.
       if (sent?.status !== 400) { n.saving = false; n.dirty = true; setState("failed"); later(3000); return; }
     }
-    const r = await saveLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files }).catch(() => null);
+    const r = await (quiz ? saveSolve({ id: quiz, lang: key, code: n.files[0]!.content }) : saveLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files })).catch(() => null);
     n.saving = false;
-    if (r?.ok) { if (!n.exists) { n.exists = true; if (!room) window.history.replaceState(null, "", `/labs/${id}`); } setState(n.dirty ? "saving" : "saved"); return; }
+    if (r?.ok) { if (!n.exists) { n.exists = true; if (!room && !quiz) window.history.replaceState(null, "", `/labs/${id}`); } setState(n.dirty ? "saving" : "saved"); return; }
     n.dirty = true; setState("failed");
     // No answer means no connection, so try again. A refusal won't change by itself.
     if (r) toast.error(r.message, { id: "lab" }); else later(5000);
-  }, [id, key, task, lang.name, later, room]);
+  }, [id, key, task, lang.name, later, room, quiz]);
   useEffect(() => { saveRef.current = () => void save(); }, [save]);
   const touch = useCallback(() => { const n = now.current; n.dirty = true; if (push) rev.current = push(id, n.files, n.out); later(pace?.() ?? 1500); }, [later, pace, push, id]);
 
@@ -63,10 +66,10 @@ export function LabRoom({ start, problem, live }: { start: LabStart; problem?: P
     const c = count.current;
     if (!c.seconds && !c.runs) return;
     count.current = { seconds: 0, runs: 0, ok: 0, lines: 0 };
-    fetch("/api/labs/time", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: key, ...c, ...(now.current.exists ? { id } : {}) }) })
+    fetch("/api/labs/time", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: key, ...c, ...(now.current.exists && !quiz ? { id } : {}) }) })
       .then(async (r) => { if (r.ok) setToday(((await r.json()) as { today: number }).today); else if (r.status >= 500) throw new Error(); })
       .catch(() => { const x = count.current; count.current = { seconds: x.seconds + c.seconds, runs: x.runs + c.runs, ok: x.ok + c.ok, lines: x.lines + c.lines }; });
-  }, [id, key]);
+  }, [id, key, quiz]);
 
   useEffect(() => {
     const read = () => setDark(document.documentElement.classList.contains("dark")); read();
@@ -121,25 +124,37 @@ export function LabRoom({ start, problem, live }: { start: LabStart; problem?: P
     if (!r.ok) return void toast.error(r.message);
     setFound({ ...r.data!, given: turnIn }); if (turnIn) { setGrade(r.data!.marks); toast.success(r.message); }
   };
-  const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(problem ? { hideNewFileOption: "true" } : {}), ...(dark ? { theme: "dark" } : {}) })}`;
+  const submit = async () => {
+    const p = judge!, n = now.current, code = n.files[0]!.content;
+    setSide("task"); setChecking("check"); n.last = Date.now(); count.current.runs++;
+    const results = await runTests(key, [{ name: lang.files[0]!.name, content: code }], p.inputs).catch(() => null);
+    if (!results) { setChecking(""); return runnerFailed(); }
+    const r = await mark({ id: p.id, lang: key, code, key: p.key, results }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    setChecking("");
+    if (!r.ok) return void toast.error(r.message);
+    setVerdict(r.data!);
+  };
+  const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(problem || judge ? { hideNewFileOption: "true" } : {}), ...(dark ? { theme: "dark" } : {}) })}`;
   return (
     <div className={cx("flex flex-col", live ? "h-full min-h-0" : "h-[calc(100dvh-11.5rem)] min-h-[34rem] lg:h-[calc(100dvh-4.5rem)]")}>
       <div className="mb-3 flex items-center gap-3">
         <LangMark lang={key} className={cx("size-11 text-base max-sm:hidden", live && "hidden")} />
         <div className="min-w-0 flex-1">
-          {live ? <h2 className="truncate text-lg">{live.name}</h2> : problem ? <h1 className="truncate text-xl">{problem.title}</h1> : <input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" />}
+          {live ? <h2 className="truncate text-lg">{live.name}</h2> : problem || judge ? <h1 className="truncate text-xl">{(problem ?? judge)!.title}</h1> : <input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" />}
           <p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : <><span className="max-sm:hidden">Saves by itself once you type</span><span className="sm:hidden">Not started</span></>}<span className="text-line-strong" aria-hidden>·</span><span className="num">{spent(today)}<span className="max-sm:hidden"> today</span></span></p>
         </div>
         <div className="flex items-center gap-2">
-          {state !== "new" && !problem && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
+          {state !== "new" && !problem && !judge && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
           {problem && !problem.closed && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
-          <Button onClick={play} disabled={!ready || running} className={cx("min-w-28", problem && "max-sm:min-w-0")}><Play filled aria-hidden className={cx(running && "animate-pulse")} />{running ? "Running" : "Run"}</Button>
+          {judge && <Button onClick={() => void submit()} disabled={!ready || checking !== ""} className="order-last min-w-28 max-sm:min-w-0">{checking ? "Checking" : "Submit"}</Button>}
+          <Button variant={judge ? "secondary" : "primary"} onClick={play} disabled={!ready || running} className={cx("min-w-28", (problem || judge) && "max-sm:min-w-0")}><Play filled aria-hidden className={cx(running && "animate-pulse")} />{running ? "Running" : "Run"}</Button>
         </div>
       </div>
       {task && !live && <details open className="mb-3 rounded-xl bg-brand-soft px-4 py-3"><summary className="cursor-pointer font-medium text-brand-strong">Your task</summary><p className="mt-1">{task}</p></details>}
       {/* Phones get one side at a time. The editor gives 40px to its file list and splits the rest 60/40, so it is drawn wider than the screen and slid across. */}
-      <div role="group" aria-label="Show" className="relative mb-3 flex rounded-xl bg-sunken p-1 sm:hidden">{([...(problem ? [["task", "Problem"] as const] : []), ["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
+      <div role="group" aria-label="Show" className="relative mb-3 flex rounded-xl bg-sunken p-1 sm:hidden">{([...(problem || judge ? [["task", "Problem"] as const] : []), ["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
       <div className="relative flex min-h-0 flex-1 gap-4">
+      {judge && <JudgePanel p={judge} verdict={verdict} busy={checking !== ""} className={cx(side !== "task" && "max-sm:hidden")} />}
       {problem && <section aria-label="Problem" className={cx("overflow-y-auto rounded-2xl border border-line bg-surface p-5 max-sm:absolute max-sm:inset-0 max-sm:z-10 sm:w-72 sm:shrink-0 xl:w-96", side !== "task" && "max-sm:hidden")}>
         <p className="text-sm text-muted">{[problem.points && plural(problem.points, "point"), problem.due && `due ${fmtDateTime(problem.due)}`].filter(Boolean).join(", ")}</p>
         <div aria-live="polite">{found ? <><h2 className="mt-1 text-2xl">{found.passed === found.total ? "All tests passed" : `${found.passed} of ${found.total} tests passed`}</h2><p className="mb-4 text-muted">{found.given ? "Turned in. " : ""}{found.marks !== null && `${found.marks} out of ${problem.points}`}</p></> : grade !== null && <h2 className="mt-1 text-2xl">You have {grade} out of {problem.points}</h2>}</div>

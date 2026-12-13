@@ -2,7 +2,6 @@ import "server-only";
 import { addDays, atNoon, overlaps, slotsOn, tally, type Mark, type Slot } from "@/lib/attendance";
 import { dayKey } from "@/lib/format";
 import { Batch, Register, User } from "@/lib/models";
-import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, Id, RegisterDoc, UserDoc } from "@/lib/types";
 import type { ClassCard } from "./classes";
 
@@ -94,8 +93,3 @@ export const weekOf = (classes: ClassCard[]) => {
   const first = dayKey(new Date());
   return Array.from({ length: 7 }, (_, i) => { const day = addDays(first, i); return { day, at: atNoon(day), items: classes.flatMap((c) => slotsOn(c.slots, day).map((slot) => ({ c, slot }))).sort((a, b) => a.slot.start.localeCompare(b.slot.start)) }; });
 };
-/** Overall attendance for the home page. Null until a register has been taken. */
-export async function overallAttendance(user: ReadyUser, classes: ClassCard[]) {
-  const all = await Promise.all(classes.slice(0, 12).map((c) => myAttendance(c.id, user.id))), held = all.reduce((n, a) => n + a.held, 0);
-  return held ? { held, attended: all.reduce((n, a) => n + a.attended, 0) } : null;
-}

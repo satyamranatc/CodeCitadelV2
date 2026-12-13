@@ -19,7 +19,7 @@ export function unlockFrom(posts: number[], now: Date, paused = false): Unlock {
 export const counts = (p: { text: string; code: string; image: unknown }) => Boolean(p.image) || p.code.trim().length >= 20 || (p.text.replace(/https?:\/\/\S+/g, "").match(/[\p{L}\p{M}]/gu) ?? []).length >= 15;
 
 /** What a locked tool is called, by its address. */
-export const LOCKED: [href: string, name: string][] = [["/labs", "Labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/leaderboard", "Leaderboard"]];
+export const LOCKED: [href: string, name: string][] = [["/labs", "Labs"], ["/problems", "Practice"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/leaderboard", "Leaderboard"]];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
 export const JOKES = [
   ["🙈", "{tool} is hiding from you", "It says you only visit when you need something. Post in the community and it will come out."],
@@ -29,3 +29,5 @@ export const JOKES = [
   ["🦥", "Even the sloth has posted this week", "Don’t lose to a sloth. Share a photo, some code or a doubt, and {tool} opens right up."],
   ["👻", "Are you a ghost?", "You’re here, but the community hasn’t seen you. Post something to prove you’re human."],
 ] as const;
+/** The message changes through the week, and stays the same on one screen. */
+export const jokeFor = (u: Unlock, tool: string) => JOKES[(Math.floor(u.next / 86_400_000) + tool.length + u.done) % JOKES.length]!;

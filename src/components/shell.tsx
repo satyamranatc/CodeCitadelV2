@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
+import { ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -12,14 +12,15 @@ import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
 import { Modal, ThemeToggle } from "./client";
 import { lockedName, type Unlock } from "@/lib/unlock";
+import { forgetMe, RememberMe } from "./reading";
 import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NAV: Record<Role, Item[]> = {
-  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
-  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
-  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
+  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
+  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
+  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
 };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
@@ -36,11 +37,12 @@ function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
 const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
   <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
 );
-const SignOut = () => <form action={signOut} onSubmit={forgetUnlock}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
+const forget = () => { forgetUnlock(); forgetMe(); };
+const SignOut = () => <form action={signOut} onSubmit={forget}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
 
 /** The phone app, with its real home screen looking over the edge. Left out where a short window needs the room for the menu. */
 const GetApp = () => (
-  <a href={ANDROID_APP} className="group relative mt-4 block h-33 shrink-0 overflow-hidden rounded-2xl bg-[#4338ca] text-white [@media(max-height:49rem)]:hidden">
+  <a href={ANDROID_APP} className="group relative mt-4 block h-33 shrink-0 overflow-hidden rounded-2xl bg-[#4338ca] text-white [@media(max-height:52rem)]:hidden">
     <span className="absolute bottom-4 left-4 w-24 leading-tight"><span className="mb-3 grid size-9 place-items-center rounded-full bg-white text-[#4338ca] transition-transform duration-200 group-hover:translate-y-0.5"><ArrowDown className="size-4.5" /></span><span className="block font-semibold">Get the Android app</span></span>
     <Image src="/phone-android.webp" alt="" width={520} height={1081} sizes="96px" className="absolute top-4 right-3 h-auto w-24 rotate-6 transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:rotate-3" />
   </a>
@@ -51,8 +53,10 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "classes" && parts[2] === "classwork" && parts[3]) return [`/classes/${parts[1]}/classwork`, "Classwork"];
   if (parts[0] === "classes" && parts[2] === "labs") return parts[3] ? [`/classes/${parts[1]}/labs`, "Saved programs"] : [`/classes/${parts[1]}/live`, "Live class"];
+  if (parts[0] === "classes" && parts[2] === "people" && parts[3]) return [`/classes/${parts[1]}/people`, "People"];
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
+  if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
@@ -106,13 +110,13 @@ export function Shell({ name, photo, role, unlock, children }: { unlock: Unlock 
   };
   return (
     <div onClickCapture={stopLocked} className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
-      <Going /><RememberUnlock unlock={unlock} />{shut && <UnlockPopup unlock={unlock} tool={tool} close={() => setTool(null)} />}
+      <Going /><RememberMe /><RememberUnlock unlock={unlock} />{shut && <UnlockPopup unlock={unlock} tool={tool} close={() => setTool(null)} />}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
         <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
         <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} /></m.nav>
         {role !== "admin" && <GetApp />}
-        <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forgetUnlock}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
+        <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forget}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
       </aside>
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />

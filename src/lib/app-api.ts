@@ -4,7 +4,9 @@ export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
 export type Tone = "brand" | "warn" | "danger" | "neutral";
 type At = string | null;
 
-export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean; photo: string; photoHidden: boolean }
+export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean; photo: string; photoHidden: boolean;
+  /** Set while the practice tools are closed to a student until they post. Newer servers only. `{tool}` stands for the tool's name. */ unlock?: Locked | null }
+export interface Locked { done: number; goal: number; paused: boolean; face: string; title: string; text: string }
 export interface ClassCard { id: string; name: string; code: string; section: string; room: string; teacher: string; subject: string; students: number; live: boolean; plan?: { done: number; total: number; next: string } | null }
 export interface WeekItem { at: string; title: string; href: string; what: string }
 export interface StudentHome {
@@ -114,8 +116,18 @@ export interface Report {
   student: { name: string; roll: string; className: string }; subjects: string[]; subject: string; rows: ReportRow[];
   totals: { marked: number; average: number; best: number; passed: number; judged: number; correct: number; wrong: number; skipped: number; seconds: number };
   bySubject: { name: string; average: number; best: number; count: number }[]; progress: { id: string; title: string; at: At; you: number; classAverage: number | null }[];
-  topics: { weak: Topic[]; strong: Topic[]; main: Topic[] }; notes: string[];
+  topics: { weak: Topic[]; strong: Topic[]; main: Topic[] }; notes: string[]; /** Newer servers only, and not when one subject is chosen. */ whole?: Whole;
 }
+/** Everything a student does, joined into one score. */
+export interface Whole {
+  overall: number | null; grade: string; streak: number; active: number; solved: number; parts: { key: string; name: string; value: number | null; detail: string; href: string; counts: number }[];
+  next: { title: string; text: string; href: string; cta: string }[]; month: { name: string; text: string }[]; /** The last 18 weeks, oldest first, Monday first. 0 to 3 for how much was done, null for a day still to come. */ weeks: (number | null)[][];
+}
+/** The workbook. Questions are solved on the website, where the tests mark them. */
+export type Practice = { closed: true } | {
+  closed: false; solved: number; total: number; week: number; next: { title: string; where: string; href: string; half: boolean } | null; stages: { n: number; name: string; done: number; total: number; open: boolean }[]; shown: number; goal: string;
+  levels: { name: string; tip: string; open: boolean; done: number; need: string; problems: { id: string; title: string; href: string; solved: boolean; tried: boolean }[] }[];
+};
 export interface Topic { name: string; subject: string; right: number; total: number }
 export interface AttemptView {
   id: string; examId: string; title: string; student: string; staff: boolean; working: boolean; score: number; total: number; percentage: number; passed: boolean; waiting: number;
@@ -123,7 +135,7 @@ export interface AttemptView {
   items: { id: string; n: number; text: string; imageUrl: string; code: string; coding: boolean; options: { id: string; text: string }[]; chosen: string; right: string; answerCode: string; verdict: string; tone: Tone; marks: number; max: number; feedback: string; byAi: boolean; explanation: string }[];
   aiFeedback: FeedbackView; reason: string;
 }
-export interface Standing { id: string; name: string; photo?: string; points: number; exams: number; average: number | null; live: number; rank: number }
+export interface Standing { id: string; name: string; photo?: string; points: number; exams: number; average: number | null; live: number; /** Newer servers only. */ practice?: number; rank: number }
 export interface Board { classes: { id: string; name: string }[]; rows: Standing[] }
 
 /** The exam itself: same shape the website's exam room uses. */

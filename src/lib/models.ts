@@ -96,6 +96,9 @@ export const Lab = model<T.LabDoc>("Lab", new Schema({
 }, timestamps), "labs");
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
 
+export const ReadDay = model<T.ReadDayDoc>("ReadDay", new Schema({ _id: String, seconds: num(), pages: Schema.Types.Mixed, at: Date }), "readdays");
+export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: Ref, problem: String, lang: String, code: str(), tries: num(), best: num(), total: num(), solvedAt: { type: Date, default: null }, at: Date }), "solves");
+
 export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");
 const turn = new Schema({
   question: str(), say: str(), topic: str(), kind: String, followUp: { type: Boolean, default: false }, answer: { type: String, default: null }, spoken: { type: Boolean, default: false }, seconds: num(),

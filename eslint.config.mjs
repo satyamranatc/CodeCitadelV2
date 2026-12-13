@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     // Third-party code kept as published: the stageshow kit and its skill.
     "src/components/stage/**",
     ".claude/**",
+    // The face tracker's engine, copied here from its package before each build.
+    "public/vision/**",
     // The phone app has its own packages and checks.
     "mobile/**",
   ]),

@@ -70,7 +70,7 @@ test("the same topic adds up across exams, and small ones aren't judged", () => 
 });
 
 test("medals count real steps, and levels cover every score", () => {
-  const m = medals({ exams: 5, high: 0, attended: 500, coded: 2 }), of = (k: string) => m.find((x) => x.key === k)!;
+  const m = medals({ exams: 5, high: 0, attended: 500, coded: 2, solved: 0, streak: 0 }), of = (k: string) => m.find((x) => x.key === k)!;
   expect(of("exams")).toMatchObject({ rank: 2, goal: 15 }); expect(of("high")).toMatchObject({ rank: 0, goal: 1 }); expect(of("attended")).toMatchObject({ rank: 4, goal: 120 }); expect(of("coded")).toMatchObject({ rank: 0, goal: 3 });
   expect([0, 39, 40, 60, 79, 80, 100].map((v) => LEVELS[levelOf(v)]!.name)).toEqual(["Practise first", "Practise first", "Getting there", "Good", "Good", "Strong", "Strong"]);
 });

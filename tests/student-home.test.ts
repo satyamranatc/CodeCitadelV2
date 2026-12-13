@@ -20,7 +20,7 @@ test("the next step is the most pressing one", () => {
   const job = (title: string, hours: number | null, urgent = "") => ({ key: title, href: `/${title}`, title, kind: "Assignment", where: "Python", due: hours === null ? null : new Date(Date.now() + hours * 3600_000), urgent });
   const up = (todo: ReturnType<typeof job>[], now: (typeof later)[] = [], live = false) => nextUp({ classes: live ? [{ id: "c1", name: "Python", live: true }] : [], todo } as unknown as Parameters<typeof nextUp>[0], now).title;
   expect(up([job("exam", 1, "In progress")], [later], true)).toBe("exam"); expect(up([job("x", 1)], [later], true)).toBe("Python");
-  expect(up([job("soon", 5)], [later])).toBe("soon"); expect(up([job("far", 60)], [later])).toBe("Python"); expect(up([job("far", 60)])).toBe("far"); expect(up([])).toMatch(/code/);
+  expect(up([job("soon", 5)], [later])).toBe("soon"); expect(up([job("far", 60)], [later])).toBe("Python"); expect(up([job("far", 60)])).toBe("far"); expect(up([])).toMatch(/question/);
   expect(up([job("far", 60)], [{ ...later, register: { held: false, note: "", here: 0, of: 0 } } as unknown as typeof later])).toBe("far");
 });
 test("a teacher is told about attendance before marking, and about a live class first", () => {

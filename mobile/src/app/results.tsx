@@ -5,6 +5,7 @@ import { View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { TopicRow } from "@/components/feedback";
 import { Badge, Card, DateTile, Empty, List, Meter, Muted, Page, Ready, Ring, Row, Section, Segments, T, ui } from "@/components/ui";
+import { WholeReport } from "@/components/whole";
 import { useView } from "@/lib/api";
 import { date, day, duration, plural, time } from "@/lib/format";
 import { useColors } from "@/lib/theme";
@@ -13,8 +14,10 @@ export default function ReportCard() {
   const [subject, setSubject] = useState(""), view = useView<Report>(`report${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`), c = useColors();
   return <Page view={view}><Ready view={view}>{(r) => {
     const t = r.totals;
-    if (!r.rows.length) return <Empty title="Nothing here yet">Finish an exam or quiz. Your marks, feedback and charts will be kept here.</Empty>;
+    const none = <Empty title="No exams yet">Finish an exam or quiz. Your marks, feedback and charts will be kept here.</Empty>;
+    if (!r.rows.length) return r.whole ? <><WholeReport w={r.whole} />{none}</> : none;
     return <>
+      {r.whole && <><WholeReport w={r.whole} /><T size="h1" accessibilityRole="header" style={{ marginBottom: -12 }}>Exams and quizzes</T></>}
       {r.subjects.length > 1 && <Segments label="Subject" items={[["", "All subjects"], ...r.subjects.map((s) => [s, s] as const)]} value={subject} onChange={setSubject} />}
       {t.marked === 0 ? <Card><T>Your answers are still being marked. Your charts appear here after that.</T></Card> : <>
         <Card style={{ gap: 20 }}><View style={[ui.row, { gap: 20 }]}><Ring size={104} value={t.average} /><View style={{ flex: 1 }}><T size="h2">Average score</T><Muted>From {plural(t.marked, "result")}</Muted></View></View>

@@ -56,9 +56,9 @@ export const sameOutput = (a: string, b: string) => tidy(a) === tidy(b);
 /** Marks for tests passed, to the nearest half. */
 export const marksFor = (passed: number, total: number, points: number) => (passed === total ? points : Math.min(points - 0.5, Math.round((passed / total) * points * 2) / 2));
 
-export const gradeRows = (tests: LabTest[], results: RunResult[]): CheckRow[] => tests.map((t, i) => {
+export const gradeRows = (tests: LabTest[], results: RunResult[], same = sameOutput): CheckRow[] => tests.map((t, i) => {
   const r = results[i]!;
-  return { pass: r.ended !== "slow" && sameOutput(r.out, t.output), hidden: t.hidden, input: t.input, expected: t.output, got: r.out, err: r.err, ended: r.ended };
+  return { pass: r.ended !== "slow" && same(r.out, t.output), hidden: t.hidden, input: t.input, expected: t.output, got: r.out, err: r.err, ended: r.ended };
 });
 export const forStudent = (rows: CheckRow[]): CheckRow[] => rows.map((r) => (r.hidden ? { pass: r.pass, hidden: true, input: "", expected: "", got: "", err: "", ended: r.ended } : r));
 /** Changes when the tests do, so results from an old copy of the page aren't marked against new tests. */

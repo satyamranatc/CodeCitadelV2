@@ -56,7 +56,7 @@ export function SkillWeb({ skills }: { skills: { name: string; value: number; no
 const METAL = [["var(--sunken)", "var(--line-strong)"], ["#e7b48a", "#7a3e12"], ["#cfd6e2", "#3d4a60"], ["#f7cf63", "#6b4300"], ["#a5b4fc", "#1e1b4b"]] as const;
 /** A medal in the shape of a tower shield. Bronze, silver, gold, then our own indigo. Grey until the first step is reached. */
 export function Medals({ items, icons }: { items: ReturnType<typeof medals>; icons: Record<string, Icon> }) {
-  return <ul className="space-y-5">{items.map((m) => { const [fill, ink] = METAL[m.rank]!, I = icons[m.key]!; return (
+  return <ul className="grid gap-x-10 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">{items.map((m) => { const [fill, ink] = METAL[m.rank]!, I = icons[m.key]!; return (
     <li key={m.key} className="flex items-center gap-4">
       <span aria-hidden className="relative grid h-14 w-12 shrink-0 place-items-center" style={{ color: ink }}><svg viewBox="0 0 48 56" className="absolute inset-0"><path d="M3 4h9v5h8V4h8v5h8V4h9v27c0 11-9 18-21 23C12 49 3 42 3 31z" fill={fill} stroke={ink} strokeOpacity={m.rank ? 0.28 : 0.5} strokeWidth="1.5" strokeLinejoin="round" strokeDasharray={m.rank ? undefined : "3 3"} /></svg><I filled={m.rank > 0} className="relative size-5.5" /></span>
       <div className="min-w-0 flex-1"><p className="flex items-baseline justify-between gap-3"><span className="font-semibold">{m.name}</span><span className="num shrink-0"><span className="font-semibold">{m.have}</span><span className="text-muted">{m.have < m.goal && `/${m.goal}`}</span></span></p><p className="mb-1.5 text-sm text-muted">{m.what}</p><Meter value={(m.have / m.goal) * 100} label={`${m.have} ${m.what}, ${m.have < m.goal ? `next medal at ${m.goal}` : "all medals earned"}`} /></div>

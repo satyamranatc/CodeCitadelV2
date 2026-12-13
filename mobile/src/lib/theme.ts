@@ -4,13 +4,13 @@ import { readLook, saveLook } from "./store";
 
 const light = {
   bg: "#f7f8fc", surface: "#ffffff", sunken: "#f1f3f9", line: "#e2e8f0", lineStrong: "#7f8ba0", ink: "#0f172a", muted: "#475569",
-  brand: "#4f46e5", brandStrong: "#4338ca", brandPale: "#c7d2fe", brandSoft: "#eef2ff", onBrand: "#ffffff", gold: "#8a5a00", goldSoft: "#fef3c7", goldMark: "#f59e0b",
+  brand: "#4f46e5", brandStrong: "#4338ca", brandPale: "#c7d2fe", brandMid: "#818cf8", brandSoft: "#eef2ff", onBrand: "#ffffff", gold: "#8a5a00", goldSoft: "#fef3c7", goldMark: "#f59e0b",
   danger: "#be123c", dangerSoft: "#fff1f2", warn: "#92500a", warnSoft: "#fef3c7",
 };
 export type Colors = typeof light;
 const dark: Colors = {
   bg: "#000000", surface: "#0c0c0f", sunken: "#16161b", line: "#2a2a32", lineStrong: "#6b7080", ink: "#ffffff", muted: "#b4b8c4",
-  brand: "#818cf8", brandStrong: "#a5b4fc", brandPale: "#3730a3", brandSoft: "#1e1b4b", onBrand: "#0b0a24", gold: "#fbbf24", goldSoft: "#33260a", goldMark: "#f59e0b",
+  brand: "#818cf8", brandStrong: "#a5b4fc", brandPale: "#3730a3", brandMid: "#6366f1", brandSoft: "#1e1b4b", onBrand: "#0b0a24", gold: "#fbbf24", goldSoft: "#33260a", goldMark: "#f59e0b",
   danger: "#fb7185", dangerSoft: "#3a0d18", warn: "#fbbf24", warnSoft: "#33260a",
 };
 /* ---- Light, dark, or whatever the phone uses ---- */

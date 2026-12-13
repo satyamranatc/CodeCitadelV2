@@ -3,9 +3,12 @@ import { isValidObjectId } from "mongoose";
 import { aiConfigured } from "@/lib/ai";
 import type * as A from "@/lib/app-api";
 import { connectDb } from "@/lib/db";
-import { langOf } from "@/lib/labs";
+import { labWeeks, langOf } from "@/lib/labs";
+import { needed } from "@/lib/logic";
+import { gradeOf, kindsOf } from "@/lib/performance";
+import { GOAL, jokeFor } from "@/lib/unlock";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
-import { isPast, youtubeId } from "@/lib/format";
+import { dayKey, isPast, youtubeId } from "@/lib/format";
 import { Announcement, Attempt, ClassroomNote, Classwork, Comment, Exam, Submission, User } from "@/lib/models";
 import { AuthError, getUser, isStaff, requireUser, type ReadyUser } from "@/lib/session";
 import type { AnnouncementDoc, AttemptDoc, ClassworkDoc, ExamDoc, LinkItem, NoteDoc, SubmissionDoc, UserDoc } from "@/lib/types";
@@ -19,9 +22,12 @@ import { feedbackFor } from "./feedback";
 import { insightsFor, studentCards } from "./home";
 import { leaderboard } from "./leaderboard";
 import { activeSession } from "./live";
+import { logicSummary, workbook } from "./logic";
+import { performanceOf } from "./performance";
 import { planChoices, planView } from "./plan";
 import { reportFor } from "./report";
 import { attemptForPage, examResults } from "./results";
+import { refuseLocked, unlockOf } from "./unlock";
 
 /**
  * The phone app's screens as data. Each one uses the same checks as the matching web page, and picks
@@ -40,13 +46,14 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
     case "home": return home(user);
     case "classes": return id ? classView(user, id, q, part, sub) : listClasses(user);
     case "timetable": return timetable(user);
-    case "labs": return labs(user);
+    case "labs": await refuseLocked(user); return labs(user);
+    case "practice": await refuseLocked(user); return practice(user, q.get("stage"));
     case "reminders": return reminders(user);
     case "exams": return id ? exam(user, id) : exams(user);
     case "results": return user.role === "student" ? results(user) : null;
-    case "report": return user.role === "student" ? reportFor(user, q.get("subject") ?? undefined) : null;
+    case "report": return user.role === "student" ? report(user, q.get("subject") ?? undefined) : null;
     case "attempts": return id ? attempt(user, id) : null;
-    case "leaderboard": { const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, q.get("period") === "month")) satisfies A.Board; }
+    case "leaderboard": { await refuseLocked(user); const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, q.get("period") === "month")) satisfies A.Board; }
     case "community": return community(user, q, id, part);
     default: return null;
   }
@@ -57,7 +64,35 @@ async function me(): Promise<A.Me> {
   if (!u) throw new AuthError("Your session has ended. Sign in again.");
   await connectDb();
   const { id, name, email, role, approved, className, rollNumber, photo, photoHidden } = u;
-  return { id, name, email, role, approved, className, rollNumber, photo, photoHidden, hasAi: aiConfigured(), inExam: role ? await inExam(u as ReadyUser) : false };
+  return { id, name, email, role, approved, className, rollNumber, photo, photoHidden, hasAi: aiConfigured(), inExam: role ? await inExam(u as ReadyUser) : false, unlock: role && approved ? await locked(u as ReadyUser) : null };
+}
+async function locked(user: ReadyUser): Promise<A.Locked | null> {
+  const u = await unlockOf(user);
+  if (!u || u.open) return null;
+  const [face, title, text] = jokeFor(u, "Practice");
+  return { done: u.done, goal: GOAL, paused: u.paused, face, title, text };
+}
+
+/** The report card, with the joined score on top unless one subject was asked for. */
+async function report(user: ReadyUser, subject?: string): Promise<A.Report> {
+  const [r, p] = await Promise.all([reportFor(user, subject), subject ? null : performanceOf(user)]);
+  if (!p) return r;
+  const share = p.parts.filter((x) => x.value !== null).reduce((n, x) => n + x.weight, 0);
+  return { ...r, whole: {
+    overall: p.overall, grade: p.overall === null ? "" : gradeOf(p.overall), streak: p.streak, active: p.active, solved: p.logic.solved, next: p.next.map(({ title, text, href, cta }) => ({ title, text, href, cta })), month: p.month.map(({ name, text }) => ({ name, text })),
+    parts: p.parts.map(({ key, name, value, detail, href, weight }) => ({ key, name, value, detail, href, counts: value === null ? 0 : Math.round((weight / share) * 100) })),
+    weeks: labWeeks(p.days.map((d) => ({ day: d.day, seconds: kindsOf(d), runs: 0, lines: 0, langs: {} })), dayKey(new Date()), 18).map((w) => w.map((d) => (d ? Math.min(3, d.seconds) : null))),
+  } };
+}
+
+async function practice(user: ReadyUser, stage: string | null): Promise<A.Practice> {
+  if (await inExam(user)) return { closed: true };
+  const [b, s] = await Promise.all([workbook(user, stage && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id)]), href = (id: string) => `/problems/${id}`;
+  return {
+    closed: false, solved: b.solved, total: b.total, week: s.week, next: b.next && { title: b.next.title, where: b.next.where, href: href(b.next.id), half: b.next.half }, shown: b.shown, goal: b.stages[b.shown]!.goal,
+    stages: b.stages.map(({ n, name, done, total, open }) => ({ n, name, done, total, open })),
+    levels: b.levels.map((l, i) => ({ name: l.name, tip: l.tip, open: l.open, done: l.done, problems: l.problems.map((p) => ({ ...p, href: href(p.id) })), need: l.open ? "" : i ? `Solve ${needed(b.levels[i - 1]!.problems.length)} in “${b.levels[i - 1]!.name}”, or just its last question, to open this.` : `Finish “${b.stages[b.shown - 1]!.name}” first. Its last level opens this one.` })),
+  };
 }
 
 async function home(user: ReadyUser): Promise<A.Home> {

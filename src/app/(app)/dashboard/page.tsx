@@ -27,8 +27,11 @@ export default async function Dashboard() {
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {
-  const [home, closed] = await Promise.all([studentHome(user), inExam(user)]), { classes, marked } = home, now = await today(classes);
-  const [board, cards, first, member] = await Promise.all([studentBoard(user, home, now), studentCards(user, home), closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)]);
+  // The community part doesn't need the classes, so both halves are read side by side.
+  const [[closed, first, member], [home, board, cards]] = await Promise.all([
+    inExam(user).then((closed) => Promise.all([closed, closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)] as const)),
+    studentHome(user).then(async (home) => { const now = await today(home.classes); return Promise.all([home, studentBoard(user, home, now), studentCards(user, home)] as const); }),
+  ]), { classes, marked } = home;
   const average = marked.length ? marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length : 0, side = "grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]";
   // Work and exams have their own place above, so the feed keeps to news, results and practice.
   const news = cards.filter((c) => c.kind !== "todo" && c.kind !== "opens");

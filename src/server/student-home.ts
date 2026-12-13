@@ -24,7 +24,7 @@ export function nextUp({ classes, todo }: Pick<Home, "classes" | "todo">, now: T
   if (first?.due && +new Date(first.due) - Date.now() < 86_400_000) return work(first);
   if (later) return { label: `Today at ${clock(later.slot.start)}`, title: later.name, text: topic(later), href: `/classes/${later.id}`, cta: "Open class" };
   if (first) return work(first);
-  return { label: "All caught up", title: "Ten minutes of code?", text: "Nothing is due. A little practice keeps it fresh.", href: "/labs", cta: "Open Labs" };
+  return { label: "All caught up", title: "One question a day?", text: "Nothing is due. Solve the next question in your workbook.", href: "/problems", cta: "Practise" };
 }
 
 /** A teacher's next step: what is running, then attendance for the class that is on, then today's next class, then marking. */

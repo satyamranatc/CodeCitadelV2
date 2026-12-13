@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { after } from "next/server";
 import { UserError } from "@/lib/action";
 import { AiBusy, aiConfigured, writeFeedback } from "@/lib/ai";
@@ -110,7 +111,7 @@ async function write({ attempt, exam, items }: Page, full: boolean, startedAt: D
 }
 
 /** An exam left open when the browser closed is handed in with its saved answers, so history is complete. */
-export async function closeOverdue(studentId: string) {
+export const closeOverdue = cache(async (studentId: string) => {
   const open = await Attempt.find({ studentId, status: "in-progress" }).select("examId startedAt extraMinutes").lean<AttemptDoc[]>();
   if (!open.length) return;
   const minutes = new Map((await Exam.find({ _id: { $in: open.map((a) => a.examId) } }).select("duration").lean<ExamDoc[]>()).map((e) => [String(e._id), e.duration]));
@@ -118,4 +119,4 @@ export async function closeOverdue(studentId: string) {
   if (!late.length) return;
   await Promise.all(late.map((id) => finalize(id, "time")));
   after(() => Promise.all(late.map(gradePendingCode)));
-}
+});
