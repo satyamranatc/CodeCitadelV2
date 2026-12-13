@@ -5,7 +5,9 @@ import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc } from "@/lib/types";
 import { openAttempt, pulse } from "@/server/exams";
 import { endSession, touch, viewLive, type LiveData } from "@/server/live";
-import { poke, pushCode, watchLive } from "@/server/live-hub";
+import type { Signal } from "@/lib/live-sync";
+import { poke, pushCode, pushSignal, watchLive } from "@/server/live-hub";
+import { saveSignal, signalsSince } from "@/server/live-peers";
 import type { LiveCodes } from "@/server/live-lab";
 import { monitorSnapshot } from "@/server/monitor";
 
@@ -103,4 +105,24 @@ test("chat reaches the class in order, and belongs to one live class", async () 
   const view = viewLive(heard[1]!, me, false);
   expect(view.live && view.messages.map((m) => [m.text, m.mine])).toEqual([["first", true], ["second", false]]);
   leave(); await endSession(session._id, "manual");
+}, 20_000);
+
+test("introductions reach only the tab they are for, and go when the class ends", async () => {
+  const session = (await LiveSession.create({ batch: batch._id, teacher } as object)) as unknown as { _id: Types.ObjectId }, id = String(batch._id);
+  const boss = `${teacher}.teachertab`, kid = `${student._id}.studenttab`, got: Record<string, Signal[]> = { boss: [], kid: [], other: [] };
+  const hear = (who: string, peer: string, all = false) => watchLive(id, () => {}, { all, tell: () => {}, peer, meet: (s) => got[who]!.push(s) });
+  const leave = [hear("boss", boss, true), hear("other", `${new Types.ObjectId()}.othertab`)];
+  const pass = (s: Omit<Signal, "at">) => { const x = { ...s, at: Date.now() }; pushSignal(id, x); return saveSignal(session._id, x); };
+  await pass({ from: boss, to: "*", kind: "host", sdp: "" });
+  leave.push(hear("kid", kid)); // arrives later, and is still told whose screen is the teacher's
+  expect(got.kid!.map((s) => s.kind)).toEqual(["host"]);
+  // From another server: only saved, and found by looking. Never delivered twice.
+  await saveSignal(session._id, { from: kid, to: boss, kind: "offer", sdp: "v=0", at: Date.now() });
+  await vi.waitFor(() => expect(got.boss!.map((s) => [s.kind, s.from])).toEqual([["offer", kid]]), 5000);
+  await pass({ from: boss, to: kid, kind: "answer", sdp: "v=0" });
+  await new Promise((r) => setTimeout(r, 1500));
+  expect([got.boss!.length, got.kid!.map((s) => s.kind), got.other!.map((s) => s.kind)]).toEqual([1, ["host", "answer"], ["host"]]);
+  leave.forEach((l) => l());
+  await endSession(session._id, "manual");
+  expect(await signalsSince(session._id, 0)).toEqual([]);
 }, 20_000);

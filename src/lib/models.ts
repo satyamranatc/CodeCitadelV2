@@ -1,3 +1,4 @@
+import type { Signal } from "./live-sync";
 import "server-only";
 import mongoose, { Schema, type Model } from "mongoose";
 import type * as T from "./types";
@@ -91,17 +92,17 @@ export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
 }, timestamps), "classplans");
 
 export const Lab = model<T.LabDoc>("Lab", new Schema({
-  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(),
+  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(), rev: Number,
 }, timestamps), "labs");
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
 
 export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");
 const turn = new Schema({
-  question: str(), topic: str(), kind: String, followUp: { type: Boolean, default: false }, answer: { type: String, default: null }, spoken: { type: Boolean, default: false }, seconds: num(),
-  score: { type: Number, default: null }, good: str(), missing: str(), better: str(),
+  question: str(), say: str(), topic: str(), kind: String, followUp: { type: Boolean, default: false }, answer: { type: String, default: null }, spoken: { type: Boolean, default: false }, seconds: num(),
+  score: { type: Number, default: null }, good: str(), missing: str(), better: str(), watch: { type: new Schema({ left: num(), away: num(), seen: Number, eyes: Number }, noId), default: null },
 }, noId);
 export const Interview = model<T.InterviewDoc>("Interview", new Schema({
-  _id: String, role: str(), focus: String, level: String, length: num(8), voice: String, name: str(), about: str(), resume: str(), status: { type: String, enum: ["active", "done"], default: "active" },
+  _id: String, role: str(), focus: String, level: String, lang: String, length: num(8), voice: String, name: str(), about: str(), resume: str(), status: { type: String, enum: ["active", "done"], default: "active" },
   turns: [turn], report: { type: Schema.Types.Mixed, default: null }, finishedAt: { type: Date, default: null },
 }, timestamps), "interviews");
 
@@ -173,9 +174,11 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
   lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
   attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
-  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null },
+  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date,
 }, timestamps));
 export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
+
+export const LiveSignal = model<Omit<Signal, "at"> & { _id: string; at: Date }>("LiveSignal", new Schema({ _id: String, from: String, to: String, kind: String, sdp: str(), at: Date }), "livesignals");
 
 export const LiveActivity = model<T.LiveActivityDoc>("LiveActivity", new Schema({
   session: ref("LiveSession"), batch: ref("Batch"),
@@ -260,7 +263,7 @@ export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
 export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), data: { type: Buffer, required: true } }, timestamps), "communityimages");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, following: [Ref], paused: { type: Boolean, default: false }, seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, following: [Ref], paused: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },

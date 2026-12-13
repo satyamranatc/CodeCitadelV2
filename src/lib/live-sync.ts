@@ -1,0 +1,26 @@
+import type { LabFile } from "./labs";
+
+/** One edit in one file: at `s`, `d` characters went and `i` came in. Far smaller than sending the program again. */
+export interface Patch { f: number; s: number; d: number; i: string }
+/** null when nothing changed, undefined when a patch can't say it (files were added, removed or renamed, or two changed). */
+export function makePatch(a: LabFile[], b: LabFile[]): Patch | null | undefined {
+  if (a.length !== b.length || a.some((f, i) => f.name !== b[i]!.name)) return undefined;
+  const changed = a.flatMap((f, i) => (f.content === b[i]!.content ? [] : [i]));
+  if (changed.length !== 1) return changed.length ? undefined : null;
+  const f = changed[0]!, x = a[f]!.content, y = b[f]!.content, most = Math.min(x.length, y.length);
+  let s = 0, e = 0;
+  while (s < most && x[s] === y[s]) s++;
+  while (e < most - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
+  return { f, s, d: x.length - e - s, i: y.slice(s, y.length - e) };
+}
+export const applyPatch = (files: LabFile[], p: Patch) => files.map((x, i) => (i === p.f ? { name: x.name, content: x.content.slice(0, p.s) + p.i + x.content.slice(p.s + p.d) } : x));
+
+/** `rev` is the writer's own clock, so their code is put in order the same way whichever road it came by. */
+export interface Version { at: number; rev?: number }
+/** The server's copy is slower than the direct one, so an older version must not undo a newer. A much later save wins anyway: the writer may have moved to a device whose clock is behind. */
+export const newer = (next: Version, old: Version | undefined) => !old || (next.rev && old.rev ? next.rev > old.rev || next.at - old.at > 10_000 : next.at >= old.at);
+
+/** What goes between browsers. `nudge` means "something in the class changed, look again". */
+export type Wire = { t: "code"; key: string; rev: number; files: LabFile[]; out: string } | { t: "patch"; key: string; rev: number; from: number; p: Patch } | { t: "need" } | { t: "nudge" };
+/** An introduction passed through the server: the teacher's tab says it is here, a student's tab offers, the teacher's answers. `from` is set by the server. */
+export interface Signal { from: string; to: string; kind: "host" | "offer" | "answer"; sdp: string; at: number }

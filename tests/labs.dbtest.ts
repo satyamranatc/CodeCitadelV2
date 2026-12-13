@@ -1,7 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { dayKey } from "@/lib/format";
-import { Attempt, Batch, ClassPlan, Exam, Lab, LabDay, User } from "@/lib/models";
+import { Attempt, Batch, ClassPlan, Exam, Lab, LabDay, Post, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { deleteLab, saveLab } from "@/server/actions/labs";
@@ -18,8 +18,12 @@ beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.d
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 const id = () => String(new Types.ObjectId()), code = (id: string, content = "print(1)") => ({ id, title: "Loops", lang: "python", task: "", files: [{ name: "main.py", content }] });
 
+const share = (u: ReadyUser) => Post.create({ author: u.id, text: "Today I learnt how loops work" } as object);
+
 test("programs belong to one person", async () => {
   const [asha, ravi] = await Promise.all([make("student", "Asha"), make("student", "Ravi")]), a = id();
+  me = asha; expect(await saveLab(code(a))).toMatchObject({ ok: false, message: expect.stringContaining("community") });
+  await Promise.all([share(asha), share(ravi)]);
   me = asha; expect((await saveLab(code(a))).ok).toBe(true); expect((await saveLab(code(a, "print(2)"))).ok).toBe(true);
   expect(await Lab.countDocuments()).toBe(1);
   expect((await labFor(asha, a))!.files).toEqual([{ name: "main.py", content: "print(2)" }]);
@@ -32,7 +36,7 @@ test("programs belong to one person", async () => {
 
 test("only time that really passed is counted", async () => {
   const asha = await make("student", "Asha"), a = id(), t = { lang: "python", seconds: 30, runs: 2, ok: 1, lines: 4, id: a };
-  me = asha; await saveLab(code(a));
+  me = asha; await share(asha); await saveLab(code(a));
   expect((await addTime(asha, t)).today).toBe(30);
   // A second report straight away, from another tab or a made-up request, adds next to nothing.
   expect((await addTime(asha, { ...t, seconds: 3600, lines: 2000 })).today).toBeLessThan(36);

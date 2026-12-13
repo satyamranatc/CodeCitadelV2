@@ -6,6 +6,8 @@ import { Member, Notice, Post, PostImage, Reply, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { Id, MemberDoc, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
+import { counts } from "@/lib/unlock";
+import { checkPost } from "../moderate";
 import { canModerate, onePost, refuseInExam, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
@@ -33,18 +35,24 @@ export async function createPost(input: unknown) {
     if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
     await mayWrite(user);
     await rateLimit("post", user.id, 12, 3600);
-    let saved: PostDoc["image"] = null;
+    let saved: PostDoc["image"] = null, data: Buffer | null = null;
     if (image) {
-      const data = Buffer.from(image.data, "base64");
+      data = Buffer.from(image.data, "base64");
       if (data.length > MAX_PHOTO || data.length < 100 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new UserError("That photo couldn't be read. Try another one.");
       await rateLimit("photo", user.id, 10, 86_400);
       if ((await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
+    }
+    await checkPost(user, { texts: [text, code], photo: data });
+    if (image && data) {
       const made = await PostImage.create({ owner: user.id, data });
       saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height };
     }
     const post = await Post.create({ author: user.id, text, code: code.trimEnd(), tags: tagsIn(text), image: saved });
     refresh();
-    return { message: "Posted", data: await onePost(String(post._id), user) };
+    // The menu on every page shows what is locked, so it has to be drawn again.
+    const opened = user.role === "student" && counts({ text, code, image });
+    if (opened) revalidatePath("/", "layout");
+    return { message: opened ? "Posted 🎉 Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
   });
 }
 
@@ -64,6 +72,7 @@ export async function replyTo(input: unknown) {
   return run([], z.object({ id: zId, text: zText(600, "Your reply") }), input, async ({ id, text }, user) => {
     await mayWrite(user);
     await rateLimit("reply", user.id, 40, 3600);
+    await checkPost(user, { texts: [text] });
     const post = await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author").lean<PostDoc>();
     if (!post) throw new UserError("That post has been removed.");
     await Reply.create({ post: id, author: user.id, text });
@@ -131,6 +140,8 @@ export async function follow(input: unknown) {
 export async function saveBio(input: unknown) {
   return run([], z.object({ bio: zOptional(160) }), input, async ({ bio }, user) => {
     await mayWrite(user);
+    await rateLimit("bio", user.id, 10, 3600);
+    if (bio) await checkPost(user, { texts: [bio] });
     await Member.updateOne({ _id: user.id }, { $set: { bio } }, { upsert: true });
     refresh();
     return { message: "Profile saved" };
@@ -140,7 +151,7 @@ export async function pausePosting(input: unknown) {
   return run(["teacher", "admin"], toggle, input, async ({ id, on }, user) => {
     const target = await User.findById(id).select("role").lean<UserDoc>();
     if (!target || id === user.id || !canModerate(user, target.role)) throw new UserError("You can't change this person's access.");
-    await Member.updateOne({ _id: id }, { $set: { paused: on } }, { upsert: true });
+    await Member.updateOne({ _id: id }, { $set: { paused: on, strikes: [] } }, { upsert: true });
     refresh();
     return { message: on ? "Posting paused" : "Posting allowed again" };
   });

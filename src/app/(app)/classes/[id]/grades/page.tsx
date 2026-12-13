@@ -25,13 +25,13 @@ export default async function Grades({ params }: PageProps<"/classes/[id]/grades
   return (
     <TableWrap pin>
       <thead><tr><th className={`${th} sticky left-0 bg-surface`}>Student</th><th className={th}>Average</th>
-        {exams.map((e) => <th key={String(e._id)} className={th}><Link className="line-clamp-2 max-w-36 hover:underline" href={`/exams/${e._id}/results`}>{e.title}</Link><span className="font-normal">out of {e.totalMarks}</span></th>)}
-        {work.map((w) => <th key={String(w._id)} className={th}><Link className="line-clamp-2 max-w-36 hover:underline" href={`/classes/${id}/classwork/${w._id}`}>{w.title}</Link><span className="font-normal">out of {w.points}</span></th>)}</tr></thead>
+        {exams.map((e) => <th key={String(e._id)} className={th}><Link className="line-clamp-2 w-max max-w-32 hover:underline" href={`/exams/${e._id}/results`}>{e.title}</Link><span className="font-normal whitespace-nowrap">out of {e.totalMarks}</span></th>)}
+        {work.map((w) => <th key={String(w._id)} className={th}><Link className="line-clamp-2 w-max max-w-32 hover:underline" href={`/classes/${id}/classwork/${w._id}`}>{w.title}</Link><span className="font-normal whitespace-nowrap">out of {w.points}</span></th>)}</tr></thead>
       <tbody>{students.map((s) => {
         const scores = [...exams.flatMap((e) => { const a = att.get(`${e._id}${s._id}`); return a && !pending(a) ? a.percentage : []; }), ...work.flatMap((w) => { const g = sub.get(`${w._id}${s._id}`)?.grade; return g == null ? [] : (g / w.points!) * 100; })];
         return <tr key={String(s._id)}><th scope="row" className={`${td} sticky left-0 bg-surface text-left font-medium whitespace-nowrap`}>{s.name}</th><td className={`${td} font-semibold`}>{scores.length ? `${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}%` : <span className="font-normal text-muted">No marks</span>}</td>
-          {exams.map((e) => { const a = att.get(`${e._id}${s._id}`); return <td key={String(e._id)} className={td}>{a ? <Link className={pending(a) ? "font-medium text-warn hover:underline" : "hover:underline"} href={`/attempts/${a._id}`}>{pending(a) ? "To mark" : a.score}</Link> : <span className="text-muted">Not taken</span>}</td>; })}
-          {work.map((w) => { const x = sub.get(`${w._id}${s._id}`); return <td key={String(w._id)} className={td}>{x?.grade ?? <span className={x?.status === "turned_in" ? "font-medium text-warn" : "text-muted"}>{x?.status === "turned_in" ? "To mark" : isPast(w.dueAt) ? "Missing" : "Not yet"}</span>}</td>; })}</tr>;
+          {exams.map((e) => { const a = att.get(`${e._id}${s._id}`); return <td key={String(e._id)} className={`${td} whitespace-nowrap`}>{a ? <Link className={pending(a) ? "font-medium text-warn hover:underline" : "hover:underline"} href={`/attempts/${a._id}`}>{pending(a) ? "To mark" : a.score}</Link> : <span className="text-muted">Not taken</span>}</td>; })}
+          {work.map((w) => { const x = sub.get(`${w._id}${s._id}`); return <td key={String(w._id)} className={`${td} whitespace-nowrap`}>{x?.grade ?? <span className={x?.status === "turned_in" ? "font-medium text-warn" : "text-muted"}>{x?.status === "turned_in" ? "To mark" : isPast(w.dueAt) ? "Missing" : "Not yet"}</span>}</td>; })}</tr>;
       })}</tbody>
     </TableWrap>
   );

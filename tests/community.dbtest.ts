@@ -10,6 +10,9 @@ import { pulse } from "@/server/exams";
 
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
+/** Stands in for the AI that looks at posts and photos: no test ever calls the real one. */
+let verdict: { ok: boolean; why: string } | null = { ok: true, why: "" };
+vi.mock("@/lib/ai", () => ({ screenText: async () => verdict, screenPhoto: async () => verdict }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
@@ -135,4 +138,38 @@ test("only things in the syllabus can be ticked", async () => {
   expect((await tick("task", "A1::0::9")).ok).toBe(false);
   expect((await tick("lecture", String(new Types.ObjectId()))).ok).toBe(false);
   expect((await tick("step", "Loops", false)).ok).toBe(true);
+});
+
+test("abuse is refused before it is saved, and a fifth time in a week pauses posting", async () => {
+  for (let i = 0; i < 4; i++) expect(await as(asha, () => act.createPost({ text: "tu ch00tiya hai" }))).toMatchObject({ ok: false, message: expect.stringContaining("kindly") });
+  expect(await Post.countDocuments({ author: asha.id })).toBe(0);
+  const id = await postAs(ravi);
+  expect(await as(asha, () => act.replyTo({ id, text: "f u c k off" }))).toMatchObject({ ok: false, message: expect.stringContaining("paused") });
+  expect((await Post.findById(id).lean<{ replies: number }>())!.replies).toBe(0);
+  expect(await as(asha, () => act.createPost({ text: "Sorry everyone" }))).toMatchObject({ ok: false, message: expect.stringContaining("teacher") });
+  await as(teacher, () => act.pausePosting({ id: asha.id, on: false }));
+  expect((await as(asha, () => act.createPost({ text: "Sorry everyone" }))).ok).toBe(true);
+});
+test("a post reported by three people leaves the feed until a teacher has looked", async () => {
+  const id = await postAs(asha), seen = async (u: ReadyUser) => (await feed(u, {})).posts.some((p) => p.id === id);
+  for (const u of [ravi, await make("student"), await make("student")]) await as(u, () => act.report({ id, what: "post" }));
+  expect([await seen(ravi), await seen(asha), await seen(teacher)]).toEqual([false, true, true]);
+  await as(teacher, () => act.clearReports({ id, what: "post" }));
+  expect(await seen(ravi)).toBe(true);
+});
+test("practice opens for a student after a post, and never asks staff", async () => {
+  const { unlockOf } = await import("@/server/unlock");
+  expect([(await unlockOf(asha))?.open, await unlockOf(teacher)]).toEqual([false, null]);
+  await postAs(asha);
+  expect((await unlockOf(asha))?.open).toBe(false); // "Hello #Python" is too short to count
+  expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python" }))).toMatchObject({ ok: true, message: expect.stringContaining("open") });
+  expect((await unlockOf(asha))?.open).toBe(true);
+});
+
+test("a photo the AI refuses or can't look at is never saved", async () => {
+  const image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 10, height: 10 }, before = await PostImage.countDocuments();
+  for (const v of [{ ok: false, why: "sexual" }, null]) { verdict = v; expect((await as(asha, () => act.createPost({ text: "", image }))).ok).toBe(false); }
+  expect(await as(asha, () => act.createPost({ text: "Words still go up when the AI is away" }))).toMatchObject({ ok: true });
+  verdict = { ok: true, why: "" };
+  expect(await PostImage.countDocuments()).toBe(before);
 });

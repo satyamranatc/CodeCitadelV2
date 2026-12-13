@@ -5,11 +5,13 @@ const isProd = process.env.NODE_ENV === "production";
 // page to render dynamically. Everything else is locked down. Labs shows its code editor from OneCompiler. Question images may come from any https host.
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // Compiling WebAssembly is what the interview's face tracker needs. It doesn't allow eval.
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // The face tracker's model is a public file. Nothing about the student is sent for it.
+  "connect-src 'self' https://storage.googleapis.com/mediapipe-models/",
   "frame-src https://onecompiler.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -49,6 +51,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/vision/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/:file(icon-192.png|icon-512.png|icon-maskable.png|apple-icon.png|icon.svg)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];
   },

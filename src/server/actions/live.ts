@@ -10,6 +10,7 @@ import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/mode
 import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
 import { classForAction } from "../classes";
+import { refuseBadWords } from "../moderate";
 import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
 import { poke } from "../live-hub";
@@ -66,6 +67,7 @@ export async function closeQuestion(input: unknown) {
     await classForAction(id, user, true);
     await LiveActivity.updateOne({ _id: activityId, batch: id }, { status: "closed", closedAt: new Date() });
     await touch((await currentSession(id))._id);
+    poke(id);
     return { message: "Answers are in. The class can see the result." };
   });
 }
@@ -95,6 +97,7 @@ export async function answerLive(input: unknown) {
       if (saved) after(() => gradeLiveCode(String(saved._id)));
     }
     await touch(session._id);
+    poke(id, 250);
     return { message: "Answer sent" };
   });
 }
@@ -124,6 +127,7 @@ export async function sayLive(input: unknown) {
   return run([], z.object({ id: zId, text: zText(1000, "Your message") }), input, async ({ id, text }, user) => {
     const { canTeach } = await classForAction(id, user), session = await currentSession(id);
     if (await inExam(user)) throw new UserError("The discussion is closed to you until your exam ends.");
+    refuseBadWords(text);
     await rateLimit("livesay", user.id, 40, 300);
     await LiveMessage.create({ _id: `${session._id}:${new Types.ObjectId()}`, by: user.id, name: user.name, staff: canTeach, text, at: new Date() } as object);
     await touch(session._id);
@@ -148,6 +152,7 @@ export async function markLiveAnswer(input: unknown) {
     if (marks > a.marks) throw new UserError(`The most this question can score is ${a.marks}.`);
     await LiveResponse.updateOne({ _id: responseId }, { marksEarned: marks, isCorrect: marks >= a.marks * 0.8, pendingReview: false });
     await touch(r.session);
+    poke(id);
     return { message: "Marks saved" };
   });
 }

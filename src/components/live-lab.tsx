@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { colorLines, type Kind } from "@/lib/code-color";
 import { plural } from "@/lib/format";
@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Code2, Grid } from "./icons";
 import { LabRoom } from "./lab";
 import { LangMark } from "./lab-bits";
 import { Avatar, Button, cx, Empty, Field, LiveDot, Panel } from "./ui";
+import type { Peers } from "./use-peers";
 
 /** Everyone's latest code in one lab, by person. A student only ever receives the teacher's. */
 export interface Shared { key: string; by: Record<string, LiveCode> }
@@ -19,8 +20,8 @@ type Lab = NonNullable<LiveRoom["lab"]>;
 type Student = LiveRoom["roster"][number];
 interface Mine { key: string; files: LabFile[]; saved: boolean; today: number }
 
-/** The teacher's code goes out about twice a second. A class of students writes at once, so each goes a little less often. */
-const TEACHER_PACE = 500, STUDENT_PACE = 1500, TYPING_MS = 5000;
+/** How often code is saved while typing. Whoever is connected directly has already seen it, so then the server only needs an occasional copy. */
+const TEACHER_PACE = 500, STUDENT_PACE = 1200, RELAXED_PACE = 4000, TYPING_MS = 5000;
 
 function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now());
@@ -29,14 +30,14 @@ function useNow(ms: number) {
 }
 const ago = (at: number, now: number) => { const s = Math.max(0, Math.round((now - at) / 1000)); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
 
-export function LabTab({ room, classId, me, canTeach, shared, shown, refresh }: { room: LiveRoom; classId: string; me: string; canTeach: boolean; shared: Shared | null; shown: boolean; refresh: () => void }) {
-  // The editor loads the first time the tab is opened, then stays, so going to Discussion and back keeps everything.
+export function LabTab({ room, classId, me, canTeach, shared, peers, shown, refresh }: { room: LiveRoom; classId: string; me: string; canTeach: boolean; shared: Shared | null; peers: Peers; shown: boolean; refresh: () => void }) {
+  // The editor loads the first time the tab is opened, then stays, so going to Class and back keeps everything.
   const [opened, setOpened] = useState(shown);
   if (shown && !opened) setOpened(true);
   const lab = room.lab;
   if (!lab) return <div className="h-full overflow-y-auto px-4 py-8"><div className={cx("mx-auto", canTeach ? "max-w-3xl" : "max-w-xl")}>{canTeach ? <OpenLab classId={classId} refresh={refresh} /> : <Empty title="The lab isn’t open yet">When your teacher opens it, their code shows up here as they type, next to an editor of your own.</Empty>}</div></div>;
   const by = shared?.key === lab.key ? shared.by : {};
-  return canTeach ? <TeacherLab key={lab.key} lab={lab} classId={classId} me={me} roster={room.roster} by={by} opened={opened} refresh={refresh} /> : <StudentLab key={lab.key} lab={lab} classId={classId} code={by[lab.by]} opened={opened} />;
+  return canTeach ? <TeacherLab key={lab.key} lab={lab} classId={classId} me={me} roster={room.roster} by={by} peers={peers} opened={opened} refresh={refresh} /> : <StudentLab key={lab.key} lab={lab} classId={classId} code={by[lab.by]} peers={peers} opened={opened} />;
 }
 
 function OpenLab({ classId, refresh }: { classId: string; refresh: () => void }) {
@@ -54,7 +55,11 @@ function OpenLab({ classId, refresh }: { classId: string; refresh: () => void })
 }
 
 /** This person's own editor, with what they had written before if they are coming back. */
-function MyEditor({ lab, classId, pace, name }: { lab: Lab; classId: string; pace: number; name: string }) {
+function MyEditor({ lab, classId, pace, push, name }: { lab: Lab; classId: string; pace: number; push: Peers["push"]; name: string }) {
+  // Read when it is needed: a new pace must not reload the editor.
+  const latest = useRef(pace);
+  useEffect(() => { latest.current = pace; }, [pace]);
+  const paceNow = useCallback(() => latest.current, []);
   const { data, error, mutate } = useSWR(`/api/live/${classId}/code#${lab.key}`, async (url: string) => {
     const r = await fetch(url.split("#")[0]!), body = (await r.json()) as Mine & { message?: string };
     if (!r.ok) throw new Error(body.message);
@@ -62,12 +67,12 @@ function MyEditor({ lab, classId, pace, name }: { lab: Lab; classId: string; pac
   }, { revalidateOnFocus: false, revalidateOnReconnect: false, revalidateIfStale: false });
   if (error && !data) return <div className="grid h-full place-content-center gap-4 rounded-2xl border border-line bg-surface p-6 text-center"><p>{(error as Error).message || "Your editor didn’t open. Check your internet."}</p><Button className="mx-auto" onClick={() => void mutate()}>Try again</Button></div>;
   if (data?.key !== lab.key) return <div role="status" className="grid h-full place-content-center rounded-2xl border border-line bg-surface text-muted">Opening your editor</div>;
-  return <LabRoom live={{ classId, pace, name }} start={{ id: lab.key, title: name, lang: lab.lang, files: data.files, task: lab.task, saved: data.saved, today: data.today }} />;
+  return <LabRoom live={{ classId, pace: paceNow, name, push }} start={{ id: lab.key, title: name, lang: lab.lang, files: data.files, task: lab.task, saved: data.saved, today: data.today }} />;
 }
 
 const Task = ({ lab }: { lab: Lab }) => lab.task ? <details open className="shrink-0 rounded-xl bg-brand-soft px-4 py-2.5"><summary className="cursor-pointer font-medium text-brand-strong">Task</summary><p className="prose-text mt-1 max-h-32 overflow-y-auto">{lab.task}</p></details> : null;
 
-function StudentLab({ lab, classId, code, opened }: { lab: Lab; classId: string; code: LiveCode | undefined; opened: boolean }) {
+function StudentLab({ lab, classId, code, peers, opened }: { lab: Lab; classId: string; code: LiveCode | undefined; peers: Peers; opened: boolean }) {
   const [side, setSide] = useState<"teacher" | "mine">("teacher");
   return (
     <div className="flex h-full flex-col gap-3 p-3 sm:p-4">
@@ -75,7 +80,7 @@ function StudentLab({ lab, classId, code, opened }: { lab: Lab; classId: string;
       <div role="group" aria-label="Show" className="flex shrink-0 rounded-xl bg-line/70 p-1 lg:hidden">{([["teacher", "Teacher’s code"], ["mine", "Your code"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className={cx("min-h-0", side !== "teacher" && "max-lg:hidden")}><CodeView title="Teacher’s code" lang={lab.lang} sub={<LiveState code={code} />} code={code} empty="Your teacher hasn’t written anything yet. It shows up here as they type." /></div>
-        <div className={cx("min-h-0", side !== "mine" && "max-lg:hidden")}>{opened && <MyEditor lab={lab} classId={classId} pace={STUDENT_PACE} name="Your code" />}</div>
+        <div className={cx("min-h-0", side !== "mine" && "max-lg:hidden")}>{opened && <MyEditor lab={lab} classId={classId} pace={peers.ready.includes(lab.by) ? RELAXED_PACE : STUDENT_PACE} push={peers.push} name="Your code" />}</div>
       </div>
       <p className="shrink-0 text-sm text-muted">Your teacher can see your code as you type.</p>
     </div>
@@ -83,8 +88,8 @@ function StudentLab({ lab, classId, code, opened }: { lab: Lab; classId: string;
 }
 
 /** The list on the left picks whose code is on screen: the teacher's own editor, one student, or everybody at once. */
-function TeacherLab({ lab, classId, me, roster, by, opened, refresh }: { lab: Lab; classId: string; me: string; roster: Student[]; by: Shared["by"]; opened: boolean; refresh: () => void }) {
-  const [who, setWho] = useState("me"), now = useNow(2000), student = roster.find((s) => s.id === who), host = lab.by === me;
+function TeacherLab({ lab, classId, me, roster, by, peers, opened, refresh }: { lab: Lab; classId: string; me: string; roster: Student[]; by: Shared["by"]; peers: Peers; opened: boolean; refresh: () => void }) {
+  const [who, setWho] = useState("me"), now = useNow(2000), student = roster.find((s) => s.id === who), host = lab.by === me, here = roster.filter((s) => s.present);
   const started = roster.filter((s) => by[s.id]).length, item = (on: boolean) => cx("flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition-colors max-lg:w-auto max-lg:shrink-0", on ? "bg-brand-soft" : "hover:bg-sunken");
   // Absent students come last. Nobody moves while the class is typing, so a name is where it was a moment ago.
   const list = [...roster].sort((a, b) => Number(b.present) - Number(a.present));
@@ -105,11 +110,11 @@ function TeacherLab({ lab, classId, me, roster, by, opened, refresh }: { lab: La
             </button>
           ); })}
         </div>
-        <div className="border-t border-line p-2 max-lg:hidden"><ActionButton variant="secondary" className="w-full" action={async () => { const r = await closeLiveLab({ id: classId }); refresh(); return r; }} confirm={{ title: "Close the lab?", body: "Everyone keeps what they wrote in their own Labs, and you can still read students’ code on the class’s Labs tab.", cta: "Close lab" }}>Close lab</ActionButton></div>
+        <div className="border-t border-line p-2 max-lg:hidden"><ActionButton variant="secondary" className="w-full" action={async () => { const r = await closeLiveLab({ id: classId }); refresh(); return r; }} confirm={{ title: "Close the lab?", body: "Everyone keeps what they wrote in their own Labs, and you can still read students’ code under Live class.", cta: "Close lab" }}>Close lab</ActionButton></div>
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
         <Task lab={lab} />
-        <div className={cx("min-h-0 flex-1", who !== "me" && "hidden")}>{host ? opened && <MyEditor lab={lab} classId={classId} pace={TEACHER_PACE} name="Your code" /> : <CodeView title="Teacher’s code" lang={lab.lang} sub={<LiveState code={by[lab.by]} />} code={by[lab.by]} empty="Nothing written yet." />}</div>
+        <div className={cx("min-h-0 flex-1", who !== "me" && "hidden")}>{host ? opened && <MyEditor lab={lab} classId={classId} pace={here.length > 0 && here.every((s) => peers.ready.includes(s.id)) ? RELAXED_PACE : TEACHER_PACE} push={peers.push} name="Your code" /> : <CodeView title="Teacher’s code" lang={lab.lang} sub={<LiveState code={by[lab.by]} />} code={by[lab.by]} empty="Nothing written yet." />}</div>
         {student && <div className="min-h-0 flex-1"><CodeView key={student.id} title={student.name} lang={lab.lang} lead={<Avatar name={student.name} photo={student.photo} className="size-9 text-sm" />} sub={<LiveState code={by[student.id]} />} end={<div className="flex"><Step to={beside(-1)} go={setWho} label="Previous student"><ChevronLeft aria-hidden /></Step><Step to={beside(1)} go={setWho} label="Next student"><ChevronRight aria-hidden /></Step></div>} code={by[student.id]} empty={student.present ? `${student.name} hasn’t written anything yet. It shows up here as they type.` : `${student.name} isn’t in class.`} /></div>}
         {who === "all" && <div className="min-h-0 flex-1 overflow-y-auto">{started ? <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.filter((s) => by[s.id]).map((s) => <li key={s.id} className="h-80"><CodeView title={s.name} lang={lab.lang} lead={<Avatar name={s.name} photo={s.photo} className="size-8 text-xs" />} sub={<LiveState code={by[s.id]} />} code={by[s.id]} empty="" onOpen={() => setWho(s.id)} /></li>)}</ul> : <Empty title="No code yet">Each student&rsquo;s code shows up here once they start typing.</Empty>}</div>}
         <div className="lg:hidden"><ActionButton size="sm" variant="secondary" action={async () => { const r = await closeLiveLab({ id: classId }); refresh(); return r; }} confirm={{ title: "Close the lab?", body: "Everyone keeps what they wrote in their own Labs.", cta: "Close lab" }}>Close lab</ActionButton></div>
@@ -149,6 +154,8 @@ function CodeView({ title, lang, lead, sub, end, code, empty, onOpen }: { title:
     const at = row.offsetTop, low = at + row.offsetHeight;
     if (at < b.scrollTop || low > b.scrollTop + b.clientHeight) b.scrollTop = at - b.clientHeight / 2;
   }, [seen]);
+  // A whole class can be typing, so a program that hasn't changed isn't drawn again.
+  const rows = useMemo(() => lines.map((l, i) => <div key={i} data-line={i} className={cx("flex whitespace-pre transition-colors duration-500", i === seen.line && "bg-brand-soft")}><span aria-hidden className="w-12 shrink-0 pr-4 text-right text-muted select-none">{i + 1}</span><span className="pr-4">{l.length ? l.map(([kind, t], j) => <span key={j} className={COLOR[kind]}>{t}</span>) : " "}</span></div>), [lines, seen.line]);
   return (
     <section aria-label={title} className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex min-h-14 items-center gap-3 border-b border-line px-4 py-2">
@@ -157,7 +164,7 @@ function CodeView({ title, lang, lead, sub, end, code, empty, onOpen }: { title:
       </div>
       {files.length > 1 && <div role="group" aria-label="File" className="flex gap-1 overflow-x-auto border-b border-line px-3 py-1.5">{files.map((f) => <button key={f.name} type="button" aria-pressed={f === file} onClick={() => setPick(f.name)} className={cx("min-h-8 rounded-md px-2.5 font-mono text-sm whitespace-nowrap", f === file ? "bg-sunken text-ink" : "text-muted hover:text-ink")}>{f.name}</button>)}</div>}
       {code ? <div ref={box} tabIndex={0} role="group" aria-label={`${title}, code`} className={cx("relative min-h-0 flex-1 overflow-auto py-3 font-mono leading-relaxed [tab-size:4]", onOpen ? "text-sm" : "text-[0.9375rem]")}>
-        <div className="w-max min-w-full">{lines.map((l, i) => <div key={i} data-line={i} className={cx("flex whitespace-pre transition-colors duration-500", i === seen.line && "bg-brand-soft")}><span aria-hidden className="w-12 shrink-0 pr-4 text-right text-muted select-none">{i + 1}</span><span className="pr-4">{l.length ? l.map(([kind, t], j) => <span key={j} className={COLOR[kind]}>{t}</span>) : " "}</span></div>)}</div>
+        <div className="w-max min-w-full">{rows}</div>
       </div> : <p className="grid flex-1 place-content-center p-6 text-center text-muted">{empty}</p>}
       {code?.out && <div className={cx("shrink-0 overflow-auto border-t border-line bg-sunken px-4", onOpen ? "max-h-20 py-2" : "max-h-[35%] py-3")}><h3 className="mb-1 text-sm font-medium text-muted">Last run printed</h3><pre className="font-mono text-sm whitespace-pre-wrap">{code.out}</pre></div>}
     </section>

@@ -132,7 +132,7 @@ export function Row({ href, lead, title, sub, end }: { href?: string; lead?: Rea
   const cls = "flex min-h-18 items-center gap-4 px-4 py-3 sm:px-5";
   return <li className="border-t border-line first:border-0">{href ? <Link href={href} className={cx(cls, "group transition-colors hover:bg-sunken")}>{inner}<ChevronRight aria-hidden className="size-4.5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand max-sm:hidden" /></Link> : <div className={cls}>{inner}</div>}</li>;
 }
-export const List = ({ children }: { children: ReactNode }) => <Panel className="overflow-hidden"><ul>{children}</ul></Panel>;
+export const List = ({ children, className }: { children: ReactNode; className?: string }) => <Panel className={cx("overflow-hidden", className)}><ul>{children}</ul></Panel>;
 export const Section = ({ title, end, children, className }: { title: ReactNode; end?: ReactNode; children: ReactNode; className?: string }) =>
   <section className={className}><div className="mb-4 flex min-h-9 items-center justify-between gap-4"><h2>{title}</h2>{end}</div>{children}</section>;
 

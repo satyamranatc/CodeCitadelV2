@@ -4,11 +4,13 @@ import { cached } from "@/lib/cached";
 import { Batch, LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
 import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
 import { IDLE_LIMIT_MS } from "./classes";
+import { clearSignals } from "./live-peers";
 
 export async function endSession(id: AnyId, reason: "manual" | "idle-timeout") {
   const now = new Date();
   await LiveSession.updateOne({ _id: id, status: "live" }, { status: "ended", endedAt: now, endReason: reason });
   await LiveActivity.updateMany({ session: id, status: "open" }, { status: "closed", closedAt: now });
+  await clearSignals(id);
 }
 export async function activeSession(batchId: AnyId) {
   const session = await LiveSession.findOne({ batch: batchId, status: "live" }).lean<LiveSessionDoc>();
@@ -53,7 +55,7 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
   const { session, activities, byActivity, names, present } = data, students = canTeach ? data.students : [];
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
-    presentCount: present.size, joined: present.has(userId),
+    host: labHost(session), presentCount: present.size, joined: present.has(userId),
     // Labs opened before `by` was kept belong to the person who started the class.
     lab: session.lab ? { key: session.lab.key, lang: session.lab.lang, task: session.lab.task, by: labHost(session) } : null,
     messages: data.messages.map((m) => ({ id: m._id.split(":")[1]!, name: m.name, staff: m.staff, text: m.text, at: +new Date(m.at), mine: String(m.by) === userId })),
@@ -73,7 +75,7 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
         correct: reveal ? own.filter((r) => r.isCorrect).length : null,
         counts: reveal ? Object.fromEntries(a.options.map((o) => [o.id, own.filter((r) => r.selectedOption === o.id).length])) : null,
         answers: canTeach ? own.map((r) => ({
-          id: String(r._id), name: names.get(String(r.student)) ?? "Student", option: r.selectedOption, code: r.submittedCode,
+          id: String(r._id), student: String(r.student), name: names.get(String(r.student)) ?? "Student", option: r.selectedOption, code: r.submittedCode,
           isCorrect: r.isCorrect, marks: r.marksEarned, pending: Boolean(r.pendingReview), feedback: r.aiFeedback,
         })) : [],
         mine: mine ? {

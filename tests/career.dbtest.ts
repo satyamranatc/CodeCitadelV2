@@ -20,7 +20,7 @@ const normal = (p: string) => p.includes("The interview is over") ? { summary: "
   : { question: "Hi, please introduce yourself.", topic: "Intro", followUp: false };
 const person = (role = "student") => ({ id: String(new Types.ObjectId()), name: "Asha Rao", role }) as unknown as ReadyUser;
 const said = (text: string) => ({ text, spoken: false, seconds: 0 });
-const begin = (resume = "") => startInterview(me, { role: "Backend developer", focus: "mixed", level: "fresher", length: 5, voice: "skylar", resume });
+const begin = (resume = "") => startInterview(me, { role: "Backend developer", focus: "mixed", level: "easy", lang: "english", length: 5, voice: "skylar", resume });
 
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
 beforeEach(() => {

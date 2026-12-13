@@ -9,7 +9,8 @@ import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } fr
 import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
 import { classForAction } from "../classes";
-import { startPlan } from "./plan";
+
+import { refuseBadWords } from "../moderate";import { startPlan } from "./plan";
 
 const STAFF = ["teacher", "admin"] as const;
 const refresh = (id: string) => revalidatePath(`/classes/${id}`, "layout");
@@ -122,6 +123,7 @@ export async function deleteAnnouncement(input: unknown) {
 export async function addComment(input: unknown) {
   return run([], z.object({ id: zId, parent: zId, text: zText(2000, "Comment"), privateFor: zId.optional() }), input, async ({ id, parent, text, privateFor }, user) => {
     const { batch, canTeach } = await classForAction(id, user);
+    refuseBadWords(text);
     await rateLimit("comment", user.id, 40, 3600);
     if (privateFor && !canTeach && privateFor !== user.id) throw new UserError("You can't comment there.");
     if (!privateFor && !canTeach && batch.studentsCanComment === false) throw new UserError("Your teacher has turned off comments in this class.");

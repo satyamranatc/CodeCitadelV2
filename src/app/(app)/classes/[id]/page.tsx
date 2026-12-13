@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
 import { Comments, Composer, DeletePost } from "@/components/stream";
-import { Avatar, DateTile, Empty, Panel } from "@/components/ui";
+import { Avatar, cx, DateTile, Empty, Panel } from "@/components/ui";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { Announcement, Classwork, Exam, User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
@@ -26,7 +26,7 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
     commentsFor(posts.map((p) => p._id), { id: user.id, canTeach }),
   ]);
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
       <div className="space-y-5">
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}
         {canTeach && <Composer classId={id} name={user.name} photo={user.photo} />}
@@ -43,12 +43,12 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
         })}
         {!posts.length && <Empty title="No announcements yet">{canTeach ? "Use the box above for timings, links and reminders." : "Messages from your teacher will appear here."}</Empty>}
       </div>
-      <aside className="space-y-5 max-lg:order-first">
-        {canTeach && <Panel className="p-5"><h2 className="text-base!">Class code</h2><p className="mt-2 mb-4 text-3xl font-semibold tracking-[0.12em]">{batch.code}</p><CopyButton text={batch.code} label="Copy code" /></Panel>}
-        <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-base!">Coming up</h2>{exams.length || due.length ? <ul className="pb-2">{[
+      <aside className="min-w-0 space-y-5 max-lg:order-first">
+        {canTeach && <Panel className="flex items-center justify-between gap-3 p-3 pl-4 lg:block lg:p-5"><div className="max-lg:flex max-lg:items-baseline max-lg:gap-3"><h2 className="text-base! max-lg:font-medium! max-lg:text-muted">Class code</h2><p className="text-lg font-semibold tracking-[0.12em] lg:mt-2 lg:mb-4 lg:text-3xl">{batch.code}</p></div><CopyButton text={batch.code} label="Copy code" /></Panel>}
+        <section className={cx("lg:overflow-hidden lg:rounded-2xl lg:border lg:border-line lg:bg-surface", !exams.length && !due.length && "max-lg:hidden")}><h2 className="text-base! max-lg:mb-2 lg:px-5 lg:pt-5 lg:pb-2">Coming up</h2>{exams.length || due.length ? <ul className="max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:scroll-px-4 max-lg:gap-3 max-lg:overflow-x-auto max-lg:px-4 max-lg:[scrollbar-width:none] sm:max-lg:-mx-8 sm:max-lg:scroll-px-8 sm:max-lg:px-8 lg:pb-2">{[
           ...exams.map((e) => ({ key: String(e._id), href: `/exams/${e._id}`, title: e.title, at: +new Date(e.startDate) > +now ? e.startDate : e.endDate ?? null, when: +new Date(e.startDate) > +now ? `Opens ${fmtDateTime(e.startDate)}` : e.endDate ? `Closes ${fmtDateTime(e.endDate)}` : "Open now" })),
           ...due.map((w) => ({ key: String(w._id), href: `/classes/${id}/classwork/${w._id}`, title: w.title, at: w.dueAt, when: `Due ${fmtDateTime(w.dueAt!)}` })),
-        ].sort((a, b) => +new Date(a.at ?? 8e15) - +new Date(b.at ?? 8e15)).map((x) => <li key={x.key}><Link href={x.href} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken"><DateTile date={x.at} /><span className="min-w-0"><span className="block leading-snug font-medium break-words">{x.title}</span><span className="block text-sm text-muted">{x.when}</span></span></Link></li>)}</ul> : <p className="px-5 pb-5 text-muted">Nothing due soon.</p>}</Panel>
+        ].sort((a, b) => +new Date(a.at ?? 8e15) - +new Date(b.at ?? 8e15)).map((x) => <li key={x.key} className="max-lg:w-64 max-lg:shrink-0 max-lg:snap-start max-lg:only:w-full"><Link href={x.href} className="flex items-center gap-3 transition-colors hover:bg-sunken max-lg:h-full max-lg:rounded-2xl max-lg:border max-lg:border-line max-lg:bg-surface max-lg:p-3 lg:px-5 lg:py-2.5"><DateTile date={x.at} /><span className="min-w-0"><span className="line-clamp-2 leading-snug font-medium break-words">{x.title}</span><span className="block text-sm text-muted">{x.when}</span></span></Link></li>)}</ul> : <p className="px-5 pb-5 text-muted">Nothing due soon.</p>}</section>
       </aside>
     </div>
   );

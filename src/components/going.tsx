@@ -11,6 +11,8 @@ const watchers = new Set<() => void>();
 const set = (to: string) => { if (to !== target) { target = to; watchers.forEach((f) => f()); } };
 const STUCK_MS = 12_000;
 /** The path being opened, or "" when nothing is. */
+/** For a click that turns out to open something here and not a page. */
+export const stay = () => { clearTimeout(timer); set(""); };
 export const useGoing = () => useSyncExternalStore((f) => { watchers.add(f); return () => { watchers.delete(f); }; }, () => target, () => "");
 
 function Watch() {
@@ -18,7 +20,7 @@ function Watch() {
   useEffect(() => { clearTimeout(timer); set(""); }, [path, query]);
   useEffect(() => {
     const click = (e: MouseEvent) => {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);

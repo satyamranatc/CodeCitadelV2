@@ -11,9 +11,9 @@ import { labDays, labFor, labId } from "@/server/labs";
 import { activeSession, touch } from "@/server/live";
 import { pushCode } from "@/server/live-hub";
 
-const SIZE = 200_000, OUT = 4000, SAVES_A_MINUTE = 200;
+const SIZE = 200_000, OUT = 4000, SAVES_A_MINUTE = 260;
 const schema = z.object({
-  key: zId, out: z.string().transform((s) => s.slice(0, OUT)).default(""),
+  key: zId, rev: z.number().int().positive().optional(), out: z.string().transform((s) => s.slice(0, OUT)).default(""),
   files: z.array(z.object({ name: z.string().trim().min(1).max(100), content: z.string().max(SIZE) })).min(1).max(20),
 });
 type Context = RouteContext<"/api/live/[batchId]/code">;
@@ -41,7 +41,7 @@ export async function GET(_req: Request, { params }: Context) {
 export async function POST(req: Request, { params }: Context) {
   return api(async () => {
     refuseOtherSites(req);
-    const { user, id } = await coder(params), { key, files, out } = schema.parse(await req.json());
+    const { user, id } = await coder(params), { key, files, out, rev } = schema.parse(await req.json());
     const pace = await cached(`livecode:${user.id}`, 60_000, async () => ({ n: 0 }));
     if (++pace.n > SAVES_A_MINUTE) throw new UserError("That's a lot of saving. Wait a minute.");
     if (files.reduce((n, f) => n + f.content.length, 0) > SIZE) throw new UserError("This program is too big to save.");
@@ -50,8 +50,8 @@ export async function POST(req: Request, { params }: Context) {
     if (session?.lab?.key !== key) throw new UserError("The class lab has closed.");
 
     const now = new Date(), { lang, task } = session.lab;
-    await Lab.updateOne({ _id: labId(user, key) }, { $set: { title: `${session.title.slice(0, 95)} lab`, lang, task, files, out, updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true, timestamps: false });
-    pushCode(id, key, { user: user.id, files, out, at: +now });
+    await Lab.updateOne({ _id: labId(user, key) }, { $set: { title: `${session.title.slice(0, 95)} lab`, lang, task, files, out, ...(rev && { rev }), updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true, timestamps: false });
+    pushCode(id, key, { user: user.id, files, out, at: +now, ...(rev && { rev }) });
     // A class that is only coding is still going, so it must not be ended for being idle.
     await cached(`awake:${id}`, 300_000, () => touch(session!._id).exec());
     return { at: +now };

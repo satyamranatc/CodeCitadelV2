@@ -113,13 +113,13 @@ function intoView(el: HTMLElement | null) {
   if (el && row) row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
 }
 
-export function Tabs({ items }: { items: { href: string; label: string; live?: boolean }[] }) {
+export function Tabs({ items }: { items: { href: string; label: string; live?: boolean; /** Pages that belong to this tab but live at another address. */ also?: string }[] }) {
   const path = usePathname(), id = useId();
   // The longest match wins, so /classes/1 isn't highlighted while on /classes/1/people.
-  const current = items.filter((i) => path === i.href || path.startsWith(`${i.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const current = items.flatMap((i) => [i.href, i.also].filter((at): at is string => Boolean(at) && (path === at || path.startsWith(`${at}/`))).map((at) => ({ at, href: i.href }))).sort((a, b) => b.at.length - a.at.length)[0]?.href;
   return (
-    <m.nav layoutRoot className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-6 overflow-x-auto overscroll-x-contain border-b border-line bg-bg px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mb-8 lg:px-0">
-      <LayoutGroup id={id}><ul className="flex gap-1">
+    <m.nav layoutRoot className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-5 flex overflow-x-auto overscroll-x-contain border-b border-line bg-bg px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mb-8 lg:px-0">
+      <LayoutGroup id={id}><ul className={cx("flex gap-1", items.length > 5 && "max-lg:pr-5")}>
         {items.map((i) => (
           <li key={i.href} ref={current === i.href ? intoView : undefined}><Link href={i.href} aria-current={current === i.href ? "page" : undefined} className={cx("relative flex min-h-11 items-center gap-2 px-3 font-medium whitespace-nowrap transition-colors", current === i.href ? "text-brand-strong" : "text-muted hover:text-ink")}>
             {current === i.href && <m.span layoutId="tab" aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
@@ -127,6 +127,8 @@ export function Tabs({ items }: { items: { href: string; label: string; live?: b
           </Link></li>
         ))}
       </ul></LayoutGroup>
+      {/* Fades out at the edge of a phone, so it shows there is more to the right. */}
+      {items.length > 5 && <span aria-hidden className="pointer-events-none sticky -right-4 -ml-12 w-12 shrink-0 bg-linear-to-l from-bg to-transparent sm:-right-8 lg:hidden" />}
     </m.nav>
   );
 }

@@ -1,33 +1,50 @@
 import "server-only";
+import type { Signal } from "@/lib/live-sync";
 import { LiveSession } from "@/lib/models";
 import type { LiveSessionDoc } from "@/lib/types";
 import { labHost, loadLive, type LiveData } from "./live";
+import { signalsSince } from "./live-peers";
 import { labCodes, type LiveCode, type LiveCodes } from "./live-lab";
 
 /**
- * One watcher per live class on each server instance, however many people are in it. Every two
- * seconds it makes a single small read to see whether the class changed, and only then reads the
+ * One watcher per live class on each server instance, however many people are in it. Every
+ * second it makes a single small read to see whether the class changed, and only then reads the
  * questions and answers. Sixty students therefore cost the database the same as one.
  *
- * While a lab is open it looks every second, and also reads the code saved since its last look. Code
+ * While a lab is open it looks twice a second, and also reads the code saved since its last look. Code
  * saved through this same instance doesn't wait for that: `pushCode` hands it straight to the screens.
+ * Most code never comes this way at all: browsers that can reach each other send it directly (`use-peers.ts`).
  */
-const TICK_MS = 2000, LAB_TICK_MS = 1000, FULL_READ_MS = 20_000;
+const TICK_MS = 1000, LAB_TICK_MS = 500, FULL_READ_MS = 20_000;
 /** Server clocks differ a little, so each look goes back this far. Code already sent is skipped. */
 const OVERLAP_MS = 5000;
 type Listener = (data: LiveData | null) => void;
 /** `all` is for the teacher. Everyone else hears only the teacher's code. */
-export interface CodeListener { all: boolean; tell: (c: LiveCodes) => void }
+export interface CodeListener { all: boolean; tell: (c: LiveCodes) => void; /** This tab's name, for introductions meant for it. */ peer?: string; meet?: (s: Signal) => void }
 interface LabState { key: string; host: string; everyone: boolean; codes: Map<string, LiveCode> }
 interface Room {
   listeners: Set<Listener>; coders: Set<CodeListener>; version: string; readAt: number; data: LiveData | null | undefined;
-  lab: LabState | null; timer?: ReturnType<typeof setTimeout> | undefined; again: boolean;
+  lab: LabState | null; signals: Map<string, Signal>; signalAt: number; due: number; timer?: ReturnType<typeof setTimeout> | undefined; again: boolean;
 }
 // Pages and API routes can each load their own copy of this file. The rooms must be shared between them.
 const shared = globalThis as typeof globalThis & { liveRooms?: Map<string, Room> };
 const rooms = (shared.liveRooms ??= new Map<string, Room>());
 
 const seen = (lab: LabState, who: CodeListener, codes: LiveCode[]) => (who.all ? codes : codes.filter((c) => c.user === lab.host));
+const HELLO_MS = 20_000;
+const forMe = (who: CodeListener, s: Signal) => who.peer && (s.to === who.peer || (s.to === "*" && s.from !== who.peer));
+function introduce(room: Room, s: Signal) {
+  const id = `${s.to}:${s.from}`;
+  if ((room.signals.get(id)?.at ?? 0) >= s.at) return;
+  room.signals.set(id, s);
+  for (const who of [...room.coders]) if (forMe(who, s)) who.meet?.(s);
+}
+/** For someone just arriving: whose screen is the teacher's now, and anything addressed to them a moment ago. */
+function catchUp(room: Room, who: CodeListener) {
+  const all = [...room.signals.values()].filter((s) => forMe(who, s)), host = all.filter((s) => s.kind === "host").sort((a, b) => b.at - a.at)[0];
+  for (const s of all) if (s === host || (s.kind !== "host" && Date.now() - s.at < HELLO_MS)) who.meet?.(s);
+}
+
 /** Keeps only what is newer than what screens already have, then tells each listener what it may see. */
 function spread(room: Room, codes: LiveCode[]) {
   const lab = room.lab!, fresh = codes.filter((c) => c.at > (lab.codes.get(c.user)?.at ?? 0));
@@ -50,7 +67,7 @@ async function lookAtLab(room: Room) {
 async function tick(id: string, room: Room) {
   room.timer = undefined;
   try {
-    const s = await LiveSession.findOne({ batch: id, status: "live" }).select("updatedAt").lean<LiveSessionDoc & { updatedAt?: Date }>();
+    const s = await LiveSession.findOne({ batch: id, status: "live" }).select("updatedAt signalAt").lean<LiveSessionDoc & { updatedAt?: Date }>();
     const version = s ? `${s._id}${+new Date(s.updatedAt ?? 0)}` : "";
     // The slower full read covers the original site, which may write without touching the session.
     if (room.data === undefined || version !== room.version || Date.now() - room.readAt > FULL_READ_MS) {
@@ -58,13 +75,18 @@ async function tick(id: string, room: Room) {
       Object.assign(room, { version, data, readAt: Date.now() });
       for (const tell of [...room.listeners]) tell(data);
     }
+    const signalled = +new Date(s?.signalAt ?? 0);
+    if (s && room.coders.size && signalled > room.signalAt) {
+      for (const x of await signalsSince(s._id, room.signalAt && room.signalAt - OVERLAP_MS)) introduce(room, x);
+      room.signalAt = signalled;
+    }
     await lookAtLab(room);
   } catch (err) {
     console.warn("[live hub]", err instanceof Error ? err.message : err); // try again on the next tick
   }
   const wait = room.again ? 0 : room.lab ? LAB_TICK_MS : TICK_MS;
   room.again = false;
-  if (room.listeners.size) room.timer = setTimeout(() => void tick(id, room), wait);
+  if (room.listeners.size) { room.due = Date.now() + wait; room.timer = setTimeout(() => void tick(id, room), wait); }
   else if (rooms.get(id) === room) rooms.delete(id);
 }
 
@@ -76,23 +98,26 @@ export function watchLive(id: string, tell: Listener, coder?: CodeListener) {
     if (room.data !== undefined) tell(room.data);
     if (coder && room.lab) { const mine = seen(room.lab, coder, [...room.lab.codes.values()]); if (mine.length) coder.tell({ key: room.lab.key, codes: mine }); }
   } else {
-    room = { listeners: new Set([tell]), coders: new Set(), version: "", readAt: 0, data: undefined, lab: null, again: false };
+    room = { listeners: new Set([tell]), coders: new Set(), version: "", readAt: 0, data: undefined, lab: null, signals: new Map(), signalAt: 0, due: 0, again: false };
     rooms.set(id, room);
     void tick(id, room);
   }
-  if (coder) room.coders.add(coder);
+  if (coder) { room.coders.add(coder); catchUp(room, coder); }
   const mine = room;
   return () => { mine.listeners.delete(tell); if (coder) mine.coders.delete(coder); };
 }
 
-/** Looks now instead of at the next tick, for a change made through this instance. */
-export function poke(id: string) {
+/** Looks now instead of at the next tick, for a change made through this instance. Votes arrive together, so they wait a moment and share one look. */
+export function poke(id: string, wait = 0) {
   const room = rooms.get(id);
   if (!room) return;
   if (!room.timer) { room.again = true; return; } // it is looking already, and may have missed this
+  if (wait && room.due <= Date.now() + wait) return; // the next look is soon enough
   clearTimeout(room.timer);
-  void tick(id, room);
+  if (!wait) return void tick(id, room);
+  room.due = Date.now() + wait; room.timer = setTimeout(() => void tick(id, room), wait);
 }
+export function pushSignal(id: string, s: Signal) { const room = rooms.get(id); if (room) introduce(room, s); }
 /** Shows just-saved code to the class with no read at all. Other instances see it at their next look. */
 export function pushCode(id: string, key: string, code: LiveCode) {
   const room = rooms.get(id);

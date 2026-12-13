@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Badge, DateTile, Empty, LinkButton, List, PageHeader, Row, Section, type Tone } from "@/components/ui";
+import { Badge, buttonClass, DateTile, Empty, LinkButton, List, PageHeader, Row, Section, type Tone } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { examPhase, type ExamPhase } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
@@ -13,8 +13,10 @@ const when = (e: ExamDoc, p: ExamPhase) => p === "upcoming" ? `Opens ${fmtDateTi
 type Line = { exam: ExamDoc; phase: ExamPhase; end: React.ReactNode };
 const GROUPS: [ExamPhase, string][] = [["open", "Open now"], ["upcoming", "Coming up"], ["draft", "Drafts"], ["closed", "Closed"]];
 function Grouped({ rows }: { rows: Line[] }) {
-  return <div className="space-y-10">{GROUPS.map(([phase, title]) => { const own = rows.filter((r) => r.phase === phase); return own.length ? <Section key={phase} title={title}><List>{own.map(({ exam: e, end }) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={phase === "open" || phase === "closed" ? e.endDate ?? null : e.startDate} tone={phase === "open" ? "brand" : "plain"} />} title={<span className="text-lg">{e.title}</span>} sub={`${e.subject}, ${plural(e.questionCount, "question")}, ${e.duration} minutes. ${when(e, phase)}`} end={end} />)}</List></Section> : null; })}</div>;
+  return <div className="space-y-7 sm:space-y-10">{GROUPS.map(([phase, title]) => { const own = rows.filter((r) => r.phase === phase); return own.length ? <Section key={phase} title={title}><List>{own.map(({ exam: e, end }) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={phase === "open" || phase === "closed" ? e.endDate ?? null : e.startDate} tone={phase === "open" ? "brand" : "plain"} />} title={<span className="leading-snug sm:text-lg">{e.title}</span>} sub={<><span className="block">{e.subject}, {plural(e.questionCount, "question")}, {e.duration} min</span><span className="block">{when(e, phase)}</span></>} end={end} />)}</List></Section> : null; })}</div>;
 }
+/** Looks like a button, but the whole row is the link. */
+const go = (text: string) => <span className={buttonClass("primary", "sm")}>{text}</span>;
 const tag = (tone: Tone, text: string) => <Badge tone={tone}>{text}</Badge>;
 
 export default async function Exams() {
@@ -22,7 +24,7 @@ export default async function Exams() {
   await connectDb();
   if (user.role === "student") {
     const rows = await examsForStudent(user);
-    return <><PageHeader title="Exams and quizzes" />{rows.length ? <Grouped rows={rows.map(({ exam, phase, attempt }) => ({ exam, phase, end: attempt?.status === "in-progress" ? tag("warn", "In progress") : attempt ? tag("brand", `${Math.round(attempt.percentage)}%`) : phase === "open" ? tag("warn", "To do") : phase === "closed" ? tag("neutral", "Not taken") : null }))} /> : <Empty title="No exams yet">When your teacher publishes an exam or quiz, it will show up here.</Empty>}</>;
+    return <><PageHeader title="Exams and quizzes" />{rows.length ? <Grouped rows={rows.map(({ exam, phase, attempt }) => ({ exam, phase, end: attempt?.status === "in-progress" ? go("Continue") : attempt ? tag("brand", `${Math.round(attempt.percentage)}%`) : phase === "open" ? go("Start") : phase === "closed" ? tag("neutral", "Not taken") : null }))} /> : <Empty title="No exams yet">When your teacher publishes an exam or quiz, it will show up here.</Empty>}</>;
   }
   const exams = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>();
   const attempts = await Attempt.find({ examId: { $in: exams.map((e) => e._id) } }).select("examId status").lean<AttemptDoc[]>();

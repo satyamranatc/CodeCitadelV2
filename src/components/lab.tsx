@@ -22,8 +22,8 @@ const same = (a: LabFile[], b: LabFile[]) => a.length === b.length && a.every((f
 
 export interface LabStart { id: string; title: string; lang: string; files: LabFile[]; task: string; saved: boolean; today: number }
 
-/** Inside a live class the code is sent every `pace` ms while typing, so others see it as it's written, instead of once typing stops. */
-export interface LiveLink { classId: string; pace: number; name: string }
+/** Inside a live class every change goes straight to `push`, for screens that can be reached directly, and is saved every `pace()` ms while typing. Both must keep the same identity, or the editor reloads. */
+export interface LiveLink { classId: string; pace: () => number; name: string; push: (key: string, files: LabFile[], out: string) => number }
 
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
 export function LabRoom({ start, problem, live }: { start: LabStart; problem?: Problem; live?: LiveLink }) {
@@ -34,16 +34,16 @@ export function LabRoom({ start, problem, live }: { start: LabStart; problem?: P
   // What the editor holds right now. Nothing on this page draws it, so it doesn't need to redraw anything.
   const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), out: "", last: 0, ready: false, dirty: false, saving: false, asked: 0 });
   const count = useRef({ seconds: 0, runs: 0, ok: 0, lines: 0 }), timer = useRef<ReturnType<typeof setTimeout>>(undefined), saveRef = useRef<() => void>(() => {});
-  const { id, task } = start, key = start.lang, room = live?.classId, pace = live?.pace ?? 0;
+  const { id, task } = start, key = start.lang, room = live?.classId, pace = live?.pace, push = live?.push, rev = useRef(0);
 
   const later = useCallback((ms: number) => { if (pace && timer.current) return; clearTimeout(timer.current); timer.current = setTimeout(() => { timer.current = undefined; saveRef.current(); }, ms); }, [pace]);
   const save = useCallback(async () => {
     const n = now.current;
     if (!n.dirty) return;
-    if (n.saving) return later(800);
+    if (n.saving) return later(300);
     n.saving = true; n.dirty = false; setState("saving");
     if (room) {
-      const sent = await fetch(`/api/live/${room}/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: id, files: n.files, out: n.out }) }).catch(() => null);
+      const sent = await fetch(`/api/live/${room}/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: id, files: n.files, out: n.out, ...(rev.current && { rev: rev.current }) }) }).catch(() => null);
       if (sent?.ok) { n.saving = false; n.exists = true; setState(n.dirty ? "saving" : "saved"); return; }
       // No answer means no connection. If the lab has just closed, the code still belongs in their own Labs, so it is saved there below.
       if (sent?.status !== 400) { n.saving = false; n.dirty = true; setState("failed"); later(3000); return; }
@@ -56,7 +56,7 @@ export function LabRoom({ start, problem, live }: { start: LabStart; problem?: P
     if (r) toast.error(r.message, { id: "lab" }); else later(5000);
   }, [id, key, task, lang.name, later, room]);
   useEffect(() => { saveRef.current = () => void save(); }, [save]);
-  const touch = useCallback(() => { now.current.dirty = true; later(pace || 1500); }, [later, pace]);
+  const touch = useCallback(() => { const n = now.current; n.dirty = true; if (push) rev.current = push(id, n.files, n.out); later(pace?.() ?? 1500); }, [later, pace, push, id]);
 
   /** Sends what was counted since the last report. If it doesn't arrive, it is added back for the next one. */
   const report = useCallback(() => {

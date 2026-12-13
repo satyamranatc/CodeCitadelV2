@@ -1,6 +1,6 @@
 import type { CheckRow, CodeTask } from "./checks";
 import type { Mark, Slot } from "./attendance";
-import type { Focus, InterviewReport, Level, ResumeReport, Turn, Voice } from "./career";
+import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./career";
 import type { Types } from "mongoose";
 
 export type Id = Types.ObjectId;
@@ -60,12 +60,12 @@ export interface PlanDayDoc {
 export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
 
 /** `_id` starts with the owner's id, so the built-in index finds one person's work and no new one is needed. */
-export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; createdAt: Date; updatedAt: Date }
+export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; /** The writer's own clock at that version, in a live class. */ rev?: number; createdAt: Date; updatedAt: Date }
 /** A resume's words and what was said about it. The file itself is never kept. `_id` starts with the owner's id. */
 export interface ResumeDoc { _id: string; file: string; role: string; job: string; text: string; report: ResumeReport; createdAt: Date }
 /** One practice interview. `about` is the resume it asks from, kept only until it ends. `_id` starts with the owner's id. */
 export interface InterviewDoc {
-  _id: string; role: string; focus: Focus; level: Level; length: number; voice: Voice; name: string; about: string; resume: string; status: "active" | "done";
+  _id: string; role: string; focus: Focus; level: string; lang?: Lang; length: number; voice: Voice; name: string; about: string; resume: string; status: "active" | "done";
   turns: Turn[]; report: InterviewReport | null; createdAt: Date; finishedAt: Date | null;
 }
 /** One person's coding on one day. `_id` is "person:yyyy-mm-dd". */
@@ -128,6 +128,8 @@ export interface LiveSessionDoc {
   attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
   /** A lab the teacher opened for this class. Everyone codes in their own copy, whose program id is `key`. `by` is the person whose copy the class sees. */
   lab?: { key: string; lang: string; task: string; openedAt: Date; by?: string } | null;
+  /** When browsers were last introduced to each other, so the hub knows to look. */
+  signalAt?: Date;
 }
 /** Something said in a live class. _id is "session:message", so one class's messages are read without another index. */
 export interface LiveMessageDoc { _id: string; by: Id; name: string; staff: boolean; text: string; at: Date }
@@ -196,7 +198,7 @@ export const plain = <T,>(value: T): Json<T> => JSON.parse(JSON.stringify(value)
 export interface PostDoc { _id: Id; author: Id; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number } | null; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data: Buffer }
-export interface MemberDoc { _id: Id; bio: string; following: Id[]; paused: boolean; seenAt?: Date }
+export interface MemberDoc { _id: Id; bio: string; following: Id[]; paused: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
 
 /* ---- Exam feedback ---- */

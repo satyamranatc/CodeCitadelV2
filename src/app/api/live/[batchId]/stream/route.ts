@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
   try {
     const user = await requirePollingUser(), id = (await params).batchId;
     // Asked for by name: installed phone apps read every event here as the state of the class.
-    const withCode = new URL(req.url).searchParams.has("lab");
+    const ask = new URL(req.url).searchParams, withCode = ask.has("lab"), tab = ask.get("tab");
     await connectDb();
     const { canTeach } = await liveAccess(id, user);
     const text = new TextEncoder();
@@ -33,7 +33,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
           const next = JSON.stringify(viewLive(data, user.id, canTeach));
           if (next !== last) { last = next; write(`data: ${next}\n\n`); }
           if (!data) close();
-        }, withCode ? { all: canTeach, tell: (c) => write(`event: code\ndata: ${JSON.stringify(c)}\n\n`) } : undefined);
+        }, withCode ? { all: canTeach, tell: (c) => write(`event: code\ndata: ${JSON.stringify(c)}\n\n`), ...(tab && { peer: `${user.id}.${tab}`, meet: (s) => write(`event: peer\ndata: ${JSON.stringify(s)}\n\n`) }) } : undefined);
         if (!open) leave(); // the class had already ended, so it closed before `leave` was known
         req.signal.addEventListener("abort", () => close());
       },

@@ -8,6 +8,7 @@ import { run, zOptional, zText } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
 import { User } from "@/lib/models";
+import { refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
 
 /** A role can be chosen once. Teachers then wait for an admin; nobody can pick "admin". */
@@ -32,6 +33,7 @@ export async function pickRole(input: unknown) {
 
 export async function updateProfile(input: unknown) {
   return run([], z.object({ name: zText(100, "Name"), className: zOptional(50) }), input, async (d, user) => {
+    refuseBadWords(d.name);
     await User.updateOne({ _id: user.id }, { name: d.name, class: d.className });
     revalidatePath("/", "layout");
     return { message: "Profile saved" };

@@ -2,16 +2,18 @@
 import { ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
-import { Going, useGoing } from "./going";
+import { Going, stay, useGoing } from "./going";
 import Link from "./link";
 import { usePathname } from "next/navigation";
-import { useId } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import Image from "next/image";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
 import { Modal, ThemeToggle } from "./client";
-import { Avatar, cx, Logo, Wordmark } from "./ui";
+import { lockedName, type Unlock } from "@/lib/unlock";
+import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
+import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NAV: Record<Role, Item[]> = {
@@ -34,7 +36,7 @@ function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
 const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
   <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
 );
-const SignOut = () => <form action={signOut}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
+const SignOut = () => <form action={signOut} onSubmit={forgetUnlock}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
 
 /** The phone app, with its real home screen looking over the edge. Left out where a short window needs the room for the menu. */
 const GetApp = () => (
@@ -48,6 +50,7 @@ const GetApp = () => (
 function parentOf(path: string, role: Role): [href: string, label: string] | null {
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "classes" && parts[2] === "classwork" && parts[3]) return [`/classes/${parts[1]}/classwork`, "Classwork"];
+  if (parts[0] === "classes" && parts[2] === "labs") return parts[3] ? [`/classes/${parts[1]}/labs`, "Saved programs"] : [`/classes/${parts[1]}/live`, "Live class"];
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
@@ -60,15 +63,13 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
 
 function AppBar({ role }: { role: Role }) {
   const path = usePathname(), back = parentOf(path, role);
-  const here = [...NAV[role], ["/settings", "Settings", Settings] as Item].find(([href]) => active(path, href))?.[1];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[env(safe-area-inset-top)] lg:hidden print:hidden">
-      <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center px-2">
+      <div className="flex h-14 items-center justify-between px-2">
         {back
-          ? <Link href={back[0]} className="flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg pr-3 font-medium text-brand-strong active:bg-brand-soft"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to </span>{back[1]}</Link>
-          : <Link href="/dashboard" aria-label="CodeCitadel home" className="grid size-11 place-items-center"><Logo className="size-7" /></Link>}
-        <span className="truncate font-semibold [font-stretch:108%]">{back ? "" : here}</span>
-        <ThemeToggle className="size-11! justify-self-end" />
+          ? <Link href={back[0]} className="flex min-h-11 items-center gap-0.5 rounded-lg pr-3 font-medium text-brand-strong active:bg-brand-soft"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to </span>{back[1]}</Link>
+          : <Link href="/dashboard" aria-label="CodeCitadel home" className="flex min-h-11 items-center px-2"><Wordmark className="h-4.5" /></Link>}
+        <ThemeToggle className="size-11!" />
       </div>
     </header>
   );
@@ -94,16 +95,24 @@ function TabBar({ role, name, photo }: { role: Role; name: string; photo?: strin
   );
 }
 
-export function Shell({ name, photo, role, children }: { name: string; photo?: string; role: Role; children: React.ReactNode }) {
+/** A teacher's coding problem opens in Labs by its id, and homework is never locked. */
+const isWork = (path: string) => /^\/labs\/[a-f\d]{24}$/.test(path);
+export function Shell({ name, photo, role, unlock, children }: { unlock: Unlock | null; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+  const [tool, setTool] = useState<string | null>(null), shut = unlock?.open === false;
+  // One listener for every link on every page, so nothing new has to remember to ask.
+  const stopLocked = (e: MouseEvent) => {
+    const a = shut && (e.target as Element).closest?.("a"), to = a ? new URL(a.href, location.href) : null, name = to?.origin === location.origin && !isWork(to.pathname) ? lockedName(to.pathname) : null;
+    if (name) { e.preventDefault(); e.stopPropagation(); stay(); setTool(name); }
+  };
   return (
-    <div className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
-      <Going />
+    <div onClickCapture={stopLocked} className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
+      <Going /><RememberUnlock unlock={unlock} />{shut && <UnlockPopup unlock={unlock} tool={tool} close={() => setTool(null)} />}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
         <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
         <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} /></m.nav>
         {role !== "admin" && <GetApp />}
-        <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
+        <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forgetUnlock}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
       </aside>
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />

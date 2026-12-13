@@ -24,15 +24,15 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
     if (w.status === "draft") return <Badge>Draft</Badge>;
     if (w.type === "material") return null;
     const own = subs.filter((s) => String(s.classwork) === String(w._id));
-    if (canTeach) return <span className="num text-sm text-muted">{own.length} of {batch.students.length} turned in</span>;
+    if (canTeach) return <span className="num text-sm text-muted">{own.length} of {batch.students.length}<span className="max-sm:block"> turned in</span></span>;
     const s = own[0];
     if (s?.status === "returned") return <Badge tone="brand">{s.grade !== null ? `${s.grade}/${w.points}` : "Returned"}</Badge>;
     if (s?.status === "turned_in") return <Badge tone="brand">Turned in</Badge>;
     return isPast(w.dueAt) ? <Badge tone="danger">Missing</Badge> : <Badge tone="warn">To do</Badge>;
   };
   return (
-    <div className="space-y-10">
-      {canTeach && <div className="flex justify-end"><ClassworkEditor classId={id} topics={topics} trigger={<Button>Add classwork</Button>} /></div>}
+    <div className="space-y-7 sm:space-y-10">
+      {canTeach && <div className="flex justify-end *:max-sm:w-full"><ClassworkEditor classId={id} topics={topics} trigger={<Button>Add classwork</Button>} /></div>}
       {groups.filter(([, g]) => g.length).map(([topic, items]) => (
         <Section key={topic} title={topic || "Classwork"}><List>{items.map((w) => (
           <Row key={String(w._id)} href={`/classes/${id}/classwork/${w._id}`} title={w.title} end={status(w)} sub={w.dueAt ? `Due ${fmtDateTime(w.dueAt)}` : `Posted ${fmtDateTime(w.createdAt)}`}

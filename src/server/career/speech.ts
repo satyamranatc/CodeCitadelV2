@@ -1,23 +1,31 @@
 import "server-only";
 import { UserError } from "@/lib/action";
 import { AiBusy } from "@/lib/ai";
-import { VOICES, type Voice } from "@/lib/career";
+import { VOICES, type Lang, type Voice } from "@/lib/career";
 
 const EXT: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3" };
-const HEARD = ["whisper-large-v3-turbo", "whisper-large-v3"];
+type Try = { model: string; language: string; style: boolean };
+/**
+ * For Hinglish, the larger model with a Hinglish sentence to copy writes it the way people do. Told "English", the small one
+ * translates it, and told nothing it sometimes answers in Urdu letters, so its turn is plain Hindi.
+ */
+const HEARD: Record<Lang, Try[]> = {
+  english: [{ model: "whisper-large-v3-turbo", language: "en", style: true }, { model: "whisper-large-v3", language: "en", style: true }],
+  hinglish: [{ model: "whisper-large-v3", language: "en", style: true }, { model: "whisper-large-v3-turbo", language: "hi", style: false }],
+};
 
 /** Turns a spoken answer into text with Whisper on Groq. The recording is passed on and never kept. */
-export async function hear(audio: File, hint: string) {
+export async function hear(audio: File, hint: string, lang: Lang) {
   const type = audio.type.split(";")[0]!.trim(), ext = EXT[type];
   if (!ext) throw new UserError("This browser records in a format we can't read. Type your answer instead.");
   if (audio.size < 1000) throw new UserError("Nothing was recorded. Check your microphone and try again.");
   if (audio.size > 4 * 1024 * 1024) throw new UserError("That recording is too long. Keep answers under three minutes.");
   let busy = false;
-  for (const model of HEARD) {
+  for (const { model, language, style } of HEARD[lang]) {
     const form = new FormData();
-    form.set("file", new File([audio], `answer.${ext}`, { type })); form.set("model", model); form.set("language", "en"); form.set("response_format", "verbose_json"); form.set("temperature", "0");
+    form.set("file", new File([audio], `answer.${ext}`, { type })); form.set("model", model); form.set("language", language); form.set("response_format", "verbose_json"); form.set("temperature", "0");
     // Names of things it should expect. Whisper copies the style of this text, so it is a plain sentence.
-    form.set("prompt", `An interview answer about ${hint}.`.slice(0, 600));
+    if (style) form.set("prompt", lang === "hinglish" ? "Haan, toh maine apne project mein ye use kiya tha, kyunki wahan zaroorat thi." : `An interview answer about ${hint}.`.slice(0, 600));
     const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, body: form, signal: AbortSignal.timeout(25_000) }).catch(() => null);
     if (!res?.ok) { busy ||= res?.status === 429; console.warn("[hear]", model, res?.status); continue; }
     const r = (await res.json()) as { text?: string; duration?: number; segments?: { text: string; no_speech_prob: number; avg_logprob: number }[] };
@@ -30,15 +38,34 @@ export async function hear(audio: File, hint: string) {
 }
 
 let quietUntil = 0;
+/** The last few things said. Safari asks for one recording in several pieces, and each would otherwise be paid for again. */
+const spoken = new Map<string, Uint8Array<ArrayBuffer>>();
+/** Safari and iPhones only play sound that has a length and can be sent in pieces, so this answers the piece that was asked for. */
+export function sound(req: Request, audio: Uint8Array<ArrayBuffer>, keepSeconds: number) {
+  const size = audio.length, headers = { "Content-Type": "audio/mpeg", "Accept-Ranges": "bytes", "Cache-Control": `private, max-age=${keepSeconds}, immutable` };
+  const ask = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
+  if (!ask || (!ask[1] && !ask[2])) return new Response(audio, { headers: { ...headers, "Content-Length": String(size) } });
+  const from = ask[1] ? Number(ask[1]) : Math.max(0, size - Number(ask[2])), to = ask[1] && ask[2] ? Math.min(Number(ask[2]), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  return new Response(audio.slice(from, to + 1), { status: 206, headers: { ...headers, "Content-Length": String(to - from + 1), "Content-Range": `bytes ${from}-${to}/${size}` } });
+}
 /** The interviewer's voice, from Cartesia. Null when it can't be had, and the browser's own voice reads the question instead. */
-export async function speak(text: string, voice: Voice): Promise<ReadableStream | null> {
-  const key = process.env.CARTESIA_API_KEY, { id, language } = VOICES[voice];
-  if (!key || Date.now() < quietUntil) return null;
+export async function speak(text: string, voice: Voice, lang: Lang): Promise<Uint8Array<ArrayBuffer> | null> {
+  const key = process.env.CARTESIA_API_KEY, { id, ...v } = VOICES[voice], language = lang === "hinglish" ? "hi" : v.language;
+  if (!key) { console.warn("[speak] CARTESIA_API_KEY is not set, so browsers read the questions"); return null; }
+  if (Date.now() < quietUntil) return null;
+  const said = `${voice}:${lang}:${text}`, kept = spoken.get(said);
+  if (kept) return kept;
   const res = await fetch("https://api.cartesia.ai/tts/bytes", {
     method: "POST", signal: AbortSignal.timeout(20_000), headers: { Authorization: `Bearer ${key}`, "Cartesia-Version": "2026-08-14", "Content-Type": "application/json" },
     body: JSON.stringify({ model_id: "sonic-3.6", transcript: text, voice: id, language, normalization: "en-IN", output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 } }),
   }).catch(() => null);
-  if (res?.ok && res.body) return res.body;
+  const audio = res?.ok ? await res.arrayBuffer().then((b) => new Uint8Array(b), () => null) : null;
+  if (audio?.length) {
+    if (spoken.size >= 30) spoken.delete(spoken.keys().next().value!);
+    spoken.set(said, audio);
+    return audio;
+  }
   console.warn("[speak]", res?.status ?? "no answer");
   // Out of credit or a wrong key won't fix itself in seconds, so nobody waits for it again for a few minutes.
   if (res && [401, 402, 403].includes(res.status)) quietUntil = Date.now() + 300_000;

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Check } from "@/components/icons";
 import { Cover } from "@/components/cover";
-import { LinkButton, Panel } from "@/components/ui";
+import { cx, LinkButton, Panel } from "@/components/ui";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
 import { Attempt } from "@/lib/models";
@@ -30,11 +30,12 @@ export default async function Lobby({ params }: PageProps<"/exams/[id]">) {
   ];
   return (
     <div className="mx-auto max-w-3xl">
-      <Cover id="brand" className="mb-5 rounded-3xl p-6 sm:p-8"><h1 className="max-w-xl text-[1.75rem] break-words sm:text-[2.25rem]">{exam.title}</h1><p className="mt-1.5 text-lg">{exam.subject}</p>
-        <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4">{([["Questions", exam.questionCount], ["Minutes", exam.duration], ["Marks", exam.totalMarks], ["To pass", exam.passingMarks]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt>{k}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{v}</dd></div>)}</dl></Cover>
+      <Cover id="brand" className="mb-5 px-4 py-5 max-sm:-mx-4 max-sm:-mt-6 sm:rounded-3xl sm:p-8"><h1 className="max-w-xl text-2xl break-words sm:text-[2.25rem]">{exam.title}</h1><p className="mt-1 sm:mt-1.5 sm:text-lg">{exam.subject}</p>
+        <dl className="mt-5 grid grid-cols-4 gap-2 sm:mt-8 sm:flex sm:flex-wrap sm:gap-x-10 sm:gap-y-4">{([["Questions", exam.questionCount], ["Minutes", exam.duration], ["Marks", exam.totalMarks], ["To pass", exam.passingMarks]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="max-sm:text-sm">{k}</dt><dd className="num text-2xl sm:text-3xl font-semibold [font-stretch:112%]">{v}</dd></div>)}</dl></Cover>
       {exam.description && <p className="prose-text mb-6">{exam.description}</p>}
       {!attempt || working || left > 0 ? <Panel className="p-5 sm:p-7"><h2>Before you start</h2><ul className="mt-4 space-y-3">{rules.map((r) => <li key={r} className="flex gap-3"><Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />{r}</li>)}</ul></Panel> : null}
-      <div className="mt-7 flex flex-wrap items-center gap-3">
+      {/* On a phone it stays above the menu, so starting never needs a scroll. */}
+      <div className={cx("mt-5 flex flex-wrap items-center gap-3 sm:mt-7", "max-sm:sticky max-sm:bottom-[calc(3.8rem+env(safe-area-inset-bottom))] max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-line max-sm:bg-surface max-sm:px-4 max-sm:py-3 max-sm:[&>a]:min-h-12 max-sm:[&>a]:flex-1 max-sm:[&>p]:w-full max-sm:[&>p]:text-center max-sm:[&>p]:text-sm max-sm:[&>p:empty]:hidden")}>
         {canStart && <LinkButton href={`/exams/${id}/take`}>{working ? "Continue exam" : used ? "Take it again" : "Start exam"}</LinkButton>}
         {attempt && !working && <LinkButton variant="secondary" href={`/attempts/${attempt._id}`}>See your result</LinkButton>}
         <p className="text-muted">{working ? "Your timer is running." : phase === "upcoming" ? `Opens ${fmtDateTime(exam.startDate)}.` : phase === "closed" ? "This exam is closed." : !used ? "" : left === Infinity ? "You can retake this as often as you like." : left > 0 ? `${plural(left, "attempt")} left.` : "You've used all your attempts."}</p>

@@ -64,8 +64,10 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
   });
 }
 
+/** Reported by this many people, a post leaves the feed for everyone but staff and its writer until a teacher has looked. */
+const HIDE_AT = 3;
 export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
-  const match: Record<string, unknown> = {};
+  const match: Record<string, unknown> = isStaff(user) ? {} : { $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] };
   if (q.before && isValidObjectId(q.before)) match._id = { $lt: oid(q.before) };
   if (q.by) { if (!isValidObjectId(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);

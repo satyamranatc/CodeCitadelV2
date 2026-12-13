@@ -14,7 +14,7 @@ export const aiConfigured = () => Boolean(process.env.GROQ_API_KEY || process.en
 export class AiBusy extends UserError {}
 class HttpError extends Error { constructor(model: string, readonly status: number, readonly waitMs = 0, why = "") { super(`${model}: HTTP ${status} ${why}`); } }
 
-async function groq(model: string, system: string, prompt: string, ms = 45_000, more: object = {}) {
+async function groq(model: string, system: string, prompt: string | object[], ms = 45_000, more: object = {}) {
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
@@ -26,12 +26,12 @@ async function groq(model: string, system: string, prompt: string, ms = 45_000, 
   if (!res.ok) throw new HttpError(model, res.status, (Number(res.headers.get("retry-after")) || 0) * 1000, ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code);
   return (await res.json()).choices?.[0]?.message?.content as string;
 }
-async function gemini(model: string, system: string, prompt: string, ms = 60_000) {
+async function gemini(model: string, system: string, prompt: string | object[], ms = 60_000) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: prompt }] }],
+      systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: typeof prompt === "string" ? [{ text: prompt }] : prompt }],
       generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
     }),
   });
@@ -67,6 +67,23 @@ export async function askGroq<S extends z.ZodType>(schema: S, system: string, pr
     }
   }
   throw new (busy ? AiBusy : UserError)(busy ? "The AI is busy right now. Try again in a minute." : "The AI didn't return a usable answer. Try again.");
+}
+
+/** Reads a post against the community's rules. Null when no answer came in time, and the caller decides what that means. */
+export async function screenText<S extends z.ZodType>(schema: S, rules: string, text: string): Promise<z.output<S> | null> {
+  if (!groqConfigured()) return null;
+  // The first is made for this job. The other is there for when it is busy.
+  for (const model of ["openai/gpt-oss-safeguard-20b", "openai/gpt-oss-20b"]) {
+    try { return schema.parse(readJson(await groq(model, rules, text.slice(0, 6000), 6000, { temperature: 0, reasoning_effort: "low" }))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
+  }
+  return null;
+}
+/** The same for a JPEG. */
+export async function screenPhoto<S extends z.ZodType>(schema: S, rules: string, photo: Buffer): Promise<z.output<S> | null> {
+  const data = photo.toString("base64"), ask = "Check this photo against the rules.";
+  if (process.env.GROQ_API_KEY) try { return schema.parse(readJson(await groq("qwen/qwen3.8-27b", rules, [{ type: "text", text: ask }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } }], 12_000, { temperature: 0 }))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
+  if (process.env.GEMINI_API_KEY) try { return schema.parse(readJson(await gemini("gemini-flash-lite-latest", rules, [{ text: ask }, { inlineData: { mimeType: "image/jpeg", data } }], 15_000))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
+  return null;
 }
 
 /**

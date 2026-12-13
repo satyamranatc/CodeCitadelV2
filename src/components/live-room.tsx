@@ -1,17 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { fmtTimeShort, plural } from "@/lib/format";
+import { newer, type Signal } from "@/lib/live-sync";
 import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, sayLive, startLive, unsayLive } from "@/server/actions/live";
 import type { LiveRoom as Room, LiveState } from "@/server/live";
-import type { LiveCodes } from "@/server/live-lab";
+import type { LiveCode, LiveCodes } from "@/server/live-lab";
 import { ActionButton, CodeInput, ThemeToggle, useAction } from "./client";
-import { ChevronLeft, Code2, MessageCircle, Plus, Send, Trash2, X } from "./icons";
+import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, X } from "./icons";
 import Link from "./link";
 import { LabTab, type Shared } from "./live-lab";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
+import { usePeers } from "./use-peers";
 
 type Activity = Room["activities"][number];
 
@@ -19,36 +21,63 @@ const fetcher = async (url: string) => { const r = await fetch(url); if (!r.ok) 
 /** Everyone's latest code in the class lab. Opening another lab starts it again. */
 function merge(old: Shared | null, next: LiveCodes): Shared {
   const by = old?.key === next.key ? { ...old.by } : {};
-  for (const c of next.codes) if (c.at >= (by[c.user]?.at ?? 0)) by[c.user] = c;
+  for (const c of next.codes) if (newer(c, by[c.user])) by[c.user] = c;
   return { key: next.key, by };
 }
 
+/** Code can arrive many times a second from a full class. The first piece shows at once, the rest a few times a second. */
+const DRAW_MS = 80;
 /**
  * While a class is live, one open stream brings every change, and the code in its lab as people type.
+ * Browsers that can reach each other also send code directly, which is quicker and costs the server nothing.
  * If a network blocks streams it asks every 5 seconds instead. Hidden tabs do neither.
  */
-function useLive(classId: string, initial: LiveState) {
+function useLive(classId: string, me: string, canTeach: boolean, initial: LiveState) {
   const [streaming, setStreaming] = useState(false), [shared, setShared] = useState<Shared | null>(null);
-  const { data = initial, error, mutate } = useSWR(`/api/live/${classId}?lab=1`, fetcher, { refreshInterval: streaming ? 0 : 5000, fallbackData: initial, onSuccess: (d) => { if (d.shared) setShared((o) => merge(o, d.shared!)); } });
-  const live = data.live;
+  const inbox = useRef<LiveCodes[]>([]), drawing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const take = useCallback((next: LiveCodes) => {
+    inbox.current.push(next);
+    const draw = () => {
+      drawing.current = undefined;
+      const all = inbox.current; inbox.current = [];
+      if (!all.length) return;
+      setShared((o) => all.reduce<Shared | null>(merge, o));
+      drawing.current = setTimeout(draw, DRAW_MS);
+    };
+    if (!drawing.current) draw();
+  }, []);
+  useEffect(() => () => { clearTimeout(drawing.current); drawing.current = undefined; }, []);
+  const { data = initial, error, mutate } = useSWR(`/api/live/${classId}?lab=1`, fetcher, { refreshInterval: streaming ? 0 : 5000, fallbackData: initial, onSuccess: (d) => { if (d.shared) take(d.shared); } });
+  const live = data.live, lab = data.live ? data.lab?.key ?? "" : "", host = data.live && data.host === me;
+
+  const asking = useRef<ReturnType<typeof setTimeout>>(undefined), labNow = useRef(lab);
+  // A student's screen says it has sent something. The stream usually brings it first, so this only asks when it hasn't.
+  const onNudge = useCallback(() => { asking.current ??= setTimeout(() => { asking.current = undefined; void mutate(); }, 500); }, [mutate]);
+  // Only for the lab that is open now: a late message must not bring an old one back.
+  const onCode = useCallback((key: string, c: LiveCode) => { if (key === labNow.current) take({ key, codes: [c] }); }, [take]);
+  const peers = usePeers({ classId, me, host, on: live && (host || !canTeach), onCode, onNudge });
+  const meet = useRef(peers.meet), { tab } = peers;
+  useEffect(() => { meet.current = peers.meet; labNow.current = lab; });
+
   useEffect(() => {
     if (!live) return;
     let source: EventSource | undefined, silent: ReturnType<typeof setTimeout> | undefined, blocked = false;
     const stop = () => { clearTimeout(silent); source?.close(); source = undefined; setStreaming(false); };
     const start = () => {
       if (source || blocked || document.hidden) return;
-      source = new EventSource(`/api/live/${classId}/stream?lab=1`);
+      source = new EventSource(`/api/live/${classId}/stream?lab=1&tab=${tab}`);
       silent = setTimeout(() => { blocked = true; stop(); }, 10_000);
-      source.onmessage = (e) => { clearTimeout(silent); setStreaming(true); void mutate(JSON.parse(e.data) as LiveState, { revalidate: false }); };
-      source.addEventListener("code", (e) => setShared((o) => merge(o, JSON.parse((e as MessageEvent<string>).data) as LiveCodes)));
+      source.onmessage = (e) => { clearTimeout(silent); clearTimeout(asking.current); asking.current = undefined; setStreaming(true); void mutate(JSON.parse(e.data) as LiveState, { revalidate: false }); };
+      source.addEventListener("code", (e) => take(JSON.parse((e as MessageEvent<string>).data) as LiveCodes));
+      source.addEventListener("peer", (e) => meet.current(JSON.parse((e as MessageEvent<string>).data) as Signal));
       source.onerror = () => setStreaming(false); // it reconnects by itself; asking covers the gap
     };
     const visible = () => (document.hidden ? stop() : start());
     start();
     document.addEventListener("visibilitychange", visible);
-    return () => { document.removeEventListener("visibilitychange", visible); stop(); };
-  }, [live, classId, mutate]);
-  return { data, error, mutate, shared };
+    return () => { document.removeEventListener("visibilitychange", visible); clearTimeout(asking.current); asking.current = undefined; stop(); };
+  }, [live, classId, mutate, take, tab]);
+  return { data, error, mutate, shared, peers };
 }
 
 /** Before a class: the teacher starts it, and students wait. Both go to the room the moment it is live. */
@@ -56,16 +85,18 @@ export function LiveLobby({ classId, canTeach, archived }: { classId: string; ca
   const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000 }), live = data?.live;
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
   if (!canTeach) return <Empty title="No live class right now">This page switches over on its own when your teacher starts.</Empty>;
-  return <Empty title="Start a live class" action={!archived && <StartForm classId={classId} refresh={() => void mutate()} />}>{archived ? "Restore this class first." : "It opens on its own page, with a Discussion and a Lab. Students are told on their home page, and attendance is taken as they join."}</Empty>;
+  return <Empty title="Start a live class" action={!archived && <StartForm classId={classId} refresh={() => void mutate()} />}>{archived ? "Restore this class first." : "It opens on its own page, with questions, a chat and a lab. Students are told on their home page, and attendance is taken as they join."}</Empty>;
 }
 
 export type LiveTab = "discussion" | "lab";
-/** The live class, on a page of its own: talk and questions on one tab, code on the other. Both stay open, so switching never loses typing. */
+/** The live class, on a page of its own: questions and chat on one tab, code on the other. Both stay open, so switching never loses typing. */
 export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab: first }: { classId: string; className: string; me: string; initial: LiveState; canTeach: boolean; hasAi: boolean; tab: LiveTab }) {
-  const { data, error, mutate, shared } = useLive(classId, initial), refresh = () => void mutate();
+  const { data, error, mutate, shared, peers } = useLive(classId, me, canTeach, initial), { nudge } = peers;
+  // Also tells the teacher's screen directly, in case the two are on different servers.
+  const refresh = useCallback(() => { if (!canTeach) nudge(); return mutate(); }, [mutate, nudge, canTeach]);
   const [tab, setTab] = useState(first), joining = useRef(""), room = data.live ? data : null;
   const last = room?.messages.findLast((m) => !m.mine)?.id ?? "", current = room?.activities.find((a) => a.open)?.id ?? "";
-  // What was already there when Discussion was last on screen. Anything else gets a dot while the lab is open.
+  // What was already there when Class was last on screen. Anything else gets a dot while the lab is open.
   const [read, setRead] = useState({ last, current });
   if (tab === "discussion" && (read.last !== last || read.current !== current)) setRead({ last, current });
   useEffect(() => {
@@ -75,9 +106,9 @@ export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab
   }, [room, canTeach, classId, mutate]);
   const go = (t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "lab" ? "?tab=lab" : ""}`); };
 
-  if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is on the Labs tab." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
+  if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
   const news = current && current !== read.current ? "New question" : last !== read.last ? "New message" : "";
-  const tabs = [["discussion", "Discussion", MessageCircle, news], ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""]] as const;
+  const tabs = [["discussion", "Class", ClipboardList, news], ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""]] as const;
   return (
     <div className="app flex h-dvh flex-col">
       <header className="shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
@@ -95,50 +126,83 @@ export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab
       </header>
       <main id="main" className="min-h-0 flex-1">
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} refresh={refresh} /></div>
-        <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} shown={tab === "lab"} refresh={refresh} /></div>
+        <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
       </main>
     </div>
   );
 }
 
-type Pane = "chat" | "questions" | "people";
-/** The conversation has most of the room. Questions and who is here sit beside it, and on a phone each gets the screen in turn. */
-function Discussion({ room, classId, canTeach, hasAi, refresh }: { room: Room; classId: string; canTeach: boolean; hasAi: boolean; refresh: () => void }) {
-  const current = room.activities.find((a) => a.open), past = room.activities.filter((a) => a !== current), unanswered = !canTeach && current && !current.mine ? current : null;
-  const [pane, setPane] = useState<Pane>(unanswered ? "questions" : "chat"), [side, setSide] = useState<Exclude<Pane, "chat">>("questions"), [asking, setAsking] = useState(false);
-  const show = (p: Pane) => { setPane(p); if (p !== "chat") setSide(p); };
-  const names: [Pane, string][] = [["chat", "Chat"], ["questions", "Questions"], ...(canTeach ? [["people", `Here ${room.presentCount}/${room.roster.length}`] as [Pane, string]] : [])];
-  const choice = (on: boolean) => cx("num inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-2 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
-  const question = (a: Activity) => canTeach ? <TeacherQuestion key={a.id} a={a} classId={classId} present={room.presentCount} refresh={refresh} /> : <StudentQuestion key={a.id} a={a} classId={classId} refresh={refresh} />;
+type Pane = "questions" | "chat" | "people";
+const percent = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
+const marked = (a: Activity) => !a.answers.some((x) => x.pending);
+/** The question and how the class is doing have most of the room. The chat stays small beside them, and on a phone each gets the screen in turn. */
+const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, refresh }: { room: Room; classId: string; canTeach: boolean; hasAi: boolean; refresh: () => Promise<unknown> }) {
+  const current = room.activities.find((a) => a.open), past = room.activities.filter((a) => a !== current);
+  const [pane, setPane] = useState<Pane>("questions"), [side, setSide] = useState<Exclude<Pane, "questions">>("chat"), [asking, setAsking] = useState(false);
+  const last = room.messages.findLast((m) => !m.mine)?.id ?? "", [read, setRead] = useState(last);
+  if (pane === "chat" && read !== last) setRead(last);
+  const show = (p: Pane) => { setPane(p); if (p !== "questions") setSide(p); };
+  const names: [Pane, string][] = [["questions", "Questions"], ["chat", "Chat"], ...(canTeach ? [["people", `Students ${room.presentCount}/${room.roster.length}`] as [Pane, string]] : [])];
+  const choice = (on: boolean) => cx("num inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (
     <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 p-3 sm:p-4">
-      <div role="group" aria-label="Show" className="flex shrink-0 rounded-xl bg-line/70 p-1 lg:hidden">{names.map(([k, label]) => <button key={k} type="button" aria-pressed={pane === k} onClick={() => show(k)} className={choice(pane === k)}>{label}{k === "questions" && current && <span className="inline-flex text-danger"><LiveDot /><span className="sr-only">Open question</span></span>}</button>)}</div>
-      {unanswered && pane === "chat" && <button type="button" onClick={() => show("questions")} className="flex shrink-0 items-center gap-3 rounded-xl border border-brand bg-brand-soft px-4 py-3 text-left lg:hidden"><span className="min-w-0 flex-1"><span className="block text-sm text-brand-strong">New question</span><span className="block truncate font-medium">{unanswered.question}</span></span><span className="font-medium text-brand-strong">Answer</span></button>}
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_32rem]">
-        <div className={cx("min-h-0", pane !== "chat" && "max-lg:hidden")}><Chat classId={classId} messages={room.messages} canTeach={canTeach} refresh={refresh} /></div>
-        <aside className={cx("flex min-h-0 flex-col gap-3", pane === "chat" && "max-lg:hidden")}>
-          {canTeach && <div role="group" aria-label="Beside the chat" className="flex shrink-0 rounded-xl bg-line/70 p-1 max-lg:hidden">{names.slice(1).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => show(k)} className={choice(side === k)}>{label}</button>)}</div>}
-          <div className={cx("min-h-0 flex-1 space-y-4 overflow-y-auto", side !== "questions" && "hidden")}>
-            {canTeach && !asking && <Button className="w-full" onClick={() => setAsking(true)}><Plus aria-hidden />Ask a question</Button>}
-            {/* Kept while closed, so a half-written question is still there. */}
-            {canTeach && <div className={cx(!asking && "hidden")}><Ask classId={classId} hasAi={hasAi} replacing={Boolean(current)} refresh={refresh} close={() => setAsking(false)} /></div>}
-            {current ? question(current) : !canTeach && <Empty title="No question right now">When your teacher asks one, it appears here by itself.</Empty>}
-            {past.length > 0 && <section><h2 className="mb-3 text-base!">Earlier questions</h2><div className="space-y-4">{past.map(question)}</div></section>}
-            {canTeach && !asking && !room.activities.length && <p className="px-6 py-10 text-center text-muted">Ask a multiple choice or coding question. Answers and the class&rsquo;s result show up here.</p>}
-          </div>
+      <div role="group" aria-label="Show" className="flex shrink-0 rounded-xl bg-line/70 p-1 lg:hidden">{names.map(([k, label]) => { const dot = k === "questions" ? pane !== k && current && (canTeach || !current.mine) && "Open question" : k === "chat" && pane !== k && read !== last && "New message"; return <button key={k} type="button" aria-pressed={pane === k} onClick={() => show(k)} className={choice(pane === k)}>{label}{dot && <span className="inline-flex text-danger"><LiveDot /><span className="sr-only">{dot}</span></span>}</button>; })}</div>
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className={cx("min-h-0 overflow-y-auto", pane !== "questions" && "max-lg:hidden")}><div className="mx-auto max-w-4xl space-y-4 pb-4">
+          <Stats room={room} canTeach={canTeach} />
+          {canTeach && !asking && <Button className="w-full" variant={current ? "secondary" : "primary"} onClick={() => setAsking(true)}><Plus aria-hidden />Ask a question</Button>}
+          {/* Kept while closed, so a half-written question is still there. */}
+          {canTeach && <div className={cx(!asking && "hidden")}><Ask classId={classId} hasAi={hasAi} replacing={Boolean(current)} refresh={refresh} close={() => setAsking(false)} /></div>}
+          {current ? canTeach ? <TeacherQuestion key={current.id} a={current} classId={classId} room={room} refresh={refresh} /> : <StudentQuestion key={current.id} a={current} classId={classId} refresh={refresh} />
+            : canTeach ? !asking && !past.length && <p className="px-6 py-10 text-center text-muted">Ask a multiple choice or coding question. Answers and the class&rsquo;s result show up here as they come in.</p>
+              : <Empty title="No question right now">When your teacher asks one, it appears here by itself.</Empty>}
+          {past.length > 0 && <section className="pt-2"><h2 className="mb-3 text-base!">Earlier questions</h2><Panel className="overflow-hidden">{past.map((a, i) => <Earlier key={a.id} a={a} first={i === 0} canTeach={canTeach}>{canTeach ? <TeacherQuestion a={a} classId={classId} room={room} refresh={refresh} /> : <StudentQuestion a={a} classId={classId} refresh={refresh} />}</Earlier>)}</Panel></section>}
+        </div></div>
+        <aside className={cx("flex min-h-0 flex-col gap-3", pane === "questions" && "max-lg:hidden")}>
+          {canTeach && <div role="group" aria-label="Beside the questions" className="flex shrink-0 rounded-xl bg-line/70 p-1 max-lg:hidden">{names.slice(1).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => show(k)} className={choice(side === k)}>{label}</button>)}</div>}
+          <div className={cx("min-h-0 flex-1", side !== "chat" && "hidden")}><Chat classId={classId} messages={room.messages} canTeach={canTeach} refresh={refresh} /></div>
           {canTeach && side === "people" && <People room={room} />}
         </aside>
       </div>
     </div>
   );
+});
+
+/** The class so far for the teacher, and their own score for a student. Nothing here gives an open question away. */
+function Stats({ room, canTeach }: { room: Room; canTeach: boolean }) {
+  const closed = room.activities.filter((a) => !a.open), open = room.activities.find((a) => a.open);
+  if (!canTeach && !closed.length) return null;
+  const answers = closed.reduce((n, a) => n + a.responses, 0), right = closed.filter(marked).reduce((n, a) => n + (a.correct ?? 0), 0), judged = closed.filter(marked).reduce((n, a) => n + a.responses, 0);
+  const mine = closed.filter((a) => a.mine), earned = mine.reduce((n, a) => n + a.mine!.marks, 0), possible = closed.reduce((n, a) => n + a.marks, 0);
+  const items: [string, string][] = canTeach
+    ? [["In class", `${room.presentCount} of ${room.roster.length}`], open ? ["Answered now", `${open.responses} of ${room.presentCount}`] : ["Take part", closed.length && room.presentCount ? `${Math.min(100, percent(answers, closed.length * room.presentCount))}%` : "–"], ["Correct", judged ? `${percent(right, judged)}%` : "–"]]
+    : [["Answered", `${mine.length} of ${closed.length}`], ["Correct", String(mine.filter((a) => a.mine!.isCorrect).length)], ["Marks", `${earned} of ${possible}`]];
+  return <dl className="grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-surface py-3" aria-label={canTeach ? "The class so far" : "Your score so far"}>{items.map(([k, v]) => <div key={k} className="px-3 text-center sm:px-5"><dt className="text-sm text-muted">{k}</dt><dd className="num mt-0.5 text-xl font-semibold sm:text-2xl">{v}</dd></div>)}</dl>;
 }
 
+/** One closed question on a line with its result. The whole of it opens on a tap. */
+function Earlier({ a, first, canTeach, children }: { a: Activity; first: boolean; canTeach: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false), share = percent(a.correct ?? 0, a.responses), sure = marked(a);
+  return (
+    <div className={cx(!first && "border-t border-line")}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunken">
+        <span className="min-w-0 flex-1 truncate font-medium">{a.question}</span>
+        {canTeach ? <span className="num shrink-0 text-sm text-muted">{!a.responses ? "No answers" : sure ? `${share}% correct` : "To mark"}</span> : <Badge tone={a.mine ? (a.mine.pending ? "warn" : a.mine.isCorrect ? "brand" : "danger") : "neutral"}>{a.mine ? (a.mine.pending ? "Being marked" : a.mine.isCorrect ? "Correct" : "Not correct") : "Missed"}</Badge>}
+        {canTeach && a.responses > 0 && sure && <span className="w-20 shrink-0 max-sm:hidden"><Meter value={share} label={`${share}% correct`} /></span>}
+        <ChevronRight aria-hidden className={cx("size-5 shrink-0 text-muted transition-transform", open && "rotate-90")} />
+      </button>
+      {open && <div className="border-t border-line bg-sunken p-3">{children}</div>}
+    </div>
+  );
+}
+
+/** Who is here, and how each of them is doing in this class's closed questions. */
 function People({ room }: { room: Room }) {
-  const here = room.roster.filter((s) => s.present), away = room.roster.filter((s) => !s.present), share = room.roster.length ? (here.length / room.roster.length) * 100 : 0;
+  const closed = room.activities.filter((a) => !a.open), here = room.roster.filter((s) => s.present), away = room.roster.filter((s) => !s.present);
+  const score = (id: string) => { const own = closed.flatMap((a) => a.answers.filter((x) => x.student === id)); return { done: own.length, right: own.filter((x) => x.isCorrect).length }; };
   return (
     <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="border-b border-line p-5"><p className="mb-3"><strong className="num text-2xl font-semibold">{here.length}</strong> <span className="text-muted">of {plural(room.roster.length, "student")} here today</span></p><Meter value={share} label={`${Math.round(share)}% here`} /></div>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">{([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !s.present && "opacity-50")} /><span className="truncate">{s.name}</span></li>)}</ul></section>)}</div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">{([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => { const r = score(s.id); return <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !s.present && "opacity-50")} /><span className="min-w-0 flex-1 truncate">{s.name}</span>{closed.length > 0 && (s.present || r.done > 0) && <span className="num shrink-0 text-sm text-muted">{r.right} of {closed.length} right</span>}</li>; })}</ul></section>)}</div>
     </Panel>
   );
 }
@@ -146,8 +210,8 @@ function People({ room }: { room: Room }) {
 /** Messages this close together from one person read as one turn, under one name. */
 const TURN_MS = 5 * 60_000;
 /** What the class is saying. It follows the newest message unless someone has scrolled up to read. */
-function Chat({ classId, messages, canTeach, refresh }: { classId: string; messages: Room["messages"]; canTeach: boolean; refresh: () => void }) {
-  const [text, setText] = useState(""), [sending, setSending] = useState(false), list = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), end = useRef(true);
+function Chat({ classId, messages, canTeach, refresh }: { classId: string; messages: Room["messages"]; canTeach: boolean; refresh: () => Promise<unknown> }) {
+  const [text, setText] = useState(""), [waiting, setWaiting] = useState<{ id: number; text: string }[]>([]), list = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), end = useRef(true);
   useEffect(() => {
     // Also runs when the chat comes back on screen, since a hidden box can't be scrolled.
     const l = list.current!, down = new ResizeObserver(() => { if (end.current) l.scrollTop = l.scrollHeight; });
@@ -156,33 +220,35 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
   }, []);
   const send = async () => {
     const said = text.trim();
-    if (!said || sending) return;
-    setSending(true); end.current = true;
+    if (!said) return;
+    // It shows straight away, faded until the server has it.
+    const id = Date.now() + Math.random();
+    setText(""); setWaiting((w) => [...w, { id, text: said }]); end.current = true;
     const r = await sayLive({ id: classId, text: said }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
-    setSending(false);
-    if (!r.ok) return void toast.error(r.message);
-    setText(""); refresh();
+    if (r.ok) await refresh().catch(() => {}); else { toast.error(r.message); setText((t) => t || said); }
+    setWaiting((w) => w.filter((x) => x.id !== id));
   };
   return (
     <section aria-label="Class chat" className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
       <div ref={list} onScroll={(e) => { const l = e.currentTarget; if (l.clientHeight) end.current = l.scrollHeight - l.scrollTop - l.clientHeight < 60; }} role="log" aria-label="Messages" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
-        <div ref={inner} className="mx-auto flex min-h-full max-w-3xl flex-col justify-end px-4 py-5 sm:px-6">
-          {messages.length ? messages.map((m, i) => {
+        <div ref={inner} className="flex min-h-full flex-col justify-end px-4 py-4">
+          {messages.length || waiting.length ? messages.map((m, i) => {
             const before = messages[i - 1], more = before && before.name === m.name && before.mine === m.mine && before.staff === m.staff && m.at - before.at < TURN_MS;
             return (
               <div key={m.id} className={cx("group relative -mx-2 flex gap-3 rounded-lg px-2 hover:bg-sunken", more ? "py-0.5" : "mt-3 py-1 first:mt-0")}>
-                {more ? <span className="w-9 shrink-0" /> : <Avatar name={m.name} className="mt-0.5 size-9 text-sm" />}
+                {more ? <span className="w-8 shrink-0" /> : <Avatar name={m.name} className="mt-0.5 size-8 text-xs" />}
                 <div className="min-w-0 flex-1 pr-9">{!more && <p className="flex items-center gap-2"><span className="truncate font-medium">{m.mine ? "You" : m.name}</span>{m.staff && <Badge tone="brand">Teacher</Badge>}<span className="num text-sm whitespace-nowrap text-muted">{fmtTimeShort(m.at)}</span></p>}
                   <p className="break-words whitespace-pre-wrap">{m.text}</p></div>
                 {(m.mine || canTeach) && <ActionButton size="sm" variant="quiet" className="absolute! top-0 right-0 min-h-8! px-2! text-muted! transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100" action={async () => { const r = await unsayLive({ id: classId, messageId: m.id }); refresh(); return r; }}><Trash2 aria-hidden /><span className="sr-only">Remove message</span></ActionButton>}
               </div>
             );
           }) : <div className="m-auto max-w-sm text-center"><span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-brand-soft text-brand"><MessageCircle className="size-6" aria-hidden /></span><h2 className="text-lg!">{canTeach ? "Start the discussion" : "Say something to the class"}</h2><p className="mt-1 text-muted">{canTeach ? "Students’ doubts show up here, and everyone sees your replies." : "Stuck on something? Ask here. Your teacher and the whole class can see it."}</p></div>}
+          {waiting.map((m) => <p key={m.id} className="mt-1 pl-11 break-words whitespace-pre-wrap text-muted">{m.text}<span className="sr-only"> (sending)</span></p>)}
         </div>
       </div>
-      <form className="border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}><div className="mx-auto flex max-w-3xl items-end gap-2 sm:px-3">
+      <form className="border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}><div className="flex items-end gap-2">
         <textarea className="field max-h-32 resize-none [field-sizing:content]" rows={1} maxLength={1000} aria-label="Your message" placeholder="Message the class" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-        <Button type="submit" disabled={sending || !text.trim()}><Send aria-hidden /><span className="max-sm:sr-only">Send</span></Button>
+        <Button type="submit" className="px-3!" disabled={!text.trim()}><Send aria-hidden /><span className="sr-only">Send</span></Button>
       </div></form>
     </section>
   );
@@ -200,13 +266,14 @@ function Votes({ a }: { a: Activity }) {
 }
 const Samples = ({ a }: { a: Activity }) => a.samples.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2">{a.samples.map((s, i) => <pre key={i} className="code-block">{`Input\n${s.input || "(none)"}\n\nOutput\n${s.output}`}</pre>)}</div> : null;
 
-function TeacherQuestion({ a, classId, present, refresh }: { a: Activity; classId: string; present: number; refresh: () => void }) {
+function TeacherQuestion({ a, classId, room, refresh }: { a: Activity; classId: string; room: Room; refresh: () => void }) {
   // This screen is often on a projector, so an open question keeps its answer to itself.
-  const [peek, setPeek] = useState(false), secret = a.open && !peek;
+  const [peek, setPeek] = useState(false), secret = a.open && !peek, done = new Set(a.answers.map((x) => x.student)), left = room.roster.filter((s) => s.present && !done.has(s.id));
   return (
     <Panel className={cx("p-5", a.open && "border-brand!")}>
-      <div className="flex flex-wrap items-start justify-between gap-3"><p className="num text-muted">{a.responses} of {present} answered{!secret && a.correct !== null && a.responses > 0 && !a.answers.some((x) => x.pending) ? `, ${Math.round((a.correct / a.responses) * 100)}% correct` : ""}</p>{a.open && <ActionButton size="sm" action={async () => { const r = await closeQuestion({ id: classId, activityId: a.id }); refresh(); return r; }}>Close and show result</ActionButton>}</div>
-      <p className="prose-text mt-2 text-lg font-medium">{a.question}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3"><p className="num text-muted"><strong className="text-2xl font-semibold text-ink">{a.responses}</strong> {a.open ? `of ${room.presentCount} answered` : a.responses === 1 ? "answer" : "answers"}{!secret && a.correct !== null && a.responses > 0 && marked(a) ? `, ${percent(a.correct, a.responses)}% correct` : ""}</p>{a.open && <ActionButton size="sm" action={async () => { const r = await closeQuestion({ id: classId, activityId: a.id }); refresh(); return r; }}>Close and show result</ActionButton>}</div>
+      {a.open && <div className="mt-3"><Meter value={Math.min(100, percent(a.responses, room.presentCount))} label={`${a.responses} of ${room.presentCount} answered`} /><p className="mt-2 text-sm text-muted">{left.length ? <>Waiting for {left.slice(0, 6).map((s) => s.name.split(" ")[0]).join(", ")}{left.length > 6 && ` and ${left.length - 6} more`}</> : room.presentCount ? "Everyone here has answered" : "Nobody has joined yet"}</p></div>}
+      <p className="prose-text mt-4 text-xl font-medium">{a.question}</p>
       {a.type === "mcq" ? secret ? <ul className="mt-4 space-y-2">{a.options.map((o) => <li key={o.id} className="flex min-h-12 items-center gap-3 rounded-lg border border-line px-3 py-2"><span className="font-semibold">{o.id}</span><span className="min-w-0 break-words">{o.text}</span></li>)}</ul> : <Votes a={a} /> : <><Samples a={a} /><div className="mt-5 space-y-2">{a.answers.map((r) => <details key={r.id} className="rounded-lg border border-line"><summary className="flex items-center gap-3 px-4 py-3"><span className="flex-1 font-medium">{r.name}</span><Badge tone={r.pending ? "warn" : r.isCorrect ? "brand" : "danger"}>{r.pending ? "To mark" : `${r.marks} of ${a.marks}`}</Badge></summary><div className="space-y-3 border-t border-line p-4"><pre className="code-block">{r.code}</pre>{r.feedback && <p className="prose-text">{r.feedback}</p>}<Mark classId={classId} id={r.id} max={a.marks} marks={r.marks} refresh={refresh} /></div></details>)}</div></>}
       {a.open && a.type === "mcq" && <Button size="sm" variant="quiet" className="mt-3 -ml-3" onClick={() => setPeek(!peek)}>{peek ? "Hide votes and answer" : "Show votes and answer"}</Button>}
       {!secret && a.explanation && <p className="prose-text mt-4 text-muted">{a.explanation}</p>}
@@ -220,7 +287,9 @@ function Mark({ classId, id, max, marks, refresh }: { classId: string; id: strin
 
 function StudentQuestion({ a, classId, refresh }: { a: Activity; classId: string; refresh: () => void }) {
   const { pending, run } = useAction(); const [code, setCode] = useState(a.mine?.code || a.starterCode);
-  const answer = (d: { option?: string; code?: string }) => run(() => answerLive({ id: classId, activityId: a.id, ...d }), refresh);
+  // The choice lights up on the tap. If the server refuses it, it goes back to the one it has.
+  const [picked, setPicked] = useState<string | null>(null);
+  const answer = (d: { option?: string; code?: string }) => { setPicked(d.option ?? null); run(async () => { const r = await answerLive({ id: classId, activityId: a.id, ...d }).catch((e: unknown) => { setPicked(null); throw e; }); if (r.ok) await Promise.resolve(refresh()).catch(() => {}); setPicked(null); return r; }); };
   const status = a.mine ? a.type === "practical" ? a.mine.pending ? "Being marked" : `${a.mine.marks} of ${a.marks} marks` : a.open ? "Answer sent" : a.mine.isCorrect ? "Correct" : "Not correct" : a.open ? `${plural(a.marks, "mark")}` : "Not answered";
   const good = a.mine && (a.type === "practical" ? !a.mine.pending && a.mine.marks > 0 : a.open || a.mine.isCorrect);
   return (
@@ -228,7 +297,7 @@ function StudentQuestion({ a, classId, refresh }: { a: Activity; classId: string
       <div className="flex items-center justify-between gap-3"><p className="text-muted">{a.open ? "Answer now" : "Closed"}</p><Badge tone={good ? "brand" : a.mine ? (a.mine.pending ? "warn" : "danger") : "neutral"}>{status}</Badge></div>
       <p className={cx("prose-text mt-3 font-medium", a.open ? "text-xl" : "text-lg")}>{a.question}</p>
       {a.type === "mcq" ? a.open ? (
-        <><div role="radiogroup" aria-label="Options" className="mt-5 space-y-2.5">{a.options.map((o) => { const on = a.mine?.option === o.id; return <button key={o.id} role="radio" aria-checked={on} disabled={pending || (a.mine !== null && a.mine.changesLeft === 0)} onClick={() => !on && answer({ option: o.id })} className={cx("flex min-h-14 w-full items-center gap-4 rounded-xl border px-4 py-3 text-left text-lg transition-[background-color,border-color,scale] active:scale-[0.99]", on ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-line-strong enabled:hover:border-brand disabled:text-muted")}><span className={cx("grid size-8 shrink-0 place-items-center rounded-md font-semibold", on ? "bg-brand text-on-brand" : "bg-sunken text-muted")}>{o.id}</span><span className="min-w-0 break-words">{o.text}</span></button>; })}</div>{a.mine && <p className="mt-3 text-sm text-muted">{a.mine.changesLeft ? `You can change your answer ${a.mine.changesLeft === 2 ? "twice" : "once more"}. The result shows when the question closes.` : "Your answer is locked. The result shows when the question closes."}</p>}</>
+        <><div role="radiogroup" aria-label="Options" className="mt-5 space-y-2.5">{a.options.map((o) => { const on = (picked ?? a.mine?.option) === o.id; return <button key={o.id} role="radio" aria-checked={on} disabled={pending || (a.mine !== null && a.mine.changesLeft === 0)} onClick={() => !on && answer({ option: o.id })} className={cx("flex min-h-14 w-full items-center gap-4 rounded-xl border px-4 py-3 text-left text-lg transition-[background-color,border-color,scale] active:scale-[0.99]", on ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-line-strong enabled:hover:border-brand disabled:text-muted")}><span className={cx("grid size-8 shrink-0 place-items-center rounded-md font-semibold", on ? "bg-brand text-on-brand" : "bg-sunken text-muted")}>{o.id}</span><span className="min-w-0 break-words">{o.text}</span></button>; })}</div>{a.mine && <p className="mt-3 text-sm text-muted">{a.mine.changesLeft ? `You can change your answer ${a.mine.changesLeft === 2 ? "twice" : "once more"}. The result shows when the question closes.` : "Your answer is locked. The result shows when the question closes."}</p>}</>
       ) : <Votes a={a} /> : (
         <><Samples a={a} />{a.open ? <div className="mt-5"><Field label={`Your ${a.language} code`}><CodeInput value={code} onChange={setCode} maxLength={20000} /></Field><Button className="mt-3" disabled={pending || !code.trim()} onClick={() => answer({ code })}>{a.mine ? "Send again" : "Send answer"}</Button></div> : a.mine && <pre className="code-block mt-4">{a.mine.code}</pre>}{a.mine?.feedback && <p className="prose-text mt-4 rounded-lg bg-brand-soft p-4">{a.mine.feedback}</p>}</>
       )}

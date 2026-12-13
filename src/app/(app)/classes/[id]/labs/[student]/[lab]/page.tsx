@@ -21,7 +21,7 @@ export default async function StudentProgram({ params }: PageProps<"/classes/[id
   if (!p) notFound();
   return (
     <div>
-      <Link href={`/classes/${id}/labs`} className="inline-flex min-h-11 items-center font-medium text-brand-strong">Back to Labs</Link>
+      <Link href={`/classes/${id}/labs`} className="inline-flex min-h-11 items-center font-medium text-brand-strong max-lg:hidden">Back to saved programs</Link>
       <Panel className="mt-2 flex flex-wrap items-center gap-4 p-5">
         <LangMark lang={p.lang} />
         <div className="min-w-0 flex-1"><h2 className="truncate">{p.title}</h2><p className="mt-1 flex flex-wrap items-center gap-x-2 text-muted"><Avatar name={p.student.name} photo={p.student.photo} className="size-6 text-[0.625rem]" />{p.student.name}, {langOf(p.lang)?.name}, {spent(p.seconds)}, {plural(p.runs, "run")}, saved {fmtDateTime(p.at)}</p></div>

@@ -2,17 +2,19 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ANSWER_CHARS, SPEAK_SECONDS, VOICES } from "@/lib/career";
+import { ANSWER_CHARS, LANGS, SPEAK_SECONDS, VOICES } from "@/lib/career";
 import { fmtClock } from "@/lib/format";
 import type { Room } from "@/server/career/interviews";
 import { Modal, ThemeToggle } from "./client";
-import { ChevronLeft, Mic, Video, Volume, X } from "./icons";
+import { ChevronLeft, Mic, Video, Volume } from "./icons";
 import Link from "./link";
+import { useCaptions } from "./use-captions";
+import { useFace } from "./use-face";
 import { useCamera, useRecorder, useSpeaker } from "./use-media";
-import { Button, cx, LiveDot, Panel } from "./ui";
+import { Button, cx, Panel } from "./ui";
 
 const BARS = [0.35, 0.5, 0.65, 0.8, 1];
-type Phase = "lobby" | "answer" | "hearing" | "thinking" | "ending";
+type Phase = "lobby" | "ask" | "answer" | "hearing" | "thinking" | "ending";
 /** What to send again if the AI was busy or the connection dropped. */
 type Stuck = { text: string; end: boolean } | null;
 
@@ -30,62 +32,141 @@ function Mirror({ stream, className }: { stream: MediaStream; className?: string
   return <video ref={video} autoPlay muted playsInline aria-label="Your camera" className={cx("-scale-x-100 bg-sunken object-cover", className)} />;
 }
 
+/** Asking for a face this long, and eyes on the screen this long, before saying anything. */
+const FACE_HINT = 2500, FACE_PAUSE = 8000, EYES_HINT = 3500, BLUR_WAIT = 800;
+const STOPS = {
+  left: ["You left the interview", "It’s paused. Switching tabs or apps is counted and shown in your report, as a real interviewer would notice it."],
+  face: ["We can’t see you", "It’s paused. Sit where the camera can see your face, then carry on."],
+  camera: ["Your camera stopped", "It’s paused. Turn the camera on again, or carry on without it."],
+  offline: ["You’re offline", "It’s paused, and nothing is lost. Carry on when your connection is back."],
+} as const;
+type Stop = keyof typeof STOPS;
+const fresh = () => ({ left: 0, away: 0, looks: 0, seen: 0, eyes: 0 });
+
 export function InterviewRoom({ initial }: { initial: Room }) {
-  const router = useRouter(), [room, setRoom] = useState(initial), [phase, setPhase] = useState<Phase>("lobby"), [stuck, setStuck] = useState<Stuck>(null), [sound, setSound] = useState(true);
-  const [text, setText] = useState(""), [said, setSaid] = useState({ spoken: false, seconds: 0 }), meter = useRef<HTMLSpanElement>(null), box = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
+  const router = useRouter(), [room, setRoom] = useState(initial), [phase, setPhase] = useState<Phase>("lobby"), [stuck, setStuck] = useState<Stuck>(null), [typing, setTyping] = useState(false);
+  const [text, setText] = useState(""), [live, setLive] = useState(""), [ending, setEnding] = useState<number | null>(null), [stopped, setStopped] = useState<Stop | null>(null), [hint, setHint] = useState("");
+  const meter = useRef<HTMLSpanElement>(null), log = useRef<HTMLDivElement>(null), kept = useRef(""), said = useRef({ spoken: false, seconds: 0 }), held = useRef(false), watch = useRef(fresh()), since = useRef({ face: 0, eyes: 0, left: 0 }), previews = useRef(0), thanked = useRef(false);
   const base = `/api/career/interviews/${room.id}`, n = room.turns.length - 1, now = room.turns[n]!, urlOf = useCallback((i: number) => `${base}/voice?n=${i}`, [base]);
-  const camera = useCamera(), speaker = useSpeaker(urlOf);
+  const camera = useCamera(), speaker = useSpeaker(urlOf, room.lang), running = phase !== "lobby" && phase !== "ending";
+
+  const listen = async () => { if (held.current) return; setLive(""); setPhase("answer"); await recorder.start(); captions.start(); };
+  const asked = (i: number, q: Room["turns"][number]) => { setPhase("ask"); speaker.say(i, room.lang === "hinglish" ? q.say || q.question : q.question, () => { if (!typing) void listen(); else setPhase("answer"); }); };
 
   const hear = async (audio: Blob) => {
-    setPhase("hearing");
     const form = new FormData(); form.set("audio", audio, "answer");
-    const r = await post<{ text: string; seconds: number }>(`${base}/hear`, form, false);
-    setPhase("answer");
-    if (!r.ok) return void toast.error(r.message);
-    setSaid((s) => ({ spoken: true, seconds: s.seconds + r.data.seconds }));
-    setText((t) => `${t.trim()}${t.trim() ? " " : ""}${r.data.text}`.slice(0, ANSWER_CHARS));
-    requestAnimationFrame(() => box.current?.focus());
+    return post<{ text: string; seconds: number }>(`${base}/hear`, form, false);
   };
-  const recorder = useRecorder((l) => { if (meter.current) meter.current.style.transform = `scaleX(${l})`; }, (audio) => void hear(audio));
+  const add = (more: string) => { kept.current = `${kept.current} ${more}`.trim().slice(0, ANSWER_CHARS); setText(kept.current); };
+  const heard = async (audio: Blob | null) => {
+    const cut = held.current; // a pause ended this recording, not the person
+    captions.stop(); previews.current++; setEnding(null);
+    if (!audio) { if (!held.current) setPhase("answer"); return; }
+    setPhase("hearing");
+    const r = await hear(audio);
+    if (r.ok) { said.current = { spoken: true, seconds: said.current.seconds + r.data.seconds }; add(r.data.text); setLive(""); }
+    // The browser's own words are better than losing the answer.
+    else if (live) { said.current.spoken = true; add(live); setLive(""); }
+    else { setPhase("answer"); return void toast.error(r.message); }
+    if (cut || held.current) { setPhase("answer"); if (!held.current) void listen(); return; }
+    void send(kept.current);
+  };
+  const recorder = useRecorder({
+    level: (l) => { if (meter.current) meter.current.style.transform = `scaleX(${l})`; },
+    done: (audio) => void heard(audio),
+    ending: (ms) => setEnding(ms === null ? null : Math.max(1, Math.ceil(ms / 1000))),
+    part: (audio) => { if (captions.works) return; const mine = ++previews.current; void hear(audio).then((r) => { if (r.ok && mine === previews.current) setLive(r.data.text); }); },
+  });
+  const captions = useCaptions(room.lang, (w) => { setLive(w); recorder.words(); });
 
   const finish = async () => {
-    speaker.hush(); recorder.finish(false); setStuck(null); setPhase("ending");
+    speaker.hush(); captions.stop(); recorder.finish(false); setStuck(null); setPhase("ending");
     const r = await post(`${base}/finish`, "{}");
-    if (r.ok) { camera.off(); return router.replace(`/career/interview/${room.id}`); }
+    if (r.ok) { thanked.current = true; camera.off(); return router.replace(`/career/interview/${room.id}`); }
     toast.error(r.message); setStuck({ text: "", end: true });
   };
   const send = async (answer: string) => {
-    speaker.hush(); setStuck(null); setPhase("thinking");
-    const r = await post<Room>(`${base}/answer`, JSON.stringify({ n, text: answer.trim(), ...said }));
+    speaker.hush(); captions.stop(); recorder.finish(false); setStuck(null); setEnding(null); setPhase("thinking");
+    const w = watch.current, share = (k: number) => (w.looks >= 8 ? Math.round((k / w.looks) * 100) : null);
+    const r = await post<Room>(`${base}/answer`, JSON.stringify({ n, text: answer.trim(), ...said.current, watch: { left: Math.min(200, w.left), away: Math.round(w.away / 1000), seen: share(w.seen), eyes: share(w.eyes) } }));
     if (!r.ok) { toast.error(r.message); return setStuck({ text: answer, end: false }); }
-    const next = r.data; setRoom(next); setText(""); window.scrollTo({ top: 0 }); setSaid({ spoken: false, seconds: 0 });
-    if (next.turns.at(-1)!.answer !== null) return next.turns.length >= next.length ? finish() : setStuck({ text: answer, end: false });
-    setPhase("answer");
-    if (sound) speaker.say(next.turns.length - 1, next.turns.at(-1)!.question);
+    const next = r.data, q = next.turns.at(-1)!; setRoom(next); setText(""); setLive(""); kept.current = ""; said.current = { spoken: false, seconds: 0 }; watch.current = fresh(); window.scrollTo({ top: 0 });
+    if (q.answer !== null) return next.turns.length >= next.length ? finish() : setStuck({ text: answer, end: false });
+    if (held.current) return setPhase("ask"); // read when they come back
+    asked(next.turns.length - 1, q);
   };
-  const join = () => {
+
+  const pause = (why: Stop) => {
+    if (!running || held.current) return;
+    held.current = true; setStopped(why); setHint(""); speaker.hush(); captions.stop(); setEnding(null);
+    if (why === "left") { watch.current.left++; since.current.left = Date.now(); }
+    recorder.finish(true); // what they had already said still counts
+  };
+  const carryOn = async () => {
+    if (since.current.left) { watch.current.away += Date.now() - since.current.left; since.current.left = 0; }
+    since.current.face = since.current.eyes = 0; held.current = false; setStopped(null);
+    if (phase === "thinking" || phase === "hearing" || stuck) return;
+    if (phase === "ask" || (!typing && !kept.current)) return asked(n, now);
+    if (!typing) void listen();
+  };
+  const guard = useRef(pause);
+  useEffect(() => { guard.current = pause; });
+  useEffect(() => {
+    if (!running) return;
+    let blur: ReturnType<typeof setTimeout> | undefined;
+    const hidden = () => { if (document.hidden) guard.current("left"); }, away = () => { clearTimeout(blur); blur = setTimeout(() => { if (!document.hasFocus()) guard.current("left"); }, BLUR_WAIT); }, back = () => clearTimeout(blur);
+    const gone = () => guard.current("offline"), warn = (e: BeforeUnloadEvent) => { if (!thanked.current) e.preventDefault(); };
+    document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", away); window.addEventListener("focus", back); window.addEventListener("offline", gone); window.addEventListener("beforeunload", warn);
+    return () => { clearTimeout(blur); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", away); window.removeEventListener("focus", back); window.removeEventListener("offline", gone); window.removeEventListener("beforeunload", warn); };
+  }, [running]);
+
+  const face = useFace(camera.stream, (f) => {
+    if (!running || held.current) return;
+    const t = Date.now(), w = watch.current, at = since.current;
+    w.looks++; if (f !== "none") w.seen++; if (f === "ok") w.eyes++;
+    at.face = f === "none" ? at.face || t : 0; at.eyes = f === "away" ? at.eyes || t : 0;
+    if (at.face && t - at.face > FACE_PAUSE) return pause("face");
+    setHint(at.face && t - at.face > FACE_HINT ? "We can’t see your face. Move into view." : f === "many" ? "Someone else is in view. Try to be alone." : at.eyes && t - at.eyes > EYES_HINT ? "Look at the screen, as you would at the interviewer." : "");
+  });
+  const sawCamera = useRef(false);
+  useEffect(() => { if (camera.stream) sawCamera.current = true; else if (sawCamera.current && camera.state === "off") { sawCamera.current = false; guard.current("camera"); } }, [camera.stream, camera.state]);
+
+  const setUp = () => { void recorder.ready(); void camera.on(); };
+  const join = async () => {
+    const mic = await recorder.ready();
+    if (!mic) setTyping(true);
+    held.current = false;
     // Left while an answer was being read: go on from there. The server kept it.
     if (room.waiting) return void send("");
-    setPhase("answer");
-    if (sound) speaker.say(n, now.question);
+    asked(n, now);
   };
-  const speakUp = () => { speaker.hush(); void recorder.start(); };
+  const type = () => { speaker.hush(); captions.stop(); recorder.finish(false); setEnding(null); setTyping(true); setPhase("answer"); if (live) add(live); setLive(""); };
+  const talk = () => { speaker.hush(); kept.current = text; setTyping(false); void listen(); };
+  const startOver = () => { recorder.finish(false); kept.current = ""; said.current = { spoken: false, seconds: 0 }; setText(""); setLive(""); setEnding(null); setTimeout(() => void listen(), 150); };
+  const again = () => { recorder.finish(false); captions.stop(); asked(n, now); };
   useEffect(() => { const l = log.current; if (l) l.scrollTop = l.scrollHeight; }, [room.turns.length]);
 
-  const past = room.turns.slice(0, -1), who = VOICES[room.voice].name, answered = room.turns.filter((t) => t.answer !== null).length;
+  const past = room.turns.slice(0, -1), who = VOICES[room.voice].name, answered = room.turns.filter((t) => t.answer !== null).length, words = `${text} ${live}`.trim();
   const blocked = (d: string, thing: string) => (d === "blocked" ? `Your browser is blocking the ${thing}. Allow it from the icon beside the address, then try again.` : d === "missing" ? `No ${thing} was found.` : "");
-  const status = phase === "thinking" ? `${who} is thinking` : phase === "ending" ? "Writing your report" : speaker.speaking ? `${who} is speaking` : recorder.recording ? `${who} is listening` : "Your turn";
+  const status = stopped ? "Paused" : phase === "thinking" ? `${who} is thinking` : phase === "ending" ? "Writing your report" : phase === "ask" ? `${who} is speaking` : phase === "hearing" ? `${who} heard you` : recorder.recording ? `${who} is listening` : "Your turn";
+  const faceLine = face === "loading" ? "Getting face tracking ready" : face === "failed" ? "Face tracking isn’t available on this device. The interview works without it." : face === "on" ? "Face and eyes are tracked on this device only" : "";
 
   if (phase === "lobby") return (
     <div className="app min-h-dvh"><main id="main" className="mx-auto grid min-h-dvh max-w-4xl content-center gap-8 px-4 py-10 sm:px-8">
-      <div><Link href="/career" className="mb-4 -ml-2 inline-flex min-h-11 items-center gap-1 pr-3 font-medium text-brand-strong"><ChevronLeft className="size-6" aria-hidden />Career</Link><h1>{room.role} interview</h1><p className="mt-1.5 text-muted">{room.focus}, {room.length} questions with {who}.{answered > 0 && ` You have answered ${answered}.`}</p></div>
+      <div><Link href="/career" className="mb-4 -ml-2 inline-flex min-h-11 items-center gap-1 pr-3 font-medium text-brand-strong"><ChevronLeft className="size-6" aria-hidden />Career</Link><h1>{room.role} interview</h1><p className="mt-1.5 text-muted">{room.focus}, {room.level} level in {LANGS[room.lang].name}, {room.length} questions with {who}.{answered > 0 && ` You have answered ${answered}.`}</p></div>
       <Panel className="grid overflow-hidden md:grid-cols-2">
         <div className="relative grid aspect-video place-items-center bg-sunken md:aspect-auto md:min-h-72">{camera.stream ? <Mirror stream={camera.stream} className="absolute inset-0 size-full" /> : <div className="p-6 text-center"><Video className="mx-auto size-10 text-muted" aria-hidden /><p className="mt-2 text-muted">{blocked(camera.state, "camera") || "Your camera is off"}</p></div>}</div>
         <div className="flex flex-col gap-4 p-6 sm:p-7">
-          <div className="space-y-2"><Button variant="secondary" className="w-full justify-start!" onClick={() => (camera.state === "on" ? camera.off() : void camera.on())} disabled={camera.state === "asking"}><Video aria-hidden />{camera.state === "on" ? "Turn camera off" : "Turn camera on"}</Button><Button variant="secondary" className="w-full justify-start!" onClick={() => void recorder.ready()} disabled={recorder.state === "on" || recorder.state === "asking"}><Mic aria-hidden />{recorder.state === "on" ? "Microphone is ready" : "Set up microphone"}</Button><Button variant="secondary" className="w-full justify-start!" aria-pressed={sound} onClick={() => setSound(!sound)}><Volume aria-hidden />{sound ? "Questions are read aloud" : "Questions are only shown"}</Button></div>
-          {blocked(recorder.state, "microphone") && <p role="alert" className="text-danger">{blocked(recorder.state, "microphone")}</p>}
-          <p className="flex-1 text-sm text-muted">The camera is only a mirror, to practise how you look. The picture never leaves this device and isn&rsquo;t part of your score. When you speak, your words are turned into text and the recording isn&rsquo;t kept. You can always type instead.</p>
-          <Button onClick={join}>{answered ? "Continue the interview" : "Start the interview"}</Button>
+          <Button variant="secondary" onClick={setUp} disabled={(camera.state === "on" && recorder.state === "on") || camera.state === "asking" || recorder.state === "asking"}><Video aria-hidden />{camera.state === "on" && recorder.state === "on" ? "Camera and microphone are ready" : "Set up camera and microphone"}</Button>
+          {(["microphone", "camera"] as const).map((k) => { const why = blocked(k === "camera" ? camera.state : recorder.state, k); return why && <p key={k} role="alert" className="text-sm text-danger">{why}</p>; })}
+          <ul className="flex-1 space-y-2.5 text-sm text-muted">
+            <li><span className="font-medium text-ink">Just talk.</span> {who} asks, then listens. When you stop for about four seconds, your answer is sent.</li>
+            <li><span className="font-medium text-ink">Stay on this page.</span> Switching tabs or apps pauses the interview and is counted.</li>
+            <li><span className="font-medium text-ink">Look at the screen.</span> Your face and eyes are followed on this device to help you practise. No picture is sent or saved, only how much of the time you looked.</li>
+            <li>Your voice is turned into text and the recording isn&rsquo;t kept. In some browsers the live words come from the browser&rsquo;s own speech service.</li>
+          </ul>
+          {faceLine && <p aria-live="polite" className="text-sm text-muted">{faceLine}</p>}
+          <Button onClick={() => void join()}>{answered ? "Continue the interview" : "Start the interview"}</Button>
         </div>
       </Panel>
     </main></div>
@@ -99,7 +180,7 @@ export function InterviewRoom({ initial }: { initial: Room }) {
           <div className="min-w-0 flex-1 leading-tight"><h1 className="truncate text-base!">{room.role}</h1><p className="num text-sm text-muted">Question {n + 1} of {room.length}</p></div>
           <div aria-hidden className="flex w-56 gap-1 max-md:hidden">{Array.from({ length: room.length }, (_, i) => <span key={i} className={cx("h-1.5 flex-1 rounded-full transition-colors", i < answered ? "bg-brand" : i === n ? "bg-brand-pale" : "bg-line")} />)}</div>
           <ThemeToggle className="size-11! max-sm:hidden" />
-          <Modal title="End the interview?" trigger={<Button size="sm" variant="danger" disabled={phase === "thinking" || phase === "ending"}>End</Button>}>{(close) => <><p className="text-muted">{answered ? `Your report will cover the ${answered === 1 ? "answer" : `${answered} answers`} you gave.` : "Answer at least one question to get a report. If you leave now, you can come back and continue."}</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Keep going</Button>{answered ? <Button variant="danger" onClick={() => { close(); void finish(); }}>End and see report</Button> : <Button variant="danger" onClick={() => { speaker.hush(); router.push("/career"); }}>Leave for now</Button>}</div></>}</Modal>
+          <Modal title="End the interview?" trigger={<Button size="sm" variant="danger" disabled={phase === "thinking" || phase === "hearing" || phase === "ending"}>End</Button>}>{(close) => <><p className="text-muted">{answered ? `Your report will cover the ${answered === 1 ? "answer" : `${answered} answers`} you gave.` : "Answer at least one question to get a report. If you leave now, you can come back and continue."}</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Keep going</Button>{answered ? <Button variant="danger" onClick={() => { close(); void finish(); }}>End and see report</Button> : <Button variant="danger" onClick={() => { speaker.hush(); thanked.current = true; router.push("/career"); }}>Leave for now</Button>}</div></>}</Modal>
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-[96rem] flex-1 gap-4 p-3 max-lg:space-y-3 sm:p-4 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -108,24 +189,37 @@ export function InterviewRoom({ initial }: { initial: Room }) {
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-5 flex items-end gap-4 sm:mb-6"><Steps talking={speaker.speaking || phase === "thinking" || phase === "ending"} className="h-9 sm:h-12" /><p aria-live="polite" className="flex items-center gap-2 leading-tight text-muted">{status}</p></div>
               {phase === "ending" ? <p className="text-xl sm:text-2xl">That was the last one. Your report is on its way.</p> : <>{now.followUp && <p className="mb-1.5 text-sm font-medium text-brand-strong">Follow-up</p>}<h2 key={n} className="question text-xl! leading-snug! font-medium! sm:text-[1.75rem]!" style={{ "--way": 1 } as React.CSSProperties}>{now.question}</h2></>}
-              {phase === "answer" && <Button size="sm" variant="quiet" className="mt-5 -ml-3" onClick={() => (speaker.speaking ? speaker.hush() : speaker.say(n, now.question))}><Volume aria-hidden />{speaker.speaking ? "Stop reading" : "Say it again"}</Button>}
+              {phase === "answer" && !words && <Button size="sm" variant="quiet" className="mt-5 -ml-3" onClick={again}><Volume aria-hidden />Say it again</Button>}
             </div>
           </section>
           <section aria-label="Your answer" className="flex min-h-48 shrink-0 flex-col justify-center rounded-2xl border border-line bg-surface p-4 sm:p-5">
             {stuck ? <div role="alert" className="flex flex-wrap items-center justify-between gap-4 py-3"><p><span className="font-semibold">That didn&rsquo;t go through.</span><span className="block text-muted">Nothing you said is lost.</span></p><Button onClick={() => void (stuck.end ? finish() : send(stuck.text))}>Try again</Button></div>
-              : recorder.recording ? <div className="flex flex-wrap items-center gap-x-5 gap-y-4 py-3"><p className="flex items-center gap-2.5 font-medium text-danger"><LiveDot /><span className="num">{fmtClock(recorder.seconds * 1000)}</span><span className="text-sm font-normal text-muted">of {fmtClock(SPEAK_SECONDS * 1000)}</span></p><span className="h-2.5 min-w-24 flex-1 overflow-hidden rounded-full bg-line"><span ref={meter} className="block h-full origin-left rounded-full bg-brand" style={{ transform: "scaleX(0)" }} /></span><div className="flex gap-2"><Button variant="secondary" onClick={() => recorder.finish(false)}><X aria-hidden />Discard</Button><Button onClick={() => recorder.finish()}>Done speaking</Button></div></div>
-              : <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) void send(text); }}>
-                <textarea ref={box} className="field max-h-56 min-h-24 resize-none [field-sizing:content]" rows={3} maxLength={ANSWER_CHARS} disabled={phase !== "answer"} aria-label="Your answer" placeholder={phase === "hearing" ? "Turning your answer into text" : phase === "answer" ? "Speak your answer, or type it here" : ""} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (text.trim()) void send(text); } }} />
-                <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant={text.trim() ? "secondary" : "primary"} disabled={phase !== "answer"} onClick={speakUp}><Mic aria-hidden />{text.trim() ? "Add more by speaking" : "Speak my answer"}</Button><Button type="submit" variant={text.trim() ? "primary" : "secondary"} disabled={phase !== "answer" || !text.trim()}>Send answer</Button><Button variant="quiet" className="sm:ml-auto" disabled={phase !== "answer" || Boolean(text.trim())} onClick={() => void send("")}>I don&rsquo;t know</Button></div>
-                {blocked(recorder.state, "microphone") ? <p role="alert" className="mt-2 text-sm text-danger">{blocked(recorder.state, "microphone")}</p> : said.spoken && text && <p className="mt-2 text-sm text-muted">Fix any words it misheard, then send.</p>}
-              </form>}
+              : typing && (phase === "answer" || phase === "ask") ? <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) void send(text); }}>
+                <textarea autoFocus className="field max-h-56 min-h-24 resize-none [field-sizing:content]" rows={3} maxLength={ANSWER_CHARS} aria-label="Your answer" placeholder="Type your answer" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (text.trim()) void send(text); } }} />
+                <div className="mt-3 flex flex-wrap items-center gap-2"><Button type="submit" disabled={!text.trim()}>Send answer</Button><Button type="button" variant="secondary" onClick={talk}><Mic aria-hidden />Speak instead</Button><Button type="button" variant="quiet" className="sm:ml-auto" disabled={Boolean(text.trim())} onClick={() => void send("")}>I don&rsquo;t know</Button></div>
+                {blocked(recorder.state, "microphone") && <p role="alert" className="mt-2 text-sm text-danger">{blocked(recorder.state, "microphone")}</p>}
+              </form>
+              : <div className="flex flex-1 flex-col gap-4">
+                <p aria-live="off" className={cx("min-h-16 max-h-44 flex-1 overflow-y-auto text-lg leading-relaxed whitespace-pre-wrap", !words && "text-muted")}>{words || (phase === "ask" ? `${who} is asking. It’s your turn right after.` : phase === "answer" && recorder.recording ? "Go ahead, I’m listening. Your words show up here." : phase === "answer" ? "Press Start speaking when you’re ready." : "")}</p>
+                <div className="flex items-center gap-3"><span className="h-2 min-w-16 flex-1 overflow-hidden rounded-full bg-line"><span ref={meter} className="block h-full origin-left rounded-full bg-brand" style={{ transform: "scaleX(0)" }} /></span><span aria-live="polite" className="text-sm font-medium">{ending !== null ? `Sending in ${ending}. Keep talking to add more.` : phase === "hearing" ? "Got it" : recorder.recording && recorder.seconds > SPEAK_SECONDS - 30 ? <span className="num">{fmtClock((SPEAK_SECONDS - recorder.seconds) * 1000)} left</span> : ""}</span></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {phase === "answer" && !recorder.recording && <Button onClick={() => void listen()}><Mic aria-hidden />Start speaking</Button>}
+                  {recorder.recording && words && <><Button onClick={() => recorder.finish()}>Send now</Button><Button variant="secondary" onClick={startOver}>Start over</Button></>}
+                  {phase === "ask" && <Button variant="secondary" onClick={() => { speaker.hush(); void listen(); }}><Mic aria-hidden />Answer now</Button>}
+                  {(phase === "answer" || phase === "ask") && <Button variant="quiet" className="sm:ml-auto" onClick={type}>Type instead</Button>}
+                  {phase === "answer" && !words && <Button variant="quiet" onClick={() => void send("")}>I don&rsquo;t know</Button>}
+                </div>
+              </div>}
           </section>
         </div>
         <aside className="flex flex-col gap-3 lg:min-h-0 lg:gap-4">
-          <div className={cx("relative grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-sunken lg:aspect-[4/3]", camera.stream && "max-lg:aspect-video")}>{camera.stream ? <><Mirror stream={camera.stream} className="absolute inset-0 size-full" /><Button size="sm" variant="secondary" className="absolute right-3 bottom-3" onClick={camera.off}>Turn off</Button></> : <div className="flex w-full items-center justify-between gap-4 p-4 lg:flex-col lg:justify-center"><p className="text-sm text-muted">{blocked(camera.state, "camera") || "Your camera is off"}</p><Button size="sm" variant="secondary" disabled={camera.state === "asking"} onClick={() => void camera.on()}><Video aria-hidden />Turn on</Button></div>}</div>
+          <div className={cx("relative grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-sunken lg:aspect-[4/3]", camera.stream && "max-lg:aspect-video")}>{camera.stream ? <><Mirror stream={camera.stream} className="absolute inset-0 size-full" />{hint && <p role="status" className="absolute inset-x-3 top-3 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm font-medium text-warn">{hint}</p>}<span className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-surface/90 px-3 py-1.5 text-sm"><span aria-hidden className={cx("size-2 rounded-full", face === "on" && !hint ? "bg-brand" : hint ? "bg-gold-mark" : "bg-line-strong")} />{face === "on" ? (hint ? "Check your view" : "Looking good") : face === "loading" ? "Getting ready" : "No tracking"}</span></> : <div className="flex w-full items-center justify-between gap-4 p-4 lg:flex-col lg:justify-center"><p className="text-sm text-muted">{blocked(camera.state, "camera") || "Your camera is off"}</p><Button size="sm" variant="secondary" disabled={camera.state === "asking"} onClick={() => void camera.on()}><Video aria-hidden />Turn on</Button></div>}</div>
           <section aria-label="So far" className="flex flex-col lg:min-h-0 lg:flex-1 overflow-hidden rounded-2xl border border-line bg-surface"><h2 className="border-b border-line px-5 py-3.5 text-base!">So far</h2><div ref={log} tabIndex={0} className="space-y-5 p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{past.length ? past.map((t, i) => <div key={i}><p className="text-sm text-muted">{t.question}</p><p className="mt-1 whitespace-pre-wrap">{t.answer || "I don’t know."}</p></div>) : <p className="text-muted">Your questions and answers collect here.</p>}</div></section>
         </aside>
       </main>
+      <Modal title={stopped ? STOPS[stopped][0] : ""} open={Boolean(stopped)} onOpenChange={(o) => { if (!o) void carryOn(); }}>
+        {stopped && <><p>{STOPS[stopped][1]}</p><p className="mt-3 text-muted">{words ? "What you had already said is kept. Go on from there." : "The question will be read again."}</p><div className="mt-6 flex flex-wrap justify-end gap-2">{stopped === "camera" && <Button variant="secondary" onClick={() => void camera.on()}><Video aria-hidden />Turn camera on</Button>}<Button onClick={() => void carryOn()}>Carry on</Button></div></>}
+      </Modal>
     </div>
   );
 }

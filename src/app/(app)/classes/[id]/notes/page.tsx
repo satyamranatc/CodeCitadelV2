@@ -4,6 +4,8 @@ import { fmtDate } from "@/lib/format";
 import { ClassroomNote } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { NoteDoc } from "@/lib/types";
+import { UnlockCard } from "@/components/unlock";
+import { unlockOf } from "@/server/unlock";
 import { classForPage } from "@/server/classes";
 export const metadata: Metadata = { title: "Notes" };
 /** Shows notes already made on the original site. Writing notes comes with docs/NOTES_MODULE_PLAN.md. */
@@ -11,6 +13,8 @@ export default async function Notes({ params }: PageProps<"/classes/[id]/notes">
   const user = await requirePageUser();
   const { id } = await params;
   await classForPage(id, user);
+  const unlock = await unlockOf(user);
+  if (unlock && !unlock.open) return <Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Notes" /></Panel>;
   const notes = await ClassroomNote.find({ batch: id, status: "ready", isPublished: { $ne: false } }).sort({ date: -1 }).limit(60).lean<NoteDoc[]>();
   if (!notes.length) return <Empty title="No notes for this class yet">Writing and sharing notes here is planned for a later release. Until then, share notes as study material under Classwork.</Empty>;
   return (

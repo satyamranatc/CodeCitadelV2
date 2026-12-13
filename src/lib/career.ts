@@ -7,15 +7,23 @@ export const FOCUS = {
   people: { name: "HR round", about: "Motivation, teamwork and how you handle situations" },
 } as const;
 export type Focus = keyof typeof FOCUS;
-export const LEVELS = { fresher: "Fresher", junior: "1 to 2 years", mid: "3 years or more" } as const;
+export const LEVELS = {
+  easy: { name: "Easy", about: "The basics, one idea at a time" },
+  medium: { name: "Medium", about: "How and why, with examples" },
+  hard: { name: "Hard", about: "Trade-offs, edge cases and pressure" },
+} as const;
 export type Level = keyof typeof LEVELS;
+/** Interviews from before there were levels asked for years of experience instead. */
+export const levelOf = (l: string): Level => (Object.hasOwn(LEVELS, l) ? (l as Level) : l === "mid" ? "hard" : l === "junior" ? "medium" : "easy");
+export const LANGS = { english: { name: "English", about: "Simple, clear English" }, hinglish: { name: "Hinglish", about: "Hindi with English tech words" } } as const;
+export type Lang = keyof typeof LANGS;
 export const LENGTHS = [5, 8, 12] as const;
 export const JOBS = ["Frontend developer", "Backend developer", "Full stack developer", "MERN stack developer", "Python developer", "Java developer", "Data analyst", "Data scientist", "Machine learning engineer", "DevOps engineer", "Software tester", "Software engineer"];
 /** Who asks the questions aloud. The ids are Cartesia voices. */
 export const VOICES = {
-  skylar: { name: "Skylar", about: "American accent", id: "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4", language: "en" },
-  kavita: { name: "Kavita", about: "Indian accent", id: "56e35e2d-6eb6-4226-ab8b-9776515a7094", language: "hi" },
-  krishna: { name: "Krishna", about: "Indian accent", id: "c63361f8-d142-4c62-8da7-8f8149d973d6", language: "en" },
+  skylar: { name: "Skylar", about: "American accent", hindi: false, she: true, id: "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4", language: "en" },
+  kavita: { name: "Kavita", about: "Indian accent", hindi: true, she: true, id: "56e35e2d-6eb6-4226-ab8b-9776515a7094", language: "hi" },
+  krishna: { name: "Krishna", about: "Indian accent", hindi: true, she: false, id: "c63361f8-d142-4c62-8da7-8f8149d973d6", language: "en" },
 } as const;
 export type Voice = keyof typeof VOICES;
 
@@ -88,14 +96,22 @@ export function kindOf(n: number, focus: Focus, hasResume: boolean): AskKind {
   return kind === "resume" && !hasResume ? "technical" : kind;
 }
 
-export interface Turn { question: string; topic: string; kind: AskKind; followUp: boolean; answer: string | null; spoken: boolean; seconds: number; score: number | null; good: string; missing: string; better: string }
+/** How someone sat through one question: how often and how long they left the page, and the share of the time their face was in view and their eyes were on the screen. No picture is kept. */
+export interface Watch { left: number; away: number; seen: number | null; eyes: number | null }
+export interface Turn { question: string; /** The same question spelled for a Hindi voice. */ say?: string; watch?: Watch | null; topic: string; kind: AskKind; followUp: boolean; answer: string | null; spoken: boolean; seconds: number; score: number | null; good: string; missing: string; better: string }
 export const knowledge = (turns: Pick<Turn, "score">[]) => { const s = turns.filter((t) => t.score !== null); return s.length ? clamp((s.reduce((n, t) => n + t.score!, 0) / s.length) * 10) : 0; };
 export const interviewScore = (s: InterviewReport["scores"]) => clamp(s.knowledge * 0.6 + s.communication * 0.25 + s.focus * 0.15);
 /** Speed and filler words, from spoken answers long enough to mean something. */
 export function speaking(turns: Pick<Turn, "answer" | "spoken" | "seconds">[]) {
   const said = turns.filter((t) => t.spoken && t.answer && t.seconds >= 5), seconds = said.reduce((n, t) => n + t.seconds, 0), text = said.map((t) => t.answer).join(" ");
   if (seconds < 15) return null;
-  return { perMinute: Math.round(text.split(/\s+/).filter(Boolean).length / (seconds / 60)), fillers: (text.match(/\b(?:u+m+|u+h+|hmm+|basically|actually|you know|i mean)\b/gi) ?? []).length };
+  return { perMinute: Math.round(text.split(/\s+/).filter(Boolean).length / (seconds / 60)), fillers: (text.match(/\b(?:u+m+|u+h+|hmm+|basically|actually|you know|i mean|matlab)\b/gi) ?? []).length };
+}
+
+/** The whole interview from its questions. Null where the camera was off. */
+export function presence(turns: Pick<Turn, "watch">[]) {
+  const all = turns.flatMap((t) => t.watch ?? []), mean = (k: "seen" | "eyes") => { const l = all.flatMap((w) => w[k] ?? []); return l.length ? clamp(l.reduce((a, b) => a + b, 0) / l.length) : null; };
+  return { left: all.reduce((n, w) => n + w.left, 0), away: Math.round(all.reduce((n, w) => n + w.away, 0)), seen: mean("seen"), eyes: mean("eyes"), known: all.length > 0 };
 }
 
 /** A .docx is a zip, and a tiny one can unpack to gigabytes. This reads the sizes it declares without unpacking anything. */

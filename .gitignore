@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local data dumps
 exam-expiry-backup.json
+
+# copied from node_modules before each build
+/public/vision/

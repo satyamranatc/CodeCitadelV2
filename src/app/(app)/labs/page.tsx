@@ -3,6 +3,8 @@ import { ArrowRight } from "@/components/icons";
 import { CodingDays, LangMark } from "@/components/lab-bits";
 import Link from "@/components/link";
 import { Avatar, Empty, List, Meter, PageHeader, Panel, Row, Section, TableWrap, td, th } from "@/components/ui";
+import { UnlockCard } from "@/components/unlock";
+import { unlockOf } from "@/server/unlock";
 import { dayKey, fmtAgo, fmtDateTime, fmtDay, plural } from "@/lib/format";
 import { LANGS, labStats, langOf, spent } from "@/lib/labs";
 import { labDays, labProblems, labStudents, labTasks, labWork, openLabs } from "@/server/labs";
@@ -15,6 +17,11 @@ const Pick = ({ lang: l }: { lang: (typeof LANGS)[number] }) => (
 export default async function Labs() {
   const user = await openLabs();
   if (!user) return <><PageHeader title="Labs" /><Empty title="Labs is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  const unlock = await unlockOf(user);
+  if (unlock && !unlock.open) {
+    const work = await labProblems(user);
+    return <><PageHeader title="Labs" />{work.length > 0 && <Section title="Problems from your teacher" className="mb-8"><List>{work.map((p) => <Row key={p.id} href={`/labs/${p.id}`} lead={<LangMark lang={p.lang} />} title={p.title} sub={[p.where, p.due && `due ${fmtDateTime(p.due)}`].filter(Boolean).join(", ")} />)}</List></Section>}<Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Labs" /></Panel></>;
+  }
   const staff = user.role !== "student", [days, work, tasks, students, problems] = await Promise.all([labDays(user.id), labWork(user), labTasks(user), staff ? labStudents(user) : [], labProblems(user)]);
   const today = dayKey(new Date()), s = labStats(days, today), top = s.langs.filter(([, v]) => v >= 60).slice(0, 4), grid = "grid grid-cols-2 gap-3 xl:grid-cols-3";
   const facts: [string, string | number][] = [["This week", spent(s.week)], ["Days in a row", s.streak], ["Lines written", s.lines.toLocaleString("en-IN")], ["Times run", s.runs.toLocaleString("en-IN")]];

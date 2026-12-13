@@ -6,7 +6,8 @@ import { langOf } from "@/lib/labs";
 import { Lab } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import { inExam } from "../community";
-import { labId } from "../labs";
+import { labId, labProblem } from "../labs";
+import { isLocked } from "../unlock";
 
 const MOST = 200, SIZE = 200_000;
 const schema = z.object({
@@ -20,6 +21,8 @@ export async function saveLab(input: unknown) {
     await rateLimit("lab", user.id, 400, 600);
     if (lab.files.reduce((n, f) => n + f.content.length, 0) > SIZE) throw new UserError("This program is too big to save.");
     if (await inExam(user)) throw new UserError("Labs is closed to you until your exam ends.");
+    // A teacher's coding problem stays open, and work already begun is never lost. Only starting something new waits for a post.
+    if ((await isLocked(user)) && !(await Lab.exists({ _id: labId(user, id) })) && !(await labProblem(user, id))) throw new UserError("Post something in the community first, and Labs opens again.");
     const _id = labId(user, id), done = await Lab.updateOne({ _id }, { $set: lab });
     if (done.matchedCount) return;
     if ((await Lab.countDocuments({ _id: { $gte: `${user.id}:`, $lt: `${user.id};` } })) >= MOST) throw new UserError(`You can keep ${MOST} programs. Delete one you no longer need.`);
