@@ -5,199 +5,250 @@
   "chapters": [
    {
     "slug": "python-fundamentals-and-architecture",
-    "title": "Python Fundamentals & Architecture",
-    "about": "Overview of Python language, CPython execution model, bytecode compilation, and dynamic typing.",
+    "title": "What Python Is and How It Runs",
+    "about": "What a program is, why people start with Python, and what really happens between pressing Run and seeing the answer.",
     "covers": [
-     "Why Python & Language Paradigms",
-     "CPython Engine, Bytecode & Virtual Machine",
-     "Dynamic Typing & Object References",
-     "Interactive REPL & Script Execution"
-    ]
+     "A program is a list of instructions",
+     "Why people choose Python",
+     "From your file to the answer",
+     "Names are labels, not boxes",
+     "Two ways to talk to Python",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "setup-and-development-environment",
-    "title": "Setup & Development Environment",
-    "about": "Installing Python, setting up virtual environments, package management with PIP, and IDE configuration.",
+    "title": "Installing Python and Setting Up",
+    "about": "Putting Python on your own computer, running your first file, and keeping every project’s packages separate.",
     "covers": [
-     "Python Installation & Path Variables",
-     "Virtual Environments (venv & conda)",
-     "PIP Package Manager & requirements.txt",
-     "IDE Setup (VS Code, PyCharm, Jupyter)"
-    ]
+     "Install Python",
+     "Your editor: VS Code",
+     "Packages and pip",
+     "Virtual environments: one box per project",
+     "requirements.txt: the shopping list",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "variables-and-data-types",
-    "title": "Variables & Data Types",
-    "about": "Variables, dynamic typing, primitive data types, type casting, and string formatting.",
+    "title": "Variables and Data Types",
+    "about": "Giving names to values, the basic types, changing one type to another, and working with text.",
     "covers": [
-     "Variables & Naming Conventions",
-     "Primitive Types (int, float, complex, str, bool, None)",
-     "Type Conversion & Casting",
-     "String Operations & f-strings"
-    ]
+     "A variable is a name for a value",
+     "The basic types",
+     "Changing one type to another",
+     "Text in depth",
+     "f-strings: text with values inside",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "operators-and-expressions",
-    "title": "Operators & Expressions",
-    "about": "Arithmetic, comparison, logical, bitwise, identity, and membership operators.",
+    "title": "Operators and Expressions",
+    "about": "Doing sums, comparing things, joining conditions, and the difference between “equal” and “the same”.",
     "covers": [
-     "Arithmetic & Assignment Operators",
-     "Comparison & Logical Operators",
-     "Identity (is) vs Equality (==)",
-     "Membership Operators (in, not in)"
-    ]
+     "Arithmetic",
+     "Comparing",
+     "Joining conditions",
+     "Equal, or the very same thing",
+     "Is it in there?",
+     "Bits, briefly",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "control-flow-and-loops",
-    "title": "Control Flow & Loops",
-    "about": "Conditional logic, loop structures, pattern matching (match-case), and loop control statements.",
+    "title": "Decisions and Loops",
+    "about": "Making a program choose with if, repeat with for and while, and stop at the right moment.",
     "covers": [
-     "if, elif, else Conditionals",
-     "Structural Pattern Matching (match-case)",
-     "for Loops & range() Function",
-     "while Loops & Infinite Loop Handling",
-     "break, continue & pass Statements"
-    ]
+     "if, elif, else",
+     "match: choosing between fixed options",
+     "for: once for each thing",
+     "while: until something changes",
+     "break, continue and pass",
+     "Loops inside loops",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "data-structures-and-collections",
-    "title": "Data Structures & Collections",
-    "about": "Built-in collections: Lists, Tuples, Dictionaries, Sets, and Python list/dict comprehensions.",
+    "title": "Lists, Tuples, Dictionaries and Sets",
+    "about": "Keeping many values together, and choosing the right container for the job.",
     "covers": [
-     "Lists: Indexing, Slicing & Methods",
-     "Tuples: Immutability & Unpacking",
-     "Dictionaries: Key-Value Operations & Methods",
-     "Sets: Set Theory & Operations",
-     "List, Dict & Set Comprehensions"
-    ]
+     "Four containers",
+     "Lists",
+     "Tuples",
+     "Dictionaries",
+     "Sets",
+     "Comprehensions: a list in one line",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "functions-and-functional-programming",
-    "title": "Functions & Functional Programming",
-    "about": "Defining functions, argument parameters (*args, **kwargs), scope rules (LEGB), lambdas, and decorators.",
+    "title": "Functions",
+    "about": "Writing a piece of work once and using it anywhere: parameters, scope, lambdas, decorators and generators.",
     "covers": [
-     "def Functions & return Statements",
-     "Positional, Keyword, *args & **kwargs",
-     "LEGB Scope Rule (Local, Enclosing, Global, Built-in)",
-     "Lambda Expressions & map(), filter(), reduce()",
-     "Decorators & Function Wrappers",
-     "Generators & yield Keyword"
-    ]
+     "Why functions exist",
+     "Parameters",
+     "Where a name can be seen",
+     "Functions are values too",
+     "Decorators: wrapping a function",
+     "Generators: one at a time",
+     "Recursion: a function that calls itself",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "object-oriented-programming-oop",
-    "title": "Object-Oriented Programming (OOP)",
-    "about": "Classes, objects, constructors, inheritance, polymorphism, encapsulation, and magic/dunder methods.",
+    "title": "Object-Oriented Programming",
+    "about": "Classes and objects from zero: what self means, inheritance, hiding details, and the special double-underscore methods.",
     "covers": [
-     "Classes, Objects & __init__ Constructor",
-     "Instance vs Class Attributes & Methods",
-     "Inheritance (Single, Multiple, Multilevel)",
-     "Encapsulation & Access Modifiers (_protected, __private)",
-     "Polymorphism & Method Overriding",
-     "Dunder/Magic Methods (__str__, __repr__, __len__, __add__)"
-    ]
+     "Why classes exist",
+     "One each, or shared by all",
+     "Inheritance: build on what exists",
+     "Hiding the inside",
+     "Polymorphism: same name, own behaviour",
+     "Double-underscore methods",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "modules-packages-and-ecosystem",
-    "title": "Modules, Packages & Ecosystem",
-    "about": "Organizing code with modules, packages, standard libraries, and publishing/consuming PyPI packages.",
+    "title": "Modules and Packages",
+    "about": "Splitting a program into files, and using the hundreds of tools that come with Python.",
     "covers": [
-     "Modules & import Statements",
-     "__name__ == '__main__' Idiom",
-     "Standard Library Overview (math, os, sys, datetime, re)",
-     "Creating Custom Packages (__init__.py)"
-    ]
+     "A module is a file",
+     "The line at the bottom of every file",
+     "The tools that come with Python",
+     "A package is a folder of modules",
+     "Packages from the internet",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "file-i-o-and-exception-handling",
-    "title": "File I/O & Exception Handling",
-    "about": "Handling file streams, context managers, exception hierarchies, and custom error classes.",
+    "title": "Files and Errors",
+    "about": "Keeping data after the program ends, and dealing calmly with things that go wrong.",
     "covers": [
-     "File I/O Operations (text, csv, json)",
-     "Context Managers & with Statement",
-     "try, except, else, finally Blocks",
-     "Raising & Creating Custom Exceptions"
-    ]
+     "Why files",
+     "What with does",
+     "CSV and JSON",
+     "When things go wrong",
+     "Raising your own",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "advanced-python-and-memory-management",
-    "title": "Advanced Python & Memory Management",
-    "about": "CPython memory management, garbage collection, dataclasses, typing hints, and metaprogramming.",
+    "title": "Memory, Type Hints and Dataclasses",
+    "about": "How Python keeps and throws away objects, why changing one list changes another, and two tools that make bigger programs safer.",
     "covers": [
-     "Garbage Collection & Reference Counting",
-     "Mutability vs Immutability Deep Dive",
-     "Type Hints & mypy Static Analysis",
-     "dataclasses Module",
-     "Metaclass Fundamentals"
-    ]
+     "Who cleans up?",
+     "Can it change?",
+     "Type hints",
+     "Dataclasses",
+     "Metaclasses, in one minute",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "asynchronous-python-and-concurrency",
-    "title": "Asynchronous Python & Concurrency",
-    "about": "Asynchronous I/O with asyncio, multithreading vs multiprocessing, and managing the Global Interpreter Lock (GIL).",
+    "title": "Doing Many Things at Once",
+    "about": "Waiting without wasting time: async and await, threads, processes, and what the GIL really is.",
     "covers": [
-     "asyncio Event Loop & async/await",
-     "threading Module & Thread Safety",
-     "multiprocessing Module for CPU-bound Tasks",
-     "Global Interpreter Lock (GIL) Mechanics"
-    ]
+     "Waiting or working?",
+     "asyncio: the good cook",
+     "Threads",
+     "The GIL",
+     "Processes: real teamwork",
+     "Choosing",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "database-integration-and-orm",
-    "title": "Database Integration & ORM",
-    "about": "Connecting Python applications to relational databases using SQLite, PostgreSQL, and SQLAlchemy ORM.",
+    "title": "Python and Databases",
+    "about": "Saving data properly with SQLite, writing queries that can’t be attacked, and what an ORM does for you.",
     "covers": [
-     "DB-API 2.0 & SQLite Integration",
-     "PostgreSQL Connection via psycopg2",
-     "SQLAlchemy ORM Models & Queries"
-    ]
+     "SQLite: a database in one file",
+     "Never build SQL with f-strings",
+     "PostgreSQL and MySQL",
+     "An ORM: tables as classes",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "web-frameworks-and-api-development",
-    "title": "Web Frameworks & API Development",
-    "about": "Building modern high-performance RESTful APIs using FastAPI and Pydantic schemas.",
+    "title": "Building APIs with FastAPI",
+    "about": "What an API is, and how to make one that checks its own data and writes its own documentation.",
     "covers": [
-     "Intro to Web Frameworks (FastAPI vs Flask)",
-     "Routing & Request/Response Handling",
-     "Pydantic Schemas & Data Validation",
-     "Dependency Injection in FastAPI"
-    ]
+     "What an API is",
+     "Your first API",
+     "Values in the address",
+     "Pydantic: the guard at the door",
+     "Dependencies: things many routes need",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "testing-and-code-quality",
-    "title": "Testing & Code Quality",
-    "about": "Writing unit tests with PyTest, test mocking, coverage reports, and code formatting tools.",
+    "title": "Testing Your Code",
+    "about": "Letting the computer check your program after every change, so you can improve it without fear.",
     "covers": [
-     "Unit Testing with pytest",
-     "Fixtures & Parameterized Tests",
-     "unittest.mock Library",
-     "Code Quality Tools (black, flake8, isort)"
-    ]
+     "Why write tests",
+     "pytest",
+     "One test, many cases",
+     "Mocks: a stand-in for the real thing",
+     "How much is tested?",
+     "Tools that tidy for you",
+     "Finding a bug",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "python-theory-and-deep-internals",
-    "title": "Python Theory & Deep Internals",
-    "about": "Disassembling bytecode, understanding dis module, internal dictionary optimization, and C-extensions.",
+    "title": "Inside Python",
+    "about": "Looking under the bonnet: bytecode, how a dictionary finds things so fast, and how to make slow code quicker.",
     "covers": [
-     "Bytecode Inspection with dis Module",
-     "Python Memory Allocator (PyMalloc)",
-     "Optimization Tricks & Memory Benchmarking"
-    ]
+     "Reading bytecode",
+     "Everything is an object",
+     "How a dictionary finds things at once",
+     "Where the memory goes",
+     "Making code faster",
+     "Talking to C",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "interview-preparation-and-practice",
-    "title": "Interview Preparation & Practice",
-    "about": "Comprehensive Python interview preparation, data structure challenges, system design, and mock interviews.",
+    "title": "Interview Questions and Practice",
+    "about": "The questions that really come up, the output puzzles, the coding problems, and how to talk while you solve them.",
     "covers": [
-     "Core Python Interview Questions",
-     "Data Structure & Algorithm Coding in Python",
-     "Tricky Python Output Questions",
-     "Building Real-world CLI & Backend Tools",
-     "Debugging & Memory Profiling Scenarios",
-     "Python Best Practices & PEP 8 Standards",
-     "Project Architecture & Resume Review",
-     "HR & Technical Mock Interviews"
-    ]
+     "Questions you should answer easily",
+     "What does this print?",
+     "Coding questions, easy to medium",
+     "Build something small",
+     "Writing code others like to read",
+     "In the interview room"
+    ],
+    "body": true
    }
   ]
  },

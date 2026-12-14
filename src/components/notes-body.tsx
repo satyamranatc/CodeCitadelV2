@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { colorLines, type Kind } from "@/lib/code-color";
 import type { Block } from "@/lib/notes-types";
 import { Art } from "./notes-art";
-import { Results } from "./notes-result";
-import { RunIt } from "./notes-run";
+import { Printed, Results } from "./notes-result";
+import { RunIt, RunPython } from "./notes-run";
 import { cx } from "./ui";
 
 /** `code`, **strong** and *emphasis*, which may sit inside each other. */
@@ -25,7 +25,13 @@ function One({ b, topic }: { b: Block; topic?: number }) {
     case "ul": return <ul className={cx(text, "list-disc space-y-2 pl-5 marker:text-brand")}>{b.items.map((x, i) => <li key={i} className="pl-1"><Inline text={x} /></li>)}</ul>;
     case "ol": return <ol className={cx(text, "num list-decimal space-y-2 pl-6 marker:font-medium marker:text-brand-strong")}>{b.items.map((x, i) => <li key={i} className="pl-1"><Inline text={x} /></li>)}</ol>;
     case "table": return <div tabIndex={0} className="overflow-x-auto rounded-2xl border border-line"><table className="w-full text-base"><thead><tr>{b.head.map((h, i) => <th key={i} scope="col" className="px-4 py-3 text-left font-medium text-muted"><Inline text={h} /></th>)}</tr></thead><tbody>{b.rows.map((r, i) => <tr key={i} className="border-t border-line align-top">{r.map((c, j) => <td key={j} className="min-w-28 px-4 py-3"><Inline text={c} /></td>)}</tr>)}</tbody></table></div>;
-    case "code": return (
+    case "code": if (b.lang === "python") return (
+      <div className="min-w-0"><Code text={b.sql} lang="python" />
+        {b.input !== undefined && <p className="mt-3 text-base text-muted">If you type <Inline text={b.input.split("\n").map((x) => `\`${x}\``).join(", then ")} /></p>}
+        <Printed text={b.print} error={b.error} />
+        {(b.print || b.error) && <RunPython code={b.sql} input={b.input} />}
+      </div>);
+      return (
       <div className="min-w-0"><Code text={b.sql} lang={b.lang} />
         <Results out={b.out} empty={b.empty} error={b.error} />
         {(b.out || b.empty || b.error) && <RunIt sql={b.sql} lone={b.lone} />}

@@ -25,5 +25,13 @@ describe("written notes", () => {
   it("show a result, an error or an empty answer for every query that was run", () => {
     for (const { at, s, c } of written) for (const b of flat(bodyFor(s.slug, c.slug)!.blocks)) if (b.t === "code" && b.out) for (const g of b.out) { expect(g.head.length, at).toBeGreaterThan(0); for (const r of g.rows) expect(r.length, `${at}: ${b.sql}`).toBe(g.head.length); }
   });
+  it("cover every Python chapter, and show what each example that can be run prints", () => {
+    const python = notesFor("python")!;
+    expect(python.chapters.filter((c) => !c.body)).toEqual([]);
+    const ran = python.chapters.flatMap((c) => flat(bodyFor("python", c.slug)!.blocks)).filter((b) => b.t === "code" && (b.print || b.error));
+    expect(ran.length).toBeGreaterThan(150);
+    // Nothing from the computer the notes were made on.
+    expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x/);
+  });
   it("keep the SQL subject in its own order", () => expect(notesFor("sql")!.chapters[0]!.slug).toBe("relational-dbms-basics"));
 });

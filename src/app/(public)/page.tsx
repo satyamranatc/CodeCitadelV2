@@ -10,7 +10,7 @@ import { SUBJECTS } from "@/lib/notes";
 import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
 import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_NAME, SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel by The Prime Step: Learn to Code in Indore", description: "Learn coding with The Prime Step, Indore: live classes, free SQL notes, solved practice problems, code in your browser, and exams with clear feedback." });
+export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel by The Prime Step: Learn to Code in Indore", description: "Learn coding with The Prime Step, Indore: live classes, free Python and SQL notes, solved practice problems, code in your browser, and exams with clear feedback." });
 
 /** Told one after another on large screens while the castle's block climbs its stairs. */
 const STEPS: [title: string, body: string][] = [
@@ -85,7 +85,7 @@ export default function Landing() {
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>
-          <h2 className="text-lg">{SUBJECTS.length} subjects of notes. SQL is ready, and the rest are on the way</h2>
+          <h2 className="text-lg">{SUBJECTS.length} subjects of notes. Python and SQL are ready, and the rest are on the way</h2>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={`/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
         </div>
       </section>

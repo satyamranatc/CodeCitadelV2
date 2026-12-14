@@ -42,7 +42,7 @@ export default async function ChapterNotes({ params }: PageProps<"/notes/[subjec
           </div>
         )}
         {!c.body && c.covers.length > 0 && <section className="mt-12"><h2 className="text-xl">What it will cover</h2><ul className="mt-4 grid gap-x-12 sm:grid-cols-2">{c.covers.map((t, n) => <li key={t} id={`topic-${n + 1}`} className="scroll-mt-20 border-t border-line py-3 target:font-medium target:text-brand-strong">{t}</li>)}</ul></section>}
-        {body && <div className="mt-14 max-w-[66ch]"><Byline updated={body.updated} note="Every query here was run on MySQL 8, and its result is shown as it came." /></div>}
+        {body && <div className="mt-14 max-w-[66ch]"><Byline updated={body.updated} note={s.slug === "sql" ? "Every query here was run on MySQL 8, and its result is shown as it came." : `Every example that shows a result was run on ${s.name} 3.12, and its output is shown as it came.`} /></div>}
         <nav aria-label="Other chapters" className="mt-14 grid gap-6 border-t border-line pt-6 sm:grid-cols-2">
           {before ? <Link href={`/notes/${s.slug}/${before.slug}`} className="group"><span className="text-muted">Previous</span><span className="block text-lg font-medium group-hover:text-brand-strong">{before.title}</span></Link> : <span />}
           {after && <Link href={`/notes/${s.slug}/${after.slug}`} className="group sm:text-right"><span className="text-muted">Next</span><span className="block text-lg font-medium group-hover:text-brand-strong">{after.title}</span></Link>}

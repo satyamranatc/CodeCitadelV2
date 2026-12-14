@@ -1,14 +1,16 @@
 /**
  * Turns the chapters in scripts/notes/<subject>/ into what the site shows: `npm run notes`. Write there, never in the JSON.
- * Every ```run block goes through real MySQL and its result is kept in results.json, so only new or changed ones run again.
+ * Every ```run block is really run. SQL goes through MySQL and its result is kept in results.json, so only new or changed ones run again.
+ * Python runs on this computer. `in=Asha|20` after ```run is what the reader types. One subject only: `npm run notes python`.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Block, Body } from "../../src/lib/notes-types";
 import { readRun, withTables } from "../../src/lib/sql-result";
 import { runMysql, type Ran } from "./mysql";
+import { runPython } from "./python";
 
-const SUBJECT = "sql", dir = `scripts/notes/${SUBJECT}`, setup = readFileSync(`${dir}/tables.sql`, "utf8").trim(), keep = `${dir}/results.json`;
+const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : "", keep = `${dir}/results.json`;
 const saved: Record<string, Ran> = existsSync(keep) ? JSON.parse(readFileSync(keep, "utf8")) : {};
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url").slice(0, 16);
 type Code = Extract<Block, { t: "code" }>;
@@ -28,10 +30,10 @@ function parse(text: string, at: string): Block[] {
     const h = /^(##|###) (.+)/.exec(l);
     if (h) { out.push({ t: h[1] === "##" ? "h2" : "h3", text: h[2]! }); i++; continue; }
     if (l.startsWith("```")) {
-      const [kind = "", ...flags] = l.slice(3).trim().split(" "), from = ++i;
+      const [head = "", typed] = l.slice(3).split(" in="), [kind = "", ...flags] = head.trim().split(" "), from = ++i;
       while (i < L.length && L[i] !== "```") i++;
-      const sql = L.slice(from, i++).join("\n"), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(kind !== "run" && kind !== "sql" && { lang: kind }) };
-      if (kind === "run") jobs.push({ at: where, code, program: lone ? sql : withTables(setup, sql), fails: flags.includes("fails") });
+      const sql = L.slice(from, i++).join("\n"), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: SUBJECT }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
+      if (kind === "run") jobs.push({ at: where, code, program: lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails") });
       out.push(code); continue;
     }
     if (l.startsWith("::: ")) {
@@ -67,6 +69,7 @@ async function main() {
     const blocks = parse(rest.join("\n---\n"), f);
     chapters[slug] = blocks; list.push({ slug, title: curl(title), about: curl(about), covers: blocks.flatMap((b) => (b.t === "h2" ? [b.text] : [])), body: true });
   }
+  if (!isSql) return finish(chapters, list, runHere());
   const todo = [...new Map(jobs.filter((j) => !saved[hash(j.program)]).map((j) => [hash(j.program), { at: j.at, sql: j.program }]))];
   if (todo.length) { const ran = await runMysql(todo.map(([, p]) => p), (i, r) => { saved[todo[i]![0]] = r; writeFileSync(keep, JSON.stringify(saved, null, 1)); }); console.log(`${ran.length} ran.`); }
   const used = new Set(jobs.map((j) => hash(j.program)));
@@ -82,6 +85,20 @@ async function main() {
     // MySQL says nothing at all for a SELECT that finds no rows.
     if (!own.length && !error && /^\s*(select|with)/i.test(j.code.sql)) j.code.empty = true;
   }
+  finish(chapters, list, bad);
+}
+function runHere() {
+  let bad = 0;
+  for (const j of jobs) {
+    const { out, error } = runPython(j.program, j.code.input ?? "");
+    if (Boolean(error) !== j.fails) { bad++; console.error(`${j.at}: ${j.fails ? "should have failed but didn't" : error}`); }
+    if (!out && !error) { bad++; console.error(`${j.at}: prints nothing`); }
+    if (out) j.code.print = out;
+    if (error) j.code.error = error;
+  }
+  return bad;
+}
+function finish(chapters: Body["chapters"], list: unknown[], bad: number) {
   if (bad) process.exit(1);
   const body: Body = { setup, updated: new Date().toISOString().slice(0, 10), chapters };
   writeFileSync(`src/lib/notes-body/${SUBJECT}.json`, JSON.stringify(body));
@@ -89,7 +106,7 @@ async function main() {
   all.find((s) => s.slug === SUBJECT)!.chapters = list;
   writeFileSync("src/lib/subjects.json", subjectsText(all));
   const words = JSON.stringify(chapters).split(/\s+/).length;
-  console.log(`${list.length} chapters, ${jobs.length} queries run on MySQL, about ${words} words.`);
+  console.log(`${list.length} chapters, ${jobs.length} examples run, about ${words} words.`);
 }
 let subjectsText = (all: unknown) => JSON.stringify(all);
 { const raw = readFileSync("src/lib/subjects.json", "utf8"); const gap = [0, 1, 2].find((n) => JSON.stringify(JSON.parse(raw), null, n) === raw.trim()); if (gap) subjectsText = (all) => `${JSON.stringify(all, null, gap)}\n`; }

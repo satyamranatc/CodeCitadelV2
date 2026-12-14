@@ -9,7 +9,7 @@ export const metadata: Metadata = seo({ path: "/notes", title: "Programming Note
 
 export default function Notes() {
   return (
-    <PublicPage trail={[["Home", "/"], ["Notes", "/notes"]]} h1="Notes" intro={["Sixteen subjects, chapter by chapter, free to read without signing in. SQL is ready now. The other chapters are laid out, and the writing is being added one subject at a time."]}
+    <PublicPage trail={[["Home", "/"], ["Notes", "/notes"]]} h1="Notes" intro={["Sixteen subjects, chapter by chapter, free to read without signing in. Python and SQL are ready now. The other chapters are laid out, and the writing is being added one subject at a time."]}
       graph={[{ "@type": "CollectionPage", "@id": `${SITE_URL}/notes#page`, url: `${SITE_URL}/notes`, name: "Programming notes", inLanguage: "en-IN", publisher: ORG }]}>
       <div className="mt-14 space-y-14 sm:mt-20 sm:space-y-20">{GROUPS.map(([name, slugs]) => (
         <section key={name} className="grid gap-x-12 gap-y-4 border-t border-line pt-6 lg:grid-cols-[14rem_1fr]">
@@ -19,7 +19,7 @@ export default function Notes() {
           ))}</ul>
         </section>
       ))}</div>
-      <ReadNext title="While the notes are written" items={[{ href: "/notes/sql", title: "SQL notes", about: "From your first table to window functions and interview questions, with every query run on MySQL." }, { href: "/practice", title: "Practice problems", about: "52 solved problems in Python, Java, JavaScript, SQL and DSA." }]} />
+      <ReadNext title="While the notes are written" items={[{ href: "/notes/python", title: "Python notes", about: "From your first print to FastAPI, testing and interview questions, with code you can run on the page." }, { href: "/notes/sql", title: "SQL notes", about: "From your first table to window functions and interview questions, with every query run on MySQL." }, { href: "/practice", title: "Practice problems", about: "52 solved problems in Python, Java, JavaScript, SQL and DSA." }]} />
     </PublicPage>
   );
 }

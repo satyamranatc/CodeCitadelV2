@@ -32,7 +32,7 @@ function Schema() {
   </Svg><p className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1 text-base"><span className="font-semibold text-brand-strong">id: primary key</span><span className="text-gold">foreign key</span></p></>;
 }
 
-const Family = ({ items }: Items<string[][]>) => <ul className="grid gap-3 sm:grid-cols-2">{items.map(([a, b, c, d]) => <li key={a} className="rounded-2xl bg-sunken px-5 py-4 sm:first:col-span-2 sm:first:bg-brand-soft"><p className="text-2xl font-semibold tracking-[-0.02em] [font-stretch:118%]">{a}</p><p className="text-base text-muted">{b}. {c}</p><p className="mt-2 font-mono text-sm text-brand-strong">{d}</p></li>)}</ul>;
+const Family = ({ items }: Items<string[][]>) => <ul className="grid gap-3 sm:grid-cols-2">{items.map(([a, b, c, d]) => <li key={a} className={cx("rounded-2xl bg-sunken px-5 py-4", items.length % 2 && "sm:first:col-span-2 sm:first:bg-brand-soft")}><p className="text-2xl font-semibold tracking-[-0.02em] [font-stretch:118%]">{a}</p><p className="text-base text-muted">{b}. {c}</p><p className="mt-2 font-mono text-sm text-brand-strong">{d}</p></li>)}</ul>;
 
 /** Rows on two sides and a line for every pair that matches, which is all a join is. */
 function Match({ left, right, links, keep }: { left: [string, string[]]; right: [string, string[]]; links: [number, number][]; keep: "inner" | "left" | "all" }) {
@@ -52,7 +52,7 @@ const Mini = ({ name, head, rows, on, off, tone }: Small) => <table className="b
 const Grids = ({ items, arrows }: Items<Small[]> & { arrows: string[] }) => <div className="flex flex-col items-center gap-2">{items.map((t, i) => <Fragment key={t.name}>{i > 0 && <Down text={arrows[i - 1]} />}<Mini {...t} /></Fragment>)}</div>;
 
 function Nest({ layers }: { layers: [string, string][] }) {
-  return layers.reduceRight<ReactNode>((inner, [a, b], i) => <div className={cx("mx-auto max-w-xl rounded-2xl p-4 sm:p-5", i % 2 ? "bg-brand text-on-brand" : "bg-brand-soft")}><p className="text-base opacity-80">{a}</p><p className="mt-0.5 font-mono text-[0.9375rem]">{b}</p>{inner && <div className="mt-4">{inner}</div>}</div>, null);
+  return layers.reduceRight<ReactNode>((inner, [a, b], i) => <div className={cx("mx-auto max-w-xl rounded-2xl p-4 sm:p-5", i === layers.length - 1 ? "bg-brand text-on-brand" : i % 2 ? "bg-surface text-ink" : "bg-brand-soft text-ink")}><p className="text-base opacity-80">{a}</p><p className="mt-0.5 whitespace-pre-wrap font-mono text-[0.9375rem]">{b}</p>{inner && <div className="mt-4">{inner}</div>}</div>, null);
 }
 
 /** Looking for 64 in a sorted tree. */

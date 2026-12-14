@@ -2,7 +2,7 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { readRun, withTables } from "@/lib/sql-result";
 import { Play, X } from "./icons";
-import { Results } from "./notes-result";
+import { Printed, Results } from "./notes-result";
 import { Button } from "./ui";
 
 const Tables = createContext("");
@@ -34,6 +34,38 @@ export function RunIt({ sql, lone }: { sql: string; lone?: boolean }) {
         {state.kind === "done" && !state.out.length && !state.error && !asks(text) && <p className="mt-3 text-base text-muted">Done. MySQL prints nothing after a change. Add a SELECT below it to see what it did.</p>}
       </div>
       {!lone && <p className="mt-3 pl-1 text-sm text-muted">The institute&rsquo;s five tables are made fresh for every run, so you can&rsquo;t break anything.</p>}
+    </div>
+  );
+}
+
+type Answer = { kind: "idle" | "busy" | "lost" } | { kind: "done"; out: string; error: string; slow: boolean };
+/** The same for Python. What the reader would type is written below the code, one answer on each line. */
+export function RunPython({ code, input }: { code: string; input?: string }) {
+  const id = useId(), [open, setOpen] = useState(false), [text, setText] = useState(code), [typed, setTyped] = useState(input ?? ""), [state, setState] = useState<Answer>({ kind: "idle" }), busy = state.kind === "busy", asks = input !== undefined || /\binput\s*\(/.test(text);
+  async function run() {
+    if (busy || !text.trim()) return;
+    setState({ kind: "busy" });
+    const { runTests } = await import("@/lib/runner"), r = (await runTests("python", [{ name: "main.py", content: text }], [asks ? typed : ""]).catch(() => null))?.[0];
+    setState(r ? { kind: "done", out: r.out.trimEnd(), error: r.ended === "failed" ? r.err.trim().split("\n").at(-1)!.trim() : "", slow: r.ended === "slow" } : { kind: "lost" });
+  }
+  if (!open) return <Button size="sm" variant="secondary" className="mt-3" onClick={() => setOpen(true)}><Play aria-hidden />Run it yourself</Button>;
+  return (
+    <div className="mt-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-3 pl-1"><label htmlFor={id} className="text-base font-medium">Change it and run it</label><Button size="sm" variant="quiet" onClick={() => setOpen(false)}><X aria-hidden />Close</Button></div>
+      <textarea id={id} value={text} autoFocus onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void run(); return; }
+        // Enter keeps the spaces of the line above and adds four after a colon, because in Python they matter.
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) { const el = e.currentTarget, line = el.value.slice(0, el.selectionStart).split("\n").at(-1)!; e.preventDefault(); document.execCommand("insertText", false, `\n${/^ */.exec(line)![0]}${/:\s*$/.test(line) ? "    " : ""}`); }
+      }} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off" rows={Math.min(18, Math.max(4, text.split("\n").length + 1))} className="field mt-2 resize-y overflow-x-auto font-mono text-base leading-[1.7] sm:text-[0.9375rem]" />
+      {asks && <label className="mt-3 block pl-1 text-base font-medium">What you type, one answer on each line<textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={Math.max(1, typed.split("\n").length)} spellCheck={false} className="field mt-2 resize-none font-mono text-base sm:text-[0.9375rem]" /></label>}
+      <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={() => void run()} disabled={busy}><Play aria-hidden />{busy ? "Running" : "Run"}</Button>{(text !== code || typed !== (input ?? "")) && !busy && <Button variant="quiet" onClick={() => { setText(code); setTyped(input ?? ""); setState({ kind: "idle" }); }}>Start over</Button>}<span className="text-sm text-muted max-sm:hidden">or press Ctrl or ⌘ with Enter</span></div>
+      <div aria-live="polite">
+        {busy && <p className="mt-3 text-base text-muted">Running your code. The first run takes a few seconds.</p>}
+        {state.kind === "lost" && <p className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-base text-warn">Python didn&rsquo;t answer. Check your connection and run it again.</p>}
+        {state.kind === "done" && <Printed text={state.out} error={state.error} />}
+        {state.kind === "done" && state.slow && <p className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-base text-warn">It ran for too long, so it was stopped. Is there a loop that never ends?</p>}
+        {state.kind === "done" && !state.out && !state.error && !state.slow && <p className="mt-3 text-base text-muted">It ran, and printed nothing. Use print() to see a value.</p>}
+      </div>
     </div>
   );
 }
