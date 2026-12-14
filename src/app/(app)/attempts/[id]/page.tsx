@@ -20,8 +20,10 @@ const REASON: Record<string, string> = { time: "Time ran out, so your saved answ
 export default async function AttemptPage({ params }: PageProps<"/attempts/[id]">) {
   const user = await requirePageUser();
   const { id } = await params;
-  if (user.role === "student") { await connectDb(); await closeOverdue(user.id); }
-  const r = await attemptForPage(id, user);
+  await connectDb();
+  let [r] = await Promise.all([attemptForPage(id, user), user.role === "student" && closeOverdue(user.id)]);
+  // It may have been handed in just now because the time had run out.
+  if (r?.attempt.status === "in-progress") r = await attemptForPage(id, user);
   if (!r) notFound();
   const { attempt: a, exam, staff, showKey, items } = r, waiting = items.filter((x) => x.a.needsReview).length;
   if (a.status === "in-progress") return <><PageHeader title={exam.title} lead={staff ? `${r.student?.name} is still writing.` : "You're still writing this exam."} /><LinkButton href={staff ? `/exams/${exam._id}/monitor` : `/exams/${exam._id}`}>{staff ? "Open monitor" : "Continue exam"}</LinkButton></>;

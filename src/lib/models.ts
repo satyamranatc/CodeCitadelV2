@@ -263,14 +263,15 @@ export const ProjectBuild = model<T.ProjectBuildDoc>("ProjectBuild", new Schema(
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
   author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
-  image: { type: new Schema({ id: Ref, width: Number, height: Number }, noId), default: null },
-  likes: [Ref], saves: [Ref], reports: [Ref], replies: num(),
+  image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean }, noId), default: null },
+  likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
 }, timestamps), "communityposts");
 export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
   post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, reports: [Ref],
 }, timestamps), "communityreplies");
 /** Photos are small JPEGs made in the browser. Kept apart from posts so reading a feed never loads them. */
-export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), data: { type: Buffer, required: true } }, timestamps), "communityimages");
+export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false } }, timestamps), "communityimages");
+export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
   _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), following: [Ref], paused: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,

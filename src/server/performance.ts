@@ -17,17 +17,16 @@ const day = (d: Date | string | null | undefined) => (d ? dayKey(new Date(d)) : 
 /** Reads everything one student has done, all at once, and turns it into one picture. Every number on the page comes from here. */
 export async function performanceOf(student: ReadyUser) {
   const id = student.id, [classes] = await Promise.all([listClasses(student), closeOverdue(id)]), ids = classes.map((c) => c.id);
-  const [results, work, subs, came, answers, logic, code, reading, interviews, posts, replies] = await Promise.all([
+  const [results, work, subs, came, { rows: answers, marks }, logic, code, reading, interviews, posts, replies] = await Promise.all([
     resultsForStudent(id),
     Classwork.find({ batch: { $in: ids }, type: "assignment", status: "published" }).select("title batch points dueAt createdAt").lean<ClassworkDoc[]>(),
     Submission.find({ student: id, status: { $ne: "draft" } }).select("classwork batch status grade turnedInAt returnedAt").lean<SubmissionDoc[]>(),
     Promise.all(ids.slice(0, 12).map((c) => myAttendance(c, id))),
-    LiveResponse.find({ student: id }).select("activity isCorrect marksEarned pendingReview").batchSize(2000).lean<LiveResponseDoc[]>(),
+    LiveResponse.find({ student: id }).select("activity isCorrect marksEarned pendingReview").batchSize(2000).lean<LiveResponseDoc[]>().then(async (rows) => ({ rows, marks: new Map((await LiveActivity.find({ _id: { $in: rows.map((a) => a.activity) } }).select("marks").lean<LiveActivityDoc[]>()).map((a) => [String(a._id), a.marks])) })),
     logicSummary(id), labDays(id), readingOf(id),
     Interview.find({ _id: { $gte: `${id}:`, $lt: `${id};` }, status: "done" }).select("role createdAt report.overall").sort({ _id: -1 }).lean<InterviewDoc[]>(),
     Post.find({ author: id }).select("createdAt").sort({ _id: -1 }).limit(500).lean<PostDoc[]>(), Reply.find({ author: id }).select("createdAt").sort({ _id: -1 }).limit(500).lean<ReplyDoc[]>(),
   ]);
-  const marks = new Map((await LiveActivity.find({ _id: { $in: answers.map((a) => a.activity) } }).select("marks").lean<LiveActivityDoc[]>()).map((a) => [String(a._id), a.marks]));
   const turned = new Map(subs.map((s) => [String(s.classwork), s])), done = work.flatMap((w) => { const s = turned.get(String(w._id)); return s ? [{ w, s }] : []; }), now = Date.now();
   // Marks still to come don't count against anyone, and neither does work that was due before they joined.
   const judged = answers.filter((a) => !a.pendingReview && marks.has(String(a.activity))), marked = results.filter((r) => r.exam && !r.pending), held = came.reduce((n, a) => n + a.held, 0), talks = interviews.filter((i) => i.report);

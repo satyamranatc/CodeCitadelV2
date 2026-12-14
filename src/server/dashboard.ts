@@ -7,9 +7,10 @@ import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/typ
 import { listClasses } from "./classes";
 
 export async function examsForStudent(user: ReadyUser) {
-  const mine = await Batch.find({ students: user.id }).distinct("_id");
-  const exams = await Exam.find({ status: { $in: ["published", "expired"] }, $or: [{ examType: "open" }, { batches: { $in: mine } }] }).sort({ startDate: -1 }).limit(200).lean<ExamDoc[]>();
-  const attempts = await Attempt.find({ studentId: user.id, examId: { $in: exams.map((e) => e._id) } }).select("-answers").lean<AttemptDoc[]>();
+  const [exams, attempts] = await Promise.all([
+    Batch.find({ students: user.id }).distinct("_id").then((mine) => Exam.find({ status: { $in: ["published", "expired"] }, $or: [{ examType: "open" }, { batches: { $in: mine } }] }).sort({ startDate: -1 }).limit(200).lean<ExamDoc[]>()),
+    Attempt.find({ studentId: user.id }).select("-answers").lean<AttemptDoc[]>(),
+  ]);
   const byExam = new Map(attempts.map((a) => [String(a.examId), a]));
   return exams.map((exam) => ({ exam, phase: examPhase(exam), attempt: byExam.get(String(exam._id)) ?? null }));
 }
@@ -26,9 +27,9 @@ export interface WeekItem { at: Date | string; title: string; href: string; what
 
 export async function studentHome(user: ReadyUser) {
   // Exams and results don't need the class list, so they don't wait for it.
-  const [classes, exams, results] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id)]);
+  const [classes, exams, results, given] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id), Submission.find({ student: user.id, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()]);
   const work = await Classwork.find({ batch: { $in: classes.map((c) => c.id) }, type: "assignment", status: "published" }).select("title batch dueAt allowLate").sort({ dueAt: 1 }).lean<ClassworkDoc[]>();
-  const done = new Set((await Submission.find({ student: user.id, classwork: { $in: work.map((w) => w._id) }, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()).map((s) => String(s.classwork)));
+  const done = new Set(given.map((s) => String(s.classwork)));
   const nameOf = new Map(classes.map((c) => [c.id, c.name]));
   const todo = [
     ...exams.filter((e) => e.phase === "open" && (!e.attempt || e.attempt.status === "in-progress")).map((e) => ({

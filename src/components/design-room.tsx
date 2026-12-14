@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
 import { toast } from "sonner";
 import { compare, PARTS, PASS, PERFECT, type Issue, type Part } from "@/lib/design/compare";
 import { measure, PHONE } from "@/lib/design/measure";
@@ -9,11 +9,14 @@ import { checkDesign, explainDesign, saveDesign } from "@/server/actions/design"
 import { CodeArea } from "./code-area";
 import { Outline, Page, Stage } from "./design-stage";
 import { ArrowRight, Check, CloudOff, Sparkle, X } from "./icons";
+import { ActionButton } from "./client";
 import { Button, cx, LinkButton, Ring } from "./ui";
 
 interface Saved { html: string; css: string; best: number; solved: boolean; review: DesignReview | null }
 interface Result { points: number; parts: { part: Part; got: number; of: number }[]; issues: Issue[]; solved: boolean; isNew: boolean; best: number; next: { id: string; title: string } | null }
-type Tab = "design" | "html" | "css" | "yours" | "result";
+type Tab = "html" | "css" | "result";
+/** A wide screen shows the goal and the output together. A phone shows one at a time. */
+type View = "goal" | "yours" | "slide" | "overlap";
 const LEVEL = ["", "Easy", "Medium", "Hard"], TOLD = ["Keep going", "Getting closer", "Nearly there", "Solved", "Pixel perfect"];
 const told = (p: number) => TOLD[p >= PERFECT ? 4 : p >= PASS ? 3 : p >= 6 ? 2 : p >= 3 ? 1 : 0]!;
 const Pills = <T extends string>({ label, items, value, onChange, className }: { label: string; items: (readonly [T, string])[]; value: T; onChange: (v: T) => void; className?: string }) => <div role="group" aria-label={label} className={cx("flex rounded-xl bg-sunken p-1", className)}>{items.map(([k, name]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={cx("min-h-9 flex-1 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors", k === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{name}</button>)}</div>;
@@ -36,11 +39,12 @@ type Facts = ReturnType<typeof factsOf>;
 export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved | null; hasAi: boolean }) {
   const start = useMemo(() => starterOf(t), [t]), htmlOnly = t.group === "html";
   const [html, setHtml] = useState(saved?.html ?? start.html), [css, setCss] = useState(saved?.css ?? start.css), [shown, setShown] = useState({ html, css });
-  const [tab, setTab] = useState<Tab>(t.group === "components" ? "css" : "html"), [phone, setPhone] = useState(false), [mode, setMode] = useState<"both" | "slide" | "difference">("both"), [slide, setSlide] = useState(50);
+  const [tab, setTab] = useState<Tab>(t.group === "components" ? "css" : "html"), [phone, setPhone] = useState(false), [view, setView] = useState<View>("goal"), [split, setSplit] = useState(50), [slide, setSlide] = useState(50);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(saved ? "saved" : "new"), [busy, setBusy] = useState(false), [live, setLive] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null), [review, setReview] = useState<DesignReview | null>(saved?.review ?? null), [reading, setReading] = useState(false), [spot, setSpot] = useState<Issue | null>(null), [facts, setFacts] = useState<Facts | null>(null), [done, setDone] = useState(saved?.solved ?? false);
   const now = useRef({ html, css, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }), [tall, setTall] = useState({ want: t.height, got: t.height });
-  const width = phone ? PHONE : t.width, sheet = htmlOnly ? t.css : shown.css, code = tab === "css" && !htmlOnly ? "css" : "html";
+  const width = phone ? PHONE : t.width, sheet = htmlOnly ? t.css : shown.css, code = tab === "css" && !htmlOnly ? "css" : "html", together = view === "goal" || view === "yours";
+  const goalBox = useRef<HTMLDivElement>(null), yoursBox = useRef<HTMLDivElement>(null);
 
   const save = useCallback(async () => {
     const n = now.current; if (!n.dirty) return;
@@ -54,7 +58,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
     clearTimeout(n.timer); n.timer = setTimeout(() => void save(), 2500);
   };
   useEffect(() => { const id = setTimeout(() => setShown({ html, css }), 250); return () => clearTimeout(id); }, [html, css]);
-  // The number at the top moves while you work. It is worked out here; only Check sends anything.
+  // The number at the top moves while you work. It is worked out here; only Submit sends anything.
   useEffect(() => {
     let off = false;
     const id = setTimeout(() => { if (shown.html !== start.html || shown.css !== start.css) void measure(t, shown.html, shown.css).then((m) => { if (!off) setLive(compare(t.group, m.views, m.must).points); }, () => {}); }, 450);
@@ -81,46 +85,66 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
     const b = e.currentTarget.getBoundingClientRect(), doc = e.currentTarget.parentElement?.querySelector("iframe")?.contentDocument, el = doc?.elementFromPoint(((e.clientX - b.left) / b.width) * width, ((e.clientY - b.top) / b.height) * tall.want);
     if (el && el !== doc!.documentElement) setFacts(factsOf(el));
   };
-  const look = (i: Issue) => { setSpot(i); setMode("both"); setFacts(null); if (t.phone) setPhone(Boolean(i.phone)); setTab((x) => (matchMedia("(max-width: 1023px)").matches ? (i.at ? "design" : "yours") : x)); };
+  const look = (i: Issue) => { setSpot(i); setView(i.at ? "goal" : "yours"); setFacts(null); if (t.phone) setPhone(Boolean(i.phone)); };
+  const turn = (v: View) => { setView(v); setSpot(null); setFacts(null); };
+  /** Scrolling one page moves the other, so the same part of both is in view. */
+  const follow = (e: UIEvent<HTMLDivElement>) => { const other = e.currentTarget === goalBox.current ? yoursBox.current : goalBox.current; if (other && e.currentTarget.matches(":hover")) other.scrollTop = e.currentTarget.scrollTop; };
+  const startAgain = async () => { write("html", start.html); write("css", start.css); setResult(null); setLive(null); setTab(t.group === "components" ? "css" : "html"); return { ok: true as const, message: "Back to the start" }; };
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${text} copied`), () => toast.error("Couldn’t copy. Select it by hand."));
   const onWant = useCallback((h: number) => setTall((x) => (x.want === h ? x : { ...x, want: h })), []), onGot = useCallback((h: number) => setTall((x) => (x.got === h ? x : { ...x, got: h })), []);
-  const both = Math.max(tall.want, tall.got), small = t.height <= 450 && !phone, wrong = spot && Boolean(spot.phone) === phone;
+  const both = Math.max(tall.want, tall.got), small = t.height <= 450, wrong = spot && Boolean(spot.phone) === phone, match = live === null ? null : Math.round(live * 10);
+  const paneHead = "flex min-h-11 shrink-0 items-center gap-3 border-b border-line px-4", canvas = "min-h-0 flex-1 overflow-auto overscroll-contain bg-sunken";
 
-  const colours = <ul aria-label="Colours in this design" className="flex flex-wrap gap-1.5">{coloursOf(t.css).map((c) => <li key={c}><button type="button" onClick={() => copy(c)} className="num flex min-h-9 items-center gap-2 rounded-lg border border-line px-2 font-mono text-[0.8125rem] transition-colors hover:border-brand"><span aria-hidden className="size-4 rounded border border-black/10" style={{ background: c }} />{c}</button></li>)}</ul>;
-  const design = (
-    <section aria-label="The design" className={cx("rounded-2xl border border-line bg-surface", tab !== "design" && "max-lg:hidden")}>
-      <header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4"><h2 className="mr-auto text-base">{mode === "both" ? "The design" : mode === "slide" ? "Design and yours" : "Black means it matches"}</h2>
-        {t.phone && <Pills label="Width" value={phone ? "phone" : "wide"} items={[["wide", "Wide"], ["phone", "Phone"]]} onChange={(v) => { setPhone(v === "phone"); setFacts(null); setSpot(null); }} />}
-        <Pills label="Compare" value={mode} items={[["both", "Measure"], ["slide", "Slide"], ["difference", "Overlap"]]} onChange={(v) => { setMode(v); setSpot(null); }} /></header>
-      <div className="border-y border-line bg-sunken"><Stage half={small && mode === "both"} width={width} height={mode === "both" ? tall.want : both}>
-        <Page html={t.html} css={t.css} width={width} height={t.height} title="The design" onSize={onWant} />
-        {mode === "both" ? <><div className="absolute inset-0 cursor-crosshair touch-pan-y" onPointerMove={(e) => e.pointerType === "mouse" && point(e)} onPointerDown={point} onPointerLeave={(e) => e.pointerType === "mouse" && setFacts(null)} />{facts && <Outline at={facts.at} label={facts.tag} />}{!facts && wrong && spot.at && <Outline at={spot.at} label="Look here" />}</>
-          : <div className="absolute inset-0" style={mode === "slide" ? { clipPath: `inset(0 0 0 ${slide}%)` } : { mixBlendMode: "difference" }}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your page on top" /></div>}
-        {mode === "slide" && <span aria-hidden className="absolute inset-y-0 bg-[#ec4899]" style={{ left: `${slide}%`, width: "calc(var(--px) * 2)" }} />}
-      </Stage></div>
-      <div className="min-h-14 px-3 py-2.5 sm:px-4">{mode === "slide" ? <label className="flex items-center gap-3 text-sm text-muted">Design<input type="range" min={0} max={100} value={slide} onChange={(e) => setSlide(Number(e.target.value))} className="min-h-9 flex-1 accent-(--brand)" />Yours</label> : mode === "difference" ? <p className="text-sm text-muted">Your page lies on top of the design. Anything that isn’t black is different.</p>
-        : facts ? <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{facts.rows.map(([k, v]) => <div key={k} className="flex gap-1.5"><dt className="text-muted">{k}</dt><dd className="num font-medium">{v}</dd></div>)}</dl> : <><p className="mb-2 text-sm text-muted">Point at anything on the design to measure it.{coloursOf(t.css).length > 0 && " Press a colour to copy it."}</p>{colours}</>}</div>
+  const goal = (
+    <section aria-label="The goal" className={cx("flex min-h-0 flex-1 flex-col", view !== "goal" && "max-lg:hidden")}>
+      <header className={cx(paneHead, "max-lg:hidden")}><h2 className="text-sm">Goal</h2><p className="truncate text-sm text-muted">Point at anything to measure it</p></header>
+      <div ref={goalBox} onScroll={follow} className={canvas}><Stage fit={small} width={width} height={tall.want}><Page html={t.html} css={t.css} width={width} height={t.height} title="The goal" onSize={onWant} />
+        <div className="absolute inset-0 cursor-crosshair touch-pan-y" onPointerMove={(e) => e.pointerType === "mouse" && point(e)} onPointerDown={point} onPointerLeave={(e) => e.pointerType === "mouse" && setFacts(null)} />{facts && <Outline at={facts.at} label={facts.tag} />}{!facts && wrong && spot.at && <Outline at={spot.at} label="Look here" show />}</Stage></div>
     </section>
   );
+  // Below both pages, so the two are always drawn at the same size.
+  const measured = (
+      <div className="flex min-h-13 shrink-0 items-center overflow-x-auto border-t border-line px-4 [scrollbar-width:none]">{facts ? <dl className="flex gap-x-4 text-sm whitespace-nowrap">{facts.rows.map(([k, v]) => <div key={k} className="flex gap-1.5"><dt className="text-muted">{k}</dt><dd className="num font-medium">{v}</dd></div>)}</dl>
+        : <ul aria-label="Colours in this design. Press one to copy it." className="flex gap-1.5">{coloursOf(t.css).map((c) => <li key={c}><button type="button" title="Copy" onClick={() => copy(c)} className="num flex min-h-9 items-center gap-2 rounded-lg border border-line px-2 font-mono text-[0.8125rem] transition-colors hover:border-brand"><span aria-hidden className="size-4 rounded border border-black/10" style={{ background: c }} />{c}</button></li>)}</ul>}</div>
+  );
   const yours = (
-    <section aria-label="Your page" className={cx("rounded-2xl border border-line bg-surface", tab !== "yours" && "max-lg:hidden", mode !== "both" && "lg:hidden")}>
-      <header className="flex items-center gap-2 px-3 py-3 sm:px-4"><h2 className="mr-auto text-base">Yours</h2>{live !== null && <span className="num text-sm text-muted">{Math.round(live * 10)}% match</span>}</header>
-      <div className="overflow-hidden rounded-b-2xl border-t border-line bg-sunken"><Stage half={small} width={width} height={tall.got}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your page" onSize={onGot} />{wrong && spot.mine && <Outline at={spot.mine} label="Yours" />}</Stage></div>
+    <section aria-label="Your output" className={cx("flex min-h-0 flex-1 flex-col lg:border-t lg:border-line", view !== "yours" && "max-lg:hidden")}>
+      <header className={cx(paneHead, "max-lg:hidden")}><h2 className="text-sm">Your output</h2><p className="truncate text-sm text-muted">Changes as you type</p></header>
+      <div ref={yoursBox} onScroll={follow} className={canvas}><Stage fit={small} width={width} height={tall.got}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your output" onSize={onGot} />{wrong && spot.mine && <Outline at={spot.mine} label="Yours" show />}</Stage></div>
+    </section>
+  );
+  const overlay = (
+    <section aria-label="Compare" className="flex min-h-0 flex-1 flex-col">
+      <div className={canvas}><Stage fit={small} width={width} height={both}><Page html={t.html} css={t.css} width={width} height={t.height} title="The goal" onSize={onWant} />
+        <div className="absolute inset-0" style={view === "slide" ? { clipPath: `inset(0 0 0 ${slide}%)` } : { mixBlendMode: "difference" }}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your output on top" onSize={onGot} /></div>
+        {view === "slide" && <span aria-hidden className="absolute inset-y-0 bg-[#ec4899]" style={{ left: `${slide}%`, width: "calc(var(--px) * 2)" }} />}</Stage></div>
+      <div className="flex min-h-13 shrink-0 items-center border-t border-line px-4 text-sm">{view === "slide" ? <label className="flex flex-1 items-center gap-3 text-muted">Goal<input type="range" aria-label="How much of the goal to show" min={0} max={100} value={slide} onChange={(e) => setSlide(Number(e.target.value))} className="min-h-9 flex-1 accent-(--brand)" />Yours</label> : <p className="text-muted">Black means it matches. Any other colour is a difference.</p>}</div>
     </section>
   );
   return (
-    <div className="flex flex-col lg:h-[calc(100dvh-4.5rem)] lg:min-h-[34rem]">
+    <div data-workspace className="flex flex-col lg:h-[calc(100dvh-2rem)] lg:min-h-[34rem]" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) { e.preventDefault(); void check(); } }}>
       <div className="mb-3 flex items-center gap-3">
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl">{t.title}</h1><p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite"><span>{LEVEL[t.level]}</span><span aria-hidden>·</span>{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : "Saves by itself"}</p></div>
-        {live !== null && <Ring key="live" value={live * 10} className="size-12"><span className="num text-sm font-semibold">{Math.round(live * 10)}</span><span className="sr-only">% match right now</span></Ring>}
-        <Button onClick={() => void check()} disabled={busy} className="min-w-28">{busy ? "Checking" : "Check"}</Button>
+        {match !== null && <p className="flex items-center gap-2"><Ring key="live" value={match} className="size-12"><span className="num text-sm font-semibold">{match}</span></Ring><span className="text-sm text-muted max-sm:sr-only">% match</span></p>}
+        <Button onClick={() => void check()} disabled={busy} title="Command or Ctrl and Enter" className="min-w-28">{busy ? "Checking" : "Submit"}</Button>
       </div>
-      <p className="mb-3 max-w-[85ch]">{t.ask}</p>
-      <Pills label="Show" className="mb-3 overflow-x-auto [scrollbar-width:none] lg:hidden" value={tab} onChange={setTab} items={([["design", "Design"], ["html", "HTML"], ...(htmlOnly ? [] : [["css", "CSS"]]), ["yours", "Yours"], ["result", "Result"]] as [Tab, string][])} />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:pr-1">{design}{yours}</div>
-        <div className={cx("flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface max-lg:h-[calc(100dvh-21rem)] max-lg:min-h-80", (tab === "design" || tab === "yours") && "max-lg:hidden", tab === "result" && "max-lg:h-auto")}>
-          <div className="flex items-center border-b border-line max-lg:hidden">{([["html", "index.html"], ...(htmlOnly ? [] : [["css", "styles.css"]]), ["result", "Result"]] as [Tab, string][]).map(([k, name]) => { const on = k === "result" ? tab === "result" : tab !== "result" && code === k; return <button key={k} type="button" aria-pressed={on} onClick={() => setTab(k)} className={cx("min-h-12 border-b-2 px-4 font-medium transition-colors", on ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>{name}</button>; })}</div>
+      <p className="mb-3 max-w-[110ch]">{t.ask}</p>
+      <div style={{ "--split": `${split}%` } as CSSProperties} className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-0">
+        {/* On a phone the pages stay above the code, so both are in view while writing. */}
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface max-lg:h-[38dvh] max-lg:min-h-64 lg:order-3 lg:min-w-0 lg:flex-1">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line p-2">
+            <Pills label="Show" className="max-sm:flex-1 lg:hidden" value={view} items={[["goal", "Goal"], ["yours", "Output"], ["slide", "Slide"], ["overlap", "Overlap"]]} onChange={turn} />
+            <Pills label="Compare" className="max-lg:hidden" value={together ? "goal" : view} items={[["goal", "Both"], ["slide", "Slide"], ["overlap", "Overlap"]]} onChange={turn} />
+            {t.phone && <Pills label="Width" value={phone ? "phone" : "wide"} items={[["wide", "Wide"], ["phone", "Phone"]]} onChange={(v) => { setPhone(v === "phone"); setFacts(null); setSpot(null); }} />}
+          </div>
+          {together ? <>{goal}{yours}{measured}</> : overlay}
+        </div>
+        <div role="separator" aria-label="Width of the code" aria-orientation="vertical" aria-valuenow={Math.round(split)} aria-valuemin={30} aria-valuemax={70} tabIndex={0} className="group order-2 hidden w-4 shrink-0 cursor-col-resize touch-none place-items-center outline-none lg:grid"
+          onKeyDown={(e) => { const by = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (by) { e.preventDefault(); setSplit((x) => Math.min(70, Math.max(30, x + by))); } }}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={(e) => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const b = e.currentTarget.parentElement!.getBoundingClientRect(); setSplit(Math.min(70, Math.max(30, ((e.clientX - b.left) / b.width) * 100))); }} onDoubleClick={() => setSplit(50)}><span className="h-12 w-1 rounded-full bg-line-strong transition-colors group-hover:bg-brand group-focus-visible:bg-brand" /></div>
+        <div className={cx("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:order-1 lg:w-(--split) lg:shrink-0", tab !== "result" && "max-lg:h-[48dvh] max-lg:min-h-80")}>
+          <div className="flex shrink-0 items-center border-b border-line pr-2">{([["html", "index.html"], ...(htmlOnly ? [] : [["css", "styles.css"]]), ["result", "Result"]] as [Tab, string][]).map(([k, name]) => { const on = k === tab; return <button key={k} type="button" aria-pressed={on} onClick={() => setTab(k)} className={cx("min-h-12 border-b-2 px-4 font-medium transition-colors max-sm:px-3", on ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>{name}</button>; })}
+            <ActionButton variant="quiet" size="sm" className="ml-auto" action={startAgain} confirm={{ title: "Start again?", body: "Your code for this design goes back to how it was when you first opened it. Your best score stays.", cta: "Start again" }}>Reset</ActionButton></div>
           <div className={cx("min-h-0 flex-1", tab === "result" && "hidden")}>
             <CodeArea file="index.html" label="Your HTML" value={html} onChange={(v) => write("html", v)} hidden={code !== "html"} line={review?.fix?.file === "html" ? review.fix.line : null} />
             {!htmlOnly && <CodeArea file="styles.css" label="Your CSS" value={css} onChange={(v) => write("css", v)} hidden={code !== "css"} line={review?.fix?.file === "css" ? review.fix.line : null} />}
@@ -134,7 +158,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
 
 const Before = ({ t, review, best }: { t: Task; review: DesignReview | null; best: number }) => (
   <div className="space-y-6">
-    {best > 0 && <p>Your best so far is <strong className="num">{best} of 10</strong>. Press Check to see the differences again.</p>}
+    {best > 0 && <p>Your best so far is <strong className="num">{best} of 10</strong>. Press Submit to see the differences again.</p>}
     {review && <Advice review={review} />}
     <div><h2 className="text-lg">What is checked</h2><ul className="mt-2.5 space-y-2">{t.must.map((m) => <li key={m.say} className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />{m.say}</li>)}<li className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />Places, sizes, colours and letters match the design{t.phone && ", on a wide screen and on a phone"}</li></ul></div>
     <p className="rounded-xl bg-brand-soft p-4"><span className="font-medium text-brand-strong">Tip.</span> {t.tip}</p>

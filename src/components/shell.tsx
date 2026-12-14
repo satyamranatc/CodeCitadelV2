@@ -126,7 +126,7 @@ export function Shell({ name, photo, role, unlock, children }: { unlock: Unlock 
       </aside>
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9">{children}</main>
+        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9 has-data-workspace:max-w-none has-data-workspace:py-4 lg:has-data-workspace:px-5">{children}</main>
       </div>
       <TabBar role={role} name={name} photo={photo} />
     </div>

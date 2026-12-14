@@ -5,18 +5,20 @@ import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Batch, Exam, Member, Notice, Post, Reply, User } from "@/lib/models";
+import { photoUrl } from "@/lib/cloud-photos";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
+import { groupNames } from "./groups";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null;
+  id: string; kind: PostKind; author: Person; text: string; code: string; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string } | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: PostView[]; next: string | null }
-export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; before?: string }
+export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; before?: string }
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 /** Teachers look after students' posts, and the admin looks after everyone's. */
@@ -29,13 +31,15 @@ async function peopleById(ids: Id[]) {
 }
 
 /** True while this student's timer is running on a graded exam, when a place to ask for answers has to be shut. */
-export async function inExam(user: ReadyUser) {
-  if (user.role !== "student") return false;
-  const open = await Attempt.find({ studentId: user.id, status: "in-progress", startedAt: { $gt: new Date(Date.now() - 12 * 3600_000) } }).select("examId startedAt extraMinutes").lean<AttemptDoc[]>();
-  if (!open.length) return false;
-  const exams = await Exam.find({ _id: { $in: open.map((a) => a.examId) }, kind: { $ne: "quiz" } }).select("duration").lean<ExamDoc[]>();
-  return open.some((a) => { const e = exams.find((x) => String(x._id) === String(a.examId)); return e && +new Date(a.startedAt) + (e.duration + (a.extraMinutes ?? 0)) * 60_000 > Date.now(); });
-}
+export const inExam = async (user: ReadyUser) => user.role === "student" && writing(user.id);
+/** One trip to the database, remembered for one page view, because the layout and the page both ask. */
+const writing = cache(async (id: string) => {
+  const open = await Attempt.aggregate<Pick<AttemptDoc, "startedAt" | "extraMinutes"> & { exam: Pick<ExamDoc, "duration" | "kind">[] }>([
+    { $match: { studentId: oid(id), status: "in-progress", startedAt: { $gt: new Date(Date.now() - 12 * 3600_000) } } },
+    { $lookup: { from: Exam.collection.name, localField: "examId", foreignField: "_id", as: "exam", pipeline: [{ $project: { duration: 1, kind: 1 } }] } }, { $project: { startedAt: 1, extraMinutes: 1, exam: 1 } },
+  ]);
+  return open.some(({ exam: [e], ...a }) => e && e.kind !== "quiz" && +new Date(a.startedAt) + (e.duration + (a.extraMinutes ?? 0)) * 60_000 > Date.now());
+});
 /** For pages: the member, or null while their exam runs. Every page asks, since a layout doesn't run again between pages. */
 export const openCommunity = cache(async (...roles: Role[]) => {
   const user = await requirePageUser(...roles);
@@ -46,19 +50,25 @@ export async function refuseInExam(user: ReadyUser) {
   if (await inExam(user)) throw new UserError("The community is closed to you until your exam ends.");
 }
 
+/** Everyone who writes here passes this first. */
+export async function mayWrite(user: ReadyUser) {
+  const [me] = await Promise.all([Member.findById(user.id).select("paused").lean<MemberDoc>(), refuseInExam(user)]);
+  if (me?.paused) throw new UserError("A teacher has paused your posting. Talk to them about it.");
+}
+
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, code: 1, image: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, code: 1, image: 1, group: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
 
 async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
-  const who = await peopleById(rows.map((r) => r.author));
+  const [who, groups] = await Promise.all([peopleById(rows.map((r) => r.author)), groupNames(rows.flatMap((r) => r.group ?? []))]);
   return rows.map((r) => {
-    const author = who(r.author), canDelete = author.id === user.id || canModerate(user, author.role);
+    const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = author.id === user.id || canModerate(user, author.role);
     return {
-      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height },
+      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
     };
   });
@@ -70,6 +80,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   const match: Record<string, unknown> = isStaff(user) ? {} : { $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] };
   if (q.before && isValidObjectId(q.before)) match._id = { $lt: oid(q.before) };
   if (q.by) { if (!isValidObjectId(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
+  if (q.group) { if (!isValidObjectId(q.group)) return { posts: [], next: null }; match.group = oid(q.group); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
   if (q.tab === "photos") match.image = { $ne: null };
@@ -93,9 +104,8 @@ export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(a
 
 export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  const person = await User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>();
+  const [person, member, me, followers, posts] = await Promise.all([User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id })]);
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
-  const [member, me, followers, posts] = await Promise.all([Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id })]);
   return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
@@ -103,13 +113,13 @@ export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 const recent = (days: number) => ({ $match: { _id: { $gt: mongoose.Types.ObjectId.createFromTime(Math.floor(Date.now() / 1000) - days * 86_400) } } });
 /** What the side column shows: popular topics, people worth following, and whether anything new has happened. */
 export async function around(user: ReadyUser) {
-  const [tags, active, me, newest] = await Promise.all([
+  const [tags, active, me, newest, teachers] = await Promise.all([
     cached("community:tags", 60_000, () => Post.aggregate<{ _id: string; n: number }>([recent(30), { $unwind: "$tags" }, { $group: { _id: "$tags", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 8 }])),
     cached("community:active", 60_000, () => Post.aggregate<{ _id: Id }>([recent(60), { $group: { _id: "$author", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 30 }])),
     Member.findById(user.id).lean<MemberDoc>(), Notice.findOne({ to: user.id }).sort({ at: -1 }).select("at").lean<NoticeDoc>(),
+    user.role === "student" ? Batch.distinct("teacherId", { students: user.id }) : [],
   ]);
   const known = new Set([user.id, ...(me?.following ?? []).map(String)]);
-  const teachers = user.role === "student" ? await Batch.distinct("teacherId", { students: user.id }) : [];
   const ids = [...new Set([...teachers, ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
   return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: Boolean(newest && (!me?.seenAt || newest.at > me.seenAt)) };
 }

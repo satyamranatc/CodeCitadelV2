@@ -6,13 +6,12 @@ import { dayNames, grouped, span } from "@/lib/attendance";
 import { plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
 import { classForPage } from "@/server/classes";
-import { activeSession } from "@/server/live";
+import { liveNow } from "@/server/live";
 
 export default async function ClassLayout({ children, params }: LayoutProps<"/classes/[id]">) {
   const user = await requirePageUser();
   const { id } = await params;
-  const { batch, canTeach } = await classForPage(id, user);
-  const live = await activeSession(batch._id);
+  const [{ batch, canTeach }, live] = await Promise.all([classForPage(id, user), liveNow(id)]);
   const base = `/classes/${id}`;
   return (
     <>

@@ -6,14 +6,14 @@ import { Badge, DateTile, List, Row, Section } from "@/components/ui";
 import { fmtDateTime, plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
 import { classForPage } from "@/server/classes";
-import { activeSession, pastSessions } from "@/server/live";
+import { liveNow, pastSessions } from "@/server/live";
 export const metadata: Metadata = { title: "Live class" };
 /** Where a live class starts, or is waited for. Once it is live, everything happens in its own room. */
 export default async function Live({ params }: PageProps<"/classes/[id]/live">) {
   const user = await requirePageUser();
   const { id } = await params;
-  const { batch, canTeach } = await classForPage(id, user);
-  if (await activeSession(batch._id)) redirect(`/live/${id}`);
+  const [{ batch, canTeach }, live] = await Promise.all([classForPage(id, user), liveNow(id)]);
+  if (live) redirect(`/live/${id}`);
   const past = await pastSessions(id, user.id);
   return (
     <div className="space-y-8"><LiveLobby classId={id} canTeach={canTeach} archived={Boolean(batch.archivedAt)} />

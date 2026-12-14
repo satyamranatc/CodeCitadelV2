@@ -19,7 +19,7 @@ const OWN: Spec[] = [
   ["monitorevents", { examId: 1, _id: 1 }], ["monitorevents", { attemptId: 1, at: 1 }],
   ["communityposts", { author: 1, _id: -1 }], ["communityposts", { tags: 1, _id: -1 }], ["communityposts", { saves: 1, _id: -1 }], ["communityreplies", { post: 1, _id: 1 }],
   ["communitymembers", { following: 1 }], ["communitynotices", { to: 1, at: -1 }], ["communitynotices", { at: 1 }, { expireAfterSeconds: 90 * 86_400 }],
-  ["solves", { user: 1, solvedAt: 1 }], ["designs", { user: 1, solvedAt: 1 }], ["projectideas", { published: 1, _id: -1 }], ["projectbuilds", { idea: 1 }], ["communityposts", { kind: 1, _id: -1 }],
+  ["solves", { user: 1, solvedAt: 1 }], ["designs", { user: 1, solvedAt: 1 }], ["projectideas", { published: 1, _id: -1 }], ["projectbuilds", { idea: 1 }], ["communityposts", { kind: 1, _id: -1 }], ["communityposts", { group: 1, _id: -1 }],
   ["appsessions", { user: 1 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
   ["ratelimits", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
 ];

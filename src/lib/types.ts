@@ -213,9 +213,10 @@ export interface ProjectIdeaDoc { _id: Id; author: Id; subject: string; title: s
 export interface ProjectBuildDoc { _id: string; idea: Id; user: Id; done: number[]; link: string; doneAt: Date | null; at: Date }
 
 export type PostKind = "talk" | "built" | "found" | "help" | "win";
-export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number } | null; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
+export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean } | null; group?: Id | null; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
-export interface PostImageDoc { _id: Id; owner: Id; data: Buffer }
+export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
+export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface MemberDoc { _id: Id; bio: string; link?: string; following: Id[]; paused: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
 

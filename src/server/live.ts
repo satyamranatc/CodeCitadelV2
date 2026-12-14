@@ -1,6 +1,9 @@
 import "server-only";
+import { cache } from "react";
+import { isValidObjectId } from "mongoose";
 import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
+import { connectDb } from "@/lib/db";
 import { Batch, LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
 import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
 import { IDLE_LIMIT_MS } from "./classes";
@@ -20,6 +23,8 @@ export async function activeSession(batchId: AnyId) {
   }
   return session;
 }
+/** For pages: asked alongside the class itself, and once for the layout and the page together. */
+export const liveNow = cache(async (id: string) => (isValidObjectId(id) ? (await connectDb(), activeSession(id)) : null));
 /** Also how open screens learn that something changed: the live hub watches `updatedAt`. */
 export const touch = (id: AnyId) => LiveSession.updateOne({ _id: id }, { lastActivityAt: new Date() });
 

@@ -4,11 +4,16 @@ import type { Rect } from "@/lib/design/compare";
 import { pageOf, SANDBOX } from "@/lib/design/measure";
 import { cx } from "./ui";
 
-/** The width of an element as it changes. */
-function useWidth(ref: RefObject<HTMLElement | null>) {
-  const [w, setW] = useState(0);
-  useEffect(() => { const el = ref.current; if (!el) return; const o = new ResizeObserver(([e]) => setW(e!.contentRect.width)); o.observe(el); return () => o.disconnect(); }, [ref]);
-  return w;
+/** The room an element has, and the height of the box it scrolls in, as they change. */
+function useRoom(ref: RefObject<HTMLElement | null>) {
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current, box = el?.parentElement; if (!el || !box) return;
+    const o = new ResizeObserver(() => setRoom((r) => (r.w === el.clientWidth && r.h === box.clientHeight ? r : { w: el.clientWidth, h: box.clientHeight })));
+    o.observe(el); o.observe(box);
+    return () => o.disconnect();
+  }, [ref]);
+  return room;
 }
 
 /** Makes a frame as tall as its page. It goes back to the design's own height first, so a page that got shorter shrinks again. */
@@ -33,12 +38,13 @@ export function Page({ html, css, width, height, title, onSize, className }: { h
 }
 
 /** Draws a page of any width to fit the room there is. `children` are drawn on top, in the page's own pixels. */
-export function Stage({ width, height, children, className, half }: { width: number; height: number; children: ReactNode; className?: string; /** Leaves room for a second one below it on a wide screen, so both are in view. */ half?: boolean }) {
-  const box = useRef<HTMLDivElement>(null), room = useWidth(box), max = half && room && window.innerWidth >= 1024 ? Math.max(170, (window.innerHeight - 440) / 2) : 0, scale = room ? Math.min(1, room / width, max ? max / height : 1) : 0;
+export function Stage({ width, height, children, className, fit }: { width: number; height: number; children: ReactNode; className?: string; /** Also fits the height of the box it's in, as long as the page stays readable. */ fit?: boolean }) {
+  const box = useRef<HTMLDivElement>(null), room = useRoom(box), scale = room.w ? Math.min(1, room.w / width, fit && room.h ? Math.max(room.h / height, Math.min(0.6, room.w / width)) : 1) : 0;
   return <div ref={box} className={cx("w-full overflow-hidden", className)} style={{ height: scale ? height * scale : undefined, aspectRatio: scale ? undefined : `${width} / ${height}` }}><div className="relative mx-auto" style={{ width: width * scale, height: height * scale }}><div className={cx("absolute top-0 left-0 origin-top-left", !scale && "invisible")} style={{ width, height, transform: `scale(${scale || 1})`, "--px": `${1 / (scale || 1)}px` } as CSSProperties}>{children}</div></div></div>;
 }
 /** A picture of a design for the list. */
 export const Thumb = ({ html, css, width, height }: { html: string; css: string; width: number; height: number }) => <div aria-hidden className="pointer-events-none aspect-[16/10] overflow-hidden bg-white"><Stage width={width} height={Math.max(height, Math.round(width * 0.625))}><Page html={html} css={css} width={width} height={Math.max(height, Math.round(width * 0.625))} title="" /></Stage></div>;
 
 /** A frame around something on the page, with the same thickness however small the page is drawn. */
-export const Outline = ({ at, tone = "brand", label }: { at: Rect; tone?: "brand" | "danger"; label?: string }) => <span aria-hidden className="pointer-events-none absolute z-10" style={{ left: at.x, top: at.y, width: at.w, height: at.h, outline: `calc(var(--px) * 2) solid ${tone === "brand" ? "#ec4899" : "#e11d48"}`, background: "rgb(236 72 153 / 0.12)" }}>{label && <span className="absolute bottom-full left-0 font-sans whitespace-nowrap text-white" style={{ background: "#be185d", fontSize: "calc(var(--px) * 12)", lineHeight: 1.5, padding: "0 calc(var(--px) * 5)" }}>{label}</span>}</span>;
+const seek = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center" });
+export const Outline = ({ at, tone = "brand", label, show }: { at: Rect; tone?: "brand" | "danger"; label?: string; /** Scrolls to it. */ show?: boolean }) => <span aria-hidden ref={show ? seek : undefined} className="pointer-events-none absolute z-10" style={{ left: at.x, top: at.y, width: at.w, height: at.h, outline: `calc(var(--px) * 2) solid ${tone === "brand" ? "#ec4899" : "#e11d48"}`, background: "rgb(236 72 153 / 0.12)" }}>{label && <span className="absolute bottom-full left-0 font-sans whitespace-nowrap text-white" style={{ background: "#be185d", fontSize: "calc(var(--px) * 12)", lineHeight: 1.5, padding: "0 calc(var(--px) * 5)" }}>{label}</span>}</span>;

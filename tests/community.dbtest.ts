@@ -6,13 +6,15 @@ import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/community";
 import { setProgress } from "@/server/actions/syllabus";
 import { feed, onePost, PAGE, profile, reported } from "@/server/community";
+import { groupFor, groupsFor } from "@/server/groups";
+import * as groups from "@/server/actions/groups";
 import { pulse } from "@/server/exams";
 
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 /** Stands in for the AI that looks at posts and photos: no test ever calls the real one. */
 let verdict: { ok: boolean; why: string } | null = { ok: true, why: "" };
-vi.mock("@/lib/ai", () => ({ screenText: async () => verdict, screenPhoto: async () => verdict }));
+vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async () => verdict, screenPhoto: async () => verdict }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
@@ -30,8 +32,9 @@ const make = async (role: Role) => {
   return { id: String(u._id), name: role, role } as ReadyUser;
 };
 const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
+const short = "Loops work"; // too short to open the practice tools, but still a post
 const postAs = async (u: ReadyUser, extra: object = {}) => {
-  const r = await as(u, () => act.createPost({ text: "Hello #Python", ...extra }));
+  const r = await as(u, () => act.createPost({ text: "Today I learnt #Python loops", ...extra }));
   if (!r.ok) throw new Error(r.message);
   return r.data!.id;
 };
@@ -97,7 +100,7 @@ test("a paused student can read but not post, and can't lift it", async () => {
   expect((await as(asha, () => act.pausePosting({ id: asha.id, on: false }))).ok).toBe(false);
   expect((await as(teacher, () => act.pausePosting({ id: other.id, on: true }))).ok).toBe(false);
   await as(teacher, () => act.pausePosting({ id: asha.id, on: false }));
-  expect((await as(asha, () => act.createPost({ text: "hi" }))).ok).toBe(true);
+  expect((await as(asha, () => act.createPost({ text: "Fixed my login page" }))).ok).toBe(true);
 });
 
 test("nobody can ask for answers here while their exam runs", async () => {
@@ -113,7 +116,7 @@ test("nobody can ask for answers here while their exam runs", async () => {
   expect(await MonitorEvent.countDocuments({ attemptId: attempt._id })).toBe(1500);
 
   await Attempt.updateOne({ _id: attempt._id }, { status: "submitted" });
-  expect((await as(asha, () => act.createPost({ text: "Done" }))).ok).toBe(true);
+  expect((await as(asha, () => act.createPost({ text: "Exam finished" }))).ok).toBe(true);
 });
 
 test("the feed pages without repeats, and posting too fast is stopped", async () => {
@@ -123,7 +126,7 @@ test("the feed pages without repeats, and posting too fast is stopped", async ()
   expect([one.posts.length, two.posts.length, two.next]).toEqual([PAGE, 4, null]);
   expect(new Set([...one.posts, ...two.posts].map((p) => p.id)).size).toBe(PAGE + 4);
   const tries = [];
-  for (let i = 0; i < 13; i++) tries.push((await as(asha, () => act.createPost({ text: `x${i}` }))).ok);
+  for (let i = 0; i < 13; i++) tries.push((await as(asha, () => act.createPost({ text: `Finished chapter ${i}` }))).ok);
   expect(tries).toEqual([...Array(12).fill(true), false]);
   expect(await Member.countDocuments({ _id: asha.id })).toBe(0);
 });
@@ -148,7 +151,7 @@ test("abuse is refused before it is saved, and a fifth time in a week pauses pos
   expect((await Post.findById(id).lean<{ replies: number }>())!.replies).toBe(0);
   expect(await as(asha, () => act.createPost({ text: "Sorry everyone" }))).toMatchObject({ ok: false, message: expect.stringContaining("teacher") });
   await as(teacher, () => act.pausePosting({ id: asha.id, on: false }));
-  expect((await as(asha, () => act.createPost({ text: "Sorry everyone" }))).ok).toBe(true);
+  expect((await as(asha, () => act.createPost({ text: "Sorry, back to learning React" }))).ok).toBe(true);
 });
 test("a post reported by three people leaves the feed until a teacher has looked", async () => {
   const id = await postAs(asha), seen = async (u: ReadyUser) => (await feed(u, {})).posts.some((p) => p.id === id);
@@ -163,8 +166,8 @@ test("practice opens for a student after a post, and never asks staff", async ()
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
   try {
   expect([(await unlockOf(asha))?.open, await unlockOf(teacher)]).toEqual([false, null]);
-  await postAs(asha);
-  expect((await unlockOf(asha))?.open).toBe(false); // "Hello #Python" is too short to count
+  await postAs(asha, { text: short });
+  expect((await unlockOf(asha))?.open).toBe(false); // too short to count
   expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python" }))).toMatchObject({ ok: true, message: expect.stringContaining("open") });
   expect((await unlockOf(asha))?.open).toBe(true);
   } finally { vi.useRealTimers(); }
@@ -173,7 +176,7 @@ test("practice opens for a student after a post, and never asks staff", async ()
 test("a photo the AI refuses or can't look at is never saved", async () => {
   const image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 10, height: 10 }, before = await PostImage.countDocuments();
   for (const v of [{ ok: false, why: "sexual" }, null]) { verdict = v; expect((await as(asha, () => act.createPost({ text: "", image }))).ok).toBe(false); }
-  expect(await as(asha, () => act.createPost({ text: "Words still go up when the AI is away" }))).toMatchObject({ ok: true });
+  expect(await as(asha, () => act.createPost({ text: "Nothing goes up unread when the AI is away" }))).toMatchObject({ ok: false, message: expect.stringContaining("Try again") });
   verdict = { ok: true, why: "" };
   expect(await PostImage.countDocuments()).toBe(before);
 });
@@ -183,7 +186,7 @@ test("posts have a kind that can be filtered, and older posts without one read a
   await Post.collection.updateOne({ _id: new Types.ObjectId(old) }, { $unset: { kind: "" } });
   expect((await feed(asha, { by: asha.id, kind: "found" })).posts.map((p) => p.id)).toEqual([found]);
   expect((await feed(asha, { by: asha.id, kind: "talk" })).posts).toMatchObject([{ id: old, kind: "talk" }]);
-  expect((await as(asha, () => act.createPost({ text: "Hello there", kind: "advert" }))).ok).toBe(false);
+  expect((await as(asha, () => act.createPost({ text: "My portfolio is live", kind: "advert" }))).ok).toBe(false);
 });
 test("a bio can have a safe link, and both can be taken away", async () => {
   expect((await as(asha, () => act.saveBio({ bio: "Learning React", link: "javascript:alert(1)" }))).ok).toBe(false);
@@ -191,4 +194,53 @@ test("a bio can have a safe link, and both can be taken away", async () => {
   expect(await profile(asha.id, ravi)).toMatchObject({ bio: "Learning React", link: "https://github.com/asha" });
   await as(asha, () => act.saveBio({ bio: "" }));
   expect(await profile(asha.id, ravi)).toMatchObject({ bio: "", link: "" });
+});
+
+test("greetings and random keys are turned away without counting as bad behaviour", async () => {
+  for (const text of ["hi", "Hello everyone!!", "good morning dosto", "hiiiii", "asdfghjkl", "नमस्ते सबको", "...", "ok ok", "👍👍"]) for (let i = 0; i < 1; i++) expect([text, await as(asha, () => act.createPost({ text }))]).toMatchObject([text, { ok: false, message: expect.stringContaining("tech") }]);
+  expect(await Member.countDocuments({ _id: asha.id })).toBe(0);
+  for (const text of ["React samajh nahi aa raha", "https://developer.mozilla.org", "Learnt CSS grid"]) expect((await as(asha, () => act.createPost({ text }))).ok).toBe(true);
+  verdict = { ok: false, why: "off" };
+  for (let i = 0; i < 6; i++) expect((await as(ravi, () => act.createPost({ text: "Who will win the match tonight" }))).ok).toBe(false);
+  verdict = { ok: true, why: "" };
+  expect((await as(ravi, () => act.createPost({ text: "Finished my first API" }))).ok).toBe(true); // not paused
+});
+test("a group is joined before posting in it, managed by its maker or staff, and leaves its posts behind", async () => {
+  const made = await as(asha, () => groups.createGroup({ name: "React beginners", about: "One project a week" })), id = (made as { data: string }).data;
+  expect((await as(ravi, () => groups.createGroup({ name: "react BEGINNERS", about: "" }))).ok).toBe(false);
+  expect((await as(ravi, () => act.createPost({ text: "My first component", group: id }))).ok).toBe(false);
+  await as(ravi, () => groups.joinGroup({ id, on: true })); await as(ravi, () => groups.joinGroup({ id, on: true }));
+  const post = await postAs(ravi, { group: id });
+  expect(await groupFor(id, ravi)).toMatchObject({ members: 2, joined: true, owns: false, canManage: false });
+  expect((await feed(other, { group: id })).posts).toMatchObject([{ id: post, group: { id, name: "React beginners" } }]);
+  expect(JSON.stringify(await groupsFor(other))).not.toContain(ravi.id);
+  for (const f of [() => groups.editGroup({ id, name: "Mine now", about: "" }), () => groups.deleteGroup({ id })]) expect((await as(ravi, f)).ok).toBe(false);
+  expect((await as(teacher, () => groups.editGroup({ id, name: "React learners", about: "" }))).ok).toBe(true);
+  expect((await as(asha, () => groups.deleteGroup({ id }))).ok).toBe(true);
+  expect(await onePost(post, ravi)).toMatchObject({ id: post, group: null });
+  expect((await feed(asha, { group: "nonsense" })).posts).toEqual([]);
+});
+test("older posts are read again by the admin only, and what fails waits for a person", async () => {
+  const id = await postAs(asha); await Post.updateMany({}, { $set: { checkedAt: new Date() } }); await Post.updateOne({ _id: id }, { $unset: { checkedAt: "" } });
+  expect((await as(teacher, () => act.checkOldPosts())).ok).toBe(false);
+  verdict = { ok: false, why: "sexual" };
+  expect(await as(admin, () => act.checkOldPosts())).toMatchObject({ ok: true, message: "1 checked, 1 to review" });
+  verdict = { ok: true, why: "" };
+  expect((await reported(admin)).posts.some((p) => p.id === id)).toBe(true);
+});
+test("photos go to Cloudinary when it is set up, and stay in the database when it is down", async () => {
+  const image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 10, height: 10 }, calls: string[] = [];
+  let up = true; process.env.CLOUDINARY_URL = "cloudinary://1234:s3cret@demo";
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => { calls.push(url); expect([...(init.body as FormData).values()]).not.toContain("s3cret"); return new Response("{}", { status: up ? 200 : 500 }); });
+  try {
+    const id = await postAs(asha, { image }), p = (await onePost(id, ravi))!;
+    expect(p.image!.url).toContain("https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_{w}/codecitadel/");
+    expect((await PostImage.findById(p.image!.id).lean<{ data?: Buffer }>())!.data).toBeUndefined();
+    await as(asha, () => act.deletePost({ id }));
+    expect(calls.map((u) => u.split("/").pop())).toEqual(["upload", "destroy"]);
+    up = false;
+    const kept = (await onePost(await postAs(asha, { image }), ravi))!;
+    expect(kept.image!.url).toBeUndefined();
+    expect((await PostImage.findById(kept.image!.id).lean<{ data?: Buffer }>())!.data).toBeDefined();
+  } finally { delete process.env.CLOUDINARY_URL; vi.unstubAllGlobals(); }
 });

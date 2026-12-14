@@ -6,10 +6,12 @@ import { Member, Notice, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
-import type { Id, MemberDoc, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
+import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
-import { checkPost } from "../moderate";
-import { canModerate, onePost, refuseInExam, repliesTo } from "../community";
+import { checkAgain, checkPost } from "../moderate";
+import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
+import { mayPostIn } from "../groups";
+import { canModerate, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
 const MAX_PHOTO = 200_000;
@@ -17,10 +19,6 @@ const MAX_PHOTO = 200_000;
 const MAX_PHOTOS = 1200;
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 5);
 
-async function mayWrite(user: ReadyUser) {
-  const [me] = await Promise.all([Member.findById(user.id).select("paused").lean<MemberDoc>(), refuseInExam(user)]);
-  if (me?.paused) throw new UserError("A teacher has paused your posting. Talk to them about it.");
-}
 /** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. */
 async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "follow", post: string | null = null) {
   if (String(to) === user.id) return;
@@ -28,28 +26,32 @@ async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "
 }
 
 const postSchema = z.object({
-  kind: z.enum(KINDS).default("talk"),
+  kind: z.enum(KINDS).default("talk"), group: z.union([z.literal(""), zId]).nullish(),
   text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   image: z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, text, code, image }, user) => {
+  return run([], postSchema, input, async ({ kind, group, text, code, image }, user) => {
     if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
     await mayWrite(user);
     await rateLimit("post", user.id, 12, 3600);
+    if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
     let saved: PostDoc["image"] = null, data: Buffer | null = null;
     if (image) {
       data = Buffer.from(image.data, "base64");
       if (data.length > MAX_PHOTO || data.length < 100 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new UserError("That photo couldn't be read. Try another one.");
       await rateLimit("photo", user.id, 10, 86_400);
-      if ((await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
+      if (!cloudPhotos() && (await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
     }
     await checkPost(user, { texts: [text, code], photo: data });
     if (image && data) {
-      const made = await PostImage.create({ owner: user.id, data });
-      saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height };
+      const made = new PostImage({ owner: user.id }), id = String(made._id);
+      // If Cloudinary is down the photo is kept here, and moves over the first time someone looks at it.
+      const cloud = cloudPhotos() && (await putPhoto(id, data).then(() => true, (err: Error) => { console.warn("[photo]", err.message); return false; }));
+      await PostImage.create({ _id: made._id, owner: user.id, cloud, ...(!cloud && { data }) } as object);
+      saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height, cloud };
     }
-    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), tags: tagsIn(text), image: saved });
+    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags: tagsIn(text), image: saved });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
     const opened = user.role === "student" && counts({ text, code, image });
@@ -74,7 +76,7 @@ export async function replyTo(input: unknown) {
   return run([], z.object({ id: zId, text: zText(600, "Your reply") }), input, async ({ id, text }, user) => {
     await mayWrite(user);
     await rateLimit("reply", user.id, 40, 3600);
-    await checkPost(user, { texts: [text] });
+    await checkPost(user, { texts: [text], kind: "reply" });
     const post = await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author").lean<PostDoc>();
     if (!post) throw new UserError("That post has been removed.");
     await Reply.create({ post: id, author: user.id, text });
@@ -95,7 +97,7 @@ export async function deletePost(input: unknown) {
     if (!post) return;
     await mayRemove(post.author, user);
     await Post.deleteOne({ _id: id });
-    await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), post.image && PostImage.deleteOne({ _id: post.image.id })]);
+    await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), post.image && PostImage.deleteOne({ _id: post.image.id }), post.image?.cloud && dropPhoto(String(post.image.id)).catch((err: Error) => console.warn("[photo]", err.message))]);
     refresh();
     return { message: "Post deleted" };
   });
@@ -129,6 +131,25 @@ export async function clearReports(input: unknown) {
   });
 }
 
+/** Reads older posts with today's rules, 20 at a time. What fails waits under Reported posts for a person to decide; nothing is deleted here. */
+export async function checkOldPosts() {
+  return run(["admin"], z.object({}), {}, async (_d, user) => {
+    await rateLimit("recheck", user.id, 12, 3600);
+    const rows = await Post.find({ checkedAt: null }).sort({ _id: -1 }).limit(20).select("text code").lean<PostDoc[]>();
+    let found = 0, done = 0;
+    for (let i = 0; i < rows.length; i += 4) await Promise.all(rows.slice(i, i + 4).map(async (p) => {
+      const ok = await checkAgain([p.text, p.code].filter(Boolean).join("\n\n"));
+      if (ok === null) return;
+      done++; if (!ok) found++;
+      await Post.updateOne({ _id: p._id }, { $set: { checkedAt: new Date() }, ...(!ok && { $addToSet: { reports: user.id } }) }, { timestamps: false });
+    }));
+    const left = await Post.countDocuments({ checkedAt: null });
+    if (rows.length && !done) throw new UserError("The AI is busy. Try again in a minute.");
+    refresh();
+    return { message: `${done} checked, ${found} to review${left ? `, ${left} older ones left` : ""}` };
+  });
+}
+
 export async function follow(input: unknown) {
   return run([], toggle, input, async ({ id, on }, user) => {
     if (id === user.id) throw new UserError("You can't follow yourself.");
@@ -143,7 +164,7 @@ export async function saveBio(input: unknown) {
   return run([], z.object({ bio: zOptional(160), link: z.union([z.literal(""), zUrl.max(200, "That link is too long.")]).default("") }), input, async ({ bio, link }, user) => {
     await mayWrite(user);
     await rateLimit("bio", user.id, 10, 3600);
-    if (bio || link) await checkPost(user, { texts: [bio, link] });
+    if (bio || link) await checkPost(user, { texts: [bio, link], kind: "bio" });
     await Member.updateOne({ _id: user.id }, { $set: { bio, link } }, { upsert: true });
     refresh();
     return { message: "Profile saved" };
