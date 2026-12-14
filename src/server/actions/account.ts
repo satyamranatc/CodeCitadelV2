@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dropAll, dropSheetKey, makeSheetKey } from "@/lib/app-token";
-import { run, zOptional, zText } from "@/lib/action";
+import { run, UserError, zOptional, zText } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
 import { User } from "@/lib/models";
+import { ownsSheet } from "@/lib/sheet-owner";
 import { refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
 
@@ -56,10 +57,10 @@ export async function signOutApps() {
 
 /** Shown once and then only its hash is kept, so a lost key is replaced, not looked up. */
 export async function createSheetKey() {
-  return run(["admin"], z.object({}), {}, async (_d, user) => ({ message: "Key made. Copy it now.", data: await makeSheetKey(user.id) }));
+  return run(["admin", "teacher"], z.object({}), {}, async (_d, user) => { if (!ownsSheet(user)) throw new UserError("You can't do that."); return { message: "Key made. Copy it now.", data: await makeSheetKey(user.id) }; });
 }
 export async function removeSheetKey() {
-  return run(["admin"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); return { message: "The attendance app is disconnected" }; });
+  return run(["admin", "teacher"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); return { message: "The attendance app is disconnected" }; });
 }
 
 export async function devSignIn(formData: FormData) {

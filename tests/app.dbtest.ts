@@ -14,7 +14,7 @@ vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
-  return { AuthError, toSession: (u: { role: Role }) => ({ role: u.role }), isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me, requireUser: async () => me };
+  return { AuthError, toSession: (u: { role: Role; rollNumber: string }) => ({ role: u.role, rollNumber: u.rollNumber }), isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me, requireUser: async () => me };
 });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -93,6 +93,7 @@ test("the answer key reaches a phone only when the teacher's rule allows it", as
 test("the attendance key reads only its owner's own classes, and opens nothing else", async () => {
   const [admin, other, asha] = await Promise.all([make("admin"), make("teacher"), make("student")]);
   await Batch.create([{ name: "Mine", code: "SHEET1", teacherId: admin.id, students: [asha.id] }, { name: "Not mine", code: "SHEET2", teacherId: other.id, students: [asha.id] }, { name: "Old", code: "SHEET3", teacherId: admin.id, students: [], archivedAt: new Date() }] as object[]);
+  await User.updateOne({ _id: admin.id }, { rollNumber: "STU-342695" });
   const first = await makeSheetKey(admin.id), key = await makeSheetKey(admin.id), seen = await classesForSheet(key);
   expect(seen.classes.map((c) => c.name)).toEqual(["Mine"]);
   expect(seen.classes[0].students).toEqual([{ id: asha.id, name: "student" }]);
@@ -100,7 +101,7 @@ test("the attendance key reads only its owner's own classes, and opens nothing e
   expect(await readToken(key)).toBeNull(); // can't sign in as the owner
   await expect(classesForSheet(first)).rejects.toThrow(); // replaced
   await expect(classesForSheet("")).rejects.toThrow();
-  await expect(classesForSheet(await makeSheetKey(other.id))).rejects.toThrow(); // not an admin
+  for (const u of [other, await make("admin")]) await expect(classesForSheet(await makeSheetKey(u.id))).rejects.toThrow(); // staff, but not the owner
   await dropAll(admin.id);
   expect(await readSheetKey(key)).not.toBeNull(); // signing phones out leaves it
   await dropSheetKey(admin.id);

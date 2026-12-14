@@ -1,6 +1,7 @@
 import "server-only";
 import { readSheetKey } from "@/lib/app-token";
 import { Batch, User } from "@/lib/models";
+import { ownsSheet } from "@/lib/sheet-owner";
 import { AuthError, toSession } from "@/lib/session";
 import type { BatchDoc, UserDoc } from "@/lib/types";
 
@@ -8,7 +9,7 @@ import type { BatchDoc, UserDoc } from "@/lib/types";
 export async function classesForSheet(key: string) {
   const row = key ? await readSheetKey(key) : null;
   const owner = row && (await User.findById(row.user).lean<UserDoc>());
-  if (!owner || toSession(owner, row.verified).role !== "admin") throw new AuthError("This key doesn't work any more. Make a new one in CodeCitadel, under Settings.");
+  if (!owner || !ownsSheet(toSession(owner, row.verified))) throw new AuthError("This key doesn't work any more. Make a new one in CodeCitadel, under Settings.");
   const batches = await Batch.find({ teacherId: owner._id, archivedAt: null }).select("name section slots students createdAt").sort({ name: 1 }).lean<BatchDoc[]>();
   const people = await User.find({ _id: { $in: batches.flatMap((b) => b.students) } }).select("name").lean<UserDoc[]>();
   const nameOf = new Map(people.map((p) => [String(p._id), p.name]));
