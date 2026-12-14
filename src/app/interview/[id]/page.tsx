@@ -11,6 +11,6 @@ export default async function Interview({ params }: PageProps<"/interview/[id]">
   if (!user) redirect("/career");
   const d = await interviewFor(user, id);
   if (!d) notFound();
-  if (d.status === "done") redirect(`/career/interview/${id}`);
+  if (d.status !== "active") redirect(`/career/interview/${id}`);
   return <InterviewRoom initial={roomView(d)} />;
 }

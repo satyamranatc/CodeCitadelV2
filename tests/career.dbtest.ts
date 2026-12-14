@@ -7,7 +7,7 @@ let me: ReadyUser;
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => ({ requireUser: async () => me, requirePageUser: async () => me }));
 const { careerUser, ownId } = await import("@/server/career/access");
-const { answerTurn, finishInterview, interviewFor, myInterviews, startInterview } = await import("@/server/career/interviews");
+const { answerTurn, finishInterview, interviewFor, leaveInterview, myInterviews, progress, startInterview } = await import("@/server/career/interviews");
 
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -85,4 +85,24 @@ test("career is closed to a student while an exam runs, and open to staff", asyn
   await expect(careerUser()).rejects.toThrow("until your exam ends");
   me = { ...me, role: "teacher" } as ReadyUser;
   await expect(careerUser()).resolves.toBe(me);
+});
+
+test("closing an interview makes it incomplete for good, and it never counts as progress", async () => {
+  const id = await begin(), other = await begin();
+  await answerTurn(me, id, 0, said("One answer"));
+  const owner = me; me = person(); await leaveInterview(me, id); me = owner; // someone else's close does nothing
+  expect((await interviewFor(me, id))!.status).toBe("active");
+  await leaveInterview(me, id);
+  await answerTurn(me, id, 1, said("Too late"));
+  const d = (await interviewFor(me, id))!;
+  expect([d.status, d.turns[1]!.answer, d.report]).toEqual(["left", null, null]);
+  await finishInterview(me, id); // a report on what there is
+  expect((await interviewFor(me, id))!).toMatchObject({ status: "left", report: { overall: expect.any(Number) } });
+  await answerTurn(me, other, 0, said("Hi")); await finishInterview(me, other); // ended early with the button
+  const rows = await myInterviews(me);
+  expect(rows.map((r) => [r.left, r.done])).toEqual([[true, false], [true, false]]);
+  expect(progress(rows)).toEqual([]);
+  const full = await begin(); for (let n = 0; n < 5; n++) await answerTurn(me, full, n, said("x")); await finishInterview(me, full);
+  await leaveInterview(me, full); // the page closing after the report changes nothing
+  expect((await interviewFor(me, full))!.status).toBe("done");
 });

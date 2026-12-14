@@ -22,7 +22,7 @@ export class AuthError extends Error {}
 const adminEmails = () =>
   (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
-function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
+export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   const isAdmin = user.role === "admin" || (emailVerified && adminEmails().includes(user.email));
   const role = isAdmin ? "admin" : user.role;
   return {

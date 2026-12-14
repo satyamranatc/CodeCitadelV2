@@ -7,7 +7,7 @@ import { PrintButton } from "@/components/print-button";
 import { Badge, LinkButton, PageHeader, Panel } from "@/components/ui";
 import { FOCUS, LANGS, levelOf, LEVELS, presence, speaking } from "@/lib/career";
 import { fmtDate, plural } from "@/lib/format";
-import { deleteInterview } from "@/server/actions/career";
+import { deleteInterview, reportOnLeft } from "@/server/actions/career";
 import { openCareer } from "@/server/career/access";
 import { interviewFor, myInterviews, progress } from "@/server/career/interviews";
 export const metadata: Metadata = { title: "Interview report" };
@@ -20,15 +20,26 @@ export default async function InterviewReport({ params }: PageProps<"/career/int
   const d = await interviewFor(user, id);
   if (!d) notFound();
   const r = d.report;
-  if (!r) redirect(`/interview/${id}`);
+  if (!r && d.status !== "left") redirect(`/interview/${id}`);
+  if (!r) {
+    const said = d.turns.filter((t) => t.score !== null).length, remove = <ActionButton variant="quiet" action={deleteInterview.bind(null, { id })} goTo="/career">Delete it</ActionButton>;
+    return (
+      <>
+        <PageHeader title={`${d.role} interview`} lead={fmtDate(d.createdAt)} />
+        <Panel className="max-w-2xl p-6 sm:p-8"><Badge tone="danger">Incomplete</Badge><h2 className="mt-4">You left before the end</h2><p className="mt-1.5 text-muted">You answered {said} of {plural(d.length, "question")}. It isn&rsquo;t counted in your progress, and it can&rsquo;t be continued.{said > 0 && " You can still get a report on what you said."}</p>
+          <div className="mt-6 flex flex-wrap gap-3">{said > 0 && <ActionButton action={reportOnLeft.bind(null, { id })}>Get my report</ActionButton>}<LinkButton href="/career/interview" variant={said ? "secondary" : "primary"}>Start a new one</LinkButton>{remove}</div></Panel>
+      </>
+    );
+  }
   const turns = d.turns.filter((t) => t.score !== null), pace = speaking(turns), here = presence(turns), past = progress(await myInterviews(user)), at = past.findIndex((p) => p.id === id), last = at > 0 ? past[at - 1]! : null, change = last ? r.overall - last.overall : 0;
   return (
     <>
       <PageHeader title={`${d.role} interview`} lead={`${LEVELS[levelOf(d.level)].name} level, ${LANGS[d.lang ?? "english"].name}, ${FOCUS[d.focus].name.toLowerCase()}, ${fmtDate(d.createdAt)}, ${turns.length} of ${plural(d.length, "question")} answered`}><PrintButton /><LinkButton href={`/career/interview${d.resume ? `?resume=${d.resume}` : ""}`} className="print:hidden">Practise again</LinkButton></PageHeader>
+      {d.status === "left" && <p className="mb-6 rounded-xl bg-danger-soft px-5 py-3.5 text-danger"><span className="font-semibold">Incomplete.</span> This interview ended early, so it isn&rsquo;t counted in your progress.</p>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-6">
           <Panel className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:gap-8 sm:p-7"><ScoreRing score={r.overall} /><div><p className="text-lg">{r.summary}</p>{last && <p className="mt-2 text-muted">{change === 0 ? "The same score as last time." : `${Math.abs(change)} ${change > 0 ? "higher" : "lower"} than last time.`}</p>}</div></Panel>
-          <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Fact label="Answered" value={`${turns.filter((t) => t.answer).length} of ${d.length}`} note="questions" /><Fact label="Speaking speed" value={pace ? `${pace.perMinute}` : "–"} note={pace ? "words a minute" : "Answers were typed"} /><Fact label="Eyes on screen" value={here.eyes === null ? "–" : `${here.eyes}%`} note={here.eyes === null ? "Camera was off" : "of the time"} /><Fact label="Left the page" value={here.known ? `${here.left}` : "–"} note={!here.known ? "Not tracked" : here.left ? `${here.away} seconds away` : "Stayed throughout"} /></dl>
+          <dl className="grid grid-cols-2 gap-3 xl:grid-cols-5"><Fact label="Answered" value={`${turns.filter((t) => t.answer).length} of ${d.length}`} note="questions" /><Fact label="Speaking speed" value={pace ? `${pace.perMinute}` : "–"} note={pace ? "words a minute" : "Answers were typed"} /><Fact label="Eyes on screen" value={here.eyes === null ? "–" : `${here.eyes}%`} note={here.eyes === null ? "Camera was off" : "of the time"} /><Fact label="Left the page" value={here.known ? `${here.left}` : "–"} note={!here.known ? "Not tracked" : here.left ? `${here.away} seconds away` : "Stayed throughout"} /><Fact label="Warnings" value={here.known ? `${here.warned}` : "–"} note="for eyes, face or company" /></dl>
           <div className="grid gap-6 xl:grid-cols-2"><Panel className="p-5 sm:p-6"><h2 className="mb-1">Score by question</h2><p className="mb-5 text-sm text-muted">Out of 10. Choose a bar to read that answer.</p><QuestionChart turns={turns.map((t) => ({ topic: t.topic, score: t.score!, followUp: t.followUp }))} /></Panel>
             <Panel className="p-5 sm:p-6"><h2 className="mb-1">Your progress</h2>{past.length > 1 ? <><p className="mb-5 text-sm text-muted">Overall score, out of 100, in your last {past.length} interviews.</p><ProgressChart rows={past} now={id} /></> : <p className="mt-2 text-muted">Finish one more interview to see how your score moves.</p>}</Panel></div>
           {r.improve.length > 0 && <Panel className="p-5 sm:p-7"><h2 className="mb-5">Work on these</h2><Todo items={r.improve} /></Panel>}

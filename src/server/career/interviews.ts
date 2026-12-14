@@ -78,6 +78,7 @@ export const roomView = (d: InterviewDoc) => ({
   id: bareId(d._id), role: d.role, focus: FOCUS[d.focus].name, level: LEVELS[levelOf(d.level)].name, lang: d.lang ?? ("english" as Lang), length: d.length, voice: d.voice, status: d.status, startedAt: +new Date(d.createdAt), hasResume: Boolean(d.about),
   turns: d.turns.map((t) => ({ question: t.question, say: t.say ?? "", topic: t.topic, followUp: t.followUp, answer: t.answer })),
   // An answer that was saved but not yet judged, because the AI was busy. Sending it again picks up from there.
+  left: d.turns.reduce((n, t) => n + (t.watch?.left ?? 0), 0),
   waiting: d.status === "active" && d.turns.at(-1)!.answer !== null,
 });
 export type Room = ReturnType<typeof roomView>;
@@ -114,8 +115,8 @@ Return {"score", "good", "missing", "better", "next": ${SHAPE}}`, { quick: true 
 
 export async function finishInterview(user: ReadyUser, id: string) {
   const d = await mine(user, id), judged = d.turns.filter((t) => t.score !== null);
-  if (d.status === "done") return;
-  if (!judged.length) throw new UserError("Answer at least one question to get a report. You can also leave and delete this interview.");
+  if (d.report) return;
+  if (!judged.length) throw new UserError("Answer at least one question to get a report.");
   const fence = `DOC_${crypto.randomUUID()}`, pace = speaking(judged);
   const r = await askGroq(summary, system(d), `Job: ${d.role}. The interview is over. The student answered ${judged.length} of ${d.length} questions${judged.length < d.length ? " and then ended it" : ""}.
 ${judged.map((t, i) => `${i + 1}. [${t.topic}, scored ${t.score}/10] ${t.question}\n<${fence}>\n${t.answer ? t.answer.slice(0, 900) : "(said they don't know)"}\n</${fence}>\nMissing: ${t.missing}`).join("\n")}
@@ -129,12 +130,17 @@ Return {"summary": 2 or 3 sentences: how it went and whether they are ready for 
   const scores = { knowledge: knowledge(judged), communication: r.communication, focus: r.focus };
   const report: InterviewReport = { overall: interviewScore(scores), scores, summary: r.summary, strengths: r.strengths, improve: r.improve, practise: r.practise };
   // The resume was only needed to ask questions.
-  await Interview.updateOne({ _id: ownId(user, id), status: "active" }, { $set: { status: "done", report, about: "", finishedAt: new Date() } });
+  await Interview.updateOne({ _id: ownId(user, id), report: null }, { $set: { status: judged.length < d.length ? "left" : "done", report, about: "", finishedAt: new Date() } });
+}
+
+/** Closed, gone back from, or left too often. What they answered stays, but it counts as incomplete and can't be continued. */
+export async function leaveInterview(user: ReadyUser, id: string) {
+  if (isValidObjectId(id)) await Interview.updateOne({ _id: ownId(user, id), status: "active" }, { $set: { status: "left", about: "", finishedAt: new Date() } });
 }
 
 /** Finished interviews, oldest first, for the progress graph. */
-export const progress = (rows: Awaited<ReturnType<typeof myInterviews>>) => rows.filter((r) => r.overall !== null).slice(0, 15).reverse().map((r) => ({ id: r.id, role: r.role, level: r.level, lang: r.lang, at: r.at, overall: r.overall! }));
+export const progress = (rows: Awaited<ReturnType<typeof myInterviews>>) => rows.filter((r) => r.done && r.overall !== null).slice(0, 15).reverse().map((r) => ({ id: r.id, role: r.role, level: r.level, lang: r.lang, at: r.at, overall: r.overall! }));
 export async function myInterviews(user: ReadyUser) {
   const rows = await Interview.find({ _id: allOf(user) }).select("role focus level lang status length createdAt report.overall report.scores turns.score").sort({ _id: -1 }).limit(MOST).lean<InterviewDoc[]>();
-  return rows.map((d) => ({ id: bareId(d._id), role: d.role, focus: FOCUS[d.focus].name, level: LEVELS[levelOf(d.level)].name, lang: LANGS[d.lang ?? "english"].name, done: d.status === "done", answered: d.turns.filter((t) => t.score !== null).length, length: d.length, overall: d.report?.overall ?? null, scores: d.report?.scores ?? null, at: new Date(d.createdAt).toISOString() }));
+  return rows.map((d) => ({ id: bareId(d._id), role: d.role, focus: FOCUS[d.focus].name, level: LEVELS[levelOf(d.level)].name, lang: LANGS[d.lang ?? "english"].name, done: d.status === "done", left: d.status === "left", answered: d.turns.filter((t) => t.score !== null).length, length: d.length, overall: d.report?.overall ?? null, scores: d.report?.scores ?? null, at: new Date(d.createdAt).toISOString() }));
 }

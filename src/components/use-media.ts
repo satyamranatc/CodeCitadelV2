@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SPEAK_SECONDS, type Lang } from "@/lib/career";
-import { makeEar, QUIET } from "@/lib/ear";
+import { makeEar, QUIET, SILENT } from "@/lib/ear";
 
 type Device = "off" | "asking" | "on" | "blocked" | "missing";
 const why = (e: unknown): Device => (e instanceof DOMException && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "missing" : "blocked");
@@ -72,7 +72,7 @@ export function useRecorder(wanted: RecorderCalls) {
       else if (now.quiet >= QUIET.warn) { counting = true; calls.current.ending?.(QUIET.end - now.quiet); }
       else if (counting) { counting = false; calls.current.ending?.(null); }
     };
-    const timer = setInterval(listen, 50), tick = setInterval(() => { const n = Math.floor((Date.now() - began) / 1000); setSeconds(n); if (n >= SPEAK_SECONDS && r.state === "recording") r.stop(); }, 250);
+    const timer = setInterval(listen, 50), tick = setInterval(() => { const n = Math.floor((Date.now() - began) / 1000); setSeconds(n); if ((n >= SPEAK_SECONDS || (!spoke && n >= SILENT.end)) && r.state === "recording") r.stop(); }, 250);
     r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     r.onstop = () => {
       clearInterval(timer); clearInterval(tick); source.disconnect(); recorder.current = null; ear.current = null; calls.current.level(0); calls.current.ending?.(null);

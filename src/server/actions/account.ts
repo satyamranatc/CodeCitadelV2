@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { dropAll } from "@/lib/app-token";
+import { dropAll, dropSheetKey, makeSheetKey } from "@/lib/app-token";
 import { run, zOptional, zText } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
@@ -52,6 +52,14 @@ export async function hidePhoto(input: unknown) {
 /** For a lost or shared phone: every app sign-in stops working at once. */
 export async function signOutApps() {
   return run([], z.object({}), {}, async (_d, user) => { await dropAll(user.id); return { message: "Signed out of the app on every phone" }; });
+}
+
+/** Shown once and then only its hash is kept, so a lost key is replaced, not looked up. */
+export async function createSheetKey() {
+  return run(["admin"], z.object({}), {}, async (_d, user) => ({ message: "Key made. Copy it now.", data: await makeSheetKey(user.id) }));
+}
+export async function removeSheetKey() {
+  return run(["admin"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); return { message: "The attendance app is disconnected" }; });
 }
 
 export async function devSignIn(formData: FormData) {

@@ -27,4 +27,17 @@ export async function trade(code: string, verifier: string) {
 }
 export const readToken = (token: string) => AppSession.findOne({ _id: hashOf(token), kind: "token", expiresAt: { $gt: new Date() } }).select("user verified").lean().exec();
 export const dropToken = (token: string) => AppSession.deleteOne({ _id: hashOf(token), kind: "token" });
-export const dropAll = (user: string) => AppSession.deleteMany({ user });
+export const dropAll = (user: string) => AppSession.deleteMany({ user, kind: { $ne: "sheet" } });
+
+/**
+ * A key for the owner's own Attendance Sheet app. Its kind is "sheet", so readToken never accepts it: all it can do
+ * is read the names in that person's own classes. Making a new one ends the old one.
+ */
+export async function makeSheetKey(user: string) {
+  const key = secret();
+  await AppSession.deleteMany({ user, kind: "sheet" });
+  await AppSession.create({ _id: hashOf(key), user, verified: true, kind: "sheet", challenge: "", expiresAt: new Date(Date.now() + 365 * 86_400_000) } as object);
+  return key;
+}
+export const readSheetKey = (key: string) => AppSession.findOne({ _id: hashOf(key), kind: "sheet", expiresAt: { $gt: new Date() } }).select("user verified").lean().exec();
+export const dropSheetKey = (user: string) => AppSession.deleteMany({ user, kind: "sheet" });

@@ -103,10 +103,10 @@ export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: 
 export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");
 const turn = new Schema({
   question: str(), say: str(), topic: str(), kind: String, followUp: { type: Boolean, default: false }, answer: { type: String, default: null }, spoken: { type: Boolean, default: false }, seconds: num(),
-  score: { type: Number, default: null }, good: str(), missing: str(), better: str(), watch: { type: new Schema({ left: num(), away: num(), seen: Number, eyes: Number }, noId), default: null },
+  score: { type: Number, default: null }, good: str(), missing: str(), better: str(), watch: { type: new Schema({ left: num(), away: num(), seen: Number, eyes: Number, warned: num() }, noId), default: null },
 }, noId);
 export const Interview = model<T.InterviewDoc>("Interview", new Schema({
-  _id: String, role: str(), focus: String, level: String, lang: String, length: num(8), voice: String, name: str(), about: str(), resume: str(), status: { type: String, enum: ["active", "done"], default: "active" },
+  _id: String, role: str(), focus: String, level: String, lang: String, length: num(8), voice: String, name: str(), about: str(), resume: str(), status: { type: String, enum: ["active", "done", "left"], default: "active" },
   turns: [turn], report: { type: Schema.Types.Mixed, default: null }, finishedAt: { type: Date, default: null },
 }, timestamps), "interviews");
 
@@ -280,7 +280,7 @@ export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
 }), "communitynotices");
 
 /** Phones signed in to the app. Only a hash is stored, so a copy of the database can't sign in as anyone. */
-export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
+export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token" | "sheet"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
   _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,
 }, timestamps), "appsessions");
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({

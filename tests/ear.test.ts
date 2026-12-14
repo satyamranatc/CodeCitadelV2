@@ -24,6 +24,20 @@ test("looking away is measured from how someone usually sits", () => {
 });
 test("old interviews still read, and a camera that was off counts for nothing", () => {
   expect(["fresher", "junior", "mid", "hard"].map(levelOf)).toEqual(["easy", "medium", "hard", "hard"]);
-  expect(presence([{}, { watch: null }])).toEqual({ left: 0, away: 0, seen: null, eyes: null, known: false });
+  expect(presence([{}, { watch: null }])).toEqual({ left: 0, away: 0, seen: null, eyes: null, warned: 0, known: false });
   expect(presence([{ watch: { left: 1, away: 5, seen: 100, eyes: 80 } }, { watch: { left: 0, away: 0, seen: null, eyes: null } }])).toMatchObject({ left: 1, away: 5, eyes: 80, known: true });
+});
+
+test("a microphone that turns itself up after someone stops doesn't keep the answer open", () => {
+  const rising = Array.from({ length: 40 }, (_, i): [number, number] => [0.01 + i * 0.001, 100]); // the room getting louder from 0.01 to 0.05
+  const r = play([[0.008, 1000], ...Array.from({ length: 12 }, (): [number, number][] => [[0.25, 400], [0.01, 120]]).flat(), ...rising]);
+  expect(r.spoke).toBe(true); expect(r.quiet).toBeGreaterThanOrEqual(QUIET.end - 100);
+});
+test("steady noise with no new words ends the answer, but a loud voice doesn't", () => {
+  for (const [loud, ends] of [[0.09, true], [0.2, false]] as const) {
+    const ear = makeEar(); let t = 1000, quiet = 0;
+    for (let i = 0; i < 160; i++) { ear.hear(i % 10 < 8 ? 0.2 : 0.01, (t += 50)); if (i % 6 === 0) ear.words(t); }
+    for (let i = 0; i < 150; i++) quiet = ear.hear(loud, (t += 50)).quiet;
+    expect(quiet >= QUIET.end).toBe(ends);
+  }
 });

@@ -16,7 +16,7 @@ const Score = ({ value }: { value: number }) => <span className="num text-xl fon
 export default async function Career() {
   const user = await openCareer();
   if (!user) return <CareerClosed />;
-  const [resumes, interviews] = await Promise.all([myResumes(user), myInterviews(user)]), open = interviews.find((i) => !i.done), past = progress(interviews);
+  const [resumes, interviews] = await Promise.all([myResumes(user), myInterviews(user)]), open = interviews.find((i) => !i.done && !i.left), past = progress(interviews);
   if (!groqConfigured()) return <><PageHeader title="Career" /><Empty title="Career isn’t switched on yet">The admin needs to add a Groq key on the server.</Empty></>;
   const doors = [
     { icon: Briefcase, title: "Resume check", text: "See if hiring software can read your resume, how it fits a job, and what to fix first.", href: "/career/resume", cta: "Check my resume" },
@@ -29,7 +29,7 @@ export default async function Career() {
       {past.length > 1 && <Section title="Your progress" className="mt-12"><Panel className="p-5 sm:p-7"><p className="mb-5 text-muted">Overall interview score out of 100. Best so far: <span className="num font-semibold text-ink">{Math.max(...past.map((p) => p.overall))}</span></p><ProgressChart rows={past} /></Panel></Section>}
       <div className="mt-12 grid items-start gap-10 lg:grid-cols-2">
         <Section title="Your resumes">{resumes.length ? <List>{resumes.map((r) => <Row key={r.id} href={`/career/resume/${r.id}`} title={r.role} sub={`${r.file}, ${fmtAgo(r.at)}`} end={<Score value={r.overall} />} />)}</List> : <p className="text-muted">Reports on the resumes you check show up here.</p>}</Section>
-        <Section title="Your interviews" end={open && <Link href="/career/interview" className="font-medium text-brand-strong">Start another</Link>}>{interviews.length ? <List>{interviews.map((i) => <Row key={i.id} href={i.done ? `/career/interview/${i.id}` : `/interview/${i.id}`} title={i.role} sub={`${i.level}, ${i.lang}, ${fmtAgo(i.at)}`} end={i.overall !== null ? <Score value={i.overall} /> : <Badge tone="gold">{i.answered} of {plural(i.length, "answer")}</Badge>} />)}</List> : <p className="text-muted">Your interviews and how they went show up here.</p>}</Section>
+        <Section title="Your interviews" end={open && <Link href="/career/interview" className="font-medium text-brand-strong">Start another</Link>}>{interviews.length ? <List>{interviews.map((i) => <Row key={i.id} href={i.done || i.left ? `/career/interview/${i.id}` : `/interview/${i.id}`} title={i.role} sub={`${i.level}, ${i.lang}, ${fmtAgo(i.at)}`} end={i.left ? <Badge tone="danger">Incomplete</Badge> : i.overall !== null ? <Score value={i.overall} /> : <Badge tone="gold">{i.answered} of {plural(i.length, "answer")}</Badge>} />)}</List> : <p className="text-muted">Your interviews and how they went show up here.</p>}</Section>
       </div>
     </>
   );

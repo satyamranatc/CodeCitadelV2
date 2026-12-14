@@ -67,7 +67,7 @@ export interface LabDoc { _id: string; title: string; lang: string; files: { nam
 export interface ResumeDoc { _id: string; file: string; role: string; job: string; text: string; report: ResumeReport; createdAt: Date }
 /** One practice interview. `about` is the resume it asks from, kept only until it ends. `_id` starts with the owner's id. */
 export interface InterviewDoc {
-  _id: string; role: string; focus: Focus; level: string; lang?: Lang; length: number; voice: Voice; name: string; about: string; resume: string; status: "active" | "done";
+  _id: string; role: string; focus: Focus; level: string; lang?: Lang; length: number; voice: Voice; name: string; about: string; resume: string; /** "left" is incomplete: they closed it, went back, or ended it early. */ status: "active" | "done" | "left";
   turns: Turn[]; report: InterviewReport | null; createdAt: Date; finishedAt: Date | null;
 }
 /** One person's coding on one day. `_id` is "person:yyyy-mm-dd". */

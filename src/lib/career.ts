@@ -97,7 +97,9 @@ export function kindOf(n: number, focus: Focus, hasResume: boolean): AskKind {
 }
 
 /** How someone sat through one question: how often and how long they left the page, and the share of the time their face was in view and their eyes were on the screen. No picture is kept. */
-export interface Watch { left: number; away: number; seen: number | null; eyes: number | null }
+export interface Watch { left: number; away: number; seen: number | null; eyes: number | null; /** Times it stopped because they looked away, left the picture or weren't alone. */ warned?: number }
+/** Leaving the page this many times ends an interview. */
+export const MOST_LEFT = 3;
 export interface Turn { question: string; /** The same question spelled for a Hindi voice. */ say?: string; watch?: Watch | null; topic: string; kind: AskKind; followUp: boolean; answer: string | null; spoken: boolean; seconds: number; score: number | null; good: string; missing: string; better: string }
 export const knowledge = (turns: Pick<Turn, "score">[]) => { const s = turns.filter((t) => t.score !== null); return s.length ? clamp((s.reduce((n, t) => n + t.score!, 0) / s.length) * 10) : 0; };
 export const interviewScore = (s: InterviewReport["scores"]) => clamp(s.knowledge * 0.6 + s.communication * 0.25 + s.focus * 0.15);
@@ -111,7 +113,7 @@ export function speaking(turns: Pick<Turn, "answer" | "spoken" | "seconds">[]) {
 /** The whole interview from its questions. Null where the camera was off. */
 export function presence(turns: Pick<Turn, "watch">[]) {
   const all = turns.flatMap((t) => t.watch ?? []), mean = (k: "seen" | "eyes") => { const l = all.flatMap((w) => w[k] ?? []); return l.length ? clamp(l.reduce((a, b) => a + b, 0) / l.length) : null; };
-  return { left: all.reduce((n, w) => n + w.left, 0), away: Math.round(all.reduce((n, w) => n + w.away, 0)), seen: mean("seen"), eyes: mean("eyes"), known: all.length > 0 };
+  return { left: all.reduce((n, w) => n + w.left, 0), away: Math.round(all.reduce((n, w) => n + w.away, 0)), seen: mean("seen"), eyes: mean("eyes"), warned: all.reduce((n, w) => n + (w.warned ?? 0), 0), known: all.length > 0 };
 }
 
 /** A .docx is a zip, and a tiny one can unpack to gigabytes. This reads the sizes it declares without unpacking anything. */

@@ -1,19 +1,20 @@
 import { randomBytes } from "node:crypto";
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { dropAll, dropToken, hashOf, makeCode, readToken, trade } from "@/lib/app-token";
+import { dropAll, dropSheetKey, dropToken, hashOf, makeCode, makeSheetKey, readSheetKey, readToken, trade } from "@/lib/app-token";
 import type * as A from "@/lib/app-api";
 import { AppSession, Attempt, Batch, Classwork, Comment, Exam, Question, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { view } from "@/server/app-views";
+import { classesForSheet } from "@/server/sheet";
 
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
-  return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me, requireUser: async () => me };
+  return { AuthError, toSession: (u: { role: Role }) => ({ role: u.role }), isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me, requireUser: async () => me };
 });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -87,4 +88,21 @@ test("the answer key reaches a phone only when the teacher's rule allows it", as
   await Attempt.updateOne({ _id: a }, { status: "in-progress" });
   expect((await see<A.AttemptView>(asha, `attempts/${a}`)).items).toEqual([]);
   await expect(see(asha, "community")).rejects.toThrow("until your exam ends");
+});
+
+test("the attendance key reads only its owner's own classes, and opens nothing else", async () => {
+  const [admin, other, asha] = await Promise.all([make("admin"), make("teacher"), make("student")]);
+  await Batch.create([{ name: "Mine", code: "SHEET1", teacherId: admin.id, students: [asha.id] }, { name: "Not mine", code: "SHEET2", teacherId: other.id, students: [asha.id] }, { name: "Old", code: "SHEET3", teacherId: admin.id, students: [], archivedAt: new Date() }] as object[]);
+  const first = await makeSheetKey(admin.id), key = await makeSheetKey(admin.id), seen = await classesForSheet(key);
+  expect(seen.classes.map((c) => c.name)).toEqual(["Mine"]);
+  expect(seen.classes[0].students).toEqual([{ id: asha.id, name: "student" }]);
+  expect(JSON.stringify(seen)).not.toContain("@");
+  expect(await readToken(key)).toBeNull(); // can't sign in as the owner
+  await expect(classesForSheet(first)).rejects.toThrow(); // replaced
+  await expect(classesForSheet("")).rejects.toThrow();
+  await expect(classesForSheet(await makeSheetKey(other.id))).rejects.toThrow(); // not an admin
+  await dropAll(admin.id);
+  expect(await readSheetKey(key)).not.toBeNull(); // signing phones out leaves it
+  await dropSheetKey(admin.id);
+  await expect(classesForSheet(key)).rejects.toThrow();
 });

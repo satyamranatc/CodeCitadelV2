@@ -14,4 +14,4 @@ export function gazeOf(matrix: ArrayLike<number>, shapes: Shape[]): Gaze {
 }
 /** People sit and place cameras differently, so looking away is measured from how they faced the screen at the start. */
 export const average = (all: Gaze[]): Gaze => { const mean = (k: keyof Gaze) => all.reduce((n, g) => n + g[k], 0) / Math.max(1, all.length); return { yaw: mean("yaw"), pitch: mean("pitch"), across: mean("across"), down: mean("down"), blink: 0 }; };
-export const lookingAway = (g: Gaze, usual: Gaze) => Math.abs(g.yaw - usual.yaw) > 24 || Math.abs(g.pitch - usual.pitch) > 20 || Math.abs(g.across - usual.across) > 0.5 || Math.abs(g.down - usual.down) > 0.5;
+export const lookingAway = (g: Gaze, usual: Gaze) => Math.abs(g.yaw - usual.yaw) > 18 || Math.abs(g.pitch - usual.pitch) > 15 || Math.abs(g.across - usual.across) > 0.4 || Math.abs(g.down - usual.down) > 0.4;
