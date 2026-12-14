@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anek_Latin, Spline_Sans_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { PageMotion } from "@/components/page-motion";
-import { AUTHOR, DESCRIPTION } from "@/lib/site";
+import { AUTHOR, DESCRIPTION, SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
 const anek = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek" });
@@ -11,7 +11,7 @@ const code = Spline_Sans_Mono({ subsets: ["latin"], variable: "--font-code" });
 /** Private unless a page says otherwise: only the (public) layout switches indexing on, so a new signed-in page can't end up in Google by accident. */
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_BASE_URL ?? "http://localhost:3000"),
-  title: { default: "CodeCitadel by The Prime Step", template: "%s | CodeCitadel" },
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   appleWebApp: { capable: true, title: "CodeCitadel", statusBarStyle: "default" },
   description: DESCRIPTION,
   applicationName: "CodeCitadel",

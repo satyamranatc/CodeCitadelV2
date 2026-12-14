@@ -13,7 +13,7 @@ import type { CertificateDoc } from "@/lib/types";
 
 /** The empty form may be found in Google. A result shows a student's name, so it may not. */
 export async function generateMetadata({ searchParams }: PageProps<"/verify">): Promise<Metadata> {
-  return seo({ path: "/verify", title: "Verify a Certificate From The Prime Step", description: "Type a certificate number to check that The Prime Step, Indore really issued it, and see whether it is still valid. Made for employers and colleges.", index: !(await searchParams).id });
+  return seo({ path: "/verify", title: "Verify a Certificate", description: "Type a certificate number to check that The Prime Step, Indore really issued it, and see whether it is still valid. Made for employers and colleges.", index: !(await searchParams).id });
 }
 
 async function check(number: string) {

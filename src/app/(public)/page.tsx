@@ -8,9 +8,9 @@ import { Story } from "@/components/story";
 import { Badge, buttonClass, LinkButton } from "@/components/ui";
 import { SUBJECTS } from "@/lib/notes";
 import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
-import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_URL } from "@/lib/site";
+import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_NAME, SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel: Learn to Code With Live Classes and Practice", description: "The online classroom of The Prime Step, Indore. Join live coding classes, write code in your browser, take timed exams and get feedback on what to learn next." });
+export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel by The Prime Step: Learn to Code in Indore", description: "Learn coding with The Prime Step, Indore: live classes, free SQL notes, solved practice problems, code in your browser, and exams with clear feedback." });
 
 /** Told one after another on large screens while the castle's block climbs its stairs. */
 const STEPS: [title: string, body: string][] = [
@@ -193,7 +193,7 @@ export default function Landing() {
         </div>
       </section>
       <JsonLd graph={[
-        { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: "CodeCitadel", description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
+        { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, alternateName: ["CodeCitadel", "CodeCitadel The Prime Step"], description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
         { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },
         ORG, PERSON,
         { "@type": "FAQPage", mainEntity: QUESTIONS.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
