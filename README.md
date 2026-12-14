@@ -105,6 +105,15 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - It is marked the way coding homework is: the browser runs the code in OneCompiler and the server compares (`src/server/actions/logic.ts`). Hidden outputs stay on the server, but a determined student could send made-up ones, so treat it as practice and not as an exam.
 - Each question solved is one point on the leaderboard, however many languages it was solved in.
 
+## Notes
+
+`/notes` has sixteen subjects. SQL is written: 13 chapters, from "what is a database" to interview questions.
+
+- Chapters are plain text files in `scripts/notes/sql/`. After a change run `npm run notes`, which writes `src/lib/notes-body/sql.json` and the chapter list in `src/lib/subjects.json`. Never edit those two by hand.
+- A block that starts with three backticks and `run` is run on real MySQL, and its result is printed under it. `run fails` expects an error, and `run lone` doesn't get the practice tables (`tables.sql`). If there are new queries, the command asks you to open a page that runs them. Finished results are kept in `results.json`.
+- The other blocks: `::: class`, `::: mistake` and `::: remember` for notes, `::: ask` and `::: try` for questions with a hidden answer, and `@art` for a drawing from `src/components/notes-art.tsx`.
+- "Run it yourself" sends the reader's query to OneCompiler's MySQL from their browser (`src/lib/runner.ts`). Nothing loads from there until someone presses Run, and our own database is never involved.
+
 ## Career
 
 `/career` checks a resume against a job and runs practice interviews. The rules and scores that can be counted are in `src/lib/career.ts`; the AI only judges the rest. The server side is in `src/server/career/`, and keys are read there only.

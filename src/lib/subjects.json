@@ -1447,51 +1447,208 @@
   "chapters": [
    {
     "slug": "relational-dbms-basics",
-    "title": "Relational DBMS Basics",
-    "about": "Relational models, database engine categories, primary/foreign key connections.",
-    "covers": []
+    "title": "Databases from Zero",
+    "about": "What a database is, why a notebook or Excel sheet stops being enough, and how tables connect to each other.",
+    "covers": [
+     "Why databases exist",
+     "DBMS, SQL and MySQL: who is who",
+     "A table, part by part",
+     "Primary key: the roll number",
+     "Foreign key: how tables hold hands",
+     "Three kinds of relationship",
+     "The institute we will use in every chapter",
+     "The five families of SQL commands",
+     "Where to practise",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
     "slug": "ddl-structure-commands",
-    "title": "DDL Structure commands",
-    "about": "Creating tables, altering columns definitions, dropping resources.",
-    "covers": []
+    "title": "Building Tables",
+    "about": "Creating, changing and removing tables with CREATE, ALTER, DROP and TRUNCATE, choosing data types, and rules that keep bad data out.",
+    "covers": [
+     "Plan on paper first",
+     "Your first table",
+     "Choosing the right type",
+     "Constraints: rules the table enforces",
+     "Connecting tables with a foreign key",
+     "ALTER: changing a table later",
+     "DROP, TRUNCATE and DELETE",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "dml-transaction-commands",
-    "title": "DML Transaction commands",
-    "about": "Inserting records, updating cell values, safe deletes, and query rollbacks.",
-    "covers": []
+    "title": "Adding, Changing and Deleting Data",
+    "about": "INSERT, UPDATE and DELETE done safely, and transactions: how a database makes sure money is never lost halfway.",
+    "covers": [
+     "INSERT: putting rows in",
+     "UPDATE: changing what is there",
+     "The most dangerous line in SQL",
+     "Insert, or update if it exists",
+     "Transactions: all or nothing",
+     "ACID: the four promises",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "dql-data-retrieval",
-    "title": "DQL Data Retrieval",
-    "about": "Select columns, alias renaming, logical filtering with where clauses, sorting.",
-    "covers": []
+    "title": "Asking Questions with SELECT",
+    "about": "Choosing columns, filtering with WHERE, patterns, NULL, sorting and limits, and the order in which MySQL really reads your query.",
+    "covers": [
+     "SELECT is a question",
+     "Choosing columns",
+     "WHERE: keeping the rows you want",
+     "Shorter ways to filter",
+     "NULL: the value that isn’t there",
+     "Sorting and limiting",
+     "The order MySQL really works in",
+     "Practice"
+    ],
+    "body": true
+   },
+   {
+    "slug": "functions-and-case",
+    "title": "Functions and CASE",
+    "about": "Cleaning text, rounding numbers, counting days between dates, handling NULL, and teaching a query to say “if this, then that”.",
+    "covers": [
+     "Small machines for your data",
+     "Text functions",
+     "Number functions",
+     "Date functions",
+     "Filling the gaps: COALESCE",
+     "CASE: if this, then that",
+     "Changing types: CAST",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "aggregations",
-    "title": "Aggregations",
-    "about": "Counting rows, summary metrics (min, max, avg, sum), group by and having constraints.",
-    "covers": []
+    "title": "Counting and Grouping",
+    "about": "COUNT, SUM, AVG, MIN and MAX, making piles with GROUP BY, and filtering those piles with HAVING.",
+    "covers": [
+     "From many rows to one answer",
+     "COUNT has three faces",
+     "GROUP BY: making piles",
+     "HAVING: filtering the piles",
+     "Counting with conditions",
+     "Two handy extras",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "relational-joins",
-    "title": "Relational Joins",
-    "about": "Inner, left outer, right outer, full outer joins, and self-join correlations.",
-    "covers": []
+    "title": "Joins: Bringing Tables Together",
+    "about": "INNER, LEFT, RIGHT, FULL, CROSS and self joins, explained by matching rows one at a time, with the mistakes that give wrong totals.",
+    "covers": [
+     "Why we need joins",
+     "INNER JOIN: only the matches",
+     "LEFT JOIN: keep everyone on the left",
+     "RIGHT JOIN and FULL JOIN",
+     "Joining three tables and more",
+     "Self join: a table meets itself",
+     "CROSS JOIN: everything with everything",
+     "Two mistakes that give wrong numbers",
+     "Practice"
+    ],
+    "body": true
+   },
+   {
+    "slug": "subqueries-and-sets",
+    "title": "Subqueries and Set Operations",
+    "about": "A question inside a question, IN against EXISTS, correlated subqueries, and joining results with UNION, INTERSECT and EXCEPT.",
+    "covers": [
+     "A question inside a question",
+     "Three shapes of answer",
+     "Correlated subqueries",
+     "EXISTS: is there at least one?",
+     "Subquery or join?",
+     "UNION: stacking results",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "ctes-and-window-functions",
-    "title": "CTEs & Window Functions",
-    "about": "Common Table Expressions, partition window ranges, rank, dense_rank parameters.",
-    "covers": []
+    "title": "CTEs and Window Functions",
+    "about": "Writing long queries in readable steps with WITH, then ranking, running totals and comparing rows without losing any of them.",
+    "covers": [
+     "CTE: give each step a name",
+     "The problem window functions solve",
+     "Ranking: three functions, one difference",
+     "Running totals",
+     "LAG and LEAD: looking at the neighbour",
+     "Recursive CTE: following a chain",
+     "Practice"
+    ],
+    "body": true
    },
    {
     "slug": "normalization",
-    "title": "Normalization",
-    "about": "Normal forms (1NF, 2NF, 3NF, BCNF) schemas separation and indexing.",
-    "covers": []
+    "title": "Normalization: Designing Good Tables",
+    "about": "How to split one messy sheet into clean tables, step by step, with 1NF, 2NF, 3NF and BCNF in plain words.",
+    "covers": [
+     "One big messy sheet",
+     "First, one idea: “depends on”",
+     "1NF: one value in each cell",
+     "2NF: the whole key, not half of it",
+     "3NF: nothing depends on a neighbour",
+     "BCNF: the strict elder brother",
+     "The whole journey",
+     "When to break the rules",
+     "Practice"
+    ],
+    "body": true
+   },
+   {
+    "slug": "indexes-and-speed",
+    "title": "Indexes and Fast Queries",
+    "about": "Why the same query can take a second or a minute, how an index works inside, and how to read EXPLAIN.",
+    "covers": [
+     "Finding a word without a dictionary’s order",
+     "How it works inside: the B-tree",
+     "Creating an index",
+     "EXPLAIN: ask MySQL for its plan",
+     "An index on two columns",
+     "Queries that refuse to use an index",
+     "Why not index everything?",
+     "A calm method for a slow query",
+     "Practice"
+    ],
+    "body": true
+   },
+   {
+    "slug": "views-procedures-and-security",
+    "title": "Views, Procedures, Triggers and Security",
+    "about": "Saving queries and logic inside the database, giving people only the access they need, and stopping SQL injection.",
+    "covers": [
+     "Views: a saved question",
+     "Stored procedures: a saved set of steps",
+     "Triggers: it happens by itself",
+     "Users and permissions",
+     "SQL injection: the attack every developer must know",
+     "Practice"
+    ],
+    "body": true
+   },
+   {
+    "slug": "project-and-interview-questions",
+    "title": "Project and Interview Questions",
+    "about": "Design and build a small library database from a conversation, then answer the SQL questions that placement interviews really ask.",
+    "covers": [
+     "How to use this chapter",
+     "Project: a library",
+     "Query questions",
+     "Theory questions",
+     "How to answer in the room",
+     "Where you stand now"
+    ],
+    "body": true
    }
   ]
  },

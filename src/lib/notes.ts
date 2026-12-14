@@ -4,7 +4,7 @@ import data from "./subjects.json";
  * Notes anyone can read, by subject and chapter. The chapter lists are each subject's own roadmap; the DevOps one follows
  * Satyam Rana's Deploybook. To publish a chapter, give it a `body`: "Coming soon" goes away and Google may list the page.
  */
-export interface Chapter { slug: string; title: string; about: string; covers: string[]; guides?: [name: string, url: string][]; body?: string }
+export interface Chapter { slug: string; title: string; about: string; covers: string[]; guides?: [name: string, url: string][]; body?: true }
 export interface NotesSubject { slug: string; name: string; chapters: Chapter[] }
 export const SUBJECTS = data as unknown as NotesSubject[];
 export const GROUPS: [name: string, slugs: string[]][] = [

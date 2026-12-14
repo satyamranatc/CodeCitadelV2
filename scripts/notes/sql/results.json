@@ -1,0 +1,590 @@
+{
+ "pP2WL475caXpXd2Z": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1062 (23000) at line 80: Duplicate entry '1' for key 'students.PRIMARY'\n"
+ },
+ "sMuuIzRIqKaqMSP4": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1452 (23000) at line 80: Cannot add or update a child row: a foreign key constraint fails (`sandbox_db`.`payments`, CONSTRAINT `payments_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`))\n"
+ },
+ "pq06YPpEYRp2OsLx": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+--------+------+------------+-------------+\n| id | name  | city   | age  | joined     | referred_by |\n+----+-------+--------+------+------------+-------------+\n|  1 | Asha  | Indore |   20 | 2026-01-10 |        NULL |\n|  2 | Ravi  | Bhopal |   22 | 2026-01-15 |           1 |\n|  3 | Meera | Indore |   19 | 2026-02-01 |           1 |\n|  4 | Kabir | Ujjain |   24 | 2026-02-20 |           2 |\n|  5 | Neha  | NULL   |   21 | 2026-03-05 |        NULL |\n|  6 | Arjun | Indore |   23 | 2026-03-18 |           3 |\n|  7 | Sana  | Bhopal |   20 | 2026-04-02 |        NULL |\n|  8 | Dev   | Dewas  |   22 | 2026-04-10 |           4 |\n+----+-------+--------+------+------------+-------------+\n+----+------------+------+------------+\n| id | name       | fee  | teacher_id |\n+----+------------+------+------------+\n|  1 | Python     | 8000 |          1 |\n|  2 | SQL        | 5000 |          2 |\n|  3 | Java       | 9000 |          1 |\n|  4 | Web Design | 6000 |          3 |\n|  5 | Tally      | 4000 |       NULL |\n+----+------------+------+------------+\n",
+  "stderr": ""
+ },
+ "_nsBJhFH8to3qsE3": {
+  "stdout": "+--------+-------------+------+-----+---------+-------+\n| Field  | Type        | Null | Key | Default | Extra |\n+--------+-------------+------+-----+---------+-------+\n| id     | int         | YES  |     | NULL    |       |\n| name   | varchar(50) | YES  |     | NULL    |       |\n| age    | int         | YES  |     | NULL    |       |\n| joined | date        | YES  |     | NULL    |       |\n+--------+-------------+------+-----+---------+-------+\n",
+  "stderr": ""
+ },
+ "1aNWqvjWG42C_efV": {
+  "stdout": "+---------+\n| as_text |\n+---------+\n| 100     |\n| 20      |\n| 9       |\n+---------+\n+-----------+\n| as_number |\n+-----------+\n|         9 |\n|        20 |\n|       100 |\n+-----------+\n",
+  "stderr": ""
+ },
+ "cnPQXKNvOrtM31tO": {
+  "stdout": "+---------------------+--------------+\n| with_float          | with_decimal |\n+---------------------+--------------+\n| 0.30000000447034836 |         0.30 |\n+---------------------+--------------+\n",
+  "stderr": ""
+ },
+ "rJCYhY9phKZOro9O": {
+  "stdout": "+----+------+------------------+------+--------+------------+\n| id | name | email            | age  | city   | joined     |\n+----+------+------------------+------+--------+------------+\n|  1 | Asha | asha@example.com |   20 | Indore | 2026-01-10 |\n+----+------+------------------+------+--------+------------+\n",
+  "stderr": ""
+ },
+ "zOpAfMYOxWHbK1Bz": {
+  "stdout": "",
+  "stderr": "ERROR 3819 (HY000) at line 2: Check constraint 'students_chk_1' is violated.\n"
+ },
+ "Md1-p2b56TPu3iaZ": {
+  "stdout": "",
+  "stderr": "ERROR 1048 (23000) at line 2: Column 'name' cannot be null\n"
+ },
+ "Xl0qd-SbIFCngfbq": {
+  "stdout": "",
+  "stderr": "ERROR 1062 (23000) at line 3: Duplicate entry 'asha@example.com' for key 'students.email'\n"
+ },
+ "83rGwsQYQBZMQ4GB": {
+  "stdout": "+------------+-------------+------+-----+---------+-------+\n| Field      | Type        | Null | Key | Default | Extra |\n+------------+-------------+------+-----+---------+-------+\n| id         | int         | NO   | PRI | NULL    |       |\n| name       | varchar(50) | NO   |     | NULL    |       |\n| teacher_id | int         | YES  | MUL | NULL    |       |\n+------------+-------------+------+-----+---------+-------+\n",
+  "stderr": ""
+ },
+ "cGjpcJeXj37zibAQ": {
+  "stdout": "+----+--------+------------+\n| id | name   | teacher_id |\n+----+--------+------------+\n|  1 | Python |       NULL |\n|  2 | SQL    |          2 |\n+----+--------+------------+\n",
+  "stderr": ""
+ },
+ "WhcisP3ZC0ubMjMV": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+-------------+------+-----+---------+-------+\n| Field       | Type        | Null | Key | Default | Extra |\n+-------------+-------------+------+-----+---------+-------+\n| id          | int         | NO   | PRI | NULL    |       |\n| name        | varchar(50) | NO   |     | NULL    |       |\n| city        | varchar(80) | YES  |     | NULL    |       |\n| joined_on   | date        | YES  |     | NULL    |       |\n| referred_by | int         | YES  | MUL | NULL    |       |\n| phone       | varchar(15) | YES  |     | NULL    |       |\n+-------------+-------------+------+-----+---------+-------+\n",
+  "stderr": ""
+ },
+ "ZsVCUyOf95zZAnI3": {
+  "stdout": "+----------------+----+-------+\n| how            | id | name  |\n+----------------+----+-------+\n| after DELETE   |  3 | Meera |\n| after TRUNCATE |  1 | Meera |\n+----------------+----+-------+\n",
+  "stderr": ""
+ },
+ "XoZancDLK3ncvwuL": {
+  "stdout": "+----+----------+--------+--------+\n| id | title    | price  | copies |\n+----+----------+--------+--------+\n|  1 | Let Us C | 399.00 |      1 |\n+----+----------+--------+--------+\n",
+  "stderr": ""
+ },
+ "9AfVpwbg2g9FqcnH": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+--------+------+------------+-------------+\n| id | name  | city   | age  | joined     | referred_by |\n+----+-------+--------+------+------------+-------------+\n|  9 | Priya | Indore |   21 | 2026-04-15 |        NULL |\n+----+-------+--------+------+------------+-------------+\n",
+  "stderr": ""
+ },
+ "YB-tjTvPbxqcfw1Q": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+\n| id | name   |\n+----+--------+\n|  1 | Anita  |\n|  2 | Farhan |\n|  3 | Joseph |\n|  4 | Kavita |\n|  5 | Imran  |\n|  6 | Deepa  |\n+----+--------+\n",
+  "stderr": ""
+ },
+ "fZCwBQPB0Kc2llP7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+\n| id | name  |\n+----+-------+\n|  1 | Asha  |\n|  3 | Meera |\n|  6 | Arjun |\n+----+-------+\n",
+  "stderr": ""
+ },
+ "6_l0SoZC0xDDAcOY": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+-------+\n| id | name  | city  |\n+----+-------+-------+\n|  4 | Kabir | Dewas |\n+----+-------+-------+\n",
+  "stderr": ""
+ },
+ "j4m5djkdIN6la0HH": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+\n| name       | fee  |\n+------------+------+\n| Python     | 8800 |\n| SQL        | 5500 |\n| Java       | 9900 |\n| Web Design | 6600 |\n| Tally      | 4400 |\n+------------+------+\n",
+  "stderr": ""
+ },
+ "AlMd_bgSiCYZJfUL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+------------+--------+\n| id | student_id | amount | paid_on    | method |\n+----+------------+--------+------------+--------+\n|  7 |          4 |   8000 | 2026-02-22 | Cash   |\n+----+------------+--------+------------+--------+\n+---------------+\n| payments_left |\n+---------------+\n|             9 |\n+---------------+\n",
+  "stderr": ""
+ },
+ "tiwcVPu6fOlgDMJB": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1451 (23000) at line 80: Cannot delete or update a parent row: a foreign key constraint fails (`sandbox_db`.`enrollments`, CONSTRAINT `enrollments_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`))\n"
+ },
+ "6A_FG5oqMfizgAvp": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+\n| id | name     |\n+----+----------+\n|  1 | Anita    |\n|  2 | Farhan   |\n|  3 | Joseph D |\n+----+----------+\n",
+  "stderr": ""
+ },
+ "qGHV4coC9_SYdzAg": {
+  "stdout": "+-------+---------+\n| name  | balance |\n+-------+---------+\n| Meera |     800 |\n| Ravi  |    1500 |\n+-------+---------+\n",
+  "stderr": ""
+ },
+ "zIGQvsC6yoUto7VN": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| during |\n+--------+\n|      0 |\n+--------+\n+----------------+\n| after_rollback |\n+----------------+\n|             10 |\n+----------------+\n",
+  "stderr": ""
+ },
+ "FzuyeWi9DAfVPE6-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+\n| id | name   |\n+----+--------+\n|  1 | Anita  |\n|  2 | Farhan |\n|  3 | Joseph |\n|  4 | Kavita |\n+----+--------+\n",
+  "stderr": ""
+ },
+ "1YHJAQVl4HnTqG58": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+------------+--------+\n| id | student_id | amount | paid_on    | method |\n+----+------------+--------+------------+--------+\n| 10 |          7 |   6000 | 2026-04-03 | UPI    |\n| 11 |          7 |   2000 | 2026-04-12 | Cash   |\n+----+------------+--------+------------+--------+\n",
+  "stderr": ""
+ },
+ "hpoVrqEsXz4OC8Nq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+-----------+-------------+-------+\n| id | student_id | course_id | enrolled_on | marks |\n+----+------------+-----------+-------------+-------+\n|  7 |          4 |         1 | 2026-02-22  |    45 |\n|  8 |          4 |         2 | 2026-03-10  |    61 |\n+----+------------+-----------+-------------+-------+\n",
+  "stderr": ""
+ },
+ "H4sVGazVMHylqtN3": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+\n| id | name   |\n+----+--------+\n|  1 | Anita  |\n|  2 | Farhan |\n|  3 | Joseph |\n+----+--------+\n",
+  "stderr": ""
+ },
+ "9cvUkt7bZLiC-4BB": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Asha  | Indore |\n| Ravi  | Bhopal |\n| Meera | Indore |\n| Kabir | Ujjain |\n| Neha  | NULL   |\n| Arjun | Indore |\n| Sana  | Bhopal |\n| Dev   | Dewas  |\n+-------+--------+\n",
+  "stderr": ""
+ },
+ "s4rLXrA08Rss4IIL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+---------+----------+\n| name       | fee  | gst     | total    |\n+------------+------+---------+----------+\n| Python     | 8000 | 1440.00 |  9440.00 |\n| SQL        | 5000 |  900.00 |  5900.00 |\n| Java       | 9000 | 1620.00 | 10620.00 |\n| Web Design | 6000 | 1080.00 |  7080.00 |\n| Tally      | 4000 |  720.00 |  4720.00 |\n+------------+------+---------+----------+\n",
+  "stderr": ""
+ },
+ "Heinsjvf3EZ4CtJZ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| city   |\n+--------+\n| Indore |\n| Bhopal |\n| Ujjain |\n| NULL   |\n| Dewas  |\n+--------+\n",
+  "stderr": ""
+ },
+ "qyODVMtgcu2Oic7v": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Asha  | Indore |   20 |\n| Meera | Indore |   19 |\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+  "stderr": ""
+ },
+ "x8H0ZUZMsoITwcp3": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+  "stderr": ""
+ },
+ "X6bOooscYLlIwO5s": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Asha  | Indore |   20 |\n| Ravi  | Bhopal |   22 |\n| Meera | Indore |   19 |\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+  "stderr": ""
+ },
+ "QhoQoBCnsAU9Eb-Q": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Ravi  | Bhopal |   22 |\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+  "stderr": ""
+ },
+ "xAFgXwpEHcMgJcUJ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Ravi  | Bhopal |\n| Kabir | Ujjain |\n| Sana  | Bhopal |\n+-------+--------+\n",
+  "stderr": ""
+ },
+ "r0X5m2EFUZhe7oHl": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+\n| name  | joined     |\n+-------+------------+\n| Meera | 2026-02-01 |\n| Kabir | 2026-02-20 |\n| Neha  | 2026-03-05 |\n+-------+------------+\n",
+  "stderr": ""
+ },
+ "YgXF2QfGp0AiQsaA": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Asha  |\n| Arjun |\n+-------+\n+-------+\n| name  |\n+-------+\n| Meera |\n| Neha  |\n| Dev   |\n+-------+\n",
+  "stderr": ""
+ },
+ "VfAQHeqBC7jxcv_2": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": ""
+ },
+ "WKZ3d2xGRi5fhoje": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Neha |\n+------+\n",
+  "stderr": ""
+ },
+ "9ckf0NIWPBhxV8Qi": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Ravi  | Bhopal |\n| Kabir | Ujjain |\n| Sana  | Bhopal |\n| Dev   | Dewas  |\n+-------+--------+\n",
+  "stderr": ""
+ },
+ "cTlTDU_-kbmmPKkI": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Ravi  | Bhopal |\n| Kabir | Ujjain |\n| Neha  | NULL   |\n| Sana  | Bhopal |\n| Dev   | Dewas  |\n+-------+--------+\n",
+  "stderr": ""
+ },
+ "1EZ-QBSddSPhT3Uc": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+\n| name       | fee  |\n+------------+------+\n| Java       | 9000 |\n| Python     | 8000 |\n| Web Design | 6000 |\n| SQL        | 5000 |\n| Tally      | 4000 |\n+------------+------+\n",
+  "stderr": ""
+ },
+ "wznmS9aVKdEiclgA": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Ravi  | Bhopal |   22 |\n| Sana  | Bhopal |   20 |\n| Dev   | Dewas  |   22 |\n| Arjun | Indore |   23 |\n| Asha  | Indore |   20 |\n| Meera | Indore |   19 |\n| Kabir | Ujjain |   24 |\n+-------+--------+------+\n",
+  "stderr": ""
+ },
+ "Sl-bX_ViWrRGC21M": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+\n| name       | fee  |\n+------------+------+\n| Java       | 9000 |\n| Python     | 8000 |\n| Web Design | 6000 |\n+------------+------+\n",
+  "stderr": ""
+ },
+ "RN3OIFmUnPsLFU0V": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+\n| id | name  |\n+----+-------+\n|  4 | Kabir |\n|  5 | Neha  |\n|  6 | Arjun |\n+----+-------+\n",
+  "stderr": ""
+ },
+ "6MZ3TIaUmgPIUC7f": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1054 (42S22) at line 80: Unknown column 'total' in 'where clause'\n"
+ },
+ "V-2eMSxzVK6k8Ohk": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+\n| name       | total    |\n+------------+----------+\n| Java       | 10620.00 |\n| Python     |  9440.00 |\n| Web Design |  7080.00 |\n+------------+----------+\n",
+  "stderr": ""
+ },
+ "DUYWz0by806d-oS4": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+\n| name  | age  |\n+-------+------+\n| Meera |   19 |\n| Asha  |   20 |\n+-------+------+\n",
+  "stderr": ""
+ },
+ "u5cJa_i5HrDri3Vd": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+--------+\n| id | student_id | amount | method |\n+----+------------+--------+--------+\n|  1 |          1 |   8000 | UPI    |\n|  2 |          1 |   5000 | UPI    |\n|  5 |          3 |   5000 | Card   |\n|  6 |          3 |   6000 | UPI    |\n|  8 |          5 |   5000 | UPI    |\n|  9 |          6 |   5000 | Card   |\n| 10 |          7 |   6000 | UPI    |\n+----+------------+--------+--------+\n",
+  "stderr": ""
+ },
+ "alE-REnm43bUMgKh": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+-----------+-------------+-------+\n| id | student_id | course_id | enrolled_on | marks |\n+----+------------+-----------+-------------+-------+\n|  8 |          4 |         2 | 2026-03-10  |  NULL |\n| 11 |          6 |         1 | 2026-04-01  |  NULL |\n+----+------------+-----------+-------------+-------+\n",
+  "stderr": ""
+ },
+ "TbUO_Qnqk8El2ZzN": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+---------+\n| name  | loud  | letters |\n+-------+-------+---------+\n| Asha  | ASHA  |       4 |\n| Ravi  | RAVI  |       4 |\n| Meera | MEERA |       5 |\n+-------+-------+---------+\n",
+  "stderr": ""
+ },
+ "6iPsomZK9vjeFpU5": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+\n| name  | code |\n+-------+------+\n| Asha  | AS-1 |\n| Meera | ME-3 |\n| Arjun | AR-6 |\n+-------+------+\n",
+  "stderr": ""
+ },
+ "VbLVLj8E7L_NOwIp": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+----------------+\n| with_concat   | with_concat_ws |\n+---------------+----------------+\n| Kabir, Ujjain | Kabir, Ujjain  |\n| NULL          | Neha           |\n+---------------+----------------+\n",
+  "stderr": ""
+ },
+ "32F4B-SgI6Au07Zg": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+----+------+-----------+----------+\n| rounded | up | down | remainder | distance |\n+---------+----+------+-----------+----------+\n|    82.6 | 83 |   82 |         2 |       40 |\n+---------+----+------+-----------+----------+\n",
+  "stderr": ""
+ },
+ "XiCLOFXUeewT3bJ4": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+------------+\n| divided | whole_part |\n+---------+------------+\n|  3.5000 |          3 |\n+---------+------------+\n",
+  "stderr": ""
+ },
+ "p9iOnPCmOeyGq_gQ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+------+----------+-------------+\n| name  | joined     | yr   | mon      | pretty      |\n+-------+------------+------+----------+-------------+\n| Asha  | 2026-01-10 | 2026 | January  | 10 Jan 2026 |\n| Ravi  | 2026-01-15 | 2026 | January  | 15 Jan 2026 |\n| Meera | 2026-02-01 | 2026 | February | 01 Feb 2026 |\n+-------+------------+------+----------+-------------+\n",
+  "stderr": ""
+ },
+ "5t0ItLBrlIRuzF4_": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+---------------+--------------+\n| name  | joined     | second_fee_on | days_with_us |\n+-------+------------+---------------+--------------+\n| Asha  | 2026-01-10 | 2026-02-09    |          110 |\n| Ravi  | 2026-01-15 | 2026-02-14    |          105 |\n| Meera | 2026-02-01 | 2026-03-03    |           88 |\n+-------+------------+---------------+--------------+\n",
+  "stderr": ""
+ },
+ "b9oTKpVCSDfOUBjl": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-----------+\n| name  | city      |\n+-------+-----------+\n| Kabir | Ujjain    |\n| Neha  | Not given |\n+-------+-----------+\n",
+  "stderr": ""
+ },
+ "a0Qa3Unpkm8J_UPx": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+\n| safe_division |\n+---------------+\n|          NULL |\n+---------------+\n",
+  "stderr": ""
+ },
+ "gZay3qZ598nI2X9a": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+---------+\n| student_id | marks | grade   |\n+------------+-------+---------+\n|          1 |    91 | A       |\n|          3 |    88 | A       |\n|          1 |    82 | A       |\n|          3 |    78 | B       |\n|          6 |    78 | B       |\n|          5 |    73 | B       |\n|          2 |    67 | B       |\n|          7 |    64 | B       |\n|          2 |    55 | C       |\n|          4 |    45 | C       |\n|          4 |  NULL | Waiting |\n|          6 |  NULL | Waiting |\n+------------+-------+---------+\n",
+  "stderr": ""
+ },
+ "OwsZ3Tt-xsivUeOy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+--------+\n| id | method | amount |\n+----+--------+--------+\n|  3 | Cash   |   4000 |\n|  1 | UPI    |   8000 |\n|  2 | UPI    |   5000 |\n|  4 | UPI    |   4000 |\n|  5 | Card   |   5000 |\n+----+--------+--------+\n",
+  "stderr": ""
+ },
+ "XUVMyEoqhICwBmZZ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+\n| number_now | date_now   |\n+------------+------------+\n|        500 | 2026-04-10 |\n+------------+------------+\n",
+  "stderr": ""
+ },
+ "kywki6vkHbZGiYj3": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------------------------+\n| line                     |\n+--------------------------+\n| Python costs Rs 8000     |\n| SQL costs Rs 5000        |\n| Java costs Rs 9000       |\n| Web Design costs Rs 6000 |\n| Tally costs Rs 4000      |\n+--------------------------+\n",
+  "stderr": ""
+ },
+ "EZjSti9wgfBKucaj": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+-----------+\n| name  | age  | age_group |\n+-------+------+-----------+\n| Meera |   19 | Teen      |\n| Asha  |   20 | Young     |\n| Sana  |   20 | Young     |\n| Neha  |   21 | Young     |\n| Dev   |   22 | Young     |\n| Ravi  |   22 | Young     |\n| Arjun |   23 | Senior    |\n| Kabir |   24 | Senior    |\n+-------+------+-----------+\n",
+  "stderr": ""
+ },
+ "5oi411BZd6ONEcKn": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+\n| name  | joined     |\n+-------+------------+\n| Neha  | 2026-03-05 |\n| Arjun | 2026-03-18 |\n+-------+------------+\n",
+  "stderr": ""
+ },
+ "13vvrjqWeNRHwy5z": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-----------+-----------+----------+---------+\n| payments | collected | average   | smallest | biggest |\n+----------+-----------+-----------+----------+---------+\n|       10 |     56000 | 5600.0000 |     4000 |    8000 |\n+----------+-----------+-----------+----------+---------+\n",
+  "stderr": ""
+ },
+ "z_XZpiqiNXBW3N2W": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------------+------------------+\n| all_rows | with_a_city | different_cities |\n+----------+-------------+------------------+\n|        8 |           7 |                4 |\n+----------+-------------+------------------+\n",
+  "stderr": ""
+ },
+ "jGi8W_jP4HwJfKJ0": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+--------+---------+\n| total | enrolments | marked | average |\n+-------+------------+--------+---------+\n|   721 |         12 |     10 | 72.1000 |\n+-------+------------+--------+---------+\n",
+  "stderr": ""
+ },
+ "nhZ2CntLU4ajGF7Z": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+-----------+\n| method | payments | collected |\n+--------+----------+-----------+\n| UPI    |        6 |     34000 |\n| Cash   |        2 |     12000 |\n| Card   |        2 |     10000 |\n+--------+----------+-----------+\n",
+  "stderr": ""
+ },
+ "9nRJi9wd-kksGROu": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1055 (42000) at line 80: Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sandbox_db.payments.student_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by\n"
+ },
+ "0WeFw4CwAfly8ocy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------+-----------+\n| mon      | method | collected |\n+----------+--------+-----------+\n| January  | Cash   |      4000 |\n| January  | UPI    |      8000 |\n| February | Card   |      5000 |\n| February | Cash   |      8000 |\n| February | UPI    |     15000 |\n| March    | Card   |      5000 |\n| March    | UPI    |      5000 |\n| April    | UPI    |      6000 |\n+----------+--------+-----------+\n",
+  "stderr": ""
+ },
+ "Psf9bVXKgC3rO4j3": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+\n| city   | students |\n+--------+----------+\n| Indore |        3 |\n| Bhopal |        2 |\n| NULL   |        1 |\n| Dewas  |        1 |\n| Ujjain |        1 |\n+--------+----------+\n",
+  "stderr": ""
+ },
+ "hfxDcZJd6aRt3-R1": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1111 (HY000) at line 80: Invalid use of group function\n"
+ },
+ "x_GmWrn609lDyAKO": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+\n| city   | students |\n+--------+----------+\n| Indore |        3 |\n| Bhopal |        2 |\n+--------+----------+\n",
+  "stderr": ""
+ },
+ "4554SmkbCvYdwFzv": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+----------+------------+-------------+---------+\n| course_id | students | sixty_plus | below_sixty | waiting |\n+-----------+----------+------------+-------------+---------+\n|         1 |        4 |          2 |           1 |       1 |\n|         2 |        4 |          3 |           0 |       1 |\n|         3 |        2 |          1 |           1 |       0 |\n|         4 |        2 |          2 |           0 |       0 |\n+-----------+----------+------------+-------------+---------+\n",
+  "stderr": ""
+ },
+ "lrWCMjByxwhsk8Z7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+--------------------+\n| city   | names              |\n+--------+--------------------+\n| Bhopal | Ravi, Sana         |\n| Dewas  | Dev                |\n| Indore | Arjun, Asha, Meera |\n| Ujjain | Kabir              |\n+--------+--------------------+\n",
+  "stderr": ""
+ },
+ "ObZaWr7QRWLSp0Dy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-----------+\n| method | collected |\n+--------+-----------+\n| Card   |     10000 |\n| Cash   |     12000 |\n| UPI    |     34000 |\n| NULL   |     56000 |\n+--------+-----------+\n",
+  "stderr": ""
+ },
+ "HiBQt5JtAqgheesl": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+\n| student_id | total |\n+------------+-------+\n|          1 | 13000 |\n|          3 | 11000 |\n|          2 |  8000 |\n|          4 |  8000 |\n+------------+-------+\n",
+  "stderr": ""
+ },
+ "ghDbsvua71sq9Vx-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+----------+\n| mon      | students |\n+----------+----------+\n| January  |        2 |\n| February |        2 |\n| March    |        2 |\n| April    |        2 |\n+----------+----------+\n",
+  "stderr": ""
+ },
+ "xJLiZf9EXPxeQSBA": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+------+--------+---------+\n| course_id | best | lowest | average |\n+-----------+------+--------+---------+\n|         1 |   82 |     45 |    64.7 |\n|         2 |   91 |     78 |    82.3 |\n|         3 |   73 |     55 |    64.0 |\n|         4 |   88 |     64 |    76.0 |\n+-----------+------+--------+---------+\n",
+  "stderr": ""
+ },
+ "jh-lqMnMDFCdpi6f": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+------+--------+\n| id | student_id | name | amount |\n+----+------------+------+--------+\n|  1 |          1 | Asha |   8000 |\n|  2 |          1 | Asha |   5000 |\n|  3 |          2 | Ravi |   4000 |\n|  4 |          2 | Ravi |   4000 |\n+----+------------+------+--------+\n",
+  "stderr": ""
+ },
+ "4nYi9WkNGruGNJHF": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+\n| course     | teacher |\n+------------+---------+\n| Python     | Anita   |\n| SQL        | Farhan  |\n| Java       | Anita   |\n| Web Design | Joseph  |\n+------------+---------+\n",
+  "stderr": ""
+ },
+ "-N-xCwzwaVx2s1Mw": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+\n| course     | teacher |\n+------------+---------+\n| Python     | Anita   |\n| SQL        | Farhan  |\n| Java       | Anita   |\n| Web Design | Joseph  |\n| Tally      | NULL    |\n+------------+---------+\n",
+  "stderr": ""
+ },
+ "2Gq5KUycQdFguvj-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n",
+  "stderr": ""
+ },
+ "GB4kRXEAJYDOaz3A": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+\n| course     | students |\n+------------+----------+\n| Python     |        4 |\n| SQL        |        4 |\n| Java       |        2 |\n| Web Design |        2 |\n| Tally      |        0 |\n+------------+----------+\n",
+  "stderr": ""
+ },
+ "GHmwQ9UlEXZPYKaQ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+\n| course     | teacher |\n+------------+---------+\n| Python     | Anita   |\n| SQL        | Farhan  |\n| Java       | Anita   |\n| Web Design | Joseph  |\n| Tally      | NULL    |\n+------------+---------+\n",
+  "stderr": ""
+ },
+ "ld1Qfn_xLh4_2uJn": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+------------+---------+-------+\n| student | course     | teacher | marks |\n+---------+------------+---------+-------+\n| Asha    | SQL        | Farhan  |    91 |\n| Meera   | Web Design | Joseph  |    88 |\n| Asha    | Python     | Anita   |    82 |\n| Meera   | SQL        | Farhan  |    78 |\n| Arjun   | SQL        | Farhan  |    78 |\n+---------+------------+---------+-------+\n",
+  "stderr": ""
+ },
+ "NolN-w-P-QmNG8ey": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+---------------+\n| student | brought_by    |\n+---------+---------------+\n| Asha    | Came directly |\n| Ravi    | Asha          |\n| Meera   | Asha          |\n| Kabir   | Ravi          |\n| Neha    | Came directly |\n| Arjun   | Meera         |\n| Sana    | Came directly |\n| Dev     | Kabir         |\n+---------+---------------+\n",
+  "stderr": ""
+ },
+ "k7Kck0jDPk94k6Nl": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+----------+\n| teacher | day_name |\n+---------+----------+\n| Anita   | Mon      |\n| Anita   | Tue      |\n| Farhan  | Mon      |\n| Farhan  | Tue      |\n| Joseph  | Mon      |\n| Joseph  | Tue      |\n+---------+----------+\n",
+  "stderr": ""
+ },
+ "v0_vfFT9FwKjF-2d": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+-------+\n| name       | student_id | marks |\n+------------+------------+-------+\n| Python     |          1 |    82 |\n| SQL        |          1 |    91 |\n| Web Design |          3 |    88 |\n+------------+------------+-------+\n",
+  "stderr": ""
+ },
+ "04Xr-hmoN1THpYFq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+-------+\n| name       | student_id | marks |\n+------------+------------+-------+\n| Python     |          1 |    82 |\n| SQL        |          1 |    91 |\n| Java       |       NULL |  NULL |\n| Web Design |          3 |    88 |\n| Tally      |       NULL |  NULL |\n+------------+------------+-------+\n",
+  "stderr": ""
+ },
+ "wexX2gUoKvi3DfA4": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-------+\n| name | paid  |\n+------+-------+\n| Asha | 26000 |\n+------+-------+\n",
+  "stderr": ""
+ },
+ "LlLuvmpkKcGSKsk7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+\n| name  | paid  |\n+-------+-------+\n| Asha  | 13000 |\n| Meera | 11000 |\n| Kabir |  8000 |\n| Ravi  |  8000 |\n| Sana  |  6000 |\n| Arjun |  5000 |\n| Neha  |  5000 |\n| Dev   |     0 |\n+-------+-------+\n",
+  "stderr": ""
+ },
+ "FP0S67i_6jjgJQdA": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+---------+\n| name  | courses |\n+-------+---------+\n| Anita |       2 |\n+-------+---------+\n",
+  "stderr": ""
+ },
+ "oZ7kjiEPW-UUsQX5": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+---------+\n| name | brought |\n+------+---------+\n| Asha |       2 |\n+------+---------+\n",
+  "stderr": ""
+ },
+ "T9v5QDxKsi3C1m9v": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+\n| name  | age  |\n+-------+------+\n| Ravi  |   22 |\n| Kabir |   24 |\n| Arjun |   23 |\n| Dev   |   22 |\n+-------+------+\n",
+  "stderr": ""
+ },
+ "AqtuE5qNQ45SBXyc": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Asha  |\n| Ravi  |\n| Kabir |\n| Arjun |\n| Neha  |\n+-------+\n",
+  "stderr": ""
+ },
+ "n-O_d_M4CCF7hQrq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": "ERROR 1242 (21000) at line 80: Subquery returns more than 1 row\n"
+ },
+ "AGxihN_bQHumXG9o": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+-------+\n| name  | paid | fees  |\n+-------+------+-------+\n| Ravi  | 8000 | 17000 |\n| Kabir | 8000 | 13000 |\n| Arjun | 5000 | 13000 |\n| Neha  | 5000 |  9000 |\n+-------+------+-------+\n",
+  "stderr": ""
+ },
+ "8wUrz4wfVcQO0n2k": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+---------------------+\n| name       | fee  | compared_to_average |\n+------------+------+---------------------+\n| Python     | 8000 |           1600.0000 |\n| SQL        | 5000 |          -1400.0000 |\n| Java       | 9000 |           2600.0000 |\n| Web Design | 6000 |           -400.0000 |\n| Tally      | 4000 |          -2400.0000 |\n+------------+------+---------------------+\n",
+  "stderr": ""
+ },
+ "wMSpG36esBxpu1q-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-----------+-------+\n| student_id | course_id | marks |\n+------------+-----------+-------+\n|          1 |         1 |    82 |\n|          1 |         2 |    91 |\n|          2 |         1 |    67 |\n|          3 |         4 |    88 |\n|          5 |         3 |    73 |\n+------------+-----------+-------+\n",
+  "stderr": ""
+ },
+ "PI9JfWtotviYOmsW": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| name       |\n+------------+\n| Python     |\n| SQL        |\n| Java       |\n| Web Design |\n+------------+\n",
+  "stderr": ""
+ },
+ "hEFHF_bNVJer_wsu": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
+  "stderr": ""
+ },
+ "oOsRrr_oba_P1s6M": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Neha  |\n| Arjun |\n| Sana  |\n| Dev   |\n+-------+\n",
+  "stderr": ""
+ },
+ "zymNtTo79xfY3jKn": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+---------+\n| name   | role    |\n+--------+---------+\n| Arjun  | Student |\n| Asha   | Student |\n| Meera  | Student |\n| Anita  | Teacher |\n| Farhan | Teacher |\n| Joseph | Teacher |\n+--------+---------+\n",
+  "stderr": ""
+ },
+ "J95G6WNA_MMN_kxL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| student_id |\n+------------+\n|          1 |\n|          4 |\n|          6 |\n+------------+\n",
+  "stderr": ""
+ },
+ "3zbECq2rKsQ6jNBa": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| student_id |\n+------------+\n|          2 |\n+------------+\n",
+  "stderr": ""
+ },
+ "mHVs3sPuL2RqWC5_": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------+\n| second_highest |\n+----------------+\n|           8000 |\n+----------------+\n",
+  "stderr": ""
+ },
+ "2Qq3mvgyVel9fV4-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Ravi |\n+------+\n",
+  "stderr": ""
+ },
+ "RFeLskZN_lZnKXsm": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+---------+\n| name | average |\n+------+---------+\n| SQL  | 82.3333 |\n+------+---------+\n",
+  "stderr": ""
+ },
+ "JmUVaJ1-TUzIAj3R": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+\n| name  | total |\n+-------+-------+\n| Asha  | 13000 |\n| Meera | 11000 |\n| Kabir |  8000 |\n| Ravi  |  8000 |\n+-------+-------+\n",
+  "stderr": ""
+ },
+ "73jCr473iEl6qQo1": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+------+------+\n| name  | fees  | paid | due  |\n+-------+-------+------+------+\n| Ravi  | 17000 | 8000 | 9000 |\n| Arjun | 13000 | 5000 | 8000 |\n| Kabir | 13000 | 8000 | 5000 |\n| Neha  |  9000 | 5000 | 4000 |\n+-------+-------+------+------+\n",
+  "stderr": ""
+ },
+ "Edb_rqXs9xY1WPbJ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+-------+----------------+\n| course     | student | marks | course_average |\n+------------+---------+-------+----------------+\n| Python     | Asha    |    82 |           64.7 |\n| Python     | Ravi    |    67 |           64.7 |\n| Python     | Kabir   |    45 |           64.7 |\n| SQL        | Asha    |    91 |           82.3 |\n| SQL        | Meera   |    78 |           82.3 |\n| SQL        | Arjun   |    78 |           82.3 |\n| Java       | Neha    |    73 |           64.0 |\n| Java       | Ravi    |    55 |           64.0 |\n| Web Design | Meera   |    88 |           76.0 |\n| Web Design | Sana    |    64 |           76.0 |\n+------------+---------+-------+----------------+\n",
+  "stderr": ""
+ },
+ "xLx0QHUb7BdGAirK": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+---------+-----+-------+\n| name  | marks | row_num | rnk | dense |\n+-------+-------+---------+-----+-------+\n| Asha  |    91 |       1 |   1 |     1 |\n| Meera |    88 |       2 |   2 |     2 |\n| Asha  |    82 |       3 |   3 |     3 |\n| Meera |    78 |       4 |   4 |     4 |\n| Arjun |    78 |       5 |   4 |     4 |\n| Neha  |    73 |       6 |   6 |     5 |\n| Ravi  |    67 |       7 |   7 |     6 |\n+-------+-------+---------+-----+-------+\n",
+  "stderr": ""
+ },
+ "ADoBlAhGNT48AIy1": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------+-------+\n| course     | topper | marks |\n+------------+--------+-------+\n| Python     | Asha   |    82 |\n| SQL        | Asha   |    91 |\n| Java       | Neha   |    73 |\n| Web Design | Meera  |    88 |\n+------------+--------+-------+\n",
+  "stderr": ""
+ },
+ "HFN9AqAiEe_pwzNu": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------+--------+\n| paid_on    | amount | so_far |\n+------------+--------+--------+\n| 2026-01-12 |   8000 |   8000 |\n| 2026-01-16 |   4000 |  12000 |\n| 2026-02-03 |   5000 |  17000 |\n| 2026-02-05 |   5000 |  22000 |\n| 2026-02-10 |   6000 |  28000 |\n| 2026-02-16 |   4000 |  32000 |\n| 2026-02-22 |   8000 |  40000 |\n| 2026-03-06 |   5000 |  45000 |\n| 2026-03-20 |   5000 |  50000 |\n| 2026-04-03 |   6000 |  56000 |\n+------------+--------+--------+\n",
+  "stderr": ""
+ },
+ "3Xz6TvM1qCRhd39V": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------+------------+\n| paid_on    | amount | last_three |\n+------------+--------+------------+\n| 2026-01-12 |   8000 |       8000 |\n| 2026-01-16 |   4000 |       6000 |\n| 2026-02-03 |   5000 |       5667 |\n| 2026-02-05 |   5000 |       4667 |\n| 2026-02-10 |   6000 |       5333 |\n+------------+--------+------------+\n",
+  "stderr": ""
+ },
+ "ROc8dUBZE7HQFTae": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-----------+------------+--------------+\n| m    | collected | last_month | change_in_rs |\n+------+-----------+------------+--------------+\n|    1 |     12000 |       NULL |         NULL |\n|    2 |     28000 |      12000 |        16000 |\n|    3 |     10000 |      28000 |       -18000 |\n|    4 |      6000 |      10000 |        -4000 |\n+------+-----------+------------+--------------+\n",
+  "stderr": ""
+ },
+ "rSCXRR0KhoC_gbj9": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-------+\n| step | name  |\n+------+-------+\n|    0 | Asha  |\n|    1 | Meera |\n|    1 | Ravi  |\n|    2 | Arjun |\n|    2 | Kabir |\n|    3 | Dev   |\n+------+-------+\n",
+  "stderr": ""
+ },
+ "b_oLOwcdAhdTjeSW": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+--------+------------+\n| student_id | paid_on    | amount | payment_no |\n+------------+------------+--------+------------+\n|          1 | 2026-01-12 |   8000 |          1 |\n|          1 | 2026-02-05 |   5000 |          2 |\n|          2 | 2026-01-16 |   4000 |          1 |\n|          2 | 2026-02-16 |   4000 |          2 |\n|          3 | 2026-02-03 |   5000 |          1 |\n|          3 | 2026-02-10 |   6000 |          2 |\n|          4 | 2026-02-22 |   8000 |          1 |\n|          5 | 2026-03-06 |   5000 |          1 |\n|          6 | 2026-03-20 |   5000 |          1 |\n|          7 | 2026-04-03 |   6000 |          1 |\n+------------+------------+--------+------------+\n",
+  "stderr": ""
+ },
+ "PtsvuS9ivsOuhIM0": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-------+\n| course_id | marks |\n+-----------+-------+\n|         1 |    67 |\n|         2 |    78 |\n|         3 |    55 |\n|         4 |    64 |\n+-----------+-------+\n",
+  "stderr": ""
+ },
+ "ByBOlsoj6eqvH_mJ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-----------+---------+\n| method | collected | percent |\n+--------+-----------+---------+\n| UPI    |     34000 |    60.7 |\n| Cash   |     12000 |    21.4 |\n| Card   |     10000 |    17.9 |\n+--------+-----------+---------+\n",
+  "stderr": ""
+ },
+ "CMQB9akZx8UI-eR_": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+------------+-------------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+\n| Table    | Non_unique | Key_name          | Seq_in_index | Column_name | Collation | Cardinality | Sub_part | Packed | Null | Index_type | Comment | Index_comment | Visible | Expression |\n+----------+------------+-------------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+\n| students |          0 | PRIMARY           |            1 | id          | A         |           7 |     NULL |   NULL |      | BTREE      |         |               | YES     | NULL       |\n| students |          1 | referred_by       |            1 | referred_by | A         |           4 |     NULL |   NULL | YES  | BTREE      |         |               | YES     | NULL       |\n| students |          1 | idx_students_city |            1 | city        | A         |           5 |     NULL |   NULL | YES  | BTREE      |         |               | YES     | NULL       |\n+----------+------------+-------------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+\n",
+  "stderr": ""
+ },
+ "lZjCZKJhbJXkTFq2": {
+  "stdout": "+-------------------------------+---------+----------+----------+\n| Table                         | Op      | Msg_type | Msg_text |\n+-------------------------------+---------+----------+----------+\n| sandbox_db.visits | analyze | status   | OK       |\n+-------------------------------+---------+----------+----------+\n+----+-------------+--------+------------+------+---------------+------+---------+------+-------+----------+-------------+\n| id | select_type | table  | partitions | type | possible_keys | key  | key_len | ref  | rows  | filtered | Extra       |\n+----+-------------+--------+------------+------+---------------+------+---------+------+-------+----------+-------------+\n|  1 | SIMPLE      | visits | NULL       | ALL  | NULL          | NULL | NULL    | NULL | 10157 |    10.00 | Using where |\n+----+-------------+--------+------------+------+---------------+------+---------+------+-------+----------+-------------+\n",
+  "stderr": ""
+ },
+ "5Ozi6zfwn8ICysAl": {
+  "stdout": "+-------------------------------+---------+----------+----------+\n| Table                         | Op      | Msg_type | Msg_text |\n+-------------------------------+---------+----------+----------+\n| sandbox_db.visits | analyze | status   | OK       |\n+-------------------------------+---------+----------+----------+\n+----+-------------+--------+------------+------+--------------------+--------------------+---------+-------+------+----------+-------+\n| id | select_type | table  | partitions | type | possible_keys      | key                | key_len | ref   | rows | filtered | Extra |\n+----+-------------+--------+------------+------+--------------------+--------------------+---------+-------+------+----------+-------+\n|  1 | SIMPLE      | visits | NULL       | ref  | idx_visits_student | idx_visits_student | 5       | const |   20 |   100.00 | NULL  |\n+----+-------------+--------+------------+------+--------------------+--------------------+---------+-------+------+----------+-------+\n",
+  "stderr": ""
+ },
+ "eqHvGBfyOKkd-2VJ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+\n| id | paid_on    | amount |\n+----+------------+--------+\n|  8 | 2026-03-06 |   5000 |\n|  9 | 2026-03-20 |   5000 |\n+----+------------+--------+\n",
+  "stderr": ""
+ },
+ "EAow4bac-MAjgWLk": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+--------+-------+\n| student | course | marks |\n+---------+--------+-------+\n| Asha    | SQL    |    91 |\n| Meera   | SQL    |    78 |\n| Arjun   | SQL    |    78 |\n| Kabir   | SQL    |  NULL |\n+---------+--------+-------+\n",
+  "stderr": ""
+ },
+ "gp7Tsgl2czJ272C5": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+------------+--------+--------+\n| name | paid_on    | amount | method |\n+------+------------+--------+--------+\n| Ravi | 2026-01-16 |   4000 | Cash   |\n| Ravi | 2026-02-16 |   4000 | UPI    |\n+------+------------+--------+--------+\n",
+  "stderr": ""
+ },
+ "BlPlVqpOXVs6wstb": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+---------+\n| student_id | marks | grade   |\n+------------+-------+---------+\n|          1 |    82 | A       |\n|          2 |    67 | B       |\n|          4 |    45 | C       |\n|          6 |  NULL | Waiting |\n+------------+-------+---------+\n",
+  "stderr": ""
+ },
+ "4wOfuI6XmH9DAEmM": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-----------+-----------+\n| enrollment_id | old_marks | new_marks |\n+---------------+-----------+-----------+\n|             7 |        45 |        50 |\n+---------------+-----------+-----------+\n",
+  "stderr": ""
+ },
+ "uGQsqc0-F5nr5xqd": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Asha  |\n| Ravi  |\n| Meera |\n| Kabir |\n| Neha  |\n| Arjun |\n| Sana  |\n| Dev   |\n+-------+\n",
+  "stderr": ""
+ },
+ "TmrL5p8eqtFlrS6I": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+--------+\n| name | city   |\n+------+--------+\n| Asha | Indore |\n+------+--------+\n+-------------------------+\n| result                  |\n+-------------------------+\n| The attack found nobody |\n+-------------------------+\n",
+  "stderr": ""
+ },
+ "FGPBhzfBfXjvLv60": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+---------+\n| course     | students | average |\n+------------+----------+---------+\n| Python     |        4 |    64.7 |\n| SQL        |        4 |    82.3 |\n| Java       |        2 |    64.0 |\n| Web Design |        2 |    76.0 |\n| Tally      |        0 |    NULL |\n+------------+----------+---------+\n",
+  "stderr": ""
+ },
+ "AxfRZmCcEJJFditb": {
+  "stdout": "+----------+---------+-------+------------+\n| title    | copy_id | name  | due_on     |\n+----------+---------+-------+------------+\n| Godan    |       3 | Asha  | 2026-04-24 |\n| Let Us C |       1 | Meera | 2026-04-28 |\n+----------+---------+-------+------------+\n+------+------+\n| name | fine |\n+------+------+\n| Ravi |   10 |\n+------+------+\n+-----------+-------------+\n| title     | times_taken |\n+-----------+-------------+\n| Let Us C  |           3 |\n| Godan     |           1 |\n| Gitanjali |           0 |\n+-----------+-------------+\n",
+  "stderr": ""
+ },
+ "3hWrOYs0BOLlwVkG": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| fee  |\n+------+\n| 8000 |\n+------+\n",
+  "stderr": ""
+ },
+ "LnkGtaxm9DSHQ5o9": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+----------+\n| age  | how_many |\n+------+----------+\n|   20 |        2 |\n|   22 |        2 |\n+------+----------+\n",
+  "stderr": ""
+ },
+ "2ri-TW4e76pajr0h": {
+  "stdout": "+----+-------+\n| id | phone |\n+----+-------+\n|  1 | 98260 |\n|  2 | 98261 |\n+----+-------+\n",
+  "stderr": ""
+ },
+ "MYmUMxoCllGjZgli": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n",
+  "stderr": ""
+ },
+ "FMgiMWa9kJMwn6wD": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+-------+\n| course     | student | marks |\n+------------+---------+-------+\n| Python     | Asha    |    82 |\n| SQL        | Asha    |    91 |\n| Java       | Neha    |    73 |\n| Web Design | Meera   |    88 |\n+------------+---------+-------+\n",
+  "stderr": ""
+ },
+ "MJSI9Z5ZwwEHlUXI": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Ravi |\n+------+\n",
+  "stderr": ""
+ },
+ "L65rI_7JHgf-lWw9": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+\n| method | payments |\n+--------+----------+\n| Card   |        6 |\n| Cash   |        2 |\n| UPI    |        2 |\n+--------+----------+\n",
+  "stderr": ""
+ },
+ "yT068i6x9tQIXxXI": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-----------+--------+\n| m    | collected | so_far |\n+------+-----------+--------+\n|    1 |     12000 |  12000 |\n|    2 |     28000 |  40000 |\n|    3 |     10000 |  50000 |\n|    4 |      6000 |  56000 |\n+------+-----------+--------+\n",
+  "stderr": ""
+ },
+ "kyQTZV5c1lMQbtbU": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Sana |\n+------+\n",
+  "stderr": ""
+ },
+ "KIdZFmBih8Z5DY53": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+-------------+\n| name  | joined     | next_person |\n+-------+------------+-------------+\n| Asha  | 2026-01-10 | Ravi        |\n| Ravi  | 2026-01-15 | Meera       |\n| Meera | 2026-02-01 | Kabir       |\n| Kabir | 2026-02-20 | Neha        |\n| Neha  | 2026-03-05 | Arjun       |\n| Arjun | 2026-03-18 | Sana        |\n| Sana  | 2026-04-02 | Dev         |\n| Dev   | 2026-04-10 | NULL        |\n+-------+------------+-------------+\n",
+  "stderr": ""
+ },
+ "x70IzlrYoRxcdB_W": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+------------+--------+\n| id | student_id | amount | paid_on    | method |\n+----+------------+--------+------------+--------+\n| 10 |          7 |   6000 | 2026-04-03 | UPI    |\n| 11 |          7 |   1500 | 2026-04-20 | UPI    |\n+----+------------+--------+------------+--------+\n",
+  "stderr": ""
+ }
+}

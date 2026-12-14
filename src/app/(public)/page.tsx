@@ -85,7 +85,7 @@ export default function Landing() {
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>
-          <h2 className="text-lg">{SUBJECTS.length} subjects, with notes on the way</h2>
+          <h2 className="text-lg">{SUBJECTS.length} subjects of notes. SQL is ready, and the rest are on the way</h2>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={`/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
         </div>
       </section>

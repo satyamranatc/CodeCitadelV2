@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check:practice": "tsx scripts/check-practice.ts",
+    "notes": "tsx scripts/notes/build.ts",
     "logic": "tsx scripts/logic/build.ts",
     "vision": "node scripts/copy-vision.mjs",
     "predev": "npm run vision",

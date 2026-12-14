@@ -32,6 +32,28 @@ function once(lang: string, files: LabFile[], inputs: string[]): Promise<RunResu
     window.addEventListener("message", hear);
   });
 }
+/** Runs SQL on MySQL and gives back everything it printed. The note at the end makes every run different, because the compiler says nothing about code it already has. */
+function onceSql(sql: string): Promise<{ stdout: string; stderr: string } | null> {
+  const code = `${sql.trimEnd()}\n-- ${crypto.randomUUID()}`, f = open("mysql"), files: LabFile[] = [{ name: "queries.sql", content: code }];
+  return new Promise((done) => {
+    const tell = (m: object) => f.contentWindow?.postMessage(m, HOST);
+    let filled = false, again: ReturnType<typeof setInterval>;
+    const end = (r: { stdout: string; stderr: string } | null) => { clearInterval(fill); clearInterval(again); clearTimeout(limit); window.removeEventListener("message", hear); done(r); };
+    const send = () => tell({ eventType: "populateCode", language: "mysql", files }), fill = setInterval(send, 400), limit = setTimeout(() => end(null), 25_000); send();
+    const hear = (e: MessageEvent) => {
+      if (e.origin !== HOST || e.source !== f.contentWindow || !e.data || typeof e.data !== "object") return;
+      const held = Array.isArray(e.data.files) && e.data.files.some((x: LabFile) => x?.content?.trim() === code);
+      if (!filled && held) { filled = true; clearInterval(fill); const go = () => tell({ eventType: "triggerRun" }); setTimeout(go, 300); again = setInterval(go, 4000); }
+      if (held && e.data.action === "runComplete") { const r = e.data.result ?? {}; end({ stdout: String(r.stdout ?? r.output ?? ""), stderr: [r.stderr, r.exception].filter(Boolean).join("\n") }); }
+    };
+    window.addEventListener("message", hear);
+  });
+}
+export function runSql(sql: string) {
+  const job = line.then(async () => (await onceSql(sql)) ?? (frame?.remove(), onceSql(sql)));
+  line = job.catch(() => null);
+  return job;
+}
 /** Runs one program against every input, one program at a time. Null means the compiler couldn't be reached. */
 export function runTests(lang: string, files: LabFile[], inputs: string[]) {
   const job = line.then(async () => (await once(lang, files, inputs)) ?? (frame?.remove(), once(lang, files, inputs)));

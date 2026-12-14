@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: PageProps<"/notes/[subject]">
   if (!s) return {};
   const first = s.chapters.slice(0, 3).map((c) => c.title).join(", ");
   return seo({ path: `/notes/${s.slug}`, ownCard: true, index: isReady(s) || s.chapters.some((c) => c.guides?.length),
-    title: s.slug === "devops" ? "DevOps Notes for Beginners: Linux to Kubernetes" : `${s.name} Notes: ${s.chapters.length} Chapters`,
+    title: s.slug === "devops" ? "DevOps Notes for Beginners: Linux to Kubernetes" : isReady(s) ? `${s.name} Notes for Beginners, With Diagrams` : `${s.name} Notes: ${s.chapters.length} Chapters`,
     description: s.slug === "devops" ? "DevOps notes in 9 stages by Satyam Rana: Git, AWS, EC2, Docker, Nginx, Kubernetes, CI/CD, Terraform and Grafana, in plain English, with guides you can read today." : `${s.name} notes in ${s.chapters.length} chapters, starting with ${first}. Free to read, from The Prime Step, Indore.` });
 }
 
@@ -29,6 +29,7 @@ export default async function SubjectNotes({ params }: PageProps<"/notes/[subjec
         <h1 className="text-4xl leading-[1.06] tracking-[-0.025em] sm:text-6xl">{s.name} notes</h1>
         {s.slug === "devops"
           ? <><p className="mt-5 max-w-[60ch] text-lg text-muted">Nine stages, from your first command to running real apps in the cloud. The chapters are being written here. Many are already finished in <a className={textLink} href={DEPLOYBOOK} target="_blank" rel="noopener">Deploybook</a>, {AUTHOR.name}&rsquo;s own guide, and each chapter links to them.</p><div className="mt-7"><LinkButton href={`/notes/devops/${s.chapters[0]!.slug}`}>Start with {s.chapters[0]!.title}</LinkButton></div></>
+          : isReady(s) ? <><p className="mt-5 max-w-[60ch] text-lg text-muted">{s.chapters.length} chapters that start from zero and go all the way to interview questions. Each idea comes with an everyday example, a drawing, and queries you can run on the page.</p><div className="mt-7"><LinkButton href={`/notes/${s.slug}/${s.chapters[0]!.slug}`}>Start with {s.chapters[0]!.title}</LinkButton></div></>
           : <p className="mt-5 max-w-[60ch] text-lg text-muted">{s.chapters.length} chapters, in the order they make sense. The notes are coming soon. Until then, this shows what each chapter will cover.</p>}
         <ol className="mt-12 border-b border-line">{s.chapters.map((c, i) => (
           <li key={c.slug} className="border-t border-line"><Link href={`/notes/${s.slug}/${c.slug}`} className="group grid grid-cols-[2.5rem_1fr] py-5"><span aria-hidden className="num pt-1 font-medium text-brand-strong">{i + 1}</span>

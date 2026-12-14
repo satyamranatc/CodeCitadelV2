@@ -1,0 +1,29 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ART } from "@/components/notes-art";
+import { NotesBody } from "@/components/notes-body";
+import { notesFor, SUBJECTS } from "@/lib/notes";
+import { bodyFor } from "@/lib/notes-body";
+import type { Block } from "@/lib/notes-types";
+
+const flat = (l: Block[]): Block[] => l.flatMap((b) => ("blocks" in b ? [b, ...flat(b.blocks)] : [b]));
+const written = SUBJECTS.flatMap((s) => s.chapters.filter((c) => c.body).map((c) => ({ at: `${s.slug}/${c.slug}`, s, c })));
+describe("written notes", () => {
+  it("have their text, and no text is left without a page", () => {
+    expect(written.length).toBeGreaterThan(0);
+    for (const { at, s, c } of written) expect(bodyFor(s.slug, c.slug), at).not.toBeNull();
+    expect(bodyFor("python", "nothing")).toBeNull();
+  });
+  it.each(written)("$at draws every part", ({ s, c }) => {
+    const { blocks } = bodyFor(s.slug, c.slug)!, html = renderToStaticMarkup(createElement(NotesBody, { blocks })), all = flat(blocks);
+    c.covers.forEach((_, i) => expect(html).toContain(`id="topic-${i + 1}"`));
+    for (const b of all) if (b.t === "art") { expect(ART).toContain(b.name); expect(b.caption.length).toBeGreaterThan(10); }
+    // Marks of the writing format that were never turned into anything.
+    expect(html.replace(/<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>/g, "")).not.toMatch(/```|:::|\*\*|@art|@end|undefined|NaN/);
+  });
+  it("show a result, an error or an empty answer for every query that was run", () => {
+    for (const { at, s, c } of written) for (const b of flat(bodyFor(s.slug, c.slug)!.blocks)) if (b.t === "code" && b.out) for (const g of b.out) { expect(g.head.length, at).toBeGreaterThan(0); for (const r of g.rows) expect(r.length, `${at}: ${b.sql}`).toBe(g.head.length); }
+  });
+  it("keep the SQL subject in its own order", () => expect(notesFor("sql")!.chapters[0]!.slug).toBe("relational-dbms-basics"));
+});
