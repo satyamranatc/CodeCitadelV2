@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { nameProblem } from "@/lib/person-name";
 import { updateProfile } from "@/server/actions/account";
 import { saveCertificate, updateCallback } from "@/server/actions/office";
 import { saveSubject } from "@/server/actions/syllabus";
@@ -18,9 +19,26 @@ export function CertificateEditor({ value, trigger }: { value: CertValues; trigg
       <Field label="Remarks (optional)"><input className="field" name="remarks" maxLength={300} defaultValue={value.remarks} /></Field><Button type="submit" disabled={pending}>{value.id ? "Save certificate" : "Issue certificate"}</Button></form>}</Modal>
   );
 }
+/** The same rule the server checks, shown while typing is done instead of after a round trip. */
+export function FullNameForm({ first, last, className }: { first: string; last: string; className: string }) {
+  const { pending, run } = useAction(), router = useRouter(), [wrong, setWrong] = useState("");
+  return (
+    <form className="mt-8 space-y-5" onSubmit={(e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget), one = String(f.get("first")).trim(), two = String(f.get("last")).trim(), name = `${one} ${two}`, problem = !one ? "Enter your first name." : !two ? "Enter your last name." : nameProblem(name);
+      setWrong(problem ?? "");
+      if (!problem) run(() => updateProfile({ name, className }), () => { router.replace("/dashboard"); router.refresh(); });
+    }}>
+      <Field label="First name"><input className="field" name="first" autoComplete="given-name" autoCapitalize="words" maxLength={40} defaultValue={first} autoFocus /></Field>
+      <Field label="Last name" hint="English letters only. No emoji, numbers or symbols."><input className="field" name="last" autoComplete="family-name" autoCapitalize="words" maxLength={40} defaultValue={last} /></Field>
+      {wrong && <p role="alert" className="text-danger">{wrong}</p>}
+      <Button type="submit" disabled={pending}>Save and continue</Button>
+    </form>
+  );
+}
 export function ProfileForm({ name, className, student }: { name: string; className: string; student: boolean }) {
   const { pending, run } = useAction();
-  return <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => updateProfile({ name: f.get("name"), className: f.get("className") ?? className })); }}><Field label="Name" hint="Shown to your teacher and classmates."><input className="field" name="name" required maxLength={100} defaultValue={name} /></Field>{student && <Field label="Class or course"><input className="field" name="className" maxLength={50} defaultValue={className} /></Field>}<Button type="submit" disabled={pending}>Save profile</Button></form>;
+  return <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => updateProfile({ name: f.get("name"), className: f.get("className") ?? className })); }}><Field label="Name" hint={student ? "Your first and last name, in English letters only. It goes on your attendance, results and certificates." : "Shown to your students."}><input className="field" name="name" required maxLength={100} defaultValue={name} /></Field>{student && <Field label="Class or course"><input className="field" name="className" maxLength={50} defaultValue={className} /></Field>}<Button type="submit" disabled={pending}>Save profile</Button></form>;
 }
 export function EnquiryForm({ id, status, notes }: { id: string; status: string; notes: string }) {
   const { pending, run } = useAction();

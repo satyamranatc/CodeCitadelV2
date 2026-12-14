@@ -8,6 +8,7 @@ import { run, UserError, zOptional, zText } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
 import { User } from "@/lib/models";
+import { nameProblem, properName } from "@/lib/person-name";
 import { ownsSheet } from "@/lib/sheet-owner";
 import { refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
@@ -35,7 +36,9 @@ export async function pickRole(input: unknown) {
 export async function updateProfile(input: unknown) {
   return run([], z.object({ name: zText(100, "Name"), className: zOptional(50) }), input, async (d, user) => {
     refuseBadWords(d.name);
-    await User.updateOne({ _id: user.id }, { name: d.name, class: d.className });
+    const problem = user.role === "student" ? nameProblem(d.name) : null;
+    if (problem) throw new UserError(problem);
+    await User.updateOne({ _id: user.id }, { name: user.role === "student" ? properName(d.name) : d.name, class: d.className });
     revalidatePath("/", "layout");
     return { message: "Profile saved" };
   });

@@ -9,6 +9,7 @@ import { cached } from "./cached";
 import { connectDb } from "./db";
 import { DEV_COOKIE, devAuthEnabled } from "./dev-auth";
 import { User } from "./models";
+import { nameProblem, tidyName } from "./person-name";
 import { googlePhoto } from "./photo";
 import type { Role, UserDoc } from "./types";
 
@@ -81,7 +82,7 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   try {
     const created = await User.create({
       auth0Id: profile.sub, externalId: profile.sub, email,
-      name: (profile.name || profile.nickname || "New member").slice(0, 100),
+      name: tidyName(profile.name || profile.nickname || ""),
       profileImage: profile.picture ?? "", ...(photo && { photo }),
     });
     return { state: "ok", user: toSession(created.toObject() as UserDoc, true), verified: true };
@@ -114,6 +115,9 @@ export async function requirePageUser(...roles: Role[]): Promise<ReadyUser> {
   if (roles.length && !roles.includes(user.role)) redirect("/dashboard");
   return user as ReadyUser;
 }
+
+/** A student whose name isn't their full name yet. Asked on the way to the dashboard, never in the middle of an exam or a live class. */
+export const needsName = (u: Pick<SessionUser, "role" | "name">) => u.role === "student" && nameProblem(u.name) !== null;
 
 /** For server actions and route handlers: throws instead of redirecting. */
 export const requireUser = (...roles: Role[]) => checkUser(roles, false);

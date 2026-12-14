@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { api } from "@/lib/action";
-import { getUser, AuthError, requirePollingUser } from "@/lib/session";
+import { getUser, AuthError, needsName, requirePollingUser } from "@/lib/session";
 import { hidePhoto, pickRole, updateProfile } from "@/server/actions/account";
 import { clearAttendance, markNoClass, saveAttendance } from "@/server/actions/attendance";
 import * as classes from "@/server/actions/classes";
@@ -25,6 +25,9 @@ const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.ent
   beginAttempt, markAnswer, superviseAttempt, startFeedback, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
 }));
 
+/** What puts a student's name in front of others waits until it is their full name. An exam already open is never stopped. */
+const NEEDS_NAME = new Set(["joinClass", "createPost", "replyTo", "joinLive"]);
+
 export async function POST(req: Request) {
   return api(async () => {
     // The app always sends its token. Refusing cookies means no other website can use this route through someone's browser.
@@ -33,7 +36,8 @@ export async function POST(req: Request) {
     if (name === "pickRole") { if (!(await getUser())) throw new AuthError("Your session has ended. Sign in again."); return pickRole(input); }
     const action = ACTIONS.get(name);
     if (!action) return { ok: false, message: "Update the app to do this." };
-    await requirePollingUser();
+    const user = await requirePollingUser();
+    if (NEEDS_NAME.has(name) && needsName(user)) return { ok: false, message: "Add your first and last name in Profile first." };
     return action(input);
   });
 }
