@@ -21,13 +21,25 @@ export const CHECKED = Object.keys(HOW);
 export const canCheck = (lang: string) => lang in HOW;
 const SECONDS = 4, KEEP = 4000;
 
+/** A Java file has to carry the name of its public class, and the class with main is the one to start. Students shouldn't lose time to either. */
+export function javaNames(code: string) {
+  const bare = code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"/g, (m) => " ".repeat(m.length)), kinds = [...bare.matchAll(/\b(?:class|record|enum|interface)\s+([A-Za-z_$][\w$]*)/g)], main = bare.search(/\bstatic\s+(?:final\s+)?void\s+main\s*\(/);
+  // The outermost class whose braces are still open where main begins.
+  const open = (from: number) => { let n = 0; for (const c of bare.slice(from, main)) if (c === "{") n++; else if (c === "}" && --n === 0) return false; return n > 0; }, holds = main < 0 ? undefined : kinds.find((k) => k.index < main && open(k.index));
+  return { file: /\bpublic\s+(?:(?:final|abstract)\s+)*(?:class|record|enum|interface)\s+([A-Za-z_$][\w$]*)/.exec(bare)?.[1] ?? "Main", start: holds?.[1] ?? "Main" };
+}
 const encode = (s: string) => { const b = new TextEncoder().encode(s); let r = ""; for (const x of b) r += String.fromCharCode(x); return btoa(r); };
 const decode = (s: string) => { try { return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0))); } catch { return ""; } };
 const safe = (name: string) => /^[\w.-]{1,80}$/.test(name) && !name.startsWith(".");
 
 /** The files to hand the compiler. `mark` is new each time, so a program can't print a result of its own making. */
 export function checkProgram(lang: string, files: LabFile[], inputs: string[], mark: string): LabFile[] {
-  const how = HOW[lang]!;
+  let how = HOW[lang]!;
+  if (lang === "java" && files.length === 1) {
+    const { file, start } = javaNames(files[0]!.content);
+    files = [{ name: `${file}.java`, content: files[0]!.content.replace(/^(\s*)package\s+[\w.]+\s*;/, "$1") }];
+    how = { ...how, run: how.run.replace(/Main$/, start) };
+  }
   const put = files.filter((f) => safe(f.name)).map((f) => `echo ${encode(f.content)} | base64 -d > work/${f.name}`);
   const tell = (n: string | number, code: string, out: string, err: string) => `echo "${mark} ${n} ${code} o$(head -c ${KEEP} ${out} | base64 | tr -d '\\n') e$(tail -c 1500 ${err} | base64 | tr -d '\\n')"`;
   const script = [

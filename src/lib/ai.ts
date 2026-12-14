@@ -142,7 +142,7 @@ ${JSON.stringify(input.testCases.map((t) => ({ input: t.input, expected: t.outpu
 ${input.code.slice(0, 12000)}
 </${fence}>
 
-Trace the code by hand for every test case. Accept solutions that use standard input/output instead of a function unless the problem requires a signature. Give partial credit for mostly correct logic.
+Trace the code by hand for every test case. Accept solutions that use standard input/output instead of a function unless the problem requires a signature. Give partial credit for mostly correct logic. Extra words the program prints before reading input, such as "Enter a number:", are not a mistake, and neither is the name of the class or file.
 Return {"marksEarned": number, "feedback": "1-3 sentences naming what works and the exact fix needed", "testResults": [{"actualOutput": string, "passed": boolean, "error": string|null}]} with one testResults entry per test case, in the same order.`);
 
   const marks = Math.min(input.maxMarks, Math.max(0, Math.round(result.marksEarned * 2) / 2));

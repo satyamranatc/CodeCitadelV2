@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
-import { checkProgram, forStudent, gradeRows, readResults, shares, testsKey, earned, fairOutput } from "@/lib/checks";
+import { describe, expect, it, test } from "vitest";
+import { checkProgram, forStudent, gradeRows, readResults, shares, testsKey, earned, fairOutput, javaNames } from "@/lib/checks";
+import { errorLine } from "@/components/exam-lab";
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 
 test("only lines with this run's own mark count as results", () => {
@@ -31,4 +32,28 @@ test("hidden tests tell a student only whether they passed", () => {
   expect(rows.map((r) => r.pass)).toEqual([true, false]); expect(JSON.stringify(forStudent(rows))).not.toMatch(/secret|answer/);
   expect(gradeRows(tests, [{ out: "2", err: "", ended: "slow" }, { out: "answer", err: "", ended: "ok" }]).map((r) => r.pass)).toEqual([false, true]);
   expect(testsKey(tests)).not.toBe(testsKey([tests[0]!, { ...tests[1]!, output: "other" }]));
+});
+
+describe("a Java file", () => {
+  it("is named after its public class and started from the class with main", () => {
+    expect(javaNames("public class Main { public static void main(String[] a) {} }")).toEqual({ file: "Main", start: "Main" });
+    expect(javaNames("public class Student { int m; Student() {} public static void main(String[] a) {} }")).toEqual({ file: "Student", start: "Student" });
+    expect(javaNames("class Student { void f() {} }\nclass Test { public static void main(String args[]) {} }")).toEqual({ file: "Main", start: "Test" });
+    expect(javaNames("// public class Wrong {\npublic class Outer { static class In { int x; } public static void main(String[] a) { String s = \"class No {\"; } }")).toEqual({ file: "Outer", start: "Outer" });
+    expect(javaNames("System.out.println(1);")).toEqual({ file: "Main", start: "Main" });
+  });
+  it("keeps its package line out of the way", () => {
+    const [, script] = checkProgram("java", [{ name: "Main.java", content: "package a.b;\npublic class Bill { public static void main(String[] a) {} }" }], ["1"], "M");
+    expect(script!.content).toContain("> work/Bill.java"); expect(script!.content).toContain(" Bill < /tmp/in");
+    expect(script!.content).not.toContain(Buffer.from("package a.b;").toString("base64").slice(0, 12));
+  });
+});
+describe("the line an error points to", () => {
+  it("is found for each language", () => {
+    expect(errorLine("java", "Main.java:8: error: ';' expected\nMain.java:11: error: x")).toBe(8);
+    expect(errorLine("java", "Exception in thread \"main\" java.lang.ArithmeticException: / by zero\n\tat Main.main(Main.java:5)")).toBe(5);
+    expect(errorLine("python", 'File "/x/runpy.py", line 9\n  File "/w/main.py", line 3, in <module>\nZeroDivisionError')).toBe(3);
+    expect(errorLine("c", "main.c:4:5: error: x")).toBe(4);
+    expect(errorLine("java", "")).toBeNull();
+  });
 });

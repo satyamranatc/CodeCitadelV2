@@ -55,6 +55,8 @@ export function useProctor({ on, strict, report, ownText }: { on: boolean; stric
     const menu = (e: Event) => { if (strict) e.preventDefault(); };
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      // Saving out of habit while writing code says nothing about a student. The answer saves by itself.
+      if (mod && k === "s" && isEditor(e.target)) return e.preventDefault();
       const blocked = k === "f12" || (mod && ["p", "s", "u"].includes(k)) || (mod && (e.shiftKey || e.altKey) && ["i", "j", "c"].includes(k));
       if (blocked) { e.preventDefault(); send("shortcut", 0, [mod && "Ctrl/Cmd", e.shiftKey && "Shift", e.altKey && "Alt", e.key.toUpperCase()].filter(Boolean).join(" + ")); }
     };

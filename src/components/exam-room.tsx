@@ -8,7 +8,8 @@ import { FINAL_HEARTBEAT_MS, HEARTBEAT_MS, type Signal } from "@/lib/exam-core";
 import { fmtClock, plural } from "@/lib/format";
 import { beginAttempt } from "@/server/actions/exams";
 import type { Paper } from "@/server/exams";
-import { CodeInput, Modal } from "./client";
+import { Modal } from "./client";
+import { ExamLab, startOf } from "./exam-lab";
 import { Gate } from "./gate";
 import { Button, buttonClass, cx } from "./ui";
 import { useProctor } from "./use-proctor";
@@ -125,7 +126,7 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
 
   const active = end === null;
   const strict = paper.monitoring === "strict";
-  const full = useProctor({ on: active && paper.monitoring !== "off", strict, report, ownText: (t) => questions.some((q) => q.practical && ((q.answerCode ?? "").includes(t.trim()) || q.code.includes(t.trim()))) });
+  const full = useProctor({ on: active && paper.monitoring !== "off", strict, report, ownText: (t) => questions.some((q) => q.practical && ((q.answerCode ?? startOf(paper.language, q.code)).includes(t.trim()) || q.code.includes(t.trim()))) });
 
   const submit = useCallback(async () => {
     setEnd("submitting");
@@ -172,7 +173,8 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
   const mustReturn = strict && !full;
   const answered = questions.filter(done).length, flagged = questions.filter((x) => x.marked).length;
   function change(patch: Patch) {
-    const before = q.answerCode ?? "";
+    // The starter code was already there, so it isn't something that just appeared.
+    const before = q.answerCode ?? startOf(paper.language, q.code ?? "");
     if (patch.code !== undefined) {
       const added = patch.code.length - before.length, n = net.current;
       const pasted = n.signals.some((s) => s.type === "paste" && Date.now() - s.at < 1000);
@@ -202,7 +204,7 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
   return (
     <div className={cx("app flex min-h-dvh flex-col", strict && "select-none [&_textarea]:select-text")}><Keys on={onKey} />
       <header className="sticky top-0 z-20 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-4 py-2 sm:gap-4 sm:px-8 sm:py-2.5">
+        <div className={cx("mx-auto flex items-center gap-2.5 px-4 py-2 sm:gap-4 sm:px-8 sm:py-2.5", q.practical ? "max-w-[110rem]" : "max-w-6xl")}>
           <div className="min-w-0 flex-1"><h1 className="truncate text-[0.9375rem]! leading-snug sm:text-lg!">{paper.title}</h1>
             <p className="flex items-center gap-1.5 text-sm text-muted" role="status">{save === "saved" ? <><CheckIcon className="size-4 text-brand" />Saved</> : save === "saving" ? <><RefreshCw className="size-4" />Saving</> : <span className="flex items-center gap-1.5 text-warn"><CloudOff className="size-4" />Offline, answers kept here</span>}</p></div>
           <p className={cx("num rounded-xl px-2 py-1 text-xl font-semibold transition-colors duration-500 [font-stretch:110%] sm:px-3 sm:text-2xl", low && "bg-danger-soft text-danger")} aria-label="Time left">{fmtClock(left)}</p>
@@ -214,35 +216,35 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
         <div className={cx("h-1 bg-line", questions.length <= 30 && "max-lg:hidden")} role="progressbar" aria-label="Questions answered" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={questions.length}><div className="h-full origin-left rounded-r-full bg-brand transition-transform duration-500 ease-out" style={{ transform: `scaleX(${answered / questions.length})` }} /></div>
       </header>
       {mustReturn ? <main className="mx-auto max-w-md px-4 py-24"><h2 className="text-2xl">Go back to full screen to continue</h2><p className="mt-2 text-muted">Your timer is still running. Leaving full screen was recorded.</p><Button className="mt-6" onClick={enterFullscreen}><Maximize />Return to full screen</Button></main> : (
-        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-x-12 gap-y-8 px-4 py-4 max-sm:pb-8 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
-          <div className={cx("flex min-w-0 flex-col", !q.practical && "lg:justify-center")}>
+        <main className={cx("mx-auto grid w-full flex-1 gap-x-12 gap-y-8 px-4 py-4 max-sm:pb-8 sm:px-8", q.practical ? "max-w-[110rem] sm:py-5 lg:h-0 lg:min-h-[32rem]" : "max-w-6xl sm:py-8 lg:grid-cols-[minmax(0,1fr)_17.5rem]")}>
+          <div className={cx("flex min-w-0 flex-col", q.practical ? "lg:min-h-0" : "lg:justify-center")}>
             {notice && <div role="alert" className="mb-6 flex animate-[pop_240ms_ease-out] items-start justify-between gap-4 rounded-xl bg-gold-soft p-4 text-gold"><p><strong className="font-semibold">Your teacher:</strong> {notice.text}</p><button className="font-medium underline" onClick={() => setNotice(null)}>Dismiss</button></div>}
-            <div key={q.id} className="question" style={{ "--way": way } as CSSProperties}>
+            <div key={q.id} className={cx("question", q.practical && "lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(20rem,2fr)_minmax(0,5fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6 lg:gap-y-4")} style={{ "--way": way } as CSSProperties}>
               <div className="max-sm:rounded-2xl max-sm:border max-sm:border-line max-sm:bg-surface max-sm:p-4 max-sm:pt-2"><div className="flex items-center justify-between gap-3"><p className="text-muted"><span className="font-semibold text-ink">Question {index + 1}</span><span className="max-sm:hidden"> of {questions.length}</span><span className="max-sm:ml-2">{<span className="max-sm:hidden">, </span>}{plural(q.marks, "mark")}</span></p><button aria-pressed={q.marked} onClick={() => change({ marked: !q.marked })} className={cx("flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-medium transition-[background-color,color,scale] active:scale-95 max-sm:-mr-2 max-sm:text-sm", q.marked ? "bg-gold-soft text-gold" : "text-muted hover:bg-surface hover:text-ink")}><Bookmark key={String(q.marked)} filled={q.marked} className={cx("size-5", q.marked && "animate-[burst_320ms_ease-out]")} />{q.marked ? "Marked to check" : "Check later"}</button></div>
-              <div className="prose-text mt-1.5 text-lg leading-snug font-semibold break-words sm:mt-3 sm:text-2xl">{q.text}</div>
+              <div className={cx("prose-text mt-1.5 text-lg break-words sm:mt-3", q.practical ? "leading-relaxed" : "leading-snug font-semibold sm:text-2xl")}>{q.text}</div>
               {/* eslint-disable-next-line @next/next/no-img-element -- teachers link images from any host */}
               {q.imageUrl && <img src={q.imageUrl} alt="Shown with the question" className="mt-4 max-h-96 max-w-full rounded-xl sm:mt-5" />}
               {q.code && !q.practical && <pre className="code-block mt-4 border border-line max-sm:text-[0.8125rem] sm:mt-5 sm:bg-surface!">{q.code}</pre>}</div>
               {q.practical ? (
-                <div className="mt-6 space-y-5">
-                  {q.samples.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{q.samples.map((s, i) => <div key={i} className="rounded-xl border border-line bg-surface p-4"><p className="text-sm font-medium text-muted">Example {i + 1} input</p><pre className="font-mono text-sm whitespace-pre-wrap">{s.input || "(none)"}</pre><p className="mt-2 text-sm font-medium text-muted">Output</p><pre className="font-mono text-sm whitespace-pre-wrap">{s.output}</pre></div>)}</div>}
-                  <label className="block"><span className="mb-1.5 block font-medium">Your {paper.language} code</span><CodeInput key={q.id} className="min-h-80" value={q.answerCode ?? q.code ?? ""} onChange={(code) => change({ code })} maxLength={50000} /></label><p className="text-sm text-muted">Tab indents. Press Escape, then Tab, to leave the editor. Your code is read and marked after you submit; it isn&rsquo;t run here.</p>
+                <div className="mt-5 space-y-5 lg:contents">
+                  {q.samples.length > 0 && <div className="grid gap-3 sm:max-lg:grid-cols-2 lg:col-start-1 lg:content-start">{q.samples.map((s, i) => <div key={i} className="rounded-xl border border-line bg-surface p-4"><p className="text-sm font-medium text-muted">Example {i + 1} input</p><pre className="font-mono text-sm whitespace-pre-wrap">{s.input || "(none)"}</pre><p className="mt-2 text-sm font-medium text-muted">Output</p><pre className="font-mono text-sm whitespace-pre-wrap">{s.output}</pre></div>)}</div>}
+                  <div className="min-h-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"><ExamLab language={paper.language} value={q.answerCode ?? startOf(paper.language, q.code ?? "")} samples={q.samples} onChange={(code) => change({ code })} /></div>
                 </div>
               ) : (
                 <div role="radiogroup" aria-label="Options" className="mt-4 space-y-2.5 sm:mt-7 sm:space-y-3">{q.options.map((o, i) => { const on = q.selected === o.id; return <button key={o.id} role="radio" aria-checked={on} onClick={() => pick(o.id)} className={cx("group flex min-h-15 w-full items-center gap-3.5 rounded-2xl border-2 px-3.5 py-2.5 text-left text-base leading-snug sm:min-h-16 sm:gap-4 sm:px-4 sm:py-3 sm:text-lg transition-[background-color,border-color,translate,scale] duration-200 active:scale-[0.985]", on ? "border-brand bg-brand-soft" : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand-mid")}><span className={cx("grid size-9 shrink-0 place-items-center rounded-xl font-semibold sm:size-10 transition-colors duration-200", on ? "bg-brand text-on-brand" : "bg-sunken text-muted group-hover:bg-brand-soft group-hover:text-brand-strong")}>{"ABCDEFGH"[i]}</span><span className="min-w-0 flex-1 break-words">{o.text}</span>{on && <CheckIcon filled className="size-7 shrink-0 animate-[burst_320ms_ease-out] text-brand" />}</button>; })}</div>
               )}
             </div>
           </div>
-          <aside className="self-start rounded-2xl border border-line bg-surface p-5 max-lg:hidden lg:sticky lg:top-24"><h2 className="text-base!" aria-live="polite">{answered === questions.length ? "All answered" : `${answered} of ${questions.length} answered`}</h2>
+          {!q.practical && <aside className="self-start rounded-2xl border border-line bg-surface p-5 max-lg:hidden lg:sticky lg:top-24"><h2 className="text-base!" aria-live="polite">{answered === questions.length ? "All answered" : `${answered} of ${questions.length} answered`}</h2>
             {palette()}
-            {watched}</aside>
+            {watched}</aside>}
         </main>
       )}
-      {!mustReturn && <footer className="sticky bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"><div className="mx-auto flex max-w-6xl items-center justify-between gap-2.5 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-3">
+      {!mustReturn && <footer className="sticky bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"><div className={cx("mx-auto flex items-center justify-between gap-2.5 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-3", q.practical ? "max-w-[110rem]" : "max-w-6xl")}>
         <Button variant="secondary" disabled={index === 0} className="max-sm:px-3!" onClick={() => go(index - 1)}><ArrowLeft /><span className="max-sm:sr-only">Previous</span></Button>
         {/* The list of questions sits under the thumb on a phone, and beside the question on a wide screen. */}
-        <span className="lg:hidden"><Modal title={answered === questions.length ? "All answered" : `${answered} of ${questions.length} answered`} trigger={<button type="button" aria-label={`Question ${index + 1} of ${questions.length}. Show all questions`} className="num flex min-h-11 items-center gap-2 rounded-lg bg-sunken px-3.5 font-semibold"><Grid className="size-4.5 text-muted" aria-hidden />{index + 1} of {questions.length}</button>}>{(close) => <>{palette(close)}{watched}</>}</Modal></span>
-        <p className="text-sm text-muted max-lg:hidden [@media(hover:none)]:hidden">{q.practical ? "Your code saves as you type" : <>Press <kbd className="key">A</kbd> to <kbd className="key">{"ABCDEFGH"[q.options.length - 1]}</kbd> to answer, <kbd className="key">←</kbd> <kbd className="key">→</kbd> to move</>}</p>
+        <span className={cx(!q.practical && "lg:hidden")}><Modal title={answered === questions.length ? "All answered" : `${answered} of ${questions.length} answered`} trigger={<button type="button" aria-label={`Question ${index + 1} of ${questions.length}. Show all questions`} className="num flex min-h-11 items-center gap-2 rounded-lg bg-sunken px-3.5 font-semibold"><Grid className="size-4.5 text-muted" aria-hidden />{index + 1} of {questions.length}</button>}>{(close) => <>{palette(close)}{watched}</>}</Modal></span>
+        <p className="text-sm text-muted max-lg:hidden [@media(hover:none)]:hidden">{q.practical ? "Your code saves as you type. Ctrl or ⌘ with Enter runs it" : <>Press <kbd className="key">A</kbd> to <kbd className="key">{"ABCDEFGH"[q.options.length - 1]}</kbd> to answer, <kbd className="key">←</kbd> <kbd className="key">→</kbd> to move</>}</p>
         {last ? <Button disabled={end === "submitting"} className="max-sm:flex-1" onClick={() => setAsking(true)}>Finish {word}</Button> : <Button variant={done(q) ? "primary" : "secondary"} className="duration-300! max-sm:flex-1" onClick={() => go(index + 1)}>{done(q) ? <>Next<span className="max-sm:sr-only"> question</span></> : <>Skip<span className="max-sm:sr-only"> for now</span></>}<ArrowRight /></Button>}
       </div></footer>}
     </div>

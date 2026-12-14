@@ -17,6 +17,8 @@ export interface ExamValues {
   monitoring: "off" | "standard" | "strict"; violationLimit: number; answerVisibility: "after-submit" | "after-close" | "never"; programmingLanguage: string;
 }
 const Block = ({ title, children }: { title: string; children: React.ReactNode }) => <fieldset className="grid gap-5 border-t border-line pt-7 sm:grid-cols-2"><legend className="float-left mb-1 w-full text-xl font-semibold [font-stretch:114%] sm:col-span-2">{title}</legend>{children}</fieldset>;
+/** "Core Java" is a Java exam. Only said when the subject is clear, so a teacher's own choice stays. */
+const langIn = (s: string) => ([["javascript", /\b(java\s?script|js|react|node)\b/i], ["java", /\bjava\b/i], ["python", /\bpython\b/i], ["cpp", /c\+\+|\bcpp\b/i], ["sql", /\b(sql|dbms|database)\b/i], ["html", /\b(html|css)\b/i], ["c", /\bc (programming|language)\b/i]] as const).find(([, r]) => r.test(s))?.[0];
 const LANGS = ["python", "javascript", "java", "c", "cpp", "sql", "html"];
 
 export function ExamForm({ value, classes }: { value: ExamValues; classes: { id: string; name: string }[] }) {
@@ -30,7 +32,7 @@ export function ExamForm({ value, classes }: { value: ExamValues; classes: { id:
       <div className="grid gap-5 sm:grid-cols-2">
         <fieldset className="flex gap-7 sm:col-span-2"><legend className="mb-2 font-medium">What is this?</legend>{([["exam", "Exam", "One attempt, monitored"], ["quiz", "Quiz", "Practice, retakes allowed"]] as const).map(([k, l, h]) => <label key={k} className="flex gap-2.5"><input type="radio" name="kind" className="mt-1 size-4.5 accent-brand" checked={v.kind === k} onChange={() => pickKind(k)} /><span className="font-medium">{l}<span className="block text-sm font-normal text-muted">{h}</span></span></label>)}</fieldset>
         <Field className="sm:col-span-2" label="Title"><input className="field" required maxLength={200} value={v.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-        <Field label="Subject"><input className="field" required maxLength={100} value={v.subject} onChange={(e) => set({ subject: e.target.value })} /></Field>
+        <Field label="Subject"><input className="field" required maxLength={100} value={v.subject} onChange={(e) => { const lang = langIn(e.target.value); set({ subject: e.target.value, ...(lang && lang !== langIn(v.subject) && { programmingLanguage: lang }) }); }} /></Field>
         <Field label="Language for coding questions"><select className="field" value={v.programmingLanguage} onChange={(e) => set({ programmingLanguage: e.target.value })}>{[...new Set([v.programmingLanguage, ...LANGS])].map((l) => <option key={l}>{l}</option>)}</select></Field>
         <Field className="sm:col-span-2" label="Instructions for students (optional)"><textarea className="field" rows={3} maxLength={2000} value={v.description} onChange={(e) => set({ description: e.target.value })} /></Field>
       </div>

@@ -15,6 +15,8 @@ function open(lang: string) {
   document.body.append(f); shownLang = lang;
   return (frame = f);
 }
+/** Opens the compiler early, so the first run is quicker. */
+export const warm = (lang: string) => void open(lang);
 function once(lang: string, files: LabFile[], inputs: string[]): Promise<RunResult[] | null> {
   const mark = `R${crypto.randomUUID().replaceAll("-", "")}`, program = checkProgram(lang, files, inputs, mark), f = open(lang), script = program[1]!.content;
   return new Promise((done) => {

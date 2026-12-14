@@ -7,7 +7,7 @@ import { startFeedback } from "@/server/actions/exams";
 import { Button, Meter, Panel } from "./ui";
 
 const WAIT: Partial<Record<FeedbackView["state"], string>> = {
-  marking: "Your feedback comes here once all your answers are marked.",
+  marking: "Your answers are being marked. The marks and your feedback appear here by themselves, usually within a minute.",
   later: "Your feedback comes here when the results open.",
 };
 
@@ -32,6 +32,15 @@ export function ExamFeedback({ attemptId, view, staff }: { attemptId: string; vi
     // Waiting students check at slightly different times, so a class doesn't come back all at once.
     const timer = setInterval(() => { if (!document.hidden) router.refresh(); }, state === "working" ? 3000 : 12_000 + Math.random() * 8000);
     return () => clearInterval(timer);
+  }, [state, router]);
+
+  // Marking code takes a few seconds. If the AI is busy or a teacher marks by hand it takes longer, so it asks less often after a while.
+  useEffect(() => {
+    if (state !== "marking") return;
+    let n = 0, timer: ReturnType<typeof setTimeout>;
+    const next = () => { timer = setTimeout(() => { if (!document.hidden) router.refresh(); next(); }, (n++ < 12 ? 4000 : 20_000) + Math.random() * 2000); };
+    next();
+    return () => clearTimeout(timer);
   }, [state, router]);
 
   if (state === "none" && !content) return null;

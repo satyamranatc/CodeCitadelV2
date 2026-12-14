@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { ExamFeedback, KeepFresh } from "@/components/feedback";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
@@ -11,6 +12,7 @@ import { fmtDateTime, fmtDuration, fmtTime, plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
 import { plain } from "@/lib/types";
 import { closeOverdue, feedbackFor } from "@/server/feedback";
+import { gradeLeftover } from "@/server/exams";
 import { attemptForPage } from "@/server/results";
 export const metadata: Metadata = { title: "Result" };
 /** Feedback is written after the reply is sent, and needs longer than a page load. */
@@ -27,6 +29,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   if (!r) notFound();
   const { attempt: a, exam, staff, showKey, items } = r, waiting = items.filter((x) => x.a.needsReview).length;
   if (a.status === "in-progress") return <><PageHeader title={exam.title} lead={staff ? `${r.student?.name} is still writing.` : "You're still writing this exam."} /><LinkButton href={staff ? `/exams/${exam._id}/monitor` : `/exams/${exam._id}`}>{staff ? "Open monitor" : "Continue exam"}</LinkButton></>;
+  if (waiting && !r.archived) after(() => gradeLeftover(a));
   const passed = a.score >= exam.passingMarks, feedback = await feedbackFor(r);
   return (
     <>

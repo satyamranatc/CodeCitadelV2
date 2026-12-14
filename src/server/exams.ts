@@ -9,6 +9,7 @@ import {
   seededShuffle, tally,
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { AnswerDoc, AnyId, AttemptDoc, BatchDoc, ExamDoc, QuestionDoc } from "@/lib/types";
 
@@ -243,6 +244,12 @@ export async function gradePendingCode(attemptId: string) {
     }
   }));
   await recompute(attempt._id);
+}
+
+/** A whole class hands in at once, and the AI can be too busy for some of them. Opening the result tries those again, at most once a minute. */
+export async function gradeLeftover(attempt: Pick<AttemptDoc, "_id" | "submittedAt">) {
+  if (!aiConfigured() || Date.now() - +new Date(attempt.submittedAt ?? 0) < 45_000) return;
+  if (await rateLimit("mark", String(attempt._id), 1, 60).then(() => true, () => false)) await gradePendingCode(String(attempt._id));
 }
 
 /** Closes attempts whose browser went away before time ran out. Called when results are viewed. */
