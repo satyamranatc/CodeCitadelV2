@@ -22,7 +22,8 @@ const share = (u: ReadyUser) => Post.create({ author: u.id, text: "Today I learn
 
 test("programs belong to one person", async () => {
   const [asha, ravi] = await Promise.all([make("student", "Asha"), make("student", "Ravi")]), a = id();
-  me = asha; expect(await saveLab(code(a))).toMatchObject({ ok: false, message: expect.stringContaining("community") });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
+  me = asha; expect(await saveLab(code(a))).toMatchObject({ ok: false, message: expect.stringContaining("community") }); vi.useRealTimers();
   await Promise.all([share(asha), share(ravi)]);
   me = asha; expect((await saveLab(code(a))).ok).toBe(true); expect((await saveLab(code(a, "print(2)"))).ok).toBe(true);
   expect(await Lab.countDocuments()).toBe(1);

@@ -15,7 +15,7 @@ export function UnlockCard({ unlock: u, tool, onGo }: { unlock: Unlock; tool: st
       <h2 className="text-2xl!">{title.replace("{tool}", tool)}</h2>
       <p className="mx-auto mt-2 max-w-sm text-muted">{u.paused ? "A teacher has paused your posting. Talk to them, and once you can post again this opens too." : text.replace("{tool}", tool)}</p>
       <ol aria-label={`${u.done} of ${GOAL} posts this week`} className="mx-auto mt-6 flex max-w-xs justify-center gap-3">{Array.from({ length: GOAL }, (_, i) => <li key={i} aria-hidden className={cx("num grid size-10 place-items-center rounded-full border-2 font-semibold", i < u.done ? "border-brand bg-brand text-on-brand" : "border-line text-muted")}>{i < u.done ? <Check className="size-5" /> : i + 1}</li>)}</ol>
-      <p className="mt-3 text-sm text-muted">Three posts a week keep it all open: by Tuesday, by Thursday and by Sunday. Posting ahead counts.</p>
+      <p className="mt-3 text-sm text-muted">Your first week is free. After that, three posts a week keep it all open: by Tuesday, by Thursday and by Sunday. Posting ahead counts.</p>
       {!u.paused && <Link href="/community" onClick={onGo} className={cx(buttonClass(), "mt-6 w-full sm:w-auto")}>Post something</Link>}
       <p className="mt-4 text-sm text-muted">Your classes, live class and exams are always open.</p>
     </div>

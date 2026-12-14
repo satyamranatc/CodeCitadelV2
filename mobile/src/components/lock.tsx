@@ -17,7 +17,7 @@ export function Open({ tool, children }: { tool: string; children: ReactNode }) 
     <T size="h2" center>{u.title.replace("{tool}", tool)}</T>
     <Muted center>{u.paused ? "A teacher has paused your posting. Talk to them, and once you can post again this opens too." : u.text.replace("{tool}", tool)}</Muted>
     <View accessible accessibilityLabel={`${u.done} of ${u.goal} posts this week`} style={[ui.row, { gap: 12 }]}>{Array.from({ length: u.goal }, (_, i) => <View key={i} style={{ width: 40, height: 40, borderRadius: 40, borderWidth: 2, borderColor: i < u.done ? c.brand : c.line, backgroundColor: i < u.done ? c.brand : undefined, alignItems: "center", justifyContent: "center" }}>{i < u.done ? <Check size={20} color={c.onBrand} /> : <T weight="semi" color={c.muted}>{i + 1}</T>}</View>)}</View>
-    <Muted center size="small">Three posts a week keep it all open: by Tuesday, by Thursday and by Sunday. Posting ahead counts.</Muted>
+    <Muted center size="small">Your first week is free. After that, three posts a week keep it all open: by Tuesday, by Thursday and by Sunday. Posting ahead counts.</Muted>
     {!u.paused && <Button onPress={() => router.push("/community/new")} style={{ alignSelf: "stretch" }}>Post something</Button>}
     <Muted center size="small">Your classes, live class and exams are always open.</Muted>
   </Card></Page>;

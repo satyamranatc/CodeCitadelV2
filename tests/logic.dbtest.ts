@@ -27,7 +27,8 @@ const ok = (right: string) => right;
 
 test("questions are marked on the server, count once, and open the next level", async () => {
   const asha = await make("student", "Asha"); me = asha;
-  expect(await send("0-hello-world", ok)).toMatchObject({ ok: false, message: expect.stringContaining("community") }); await share(asha);
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
+  expect(await send("0-hello-world", ok)).toMatchObject({ ok: false, message: expect.stringContaining("community") }); vi.useRealTimers(); await share(asha);
   expect(await saveSolve({ id: "0-hello-world", lang: "python", code: "print(" })).toMatchObject({ ok: true }); expect((await logicSummary(asha.id)).solved).toBe(0);
   expect((await send("0-hello-world", () => "hello"))).toMatchObject({ ok: true, data: { passed: 0, isNew: false } });
   expect((await send("0-hello-world", ok))).toMatchObject({ ok: true, data: { passed: 1, isNew: true, left: 4, next: { title: "Three lines" } } });

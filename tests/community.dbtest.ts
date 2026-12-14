@@ -159,11 +159,15 @@ test("a post reported by three people leaves the feed until a teacher has looked
 });
 test("practice opens for a student after a post, and never asks staff", async () => {
   const { unlockOf } = await import("@/server/unlock");
+  expect((await unlockOf(asha))?.open).toBe(true); // the first week is free
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
+  try {
   expect([(await unlockOf(asha))?.open, await unlockOf(teacher)]).toEqual([false, null]);
   await postAs(asha);
   expect((await unlockOf(asha))?.open).toBe(false); // "Hello #Python" is too short to count
   expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python" }))).toMatchObject({ ok: true, message: expect.stringContaining("open") });
   expect((await unlockOf(asha))?.open).toBe(true);
+  } finally { vi.useRealTimers(); }
 });
 
 test("a photo the AI refuses or can't look at is never saved", async () => {

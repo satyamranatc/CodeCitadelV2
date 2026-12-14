@@ -1,8 +1,12 @@
 import { dayKey } from "./format";
 
-/** Practice tools stay open for students who share something three times a week: by Tuesday, by Thursday and by Sunday. */
+/** A student's first week is free. After it, practice tools stay open for those who share something three times a week: by Tuesday, by Thursday and by Sunday. */
 export const GOAL = 3;
 const DAY = 86_400_000;
+/** The day the rule began. Students who had joined before it get their free week from here. */
+const BEGAN = +new Date("2026-12-14T00:00:00+05:30");
+/** When the free week of someone who joined at this moment is over. */
+export const freeUntil = (joined: number) => Math.max(joined, BEGAN) + 7 * DAY;
 /** The week and the part of it that a moment falls in, by the clock in India. `from` are the starts of the three parts. */
 export function weekOf(now: Date) {
   const midnight = +new Date(`${dayKey(now)}T00:00:00+05:30`), weekday = (new Date(midnight + 5.5 * 3_600_000).getUTCDay() + 6) % 7, monday = midnight - weekday * DAY;
@@ -10,10 +14,11 @@ export function weekOf(now: Date) {
   return { monday, from, part, next: part === 2 ? monday + 7 * DAY : from[part + 1]! };
 }
 export interface Unlock { open: boolean; done: number; next: number; paused: boolean }
-/** One post opens everything for this part of the week. Posting ahead counts too, so three on Monday cover the week. */
-export function unlockFrom(posts: number[], now: Date, paused = false): Unlock {
+/** In the free week everything is open. Then one post opens it all for this part of the week. Posting ahead counts too, so three on Monday cover the week. */
+export function unlockFrom(posts: number[], now: Date, joined: number, paused = false): Unlock {
   const w = weekOf(now), mine = posts.filter((t) => t >= w.monday);
-  return { open: mine.length > w.part || mine.some((t) => t >= w.from[w.part]!), done: Math.min(GOAL, mine.length), next: w.next, paused };
+  const free = freeUntil(joined);
+  return { open: +now < free || mine.length > w.part || mine.some((t) => t >= w.from[w.part]!), done: Math.min(GOAL, mine.length), next: w.next, paused };
 }
 /** "hi" doesn't count. A sentence, a photo or some code does. */
 export const counts = (p: { text: string; code: string; image: unknown }) => Boolean(p.image) || p.code.trim().length >= 20 || (p.text.replace(/https?:\/\/\S+/g, "").match(/[\p{L}\p{M}]/gu) ?? []).length >= 15;

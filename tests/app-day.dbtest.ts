@@ -68,11 +68,14 @@ test("the phone gets its own day, and nobody else's", async () => {
   expect(r.news).toEqual([{ key: expect.stringContaining("n:"), title: "Java", body: "Bring your notes", href: `/classes/${c}` }]);
   expect(await see<A.Reminders>(ravi, "reminders")).toEqual({ later: [], news: [] });
 
-  // The practice tools wait for a post, on the phone as on the website. Classwork doesn't.
+  // After a free first week the practice tools wait for a post, on the phone as on the website. Classwork doesn't.
+  expect((await see<A.Me>(asha, "me")).unlock).toBeNull();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
   for (const p of ["labs", "practice", "leaderboard"]) await expect(see(asha, p)).rejects.toThrow("Post something");
   expect((await see<A.Me>(asha, "me")).unlock).toMatchObject({ done: 0, goal: 3, paused: false });
   await Post.create({ author: asha.id, text: "Today I learnt how loops work" } as object);
   expect((await see<A.Me>(asha, "me")).unlock).toBeNull();
+  vi.useRealTimers();
   const book = await see<A.Practice & { closed: false }>(asha, "practice");
   expect(book).toMatchObject({ closed: false, solved: 0, shown: 0, next: { half: false } });
   expect(book.levels[0]!.open).toBe(true); expect(book.levels[1]!.need).toContain("to open this");
