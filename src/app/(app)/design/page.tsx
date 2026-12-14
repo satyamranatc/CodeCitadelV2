@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { DesignRules } from "@/components/design-rules";
+import { Thumb } from "@/components/design-stage";
+import { ArrowRight, Check } from "@/components/icons";
+import Link from "@/components/link";
+import { Choices, cx, Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
+import { UnlockCard } from "@/components/unlock";
+import { GROUPS, TASKS, type Group } from "@/lib/design/tasks";
+import { designProgress } from "@/server/design";
+import { openLabs } from "@/server/labs";
+import { unlockOf } from "@/server/unlock";
+export const metadata: Metadata = { title: "Design practice" };
+const LEVEL = ["", "Easy", "Medium", "Hard"];
+
+export default async function Designs({ searchParams }: PageProps<"/design">) {
+  const user = await openLabs();
+  if (!user) return <><PageHeader title="Design practice" /><Empty title="Design practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  const unlock = await unlockOf(user);
+  if (unlock && !unlock.open) return <><PageHeader title="Design practice" /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Design practice" /></Panel></>;
+  const staff = user.role !== "student", p = await designProgress(user.id), { group } = await searchParams, names = Object.keys(GROUPS) as Group[], on = names.find((g) => g === group) ?? p.next?.group ?? "html", list = TASKS.filter((t) => t.group === on);
+  return (
+    <>
+      <PageHeader title="Design practice" lead={`Copy ${TASKS.length} real designs in HTML and CSS. Each one is measured against yours and gets points out of 10.`}>{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
+      {!staff && <Panel className="mb-8 overflow-hidden">
+        <div className="grid items-center gap-x-8 gap-y-5 p-5 sm:grid-cols-[minmax(0,1fr)_15rem] sm:p-7">
+          {p.next ? <><div className="min-w-0"><p className="text-muted">{p.half ? "Pick up where you left off" : p.solved ? "Next for you" : "Start here"}</p><h2 className="mt-0.5 text-2xl">{p.next.title}</h2><p className="mt-1 max-w-[55ch] text-muted">{p.next.ask}</p><LinkButton href={`/design/${p.next.id}`} className="mt-5 max-sm:w-full">{p.half ? "Continue" : "Build it"}<ArrowRight aria-hidden /></LinkButton></div><div className="overflow-hidden rounded-xl border border-line max-sm:hidden"><Thumb html={p.next.html} css={p.next.css} width={p.next.width} height={p.next.height} /></div></> : <div><h2 className="text-2xl">You copied all of them</h2><p className="text-muted">Go back and turn every one into a pixel perfect 9.5.</p></div>}
+        </div>
+        <dl className="grid grid-cols-3 border-t border-line">{([["Solved", `${p.solved} of ${TASKS.length}`], ["Pixel perfect", p.perfect], ["Tried", p.by.size]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse border-l border-line px-4 py-3 first:border-0 sm:px-7 sm:py-4"><dt className="text-sm text-muted">{k}</dt><dd className="num text-lg font-semibold sm:text-xl">{v}</dd></div>)}</dl>
+        <Meter value={(p.solved / TASKS.length) * 100} label={`${p.solved} of ${TASKS.length} solved`} />
+      </Panel>}
+      <Choices label="Kind of design" items={names.map((g) => { const all = TASKS.filter((t) => t.group === g), done = all.filter((t) => p.by.get(t.id)?.solvedAt).length; return { href: `/design?group=${g}`, on: g === on, label: <>{GROUPS[g][0]}<span className="num ml-2 text-sm font-normal text-muted">{staff ? all.length : `${done}/${all.length}`}</span></> }; })} />
+      <p className="mt-4 mb-5 max-w-[65ch] text-muted">{GROUPS[on][1]}</p>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((t) => { const d = p.by.get(t.id); return (
+        <li key={t.id}><Link href={`/design/${t.id}`} prefetch={false} className="group block h-full overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-brand">
+          <div className="border-b border-line"><Thumb html={t.html} css={t.css} width={t.width} height={t.height} /></div>
+          <div className="flex items-center gap-3 p-4"><div className="min-w-0 flex-1"><h3 className="truncate text-base group-hover:text-brand-strong">{t.title}</h3><p className="text-sm text-muted">{LEVEL[t.level]}{t.phone && ", phone too"}</p></div>{d?.solvedAt ? <span className="num flex items-center gap-1.5 font-semibold text-brand-strong"><Check filled aria-label="Solved" className="size-6 text-brand" />{d.best}</span> : d?.tries ? <span className={cx("num rounded-full bg-gold-soft px-2.5 py-0.5 text-sm font-medium text-gold")}>{d.best} of 10</span> : null}</div>
+        </Link></li>); })}</ul>
+      <DesignRules />
+    </>
+  );
+}

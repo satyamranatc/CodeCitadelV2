@@ -1,0 +1,169 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { toast } from "sonner";
+import { compare, PARTS, PASS, PERFECT, type Issue, type Part } from "@/lib/design/compare";
+import { measure, PHONE } from "@/lib/design/measure";
+import { BASE, coloursOf, starterOf, type Task } from "@/lib/design/tasks";
+import type { DesignReview } from "@/lib/types";
+import { checkDesign, explainDesign, saveDesign } from "@/server/actions/design";
+import { CodeArea } from "./code-area";
+import { Outline, Page, Stage } from "./design-stage";
+import { ArrowRight, Check, CloudOff, Sparkle, X } from "./icons";
+import { Button, cx, LinkButton, Ring } from "./ui";
+
+interface Saved { html: string; css: string; best: number; solved: boolean; review: DesignReview | null }
+interface Result { points: number; parts: { part: Part; got: number; of: number }[]; issues: Issue[]; solved: boolean; isNew: boolean; best: number; next: { id: string; title: string } | null }
+type Tab = "design" | "html" | "css" | "yours" | "result";
+const LEVEL = ["", "Easy", "Medium", "Hard"], TOLD = ["Keep going", "Getting closer", "Nearly there", "Solved", "Pixel perfect"];
+const told = (p: number) => TOLD[p >= PERFECT ? 4 : p >= PASS ? 3 : p >= 6 ? 2 : p >= 3 ? 1 : 0]!;
+const Pills = <T extends string>({ label, items, value, onChange, className }: { label: string; items: (readonly [T, string])[]; value: T; onChange: (v: T) => void; className?: string }) => <div role="group" aria-label={label} className={cx("flex rounded-xl bg-sunken p-1", className)}>{items.map(([k, name]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={cx("min-h-9 flex-1 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors", k === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{name}</button>)}</div>;
+
+/** Says what something on the design is made of: the size, the letters, the colours and the space inside. */
+function factsOf(el: Element) {
+  const s = el.ownerDocument.defaultView!.getComputedStyle(el), r = el.getBoundingClientRect(), hex = (c: string) => { const m = /^rgba?\(([\d.]+), ?([\d.]+), ?([\d.]+)(?:, ?([\d.]+))?\)/.exec(c); return !m || m[4] === "0" ? "" : `#${[m[1], m[2], m[3]].map((n) => Math.round(Number(n)).toString(16).padStart(2, "0")).join("")}`; };
+  const box = (k: "padding" | "margin") => { const l = (["Top", "Right", "Bottom", "Left"] as const).map((x) => Math.round(parseFloat(s[`${k}${x}`]))); return l.every((n) => n === 0) ? "" : l.every((n) => n === l[0]) ? `${l[0]}px` : l[0] === l[2] && l[1] === l[3] ? `${l[0]}px ${l[1]}px` : l.map((n) => `${n}px`).join(" "); };
+  const words = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName), bg = hex(s.backgroundColor);
+  const rows: [string, string][] = [["Size", `${Math.round(r.width)} × ${Math.round(r.height)}`]];
+  if (words) rows.push(["Letters", `${Math.round(parseFloat(s.fontSize))}px${Number(s.fontWeight) >= 600 ? " bold" : ""}`], ["Colour", hex(s.color)]);
+  if (bg) rows.push(["Background", bg]);
+  for (const [k, v] of [["Padding", box("padding")], ["Margin", box("margin")], ["Corners", s.borderTopLeftRadius === "0px" ? "" : s.borderTopLeftRadius], ["Gap", /flex|grid/.test(s.display) && s.gap !== "normal" ? s.gap : ""]] as const) if (v) rows.push([k, v]);
+  const line = (["Top", "Left"] as const).map((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none" ? `${Math.round(parseFloat(s[`border${k}Width`]))}px ${hex(s[`border${k}Color`])}` : "").find(Boolean);
+  if (line) rows.push(["Border", line]);
+  return { at: { x: r.left, y: r.top, w: r.width, h: r.height }, tag: el.tagName.toLowerCase(), rows };
+}
+type Facts = ReturnType<typeof factsOf>;
+
+export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved | null; hasAi: boolean }) {
+  const start = useMemo(() => starterOf(t), [t]), htmlOnly = t.group === "html";
+  const [html, setHtml] = useState(saved?.html ?? start.html), [css, setCss] = useState(saved?.css ?? start.css), [shown, setShown] = useState({ html, css });
+  const [tab, setTab] = useState<Tab>(t.group === "components" ? "css" : "html"), [phone, setPhone] = useState(false), [mode, setMode] = useState<"both" | "slide" | "difference">("both"), [slide, setSlide] = useState(50);
+  const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(saved ? "saved" : "new"), [busy, setBusy] = useState(false), [live, setLive] = useState<number | null>(null);
+  const [result, setResult] = useState<Result | null>(null), [review, setReview] = useState<DesignReview | null>(saved?.review ?? null), [reading, setReading] = useState(false), [spot, setSpot] = useState<Issue | null>(null), [facts, setFacts] = useState<Facts | null>(null), [done, setDone] = useState(saved?.solved ?? false);
+  const now = useRef({ html, css, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }), [tall, setTall] = useState({ want: t.height, got: t.height });
+  const width = phone ? PHONE : t.width, sheet = htmlOnly ? t.css : shown.css, code = tab === "css" && !htmlOnly ? "css" : "html";
+
+  const save = useCallback(async () => {
+    const n = now.current; if (!n.dirty) return;
+    n.dirty = false; setState("saving");
+    const r = await saveDesign({ task: t.id, html: n.html, css: n.css }).catch(() => ({ ok: false as const, message: "" }));
+    if (!r.ok) { n.dirty = true; if (r.message) toast.error(r.message); }
+    setState(r.ok ? (n.dirty ? "saving" : "saved") : "failed");
+  }, [t.id]);
+  const write = (k: "html" | "css", v: string) => {
+    const n = now.current; n[k] = v; n.dirty = true; (k === "html" ? setHtml : setCss)(v); setSpot(null);
+    clearTimeout(n.timer); n.timer = setTimeout(() => void save(), 2500);
+  };
+  useEffect(() => { const id = setTimeout(() => setShown({ html, css }), 250); return () => clearTimeout(id); }, [html, css]);
+  // The number at the top moves while you work. It is worked out here; only Check sends anything.
+  useEffect(() => {
+    let off = false;
+    const id = setTimeout(() => { if (shown.html !== start.html || shown.css !== start.css) void measure(t, shown.html, shown.css).then((m) => { if (!off) setLive(compare(t.group, m.views, m.must).points); }, () => {}); }, 450);
+    return () => { off = true; clearTimeout(id); };
+  }, [shown, t, start]);
+  useEffect(() => {
+    const leave = () => { if (document.visibilityState === "hidden") void save(); };
+    const n = now.current; document.addEventListener("visibilitychange", leave);
+    return () => { document.removeEventListener("visibilitychange", leave); clearTimeout(n.timer); void save(); };
+  }, [save]);
+
+  async function check() {
+    const n = now.current; clearTimeout(n.timer); setBusy(true); setSpot(null);
+    try {
+      const m = await measure(t, n.html, n.css), own = compare(t.group, m.views, m.must);
+      const r = await checkDesign({ task: t.id, html: n.html, css: n.css, parts: own.parts.map(({ part, got }) => ({ part, got })), found: own.issues.map((i) => i.text.slice(0, 200)) });
+      if (!r.ok) return void toast.error(r.message);
+      n.dirty = false; setState("saved"); setResult({ ...r.data!, issues: own.issues }); setLive(r.data!.points); setReview(null); setTab("result"); if (r.data!.solved) setDone(true);
+      if (hasAi) { setReading(true); const a = await explainDesign({ task: t.id }).catch(() => null); if (a?.ok && a.data) setReview(a.data); setReading(false); }
+    } catch { toast.error("The page couldn’t be checked. Try once more."); }
+    finally { setBusy(false); }
+  }
+  const point = (e: PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect(), doc = e.currentTarget.parentElement?.querySelector("iframe")?.contentDocument, el = doc?.elementFromPoint(((e.clientX - b.left) / b.width) * width, ((e.clientY - b.top) / b.height) * tall.want);
+    if (el && el !== doc!.documentElement) setFacts(factsOf(el));
+  };
+  const look = (i: Issue) => { setSpot(i); setMode("both"); setFacts(null); if (t.phone) setPhone(Boolean(i.phone)); setTab((x) => (matchMedia("(max-width: 1023px)").matches ? (i.at ? "design" : "yours") : x)); };
+  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${text} copied`), () => toast.error("Couldn’t copy. Select it by hand."));
+  const onWant = useCallback((h: number) => setTall((x) => (x.want === h ? x : { ...x, want: h })), []), onGot = useCallback((h: number) => setTall((x) => (x.got === h ? x : { ...x, got: h })), []);
+  const both = Math.max(tall.want, tall.got), small = t.height <= 450 && !phone, wrong = spot && Boolean(spot.phone) === phone;
+
+  const colours = <ul aria-label="Colours in this design" className="flex flex-wrap gap-1.5">{coloursOf(t.css).map((c) => <li key={c}><button type="button" onClick={() => copy(c)} className="num flex min-h-9 items-center gap-2 rounded-lg border border-line px-2 font-mono text-[0.8125rem] transition-colors hover:border-brand"><span aria-hidden className="size-4 rounded border border-black/10" style={{ background: c }} />{c}</button></li>)}</ul>;
+  const design = (
+    <section aria-label="The design" className={cx("rounded-2xl border border-line bg-surface", tab !== "design" && "max-lg:hidden")}>
+      <header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4"><h2 className="mr-auto text-base">{mode === "both" ? "The design" : mode === "slide" ? "Design and yours" : "Black means it matches"}</h2>
+        {t.phone && <Pills label="Width" value={phone ? "phone" : "wide"} items={[["wide", "Wide"], ["phone", "Phone"]]} onChange={(v) => { setPhone(v === "phone"); setFacts(null); setSpot(null); }} />}
+        <Pills label="Compare" value={mode} items={[["both", "Measure"], ["slide", "Slide"], ["difference", "Overlap"]]} onChange={(v) => { setMode(v); setSpot(null); }} /></header>
+      <div className="border-y border-line bg-sunken"><Stage half={small && mode === "both"} width={width} height={mode === "both" ? tall.want : both}>
+        <Page html={t.html} css={t.css} width={width} height={t.height} title="The design" onSize={onWant} />
+        {mode === "both" ? <><div className="absolute inset-0 cursor-crosshair touch-pan-y" onPointerMove={(e) => e.pointerType === "mouse" && point(e)} onPointerDown={point} onPointerLeave={(e) => e.pointerType === "mouse" && setFacts(null)} />{facts && <Outline at={facts.at} label={facts.tag} />}{!facts && wrong && spot.at && <Outline at={spot.at} label="Look here" />}</>
+          : <div className="absolute inset-0" style={mode === "slide" ? { clipPath: `inset(0 0 0 ${slide}%)` } : { mixBlendMode: "difference" }}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your page on top" /></div>}
+        {mode === "slide" && <span aria-hidden className="absolute inset-y-0 bg-[#ec4899]" style={{ left: `${slide}%`, width: "calc(var(--px) * 2)" }} />}
+      </Stage></div>
+      <div className="min-h-14 px-3 py-2.5 sm:px-4">{mode === "slide" ? <label className="flex items-center gap-3 text-sm text-muted">Design<input type="range" min={0} max={100} value={slide} onChange={(e) => setSlide(Number(e.target.value))} className="min-h-9 flex-1 accent-(--brand)" />Yours</label> : mode === "difference" ? <p className="text-sm text-muted">Your page lies on top of the design. Anything that isn’t black is different.</p>
+        : facts ? <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{facts.rows.map(([k, v]) => <div key={k} className="flex gap-1.5"><dt className="text-muted">{k}</dt><dd className="num font-medium">{v}</dd></div>)}</dl> : <><p className="mb-2 text-sm text-muted">Point at anything on the design to measure it.{coloursOf(t.css).length > 0 && " Press a colour to copy it."}</p>{colours}</>}</div>
+    </section>
+  );
+  const yours = (
+    <section aria-label="Your page" className={cx("rounded-2xl border border-line bg-surface", tab !== "yours" && "max-lg:hidden", mode !== "both" && "lg:hidden")}>
+      <header className="flex items-center gap-2 px-3 py-3 sm:px-4"><h2 className="mr-auto text-base">Yours</h2>{live !== null && <span className="num text-sm text-muted">{Math.round(live * 10)}% match</span>}</header>
+      <div className="overflow-hidden rounded-b-2xl border-t border-line bg-sunken"><Stage half={small} width={width} height={tall.got}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your page" onSize={onGot} />{wrong && spot.mine && <Outline at={spot.mine} label="Yours" />}</Stage></div>
+    </section>
+  );
+  return (
+    <div className="flex flex-col lg:h-[calc(100dvh-4.5rem)] lg:min-h-[34rem]">
+      <div className="mb-3 flex items-center gap-3">
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl">{t.title}</h1><p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite"><span>{LEVEL[t.level]}</span><span aria-hidden>·</span>{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : "Saves by itself"}</p></div>
+        {live !== null && <Ring key="live" value={live * 10} className="size-12"><span className="num text-sm font-semibold">{Math.round(live * 10)}</span><span className="sr-only">% match right now</span></Ring>}
+        <Button onClick={() => void check()} disabled={busy} className="min-w-28">{busy ? "Checking" : "Check"}</Button>
+      </div>
+      <p className="mb-3 max-w-[85ch]">{t.ask}</p>
+      <Pills label="Show" className="mb-3 overflow-x-auto [scrollbar-width:none] lg:hidden" value={tab} onChange={setTab} items={([["design", "Design"], ["html", "HTML"], ...(htmlOnly ? [] : [["css", "CSS"]]), ["yours", "Yours"], ["result", "Result"]] as [Tab, string][])} />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:pr-1">{design}{yours}</div>
+        <div className={cx("flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface max-lg:h-[calc(100dvh-21rem)] max-lg:min-h-80", (tab === "design" || tab === "yours") && "max-lg:hidden", tab === "result" && "max-lg:h-auto")}>
+          <div className="flex items-center border-b border-line max-lg:hidden">{([["html", "index.html"], ...(htmlOnly ? [] : [["css", "styles.css"]]), ["result", "Result"]] as [Tab, string][]).map(([k, name]) => { const on = k === "result" ? tab === "result" : tab !== "result" && code === k; return <button key={k} type="button" aria-pressed={on} onClick={() => setTab(k)} className={cx("min-h-12 border-b-2 px-4 font-medium transition-colors", on ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>{name}</button>; })}</div>
+          <div className={cx("min-h-0 flex-1", tab === "result" && "hidden")}>
+            <CodeArea file="index.html" label="Your HTML" value={html} onChange={(v) => write("html", v)} hidden={code !== "html"} line={review?.fix?.file === "html" ? review.fix.line : null} />
+            {!htmlOnly && <CodeArea file="styles.css" label="Your CSS" value={css} onChange={(v) => write("css", v)} hidden={code !== "css"} line={review?.fix?.file === "css" ? review.fix.line : null} />}
+          </div>
+          {tab === "result" && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" aria-live="polite">{result ? <Found r={result} review={review} reading={reading} spot={spot} look={look} /> : <Before t={t} review={review} best={saved?.best ?? 0} />}{done && <Answer t={t} />}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const Before = ({ t, review, best }: { t: Task; review: DesignReview | null; best: number }) => (
+  <div className="space-y-6">
+    {best > 0 && <p>Your best so far is <strong className="num">{best} of 10</strong>. Press Check to see the differences again.</p>}
+    {review && <Advice review={review} />}
+    <div><h2 className="text-lg">What is checked</h2><ul className="mt-2.5 space-y-2">{t.must.map((m) => <li key={m.say} className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />{m.say}</li>)}<li className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />Places, sizes, colours and letters match the design{t.phone && ", on a wide screen and on a phone"}</li></ul></div>
+    <p className="rounded-xl bg-brand-soft p-4"><span className="font-medium text-brand-strong">Tip.</span> {t.tip}</p>
+    <details className="rounded-xl border border-line p-4"><summary className="flex items-center justify-between gap-3 font-medium">CSS that’s already set for you</summary><pre className="mt-3 overflow-x-auto font-mono text-sm">{BASE}{t.group === "html" && `\n\n${t.css}`}</pre></details>
+    <p className="text-sm text-muted">{PASS} of 10 solves it. {PERFECT} or more is pixel perfect.</p>
+  </div>
+);
+const Advice = ({ review }: { review: DesignReview }) => (
+  <section className="space-y-3"><h3 className="flex items-center gap-2 text-base"><Sparkle aria-hidden className="size-5 text-brand" />What the AI teacher says</h3>
+    {review.good.length > 0 && <ul className="space-y-1.5">{review.good.map((g) => <li key={g} className="flex gap-2.5"><Check aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />{g}</li>)}</ul>}
+    {review.fix && <p className="rounded-xl bg-warn-soft p-4"><span className="block font-medium text-warn">{review.fix.file === "html" ? "index.html" : "styles.css"}{review.fix.line && `, line ${review.fix.line}`}</span>{review.fix.text}</p>}
+    {review.next && <p className="text-muted">Next: {review.next}</p>}</section>
+);
+function Found({ r, review, reading, spot, look }: { r: Result; review: DesignReview | null; reading: boolean; spot: Issue | null; look: (i: Issue) => void }) {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-5"><Ring key={`${r.points}`} value={r.points * 10} className="size-24"><strong className="num block text-2xl leading-none font-semibold">{r.points}</strong><span className="text-sm text-muted">of 10</span></Ring><div><h2 className="text-2xl">{told(r.points)}</h2><p className="text-muted">{r.isNew ? "One more point on the leaderboard." : r.solved ? (r.points >= PERFECT ? "You can’t tell them apart." : "Solved. Can you reach 9.5?") : `${PASS} points solve it. ${r.best > r.points ? `Your best is ${r.best}.` : ""}`}</p></div></div>
+      {r.solved && r.next && <LinkButton href={`/design/${r.next.id}`}>Next: {r.next.title}<ArrowRight aria-hidden /></LinkButton>}
+      <ul className="space-y-3">{r.parts.map((p) => <li key={p.part}><span className="mb-1 flex justify-between gap-3"><span>{PARTS[p.part]}</span><span className="num text-muted"><span className="font-semibold text-ink">{Math.round(p.got * 10) / 10}</span> of {p.of}</span></span><span className="block h-2 overflow-hidden rounded-full bg-sunken"><span className="grow-x block h-full rounded-full bg-brand" style={{ width: `${(p.got / p.of) * 100}%` }} /></span></li>)}</ul>
+      {r.issues.length > 0 && <section><h3 className="text-base">What’s different</h3><p className="text-sm text-muted">Press one to see it on both pages.</p><ul className="mt-2.5 space-y-1.5">{r.issues.map((i, n) => <li key={n}>{i.at || i.mine ? <button type="button" onClick={() => look(i)} aria-pressed={spot === i} className={cx("flex min-h-11 w-full items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors", spot === i ? "border-brand bg-brand-soft" : "border-line hover:border-brand-mid")}><X aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" /><span className="min-w-0 break-words">{i.text}{i.phone && <span className="text-muted"> (on a phone)</span>}</span></button> : <p className="flex items-start gap-2.5 rounded-xl bg-sunken px-3.5 py-2.5"><X aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" />{i.text}</p>}</li>)}</ul></section>}
+      {reading ? <p className="rounded-xl bg-sunken p-4 text-muted" role="status">The AI teacher is reading your code</p> : review && <Advice review={review} />}
+    </div>
+  );
+}
+const Answer = ({ t }: { t: Task }) => <details className="mt-6 rounded-xl border border-line p-4"><summary className="flex items-center justify-between gap-3 font-medium">See one way to build it</summary><p className="mt-2 text-sm text-muted">Yours can be different and still be right.</p><h4 className="mt-3 text-sm">index.html</h4><pre className="mt-1 overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-sm">{t.html}</pre><h4 className="mt-3 text-sm">styles.css</h4><pre className="mt-1 overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-sm">{t.css}</pre></details>;
+
+/** For teachers: the design beside a student's page. */
+export function StudentDesign({ task: t, html, css }: { task: Task; html: string; css: string }) {
+  const [phone, setPhone] = useState(false), [tall, setTall] = useState({ want: t.height, got: t.height }), width = phone ? PHONE : t.width;
+  const onWant = useCallback((h: number) => setTall((x) => (x.want === h ? x : { ...x, want: h })), []), onGot = useCallback((h: number) => setTall((x) => (x.got === h ? x : { ...x, got: h })), []);
+  return <>{t.phone && <Pills label="Width" className="mb-3 w-fit" value={phone ? "phone" : "wide"} items={[["wide", "Wide"], ["phone", "Phone"]]} onChange={(v) => setPhone(v === "phone")} />}<div className="grid gap-4 lg:grid-cols-2">{([["The design", t.html, t.css, tall.want, onWant], ["The student’s page", html, t.group === "html" ? t.css : css, tall.got, onGot]] as const).map(([name, h, c, high, on]) => <section key={name} className="overflow-hidden rounded-2xl border border-line bg-surface"><h3 className="px-4 py-3 text-base">{name}</h3><div className="border-t border-line bg-sunken"><Stage width={width} height={high}><Page html={h} css={c} width={width} height={t.height} title={name} onSize={on} /></Stage></div></section>)}</div></>;
+}

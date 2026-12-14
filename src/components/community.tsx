@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { mix } from "@/lib/mix";
+import { KIND, KINDS } from "@/lib/post-kinds";
+import type { PostKind } from "@/lib/types";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
 import { clearReports, createPost, deletePost, deleteReply, follow, likePost, markSeen, pausePosting, replyTo, report, saveBio, savePost } from "@/server/actions/community";
 import { colorOf, Rampart } from "./cover";
@@ -44,11 +46,11 @@ async function shrink(file: File): Promise<Photo> {
   throw new Error("too large");
 }
 
-function Compose({ name, face, onPosted }: { name: string; face?: string; onPosted: (p: PostView) => void }) {
+function Compose({ name, face, start, onPosted }: { name: string; face?: string; start?: PostKind; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();
-  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
+  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start)), [kind, setKind] = useState<PostKind>(start ?? "talk");
   const picker = useRef<HTMLInputElement>(null);
-  const reset = () => { setText(""); setCode(null); setPhoto(null); setOpen(false); };
+  const reset = () => { setText(""); setCode(null); setPhoto(null); setOpen(false); setKind(start ?? "talk"); };
   async function pick(file?: File) {
     if (!file) return;
     setBusy(true); setOpen(true);
@@ -57,11 +59,12 @@ function Compose({ name, face, onPosted }: { name: string; face?: string; onPost
   }
   return (
     <Panel className="p-4 sm:p-5">
-      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ text, code: code ?? "", image: photo && { data: photo.data, width: photo.width, height: photo.height } }), (p) => { if (p) onPosted(p); reset(); }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, text, code: code ?? "", image: photo && { data: photo.data, width: photo.width, height: photo.height } }), (p) => { if (p) onPosted(p); reset(); }); }}>
         <div className="flex gap-3">
           <Avatar name={name} photo={face} className="size-10 text-sm" />
-          <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder="Share what you're learning" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
+          <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? KIND[kind].ask : "Share what you're learning"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
         </div>
+        {open && <div role="group" aria-label="What is this post about?" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{KINDS.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors", k === kind ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}>{KIND[k].name}</button>)}</div>}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
         <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">
@@ -114,6 +117,7 @@ function Media({ post, whole, onLike }: { post: PostView; whole?: boolean; onLik
   return null;
 }
 
+const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn" };
 export function PostCard({ post, onGone, whole }: { post: PostView; onGone?: () => void; whole?: boolean }) {
   const router = useRouter(), long = !whole && post.text.length > 420, here = `/community/${post.id}`;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
@@ -124,6 +128,7 @@ export function PostCard({ post, onGone, whole }: { post: PostView; onGone?: () 
       <div className="flex items-center gap-3 py-2.5 pr-2 pl-4">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 items-center gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+        {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 max-sm:text-xs", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>
       <Media post={post} whole={whole} onLike={() => toggle(true)} />
@@ -154,7 +159,7 @@ function Tile({ post }: { post: PostView }) {
 }
 
 /** The list keeps loading as you scroll. `query` is the same filter the server used for the first page. */
-export function Feed({ first, query, name, photo, canPost, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; photo?: string; canPost?: boolean; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
+export function Feed({ first, query, name, photo, canPost, start, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; photo?: string; canPost?: boolean; start?: PostKind; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
   const [posts, setPosts] = useState(first.posts), [next, setNext] = useState(first.next), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const end = useRef<HTMLDivElement>(null), busy = useRef(false);
   async function more() {
@@ -178,7 +183,7 @@ export function Feed({ first, query, name, photo, canPost, empty, cards = [], gr
   }, [next]);
   return (
     <div className="space-y-4">
-      {canPost && name && <Compose name={name} face={photo} onPosted={(p) => setPosts((x) => [p, ...x])} />}
+      {canPost && name && <Compose name={name} face={photo} start={start} onPosted={(p) => { if (!query.kind || query.kind === p.kind) setPosts((x) => [p, ...x]); }} />}
       {grid && posts.length > 0 ? <div className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-2xl max-sm:-mx-4 max-sm:rounded-none sm:gap-1">{posts.map((p) => <Tile key={p.id} post={p} />)}</div> : mix(posts, cards).map(({ post: p, card }) => p ? <PostCard key={p.id} post={p} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} /> : <div key={card!.key} data-reveal>{card!.node}</div>)}
       {!posts.length && !cards.length && empty}
       {next && <div ref={end} className="flex min-h-16 items-center justify-center text-muted" role="status">{state === "failed" ? <Button variant="secondary" size="sm" onClick={() => void more()}>Load more</Button> : "Loading more posts"}</div>}
@@ -219,10 +224,15 @@ export function FollowButton({ id, on, size }: { id: string; on: boolean; size?:
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
   return <button type="button" aria-pressed={now} className={buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && <Check />}{now ? "Following" : "Follow"}</button>;
 }
-export function EditBio({ bio }: { bio: string }) {
-  const { pending, run } = useAction();
-  return <Modal title="Edit profile" trigger={<Button variant="secondary">Edit profile</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => saveBio({ bio: String(new FormData(e.currentTarget).get("bio")) }), close); }}><Field label="About you" hint="Everyone on CodeCitadel can read this. Leave out your phone number and address."><textarea name="bio" className="field" rows={3} maxLength={160} defaultValue={bio} placeholder="What are you learning right now?" /></Field><Button type="submit" disabled={pending}>Save</Button></form>}</Modal>;
+export function EditBio({ bio, link = "", cta = "Edit profile", variant = "secondary" }: { bio: string; link?: string; cta?: string; variant?: "primary" | "secondary" }) {
+  const { pending, run } = useAction(), [words, setWords] = useState(bio);
+  return <Modal title="Your bio" trigger={<Button variant={variant}>{cta}</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => saveBio({ bio: words, link: String(new FormData(e.currentTarget).get("link")) }), close); }}>
+    <Field label="About you" hint={<span className="flex justify-between gap-4"><span>Everyone on CodeCitadel can read this. Leave out your phone number and address.</span><span className="num shrink-0">{160 - words.length}</span></span>}><textarea name="bio" className="field" rows={3} maxLength={160} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Second year BCA. Learning React and building a mess menu app." /></Field>
+    <Field label="Your link" hint="GitHub, LinkedIn or your own page. You can leave it empty."><input type="url" name="link" className="field" maxLength={200} defaultValue={link} placeholder="https://github.com/" /></Field>
+    <Button type="submit" disabled={pending}>Save</Button></form>}</Modal>;
 }
+/** Asks people without a bio to write one. */
+export const AddBio = () => <Panel className="p-5"><h2 className="text-base!">Who are you?</h2><p className="mt-1 mb-4 text-muted">Write a line about yourself, so classmates know what to ask you.</p><EditBio bio="" cta="Add your bio" variant="secondary" /></Panel>;
 export const PauseButton = ({ p }: { p: Profile }) => p.paused
   ? <ActionButton variant="secondary" size="sm" action={pausePosting.bind(null, { id: p.id, on: false })}>Allow posting again</ActionButton>
   : <ActionButton variant="secondary" size="sm" action={pausePosting.bind(null, { id: p.id, on: true })} confirm={{ title: `Pause posting for ${p.name}?`, body: "They can still read the community, but can't post or reply until you allow it again. Their classes and exams aren't affected.", cta: "Pause posting" }}>Pause posting</ActionButton>;

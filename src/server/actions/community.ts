@@ -1,8 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { run, UserError, zId, zOptional, zText } from "@/lib/action";
+import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
 import { Member, Notice, Post, PostImage, Reply, User } from "@/lib/models";
+import { KINDS } from "@/lib/post-kinds";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { Id, MemberDoc, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
@@ -27,11 +28,12 @@ async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "
 }
 
 const postSchema = z.object({
+  kind: z.enum(KINDS).default("talk"),
   text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   image: z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ text, code, image }, user) => {
+  return run([], postSchema, input, async ({ kind, text, code, image }, user) => {
     if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
     await mayWrite(user);
     await rateLimit("post", user.id, 12, 3600);
@@ -47,7 +49,7 @@ export async function createPost(input: unknown) {
       const made = await PostImage.create({ owner: user.id, data });
       saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height };
     }
-    const post = await Post.create({ author: user.id, text, code: code.trimEnd(), tags: tagsIn(text), image: saved });
+    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), tags: tagsIn(text), image: saved });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
     const opened = user.role === "student" && counts({ text, code, image });
@@ -138,11 +140,11 @@ export async function follow(input: unknown) {
   });
 }
 export async function saveBio(input: unknown) {
-  return run([], z.object({ bio: zOptional(160) }), input, async ({ bio }, user) => {
+  return run([], z.object({ bio: zOptional(160), link: z.union([z.literal(""), zUrl.max(200, "That link is too long.")]).default("") }), input, async ({ bio, link }, user) => {
     await mayWrite(user);
     await rateLimit("bio", user.id, 10, 3600);
-    if (bio) await checkPost(user, { texts: [bio] });
-    await Member.updateOne({ _id: user.id }, { $set: { bio } }, { upsert: true });
+    if (bio || link) await checkPost(user, { texts: [bio, link] });
+    await Member.updateOne({ _id: user.id }, { $set: { bio, link } }, { upsert: true });
     refresh();
     return { message: "Profile saved" };
   });

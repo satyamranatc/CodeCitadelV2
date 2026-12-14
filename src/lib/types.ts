@@ -1,3 +1,4 @@
+import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
 import type { Review } from "./review";
 import type { Mark, Slot } from "./attendance";
@@ -76,6 +77,10 @@ export interface LabDayDoc { _id: string; seconds: number; runs: number; ok: num
 export interface ReadDayDoc { _id: string; seconds: number; pages: Record<string, number>; at: Date }
 
 /** One person's work on one workbook question in one language. `_id` is "person:question:language". */
+/** One person's page for one design. `_id` is "person:design". The best points stay, whatever is tried later. */
+export interface DesignDoc { _id: string; user: Id; task: string; html: string; css: string; best: number; tries: number; solvedAt: Date | null; last: { points: number; parts: { part: Part; got: number; of: number }[]; found: string[] } | null; review: DesignReview | null; at: Date }
+/** What the AI said about the code, after the points were measured. */
+export interface DesignReview { good: string[]; fix: { file: "html" | "css"; line: number | null; text: string } | null; next: string }
 export interface SolveDoc { _id: string; user: Id; problem: string; lang: string; code: string; tries: number; best: number; total: number; solvedAt: Date | null; at: Date }
 
 /** One class's register for one day. `_id` is "class:yyyy-mm-dd", so a class has at most one a day and no new index is needed. */
@@ -202,10 +207,16 @@ export type Json<T> = T extends Types.ObjectId | Date ? string
 export const plain = <T,>(value: T): Json<T> => JSON.parse(JSON.stringify(value));
 
 /* ---- Community ---- */
-export interface PostDoc { _id: Id; author: Id; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number } | null; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
+/** Project ideas a teacher publishes. Each names its subject, so renaming or removing a subject never breaks one. */
+export interface ProjectIdeaDoc { _id: Id; author: Id; subject: string; title: string; summary: string; level: 1 | 2 | 3; days: number; steps: string[]; skills: string[]; links: { label: string; url: string }[]; published: boolean; createdAt: Date }
+/** A student building one. _id is "idea:student", so starting twice can't make two. */
+export interface ProjectBuildDoc { _id: string; idea: Id; user: Id; done: number[]; link: string; doneAt: Date | null; at: Date }
+
+export type PostKind = "talk" | "built" | "found" | "help" | "win";
+export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number } | null; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data: Buffer }
-export interface MemberDoc { _id: Id; bio: string; following: Id[]; paused: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+export interface MemberDoc { _id: Id; bio: string; link?: string; following: Id[]; paused: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
 
 /* ---- Exam feedback ---- */

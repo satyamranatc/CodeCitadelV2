@@ -177,3 +177,18 @@ test("a photo the AI refuses or can't look at is never saved", async () => {
   verdict = { ok: true, why: "" };
   expect(await PostImage.countDocuments()).toBe(before);
 });
+
+test("posts have a kind that can be filtered, and older posts without one read as talk", async () => {
+  const found = await postAs(asha, { kind: "found" }), old = await postAs(asha);
+  await Post.collection.updateOne({ _id: new Types.ObjectId(old) }, { $unset: { kind: "" } });
+  expect((await feed(asha, { by: asha.id, kind: "found" })).posts.map((p) => p.id)).toEqual([found]);
+  expect((await feed(asha, { by: asha.id, kind: "talk" })).posts).toMatchObject([{ id: old, kind: "talk" }]);
+  expect((await as(asha, () => act.createPost({ text: "Hello there", kind: "advert" }))).ok).toBe(false);
+});
+test("a bio can have a safe link, and both can be taken away", async () => {
+  expect((await as(asha, () => act.saveBio({ bio: "Learning React", link: "javascript:alert(1)" }))).ok).toBe(false);
+  await as(asha, () => act.saveBio({ bio: "Learning React", link: "https://github.com/asha" }));
+  expect(await profile(asha.id, ravi)).toMatchObject({ bio: "Learning React", link: "https://github.com/asha" });
+  await as(asha, () => act.saveBio({ bio: "" }));
+  expect(await profile(asha.id, ravi)).toMatchObject({ bio: "", link: "" });
+});

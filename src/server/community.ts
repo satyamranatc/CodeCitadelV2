@@ -6,17 +6,17 @@ import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Batch, Exam, Member, Notice, Post, Reply, User } from "@/lib/models";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
-import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, ReplyDoc, Role, UserDoc } from "@/lib/types";
+import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface PostView {
-  id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null;
+  id: string; kind: PostKind; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: PostView[]; next: string | null }
-export interface FeedQuery { tab?: string; tag?: string; by?: string; before?: string }
+export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; before?: string }
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 /** Teachers look after students' posts, and the admin looks after everyone's. */
@@ -48,7 +48,7 @@ export async function refuseInExam(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, text: 1, code: 1, image: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, code: 1, image: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
@@ -58,7 +58,7 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
   return rows.map((r) => {
     const author = who(r.author), canDelete = author.id === user.id || canModerate(user, author.role);
     return {
-      id: String(r._id), author, text: r.text, code: r.code, image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height },
+      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height },
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
     };
   });
@@ -71,6 +71,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.before && isValidObjectId(q.before)) match._id = { $lt: oid(q.before) };
   if (q.by) { if (!isValidObjectId(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
+  if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
   if (q.tab === "photos") match.image = { $ne: null };
   if (q.tab === "saved") match.saves = oid(user.id);
   if (q.tab === "following") match.author = { $in: [oid(user.id), ...((await Member.findById(user.id).select("following").lean<MemberDoc>())?.following ?? [])] };
@@ -95,7 +96,7 @@ export async function profile(id: string, user: ReadyUser) {
   const person = await User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>();
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
   const [member, me, followers, posts] = await Promise.all([Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id })]);
-  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
+  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 
@@ -109,8 +110,8 @@ export async function around(user: ReadyUser) {
   ]);
   const known = new Set([user.id, ...(me?.following ?? []).map(String)]);
   const teachers = user.role === "student" ? await Batch.distinct("teacherId", { students: user.id }) : [];
-  const ids = [...new Set([...teachers, ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), who = await peopleById(ids as unknown as Id[]);
-  return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => who(id as unknown as Id)).filter((p) => p.id), paused: Boolean(me?.paused), news: Boolean(newest && (!me?.seenAt || newest.at > me.seenAt)) };
+  const ids = [...new Set([...teachers, ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
+  return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: Boolean(newest && (!me?.seenAt || newest.at > me.seenAt)) };
 }
 
 export async function activity(user: ReadyUser) {

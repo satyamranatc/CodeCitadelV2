@@ -24,7 +24,7 @@ export function unlockFrom(posts: number[], now: Date, joined: number, paused = 
 export const counts = (p: { text: string; code: string; image: unknown }) => Boolean(p.image) || p.code.trim().length >= 20 || (p.text.replace(/https?:\/\/\S+/g, "").match(/[\p{L}\p{M}]/gu) ?? []).length >= 15;
 
 /** What a locked tool is called, by its address. */
-export const LOCKED: [href: string, name: string][] = [["/labs", "Labs"], ["/problems", "Practice"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/leaderboard", "Leaderboard"]];
+export const LOCKED: [href: string, name: string][] = [["/labs", "Labs"], ["/problems", "Practice"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/leaderboard", "Leaderboard"]];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
 export const JOKES = [
   ["🙈", "{tool} is hiding from you", "It says you only visit when you need something. Post in the community and it will come out."],

@@ -97,6 +97,7 @@ export const Lab = model<T.LabDoc>("Lab", new Schema({
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
 
 export const ReadDay = model<T.ReadDayDoc>("ReadDay", new Schema({ _id: String, seconds: num(), pages: Schema.Types.Mixed, at: Date }), "readdays");
+export const Design = model<T.DesignDoc>("Design", new Schema({ _id: String, user: Ref, task: String, html: str(), css: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, last: { type: Schema.Types.Mixed, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "designs");
 export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: Ref, problem: String, lang: String, code: str(), tries: num(), best: num(), total: num(), solvedAt: { type: Date, default: null }, at: Date }), "solves");
 
 export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");
@@ -253,9 +254,15 @@ export const Comment = model<T.CommentDoc>("Comment", new Schema({
   text: { type: String, required: true, maxlength: 2000 }, privateFor: { type: Ref, ref: "User", default: null },
 }, timestamps), "classcomments");
 
+export const ProjectIdea = model<T.ProjectIdeaDoc>("ProjectIdea", new Schema({
+  author: ref("User"), subject: { type: String, required: true }, title: { type: String, required: true }, summary: str(), level: num(1), days: num(3), steps: [String], skills: [String],
+  links: [new Schema({ label: str(), url: str() }, noId)], published: { type: Boolean, default: false },
+}, timestamps), "projectideas");
+export const ProjectBuild = model<T.ProjectBuildDoc>("ProjectBuild", new Schema({ _id: String, idea: Ref, user: Ref, done: [Number], link: str(), doneAt: { type: Date, default: null }, at: Date }), "projectbuilds");
+
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
-  author: ref("User"), text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
+  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
   image: { type: new Schema({ id: Ref, width: Number, height: Number }, noId), default: null },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(),
 }, timestamps), "communityposts");
@@ -266,7 +273,7 @@ export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
 export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), data: { type: Buffer, required: true } }, timestamps), "communityimages");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, following: [Ref], paused: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), following: [Ref], paused: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },

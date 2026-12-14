@@ -17,7 +17,7 @@ function Line({ r, me, max }: { r: Standing; me: boolean; max: number }) {
   const did: [string, string][] = [
     [r.exams ? `${plural(r.exams, "exam")} taken` : "No exams yet", r.average === null ? "" : `${r.average}% on average`],
     [r.answered ? `${plural(r.answered, "live question")} answered` : "No live questions yet", r.live ? `${r.live} marks earned` : ""],
-    [r.practice ? `${plural(r.practice, "practice question")} solved` : "No practice yet", r.practice ? "1 point each" : ""],
+    [r.practice ? [r.practice > r.designs && plural(r.practice - r.designs, "question"), r.designs && plural(r.designs, "design")].filter(Boolean).join(" and ") + " solved" : "No practice yet", r.practice ? "1 point each" : ""],
   ];
   return (
     <li className={cx("border-t border-line first:border-0", me && "bg-brand-soft")}><details open={me}>
@@ -55,7 +55,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
         {top.length > 1 && <Panel className="mb-6 overflow-hidden px-4 pt-7 sm:px-8"><ol className="mx-auto flex max-w-2xl items-end gap-2 sm:gap-3" aria-label="Top three">{[...top].reverse().map((r) => <li key={r.id} className="min-w-0 flex-1 text-center">{r.rank === 1 && <Crown className="mx-auto mb-1 size-6 text-gold-mark" aria-hidden />}<Avatar name={r.name} photo={r.photo} className={cx("mx-auto", r.rank === 1 ? "size-16 text-xl" : "size-12")} /><p className="mt-2 truncate px-1 font-medium">{r.name}</p><div className={cx("grow-y num mt-3 flex flex-col justify-end rounded-t-xl pb-4", r.rank === 1 ? "bg-gold-mark text-[#2b1f00]" : "bg-brand-pale text-ink")} style={{ height: `${5 + 5 * (r.points / max)}rem`, animationDelay: `${(3 - r.rank) * 140}ms` }}><span className="text-3xl font-semibold">{r.rank}</span><span>{r.points} points</span></div></li>)}</ol></Panel>}
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted">{FROM.map(([name, tint]) => <span key={name} className="flex items-center gap-2"><Key tint={tint} />{name}</span>)}</div>
         <Panel className="overflow-hidden"><ol>{rows.map((r) => <Line key={r.id} r={r} me={r.id === user.id} max={max} />)}</ol></Panel>
-        <p className="mt-4 max-w-[75ch] text-sm text-muted">Points are the marks from the best attempt at each exam and quiz, plus marks from live class questions, plus one for every practice question solved.</p>
+        <p className="mt-4 max-w-[75ch] text-sm text-muted">Points are the marks from the best attempt at each exam and quiz, plus marks from live class questions, plus one for every practice question or design solved.</p>
       </>}
     </>
   );
