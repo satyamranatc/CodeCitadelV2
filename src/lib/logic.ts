@@ -1,5 +1,3 @@
-import { tidy } from "./checks";
-
 /** The languages the workbook can mark. */
 export const LOGIC_LANGS = ["python", "c", "cpp", "java", "javascript"] as const;
 export type LogicLang = (typeof LOGIC_LANGS)[number];
@@ -10,17 +8,6 @@ export const PART = 0.6;
 export const needed = (count: number) => Math.ceil(count * PART);
 /** Someone who already knows a level can prove it by solving its last question, the hardest one. */
 export const passes = (solved: boolean[]) => solved.at(-1) === true || solved.filter(Boolean).length >= needed(solved.length);
-
-/**
- * 20, 20.0 and 20.00 are the same answer, and languages round the last decimal differently. Words, spaces inside a line and whole numbers must match.
- */
-export function fairOutput(got: string, want: string) {
-  const a = tidy(got).split("\n"), b = tidy(want).split("\n");
-  return a.length === b.length && a.every((line, i) => {
-    const x = line.split(/(\s+)/), y = b[i]!.split(/(\s+)/), num = (s: string) => (/^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN);
-    return x.length === y.length && x.every((w, j) => w === y[j] || ((w.includes(".") || y[j]!.includes(".")) && Math.abs(num(w) - num(y[j]!)) <= 0.0101));
-  });
-}
 
 type Kind = "number" | "list" | "text";
 /** What each input line holds, or null when the number of lines changes or there are too many to read one by one. */

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId } from "@/lib/action";
-import { forStudent, gradeRows, marksFor, testsKey } from "@/lib/checks";
+import { earned, forStudent, gradeRows, testsKey, type RunResult } from "@/lib/checks";
 import { Classwork, Submission } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ClassworkDoc, SubmissionDoc } from "@/lib/types";
@@ -16,9 +16,9 @@ async function problem(classId: string, workId: string, key: string, count: numb
   if (testsKey(work.code.tests) !== key || work.code.tests.length !== count) throw new UserError("Your teacher has just changed the tests. Refresh the page, then check again.");
   return { ...work, code: work.code };
 }
-const sum = (work: { points: number | null; code: { tests: unknown[] } }, rows: ReturnType<typeof gradeRows>) => {
-  const passed = rows.filter((r) => r.pass).length, total = rows.length;
-  return { rows, passed, total, marks: work.points === null ? null : marksFor(passed, total, work.points), at: new Date() };
+const sum = (work: { points: number | null; code: NonNullable<ClassworkDoc["code"]> }, results: RunResult[]) => {
+  const rows = gradeRows(work.code.tests, results, work.points), passed = rows.filter((r) => r.pass).length, total = rows.length;
+  return { rows, passed, total, marks: work.points === null ? null : earned(rows), at: new Date() };
 };
 
 /**
@@ -32,7 +32,7 @@ export async function checkWork(input: unknown) {
     if (await inExam(user)) throw new UserError("Labs is closed to you until your exam ends.");
     const work = await problem(d.id, d.classworkId, d.key, d.results.length);
     if (work.status !== "published") throw new UserError("This problem is no longer available.");
-    const check = sum(work, gradeRows(work.code.tests, d.results)), shown = { rows: forStudent(check.rows), passed: check.passed, total: check.total, marks: check.marks };
+    const check = sum(work, d.results), shown = { rows: forStudent(check.rows), passed: check.passed, total: check.total, marks: check.marks };
     if (!d.turnIn) return { data: shown };
     const now = new Date(), late = Boolean(work.dueAt && now > new Date(work.dueAt));
     if (late && !work.allowLate) throw new UserError("The due date has passed and late work isn't accepted.");
@@ -52,7 +52,7 @@ export async function recheckWork(input: unknown) {
     await classForAction(d.id, user, true);
     const work = await problem(d.id, d.classworkId, d.key, d.results.length), who = { classwork: d.classworkId, student: d.studentId }, before = await Submission.findOne(who).lean<SubmissionDoc>();
     if (!before || before.status === "draft") throw new UserError("This student hasn't turned anything in yet.");
-    const check = sum(work, gradeRows(work.code.tests, d.results)), byHand = before.status === "returned" && before.grade !== (before.check?.marks ?? null);
+    const check = sum(work, d.results), byHand = before.status === "returned" && before.grade !== (before.check?.marks ?? null);
     await Submission.updateOne(who, { $set: { check, ...(byHand ? {} : { status: "returned", grade: check.marks, returnedAt: new Date() }) } });
     revalidatePath(`/classes/${d.id}`, "layout");
     return { data: { passed: check.passed, total: check.total } };

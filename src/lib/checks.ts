@@ -4,7 +4,8 @@ import type { LabFile } from "./labs";
 export interface LabTest { input: string; output: string; hidden: boolean }
 export interface RunResult { out: string; err: string; ended: "ok" | "failed" | "slow" }
 /** One test's result as it is stored and shown. Students never get the input or expected output of a hidden one. */
-export interface CheckRow { pass: boolean; hidden: boolean; input: string; expected: string; got: string; err: string; ended: RunResult["ended"] }
+/** `worth` is the points this test carries, on a problem that has points. */
+export interface CheckRow { pass: boolean; hidden: boolean; input: string; expected: string; got: string; err: string; ended: RunResult["ended"]; worth?: number }
 export interface CodeTask { lang: string; starter: string; solution: string; tests: LabTest[] }
 
 /** How each language builds and runs. The first file is the one that starts. */
@@ -52,14 +53,36 @@ export function readResults(stdout: string, mark: string, count: number): RunRes
 }
 /** Spaces at the end of a line and blank lines at the end don't matter. Everything else does. */
 export const tidy = (s: string) => s.replace(/\r/g, "").split("\n").map((l) => l.trimEnd()).join("\n").trimEnd();
-export const sameOutput = (a: string, b: string) => tidy(a) === tidy(b);
-/** Marks for tests passed, to the nearest half. */
-export const marksFor = (passed: number, total: number, points: number) => (passed === total ? points : Math.min(points - 0.5, Math.round((passed / total) * points * 2) / 2));
+/**
+ * 20, 20.0 and 20.00 are the same answer, and languages round the last decimal differently. Words, spaces inside a line and whole numbers must match.
+ */
+export function fairOutput(got: string, want: string) {
+  const a = tidy(got).split("\n"), b = tidy(want).split("\n");
+  return a.length === b.length && a.every((line, i) => {
+    const x = line.split(/(\s+)/), y = b[i]!.split(/(\s+)/), num = (s: string) => (/^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN);
+    return x.length === y.length && x.every((w, j) => w === y[j] || ((w.includes(".") || y[j]!.includes(".")) && Math.abs(num(w) - num(y[j]!)) <= 0.0101));
+  });
+}
 
-export const gradeRows = (tests: LabTest[], results: RunResult[], same = sameOutput): CheckRow[] => tests.map((t, i) => {
-  const r = results[i]!;
-  return { pass: r.ended !== "slow" && same(r.out, t.output), hidden: t.hidden, input: t.input, expected: t.output, got: r.out, err: r.err, ended: r.ended };
-});
-export const forStudent = (rows: CheckRow[]): CheckRow[] => rows.map((r) => (r.hidden ? { pass: r.pass, hidden: true, input: "", expected: "", got: "", err: "", ended: r.ended } : r));
+/**
+ * What each test is worth, so the parts always add up to the whole. Points are cut into halves where that gives every test some,
+ * and smaller where it doesn't. Anything left over goes to the last tests, which are usually the harder ones: 10 over 3 is 3, 3.5 and 3.5.
+ */
+export function shares(points: number, tests: number): number[] {
+  const unit = [2, 4, 10, 20].find((u) => Number.isInteger(points * u) && points * u >= tests) ?? 100, all = Math.round(points * unit), each = Math.floor(all / tests), extra = all % tests;
+  return Array.from({ length: tests }, (_, i) => (each + (i >= tests - extra ? 1 : 0)) / unit);
+}
+/** The points earned: every passed test gives exactly what it is worth. */
+export const earned = (rows: CheckRow[]) => Math.round(rows.reduce((n, r) => n + (r.pass ? (r.worth ?? 0) : 0), 0) * 100) / 100;
+
+/** A right answer followed by a crash isn't a pass. A C program that only forgot “return 0” says nothing went wrong, so that one is let through. */
+export const gradeRows = (tests: LabTest[], results: RunResult[], points: number | null = null): CheckRow[] => {
+  const worth = points === null ? null : shares(points, tests.length);
+  return tests.map((t, i) => {
+    const r = results[i]!, crashed = r.ended === "failed" && Boolean(r.err.trim());
+    return { pass: r.ended !== "slow" && !crashed && fairOutput(r.out, t.output), hidden: t.hidden, input: t.input, expected: t.output, got: r.out, err: r.err, ended: r.ended, ...(worth && { worth: worth[i]! }) };
+  });
+};
+export const forStudent = (rows: CheckRow[]): CheckRow[] => rows.map((r) => (r.hidden ? { pass: r.pass, hidden: true, input: "", expected: "", got: "", err: "", ended: r.ended, ...(r.worth !== undefined && { worth: r.worth }) } : r));
 /** Changes when the tests do, so results from an old copy of the page aren't marked against new tests. */
 export function testsKey(tests: LabTest[]) { let h = 5381; for (const c of JSON.stringify(tests.map((t) => [t.input, t.output]))) h = ((h * 33) ^ c.codePointAt(0)!) >>> 0; return h.toString(36); }

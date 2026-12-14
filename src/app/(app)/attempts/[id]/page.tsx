@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { ExamFeedback } from "@/components/feedback";
+import { ExamFeedback, KeepFresh } from "@/components/feedback";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
 import { Badge, Facts, LinkButton, PageHeader, Panel, Ring } from "@/components/ui";
@@ -37,7 +37,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
       <ExamFeedback attemptId={id} view={feedback} staff={staff} />
       {r.others.length > 0 && <p className="mb-8 text-muted">Other attempts: {r.others.map((o, i) => <span key={String(o._id)}>{i > 0 && ", "}<Link className="font-medium text-brand-strong underline" href={`/attempts/${o._id}`}>attempt {o.attemptNo}, {Math.round(o.percentage)}%</Link></span>)}</p>}
       {staff && r.events.length > 0 && <Panel className="mb-8 overflow-hidden"><details><summary className="flex items-center gap-3 px-5 py-4"><span className="font-semibold">Activity during the exam</span><Badge tone={r.risk >= 50 ? "danger" : r.risk >= 20 ? "warn" : "neutral"}>Score {r.risk} of 100</Badge></summary><ol className="border-t border-line px-5 py-2">{r.events.map((e) => <li key={e.id} className="grid grid-cols-[5rem_1fr] gap-3 border-t border-line py-2 first:border-0"><span className="num text-muted">{fmtTime(e.at)}</span><span>{e.label}{e.durationMs >= 1000 && `, away ${fmtDuration(Math.round(e.durationMs / 1000))}`}{e.detail && <span className="block font-mono text-sm break-all text-muted">{e.detail}</span>}</span></li>)}</ol></details></Panel>}
-      {!showKey && (exam.answerVisibility === "never" || examPhase(exam) !== "closed") && <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-4">{exam.answerVisibility === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers appear here after the exam closes."}</p>}
+      {!showKey && (exam.answerVisibility === "never" || examPhase(exam) !== "closed") && <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-4">{exam.answerVisibility === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers open here once everyone who started has submitted, or as soon as your teacher opens them. You can leave this page open."}{exam.answerVisibility !== "never" && <KeepFresh />}</p>}
       <ol className="space-y-4">{items.map(({ a: ans, q }, i) => {
         // Strip the key on the server: hiding it in the browser would still send it.
         const safe = plain({ question: q.question, imageUrl: q.imageUrl, codeSnippet: q.questionType === "practical" ? "" : q.codeSnippet, options: q.options, questionType: q.questionType, testCases: showKey ? q.testCases : q.testCases.filter((t) => t.isSample), correctAnswer: showKey ? q.correctAnswer : undefined });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { generateQuestions } from "@/lib/ai";
+import { canCheck } from "@/lib/checks";
 import { fromLocalInput } from "@/lib/format";
 import { Attempt, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import { parseRow } from "@/lib/question-import";
@@ -141,15 +142,17 @@ export async function generateWithAi(input: unknown) {
     await assertEditable(examId, user);
     await rateLimit("ai", user.id, 20, 3600);
     const exam = await examForStaff(examId, user);
-    const made = await generateQuestions({ topic, mcqCount, codeCount, difficulty, subject: exam.subject, language: exam.programmingLanguage || "python" });
+    const lang = exam.programmingLanguage || "python", made = await generateQuestions({ topic, mcqCount, codeCount, difficulty, subject: exam.subject, language: lang });
     const docs = [
       ...made.mcq.map((q) => ({ ...q, questionType: "text", marks: 1 })),
-      ...made.coding.map(({ starterCode, ...q }) => ({ ...q, codeSnippet: starterCode, questionType: "practical", marks: 5, testCases: q.testCases.map((t, i) => ({ ...t, isSample: i === 0 })) })),
+      ...made.coding.map(({ starterCode, solution, explanation, ...q }) => ({ ...q, explanation: [solution, explanation && `${/^(python|ruby)$/.test(lang) ? "#" : "//"} ${explanation.replace(/\s+/g, " ")}`].filter(Boolean).join("\n\n"), codeSnippet: starterCode, questionType: "practical", marks: 5, testCases: q.testCases.map((t, i) => ({ ...t, isSample: i === 0 })) })),
     ];
     if (!docs.length) throw new UserError("The AI returned no questions. Try giving it more detail.");
     await Question.insertMany(docs.map((q, i) => ({ ...q, examId, difficulty, createdAt: new Date(Date.now() + i) })));
     await refreshExamTotals(examId); refresh(examId);
-    return { message: `${docs.length} questions added. Check each one before publishing.` };
+    // The teacher's browser runs each solution against its own tests, because nothing is ever run on our servers.
+    const toRun = canCheck(lang) ? made.coding.filter((q) => q.solution.trim()).map((q) => ({ text: q.question, solution: q.solution, tests: q.testCases })) : [];
+    return { message: `${docs.length} ${docs.length === 1 ? "question" : "questions"} added. Read each one before you publish.`, data: { lang, toRun } };
   });
 }
 

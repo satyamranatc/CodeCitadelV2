@@ -1,31 +1,18 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CHECKED, type CheckRow, type CodeTask, type LabTest } from "@/lib/checks";
+import { CHECKED, type CodeTask, type LabTest } from "@/lib/checks";
 import { langOf } from "@/lib/labs";
 import { recheckWork } from "@/server/actions/checks";
 import { draftWithAi } from "@/server/actions/live";
 import { CodeInput, useAction } from "./client";
-import { Check as Tick, X } from "./icons";
+import { X } from "./icons";
 import { Button, Check, Field } from "./ui";
 
 const FAILED = "Couldn't reach the code runner. Check your internet and try again.";
 /** The runner is only downloaded by people who check code. */
 export const runTests = async (...a: Parameters<typeof import("@/lib/runner").runTests>) => (await import("@/lib/runner")).runTests(...a);
 export const runnerFailed = () => toast.error(FAILED, { id: "runner" });
-
-const Output = ({ label, text }: { label: string; text: string }) => <div><dt className="text-sm text-muted">{label}</dt><dd><pre className="mt-0.5 max-h-40 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-sm whitespace-pre-wrap">{text || <span className="text-muted">Nothing</span>}</pre></dd></div>;
-/** What each test made of the code. The first one that failed is open, because that's the one to fix. */
-export function TestResults({ rows }: { rows: CheckRow[] }) {
-  const first = rows.findIndex((r) => !r.pass);
-  return (
-    <ul className="space-y-2">{rows.map((r, i) => {
-      const head = <>{r.pass ? <Tick filled className="size-6 shrink-0 text-brand" aria-hidden /> : <span className="grid size-6 shrink-0 place-items-center rounded-full bg-danger-soft text-danger"><X className="size-4" aria-hidden /></span>}<span className="font-medium">Test {i + 1}</span><span className="ml-auto text-sm text-muted">{r.hidden && "Hidden: "}{r.pass ? "passed" : r.ended === "slow" ? "took too long" : r.ended === "failed" && r.err ? "stopped with an error" : "not yet"}</span></>;
-      if (!r.input && !r.expected) return <li key={i} className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-3">{head}</li>;
-      return <li key={i}><details open={i === first} className="rounded-xl border border-line"><summary className="flex min-h-12 cursor-pointer items-center gap-3 px-3">{head}</summary><dl className="space-y-3 px-3 pb-3"><Output label="Input" text={r.input} /><Output label="Expected" text={r.expected} />{!r.pass && <Output label="Your program printed" text={r.got} />}{!r.pass && r.err && <Output label="Error" text={r.err} />}{r.ended === "slow" && <p className="text-sm text-muted">It was still running after 4 seconds. Look for a loop that never ends.</p>}</dl></details></li>;
-    })}</ul>
-  );
-}
 
 export interface ToRun { studentId: string; code: string }
 /** For teachers: runs turned-in answers again on their own screen. */
@@ -62,8 +49,8 @@ export function CodeTaskFields({ value: v, onChange, title, instructions, onDraf
   }
   const draft = () => run(() => draftWithAi({ type: "practical", language: lang.name, prompt: `${title}\n${instructions}`.trim().slice(0, 2000) }), (d) => {
     if (d?.type !== "practical") return;
-    onDraft(d.question); onChange({ ...v, starter: d.starterCode, tests: d.testCases.slice(0, 5).map((t, i) => ({ input: t.input, output: t.output, hidden: i > 1 })) });
-    toast("AI drafted this. Check the tests before you publish.");
+    onDraft(d.question); onChange({ ...v, starter: d.starterCode, solution: d.solution, tests: d.testCases.slice(0, 5).map((t, i) => ({ input: t.input, output: t.output, hidden: i > 1 })) });
+    toast("AI drafted this. Press “Fill outputs from my solution” to be sure the tests are right.");
   });
   return (
     <fieldset className="space-y-5 rounded-2xl border border-line p-4 sm:p-5">

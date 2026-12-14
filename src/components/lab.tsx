@@ -3,18 +3,18 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { countLines, langOf, spent, type LabFile } from "@/lib/labs";
-import { tidy, type CheckRow } from "@/lib/checks";
-import { fmtDateTime, plural } from "@/lib/format";
+import type { Ran, Review } from "@/lib/review";
 import type { Problem } from "@/server/labs";
 import type { LogicProblem } from "@/server/logic";
 import { checkWork } from "@/server/actions/checks";
 import { judge as mark, saveSolve } from "@/server/actions/logic";
-import { deleteLab, saveLab } from "@/server/actions/labs";
-import { runnerFailed, runTests, TestResults } from "./checks";
+import { deleteLab, reviewLab, saveLab } from "@/server/actions/labs";
+import { runnerFailed, runTests } from "./checks";
 import { ActionButton, CopyButton } from "./client";
-import { CloudOff, Check, Play, Trash2 } from "./icons";
+import { CloudOff, Check, Play, Sparkle, Trash2 } from "./icons";
 import { LangMark } from "./lab-bits";
 import { JudgePanel, type Verdict } from "./judge";
+import { ProblemPanel, ReviewPanel, type Found } from "./lab-panels";
 import { Button, cx } from "./ui";
 
 const HOST = "https://onecompiler.com";
@@ -23,16 +23,18 @@ const IDLE_MS = 60_000, REPORT_S = 30;
 type Message = { language?: string; files?: LabFile[]; action?: string; result?: { stdout?: string; output?: string; stderr?: string; exception?: string } | null };
 const same = (a: LabFile[], b: LabFile[]) => a.length === b.length && a.every((f, i) => f.content.trim() === b[i]!.content.trim() && f.name === b[i]!.name);
 
-export interface LabStart { id: string; title: string; lang: string; files: LabFile[]; task: string; saved: boolean; today: number }
+export interface LabStart { id: string; title: string; lang: string; files: LabFile[]; task: string; saved: boolean; today: number; /** Null when the AI isn’t set up, so there is no Check button. */ review?: Review | null }
 
 /** Inside a live class every change goes straight to `push`, for screens that can be reached directly, and is saved every `pace()` ms while typing. Both must keep the same identity, or the editor reloads. */
 export interface LiveLink { classId: string; pace: () => number; name: string; push: (key: string, files: LabFile[], out: string) => number }
 
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
-export function LabRoom({ start, problem, live, judge }: { start: LabStart; problem?: Problem; live?: LiveLink; judge?: LogicProblem }) {
+export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?: boolean; start: LabStart; problem?: Problem; live?: LiveLink; judge?: LogicProblem }) {
   const lang = langOf(start.lang)!, router = useRouter(), frame = useRef<HTMLIFrameElement>(null);
-  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem || judge ? "task" : "code");
-  const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<{ rows: CheckRow[]; passed: number; total: number; marks: number | null; given: boolean } | null>(null), [grade, setGrade] = useState(problem?.grade ?? null), [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem || judge || start.task ? "task" : "code");
+  const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<Found | null>(null), [grade, setGrade] = useState(problem?.grade ?? null), [verdict, setVerdict] = useState<Verdict | null>(null), [review, setReview] = useState(start.review ?? null);
+  const free = !problem && !judge && !live, canReview = free && hasAi, panel = Boolean(problem || judge || (free && (start.task || review || checking)));
+  const heard = useRef<((ran: Ran, out: string) => void) | null>(null);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(start.saved ? "saved" : "new"), [running, setRunning] = useState(false), [today, setToday] = useState(start.today);
   // What the editor holds right now. Nothing on this page draws it, so it doesn't need to redraw anything.
   const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), out: "", last: 0, ready: false, dirty: false, saving: false, asked: 0 });
@@ -100,7 +102,9 @@ export function LabRoom({ start, problem, live, judge }: { start: LabStart; prob
         n.last = Date.now(); setRunning(false);
         if (!n.asked) count.current.runs++; else n.asked--;
         const r = e.data.result; if (!r?.stderr && !r?.exception) count.current.ok++;
-        if (room) { n.out = [r?.stdout ?? r?.output, r?.stderr, r?.exception].filter((t) => typeof t === "string" && t.trim()).join("\n").slice(0, 4000); touch(); }
+        const said = [r?.stdout ?? r?.output, r?.stderr, r?.exception].filter((t) => typeof t === "string" && t.trim()).join("\n").slice(0, 4000);
+        heard.current?.(r?.stderr || r?.exception ? "failed" : "ok", said);
+        if (room) { n.out = said; touch(); }
       }
     };
     window.addEventListener("message", hear);
@@ -124,6 +128,22 @@ export function LabRoom({ start, problem, live, judge }: { start: LabStart; prob
     if (!r.ok) return void toast.error(r.message);
     setFound({ ...r.data!, given: turnIn }); if (turnIn) { setGrade(r.data!.marks); toast.success(r.message); }
   };
+  /** For programs without tests: runs it here, then asks for a check of the code and what it printed. */
+  const look = async () => {
+    const n = now.current;
+    setSide("task"); setChecking("check"); n.last = Date.now();
+    // A web page has nothing to print, and some programs never finish, so it doesn't wait for ever.
+    let { ran, out } = key === "html" ? { ran: "unknown" as Ran, out: "" } : await new Promise<{ ran: Ran; out: string }>((done) => {
+      const end = (ran: Ran, out: string) => { clearTimeout(limit); heard.current = null; done({ ran, out }); }, limit = setTimeout(() => end("unknown", ""), 15_000);
+      heard.current = end; n.asked = 1; count.current.runs++; tell({ eventType: "triggerRun" });
+    });
+    // With an empty input box a program that asks for something stops there. That isn't a mistake in it.
+    if (ran === "failed" && /EOFError|NoSuchElementException|EOF when reading/.test(out)) { ran = "unknown"; out = "The input box was empty, so it stopped while waiting for input."; }
+    const r = await reviewLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files, ran, out }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    setChecking("");
+    if (!r.ok) { if (!task && !review) setSide("code"); return void toast.error(r.message); }
+    setReview(r.data!);
+  };
   const submit = async () => {
     const p = judge!, n = now.current, code = n.files[0]!.content;
     setSide("task"); setChecking("check"); n.last = Date.now(); count.current.runs++;
@@ -145,24 +165,18 @@ export function LabRoom({ start, problem, live, judge }: { start: LabStart; prob
         </div>
         <div className="flex items-center gap-2">
           {state !== "new" && !problem && !judge && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
-          {problem && !problem.closed && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
+          {canReview && <Button variant="secondary" className="max-sm:px-3!" onClick={() => void look()} disabled={!ready || checking !== ""}><Sparkle aria-hidden className="max-sm:hidden" />{checking ? "Checking" : "Check"}</Button>}
+          {problem && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
           {judge && <Button onClick={() => void submit()} disabled={!ready || checking !== ""} className="order-last min-w-28 max-sm:min-w-0">{checking ? "Checking" : "Submit"}</Button>}
           <Button variant={judge ? "secondary" : "primary"} onClick={play} disabled={!ready || running} className={cx("min-w-28", (problem || judge) && "max-sm:min-w-0")}><Play filled aria-hidden className={cx(running && "animate-pulse")} />{running ? "Running" : "Run"}</Button>
         </div>
       </div>
-      {task && !live && <details open className="mb-3 rounded-xl bg-brand-soft px-4 py-3"><summary className="cursor-pointer font-medium text-brand-strong">Your task</summary><p className="mt-1">{task}</p></details>}
       {/* Phones get one side at a time. The editor gives 40px to its file list and splits the rest 60/40, so it is drawn wider than the screen and slid across. */}
-      <div role="group" aria-label="Show" className="relative mb-3 flex rounded-xl bg-sunken p-1 sm:hidden">{([...(problem || judge ? [["task", "Problem"] as const] : []), ["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
+      <div role="group" aria-label="Show" className="relative mb-3 flex rounded-xl bg-sunken p-1 sm:hidden">{([...(panel ? [["task", problem || judge ? "Problem" : review || checking ? "Check" : "Task"] as const] : []), ["code", "Code"], ["output", "Output"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
       <div className="relative flex min-h-0 flex-1 gap-4">
       {judge && <JudgePanel p={judge} verdict={verdict} busy={checking !== ""} className={cx(side !== "task" && "max-sm:hidden")} />}
-      {problem && <section aria-label="Problem" className={cx("overflow-y-auto rounded-2xl border border-line bg-surface p-5 max-sm:absolute max-sm:inset-0 max-sm:z-10 sm:w-72 sm:shrink-0 xl:w-96", side !== "task" && "max-sm:hidden")}>
-        <p className="text-sm text-muted">{[problem.points && plural(problem.points, "point"), problem.due && `due ${fmtDateTime(problem.due)}`].filter(Boolean).join(", ")}</p>
-        <div aria-live="polite">{found ? <><h2 className="mt-1 text-2xl">{found.passed === found.total ? "All tests passed" : `${found.passed} of ${found.total} tests passed`}</h2><p className="mb-4 text-muted">{found.given ? "Turned in. " : ""}{found.marks !== null && `${found.marks} out of ${problem.points}`}</p></> : grade !== null && <h2 className="mt-1 text-2xl">You have {grade} out of {problem.points}</h2>}</div>
-        {found && <TestResults rows={found.rows} />}
-        {problem.closed ? <p className="mt-4 rounded-xl bg-warn-soft p-3">This closed on {fmtDateTime(problem.due!)}. You can still practise.</p> : found && !found.given && <Button className="mt-4 w-full" disabled={checking !== "" || !ready} onClick={() => void check(true)}>{checking === "turn in" ? "Turning in" : "Turn in"}</Button>}
-        {problem.text && <p className={cx("prose-text", found ? "mt-6 border-t border-line pt-5" : "mt-3")}>{problem.text}</p>}
-        {!found && <div className="mt-6 space-y-4">{problem.tests.filter((t) => !t.hidden).map((t, i) => <div key={i} className="rounded-xl bg-sunken p-3"><h3 className="text-base">Example {i + 1}</h3><dl className="mt-1.5 space-y-2 text-sm">{t.input && <div><dt className="text-muted">Given</dt><dd><pre className="font-mono whitespace-pre-wrap">{tidy(t.input)}</pre></dd></div>}<div><dt className="text-muted">Should print</dt><dd><pre className="font-mono whitespace-pre-wrap">{tidy(t.output)}</pre></dd></div></dl></div>)}{problem.tests.some((t) => t.hidden) && <p className="text-sm text-muted">And {plural(problem.tests.filter((t) => t.hidden).length, "hidden test")}.</p>}<p className="text-sm text-muted">{key === "python" ? "Print only the answer. Words inside input() are fine." : "Print only the answer, without words like “Enter a number”."}</p></div>}
-      </section>}
+      {problem && <ProblemPanel p={problem} lang={key} found={found} grade={grade} checking={checking} ready={ready} onTurnIn={() => void check(true)} className={cx(side !== "task" && "max-sm:hidden")} />}
+      {free && panel && <ReviewPanel task={task} review={review} checking={checking} className={cx(side !== "task" && "max-sm:hidden")} />}
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-surface">
         {dark !== null && <iframe key={`${dark}${turn}`} ref={frame} src={src} title={`${lang.name} editor`} allow="clipboard-read; clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads" className={cx("absolute top-0 left-0 h-full w-full max-w-none border-0 transition-transform duration-300 ease-out max-sm:w-[calc(100%/0.6+40px)]", side === "code" ? "max-sm:-translate-x-10" : "max-sm:translate-x-[calc(-40%-24px)]")} />}
         {!ready && <div className="absolute inset-0 grid place-items-center bg-surface p-6 text-center">{slow ? <div><h2 className="text-lg">The editor didn&rsquo;t open</h2><p className="mt-1 text-muted">Check your internet, then try again.</p><div className="mt-4 flex justify-center gap-2"><Button onClick={() => { setSlow(false); setTurn((t) => t + 1); }}>Try again</Button><Button variant="secondary" onClick={() => router.push("/labs")}>Back to Labs</Button></div></div> : <div role="status"><LangMark lang={key} className="mx-auto mb-3 size-14 animate-pulse text-xl" />Opening {lang.name}</div>}</div>}

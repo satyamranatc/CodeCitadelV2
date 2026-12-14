@@ -24,5 +24,5 @@ export async function classPrograms(batch: ClassDoc) {
 export async function studentProgram(batch: ClassDoc, studentId: string, labId: string) {
   if (!isValidObjectId(studentId) || !isValidObjectId(labId) || !batch.students.some((s) => String(s) === studentId)) return null;
   const [student, lab] = await Promise.all([User.findById(studentId).select("name photo").lean<UserDoc>(), Lab.findById(`${studentId}:${labId}`).lean<LabDoc>()]);
-  return student && lab ? { student: { name: student.name, photo: student.photo }, title: lab.title, lang: lab.lang, task: lab.task, files: lab.files.map(({ name, content }) => ({ name, content })), seconds: lab.seconds, runs: lab.runs, at: new Date(lab.updatedAt) } : null;
+  return student && lab ? { student: { name: student.name, photo: student.photo }, title: lab.title, lang: lab.lang, task: lab.task, files: lab.files.map(({ name, content }) => ({ name, content })), seconds: lab.seconds, runs: lab.runs, review: lab.review ?? null, at: new Date(lab.updatedAt) } : null;
 }

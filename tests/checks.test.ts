@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkProgram, forStudent, gradeRows, marksFor, readResults, sameOutput, testsKey } from "@/lib/checks";
+import { checkProgram, forStudent, gradeRows, readResults, shares, testsKey, earned, fairOutput } from "@/lib/checks";
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 
 test("only lines with this run's own mark count as results", () => {
@@ -13,10 +13,17 @@ test("a file name can't slip a command into the check", () => {
   expect(s).not.toContain("rm -rf"); expect(s).not.toContain("a;ls"); expect(s).not.toContain("../x"); expect(s).not.toContain("$(ls)");
 });
 test("spaces at the ends of lines don't cost marks, anything else does", () => {
-  expect(sameOutput("7 \r\n\n", "7")).toBe(true); expect(sameOutput("7\n8", "7 8")).toBe(false); expect(sameOutput("Sum", "sum")).toBe(false); expect(sameOutput(" 7", "7")).toBe(false);
+  expect(fairOutput("7 \r\n\n", "7")).toBe(true); expect(fairOutput("7.0", "7")).toBe(true); expect(fairOutput("7\n8", "7 8")).toBe(false); expect(fairOutput("Sum", "sum")).toBe(false); expect(fairOutput(" 7", "7")).toBe(false);
 });
-test("marks are shared between tests, and full marks need every test", () => {
-  expect([0, 1, 2, 3].map((n) => marksFor(n, 3, 10))).toEqual([0, 3.5, 6.5, 10]); expect(marksFor(11, 12, 1)).toBe(0.5);
+test("what the tests are worth always adds up to the points", () => {
+  expect(shares(10, 3)).toEqual([3, 3.5, 3.5]); expect(shares(10, 4)).toEqual([2.5, 2.5, 2.5, 2.5]); expect(shares(1, 12).every((n) => n > 0)).toBe(true);
+  for (let p = 1; p <= 40; p++) for (let n = 1; n <= 12; n++) expect(Math.round(shares(p, n).reduce((a, b) => a + b, 0) * 100) / 100, `${p} over ${n}`).toBe(p);
+  const t = [1, 2, 3].map((n) => ({ input: "", output: String(n), hidden: false })), run = (...o: string[]) => earned(gradeRows(t, o.map((out) => ({ out, err: "", ended: "ok" as const })), 10));
+  expect([run("1", "2", "3"), run("1", "2", "x"), run("x", "x", "x")]).toEqual([10, 6.5, 0]);
+});
+test("a right answer followed by a crash isn't a pass, and a forgotten return 0 is", () => {
+  const t = [{ input: "", output: "5", hidden: false }], end = (err: string) => gradeRows(t, [{ out: "5\n", err, ended: "failed" }])[0]!.pass;
+  expect([end("Traceback: ZeroDivisionError"), end("")]).toEqual([false, true]);
 });
 test("hidden tests tell a student only whether they passed", () => {
   const tests = [{ input: "1", output: "2", hidden: false }, { input: "secret", output: "answer", hidden: true }];

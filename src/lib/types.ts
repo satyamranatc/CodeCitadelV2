@@ -1,4 +1,5 @@
 import type { CheckRow, CodeTask } from "./checks";
+import type { Review } from "./review";
 import type { Mark, Slot } from "./attendance";
 import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./career";
 import type { Types } from "mongoose";
@@ -60,7 +61,7 @@ export interface PlanDayDoc {
 export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
 
 /** `_id` starts with the owner's id, so the built-in index finds one person's work and no new one is needed. */
-export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; /** The writer's own clock at that version, in a live class. */ rev?: number; createdAt: Date; updatedAt: Date }
+export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; /** The writer's own clock at that version, in a live class. */ rev?: number; /** The last practice check, for that version of the code. */ review?: Review | null; createdAt: Date; updatedAt: Date }
 /** A resume's words and what was said about it. The file itself is never kept. `_id` starts with the owner's id. */
 export interface ResumeDoc { _id: string; file: string; role: string; job: string; text: string; report: ResumeReport; createdAt: Date }
 /** One practice interview. `about` is the resume it asks from, kept only until it ends. `_id` starts with the owner's id. */

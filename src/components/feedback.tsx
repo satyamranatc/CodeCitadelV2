@@ -8,9 +8,15 @@ import { Button, Meter, Panel } from "./ui";
 
 const WAIT: Partial<Record<FeedbackView["state"], string>> = {
   marking: "Your feedback comes here once all your answers are marked.",
-  later: "Your feedback comes here after the exam closes.",
+  later: "Your feedback comes here when the results open.",
 };
 
+/** Looks again now and then, for a page that is waiting on other people. */
+export function KeepFresh() {
+  const router = useRouter();
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) router.refresh(); }, 20_000 + Math.random() * 10_000); return () => clearInterval(t); }, [router]);
+  return null;
+}
 /** Feedback starts being written when the result is first opened, then stays saved with the exam. */
 export function ExamFeedback({ attemptId, view, staff }: { attemptId: string; view: FeedbackView; staff: boolean }) {
   const router = useRouter(), [problem, setProblem] = useState("");

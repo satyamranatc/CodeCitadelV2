@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import Papa from "papaparse";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CHECKED, gradeRows, tidy } from "@/lib/checks";
+import { langOf } from "@/lib/labs";
 import { deleteQuestion, generateWithAi, importQuestions, markAnswer, saveExam, saveQuestion } from "@/server/actions/exams";
+import { runTests } from "./checks";
 import { ActionButton, CodeInput, Modal, useAction } from "./client";
 import { Button, Check, Field } from "./ui";
 
@@ -42,7 +45,7 @@ export function ExamForm({ value, classes }: { value: ExamValues; classes: { id:
         <Field label="Pass mark in percent"><input className="field" type="number" min={0} max={100} {...n("passingPercent")} /></Field>
         <Field label="Marks lost per wrong answer" hint="0 for no negative marking."><input className="field" type="number" min={0} max={10} step="0.25" {...n("negativeMarking")} /></Field>
         <Field label="Attempts allowed"><select className="field" value={v.maxAttempts} onChange={(e) => set({ maxAttempts: Number(e.target.value) })}>{[1, 2, 3, 5].map((x) => <option key={x} value={x}>{x}</option>)}<option value={0}>Unlimited</option></select></Field>
-        <Field label="Show correct answers" hint={v.answerVisibility === "after-submit" && v.maxAttempts !== 1 ? "While retakes are left, answers stay hidden until the exam closes." : undefined}><select className="field" value={v.answerVisibility} onChange={(e) => set({ answerVisibility: e.target.value as ExamValues["answerVisibility"] })}><option value="after-submit">As soon as the student submits</option><option value="after-close">After the exam closes</option><option value="never">Never</option></select></Field>
+        <Field label="Show correct answers" hint={v.answerVisibility === "after-submit" && v.maxAttempts !== 1 ? "While retakes are left, answers stay hidden until the exam closes." : v.answerVisibility === "after-close" ? (v.examType === "classroom" && v.maxAttempts === 1 ? "The exam closes by itself once everyone who started has submitted. You can also open the results yourself at any time." : "You open the results by closing the exam.") : undefined}><select className="field" value={v.answerVisibility} onChange={(e) => set({ answerVisibility: e.target.value as ExamValues["answerVisibility"] })}><option value="after-submit">As soon as the student submits</option><option value="after-close">When everyone has submitted</option><option value="never">Never</option></select></Field>
       </Block>
       <Block title="Monitoring">
         <Field label="Level" hint={{ off: "Nothing is recorded.", standard: "Records when a student leaves the tab, leaves full screen, copies or pastes.", strict: "Also blocks copy and paste, and hides the questions outside full screen." }[v.monitoring]}><select className="field" value={v.monitoring} onChange={(e) => set({ monitoring: e.target.value as ExamValues["monitoring"] })}><option value="off">Off</option><option value="standard">Standard</option><option value="strict">Strict</option></select></Field>
@@ -99,19 +102,37 @@ export function ImportQuestions({ examId }: { examId: string }) {
     </div></Modal>
   );
 }
-export function GenerateQuestions({ examId }: { examId: string }) {
-  const { pending, run } = useAction();
+interface Doubt { text: string; why: string }
+export function GenerateQuestions({ examId, language }: { examId: string; language: string }) {
+  const { pending, run } = useAction(), [at, setAt] = useState(""), [doubts, setDoubts] = useState<Doubt[] | null>(null);
+  /** Runs every drafted solution against its own tests, so a wrong expected output is found before a student meets it. */
+  async function prove(lang: string, list: { text: string; solution: string; tests: { input: string; output: string }[] }[], close: () => void) {
+    const found: Doubt[] = [], file = langOf(lang)!.files[0]!.name;
+    for (const [i, q] of list.entries()) {
+      setAt(`Testing coding question ${i + 1} of ${list.length}`);
+      const r = await runTests(lang, [{ name: file, content: q.solution }], q.tests.map((t) => t.input)).catch(() => null);
+      if (!r) { found.push({ text: q.text, why: "It couldn’t be tested just now. Try its solution yourself." }); continue; }
+      const bad = gradeRows(q.tests.map((t) => ({ ...t, hidden: false })), r).map((x, n) => ({ ...x, n: n + 1 })).filter((x) => !x.pass), one = bad[0];
+      if (one) found.push({ text: q.text, why: one.ended === "ok" ? `Test ${one.n} expects “${tidy(one.expected).slice(0, 60)}”, but the model solution prints “${tidy(one.got).slice(0, 60) || "nothing"}”.` : `The model solution doesn’t run on test ${one.n}.` });
+    }
+    setAt("");
+    if (found.length) setDoubts(found); else { if (list.length) toast.success(`${list.length === 1 ? "The coding question was" : `All ${list.length} coding questions were`} run and the tests are right.`); close(); }
+  }
+  const busy = pending || Boolean(at);
   return (
-    <Modal title="Draft questions with AI" trigger={<Button variant="secondary">Draft with AI</Button>}>{(close) => (
-      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => generateWithAi({ examId, topic: f.get("topic"), mcqCount: Number(f.get("mcq")), codeCount: Number(f.get("code")), difficulty: f.get("difficulty") }), close); }}>
+    <Modal title="Draft questions with AI" trigger={<Button variant="secondary" onClick={() => setDoubts(null)}>Draft with AI</Button>}>{(close) => doubts ? (
+      <div className="space-y-5"><p>The questions were added. {doubts.length === 1 ? "One of them needs" : `${doubts.length} of them need`} a look before you publish:</p><ul className="space-y-2">{doubts.map((d) => <li key={d.text} className="rounded-xl bg-warn-soft p-4"><p className="line-clamp-2 font-medium">{d.text}</p><p className="mt-1 text-warn">{d.why}</p></li>)}</ul><p className="text-muted">Press Edit on the question, then correct the test or the solution.</p><Button onClick={close}>Done</Button></div>
+    ) : (
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => generateWithAi({ examId, topic: f.get("topic"), mcqCount: Number(f.get("mcq")), codeCount: Number(f.get("code")), difficulty: f.get("difficulty") }), (d) => void prove(d?.lang ?? "", d?.toRun ?? [], close)); }}>
         <Field label="Topic or lecture notes" hint="The more detail you paste, the better the questions."><textarea className="field" name="topic" required rows={7} maxLength={12000} /></Field>
-        <div className="grid grid-cols-3 gap-4"><Field label="Multiple choice"><input className="field" name="mcq" type="number" min={0} max={25} defaultValue={5} /></Field><Field label="Coding"><input className="field" name="code" type="number" min={0} max={5} defaultValue={0} /></Field><Field label="Difficulty"><select className="field" name="difficulty" defaultValue="medium"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></Field></div>
-        <Button type="submit" disabled={pending}>{pending ? "Writing questions, this can take a minute" : "Draft questions"}</Button>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3"><Field label="Multiple choice"><input className="field" name="mcq" type="number" min={0} max={25} defaultValue={5} /></Field><Field label="Coding"><input className="field" name="code" type="number" min={0} max={5} defaultValue={2} /></Field><Field className="max-sm:col-span-2" label="Difficulty"><select className="field" name="difficulty" defaultValue="medium"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></Field></div>
+        <p className="text-sm text-muted">Coding questions will be in {langOf(language)?.name ?? language}. You can change that in Settings.{CHECKED.includes(language) && " Each one is run before you get it."}</p>
+        <Button type="submit" disabled={busy}>{at || (pending ? "Writing questions, up to a minute" : "Draft questions")}</Button>
       </form>
     )}</Modal>
   );
 }
 export function MarkAnswer({ attemptId, questionId, max, marks, feedback }: { attemptId: string; questionId: string; max: number; marks: number; feedback: string }) {
   const { pending, run } = useAction();
-  return <form className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => markAnswer({ attemptId, questionId, marks: Number(f.get("marks")), feedback: String(f.get("feedback")) })); }}><Field label={`Marks out of ${max}`}><input name="marks" type="number" required min={0} max={max} step="0.5" defaultValue={marks} className="field w-28" /></Field><Field className="min-w-52 flex-1" label="Feedback"><input name="feedback" defaultValue={feedback} maxLength={4000} className="field" /></Field><Button type="submit" variant="secondary" disabled={pending}>Save marks</Button></form>;
+  return <form className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => markAnswer({ attemptId, questionId, marks: Number(f.get("marks")), feedback: String(f.get("feedback")) })); }}><Field label={`Marks out of ${max}`}><input name="marks" type="number" required min={0} max={max} step="any" defaultValue={marks} className="field w-28" /></Field><Field className="min-w-52 flex-1" label="Feedback"><input name="feedback" defaultValue={feedback} maxLength={4000} className="field" /></Field><Button type="submit" variant="secondary" disabled={pending}>Save marks</Button></form>;
 }

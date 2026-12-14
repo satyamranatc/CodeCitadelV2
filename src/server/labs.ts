@@ -22,12 +22,12 @@ export const openLabs = cache(async () => { const user = await requirePageUser()
 const view = ({ _id, seconds, runs, lines, langs }: LabDayDoc): Day => ({ day: _id.slice(-10), seconds, runs, lines, langs: langs ?? {} });
 export const labDays = async (user: string) => (await LabDay.find({ _id: of(user) }).lean<LabDayDoc[]>()).map(view);
 export async function labWork(user: ReadyUser) {
-  const rows = await Lab.find({ _id: of(user.id) }).select("title lang seconds runs updatedAt").sort({ updatedAt: -1 }).lean<LabDoc[]>();
-  return rows.map((r) => ({ id: r._id.split(":")[1]!, title: r.title, lang: r.lang, seconds: r.seconds, runs: r.runs, at: new Date(r.updatedAt).toISOString() }));
+  const rows = await Lab.find({ _id: of(user.id) }).select("title lang seconds runs review.points updatedAt").sort({ updatedAt: -1 }).lean<LabDoc[]>();
+  return rows.map((r) => ({ points: r.review?.points ?? null, id: r._id.split(":")[1]!, title: r.title, lang: r.lang, seconds: r.seconds, runs: r.runs, at: new Date(r.updatedAt).toISOString() }));
 }
 export async function labFor(user: ReadyUser, id: string) {
   const r = isValidObjectId(id) ? await Lab.findById(labId(user, id)).lean<LabDoc>() : null;
-  return r && { id, title: r.title, lang: r.lang, files: r.files.map(({ name, content }) => ({ name, content })), task: r.task };
+  return r && { id, title: r.title, lang: r.lang, files: r.files.map(({ name, content }) => ({ name, content })), task: r.task, review: r.review ?? null };
 }
 
 /** A coding problem from one of this student's classes, with nothing that gives an answer away. */
@@ -51,6 +51,14 @@ export async function labProblems(user: ReadyUser) {
   const done = new Set((await Submission.find({ student: user.id, classwork: { $in: work.map((w) => w._id) }, status: { $ne: "draft" } }).select("classwork").lean<SubmissionDoc[]>()).map((s) => String(s.classwork)));
   const open = work.filter((w) => !done.has(String(w._id)) && !(w.dueAt && !w.allowLate && Date.now() > +new Date(w.dueAt)));
   return open.sort((a, b) => +(a.dueAt ?? Infinity) - +(b.dueAt ?? Infinity)).slice(0, 6).map((w) => ({ id: String(w._id), title: w.title, where: classes.find((c) => String(c._id) === String(w.batch))!.name, lang: w.code!.lang, points: w.points, due: w.dueAt }));
+}
+
+/** Coding problems already marked, newest first. */
+export async function labMarked(user: ReadyUser) {
+  if (user.role !== "student") return [];
+  const subs = await Submission.find({ student: user.id, status: { $ne: "draft" }, "check.total": { $gt: 0 } }).select("classwork status grade check.passed check.total turnedInAt").sort({ turnedInAt: -1 }).limit(8).lean<SubmissionDoc[]>();
+  const work = await Classwork.find({ _id: { $in: subs.map((s) => s.classwork) }, status: "published", code: { $ne: null } }).select("title points dueAt allowLate code.lang").lean<ClassworkDoc[]>(), by = new Map(work.map((w) => [String(w._id), w]));
+  return subs.flatMap((s) => { const w = by.get(String(s.classwork)); return w ? [{ id: String(w._id), title: w.title, lang: w.code!.lang, points: w.points, grade: s.status === "returned" ? s.grade : null, passed: s.check!.passed, total: s.check!.total, closed: Boolean(w.dueAt && !w.allowLate && Date.now() > +new Date(w.dueAt)) }] : []; });
 }
 
 /** The "try at home" work from classes already taught, newest first. */

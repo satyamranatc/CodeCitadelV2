@@ -17,21 +17,25 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const NAV: Record<Role, Item[]> = {
-  student: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/results", "Report card", BarChart3], ["/leaderboard", "Leaderboard", Trophy]],
-  teacher: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy], ["/certificates", "Certificates", Award]],
-  admin: [["/dashboard", "Home", Home], ["/classes", "Classes", Layers], ["/exams", "Exams", ClipboardList], ["/community", "Community", UsersRound], ["/timetable", "Timetable", CalendarClock], ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase], ["/notes", "Notes", BookOpen], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/certificates", "Certificates", Award], ["/question-bank", "Question bank", HelpCircle], ["/leaderboard", "Leaderboard", Trophy]],
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], AWARDS: Item = ["/certificates", "Certificates", Award];
+/** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
+const NAV: Record<Role, [title: string, items: Item[]][]> = {
+  student: [["", [HOME, CLASSES, TIMES, EXAMS]], ["Learn and practise", [NOTES, ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], ["/career", "Career", Briefcase]]], ["Progress", [["/results", "Report card", BarChart3], BOARD, TALK]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES]]],
+  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
+/** The four a thumb reaches for on a phone. Everything else is under More. */
+const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
 function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   return (
-    <LayoutGroup id={id}><ul className="space-y-1">
-      {[...NAV[role], ["/settings", "Settings", Settings] as Item].map(([href, label, Icon]) => (
+    <LayoutGroup id={id}>{[...NAV[role], ["", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
+      <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="mb-1 px-4 text-sm! font-medium! text-muted [font-stretch:100%]">{title}</h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => (
         <li key={href}><Link href={href} onClick={onGo} aria-current={active(path, href) ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", active(path, href) ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{active(path, href) && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={active(path, href)} className="size-[1.3rem]" />{label}</Link></li>
-      ))}
-    </ul></LayoutGroup>
+      ))}</ul></div>))}
+    </LayoutGroup>
   );
 }
 const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
@@ -81,7 +85,7 @@ function AppBar({ role }: { role: Role }) {
 
 function TabBar({ role, name, photo }: { role: Role; name: string; photo?: string }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
-  const tabs = NAV[role].slice(0, 4), inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
+  const tabs = TABS[role], inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
   const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
   const pill = <m.span layoutId="tab-here" aria-hidden className="absolute top-1.5 -z-10 h-8 w-14 rounded-full bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />;
   return (

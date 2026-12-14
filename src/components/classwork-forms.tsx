@@ -52,7 +52,7 @@ export function GradeForm({ classId, workId, studentId, points, grade, feedback 
   const { pending, run } = useAction();
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), g = String(f.get("grade") ?? ""); run(() => returnWork({ id: classId, classworkId: workId, studentId, grade: g === "" ? null : Number(g), feedback: String(f.get("feedback")) })); }}>
-      {points !== null && <Field label={`Marks out of ${points}`}><input name="grade" type="number" min={0} max={points} step="0.5" defaultValue={grade ?? ""} className="field max-w-32" /></Field>}
+      {points !== null && <Field label={`Marks out of ${points}`}><input name="grade" type="number" min={0} max={points} step="any" defaultValue={grade ?? ""} className="field max-w-32" /></Field>}
       <Field label="Feedback"><textarea name="feedback" rows={4} maxLength={4000} defaultValue={feedback} className="field" /></Field><Button type="submit" disabled={pending}>Return to student</Button>
     </form>
   );

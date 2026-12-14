@@ -4,7 +4,7 @@ import { plural } from "@/lib/format";
 import { langOf } from "@/lib/labs";
 import { LOGIC_LANGS } from "@/lib/logic";
 import type { LogicProblem } from "@/server/logic";
-import { TestResults } from "./checks";
+import { Score, TestResults } from "./test-results";
 import { ArrowRight, Check } from "./icons";
 import Link from "./link";
 import { cx, LinkButton } from "./ui";
@@ -20,8 +20,7 @@ export function JudgePanel({ p, verdict: v, busy, className }: { p: LogicProblem
       <nav aria-label="Language" className="-mx-1 mb-4 flex flex-wrap gap-1">{LOGIC_LANGS.map((k) => <Link key={k} href={`/problems/${p.id}?lang=${k}`} replace aria-current={k === p.lang ? "true" : undefined} className={cx("inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-medium transition-colors", k === p.lang ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}>{langOf(k)!.name}{p.solved.includes(k) && <Check filled aria-label="solved" className="size-4 text-brand" />}</Link>)}</nav>
       <div aria-live="polite">
         {busy ? <p className="mb-5 rounded-xl bg-sunken p-4">Running your program against {plural(p.tests.length, "test")}</p> : v && <div className="mb-6">
-          <h2 className="text-2xl">{won ? "Solved" : `${v.passed} of ${v.total} tests passed`}</h2>
-          {won ? <p className="mt-1 text-muted">{v.isNew ? (v.left ? `${plural(v.left, "more question")} in this level and the next one opens.` : "The next level is open for you.") : "It works here too."}</p> : <p className="mt-1 text-muted">Open the test that failed and compare the two outputs line by line.</p>}
+          <Score passed={v.passed} total={v.total} note={won ? (v.isNew ? (v.left ? `Solved. ${plural(v.left, "more question")} in this level and the next one opens.` : "Solved. The next level is open for you.") : "It works here too.") : "Fix the first one below, then submit again."} />
           {won && <div className="mt-4">{v.next ? <LinkButton href={`/problems/${v.next.id}?lang=${p.lang}`}>Next: {v.next.title}<ArrowRight aria-hidden /></LinkButton> : <LinkButton href="/problems">You finished everything here</LinkButton>}</div>}
           <div className="mt-4"><TestResults rows={v.rows} /></div>
         </div>}

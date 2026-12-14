@@ -1,26 +1,62 @@
-import { Crown } from "@/components/icons";
 import { isValidObjectId } from "mongoose";
 import type { Metadata } from "next";
-import Form from "next/form";
-import { Avatar, Button, cx, Empty, PageHeader, Panel, TableWrap, td, th } from "@/components/ui";
+import { Crown } from "@/components/icons";
+import Link from "@/components/link";
+import { Avatar, Choices, cx, Empty, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
+import { plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
-import { leaderboard } from "@/server/leaderboard";
+import { leaderboard, type Standing } from "@/server/leaderboard";
 export const metadata: Metadata = { title: "Leaderboard" };
+
+/** Where points come from. The same three colours everywhere on this page. */
+const FROM = [["Exams", "bg-brand", (r: Standing) => r.examPoints], ["Live class", "bg-gold-mark", (r: Standing) => r.live], ["Practice", "bg-[#0d9488]", (r: Standing) => r.practice]] as const;
+const Key = ({ tint }: { tint: string }) => <span aria-hidden className={cx("size-2.5 shrink-0 rounded-[3px]", tint)} />;
+
+function Line({ r, me, max }: { r: Standing; me: boolean; max: number }) {
+  const did: [string, string][] = [
+    [r.exams ? `${plural(r.exams, "exam")} taken` : "No exams yet", r.average === null ? "" : `${r.average}% on average`],
+    [r.answered ? `${plural(r.answered, "live question")} answered` : "No live questions yet", r.live ? `${r.live} marks earned` : ""],
+    [r.practice ? `${plural(r.practice, "practice question")} solved` : "No practice yet", r.practice ? "1 point each" : ""],
+  ];
+  return (
+    <li className={cx("border-t border-line first:border-0", me && "bg-brand-soft")}><details open={me}>
+      <summary className="flex min-h-18 items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5">
+        <span className={cx("num w-7 shrink-0 text-center text-lg font-semibold", r.rank > 3 && "text-muted")}>{r.rank}</span>
+        <Avatar name={r.name} photo={r.photo} className="size-10 text-sm" />
+        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.name}{me && " (you)"}</span>
+          <span aria-hidden className="mt-1.5 flex h-2 gap-0.5" style={{ width: `${Math.max(4, (r.points / max) * 100)}%` }}>{FROM.filter(([, , of]) => of(r) > 0).map(([name, tint, of]) => <span key={name} className={cx("grow-x min-w-1 rounded-full", tint)} style={{ flexGrow: of(r), flexBasis: 0 }} />)}</span></span>
+        <span className="num shrink-0 text-right leading-tight"><span className="block text-lg font-semibold">{r.points}</span><span className="text-sm text-muted">points</span></span>
+      </summary>
+      <div className="px-4 pb-4 sm:pr-5 sm:pl-[4.75rem]">
+        <ul className="grid gap-2 sm:grid-cols-3">{FROM.map(([name, tint, of], i) => <li key={name} className="rounded-xl border border-line bg-surface p-3.5"><p className="flex items-center gap-2 text-sm text-muted"><Key tint={tint} />{name}<span className="num ml-auto font-semibold text-ink">{of(r)}</span></p><p className="mt-1.5 leading-snug">{did[i]![0]}</p>{did[i]![1] && <p className="text-sm text-muted">{did[i]![1]}</p>}</li>)}</ul>
+        <Link href={me ? "/results" : `/community/people/${r.id}`} className="mt-2 inline-flex min-h-11 items-center font-medium text-brand-strong">{me ? "Open your report card" : "See what they share in the community"}</Link>
+      </div>
+    </details></li>
+  );
+}
+
 export default async function Leaderboard({ searchParams }: PageProps<"/leaderboard">) {
   const user = await requirePageUser();
   await connectDb();
   const sp = await searchParams, classId = typeof sp.class === "string" && isValidObjectId(sp.class) ? sp.class : undefined, month = sp.period === "month";
-  const { classes, rows } = await leaderboard(user, classId, month);
-  const top = rows.filter((r) => r.rank <= 3).slice(0, 3), max = top[0]?.points || 1;
+  const { classes, rows } = await leaderboard(user, classId, month), url = (c: string | undefined, m: boolean) => `/leaderboard?${new URLSearchParams({ ...(c && { class: c }), ...(m && { period: "month" }) })}`;
+  const top = rows.filter((r) => r.rank <= 3).slice(0, 3), max = rows[0]?.points || 1, at = rows.findIndex((r) => r.id === user.id), mine = rows[at], ahead = mine && rows.slice(0, at).findLast((r) => r.points > mine.points);
   return (
     <>
-      <PageHeader title="Leaderboard" lead="Points are the marks from your best attempt at each exam and quiz, plus marks from live class questions and one point for every practice question solved." />
-      <Form action="/leaderboard" className="mb-10 flex flex-wrap items-end gap-3"><label><span className="mb-1.5 block text-sm font-medium">Class</span><select name="class" defaultValue={classId ?? ""} className="field w-60"><option value="">{user.role === "admin" ? "All classes" : "All my classes"}</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label><span className="mb-1.5 block text-sm font-medium">Period</span><select name="period" defaultValue={month ? "month" : ""} className="field w-44"><option value="">All time</option><option value="month">Last 30 days</option></select></label><Button type="submit" variant="secondary">Show</Button></Form>
+      <PageHeader title="Leaderboard" lead="Open any name to see where the points came from." />
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Choices label="Time" items={[{ href: url(classId, false), label: "All time", on: !month }, { href: url(classId, true), label: "Last 30 days", on: month }]} />
+        {classes.length > 1 && <Choices label="Class" items={[{ href: url(undefined, month), label: user.role === "admin" ? "All classes" : "All my classes", on: !classId }, ...classes.map((c) => ({ href: url(c.id, month), label: c.name, on: c.id === classId }))]} />}
+      </div>
       {!rows.length ? <Empty title="No points yet">Ranks appear once someone finishes an exam, answers a live question or solves a practice question.</Empty> : <>
+        {mine && <Panel className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3 p-5 sm:p-6"><p><span className="num block text-3xl font-semibold [font-stretch:112%]">{mine.rank}<span className="text-lg font-normal text-muted"> of {rows.length}</span></span><span className="text-muted">your place</span></p><p className="min-w-0 flex-1 basis-60">{ahead ? <>{plural(Math.round((ahead.points - mine.points) * 10) / 10, "more point")} and you reach {ahead.name.split(" ")[0]} in place {ahead.rank}. Every practice question you solve is one point.</> : "You’re at the top. Keep solving to stay there."}</p></Panel>}
         {/* The podium is the staircase from the logo, with heights drawn from real points. */}
-        <Panel className="mb-8 overflow-hidden px-4 pt-7 sm:px-8"><ol className="mx-auto flex max-w-2xl items-end gap-2 sm:gap-3" aria-label="Top three">{[...top].reverse().map((r) => <li key={r.id} className="min-w-0 flex-1 text-center">{r.rank === 1 && <Crown className="mx-auto mb-1 size-6 text-gold-mark" aria-hidden />}<Avatar name={r.name} photo={r.photo} className={cx("mx-auto", r.rank === 1 ? "size-16 text-xl" : "size-12")} /><p className="mt-2 truncate px-1 font-medium">{r.name}</p><div className={cx("grow-y num mt-3 flex flex-col justify-end rounded-t-xl pb-4", r.rank === 1 ? "bg-gold-mark text-[#2b1f00]" : "bg-brand-pale text-ink")} style={{ height: `${5 + 7 * (r.points / max)}rem`, animationDelay: `${(3 - r.rank) * 140}ms` }}><span className="text-3xl font-semibold">{r.rank}</span><span>{r.points} points</span></div></li>)}</ol></Panel>
-        <TableWrap><thead><tr>{["Rank", "Student", "Points", "Exams taken", "Average", "Live class", "Practice"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r.id} className={cx(r.id === user.id && "bg-brand-soft")}><td className={td}>{r.rank}</td><th scope="row" className={`${td} text-left font-medium`}><span className="flex items-center gap-3"><Avatar name={r.name} photo={r.photo} className="size-8 text-xs" />{r.name}{r.id === user.id && " (you)"}</span></th><td className={`${td} font-semibold`}>{r.points}</td><td className={td}>{r.exams}</td><td className={td}>{r.average === null ? "None yet" : `${r.average}%`}</td><td className={td}>{r.live}</td><td className={td}>{r.practice}</td></tr>)}</tbody></TableWrap></>}
+        {top.length > 1 && <Panel className="mb-6 overflow-hidden px-4 pt-7 sm:px-8"><ol className="mx-auto flex max-w-2xl items-end gap-2 sm:gap-3" aria-label="Top three">{[...top].reverse().map((r) => <li key={r.id} className="min-w-0 flex-1 text-center">{r.rank === 1 && <Crown className="mx-auto mb-1 size-6 text-gold-mark" aria-hidden />}<Avatar name={r.name} photo={r.photo} className={cx("mx-auto", r.rank === 1 ? "size-16 text-xl" : "size-12")} /><p className="mt-2 truncate px-1 font-medium">{r.name}</p><div className={cx("grow-y num mt-3 flex flex-col justify-end rounded-t-xl pb-4", r.rank === 1 ? "bg-gold-mark text-[#2b1f00]" : "bg-brand-pale text-ink")} style={{ height: `${5 + 5 * (r.points / max)}rem`, animationDelay: `${(3 - r.rank) * 140}ms` }}><span className="text-3xl font-semibold">{r.rank}</span><span>{r.points} points</span></div></li>)}</ol></Panel>}
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted">{FROM.map(([name, tint]) => <span key={name} className="flex items-center gap-2"><Key tint={tint} />{name}</span>)}</div>
+        <Panel className="overflow-hidden"><ol>{rows.map((r) => <Line key={r.id} r={r} me={r.id === user.id} max={max} />)}</ol></Panel>
+        <p className="mt-4 max-w-[75ch] text-sm text-muted">Points are the marks from the best attempt at each exam and quiz, plus marks from live class questions, plus one for every practice question solved.</p>
+      </>}
     </>
   );
 }

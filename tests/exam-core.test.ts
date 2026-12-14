@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attemptsAllowed, canSeeAnswers, deadlineOf, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
+import { allDone, attemptsAllowed, canSeeAnswers, deadlineOf, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
 import { parseRow } from "@/lib/question-import";
 
 const now = Date.parse("2026-12-12T10:00:00Z");
@@ -91,4 +91,16 @@ describe("spreadsheet import", () => {
     expect(parseRow({ ...mcq, "Correct Answer": "banana" })).toEqual({ ok: false, reason: 'answer "banana" matches no option' }));
   it("reads coding rows with test cases", () =>
     expect(parseRow({ "﻿Type": "practical", question: "Add", test_input_1: "1 2", test_output_1: "3" })).toMatchObject({ ok: true, question: { questionType: "practical", testCases: [{ input: "1 2", output: "3", isSample: true }] } }));
+});
+
+describe("results that open by themselves", () => {
+  const now = Date.now(), ago = (m: number) => new Date(now - m * 60_000), base = { writing: 0, roster: 4, minutes: 30 };
+  it("waits for everyone who started, and never for one early student alone", () => {
+    expect(allDone({ ...base, started: [ago(1), ago(1), ago(1), ago(1)] }, now)).toBe(true);
+    expect(allDone({ ...base, writing: 1, started: [ago(40), ago(40), ago(40), ago(40)] }, now)).toBe(false);
+    expect(allDone({ ...base, started: [ago(40)] }, now)).toBe(false); // under half the class
+    expect(allDone({ ...base, started: [ago(40), ago(5)] }, now)).toBe(false); // someone only just arrived
+    expect(allDone({ ...base, started: [ago(40), ago(12)] }, now)).toBe(true);
+    expect(allDone({ ...base, started: [ago(40), ago(12)], endDate: new Date(now + 1e6) }, now)).toBe(false); // the teacher's own closing time stands
+  });
 });

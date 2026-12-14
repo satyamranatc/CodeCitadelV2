@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { fairOutput, needed, passes, shapeOf, starter } from "@/lib/logic";
+import { fairOutput } from "@/lib/checks";
+import { needed, passes, shapeOf, starter } from "@/lib/logic";
 import book from "@/lib/logic/workbook.json";
 import { buildPerformance, PARTS, type PerformanceIn } from "@/lib/performance";
 import type { LogicSummary } from "@/lib/logic";

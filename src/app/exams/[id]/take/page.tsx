@@ -15,5 +15,5 @@ export default async function Take({ params }: PageProps<"/exams/[id]/take">) {
   const exam = await findExam(id);
   if (!exam || !(await studentCanOpen(exam, user))) notFound();
   const attempt = await Attempt.findOne({ examId: id, studentId: user.id }).select("status").lean<AttemptDoc>();
-  return <ExamRoom examId={id} title={exam.title} minutes={exam.duration} monitored={defaultMonitoring(exam) !== "off"} resuming={attempt?.status === "in-progress"} />;
+  return <ExamRoom examId={id} title={exam.title} minutes={exam.duration} monitored={defaultMonitoring(exam) !== "off"} resuming={attempt?.status === "in-progress"} word={exam.kind === "quiz" ? "quiz" : "exam"} />;
 }

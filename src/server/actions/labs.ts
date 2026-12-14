@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
+import { reviewCode } from "@/lib/ai";
 import { langOf } from "@/lib/labs";
 import { Lab } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
@@ -27,6 +28,19 @@ export async function saveLab(input: unknown) {
     if (done.matchedCount) return;
     if ((await Lab.countDocuments({ _id: { $gte: `${user.id}:`, $lt: `${user.id};` } })) >= MOST) throw new UserError(`You can keep ${MOST} programs. Delete one you no longer need.`);
     await Lab.updateOne({ _id }, { $set: lab }, { upsert: true });
+  });
+}
+const blank = (lang: string, files: { content: string }[]) => { const tight = (l: { content: string }[]) => l.map((f) => f.content.replace(/\s+/g, "")).join("|"), t = tight(files); return t.replaceAll("|", "").length < 8 || t === tight(langOf(lang)!.files); };
+/** Points out of 10 for a program without tests, with what to fix. Only practice: it never reaches a report card. */
+export async function reviewLab(input: unknown) {
+  return run(["student", "teacher", "admin"], schema.extend({ out: z.string().max(8000), ran: z.enum(["ok", "failed", "unknown"]) }), input, async ({ id, out, ran, ...lab }, user) => {
+    if (await inExam(user)) throw new UserError("Labs is closed to you until your exam ends.");
+    if ((await isLocked(user)) && !(await Lab.exists({ _id: labId(user, id) }))) throw new UserError("Post something in the community first, and Labs opens again.");
+    if (blank(lab.lang, lab.files)) throw new UserError("Write some code of your own first, then check it.");
+    await rateLimit("review", user.id, 20, 3600);
+    const review = await reviewCode({ title: lab.title, task: lab.task, language: langOf(lab.lang)!.name, files: lab.files, ran, out });
+    await Lab.updateOne({ _id: labId(user, id) }, { $set: { review } }, { timestamps: false });
+    return { data: review };
   });
 }
 export async function deleteLab(input: unknown) {

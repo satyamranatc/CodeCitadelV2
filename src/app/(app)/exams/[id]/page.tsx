@@ -20,6 +20,7 @@ export default async function Lobby({ params }: PageProps<"/exams/[id]">) {
   const attempt = await Attempt.findOne({ examId: id, studentId: user.id }).lean<AttemptDoc>();
   const phase = examPhase(exam), used = attempt ? attempt.attemptNo ?? 1 : 0, left = attemptsAllowed(exam) - used, level = defaultMonitoring(exam);
   const working = attempt?.status === "in-progress", canStart = working || (phase === "open" && left > 0);
+  const word = exam.kind === "quiz" ? "quiz" : "exam";
   const rules = [
     `You have ${exam.duration} minutes. The timer runs on the server and keeps going if you close the page.`,
     "Answers save as you go. If you lose your connection, keep working and they send when you're back.",
@@ -35,8 +36,8 @@ export default async function Lobby({ params }: PageProps<"/exams/[id]">) {
       {exam.description && <p className="prose-text mb-6">{exam.description}</p>}
       {!attempt || working || left > 0 ? <Panel className="p-5 sm:p-7"><h2>Before you start</h2><ul className="mt-4 space-y-3">{rules.map((r) => <li key={r} className="flex gap-3"><Check className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />{r}</li>)}</ul></Panel> : null}
       {/* On a phone it stays above the menu, so starting never needs a scroll. */}
-      <div className={cx("mt-5 flex flex-wrap items-center gap-3 sm:mt-7", "max-sm:sticky max-sm:bottom-[calc(3.8rem+env(safe-area-inset-bottom))] max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-line max-sm:bg-surface max-sm:px-4 max-sm:py-3 max-sm:[&>a]:min-h-12 max-sm:[&>a]:flex-1 max-sm:[&>p]:w-full max-sm:[&>p]:text-center max-sm:[&>p]:text-sm max-sm:[&>p:empty]:hidden")}>
-        {canStart && <LinkButton href={`/exams/${id}/take`}>{working ? "Continue exam" : used ? "Take it again" : "Start exam"}</LinkButton>}
+      <div className={cx("mt-5 flex flex-wrap items-center gap-3 sm:mt-7", "max-sm:sticky max-sm:bottom-[calc(3.8rem+env(safe-area-inset-bottom))] max-sm:z-10 max-sm:-mx-4 max-sm:bg-linear-to-t max-sm:from-(--bg) max-sm:from-70% max-sm:px-4 max-sm:pt-5 max-sm:pb-3 max-sm:[&>a]:min-h-12 max-sm:[&>a]:flex-1 max-sm:[&>p]:w-full max-sm:[&>p]:text-center max-sm:[&>p]:text-sm max-sm:[&>p:empty]:hidden")}>
+        {canStart && <LinkButton href={`/exams/${id}/take`}>{working ? `Continue ${word}` : used ? "Take it again" : `Start ${word}`}</LinkButton>}
         {attempt && !working && <LinkButton variant="secondary" href={`/attempts/${attempt._id}`}>See your result</LinkButton>}
         <p className="text-muted">{working ? "Your timer is running." : phase === "upcoming" ? `Opens ${fmtDateTime(exam.startDate)}.` : phase === "closed" ? "This exam is closed." : !used ? "" : left === Infinity ? "You can retake this as often as you like." : left > 0 ? `${plural(left, "attempt")} left.` : "You've used all your attempts."}</p>
       </div></div>

@@ -5,12 +5,12 @@ import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import {
-  attemptsAllowed, countsAsViolation, deadlineOf, defaultMonitoring, examPhase, gradeAnswers, isOverdue, isSignal,
+  allDone, attemptsAllowed, countsAsViolation, deadlineOf, defaultMonitoring, examPhase, gradeAnswers, isOverdue, isSignal,
   seededShuffle, tally,
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
-import type { AnswerDoc, AnyId, AttemptDoc, ExamDoc, QuestionDoc } from "@/lib/types";
+import type { AnswerDoc, AnyId, AttemptDoc, BatchDoc, ExamDoc, QuestionDoc } from "@/lib/types";
 
 export async function findExam(id: string) {
   if (!isValidObjectId(id)) return null;
@@ -191,9 +191,21 @@ export async function finalize(attemptId: string, reason: "student" | "time" | "
       status: reason === "student" ? "submitted" : "auto-submitted",
       timeTaken: Math.round((end - +new Date(attempt.startedAt)) / 1000),
     });
-    if (done.modifiedCount) return true;
+    if (done.modifiedCount) { await closeIfDone(attempt.examId); return true; }
   }
   throw new UserError("Your answers are still saving. Try submitting again.");
+}
+
+/** Results open by themselves once everyone who started has submitted. A teacher can open them sooner by closing the exam. */
+export async function closeIfDone(examId: AnyId) {
+  const exam = await findExam(String(examId));
+  if (!exam || exam.answerVisibility !== "after-close" || exam.examType === "open" || attemptsAllowed(exam) !== 1 || examPhase(exam) !== "open") return false;
+  const [tries, classes] = await Promise.all([Attempt.find({ examId }).select("studentId status startedAt extraMinutes").lean<AttemptDoc[]>(), Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()]);
+  const roster = new Set(classes.flatMap((c) => c.students.map(String))), own = tries.filter((a) => roster.has(String(a.studentId)));
+  // Someone whose time is up isn't writing any more, even if their browser never came back.
+  const writing = tries.filter((a) => a.status === "in-progress" && !isOverdue(deadlineOf(a, exam.duration))).length;
+  if (!allDone({ started: own.map((a) => a.startedAt), writing, roster: roster.size, minutes: exam.duration, endDate: exam.endDate })) return false;
+  return Boolean((await Exam.updateOne({ _id: examId, status: "published" }, { status: "expired" })).modifiedCount);
 }
 
 export async function submit(attemptId: string, user: ReadyUser, input: { deviceId: string; answers: AnswerIn[]; signals: SignalIn[]; current: number }) {

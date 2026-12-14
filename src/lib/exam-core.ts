@@ -36,6 +36,19 @@ export function canSeeAnswers(
   return !retakesLeft || examPhase(exam, now) === "closed";
 }
 
+/** How long nobody new has to arrive before an exam that everyone has finished may close by itself. */
+export const QUIET_MS = 10 * 60_000;
+/**
+ * Whether an exam that shows its answers "after it closes" can close now: everyone who started has submitted. Closing also stops new
+ * attempts, because the answers are out. So one early student can't end it for the class: either the whole class has finished, or at
+ * least half has, nobody started in the last ten minutes, and the teacher didn't set a closing time of their own.
+ */
+export function allDone(x: { started: (Date | string)[]; writing: number; roster: number; minutes: number; endDate?: Date | string | null | undefined }, now = Date.now()) {
+  if (x.writing || !x.started.length || !x.roster) return false;
+  if (x.started.length >= x.roster) return true;
+  return !x.endDate && x.started.length * 2 >= x.roster && now - Math.max(...x.started.map((d) => +new Date(d))) >= Math.min(QUIET_MS, x.minutes * 60_000);
+}
+
 /** Stable shuffle: the same attempt always gets the same order, with nothing extra to store. */
 export function seededShuffle<T>(items: readonly T[], seed: string): T[] {
   let h = 2166136261;

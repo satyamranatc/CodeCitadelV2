@@ -92,7 +92,7 @@ export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
 }, timestamps), "classplans");
 
 export const Lab = model<T.LabDoc>("Lab", new Schema({
-  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(), rev: Number,
+  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(), rev: Number, review: Schema.Types.Mixed,
 }, timestamps), "labs");
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
 
@@ -245,7 +245,7 @@ export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
   status: { type: String, enum: ["draft", "turned_in", "returned"], default: "draft" },
   turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
   grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
-  check: { type: new Schema({ rows: [new Schema({ pass: Boolean, hidden: Boolean, input: str(), expected: str(), got: str(), err: str(), ended: String }, { _id: false })], passed: Number, total: Number, marks: { type: Number, default: null }, at: Date }, { _id: false }) },
+  check: { type: new Schema({ rows: [new Schema({ pass: Boolean, hidden: Boolean, input: str(), expected: str(), got: str(), err: str(), ended: String, worth: Number }, { _id: false })], passed: Number, total: Number, marks: { type: Number, default: null }, at: Date }, { _id: false }) },
 }, timestamps), "classworksubmissions");
 
 export const Comment = model<T.CommentDoc>("Comment", new Schema({

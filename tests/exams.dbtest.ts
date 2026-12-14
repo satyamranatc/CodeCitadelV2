@@ -15,7 +15,7 @@ if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Er
 process.env.MONGODB_URI = uri;
 
 const who = (role: ReadyUser["role"]): ReadyUser => ({ id: String(new Types.ObjectId()), name: role, email: `${role}@example.com`, photo: "", photoHidden: false, role, approved: true, rollNumber: "", className: "" });
-const student = who("student"), outsider = who("student"), teacher = who("teacher"), otherTeacher = who("teacher");
+const student = who("student"), outsider = who("student"), outsider2 = who("student"), teacher = who("teacher"), otherTeacher = who("teacher");
 const A = "device-aaaa", B = "device-bbbb", idle = { signals: [], answers: [], current: 0 };
 let examId: string, qid: string[];
 const read = (id: string) => Attempt.findById(id).lean<AttemptDoc>();
@@ -99,12 +99,25 @@ test("one attempt means one; a retake keeps the earlier result", async () => {
 });
 test("results stay private, and the key stays hidden until the exam closes", async () => {
   await Exam.updateOne({ _id: examId }, { answerVisibility: "after-close" });
+  await Batch.updateOne({ students: student.id, _id: (await Exam.findById(examId).lean())!.batches![0] }, { $push: { students: { $each: [outsider2.id, new Types.ObjectId()] } } });
   const p = await openAttempt(examId, student, A); await finalize(p.attemptId, "student");
   expect(await attemptForPage(p.attemptId, outsider)).toBeNull(); expect(await attemptForPage(p.attemptId, otherTeacher)).toBeNull();
   expect((await attemptForPage(p.attemptId, student))!.showKey).toBe(false);
   expect((await attemptForPage(p.attemptId, teacher))!.showKey).toBe(true);
   await Exam.updateOne({ _id: examId }, { status: "expired" });
   expect((await attemptForPage(p.attemptId, student))!.showKey).toBe(true);
+});
+test("results open by themselves once the whole class has submitted, and not before", async () => {
+  await Exam.updateOne({ _id: examId }, { answerVisibility: "after-close", endDate: new Date(Date.now() + 1e7) });
+  await Batch.updateOne({ _id: (await Exam.findById(examId).lean())!.batches![0] }, { $push: { students: outsider2.id } });
+  const one = await openAttempt(examId, student, A), two = await openAttempt(examId, outsider2, B), status = async () => (await Exam.findById(examId).lean())!.status;
+  await finalize(one.attemptId, "student"); expect(await status()).toBe("published"); expect((await attemptForPage(one.attemptId, student))!.showKey).toBe(false);
+  await finalize(two.attemptId, "student"); expect(await status()).toBe("expired"); expect((await attemptForPage(one.attemptId, student))!.showKey).toBe(true);
+});
+test("a practice quiz with retakes never closes by itself", async () => {
+  await Exam.updateOne({ _id: examId }, { answerVisibility: "after-close", maxAttempts: 0 });
+  const p = await openAttempt(examId, student, A); await finalize(p.attemptId, "student");
+  expect((await Exam.findById(examId).lean())!.status).toBe("published");
 });
 test("the monitor shows alerts, and the leaderboard only covers the viewer's classes", async () => {
   await mongoose.connection.db!.collection("users").insertOne({ _id: new Types.ObjectId(student.id), name: "Asha", email: "asha@example.com" }).catch(() => {});

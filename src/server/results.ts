@@ -5,7 +5,7 @@ import { connectDb } from "@/lib/db";
 import { Attempt, AttemptArchive, MonitorEvent, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, MonitorEventDoc, QuestionDoc, UserDoc } from "@/lib/types";
-import { findExam, ownsExam, questionsOf, sweepOverdue } from "./exams";
+import { closeIfDone, findExam, ownsExam, questionsOf, sweepOverdue } from "./exams";
 
 /** Null when it doesn't exist or isn't theirs, so a guess at an id learns nothing. */
 export async function attemptForPage(id: string, user: ReadyUser) {
@@ -13,8 +13,10 @@ export async function attemptForPage(id: string, user: ReadyUser) {
   await connectDb();
   const current = await Attempt.findById(id).lean<AttemptDoc>();
   const attempt = current ?? (await AttemptArchive.findById(id).lean<AttemptDoc>());
-  const exam = attempt && (await findExam(String(attempt.examId)));
+  let exam = attempt && (await findExam(String(attempt.examId)));
   if (!attempt || !exam) return null;
+  // The quiet spell can end with nobody submitting, so whoever looks next opens the results.
+  if (attempt.status !== "in-progress" && (await closeIfDone(exam._id))) exam = { ...exam, status: "expired" };
   const staff = ownsExam(exam, user), mine = String(attempt.studentId) === user.id;
   if (!staff && !mine) return null;
   const latestNo = current?.attemptNo ?? (await Attempt.findOne({ examId: exam._id, studentId: attempt.studentId }).select("attemptNo").lean<AttemptDoc>())?.attemptNo ?? 1;

@@ -92,6 +92,12 @@ npm run test:db
 
 The iPhone and Android app is in `mobile/`, with its own README. It reads screens from `/api/app/view`, makes changes through `/api/app/do`, and signs in at `/app/connect`. Those routes call the website's own code, so the access rules are the same. `src/lib/app-api.ts` is the shared list of data shapes: change it and both sides are type checked. Deploy the website before releasing an app that needs something new, and keep old fields while people still have an older app.
 
+## When results open
+
+An exam set to show answers "when everyone has submitted" closes by itself (`allDone` in `src/lib/exam-core.ts`, `closeIfDone` in `src/server/exams.ts`) once nobody is still writing and the whole class has taken it. Without a closing time, half the class is enough if nobody new started in ten minutes. Exams with retakes and exams open to everyone stay open until the teacher presses Open results. Closing also stops new attempts, because the answers are out.
+
+Questions drafted by AI come with a model solution, and the teacher's browser runs it against the tests before anyone relies on them.
+
 ## Labs
 
 Students write and run code at `/labs`. The editor and compiler are OneCompiler's free embed, shown in our frame (`src/components/lab.tsx`), so runs need no key and no server. `src/lib/labs.ts` lists the languages. The page counts time only while someone is typing or running, and `addTime` in `src/server/labs.ts` never accepts more time than has really passed. Ids in `labs` and `labdays` start with the owner's id, so no extra index is needed. Labs is closed while a student's exam runs.
@@ -104,6 +110,8 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - A level opens when 60% of the one before it, or just its last question, is solved (`src/lib/logic.ts`). A question's id is kept with each student's progress, so don't change the title of one that is in use.
 - It is marked the way coding homework is: the browser runs the code in OneCompiler and the server compares (`src/server/actions/logic.ts`). Hidden outputs stay on the server, but a determined student could send made-up ones, so treat it as practice and not as an exam.
 - Each question solved is one point on the leaderboard, however many languages it was solved in.
+- `src/lib/checks.ts` decides whether a test passed and splits the points between the tests. `src/lib/why.ts` puts a failed test into plain words. A program with no tests can ask for a check out of 10 (`src/lib/review.ts`); only practice, never a mark.
+- `/students` is the teacher's view of all this: who practised this week, and who went quiet.
 
 ## Notes
 
