@@ -11,5 +11,6 @@ const shape = (user: ReadyUser) => (g: Awaited<ReturnType<typeof rows>>[number])
 export const groupsFor = async (user: ReadyUser) => (await rows(user, {}, 60)).map(shape(user));
 export const groupFor = async (id: string, user: ReadyUser) => (isValidObjectId(id) ? ((await rows(user, { _id: new mongoose.Types.ObjectId(id) }, 1)).map(shape(user))[0] ?? null) : null);
 export const groupNames = async (ids: Id[]) => new Map(ids.length ? (await Group.find({ _id: { $in: ids } }).select("name").lean<GroupDoc[]>()).map((g) => [String(g._id), g.name]) : []);
+export const groupMeta = async (ids: Id[], userId: string) => new Map(ids.length ? (await Group.find({ _id: { $in: ids } }).select("name members").lean<GroupDoc[]>()).map((g) => [String(g._id), { name: g.name, joined: g.members.some((m) => String(m) === userId) }]) : []);
 /** Staff can post anywhere. Everyone else joins first. */
 export const mayPostIn = async (id: string, user: ReadyUser) => Boolean(await Group.exists({ _id: id, ...(!isStaff(user) && { members: user.id }) }));

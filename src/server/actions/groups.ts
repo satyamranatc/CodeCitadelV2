@@ -2,10 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
-import { Group, Post } from "@/lib/models";
+import { Group, Post, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import { isStaff, type ReadyUser } from "@/lib/session";
-import type { GroupDoc } from "@/lib/types";
+import type { GroupDoc, UserDoc } from "@/lib/types";
 import { mayWrite } from "../community";
 import { checkPost } from "../moderate";
 
@@ -50,6 +50,16 @@ export async function joinGroup(input: unknown) {
     const r = await Group.updateOne({ _id: id }, { [on ? "$addToSet" : "$pull"]: { members: user.id } });
     if (!r.matchedCount) throw new UserError("That group has been deleted.");
     refresh();
+  });
+}
+export async function removeFromGroup(input: unknown) {
+  return run(["teacher", "admin"], z.object({ groupId: zId, userId: zId }), input, async ({ groupId, userId }) => {
+    const target = await User.findById(userId).select("role").lean<UserDoc>();
+    if (!target) throw new UserError("That person doesn't exist.");
+    if (target.role !== "student") throw new UserError("Teachers cannot be removed from a group.");
+    await Group.updateOne({ _id: groupId }, { $pull: { members: userId } });
+    refresh();
+    return { message: "Student removed from the group" };
   });
 }
 /** Posts outlive their group: they go back to being ordinary posts. */

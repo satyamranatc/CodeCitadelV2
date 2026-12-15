@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EditBio, Feed, FollowButton, PauseButton } from "@/components/community";
+import { EditBio, Feed, FollowButton, PauseButton, RemoveMemberButton } from "@/components/community";
 import { Link2 } from "@/components/icons";
+import { PhotoPicker } from "@/components/office-forms";
 import { Avatar, Badge, Empty } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { feed, profile, openCommunity } from "@/server/community";
@@ -21,9 +22,9 @@ export default async function ProfilePage({ params }: PageProps<"/community/peop
         </div>
         <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}{p.role !== "student" && <Badge tone="brand">{p.role === "admin" ? "Office" : "Teacher"}</Badge>}</h1>
         {p.bio ? <p className="prose-text mt-1">{p.bio}</p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. Tell people what you’re learning.</p>}{p.link && <a href={p.link} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-1 inline-flex min-h-8 max-w-full items-center gap-1.5 font-medium text-brand-strong hover:underline"><Link2 aria-hidden className="size-4 shrink-0" /><span className="truncate">{p.link.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</span></a>}<p className="mt-1 text-sm text-muted">Joined {fmtDate(p.since)}</p>
-        <div className="mt-4 grid">{p.isMe ? <EditBio key={p.bio + p.link} bio={p.bio} link={p.link} cta={p.bio ? "Edit your bio" : "Add your bio"} /> : <FollowButton id={p.id} on={p.isFollowed} />}</div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">{p.isMe ? <><EditBio key={p.bio + p.link} bio={p.bio} link={p.link} cta={p.bio ? "Edit your bio" : "Add your bio"} /><PhotoPicker name={p.name} photo={p.photo} size="sm" /></> : <div className="w-full grid"><FollowButton id={p.id} on={p.isFollowed} /></div>}</div>
       </header>
-      {p.canModerate && <div className="mb-5 flex flex-wrap items-center gap-3"><PauseButton key={String(p.paused)} p={p} />{p.paused && <p className="text-warn">Posting is paused for this person.</p>}</div>}
+      {(p.canModerate || p.canRemove) && <div className="mb-5 flex flex-wrap items-center gap-3">{p.canModerate && <PauseButton key={String(p.paused)} p={p} />}{p.canRemove && <RemoveMemberButton key={String(p.removed)} p={p} />}{p.removed ? <p className="text-danger">Removed from the community.</p> : p.paused ? <p className="text-warn">Posting is paused for this person.</p> : null}</div>}
       <Feed key={p.id} grid first={first} query={{ by: p.id }} empty={<Empty title="No posts yet">{p.isMe ? "Your posts will collect here." : `${p.name.split(" ")[0]} hasn't posted anything.`}</Empty>} />
     </>
   );

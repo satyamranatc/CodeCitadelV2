@@ -4,5 +4,8 @@
   "regions": ["bom1"],
   "functions": {
     "src/app/api/live/**/*": { "supportsCancellation": true }
-  }
+  },
+  "crons": [
+    { "path": "/api/cron/aethria", "schedule": "0 5 * * *" }
+  ]
 }

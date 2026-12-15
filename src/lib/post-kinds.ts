@@ -8,3 +8,9 @@ export const KIND: Record<PostKind, { name: string; many: string; ask: string; n
   help: { name: "I’m stuck", many: "Doubts", ask: "What did you try, and what happened instead?", none: "No open doubts. Ask the first one." },
   win: { name: "Small win", many: "Wins", ask: "What finally worked today?", none: "Something finally worked? Tell everyone." },
 };
+
+/** Suggested hashtags shown when composing a post: tech/languages plus research, self learning, life, and casual. */
+export const SUGGESTED_TAGS = [
+  "python", "javascript", "java", "cpp", "react", "html", "css", "sql", "ai", "devops", "git", "dsa", "webdev", "powerbi",
+  "research", "selflearning", "life", "casual",
+] as const;

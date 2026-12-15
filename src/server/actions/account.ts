@@ -4,11 +4,13 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dropAll, dropSheetKey, makeSheetKey } from "@/lib/app-token";
-import { run, UserError, zOptional, zText } from "@/lib/action";
+import { run, UserError, zOptional, zText, zUrl } from "@/lib/action";
+import { cloudPhotos, photoUrl, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
-import { User } from "@/lib/models";
+import { Member, PostImage, User } from "@/lib/models";
 import { nameProblem, properName } from "@/lib/person-name";
+import { rateLimit } from "@/lib/rate-limit";
 import { ownsSheet } from "@/lib/sheet-owner";
 import { refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
@@ -34,20 +36,46 @@ export async function pickRole(input: unknown) {
 }
 
 export async function updateProfile(input: unknown) {
-  return run([], z.object({ name: zText(100, "Name"), className: zOptional(50) }), input, async (d, user) => {
-    refuseBadWords(d.name);
+  return run([], z.object({
+    name: zText(100, "Name"), className: zOptional(50),
+    bio: zOptional(160).optional(),
+    link: z.union([z.literal(""), zUrl.max(200, "That link is too long.")]).optional(),
+  }), input, async (d, user) => {
+    refuseBadWords(d.name, d.bio ?? "");
     const problem = user.role === "student" ? nameProblem(d.name) : null;
     if (problem) throw new UserError(problem);
     await User.updateOne({ _id: user.id }, { name: user.role === "student" ? properName(d.name) : d.name, class: d.className });
+    if (d.bio !== undefined || d.link !== undefined) {
+      await Member.updateOne({ _id: user.id }, { $set: { ...(d.bio !== undefined && { bio: d.bio }), ...(d.link !== undefined && { link: d.link }) } }, { upsert: true });
+    }
     revalidatePath("/", "layout");
     return { message: "Profile saved" };
   });
 }
 
-/** Hiding takes the photo out of the database, so no page can show it by mistake. It comes back from Google when shown again. */
+const MAX_DP = 200_000;
+/** Uploads a custom profile photo (DP). Stored on Cloudinary when configured, or in PostImage as a fallback. */
+export async function uploadPhoto(input: unknown) {
+  return run([], z.object({ data: z.string().max(280_000, "That photo is too large.") }), input, async ({ data }, user) => {
+    await rateLimit("avatar", user.id, 15, 86_400);
+    const buf = Buffer.from(data, "base64");
+    if (buf.length > MAX_DP || buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) {
+      throw new UserError("That photo couldn't be read. Try a JPEG or PNG.");
+    }
+    const made = new PostImage({ owner: user.id }), id = String(made._id);
+    const cloud = cloudPhotos() && (await putPhoto(id, buf).then(() => true, (err: Error) => { console.warn("[dp]", err.message); return false; }));
+    await PostImage.create({ _id: made._id, owner: user.id, cloud, ...(!cloud && { data: buf }) } as object);
+    const url = cloud ? (photoUrl(id)?.replace("{w}", "400") ?? `/api/community/image/${id}`) : `/api/community/image/${id}`;
+    await User.updateOne({ _id: user.id }, { $set: { photo: url, photoCustom: true, photoHidden: false } });
+    revalidatePath("/", "layout");
+    return { message: "Profile photo updated", data: { url } };
+  });
+}
+
+/** Hiding takes the photo out of the database, so no page can show it by mistake. Showing clears custom override if hidden. */
 export async function hidePhoto(input: unknown) {
   return run([], z.object({ hide: z.boolean() }), input, async ({ hide }, user) => {
-    await User.updateOne({ _id: user.id }, { $set: { photoHidden: hide, ...(hide && { photo: "" }) } });
+    await User.updateOne({ _id: user.id }, { $set: { photoHidden: hide, ...(hide && { photo: "", photoCustom: false }) } });
     revalidatePath("/", "layout");
     return { message: hide ? "Your photo is hidden" : "Your photo is back" };
   });

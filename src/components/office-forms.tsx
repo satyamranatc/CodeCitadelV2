@@ -1,12 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { nameProblem } from "@/lib/person-name";
-import { updateProfile } from "@/server/actions/account";
+import { updateProfile, uploadPhoto } from "@/server/actions/account";
 import { saveCertificate, updateCallback } from "@/server/actions/office";
 import { saveSubject } from "@/server/actions/syllabus";
 import { Modal, useAction } from "./client";
-import { Button, Field, Panel } from "./ui";
+import { ImagePlus } from "./icons";
+import { Avatar, Button, Field, Panel } from "./ui";
 
 export interface CertValues { id?: string; certificateId: string; studentName: string; courseName: string; issueDate: string; duration: string; grade: string; remarks: string }
 export function CertificateEditor({ value, trigger }: { value: CertValues; trigger: React.ReactNode }) {
@@ -36,9 +38,58 @@ export function FullNameForm({ first, last, className }: { first: string; last: 
     </form>
   );
 }
-export function ProfileForm({ name, className, student }: { name: string; className: string; student: boolean }) {
+async function cropSquare(file: File): Promise<string> {
+  const src = await createImageBitmap(file), canvas = document.createElement("canvas");
+  const min = Math.min(src.width, src.height), sx = (src.width - min) / 2, sy = (src.height - min) / 2;
+  let side = Math.min(512, min), quality = 0.85;
+  for (let i = 0; i < 6; i++) {
+    canvas.width = canvas.height = Math.max(1, side);
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(src, sx, sy, min, min, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/jpeg", quality), data = url.slice(url.indexOf(",") + 1);
+    if (data.length * 0.75 < 180_000) return data;
+    if (quality > 0.6) quality -= 0.1; else side = Math.round(side * 0.8);
+  }
+  throw new Error("too large");
+}
+
+export function PhotoPicker({ name, photo, size = "lg" }: { name: string; photo?: string; size?: "sm" | "lg" }) {
+  const { pending, run } = useAction(), router = useRouter(), picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false), [preview, setPreview] = useState(photo ?? "");
+  async function onFile(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const data = await cropSquare(file);
+      setPreview(`data:image/jpeg;base64,${data}`);
+      run(() => uploadPhoto({ data }), (res) => { if (res?.url) setPreview(res.url); router.refresh(); });
+    } catch { toast.error("That photo couldn't be opened. Try a JPEG or PNG."); }
+    setBusy(false);
+  }
+  return (
+    <div className="flex items-center gap-4">
+      <Avatar name={name} photo={preview} className={size === "lg" ? "size-18 text-2xl" : "size-12 text-base"} />
+      <div>
+        <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Upload profile photo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
+        <Button variant="secondary" size="sm" disabled={busy || pending} onClick={() => picker.current?.click()}><ImagePlus aria-hidden />{busy || pending ? "Uploading" : preview ? "Change photo" : "Upload photo"}</Button>
+      </div>
+    </div>
+  );
+}
+
+export function ProfileForm({ name, className, bio = "", link = "", student }: { name: string; className: string; bio?: string; link?: string; student: boolean }) {
   const { pending, run } = useAction();
-  return <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => updateProfile({ name: f.get("name"), className: f.get("className") ?? className })); }}><Field label="Name" hint={student ? "Your first and last name, in English letters only. It goes on your attendance, results and certificates." : "Shown to your students."}><input className="field" name="name" required maxLength={100} defaultValue={name} /></Field>{student && <Field label="Class or course"><input className="field" name="className" maxLength={50} defaultValue={className} /></Field>}<Button type="submit" disabled={pending}>Save profile</Button></form>;
+  const [words, setWords] = useState(bio);
+  return (
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => updateProfile({ name: f.get("name"), className: f.get("className") ?? className, bio: words, link: String(f.get("link") ?? "") })); }}>
+      <Field label="Name" hint={student ? "Your first and last name, in English letters only. It goes on your attendance, results and certificates." : "Shown to your students."}><input className="field" name="name" required maxLength={100} defaultValue={name} /></Field>
+      {student && <Field label="Class or course"><input className="field" name="className" maxLength={50} defaultValue={className} /></Field>}
+      <Field label="Bio" hint={<span className="flex justify-between gap-4"><span>Shown on your Community profile.</span><span className="num shrink-0">{160 - words.length}</span></span>}><textarea className="field" name="bio" rows={3} maxLength={160} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Write a short line about what you're learning or building." /></Field>
+      <Field label="Profile link (optional)" hint="GitHub, LinkedIn, or portfolio."><input className="field" type="url" name="link" maxLength={200} defaultValue={link} placeholder="https://github.com/" /></Field>
+      <Button type="submit" disabled={pending}>Save profile</Button>
+    </form>
+  );
 }
 export function EnquiryForm({ id, status, notes }: { id: string; status: string; notes: string }) {
   const { pending, run } = useAction();

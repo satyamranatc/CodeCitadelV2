@@ -67,8 +67,8 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   const verified = profile.email_verified === true;
   const bySub = await read(profile.sub, () => User.findOne({ $or: [{ auth0Id: profile.sub }, { externalId: profile.sub }] }).lean<UserDoc>().exec());
   const photo = googlePhoto(profile.picture);
-  // Written only when it changes, so people who joined before photos were shown get theirs on their next visit.
-  if (bySub && photo && !bySub.photoHidden && bySub.photo !== photo) { await User.updateOne({ _id: bySub._id, photoHidden: { $ne: true } }, { $set: { photo } }); bySub.photo = photo; }
+  // Written only when it changes, so people who joined before photos were shown get theirs on their next visit. Custom uploads are never overwritten.
+  if (bySub && photo && !bySub.photoHidden && !bySub.photoCustom && bySub.photo !== photo) { await User.updateOne({ _id: bySub._id, photoHidden: { $ne: true }, photoCustom: { $ne: true } }, { $set: { photo } }); bySub.photo = photo; }
   if (bySub) return { state: "ok", user: toSession(bySub, verified), verified };
 
   const email = profile.email?.trim().toLowerCase();

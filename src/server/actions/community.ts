@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
 import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
@@ -8,6 +9,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
+import { aethriaReactToPost, maybePublishAethriaPost } from "../aethria";
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
@@ -17,7 +19,8 @@ const refresh = () => revalidatePath("/community", "layout");
 const MAX_PHOTO = 200_000;
 /** Photos share the free 512 MB database with everything else, so together they may use about 240 MB. */
 const MAX_PHOTOS = 1200;
-const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 5);
+const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 10);
+const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
 
 /** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. */
 async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "follow", post: string | null = null) {
@@ -28,10 +31,11 @@ async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "
 const postSchema = z.object({
   kind: z.enum(KINDS).default("talk"), group: z.union([z.literal(""), zId]).nullish(),
   text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
+  tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   image: z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, group, text, code, image }, user) => {
+  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image }, user) => {
     if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
     await mayWrite(user);
     await rateLimit("post", user.id, 12, 3600);
@@ -51,7 +55,12 @@ export async function createPost(input: unknown) {
       await PostImage.create({ _id: made._id, owner: user.id, cloud, ...(!cloud && { data }) } as object);
       saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height, cloud };
     }
-    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags: tagsIn(text), image: saved });
+    const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
+    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags, image: saved });
+    after(async () => {
+      await aethriaReactToPost(String(post._id), { authorId: user.id, text, code: code.trimEnd(), kind, tags });
+      await maybePublishAethriaPost();
+    });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
     const opened = user.role === "student" && counts({ text, code, image });
@@ -179,8 +188,21 @@ export async function pausePosting(input: unknown) {
     return { message: on ? "Posting paused" : "Posting allowed again" };
   });
 }
+/** Teachers and admins can remove any student from the community; nobody can ever remove a teacher. */
+export async function removeMember(input: unknown) {
+  return run(["teacher", "admin"], toggle, input, async ({ id, on }, user) => {
+    if (id === user.id) throw new UserError("You can't remove yourself.");
+    const target = await User.findById(id).select("role").lean<UserDoc>();
+    if (!target) throw new UserError("That person doesn't exist.");
+    if (target.role !== "student") throw new UserError("Teachers cannot be removed from the community.");
+    await Member.updateOne({ _id: id }, { $set: { removed: on, paused: on } }, { upsert: true });
+    refresh();
+    return { message: on ? "Student removed from the community" : "Student restored to the community" };
+  });
+}
 export async function markSeen() {
   return run([], z.object({}), {}, async (_d, user) => {
     await Member.updateOne({ _id: user.id }, { $set: { seenAt: new Date() } }, { upsert: true });
+    revalidatePath("/", "layout");
   });
 }

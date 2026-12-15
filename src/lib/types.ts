@@ -12,7 +12,7 @@ export type Role = "admin" | "teacher" | "student";
 export interface UserDoc {
   _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
   role: Role | null; isApproved: boolean; class: string; rollNumber: string;
-  profileImage: string; photo?: string; photoHidden?: boolean; enrolledSubjects: string[]; createdAt: Date;
+  profileImage: string; photo?: string; photoHidden?: boolean; photoCustom?: boolean; enrolledSubjects: string[]; createdAt: Date;
 }
 
 export interface Lecture {
@@ -217,7 +217,7 @@ export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
-export interface MemberDoc { _id: Id; bio: string; link?: string; following: Id[]; paused: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+export interface MemberDoc { _id: Id; bio: string; link?: string; following: Id[]; paused: boolean; removed?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
 
 /* ---- Exam feedback ---- */

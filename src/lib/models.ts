@@ -35,7 +35,7 @@ export const User = model<T.UserDoc>("User", new Schema({
   isApproved: { type: Boolean, default: false },
   class: str(),
   rollNumber: { type: String, default: () => `STU-${Math.floor(100000 + Math.random() * 900000)}` },
-  profileImage: str(), photo: String, photoHidden: Boolean, enrolledSubjects: { type: [String], default: [] },
+  profileImage: str(), photo: String, photoHidden: Boolean, photoCustom: Boolean, enrolledSubjects: { type: [String], default: [] },
 }, timestamps));
 
 const evaluation = new Schema({
@@ -276,7 +276,7 @@ export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ ow
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), following: [Ref], paused: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },

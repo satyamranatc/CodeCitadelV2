@@ -4,16 +4,16 @@ import { UserError } from "@/lib/action";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Batch, Exam, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
+import { Attempt, Batch, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
-import { groupNames } from "./groups";
+import { groupMeta } from "./groups";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; code: string; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string } | null;
+  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
@@ -50,25 +50,33 @@ export async function refuseInExam(user: ReadyUser) {
   if (await inExam(user)) throw new UserError("The community is closed to you until your exam ends.");
 }
 
+/** True when a student was removed from the community by a teacher. Teachers can never be removed. */
+export const isRemovedFromCommunity = async (user: ReadyUser) => {
+  if (user.role !== "student") return false;
+  const me = await Member.findById(user.id).select("removed").lean<MemberDoc>();
+  return Boolean(me?.removed);
+};
+
 /** Everyone who writes here passes this first. */
 export async function mayWrite(user: ReadyUser) {
-  const [me] = await Promise.all([Member.findById(user.id).select("paused").lean<MemberDoc>(), refuseInExam(user)]);
+  const [me] = await Promise.all([Member.findById(user.id).select("paused removed").lean<MemberDoc>(), refuseInExam(user)]);
+  if (user.role === "student" && me?.removed) throw new UserError("You have been removed from the community by a teacher.");
   if (me?.paused) throw new UserError("A teacher has paused your posting. Talk to them about it.");
 }
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, code: 1, image: 1, group: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
 
 async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
-  const [who, groups] = await Promise.all([peopleById(rows.map((r) => r.author)), groupNames(rows.flatMap((r) => r.group ?? []))]);
+  const [who, groups] = await Promise.all([peopleById(rows.map((r) => r.author)), groupMeta(rows.flatMap((r) => r.group ?? []), user.id)]);
   return rows.map((r) => {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = author.id === user.id || canModerate(user, author.role);
     return {
-      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group } : null,
+      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
     };
   });
@@ -85,10 +93,27 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
   if (q.tab === "photos") match.image = { $ne: null };
   if (q.tab === "saved") match.saves = oid(user.id);
-  if (q.tab === "following") match.author = { $in: [oid(user.id), ...((await Member.findById(user.id).select("following").lean<MemberDoc>())?.following ?? [])] };
+  if (q.tab === "following") {
+    const [me, myGroups] = await Promise.all([Member.findById(user.id).select("following").lean<MemberDoc>(), Group.find({ members: user.id }).distinct("_id")]);
+    const people = [oid(user.id), ...(me?.following ?? [])];
+    match.$and = [...((match.$and as object[]) ?? []), { $or: [{ author: { $in: people } }, ...(myGroups.length ? [{ group: { $in: myGroups } }] : [])] }];
+  }
   const rows = await Post.aggregate<Shaped>([{ $match: match }, { $sort: { _id: -1 } }, { $limit: PAGE + 1 }, ...shape(user.id)]);
   const posts = await views(rows.slice(0, PAGE), user);
   return { posts, next: rows.length > PAGE ? posts.at(-1)!.id : null };
+}
+/** People this user follows, for the circle DP filter bar at the top of Community. */
+export async function followingPeople(userId: string): Promise<(Person & { recent: boolean })[]> {
+  const me = await Member.findById(userId).select("following").lean<MemberDoc>();
+  const ids = me?.following ?? [];
+  if (!ids.length) return [];
+  const since = mongoose.Types.ObjectId.createFromTime(Math.floor(Date.now() / 1000) - 86_400);
+  const [who, activeIds] = await Promise.all([
+    peopleById(ids),
+    Post.distinct("author", { _id: { $gt: since }, author: { $in: ids }, ...OUR_POST }),
+  ]);
+  const active = new Set(activeIds.map(String));
+  return ids.map((id) => who(id)).filter((p) => p.id).map((p) => ({ ...p, recent: active.has(p.id) })).sort((a, b) => Number(b.recent) - Number(a.recent));
 }
 /** Who has posted in the last day, newest first. */
 export const recentAuthors = (page: FeedPage) => { const since = new Date(Date.now() - 86_400_000).toISOString(); return [...new Map(page.posts.filter((p) => p.at > since && p.author.id).map((p) => [p.author.id, p.author])).values()]; };
@@ -106,7 +131,7 @@ export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
   const [person, member, me, followers, posts] = await Promise.all([User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
-  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
+  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 
@@ -122,6 +147,12 @@ export async function around(user: ReadyUser) {
   const known = new Set([user.id, ...(me?.following ?? []).map(String)]);
   const ids = [...new Set([...teachers, ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
   return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: Boolean(newest && (!me?.seenAt || newest.at > me.seenAt)) };
+}
+
+export async function unreadCount(userId: string): Promise<number> {
+  await connectDb();
+  const me = await Member.findById(userId).select("seenAt").lean<MemberDoc>();
+  return Notice.countDocuments({ to: userId, ...(me?.seenAt ? { at: { $gt: me.seenAt } } : {}) });
 }
 
 export async function activity(user: ReadyUser) {

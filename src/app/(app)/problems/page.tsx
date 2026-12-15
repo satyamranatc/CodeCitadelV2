@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { ArrowRight, Check, Lock } from "@/components/icons";
+import { ArrowRight, BarChart3, Brush, Check, Code2, Lock } from "@/components/icons";
 import { InView } from "@/components/in-view";
 import Link from "@/components/link";
 import { Badge, cx, Empty, LinkButton, Meter, PageHeader, Panel, Ring } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
+import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
 import { needed } from "@/lib/logic";
+import { designProgress } from "@/server/design";
 import { openLabs } from "@/server/labs";
 import { logicSummary, workbook } from "@/server/logic";
 import { unlockOf } from "@/server/unlock";
@@ -16,13 +18,58 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const { stage } = await searchParams, staff = user.role !== "student";
-  const [b, s] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id)]), now = b.stages[b.shown]!;
+  const [b, s, design] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id)]), now = b.stages[b.shown]!;
   // One level is open when the page arrives: the one being worked on.
   const current = Math.max(0, b.levels.findIndex((l) => l.open && l.done < l.problems.length));
   return (
     <>
-      <PageHeader title="Practice" lead={`${b.total} questions, from your first line of code to recursion, in Python, C, C++, Java or JavaScript.`}>{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
-      {!staff && <Panel className="mb-8 overflow-hidden">
+      <PageHeader title="Practice" lead="Pick a track to practise: Core Coding, Web design, or Data Analytics.">{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
+      <section aria-label="Practice tracks" className="mb-8 grid gap-4 md:grid-cols-3">
+        <Panel className="flex flex-col justify-between p-5 border-brand/50">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Code2 className="size-5" aria-hidden /></span>
+              <Badge tone="brand">{staff ? `${b.total} problems` : `${b.solved} of ${b.total}`}</Badge>
+            </div>
+            <h2 className="mt-4 text-xl">Core Coding</h2>
+            <p className="mt-1 text-sm text-muted">Logic workbook and coding problems in Python, C, C++, Java and JavaScript.</p>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <a href="#workbook" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-medium text-on-brand hover:bg-brand-strong">Open workbook<ArrowRight className="size-4" aria-hidden /></a>
+            <LinkButton href="/labs" variant="secondary" size="sm">Labs</LinkButton>
+          </div>
+        </Panel>
+        <Panel className="flex flex-col justify-between p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="grid size-10 place-items-center rounded-xl bg-gold-soft text-gold"><Brush className="size-5" aria-hidden /></span>
+              <Badge tone="gold">{staff ? `${DESIGN_TASKS.length} designs` : `${design.solved} of ${DESIGN_TASKS.length}`}</Badge>
+            </div>
+            <h2 className="mt-4 text-xl">Web</h2>
+            <p className="mt-1 text-sm text-muted">Build real HTML &amp; CSS layouts checked pixel by pixel, plus browser Web Labs.</p>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <LinkButton href="/design" size="sm">Design practice<ArrowRight className="size-4" aria-hidden /></LinkButton>
+            <LinkButton href="/labs/new?lang=html" variant="secondary" size="sm">Web lab</LinkButton>
+          </div>
+        </Panel>
+        <Panel className="flex flex-col justify-between p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="grid size-10 place-items-center rounded-xl bg-sunken text-ink"><BarChart3 className="size-5" aria-hidden /></span>
+              <Badge tone="neutral">SQL &amp; BI</Badge>
+            </div>
+            <h2 className="mt-4 text-xl">Data Analytics</h2>
+            <p className="mt-1 text-sm text-muted">Interactive SQL queries, Power BI concepts, and Python data exercises.</p>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <LinkButton href="/notes/sql" size="sm">SQL notes<ArrowRight className="size-4" aria-hidden /></LinkButton>
+            <LinkButton href="/notes/power-bi" variant="secondary" size="sm">Power BI</LinkButton>
+            <LinkButton href="/labs/new?lang=sql" variant="secondary" size="sm">SQL lab</LinkButton>
+          </div>
+        </Panel>
+      </section>
+      {!staff && <Panel id="workbook" className="mb-8 overflow-hidden scroll-mt-8">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-5 p-5 sm:p-7">
           <div className="min-w-0 flex-1 basis-60">{b.next ? <><p className="text-muted">{b.next.half ? "Pick up where you left off" : b.solved ? "Next for you" : "Start here"}</p><h2 className="mt-0.5 text-2xl">{b.next.title}</h2><p className="text-muted">{b.next.where}</p></> : <><h2 className="text-2xl">You solved all of them</h2><p className="text-muted">Try them again in another language.</p></>}</div>
           {b.next && <LinkButton href={`/problems/${b.next.id}`} className="shrink-0 max-sm:w-full">{b.next.half ? "Continue" : "Solve it"}<ArrowRight aria-hidden /></LinkButton>}

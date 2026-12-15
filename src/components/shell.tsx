@@ -1,5 +1,5 @@
 "use client";
-import { Brush, Bulb, ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
+import { Bulb, ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -20,7 +20,7 @@ type Item = [href: string, label: string, icon: Icon];
 const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], IDEAS: Item = ["/projects", "Project ideas", Bulb], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], AWARDS: Item = ["/certificates", "Certificates", Award];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
-  student: [["", [HOME, CLASSES, TIMES, EXAMS]], ["Learn and practise", [NOTES, ["/problems", "Practice", Dumbbell], ["/design", "Design practice", Brush], ["/labs", "Labs", Code2], IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [["/results", "Report card", BarChart3], BOARD, TALK]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Quick links", [["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, IDEAS]]],
   admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
@@ -28,13 +28,16 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
 const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
-function NavList({ role, onGo }: { role: Role; onGo?: () => void }) {
+function NavList({ role, unread, onGo }: { role: Role; unread: number; onGo?: () => void }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   return (
     <LayoutGroup id={id}>{[...NAV[role], ["", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
-      <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="mb-1 px-4 text-sm! font-medium! text-muted [font-stretch:100%]">{title}</h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => (
-        <li key={href}><Link href={href} onClick={onGo} aria-current={active(path, href) ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", active(path, href) ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{active(path, href) && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={active(path, href)} className="size-[1.3rem]" />{label}</Link></li>
-      ))}</ul></div>))}
+      <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="mb-1 px-4 text-sm! font-medium! text-muted [font-stretch:100%]">{title}</h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
+        const on = active(path, href), count = href === "/community" ? unread : 0;
+        return (
+          <li key={href}><Link href={href} onClick={onGo} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} className="size-[1.3rem]" /><span className="truncate">{label}</span>{count > 0 && <span aria-label={`${count} unread`} className={cx("num ml-auto inline-flex min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Link></li>
+        );
+      })}</ul></div>))}
     </LayoutGroup>
   );
 }
@@ -85,7 +88,7 @@ function AppBar({ role }: { role: Role }) {
   );
 }
 
-function TabBar({ role, name, photo }: { role: Role; name: string; photo?: string }) {
+function TabBar({ role, unread, name, photo }: { role: Role; unread: number; name: string; photo?: string }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   const tabs = TABS[role], inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
   const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
@@ -94,11 +97,11 @@ function TabBar({ role, name, photo }: { role: Role; name: string; photo?: strin
     <LayoutGroup id={id}>
       <m.nav layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden", "grid-cols-5")} aria-label="Main">
         {tabs.map(([href, label, Icon]) => {
-          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams");
-          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{label}</Link>;
+          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams"), count = href === "/community" ? unread : 0;
+          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</span>{label}</Link>;
         })}
         <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<Menu className="my-1 size-5.5" aria-hidden />More</button>}>
-          {(close) => <><NavList role={role} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} photo={photo} role={role} /></div><SignOut /></div></>}
+          {(close) => <><NavList role={role} unread={unread} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} photo={photo} role={role} /></div><SignOut /></div></>}
         </Modal>
       </m.nav>
     </LayoutGroup>
@@ -107,7 +110,7 @@ function TabBar({ role, name, photo }: { role: Role; name: string; photo?: strin
 
 /** A teacher's coding problem opens in Labs by its id, and homework is never locked. */
 const isWork = (path: string) => /^\/labs\/[a-f\d]{24}$/.test(path);
-export function Shell({ name, photo, role, unlock, children }: { unlock: Unlock | null; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+export function Shell({ name, photo, role, unlock, unread = 0, children }: { unlock: Unlock | null; unread?: number; name: string; photo?: string; role: Role; children: React.ReactNode }) {
   const [tool, setTool] = useState<string | null>(null), shut = unlock?.open === false;
   // One listener for every link on every page, so nothing new has to remember to ask.
   const stopLocked = (e: MouseEvent) => {
@@ -120,7 +123,7 @@ export function Shell({ name, photo, role, unlock, children }: { unlock: Unlock 
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
         <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
-        <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} /></m.nav>
+        <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} unread={unread} /></m.nav>
         {role !== "admin" && <GetApp />}
         <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forget}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
       </aside>
@@ -128,7 +131,7 @@ export function Shell({ name, photo, role, unlock, children }: { unlock: Unlock 
         <AppBar role={role} />
         <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9 has-data-workspace:max-w-none has-data-workspace:py-4 lg:has-data-workspace:px-5">{children}</main>
       </div>
-      <TabBar role={role} name={name} photo={photo} />
+      <TabBar role={role} unread={unread} name={name} photo={photo} />
     </div>
   );
 }

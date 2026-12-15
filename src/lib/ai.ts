@@ -237,16 +237,29 @@ const AUTHOR = "You write clear, accurate computer science questions for Indian 
 export async function generateQuestions(input: {
   topic: string; subject: string; mcqCount: number; codeCount: number; difficulty: string; language: string;
 }) {
-  const wanted = z.object({ mcq: good(mcq), coding: good(practical) }).refine((r) => r.mcq.length >= Math.ceil(input.mcqCount / 2) && r.coding.length >= Math.ceil(input.codeCount / 2), "too few usable questions");
-  const result = await askJson(wanted, AUTHOR,
-    `Subject: ${input.subject}. Difficulty: ${input.difficulty}. Coding language: ${input.language}.
+  const BATCH = 20;
+  const allMcq: z.output<typeof mcq>[] = [];
+  let allCoding: z.output<typeof practical>[] = [];
+  let left = input.mcqCount, codeLeft = input.codeCount;
+  // Batch large MCQ requests so the model doesn't truncate long outputs, while still allowing unlimited count.
+  while (left > 0 || codeLeft > 0) {
+    const takeMcq = Math.min(left, BATCH), takeCode = codeLeft;
+    const seen = allMcq.length ? `\nDo not repeat any of these already-written questions:\n${allMcq.map((q) => `- ${q.question.slice(0, 120)}`).join("\n")}` : "";
+    const wanted = z.object({ mcq: good(mcq), coding: good(practical) }).refine((r) => r.mcq.length >= Math.ceil(takeMcq / 2) && r.coding.length >= Math.ceil(takeCode / 2), "too few usable questions");
+    const result = await askJson(wanted, AUTHOR,
+      `Subject: ${input.subject}. Difficulty: ${input.difficulty}. Coding language: ${input.language}.
 Source notes or topic:
 """
 ${input.topic.slice(0, 12000)}
 """
-Write ${input.mcqCount} multiple-choice questions and ${input.codeCount} coding questions.
-Return {"mcq": [${MCQ_SHAPE}], "coding": [${CODE_SHAPE}]}. Use an empty array for a count of 0.${input.codeCount ? `\n${CODE_RULES}` : ""}`, undefined, { budgetMs: 52_000 });
-  return { mcq: result.mcq.slice(0, input.mcqCount), coding: result.coding.slice(0, input.codeCount) };
+Write ${takeMcq} multiple-choice questions and ${takeCode} coding questions.${seen}
+Return {"mcq": [${MCQ_SHAPE}], "coding": [${CODE_SHAPE}]}. Use an empty array for a count of 0.${takeCode ? `\n${CODE_RULES}` : ""}`, undefined, { budgetMs: 52_000 });
+    allMcq.push(...result.mcq.slice(0, takeMcq));
+    if (takeCode) allCoding = result.coding.slice(0, takeCode);
+    left -= takeMcq;
+    codeLeft = 0;
+  }
+  return { mcq: allMcq.slice(0, input.mcqCount), coding: allCoding.slice(0, input.codeCount) };
 }
 
 export const draftLiveMcq = (prompt: string) =>

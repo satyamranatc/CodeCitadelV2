@@ -114,7 +114,7 @@ export async function deleteQuestion(input: unknown) {
   });
 }
 export async function importQuestions(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, rows: z.array(z.record(z.string(), z.unknown())).min(1, "That file has no rows.").max(500, "Import at most 500 rows at a time.") }), input, async ({ examId, rows }, user) => {
+  return run([...STAFF], z.object({ examId: zId, rows: z.array(z.record(z.string(), z.unknown())).min(1, "That file has no rows.") }), input, async ({ examId, rows }, user) => {
     await assertEditable(examId, user);
     const parsed = rows.map(parseRow);
     const good = parsed.flatMap((r) => (r.ok ? [r.question] : []));
@@ -126,7 +126,7 @@ export async function importQuestions(input: unknown) {
   });
 }
 export async function copyFromBank(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.").max(200) }), input, async ({ examId, questionIds }, user) => {
+  return run([...STAFF], z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.") }), input, async ({ examId, questionIds }, user) => {
     await assertEditable(examId, user);
     const own = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).distinct("_id");
     const qs = await Question.find({ _id: { $in: questionIds }, examId: { $in: own } }).lean<QuestionDoc[]>();
@@ -136,7 +136,7 @@ export async function copyFromBank(input: unknown) {
   });
 }
 export async function generateWithAi(input: unknown) {
-  const schema = z.object({ examId: zId, topic: zText(12_000, "Topic or notes"), mcqCount: z.number().int().min(0).max(25), codeCount: z.number().int().min(0).max(5), difficulty: z.enum(["easy", "medium", "hard"]) });
+  const schema = z.object({ examId: zId, topic: zText(12_000, "Topic or notes"), mcqCount: z.number().int().min(0), codeCount: z.number().int().min(0).max(5), difficulty: z.enum(["easy", "medium", "hard"]) });
   return run([...STAFF], schema, input, async ({ examId, topic, mcqCount, codeCount, difficulty }, user) => {
     if (!mcqCount && !codeCount) throw new UserError("Ask for at least one question.");
     await assertEditable(examId, user);
