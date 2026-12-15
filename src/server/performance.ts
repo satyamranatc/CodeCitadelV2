@@ -1,7 +1,7 @@
 import "server-only";
 import mongoose from "mongoose";
 import { dayKey } from "@/lib/format";
-import { Classwork, Interview, LiveActivity, LiveResponse, Post, Reply, Submission } from "@/lib/models";
+import { Classwork, Interview, LiveActivity, LiveResponse, OUR_POST, Post, Reply, Submission } from "@/lib/models";
 import { buildPerformance, type Lately } from "@/lib/performance";
 import type { ReadyUser } from "@/lib/session";
 import type { ClassworkDoc, InterviewDoc, LiveActivityDoc, LiveResponseDoc, PostDoc, ReplyDoc, SubmissionDoc } from "@/lib/types";
@@ -25,7 +25,7 @@ export async function performanceOf(student: ReadyUser) {
     LiveResponse.find({ student: id }).select("activity isCorrect marksEarned pendingReview").batchSize(2000).lean<LiveResponseDoc[]>().then(async (rows) => ({ rows, marks: new Map((await LiveActivity.find({ _id: { $in: rows.map((a) => a.activity) } }).select("marks").lean<LiveActivityDoc[]>()).map((a) => [String(a._id), a.marks])) })),
     logicSummary(id), labDays(id), readingOf(id),
     Interview.find({ _id: { $gte: `${id}:`, $lt: `${id};` }, status: "done" }).select("role createdAt report.overall").sort({ _id: -1 }).lean<InterviewDoc[]>(),
-    Post.find({ author: id }).select("createdAt").sort({ _id: -1 }).limit(500).lean<PostDoc[]>(), Reply.find({ author: id }).select("createdAt").sort({ _id: -1 }).limit(500).lean<ReplyDoc[]>(),
+    Post.find({ author: id, ...OUR_POST }).select("createdAt").sort({ _id: -1 }).limit(500).lean<PostDoc[]>(), Reply.find({ author: id }).select("createdAt").sort({ _id: -1 }).limit(500).lean<ReplyDoc[]>(),
   ]);
   const turned = new Map(subs.map((s) => [String(s.classwork), s])), done = work.flatMap((w) => { const s = turned.get(String(w._id)); return s ? [{ w, s }] : []; }), now = Date.now();
   // Marks still to come don't count against anyone, and neither does work that was due before they joined.

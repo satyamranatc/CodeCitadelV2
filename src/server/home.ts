@@ -2,7 +2,7 @@ import "server-only";
 import type { HomeCard, Insights } from "@/lib/app-api";
 import { cached } from "@/lib/cached";
 import { dayKey } from "@/lib/format";
-import { Announcement, Attempt, Feedback, Post, User } from "@/lib/models";
+import { Announcement, Attempt, Feedback, OUR_POST, Post, User } from "@/lib/models";
 import { mergeTopics } from "@/lib/report-core";
 import type { ReadyUser } from "@/lib/session";
 import type { AnnouncementDoc, AttemptDoc, ExamDoc, FeedbackDoc, PostDoc, UserDoc } from "@/lib/types";
@@ -37,8 +37,8 @@ export const insightsFor = (user: ReadyUser, exams: ExamDoc[]) => cached(`insigh
   const since = new Date(Date.now() - 30 * DAY), titles = new Map(exams.map((e) => [String(e._id), e.title]));
   const [rows, posts, reported] = await Promise.all([
     Attempt.find({ examId: { $in: exams.map((e) => e._id) }, status: { $ne: "in-progress" }, submittedAt: { $gt: since } }).select("examId studentId percentage submittedAt answers.needsReview").sort({ submittedAt: -1 }).limit(3000).lean<AttemptDoc[]>(),
-    Post.find().sort({ _id: -1 }).limit(3).select("author text image replies createdAt").lean<PostDoc[]>(),
-    Post.countDocuments({ "reports.0": { $exists: true } }),
+    Post.find(OUR_POST).sort({ _id: -1 }).limit(3).select("author text image replies createdAt").lean<PostDoc[]>(),
+    Post.countDocuments({ "reports.0": { $exists: true }, ...OUR_POST }),
   ]);
   const marked = rows.filter((a) => !a.answers.some((x) => x.needsReview)), mean = (l: AttemptDoc[]) => Math.round(l.reduce((n, a) => n + a.percentage, 0) / l.length);
   const struggling = [...Map.groupBy(marked, (a) => String(a.studentId))].filter(([, l]) => l.length >= 2 && mean(l) < 50).sort((a, b) => mean(a[1]) - mean(b[1])).slice(0, 5);

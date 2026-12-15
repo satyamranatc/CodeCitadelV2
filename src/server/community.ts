@@ -4,7 +4,7 @@ import { UserError } from "@/lib/action";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Batch, Exam, Member, Notice, Post, Reply, User } from "@/lib/models";
+import { Attempt, Batch, Exam, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
@@ -77,7 +77,7 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
 /** Reported by this many people, a post leaves the feed for everyone but staff and its writer until a teacher has looked. */
 const HIDE_AT = 3;
 export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
-  const match: Record<string, unknown> = isStaff(user) ? {} : { $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] };
+  const match: Record<string, unknown> = isStaff(user) ? { ...OUR_POST } : { ...OUR_POST, $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] };
   if (q.before && isValidObjectId(q.before)) match._id = { $lt: oid(q.before) };
   if (q.by) { if (!isValidObjectId(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
   if (q.group) { if (!isValidObjectId(q.group)) return { posts: [], next: null }; match.group = oid(q.group); }
@@ -94,7 +94,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
 export const recentAuthors = (page: FeedPage) => { const since = new Date(Date.now() - 86_400_000).toISOString(); return [...new Map(page.posts.filter((p) => p.at > since && p.author.id).map((p) => [p.author.id, p.author])).values()]; };
 export async function onePost(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  return (await views(await Post.aggregate<Shaped>([{ $match: { _id: oid(id) } }, ...shape(user.id)]), user))[0] ?? null;
+  return (await views(await Post.aggregate<Shaped>([{ $match: { _id: oid(id), ...OUR_POST } }, ...shape(user.id)]), user))[0] ?? null;
 }
 async function replyViews(rows: ReplyDoc[], user: ReadyUser): Promise<ReplyView[]> {
   const who = await peopleById(rows.map((r) => r.author));
@@ -104,7 +104,7 @@ export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(a
 
 export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  const [person, member, me, followers, posts] = await Promise.all([User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id })]);
+  const [person, member, me, followers, posts] = await Promise.all([User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
   return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role) };
 }
@@ -115,7 +115,7 @@ const recent = (days: number) => ({ $match: { _id: { $gt: mongoose.Types.ObjectI
 export async function around(user: ReadyUser) {
   const [tags, active, me, newest, teachers] = await Promise.all([
     cached("community:tags", 60_000, () => Post.aggregate<{ _id: string; n: number }>([recent(30), { $unwind: "$tags" }, { $group: { _id: "$tags", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 8 }])),
-    cached("community:active", 60_000, () => Post.aggregate<{ _id: Id }>([recent(60), { $group: { _id: "$author", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 30 }])),
+    cached("community:active", 60_000, () => Post.aggregate<{ _id: Id }>([recent(60), { $match: OUR_POST }, { $group: { _id: "$author", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 30 }])),
     Member.findById(user.id).lean<MemberDoc>(), Notice.findOne({ to: user.id }).sort({ at: -1 }).select("at").lean<NoticeDoc>(),
     user.role === "student" ? Batch.distinct("teacherId", { students: user.id }) : [],
   ]);
@@ -132,7 +132,7 @@ export async function activity(user: ReadyUser) {
 
 export async function reported(user: ReadyUser) {
   const [posts, replies] = await Promise.all([
-    Post.aggregate<Shaped>([{ $match: { "reports.0": { $exists: true } } }, { $sort: { _id: -1 } }, { $limit: 50 }, ...shape(user.id)]),
+    Post.aggregate<Shaped>([{ $match: { "reports.0": { $exists: true }, ...OUR_POST } }, { $sort: { _id: -1 } }, { $limit: 50 }, ...shape(user.id)]),
     Reply.find({ "reports.0": { $exists: true } }).sort({ _id: -1 }).limit(50).lean<ReplyDoc[]>(),
   ]);
   const views2 = await replyViews(replies, user);

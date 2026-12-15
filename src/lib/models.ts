@@ -266,6 +266,8 @@ export const Post = model<T.PostDoc>("CommunityPost", new Schema({
   image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean }, noId), default: null },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
 }, timestamps), "communityposts");
+/** Another app sharing this database saves its own kind of post here, with `content` in place of `text`. Every list of posts asks for this, so only ours are read. */
+export const OUR_POST = { text: { $type: "string" as const } };
 export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
   post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, reports: [Ref],
 }, timestamps), "communityreplies");

@@ -5,8 +5,10 @@ import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/community";
 import { setProgress } from "@/server/actions/syllabus";
-import { feed, onePost, PAGE, profile, reported } from "@/server/community";
+import { around, feed, onePost, PAGE, profile, reported } from "@/server/community";
 import { groupFor, groupsFor } from "@/server/groups";
+import { insightsFor } from "@/server/home";
+import { unlockOf } from "@/server/unlock";
 import * as groups from "@/server/actions/groups";
 import { pulse } from "@/server/exams";
 
@@ -227,6 +229,22 @@ test("older posts are read again by the admin only, and what fails waits for a p
   expect(await as(admin, () => act.checkOldPosts())).toMatchObject({ ok: true, message: "1 checked, 1 to review" });
   verdict = { ok: true, why: "" };
   expect((await reported(admin)).posts.some((p) => p.id === id)).toBe(true);
+});
+test("a post another app saved in this collection is passed over, and breaks no page", async () => {
+  const id = await postAs(asha), foreign = new Types.ObjectId();
+  await Post.collection.insertOne({ _id: foreign, author: new Types.ObjectId(asha.id), content: "Hello", hashtags: [], likes: [], comments: [], createdAt: new Date(), updatedAt: new Date() });
+  for (const u of [asha, ravi, teacher, admin]) {
+    expect((await feed(u, { by: asha.id })).posts.map((p) => p.id)).toEqual([id]);
+    expect(await onePost(String(foreign), u)).toBeNull();
+    await around(u);
+  }
+  expect((await insightsFor(teacher, [])).posts).toContainEqual(expect.objectContaining({ id, text: "Today I learnt #Python loops" }));
+  expect(await unlockOf(asha)).toMatchObject({ done: 1 });
+  expect(await profile(asha.id, ravi)).toMatchObject({ posts: 1 });
+  await Post.updateMany({ text: { $exists: true } }, { $set: { checkedAt: new Date() } });
+  expect(await as(admin, () => act.checkOldPosts())).toMatchObject({ ok: true, message: "0 checked, 0 to review" });
+  expect(await Post.collection.findOne({ _id: foreign })).not.toHaveProperty("reports");
+  await Post.collection.deleteOne({ _id: foreign });
 });
 test("photos go to Cloudinary when it is set up, and stay in the database when it is down", async () => {
   const image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 10, height: 10 }, calls: string[] = [];

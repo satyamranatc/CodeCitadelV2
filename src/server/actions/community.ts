@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
-import { Member, Notice, Post, PostImage, Reply, User } from "@/lib/models";
+import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
@@ -135,7 +135,7 @@ export async function clearReports(input: unknown) {
 export async function checkOldPosts() {
   return run(["admin"], z.object({}), {}, async (_d, user) => {
     await rateLimit("recheck", user.id, 12, 3600);
-    const rows = await Post.find({ checkedAt: null }).sort({ _id: -1 }).limit(20).select("text code").lean<PostDoc[]>();
+    const rows = await Post.find({ checkedAt: null, ...OUR_POST }).sort({ _id: -1 }).limit(20).select("text code").lean<PostDoc[]>();
     let found = 0, done = 0;
     for (let i = 0; i < rows.length; i += 4) await Promise.all(rows.slice(i, i + 4).map(async (p) => {
       const ok = await checkAgain([p.text, p.code].filter(Boolean).join("\n\n"));
@@ -143,7 +143,7 @@ export async function checkOldPosts() {
       done++; if (!ok) found++;
       await Post.updateOne({ _id: p._id }, { $set: { checkedAt: new Date() }, ...(!ok && { $addToSet: { reports: user.id } }) }, { timestamps: false });
     }));
-    const left = await Post.countDocuments({ checkedAt: null });
+    const left = await Post.countDocuments({ checkedAt: null, ...OUR_POST });
     if (rows.length && !done) throw new UserError("The AI is busy. Try again in a minute.");
     refresh();
     return { message: `${done} checked, ${found} to review${left ? `, ${left} older ones left` : ""}` };
