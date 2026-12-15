@@ -1770,173 +1770,188 @@
    {
     "slug": "introduction-to-ai-ml-and-data-science",
     "title": "Introduction to AI, ML & Data Science",
-    "about": "Overview of Artificial Intelligence, Machine Learning paradigms, Deep Learning, and Mathematical foundations.",
+    "about": "How Artificial Intelligence, Machine Learning, Deep Learning, and Generative AI fit together, the three learning paradigms, essential math, and the end-to-end project lifecycle.",
     "covers": [
      "AI vs ML vs Deep Learning vs GenAI",
-     "Supervised, Unsupervised & Reinforcement Learning Overview",
-     "Mathematical Prerequisites (Linear Algebra, Calculus, Probability, Statistics)",
+     "Supervised, Unsupervised & Reinforcement Learning",
+     "Mathematical Prerequisites",
      "Data Science Project Lifecycle"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "python-for-data-science",
     "title": "Python for Data Science",
-    "about": "Essential Python libraries for data processing and analysis: NumPy, Pandas, Matplotlib, and Seaborn.",
+    "about": "Mastering NumPy arrays and vectorization, Pandas DataFrames, cleaning missing values and outliers, and exploratory data visualization with Matplotlib and Seaborn.",
     "covers": [
      "NumPy N-Dimensional Arrays & Vectorization",
      "Pandas DataFrames, Series & Indexing",
-     "Data Cleaning, Handling Missing Values & Outliers",
+     "Data Cleaning, Missing Values & Outliers",
      "Data Visualization with Matplotlib & Seaborn"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "feature-engineering-and-data-preprocessing",
     "title": "Feature Engineering & Data Preprocessing",
-    "about": "Preparing raw data for machine learning models using encoding, scaling, and dimensionality reduction.",
+    "about": "Turning raw columns into clean model-ready inputs: scaling numbers, encoding categories, selecting informative features, and compressing high-dimensional data with PCA.",
     "covers": [
-     "Numerical Feature Scaling (StandardScaler, MinMaxScaler)",
-     "Categorical Encoding (One-Hot, Label Encoding)",
+     "Numerical Feature Scaling (StandardScaler & MinMaxScaler)",
+     "Categorical Encoding (One-Hot & Label Encoding)",
      "Feature Selection Techniques",
      "Dimensionality Reduction with PCA"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "supervised-machine-learning",
     "title": "Supervised Machine Learning",
-    "about": "Building, training, and tuning classic supervised classification and regression algorithms.",
+    "about": "Building, training, and choosing between core supervised models: Linear & Logistic Regression, Regularization, Decision Trees, Ensembles (Random Forest, XGBoost, LightGBM), SVM, KNN, and Naive Bayes.",
     "covers": [
-     "Linear Regression & Regularization (L1 Ridge, L2 Lasso)",
+     "Linear Regression & Regularization (Ridge & Lasso)",
      "Logistic Regression for Binary & Multiclass",
-     "Decision Trees & Ensemble Methods (Random Forest, XGBoost, LightGBM)",
+     "Decision Trees & Ensemble Methods",
      "Support Vector Machines (SVM)",
      "K-Nearest Neighbors (KNN) & Naive Bayes"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "unsupervised-machine-learning",
     "title": "Unsupervised Machine Learning",
-    "about": "Clustering algorithms, density estimation, and anomaly detection techniques.",
+    "about": "Finding hidden structure in unlabeled data with K-Means, Hierarchical Clustering, DBSCAN, and anomaly detection algorithms.",
     "covers": [
      "K-Means Clustering & Elbow Method",
      "Hierarchical Clustering & Dendrograms",
      "DBSCAN Density-Based Clustering",
      "Anomaly Detection Algorithms"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "model-evaluation-and-hyperparameter-tuning",
     "title": "Model Evaluation & Hyperparameter Tuning",
-    "about": "Evaluating model performance, avoiding overfitting, and optimizing hyperparameter search space.",
+    "about": "Choosing the right classification and regression metrics, avoiding overfitting with K-Fold Cross-Validation, and tuning hyperparameters systematically.",
     "covers": [
-     "Classification Metrics (Accuracy, Precision, Recall, F1-Score, ROC-AUC)",
+     "Classification Metrics (Accuracy, Precision, Recall, F1, ROC-AUC)",
      "Regression Metrics (MSE, RMSE, MAE, R²)",
      "Train/Test Split & K-Fold Cross-Validation",
      "Hyperparameter Tuning (GridSearchCV, RandomizedSearchCV, Optuna)"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "deep-learning-and-neural-networks",
     "title": "Deep Learning & Neural Networks",
-    "about": "Artificial Neural Networks (ANN), activation functions, backpropagation algorithm, and gradient descent.",
+    "about": "Inside Artificial Neural Networks: Perceptrons, Multi-Layer Perceptrons, activation functions, forward pass, backpropagation, loss functions, and modern optimizers.",
     "covers": [
      "Perceptron & Multi-Layer Perceptron (MLP)",
      "Activation Functions (Sigmoid, Tanh, ReLU, Softmax)",
      "Forward Pass & Backpropagation Mathematics",
      "Optimizers (SGD, Adam, RMSprop) & Loss Functions"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "deep-learning-frameworks-pytorch-and-tensorflow",
     "title": "Deep Learning Frameworks (PyTorch & TensorFlow)",
-    "about": "Implementing deep learning models using modern PyTorch tensors, autograd, and neural network modules.",
+    "about": "Building real neural networks with PyTorch tensors, GPU acceleration, `nn.Module`, `Dataset` and `DataLoader` pipelines, and clean training/validation loops.",
     "covers": [
      "PyTorch Tensors & CUDA GPU Acceleration",
-     "PyTorch nn.Module Architecture",
-     "Dataset & DataLoader Pipelines",
+     "PyTorch `nn.Module` Architecture",
+     "`Dataset` & `DataLoader` Pipelines",
      "Training Loops & Validation Metrics"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "computer-vision-and-convolutional-networks",
     "title": "Computer Vision & Convolutional Networks",
-    "about": "Image processing, Convolutional Neural Networks (CNNs), transfer learning, and object detection.",
+    "about": "How computers see images as pixel grids, how Conv2D and Pooling layers extract edges and objects, transfer learning with ResNet/EfficientNet, and real-time object detection with YOLO.",
     "covers": [
      "Computer Vision Basics & Image Representations",
-     "Convolutional Neural Network (CNN) Layers (Conv2D, Pooling, Flatten)",
-     "Pretrained Architectures (ResNet, VGG, EfficientNet)",
+     "Convolutional Neural Network (CNN) Layers",
+     "Pretrained Architectures & Transfer Learning",
      "Object Detection Overview (YOLO)"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "natural-language-processing-nlp",
     "title": "Natural Language Processing (NLP)",
-    "about": "Text processing, tokenization, word embeddings, Recurrent Neural Networks, and LSTMs.",
+    "about": "Turning raw human text into numbers: tokenization, text preprocessing, TF-IDF and Word2Vec embeddings, RNNs, LSTMs, and Sequence-to-Sequence architectures.",
     "covers": [
-     "Text Preprocessing (Tokenization, Stemming, Lemmatization, Stop Words)",
+     "Text Preprocessing (Tokenization, Stemming, Lemmatization)",
      "Vector Representation (TF-IDF, Word2Vec, GloVe)",
      "Recurrent Neural Networks (RNN) & LSTM Architectures",
      "Sequence-to-Sequence Models"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "transformers-and-generative-ai",
     "title": "Transformers & Generative AI",
-    "about": "Self-attention mechanism, Transformer architecture, BERT, GPT models, and GenAI paradigms.",
+    "about": "Understanding Self-Attention, Multi-Head Attention, Encoder vs Decoder Transformers (BERT vs GPT), and how Diffusion Models power modern Generative AI.",
     "covers": [
-     "Self-Attention Mechanism & Multi-Head Attention",
+     "Self-Attention & Multi-Head Attention",
      "Transformer Architecture (Encoder & Decoder)",
-     "BERT for Understanding & GPT for Generation",
+     "BERT for Understanding vs GPT for Generation",
      "Generative AI Foundations & Diffusion Models"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "large-language-models-and-rag-systems",
     "title": "Large Language Models & RAG Systems",
-    "about": "Building AI applications with LLMs, prompt engineering, Retrieval-Augmented Generation (RAG), and vector DBs.",
+    "about": "Prompt engineering strategies, Retrieval-Augmented Generation (RAG) architecture, Vector Databases (FAISS, ChromaDB, Pinecone), and building reliable AI Agents with tools.",
     "covers": [
-     "Prompt Engineering Strategies & In-Context Learning",
+     "Prompt Engineering & In-Context Learning",
      "Retrieval-Augmented Generation (RAG) Architecture",
-     "Vector Databases (Pinecone, ChromaDB, FAISS)",
-     "Building AI Agents with LangChain & LlamaIndex"
-    ]
+     "Vector Databases (FAISS, ChromaDB, Pinecone)",
+     "Building AI Agents with Tools"
+    ],
+    "body": true
    },
    {
     "slug": "fine-tuning-and-model-alignment",
     "title": "Fine-tuning & Model Alignment",
-    "about": "Fine-tuning pretrained LLMs using Parameter-Efficient Fine-Tuning (PEFT/LoRA) and RLHF.",
+    "about": "Adapting pretrained LLMs efficiently with LoRA and QLoRA, aligning behavior with RLHF and DPO, shrinking models with quantization, and running real evaluation benchmarks.",
     "covers": [
      "Parameter-Efficient Fine-Tuning (LoRA & QLoRA)",
-     "Reinforcement Learning from Human Feedback (RLHF)",
-     "Model Quantization (GGUF, AWQ, FP16 vs INT8)",
+     "Reinforcement Learning from Human Feedback (RLHF) & DPO",
+     "Model Quantization (FP16, INT8, INT4, GGUF, AWQ)",
      "Model Evaluation Benchmarking"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "mlops-and-model-deployment",
     "title": "MLOps & Model Deployment",
-    "about": "Deploying AI models to production, API creation, Docker containerization, and model monitoring.",
+    "about": "Shipping AI models safely to real users: exporting artifacts (ONNX, Pickle, TorchScript), serving predictions with FastAPI, containerizing with Docker, and monitoring model drift.",
     "covers": [
-     "Exporting Models (ONNX, Pickle, TorchScript)",
-     "Serving Models via FastAPI / Flask",
+     "Exporting Models (Pickle, ONNX, TorchScript)",
+     "Serving Models via FastAPI",
      "Containerizing ML Services with Docker",
      "MLOps Pipelines & Model Drift Monitoring"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "ai-ethics-and-responsible-ai",
     "title": "AI Ethics & Responsible AI",
-    "about": "Addressing model bias, fairness, transparency, privacy, and safety in AI deployment.",
+    "about": "Detecting and mitigating model bias, explaining black-box predictions with SHAP and LIME, protecting user privacy, and building practical safety guardrails.",
     "covers": [
      "Detecting & Mitigating AI Bias",
      "Explainable AI (SHAP & LIME)",
      "Data Privacy & Synthetic Data Generation",
      "Responsible AI Guardrails"
-    ]
+    ],
+    "body": true
    },
    {
     "slug": "interview-preparation-and-practice",
     "title": "Interview Preparation & Practice",
-    "about": "Mastering Machine Learning & AI technical interviews, ML system design, and coding rounds.",
+    "about": "Cracking AI and Machine Learning interviews: high-frequency conceptual questions, ML system design framework, coding ML algorithms from scratch, LLM/RAG project defense, and resume strategy.",
     "covers": [
      "Core ML & Deep Learning Conceptual Questions",
      "Machine Learning System Design Scenarios",
@@ -1944,7 +1959,8 @@
      "LLM & GenAI Project Discussion",
      "Portfolio Project Defense & Resume Review",
      "Technical & HR Mock Interviews"
-    ]
+    ],
+    "body": true
    }
   ]
  },

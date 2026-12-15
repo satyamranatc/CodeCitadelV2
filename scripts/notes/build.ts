@@ -32,7 +32,7 @@ function parse(text: string, at: string): Block[] {
     if (l.startsWith("```")) {
       const [head = "", typed] = l.slice(3).split(" in="), [kind = "", ...flags] = head.trim().split(" "), from = ++i;
       while (i < L.length && L[i] !== "```") i++;
-      const sql = L.slice(from, i++).join("\n"), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: SUBJECT }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
+      const sql = L.slice(from, i++).join("\n"), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
       if (kind === "run") jobs.push({ at: where, code, program: lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails") });
       out.push(code); continue;
     }
