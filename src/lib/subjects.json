@@ -2321,26 +2321,29 @@
   "chapters": [
    {
     "slug": "understanding-generative-ai",
-    "title": "Understanding Generative AI",
-    "about": "What Generative AI is, how it differs from Traditional and Discriminative AI, the four families of generative models (GANs, VAEs, Diffusion, Autoregressive), and where LLMs fit.",
+    "title": "Understanding Generative AI — The Complete Story",
+    "about": "From rigid rules and sequential RNNs to Transformers and modern Generative AI: a story-first tour with working diagrams, RNN vs LSTM vs Transformer comparisons, and every family of generative models explained from the ground up.",
     "covers": [
-     "What is Generative AI?",
+     "The Big Picture: How Generative AI Works (Working Diagram)",
+     "The Story: Why Earlier AI Hit a Wall (RNN -> LSTM -> Transformer)",
      "Traditional AI vs Discriminative AI vs Generative AI",
-     "Types of Generative Models",
-     "Real-World Applications & Introduction to LLMs"
+     "Every Type of Generative AI Model (Complete Map)"
     ],
     "body": true
    },
    {
     "slug": "understanding-llms",
-    "title": "Understanding LLMs – Large Language Models",
-    "about": "Inside an LLM: tokenization, embeddings, semantic similarity, self-attention, Transformer architecture, encoder vs decoder, context windows, parameters, training vs inference, and pre-training vs fine-tuning.",
+    "title": "Deep Inside LLMs — Every Core Term Explained",
+    "about": "Follow one sentence all the way through a Large Language Model: Tokenization & BPE, Embeddings & Latent Space, Positional Encoding (RoPE), Q/K/V Self-Attention, Multi-Head Attention, Residuals & LayerNorm, KV Cache, Logits/Temperature/Top-P, and the full Pre-training -> SFT -> RLHF lifecycle.",
     "covers": [
-     "What is an LLM & How Does It Work Internally?",
-     "Tokenization & Tokens",
-     "Embeddings & Semantic Similarity",
-     "Attention, Self-Attention & Transformer Architecture",
-     "Parameters, Training vs Inference & Pre-training vs Fine-tuning"
+     "Follow One Sentence Through an LLM",
+     "1. Tokenization, Vocabulary & BPE",
+     "2. Embeddings & Latent Space",
+     "3. Positional Encoding & RoPE",
+     "4. Self-Attention (`Q`, `K`, `V`) & Multi-Head Attention",
+     "5. Residual Connections, LayerNorm, MLP & KV Cache",
+     "6. Logits, Softmax, Temperature, Top-K & Top-P",
+     "7. Deep-Down Training Terms Glossary"
     ],
     "body": true
    },

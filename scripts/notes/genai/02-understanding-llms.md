@@ -1,81 +1,139 @@
-# Understanding LLMs – Large Language Models
-> Inside an LLM: tokenization, embeddings, semantic similarity, self-attention, Transformer architecture, encoder vs decoder, context windows, parameters, training vs inference, and pre-training vs fine-tuning.
+# Deep Inside LLMs — Every Core Term Explained
+> Follow one sentence all the way through a Large Language Model: Tokenization & BPE, Embeddings & Latent Space, Positional Encoding (RoPE), Q/K/V Self-Attention, Multi-Head Attention, Residuals & LayerNorm, KV Cache, Logits/Temperature/Top-P, and the full Pre-training -> SFT -> RLHF lifecycle.
 ---
-## What is an LLM & How Does It Work Internally?
-At its core, an LLM is a giant next-token probability machine. Given a sequence of tokens (`"The capital of India is"`), it assigns a probability to every token in its vocabulary (`50,000` to `250,000` tokens), picks the next token (`" New"`), appends it to the prompt, and repeats until it outputs a stop token.
+## Follow One Sentence Through an LLM
+Imagine you type `"Explain recursion simply"` and press Enter. Behind the scenes, the model does not "understand English words" — it runs a relay race of pure linear algebra and probability. Let's trace **every single deep-down term** in the exact order your sentence hits it.
 
 @art flow
-{"items":[["1. Text input","User prompt string"],["2. Tokenizer","Splits text into integer token IDs"],["3. Embeddings + Positions","Maps each ID to a dense vector"],["4. Transformer Blocks","Self-attention + MLP layers build deep context"],["5. Output Head","Softmax probabilities -> pick next token"]]}
-One forward pass inside an autoregressive Large Language Model.
+{"items":[["1. Tokenizer (BPE)","Text -> integer IDs [1842, 49210, 4192]"],["2. Embeddings + RoPE","IDs -> dense vectors + word-order geometry"],["3. N × Transformer Blocks","Multi-Head Attention + Residual + Norm + MLP"],["4. KV Cache","Reuses past Keys & Values so each new token is fast"],["5. Logits -> Sampling","Softmax + Temperature / Top-P picks next token"]]}
+The exact internal journey of a prompt through a modern Decoder-only LLM.
 @end
 
-## Tokenization & Tokens
-LLMs do not read raw characters or whole words — they use **subword tokenization** (such as **BPE — Byte Pair Encoding**).
-- Common words like `"python"` become a single token.
-- Rare or long words like `"unbelievable"` split into familiar subwords `["un", "believ", "able"]`.
-- **Rule of thumb:** `1 token ≈ 4 English characters ≈ 0.75 words`. A 1,000-word document is roughly `1,300` tokens.
-- APIs bill **per token** (input tokens + output tokens), and every model has a finite **Context Window** (e.g. `128K` to `1M+` tokens) that bounds everything it can "see" at once.
+## 1. Tokenization, Vocabulary & BPE
+A computer cannot multiply the string `"recursion"`. First, a **Tokenizer** splits text into **tokens** and maps each piece to an integer ID from a fixed **Vocabulary** (`50K`–`250K` entries).
+- **BPE (Byte Pair Encoding)** builds that vocabulary by starting with individual characters and repeatedly merging the most frequent adjacent pairs (`"t"+"h" -> "th"`, `"th"+"e" -> "the"`).
+- Common words (`" code"`) become `1` token; rare words (`"electroencephalogram"`) split into familiar chunks so the model never crashes on unseen words.
+- **Why it matters:** Context limits, speed, and API pricing are all measured in **tokens** (`1 token ≈ 4 English characters ≈ 0.75 words`).
 
 ```run
-# Quick token estimator (1 token ~ 4 chars for English text)
-def estimate_tokens(text):
-    return max(1, round(len(text) / 4))
+# Miniature BPE intuition: count the most frequent adjacent character pair
+word = list("low lower lowest")
+pairs = {}
+for a, b in zip(word, word[1:]):
+    if a != " " and b != " ":
+        pairs[(a, b)] = pairs.get((a, b), 0) + 1
 
-sample = "Large Language Models process text as subword tokens, not whole words."
-print(f"Words: {len(sample.split())} | Est. tokens: {estimate_tokens(sample)}")
+top_pair, freq = max(pairs.items(), key=lambda x: x[1])
+print(f"Most frequent pair to merge first: {top_pair} (appears {freq} times)")
 ```
 
-## Embeddings & Semantic Similarity
-Each token ID is looked up in an **embedding table** to get a dense vector of numbers (e.g. `4096` floats). During training, words and sentences with similar meanings drift close together in this vector space.
+## 2. Embeddings & Latent Space
+Next, each token ID looks up its row in a giant **Embedding Matrix** (for example, `100,000 rows × 4,096 columns`). That row of `4,096` numbers is the token's **Embedding** — a coordinate in a high-dimensional **Latent Space** where geometry equals meaning:
+- Synonyms (`"fast"`, `"quick"`) sit near each other.
+- Directions encode relationships (`king - man + woman ≈ queen`).
+- **Cosine Similarity** measures the angle between two vectors (`1.0` = same meaning, `0.0` = unrelated).
 
-We measure closeness using **Cosine Similarity** (`-1` to `+1`), which checks the angle between two vectors:
+## 3. Positional Encoding & RoPE
+Because Self-Attention looks at all tokens at once, without position info `"Dog bites man"` and `"Man bites dog"` would look identical!
+- Early Transformers added sine/cosine waves (**Sinusoidal Positional Encoding**) to each token embedding.
+- Modern LLMs (Llama, Gemini, Qwen, DeepSeek) use **RoPE (Rotary Positional Embedding)**, which rotates each token's `Q` and `K` vectors by an angle proportional to its position so attention naturally measures **relative distance** between words.
+
+## 4. Self-Attention (`Q`, `K`, `V`) & Multi-Head Attention
+Inside every Transformer block, each token projects its embedding into three specialized vectors:
+- **Query (`Q`)** — *"What information am I looking for right now?"*
+- **Key (`K`)** — *"What topic or role do I represent to others?"*
+- **Value (`V`)** — *"Here is the actual meaning I will hand over if you attend to me."*
+
+The **Scaled Dot-Product Attention** formula is `softmax((Q · K^T) / sqrt(d_k)) · V`:
+1. `Q · K^T` scores how relevant every token is to every other token.
+2. Dividing by `sqrt(d_k)` prevents giant dot products from pushing Softmax into flat, zero-gradient extremes.
+3. **Causal Masking** sets future token scores to `-infinity` in Decoder LLMs so token 4 can only look at tokens `1..4`, never peeking ahead at token 5.
+4. **Multi-Head Attention** runs 8 to 128 independent attention heads in parallel — one head tracks pronouns, another tracks syntax, another tracks code indentation — then merges their insights.
 
 ```run
 import math
 
-def cosine(a, b):
-    dot = sum(x * y for x, y in zip(a, b))
-    return dot / (math.hypot(*a) * math.hypot(*b))
+def dot(a, b): return sum(x * y for x, y in zip(a, b))
+def softmax(xs):
+    m = max(xs)
+    exps = [math.exp(x - m) for x in xs]
+    s = sum(exps)
+    return [round(e / s, 3) for e in exps]
 
-# Toy 3D embeddings: [programming, web, cooking]
-python_vec = [0.95, 0.30, 0.02]
-java_vec   = [0.92, 0.25, 0.01]
-pasta_vec  = [0.02, 0.05, 0.98]
+# Causal self-attention: token 2 ("it") can see tokens 0, 1, 2 (future tokens masked)
+q_it = [0.9, 0.2]
+keys = [[0.95, 0.1], [0.1, 0.9], [0.4, 0.4]]   # ["trophy", "suitcase", "it"]
+scale = math.sqrt(len(q_it))
 
-print("Python vs Java :", round(cosine(python_vec, java_vec), 3))
-print("Python vs Pasta:", round(cosine(python_vec, pasta_vec), 3))
+scores = [dot(q_it, k) / scale for k in keys]
+print("Attention weights of 'it' over ['trophy', 'suitcase', 'it']:", softmax(scores))
 ```
 
-## Attention, Self-Attention & Transformer Architecture
-In **Self-Attention**, every token inspects every other token in the prompt to decide which words matter most for understanding it. For example, in *"The trophy didn't fit in the suitcase because it was too big"*, attention links `"it"` strongly to `"trophy"`.
+## 5. Residual Connections, LayerNorm, MLP & KV Cache
+After Multi-Head Attention, four engineering mechanisms make 100-layer LLMs actually train and run fast:
+- **Residual (Skip) Connection (`x + SubLayer(x)`)** — Adds the block's input directly to its output so gradients flow cleanly through 100 layers without vanishing.
+- **LayerNorm / RMSNorm** — Keeps vector numbers nicely scaled inside every layer so activations never explode.
+- **Feed-Forward MLP (SwiGLU)** — Two-thirds of an LLM's parameters live here! While Attention *moves information between tokens*, the MLP *processes and recalls stored facts* per token.
+- **KV Cache** — During text generation, previous tokens' `Key` and `Value` vectors never change. Caching them in GPU VRAM avoids recomputing the whole prompt on every single new word — turning generation from `O(n^2)` per token into `O(n)`!
 
-- **Query (`Q`), Key (`K`), Value (`V`)** — Learned projections that compute `softmax((Q · K^T) / sqrt(d_k)) · V`.
-- **Positional Encoding** (like **RoPE** in modern LLMs) — Injects word order so `"dog bites man"` and `"man bites dog"` stay distinct.
-- **Encoder vs Decoder:**
-  - **Encoder-only (BERT)** reads left-to-right and right-to-left simultaneously — great for embeddings and classification.
-  - **Decoder-only (GPT, Claude, Gemini, Llama)** uses **causal masking** so each token only attends to earlier tokens — ideal for generation and chat.
+## 6. Logits, Softmax, Temperature, Top-K & Top-P
+At the very end of the final Transformer layer, the **LM Head** outputs one raw score (**Logit**) for every word in the entire vocabulary. **Softmax** converts logits into probabilities, and **Decoding Parameters** control how the next word is picked:
 
-## Parameters, Training vs Inference & Pre-training vs Fine-tuning
-| Concept | What it means |
+| Decoding Term | Plain-English meaning | Practical setting |
+|---|---|---|
+| **Logits** | Raw unnormalized scores before Softmax | Internal model output |
+| **Greedy Decoding** | Always pick the single highest-probability token (`temp = 0`) | Code, math, JSON extraction |
+| **Temperature (`T`)** | Divides logits by `T` before Softmax: low `T` = sharp/safe, high `T` = flat/creative | `0.0–0.2` factual, `0.7` writing |
+| **Top-K** | Restrict sampling to only the `K` most likely tokens (e.g. `K = 40`) | Blocks absurd rare-word picks |
+| **Top-P (Nucleus Sampling)** | Keep only the smallest set of top tokens whose probabilities sum to `P` (e.g. `0.9`) | Adapts dynamically to certainty |
+
+```run
+import math
+
+def decode_probs(logits, temp=1.0):
+    scaled = [z / temp for z in logits]
+    m = max(scaled)
+    exps = [math.exp(z - m) for z in scaled]
+    s = sum(exps)
+    return [round(e / s, 3) for e in exps]
+
+words  = ["Python", "Java", "Rust", "Banana"]
+logits = [4.0, 2.5, 1.5, -1.0]
+for t in [0.2, 1.0, 2.0]:
+    print(f"T={t}:", dict(zip(words, decode_probs(logits, t))))
+```
+
+## 7. Deep-Down Training Terms Glossary
+| Term | What it really means |
 |---|---|
-| **Parameters & Weights** | The billions of floating-point numbers (`8B`, `70B`, `400B+`) adjusted during training to store knowledge and reasoning patterns |
-| **Training vs Inference** | **Training** computes loss and updates weights via backprop (massive GPU clusters). **Inference** freezes weights and only runs forward passes to answer users |
-| **Pre-training** | Self-supervised next-token prediction on trillions of web/book/code tokens -> creates a raw **Base Model** |
-| **Fine-tuning & Alignment** | Post-training with instruction pairs (SFT) and human preferences (RLHF/DPO) -> turns the base model into a safe, helpful assistant |
+| **Parameters / Weights** | The billions of learned numbers (`8B`, `70B`, `671B`) storing everything the model knows |
+| **Context Window** | Max tokens (input + output) the model can hold in working memory at once |
+| **Pre-training** | Self-supervised next-token prediction over trillions of tokens -> produces a raw **Base Model** |
+| **SFT (Supervised Fine-Tuning)** | Training on curated `(prompt, ideal answer)` examples so the model follows instructions |
+| **RLHF / DPO** | Preference alignment on `(chosen vs rejected)` replies so the model is helpful, honest, and safe |
+| **MoE (Mixture of Experts)** | Only activates a small subset of specialized MLP "experts" per token — huge knowledge, fast inference |
+| **Hallucination** | Confidently generating a plausible-sounding but false statement because LLMs optimize token likelihood, not ground truth |
 
 ::: remember
-An LLM's **Context Window** is its working memory (RAM), while its **Parameters** are its long-term knowledge learned during pre-training.
+**Attention** moves information *across* tokens; **MLP layers** store and transform knowledge *within* each token; **KV Cache** remembers past tokens so generation stays fast; and **Temperature / Top-P** control creativity at the final step.
 :::
 
-::: ask Why do modern LLMs use subword tokenization (like BPE) instead of word-level or character-level tokenization?
-Word-level vocabularies explode in size and fail on typos or new names (`<UNK>`). Character-level sequences become way too long for attention. Subwords hit the sweet spot: compact vocabulary, zero unknown words, and short sequence lengths.
+::: ask What is the KV Cache, and why does every LLM inference engine rely on it?
+When generating word 101, words `1..100` already had their Key and Value vectors computed on earlier steps. Storing them in the **KV Cache** prevents recomputing the entire prompt from scratch for every single new token, making chat streaming dramatically faster.
 :::
 
-::: try Write a function that calculates the API cost for a request given `input_tokens`, `output_tokens`, and per-million rates `$0.50` (input) and `$1.50` (output).
+::: try Write a function `top_p_filter(items, p=0.9)` that takes sorted `(word, prob)` pairs and keeps only the smallest prefix whose cumulative probability reaches `p`.
 ```run
-def request_cost(in_tok, out_tok, in_per_m=0.50, out_per_m=1.50):
-    return (in_tok / 1_000_000) * in_per_m + (out_tok / 1_000_000) * out_per_m
+def top_p_filter(items, p=0.9):
+    kept, total = [], 0.0
+    for word, prob in items:
+        kept.append((word, prob))
+        total += prob
+        if total >= p:
+            break
+    return kept
 
-print(f"Cost for 2000 in / 500 out: ${request_cost(2000, 500):.6f}")
+dist = [("Python", 0.62), ("Java", 0.24), ("C++", 0.09), ("Go", 0.03), ("Ruby", 0.02)]
+print("Top-P (0.90) nucleus:", top_p_filter(dist, 0.90))
 ```
 :::
