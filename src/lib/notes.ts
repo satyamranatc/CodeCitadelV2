@@ -10,7 +10,7 @@ export const SUBJECTS = data as unknown as NotesSubject[];
 export const GROUPS: [name: string, slugs: string[]][] = [
   ["Programming languages", ["python", "java", "c", "cpp"]],
   ["Building for the web", ["html", "css", "javascript", "react", "spring-boot"]],
-  ["Data and AI", ["sql", "power-bi", "ai"]],
+  ["Data and AI", ["sql", "power-bi", "ai", "genai"]],
   ["Shipping and foundations", ["devops", "git", "api-testing", "computer-architecture"]],
 ];
 export const notesFor = (slug: string) => SUBJECTS.find((s) => s.slug === slug);

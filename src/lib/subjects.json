@@ -2314,5 +2314,159 @@
     ]
    }
   ]
+ },
+ {
+  "slug": "genai",
+  "name": "Generative AI",
+  "chapters": [
+   {
+    "slug": "understanding-generative-ai",
+    "title": "Understanding Generative AI",
+    "about": "What Generative AI is, how it differs from Traditional and Discriminative AI, the four families of generative models (GANs, VAEs, Diffusion, Autoregressive), and where LLMs fit.",
+    "covers": [
+     "What is Generative AI?",
+     "Traditional AI vs Discriminative AI vs Generative AI",
+     "Types of Generative Models",
+     "Real-World Applications & Introduction to LLMs"
+    ],
+    "body": true
+   },
+   {
+    "slug": "understanding-llms",
+    "title": "Understanding LLMs – Large Language Models",
+    "about": "Inside an LLM: tokenization, embeddings, semantic similarity, self-attention, Transformer architecture, encoder vs decoder, context windows, parameters, training vs inference, and pre-training vs fine-tuning.",
+    "covers": [
+     "What is an LLM & How Does It Work Internally?",
+     "Tokenization & Tokens",
+     "Embeddings & Semantic Similarity",
+     "Attention, Self-Attention & Transformer Architecture",
+     "Parameters, Training vs Inference & Pre-training vs Fine-tuning"
+    ],
+    "body": true
+   },
+   {
+    "slug": "working-with-popular-llms",
+    "title": "Working with Popular LLMs",
+    "about": "Comparing OpenAI GPT, Google Gemini, Anthropic Claude, Meta Llama, DeepSeek, and Mistral, choosing between closed-source APIs and open-weight models, and running local LLMs with Ollama.",
+    "covers": [
+     "Major LLM Families Compared",
+     "Open-Source (Open-Weight) vs Closed-Source LLMs",
+     "Local LLMs Using Ollama",
+     "Model Selection & API-Based LLM Access"
+    ],
+    "body": true
+   },
+   {
+    "slug": "prompt-engineering",
+    "title": "Prompt Engineering",
+    "about": "Writing reliable prompts: zero-shot, one-shot, few-shot, role prompting, Chain-of-Thought, structured JSON outputs, system vs user prompts, templates, context management, and common mistakes.",
+    "covers": [
+     "Core Prompting Techniques",
+     "System Prompts vs User Prompts",
+     "Structured Output (JSON) & Prompt Templates",
+     "Context Management, Optimization & Common Mistakes"
+    ],
+    "body": true
+   },
+   {
+    "slug": "building-genai-applications-using-python",
+    "title": "Building GenAI Applications Using Python",
+    "about": "Calling OpenAI and Gemini APIs from Python, managing API keys safely, maintaining conversation history, streaming responses, handling rate limits, and working with Multimodal AI (vision & audio).",
+    "covers": [
+     "LLM APIs, Environment Variables & API Keys",
+     "Building Chat Applications & Conversation History",
+     "Streaming Responses, Error Handling & Rate Limits",
+     "Multimodal AI (Vision, Audio, STT & TTS)"
+    ],
+    "body": true
+   },
+   {
+    "slug": "vector-databases-and-embeddings",
+    "title": "Vector Databases and Embeddings",
+    "about": "Turning text into semantic vectors, running similarity search with Cosine Similarity, how vector indexing works, comparing FAISS, ChromaDB, Pinecone, and Qdrant, and filtering by metadata.",
+    "covers": [
+     "What is a Vector Database?",
+     "Generating Embeddings & Semantic Search",
+     "Vector Indexing (Brute Force vs HNSW / IVF)",
+     "FAISS vs ChromaDB vs Pinecone vs Qdrant",
+     "Metadata Filtering & Storing Documents"
+    ],
+    "body": true
+   },
+   {
+    "slug": "rag-retrieval-augmented-generation",
+    "title": "RAG – Retrieval-Augmented Generation",
+    "about": "Building knowledge-based AI systems: why RAG matters, RAG vs fine-tuning, document loading and chunking, retrieval, Advanced RAG (hybrid search, re-ranking, multi-query), and RAG evaluation.",
+    "covers": [
+     "What is RAG & Why Do We Need It?",
+     "RAG Architecture: Indexing & Querying",
+     "Document Loading, Text Splitting & Chunking",
+     "Advanced RAG Techniques",
+     "RAG Evaluation (The RAG Triad)"
+    ],
+    "body": true
+   },
+   {
+    "slug": "langchain-and-llm-frameworks",
+    "title": "LangChain and LLM Frameworks",
+    "about": "Understanding LangChain architecture (models, prompt templates, output parsers, LCEL runnables, loaders, splitters, retrievers, memory, and tools), LangGraph, LlamaIndex, and when to use a framework vs plain APIs.",
+    "covers": [
+     "Introduction to LangChain & Architecture",
+     "Models, Prompts, Output Parsers & Runnables",
+     "Loaders, Splitters, Retrievers, Memory & Tools",
+     "LangGraph, LlamaIndex & Framework Selection"
+    ],
+    "body": true
+   },
+   {
+    "slug": "ai-agents-and-agentic-ai",
+    "title": "AI Agents and Agentic AI",
+    "about": "Moving from chatbots to autonomous tool-using agents: ReAct reasoning loops, function calling, short-term and long-term memory, Multi-Agent Systems, Agentic RAG, LangGraph, MCP (Model Context Protocol), and safety guardrails.",
+    "covers": [
+     "Chatbot vs AI Agent vs Agentic System",
+     "Agent Architecture, Tool Calling & ReAct Loop",
+     "Memory, Agentic RAG & Multi-Agent Collaboration",
+     "MCP (Model Context Protocol)",
+     "Agent Safety & Guardrails"
+    ],
+    "body": true
+   },
+   {
+    "slug": "fine-tuning-and-model-customization",
+    "title": "Fine-Tuning and Model Customization",
+    "about": "Deciding between Prompt Engineering, RAG, and Fine-Tuning, preparing clean instruction datasets, running SFT with PEFT (LoRA & QLoRA) on Hugging Face, quantizing models, and evaluating custom weights.",
+    "covers": [
+     "Prompt Engineering vs RAG vs Fine-Tuning",
+     "Dataset Preparation & Supervised Fine-Tuning (SFT)",
+     "PEFT: LoRA & QLoRA with Hugging Face",
+     "Quantization, Evaluation & Deployment"
+    ],
+    "body": true
+   },
+   {
+    "slug": "deployment-and-production",
+    "title": "Deployment and Production",
+    "about": "Taking GenAI from notebook to live users: FastAPI/Django backends, React streaming UIs, auth and API security, Redis caching, Docker & cloud deployment, LLM evaluation, hallucination checks, cost/latency optimization, and Responsible AI.",
+    "covers": [
+     "Building GenAI Backends (FastAPI / Django) & React Frontend",
+     "Security, Caching & Docker Deployment",
+     "Cost, Latency & Hallucination Optimization",
+     "Responsible AI & Data Privacy"
+    ],
+    "body": true
+   },
+   {
+    "slug": "major-practical-projects-and-roadmap",
+    "title": "Major Practical Projects & Course Roadmap",
+    "about": "Five portfolio-grade GenAI projects to build throughout the course, the recommended technology stack, the 12-week three-track learning plan, and how to master concepts before frameworks.",
+    "covers": [
+     "Five Major Practical Projects",
+     "Recommended Technology Stack",
+     "12-Week Course Structure (Three Tracks)",
+     "Core Teaching Philosophy: Concepts Before Frameworks"
+    ],
+    "body": true
+   }
+  ]
  }
 ]
