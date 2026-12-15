@@ -172,6 +172,7 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
       <div className="flex items-center gap-3 py-2.5 pr-2 pl-4">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 items-center gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+        {!post.isOwn && post.author.id && <FollowButton id={post.author.id} on={post.followingAuthor} size="sm" />}
         {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 max-sm:text-xs", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>

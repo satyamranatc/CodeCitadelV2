@@ -15,6 +15,7 @@ export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface PostView {
   id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
+  isOwn: boolean; followingAuthor: boolean;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: PostView[]; next: string | null }
@@ -72,12 +73,18 @@ const shape = (me: string): PipelineStage[] => [{ $project: {
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
 
 async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
-  const [who, groups] = await Promise.all([peopleById(rows.map((r) => r.author)), groupMeta(rows.flatMap((r) => r.group ?? []), user.id)]);
+  const [who, groups, me] = await Promise.all([
+    peopleById(rows.map((r) => r.author)),
+    groupMeta(rows.flatMap((r) => r.group ?? []), user.id),
+    Member.findById(user.id).select("following").lean<MemberDoc>(),
+  ]);
+  const followed = new Set((me?.following ?? []).map(String));
   return rows.map((r) => {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = author.id === user.id || canModerate(user, author.role);
     return {
       id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
+      isOwn: author.id === user.id, followingAuthor: Boolean(author.id && followed.has(author.id)),
     };
   });
 }
