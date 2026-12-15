@@ -12,7 +12,7 @@ const csp = [
   "font-src 'self' data:",
   // The face tracker's model is a public file. Nothing about the student is sent for it.
   "connect-src 'self' https://storage.googleapis.com/mediapipe-models/",
-  "frame-src https://onecompiler.com",
+  "frame-src https://onecompiler.com https://www.youtube-nocookie.com https://www.youtube.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",

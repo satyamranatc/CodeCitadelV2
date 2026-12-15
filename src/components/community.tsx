@@ -19,13 +19,48 @@ import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./u
 const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/community");
 const RoleMark = ({ role }: { role: Person["role"] }) => (role === "student" ? null : <Badge tone="brand">{role === "teacher" ? "Teacher" : "Office"}</Badge>);
 
-/** Links and #topics become links. Everything stays text until then, so nothing a person types can run. */
-function RichText({ text, className }: { text: string; className?: string }) {
-  const parts = text.split(/(https?:\/\/[^\s<>"]+|(?<=^|\s)#[\p{L}\p{N}_]{2,30})/gu);
+/** Extracts a YouTube video ID from watch, share, shorts, or embed URLs. */
+function youtubeId(text: string): string | null {
+  const m = text.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/i);
+  return m?.[1] ?? null;
+}
+/** First non-YouTube HTTP(S) URL in the post, shown as a clean link card. */
+function firstLink(text: string): string | null {
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+    const url = m[0].replace(/[),.!?;:]+$/, "");
+    if (!youtubeId(url)) return url;
+  }
+  return null;
+}
+
+/** Links, #topics, **bold**, and `inline code` render cleanly while staying pure React nodes (never raw HTML). */
+function RichInline({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<>"]+|(?<=^|\s)#[\p{L}\p{N}_]{2,30}|\*\*[^*\n]+\*\*|`[^`\n]+`)/gu);
   return (
-    <p className={cx("prose-text", className)}>{parts.map((p, i) => i % 2 === 0 ? p
-      : p.startsWith("#") ? <Link key={i} href={`/community?tag=${encodeURIComponent(p.slice(1).toLowerCase())}`} className="font-medium text-brand-strong hover:underline">{p}</Link>
-      : <a key={i} href={p} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline underline-offset-4">{p.replace(/^https?:\/\/(www\.)?/, "")}</a>)}</p>
+    <>
+      {parts.map((p, i) => {
+        if (i % 2 === 0) return p;
+        if (p.startsWith("#")) return <Link key={i} href={`/community?tag=${encodeURIComponent(p.slice(1).toLowerCase())}`} className="font-medium text-brand-strong hover:underline">{p}</Link>;
+        if (p.startsWith("**") && p.endsWith("**")) return <strong key={i} className="font-semibold text-ink">{p.slice(2, -2)}</strong>;
+        if (p.startsWith("`") && p.endsWith("`")) return <code key={i} className="rounded bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] text-ink">{p.slice(1, -1)}</code>;
+        const url = p.replace(/[),.!?;:]+$/, ""), tail = p.slice(url.length);
+        return <span key={i}><a href={url} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline underline-offset-4 break-all">{url.replace(/^https?:\/\/(www\.)?/, "")}</a>{tail}</span>;
+      })}
+    </>
+  );
+}
+
+function RichText({ text, className }: { text: string; className?: string }) {
+  const blocks = text.trim().split(/\n{2,}/);
+  return (
+    <div className={cx("space-y-3 leading-relaxed", className)}>
+      {blocks.map((block, b) => {
+        const lines = block.split("\n");
+        const isList = lines.length > 1 && lines.every((l) => /^\s*[-•*]\s+/.test(l));
+        if (isList) return <ul key={b} className="list-disc space-y-1 pl-5">{lines.map((l, j) => <li key={j}><RichInline text={l.replace(/^\s*[-•*]\s+/, "")} /></li>)}</ul>;
+        return <p key={b} className="whitespace-pre-line break-words"><RichInline text={block} /></p>;
+      })}
+    </div>
   );
 }
 
@@ -101,10 +136,16 @@ function Compose({ name, face, group, start, onPosted }: { name: string; face?: 
         )}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
+        {!photo && youtubeId(text) && (
+          <div className="mt-3 aspect-video overflow-hidden rounded-2xl border border-line bg-black">
+            <iframe src={`https://www.youtube-nocookie.com/embed/${youtubeId(text)}`} title="YouTube video preview" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+          </div>
+        )}
         <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">
           <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a photo" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="quiet" size="sm" disabled={busy} onClick={() => picker.current?.click()}><ImagePlus />{busy ? "Preparing" : "Photo"}</Button>
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
+          {open && <span className="ml-1 hidden text-xs text-muted sm:inline">Paste any link or YouTube URL</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
           <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || (!text.trim() && !code?.trim() && !photo)}>{pending ? "Checking" : "Post"}</Button>
         </div>
@@ -140,15 +181,31 @@ function Menu({ post, onGone }: { post: PostView; onGone: () => void }) {
 const SHORT = 180;
 const wall = (id: string) => ({ background: `color-mix(in oklab, ${colorOf(id)} 11%, var(--surface))` });
 
-/** The big part of a post: its photo, its code, or its words. Tapping twice likes it. */
+/** The big part of a post: its photo, its code, a YouTube embed, or a short text wall. Tapping twice likes it. */
 function Media({ post, whole, eager, onLike }: { post: PostView; whole?: boolean; eager?: boolean; onLike: () => void }) {
   const [hit, setHit] = useState(0);
+  const yt = youtubeId(post.text);
   const love = { onDoubleClick: () => { getSelection()?.removeAllRanges(); setHit(hit + 1); onLike(); }, className: "relative touch-manipulation" };
   const heart = hit > 0 && <span key={hit} aria-hidden className="love pointer-events-none absolute inset-0 grid place-items-center text-white"><Heart filled className="size-28" /></span>;
   if (post.image) return <div {...love} className="relative touch-manipulation bg-sunken" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><Picture image={post.image} first={whole || eager} sizes="(min-width: 640px) 576px, 100vw" alt={post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`} className="size-full object-cover" />{heart}</div>;
   if (post.code) return <div {...love}><pre className={cx("code-block rounded-none! bg-[#1e1b4b]! px-5! py-6! text-[0.9375rem]! text-[#e0e7ff]", !whole && "max-h-96")}>{post.code}</pre>{heart}</div>;
-  if (post.text.length <= SHORT) return <div {...love} style={wall(post.author.id)} className="relative isolate grid min-h-64 touch-manipulation place-items-center overflow-hidden px-6 py-10 sm:px-10"><Rampart id={post.id} fill={colorOf(post.author.id)} strong={1.1} className="-z-10" /><RichText text={post.text} className="text-center text-2xl leading-snug font-semibold text-balance [font-stretch:108%] sm:text-[1.75rem]" />{heart}</div>;
+  if (yt) return <div className="aspect-video w-full bg-black"><iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title={`Video shared by ${post.author.name}`} loading="lazy" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
+  if (post.text.length <= SHORT && !firstLink(post.text)) return <div {...love} style={wall(post.author.id)} className="relative isolate grid min-h-56 touch-manipulation place-items-center overflow-hidden px-6 py-10 sm:px-10"><Rampart id={post.id} fill={colorOf(post.author.id)} strong={1.1} className="-z-10" /><RichText text={post.text} className="text-center text-2xl leading-snug font-semibold text-balance [font-stretch:108%] sm:text-[1.75rem]" />{heart}</div>;
   return null;
+}
+
+function LinkCard({ url }: { url: string }) {
+  let host = url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] ?? url;
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-sunken/60 px-3.5 py-2.5 transition-colors hover:border-brand hover:bg-brand-soft/40">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-brand-strong"><Link2 className="size-4.5" aria-hidden /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-ink">{host}</span>
+        <span className="block truncate text-xs text-muted">{url.replace(/^https?:\/\/(www\.)?/, "")}</span>
+      </span>
+    </a>
+  );
 }
 
 function GroupFollowPill({ id, joined }: { id: string; joined: boolean }) {
@@ -162,10 +219,13 @@ function GroupFollowPill({ id, joined }: { id: string; joined: boolean }) {
 
 const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn" };
 export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean }) {
-  const router = useRouter(), long = !whole && post.text.length > 420, here = `/community/${post.id}`;
+  const router = useRouter(), long = !whole && post.text.length > 520, here = `/community/${post.id}`;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
   const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
-  const words = post.text && (post.image || post.code || post.text.length > SHORT), icon = "grid size-11 place-items-center rounded-full transition-[color,scale] active:scale-90";
+  const yt = youtubeId(post.text), link = firstLink(post.text);
+  const isWall = !post.image && !post.code && !yt && !link && post.text.length <= SHORT;
+  const words = Boolean(post.text && !isWall);
+  const icon = "grid size-11 place-items-center rounded-full transition-[color,scale] active:scale-90";
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
   return (
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
@@ -183,17 +243,23 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
         </div>
       )}
       <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />
-      <div className="px-4 pt-1 pb-4">
+      {(words || link || extraTags.length > 0) && (
+        <div className={cx("px-4", post.image || post.code || yt ? "pt-3 pb-1" : "pt-1 pb-2")}>
+          {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
+          {long && <Link href={here} className="mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
+          {link && <LinkCard url={link} />}
+          {extraTags.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
+        </div>
+      )}
+      <div className="mt-1 border-t border-line/70 px-4 pt-1 pb-3">
         <div className="-mx-2.5 flex items-center">
-          <button type="button" aria-pressed={like.on} aria-label={like.on ? "Remove like" : "Like"} onClick={() => toggle(!like.on)} className={cx(icon, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx("size-6.5", hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} /></button>
-          <Link href={here} aria-label="Reply" className={cx(icon, "text-ink hover:text-muted")}><MessageCircle className="size-6.5" /></Link>
+          <button type="button" aria-pressed={like.on} aria-label={like.on ? "Remove like" : "Like"} onClick={() => toggle(!like.on)} className={cx(icon, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx("size-6", hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} /></button>
+          {like.count > 0 && <span className="num -ml-1 mr-2 text-sm font-semibold">{like.count}</span>}
+          <Link href={here} aria-label="Reply" className={cx(icon, "text-ink hover:text-muted")}><MessageCircle className="size-6" /></Link>
+          {post.replies > 0 && <Link href={here} className="num -ml-1 text-sm font-medium text-muted hover:text-ink">{post.replies}</Link>}
           <span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
         </div>
-        {like.count > 0 && <p className="num font-semibold">{plural(like.count, "like")}</p>}
-        {words && <RichText text={long ? `${post.text.slice(0, 380).trimEnd()}…` : post.text} className={cx(like.count > 0 && "mt-1", !post.image && !post.code && "text-[1.0625rem]")} />}
-        {long && <Link href={here} className="font-medium text-muted hover:underline">more</Link>}
-        {extraTags.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
-        {!whole && <Link href={here} className="mt-1 inline-flex min-h-8 items-center text-muted hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 reply" : `all ${post.replies} replies`}` : "Be the first to reply"}</Link>}
+        {!whole && <Link href={here} className="inline-flex min-h-7 items-center text-sm text-muted hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 reply" : `all ${post.replies} replies`}` : "Be the first to reply"}</Link>}
       </div>
     </Panel>
   );
