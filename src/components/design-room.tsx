@@ -6,7 +6,7 @@ import { measure, PHONE } from "@/lib/design/measure";
 import { BASE, coloursOf, starterOf, type Task } from "@/lib/design/tasks";
 import type { DesignReview } from "@/lib/types";
 import { checkDesign, explainDesign, saveDesign } from "@/server/actions/design";
-import { CodeArea } from "./code-area";
+import { SandboxEditor } from "./sandbox-editor";
 import { Outline, Page, Stage } from "./design-stage";
 import { ArrowRight, Check, CloudOff, Sparkle, X } from "./icons";
 import { ActionButton } from "./client";
@@ -39,7 +39,7 @@ type Facts = ReturnType<typeof factsOf>;
 export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved | null; hasAi: boolean }) {
   const start = useMemo(() => starterOf(t), [t]), htmlOnly = t.group === "html";
   const [html, setHtml] = useState(saved?.html ?? start.html), [css, setCss] = useState(saved?.css ?? start.css), [shown, setShown] = useState({ html, css });
-  const [tab, setTab] = useState<Tab>(t.group === "components" ? "css" : "html"), [phone, setPhone] = useState(false), [view, setView] = useState<View>("goal"), [split, setSplit] = useState(50), [slide, setSlide] = useState(50);
+  const [tab, setTab] = useState<Tab>(t.group === "components" ? "css" : "html"), [phone, setPhone] = useState(false), [view, setView] = useState<View>("goal"), [split, setSplit] = useState(50), [slide, setSlide] = useState(50), [resetKey, setResetKey] = useState(0);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(saved ? "saved" : "new"), [busy, setBusy] = useState(false), [live, setLive] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null), [review, setReview] = useState<DesignReview | null>(saved?.review ?? null), [reading, setReading] = useState(false), [spot, setSpot] = useState<Issue | null>(null), [facts, setFacts] = useState<Facts | null>(null), [done, setDone] = useState(saved?.solved ?? false);
   const now = useRef({ html, css, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }), [tall, setTall] = useState({ want: t.height, got: t.height });
@@ -89,7 +89,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   const turn = (v: View) => { setView(v); setSpot(null); setFacts(null); };
   /** Scrolling one page moves the other, so the same part of both is in view. */
   const follow = (e: UIEvent<HTMLDivElement>) => { const other = e.currentTarget === goalBox.current ? yoursBox.current : goalBox.current; if (other && e.currentTarget.matches(":hover")) other.scrollTop = e.currentTarget.scrollTop; };
-  const startAgain = async () => { write("html", start.html); write("css", start.css); setResult(null); setLive(null); setTab(t.group === "components" ? "css" : "html"); return { ok: true as const, message: "Back to the start" }; };
+  const startAgain = async () => { write("html", start.html); write("css", start.css); setResetKey((k) => k + 1); setResult(null); setLive(null); setTab(t.group === "components" ? "css" : "html"); return { ok: true as const, message: "Back to the start" }; };
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${text} copied`), () => toast.error("Couldn’t copy. Select it by hand."));
   const onWant = useCallback((h: number) => setTall((x) => (x.want === h ? x : { ...x, want: h })), []), onGot = useCallback((h: number) => setTall((x) => (x.got === h ? x : { ...x, got: h })), []);
   const both = Math.max(tall.want, tall.got), small = t.height <= 450, wrong = spot && Boolean(spot.phone) === phone, match = live === null ? null : Math.round(live * 10);
@@ -143,11 +143,24 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
           onKeyDown={(e) => { const by = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (by) { e.preventDefault(); setSplit((x) => Math.min(70, Math.max(30, x + by))); } }}
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={(e) => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const b = e.currentTarget.parentElement!.getBoundingClientRect(); setSplit(Math.min(70, Math.max(30, ((e.clientX - b.left) / b.width) * 100))); }} onDoubleClick={() => setSplit(50)}><span className="h-12 w-1 rounded-full bg-line-strong transition-colors group-hover:bg-brand group-focus-visible:bg-brand" /></div>
         <div className={cx("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:order-1 lg:w-(--split) lg:shrink-0", tab !== "result" && "max-lg:h-[48dvh] max-lg:min-h-80")}>
-          <div className="flex shrink-0 items-center border-b border-line pr-2">{([["html", "index.html"], ...(htmlOnly ? [] : [["css", "styles.css"]]), ["result", "Result"]] as [Tab, string][]).map(([k, name]) => { const on = k === tab; return <button key={k} type="button" aria-pressed={on} onClick={() => setTab(k)} className={cx("min-h-12 border-b-2 px-4 font-medium transition-colors max-sm:px-3", on ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>{name}</button>; })}
+          <div className="flex shrink-0 items-center border-b border-line pr-2">{([["html", htmlOnly ? "index.html" : "Code"], ["result", "Result"]] as [Tab, string][]).map(([k, name]) => { const on = k === "result" ? tab === "result" : tab !== "result"; return <button key={k} type="button" aria-pressed={on} onClick={() => setTab(k)} className={cx("min-h-12 border-b-2 px-4 font-medium transition-colors max-sm:px-3", on ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>{name}</button>; })}
             <ActionButton variant="quiet" size="sm" className="ml-auto" action={startAgain} confirm={{ title: "Start again?", body: "Your code for this design goes back to how it was when you first opened it. Your best score stays.", cta: "Start again" }}>Reset</ActionButton></div>
           <div className={cx("min-h-0 flex-1", tab === "result" && "hidden")}>
-            <CodeArea file="index.html" label="Your HTML" value={html} onChange={(v) => write("html", v)} hidden={code !== "html"} line={review?.fix?.file === "html" ? review.fix.line : null} />
-            {!htmlOnly && <CodeArea file="styles.css" label="Your CSS" value={css} onChange={(v) => write("css", v)} hidden={code !== "css"} line={review?.fix?.file === "css" ? review.fix.line : null} />}
+            <SandboxEditor
+              lang="html"
+              label="HTML and CSS editor"
+              hideOutput
+              resetKey={resetKey}
+              files={htmlOnly ? [{ name: "index.html", content: html }] : [{ name: "index.html", content: html }, { name: "styles.css", content: css }]}
+              onChange={(files) => {
+                const nextHtml = files.find((f) => f.name === "index.html")?.content;
+                const nextCss = files.find((f) => f.name === "styles.css")?.content;
+                if (typeof nextHtml === "string" && nextHtml !== now.current.html) write("html", nextHtml);
+                if (!htmlOnly && typeof nextCss === "string" && nextCss !== now.current.css) write("css", nextCss);
+              }}
+              fallbackFile={code === "css" ? "styles.css" : "index.html"}
+              fallbackLine={review?.fix?.file === code ? review.fix.line : null}
+            />
           </div>
           {tab === "result" && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" aria-live="polite">{result ? <Found r={result} review={review} reading={reading} spot={spot} look={look} /> : <Before t={t} review={review} best={saved?.best ?? 0} />}{done && <Answer t={t} />}</div>}
         </div>
