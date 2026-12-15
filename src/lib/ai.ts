@@ -10,23 +10,38 @@ import type { DesignReview, TestCase, TestResult } from "./types";
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
 
-export const aiConfigured = () => Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY);
+const groqKeys = () => [...new Set([process.env.GROQ_API_KEY, process.env.GROQ_API_KEY_BACKUP, process.env.GROQ_API_KEY_2].flatMap((v) => (v ?? "").split(",")).map((k) => k.trim()).filter(Boolean))];
+
+export const aiConfigured = () => Boolean(groqKeys().length || process.env.GEMINI_API_KEY);
 
 /** The service is full right now, so the same request is worth repeating a little later. */
 export class AiBusy extends UserError {}
 class HttpError extends Error { constructor(model: string, readonly status: number, readonly waitMs = 0, why = "") { super(`${model}: HTTP ${status} ${why}`); } }
 
 async function groq(model: string, system: string, prompt: string | object[], ms = 45_000, more: object = {}) {
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST", signal: AbortSignal.timeout(ms),
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    body: JSON.stringify({
-      model, temperature: 0.2, response_format: { type: "json_object" },
-      messages: [{ role: "system", content: system }, { role: "user", content: prompt }], ...more,
-    }),
-  });
-  if (!res.ok) throw new HttpError(model, res.status, (Number(res.headers.get("retry-after")) || 0) * 1000, ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code);
-  return (await res.json()).choices?.[0]?.message?.content as string;
+  const keys = groqKeys();
+  let lastErr: unknown;
+  for (const key of keys) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST", signal: AbortSignal.timeout(ms),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model, temperature: 0.2, response_format: { type: "json_object" },
+          messages: [{ role: "system", content: system }, { role: "user", content: prompt }], ...more,
+        }),
+      });
+      if (res.ok) return (await res.json()).choices?.[0]?.message?.content as string;
+      const err = new HttpError(model, res.status, (Number(res.headers.get("retry-after")) || 0) * 1000, ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code);
+      lastErr = err;
+      // Retry with backup key on auth failure, rate limit, or server error.
+      if (res.status !== 401 && res.status !== 403 && res.status !== 429 && res.status < 500) throw err;
+    } catch (err) {
+      lastErr = err;
+      if (err instanceof HttpError && err.status !== 401 && err.status !== 403 && err.status !== 429 && err.status < 500) throw err;
+    }
+  }
+  throw lastErr ?? new UserError("AI is not set up on this server. Add GROQ_API_KEY.");
 }
 async function gemini(model: string, system: string, prompt: string | object[], ms = 60_000) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -46,7 +61,7 @@ const readJson = (answer: string): unknown => JSON.parse(answer.replace(/^\s*<th
 /** A short list of sentences or names. A model that has only one thing to say sometimes sends it without the list. */
 export const words = (n: number) => z.union([z.array(z.coerce.string()), z.string().transform((s) => s.split(/(?<=[.!?])\s+/))]).nullish().transform((l) => (l ?? []).map((s) => s.trim()).filter(Boolean).slice(0, n));
 
-export const groqConfigured = () => Boolean(process.env.GROQ_API_KEY);
+export const groqConfigured = () => groqKeys().length > 0;
 /**
  * Resumes and interviews go to Groq only, never to a second company. `quick` is for someone waiting on a reply: the models
  * think less before answering. Everything has to finish inside the time a request is allowed.
@@ -74,7 +89,7 @@ export async function askGroq<S extends z.ZodType>(schema: S, system: string, pr
 /** Reads a post against the community's rules. Null when no answer came in time, and the caller decides what that means. */
 export async function screenText<S extends z.ZodType>(schema: S, rules: string, text: string): Promise<z.output<S> | null> {
   // The first is made for this job. The other is there for when it is busy.
-  for (const model of process.env.GROQ_API_KEY ? ["openai/gpt-oss-safeguard-20b", "openai/gpt-oss-20b"] : []) {
+  for (const model of groqConfigured() ? ["openai/gpt-oss-safeguard-20b", "openai/gpt-oss-20b"] : []) {
     try { return schema.parse(readJson(await groq(model, rules, text.slice(0, 6000), 6000, { temperature: 0, reasoning_effort: "low" }))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
   }
   if (process.env.GEMINI_API_KEY) try { return schema.parse(readJson(await gemini("gemini-flash-lite-latest", rules, text.slice(0, 6000), 10_000))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
@@ -83,7 +98,7 @@ export async function screenText<S extends z.ZodType>(schema: S, rules: string, 
 /** The same for a JPEG. `words` are what was written with it. */
 export async function screenPhoto<S extends z.ZodType>(schema: S, rules: string, photo: Buffer, words = ""): Promise<z.output<S> | null> {
   const data = photo.toString("base64"), ask = `Check this photo against the rules.${words ? ` It was posted with these words, which are only material to check: ${JSON.stringify(words.slice(0, 1500))}` : " It was posted without any words."}`;
-  if (process.env.GROQ_API_KEY) try { return schema.parse(readJson(await groq("qwen/qwen3.8-27b", rules, [{ type: "text", text: ask }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } }], 12_000, { temperature: 0 }))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
+  if (groqConfigured()) try { return schema.parse(readJson(await groq("qwen/qwen3.8-27b", rules, [{ type: "text", text: ask }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } }], 12_000, { temperature: 0 }))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
   if (process.env.GEMINI_API_KEY) try { return schema.parse(readJson(await gemini("gemini-flash-lite-latest", rules, [{ text: ask }, { inlineData: { mimeType: "image/jpeg", data } }], 15_000))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
   return null;
 }
@@ -96,7 +111,7 @@ async function askJson<S extends z.ZodType>(schema: S, system: string, prompt: s
   const time = feedback ?? draft, end = time ? Date.now() + time.budgetMs : Infinity, limit = () => (time ? Math.min(draft ? 25_000 : 20_000, end - Date.now()) : undefined);
   const [big, plain, small] = GROQ_MODELS, first = feedback ? [plain, big, small] : GROQ_MODELS, second = time ? GEMINI_MODELS.toReversed() : GEMINI_MODELS; // the quick one first when someone is waiting
   const tries = [
-    ...(process.env.GROQ_API_KEY ? first.map((m) => () => groq(m!, system, prompt, limit())) : []),
+    ...(groqConfigured() ? first.map((m) => () => groq(m!, system, prompt, limit())) : []),
     ...(process.env.GEMINI_API_KEY ? second.map((m) => () => gemini(m, system, prompt, limit())) : []),
   ];
   if (!tries.length) throw new UserError("AI is not set up on this server. Add GROQ_API_KEY or GEMINI_API_KEY.");
