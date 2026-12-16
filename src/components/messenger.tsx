@@ -24,7 +24,7 @@ export function BlockButton({ id, name, on }: { id: string; name: string; on: bo
     : <ActionButton variant="quiet" confirm={{ title: `Block ${first(name)}?`, body: "You won’t get messages from each other, and you won’t see each other’s posts and replies. They aren’t told. You can undo this whenever you like.", cta: "Block" }} action={setBlock.bind(null, { id, on: true })}>Block</ActionButton>;
 }
 
-export function Messenger({ rows: given, chat, blocked }: { rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
+export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
   const [rows, setRows] = useState(given), [from, setFrom] = useState(given), open = chat?.person.id;
   // Blocking someone or deleting a chat draws the page again, and its list is then the newest one.
   if (from !== given) { setFrom(given); setRows(given); }
@@ -38,6 +38,7 @@ export function Messenger({ rows: given, chat, blocked }: { rows: ChatRow[]; cha
     <div className="flex h-[calc(100dvh-8.1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden bg-surface max-lg:-mx-4 max-lg:-my-6 sm:max-lg:-mx-8 sm:max-lg:-my-9 lg:h-[calc(100dvh-4.5rem)] lg:rounded-2xl lg:border lg:border-line">
       <section aria-label="Your chats" className={cx("flex w-full flex-col lg:w-80 lg:shrink-0 lg:border-r lg:border-line", open && "max-lg:hidden")}>
         <header className="flex items-center justify-between gap-2 border-b border-line py-3 pr-3 pl-5"><h1 className="text-xl">Messages</h1><div className="flex">{blocked.length > 0 && <Blocked people={blocked} />}<NewChat /></div></header>
+        {helper && helper.id !== open && !rows.some((r) => r.person.id === helper.id) && <div className="p-2 pb-0"><Link href={`/messages/${helper.id}`} className="flex items-center gap-3 rounded-xl bg-brand-soft px-3 py-3 transition-colors hover:bg-brand-pale"><Avatar name={helper.name} photo={helper.photo} className="size-11 text-sm" /><span className="min-w-0 flex-1 leading-snug"><span className="block font-medium">Talk to Aethria</span><span className="block text-sm text-muted">An AI friend for a doubt, a plan or a bad day</span></span></Link></div>}
         {rows.length ? <ul className="min-h-0 flex-1 overflow-y-auto p-2">{rows.map((r) => { const on = r.person.id === open, fresh = r.unread > 0 && !on; return (
           <li key={r.person.id}><Link href={`/messages/${r.person.id}`} aria-current={on ? "page" : undefined} className={cx("flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors", on ? "bg-brand-soft" : "hover:bg-sunken")}><Avatar name={r.person.name} photo={r.person.photo} className="size-11 text-sm" />
             <span className="min-w-0 flex-1 leading-snug"><span className="flex items-baseline justify-between gap-2"><span className={cx("truncate", fresh ? "font-semibold" : "font-medium")}>{r.person.name}</span><span suppressHydrationWarning className="shrink-0 text-sm text-muted">{fmtAgo(r.at)}</span></span>
@@ -84,6 +85,10 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
   const last = messages.at(-1)?.id, away = useRef(false);
   useEffect(() => { const b = box.current; if (b && !away.current) b.scrollTop = b.scrollHeight; }, [last, sending.length]);
 
+  // Aethria needs a few seconds to think. If nothing comes, the dots stop instead of promising for ever.
+  const waiting = chat.ai && !info.shut && !sending.length && messages.at(-1)?.mine ? messages.at(-1)!.id : "", [tired, setTired] = useState("");
+  useEffect(() => { if (!waiting) return; const t = setTimeout(() => setTired(waiting), 45_000); return () => clearTimeout(t); }, [waiting]);
+
   async function older() {
     const b = box.current!, from = b.scrollHeight - b.scrollTop; setLoading(true);
     try {
@@ -105,14 +110,15 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
   return (
     <section aria-label={`Chat with ${person.name}`} className="flex min-w-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-line py-2.5 pr-2 pl-4 lg:pl-5"><Link href={`/community/people/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3"><Avatar name={person.name} photo={person.photo} className="size-10 text-sm" /><span className="truncate font-semibold hover:underline">{person.name}</span>{roleOf(person)}</Link>
-        <Modal title={person.name} trigger={<button aria-label="Chat options" className={round}><MoreHorizontal className="size-5" /></button>}>{(close) => <div className="space-y-5"><p className="text-muted">Only you and {name} can read this chat. Staff see a message only if one of you reports it. Messages are kept for a year.</p>
+        <Modal title={person.name} trigger={<button aria-label="Chat options" className={round}><MoreHorizontal className="size-5" /></button>}>{(close) => <div className="space-y-5"><p className="text-muted">{chat.ai ? "Aethria is an AI, not a person, and it can be wrong. What you write here is sent to an AI service so that it can answer. Staff see a message only if you report it. Messages are kept for a year." : <>Only you and {name} can read this chat. Staff see a message only if one of you reports it. Messages are kept for a year.</>}</p>
           <div className="flex flex-wrap gap-2"><BlockButton id={person.id} name={person.name} on={info.blocked} /><ActionButton variant="danger" goTo="/messages" confirm={{ title: "Delete this chat?", body: `It’s emptied for you. ${name} still has their copy.`, cta: "Delete for me" }} action={clearChat.bind(null, { id: person.id })}>Delete chat</ActionButton><Button variant="secondary" onClick={close}>Close</Button></div></div>}</Modal></header>
 
       <div ref={box} onScroll={(e) => { const b = e.currentTarget; away.current = b.scrollHeight - b.scrollTop - b.clientHeight > 120; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 lg:px-5">
         {more && <div className="mb-4 text-center"><Button variant="secondary" size="sm" disabled={loading} onClick={() => void older()}>Older messages</Button></div>}
-        {!messages.length && !sending.length && <div className="grid h-full place-items-center text-center"><div className="max-w-sm"><Avatar name={person.name} photo={person.photo} className="mx-auto size-16 text-xl" /><p className="mt-4 font-semibold">Say hello to {name}</p><p className="mt-1 text-muted">Ask a doubt or plan something together. Never send passwords, codes or bank details to anyone.</p></div></div>}
+        {!messages.length && !sending.length && <div className="grid h-full place-items-center text-center"><div className="max-w-sm"><Avatar name={person.name} photo={person.photo} className="mx-auto size-16 text-xl" /><p className="mt-4 font-semibold">Say hello to {name}</p><p className="mt-1 text-muted">{chat.ai ? "An AI you can talk to about studies, work or anything on your mind. It can be wrong, and what you write is sent to an AI service, so leave out passwords, numbers and other people’s secrets." : "Ask a doubt or plan something together. Never send passwords, codes or bank details to anyone."}</p></div></div>}
         <ol aria-live="polite" className="space-y-1.5">{messages.map((m, i) => { const day = fmtDay(m.at); return <li key={m.id}>{(i === 0 || fmtDay(messages[i - 1]!.at) !== day) && <p className="py-3 text-center text-sm text-muted">{day}</p>}<Bubble m={m} name={name} onGone={() => setMessages((x) => x.filter((y) => y.id !== m.id))} /></li>; })}
-          {sending.map((s) => <li key={s.key} className="flex justify-end pr-11"><p className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 break-words whitespace-pre-line text-on-brand opacity-60">{s.text}</p></li>)}</ol>
+          {sending.map((s) => <li key={s.key} className="flex justify-end pr-11"><p className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 break-words whitespace-pre-line text-on-brand opacity-60">{s.text}</p></li>)}
+          {waiting && waiting !== tired && <li className="flex"><span className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-sunken px-4 py-3.5"><span className="sr-only">Aethria is writing</span>{[0, 1, 2].map((i) => <span key={i} aria-hidden className="size-2 animate-[pulse-dot_1.2s_infinite] rounded-full bg-muted" style={{ animationDelay: `${i * 180}ms` }} />)}</span></li>}</ol>
       </div>
 
       {info.asking && !info.shut && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sunken px-4 py-3 lg:px-5"><p className="min-w-0 flex-1">{name} wants to talk to you. Answer if you’d like to.</p><BlockButton id={person.id} name={person.name} on={false} /></div>}

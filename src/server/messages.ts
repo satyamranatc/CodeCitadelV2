@@ -1,9 +1,9 @@
 import "server-only";
 import mongoose, { isValidObjectId } from "mongoose";
+import { AETHRIA } from "@/lib/aethria";
 import { Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { BlockDoc, ChatDoc, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
-import { AETHRIA_EMAIL } from "./aethria";
 import { apartFrom, canModerate, inExam, isRemovedFromCommunity, type Person } from "./community";
 
 export const MESSAGE_PAGE = 40;
@@ -14,20 +14,28 @@ export interface MessageView { id: string; mine: boolean; text: string; at: stri
 export interface ChatView {
   person: Person; messages: MessageView[]; /** There are older ones. */ more: boolean; gone: string[]; blocked: boolean;
   /** Why nothing can be written here, in words for the person reading. */ shut: string; /** They wrote first and haven't had an answer. */ asking: boolean;
+  /** An AI answers here, and everyone who writes is told so. */ ai: boolean;
 }
 
 /** The pair's id is worked out from who is signed in, never taken from the browser, so nobody can ask for a chat they aren't in. */
 export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
 const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: u.role ?? "student", photo: u.photo });
 const FIELDS = "name role photo isApproved email";
-/** Someone who can be written to. The community's own account has nobody reading its messages. */
-const canBeFound = { role: { $ne: null }, email: { $ne: AETHRIA_EMAIL }, $nor: [{ role: "teacher" as const, isApproved: { $ne: true } }] };
+/** Someone who can be written to. */
+const canBeFound = { role: { $ne: null }, $nor: [{ role: "teacher" as const, isApproved: { $ne: true } }] };
 export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound }).select(FIELDS).lean<UserDoc>() : null);
 
 /** Messages follow the community's rules: shut while an exam runs, and for anyone a teacher removed. */
 export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" | null> {
   const [exam, removed] = await Promise.all([inExam(user), isRemovedFromCommunity(user)]);
   return exam ? "exam" : removed ? "removed" : null;
+}
+
+export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
+/** The AI friend, offered to anyone who hasn't written to it or blocked it. */
+export async function aethriaFor(user: ReadyUser, rows: ChatRow[]): Promise<Person | null> {
+  const u = await User.findOne({ email: AETHRIA.email }).select(FIELDS).lean<UserDoc>(), id = u && String(u._id);
+  return u && id !== user.id && !rows.some((r) => r.person.id === id) && !(await apartFrom(user.id)).includes(id!) ? person(u) : null;
 }
 
 const clearedAt = (c: ChatDoc, id: string) => +new Date(c.cleared?.[id] ?? 0);
@@ -58,7 +66,7 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
   const since = chat ? clearedAt(chat, user.id) : 0, oid = (s: string) => new mongoose.Types.ObjectId(s);
   const range = { ...(at.after && { $gt: oid(at.after) }), ...(at.before && { $lt: oid(at.before) }) };
   const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), ...(since && { createdAt: { $gt: new Date(since) } }) }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
-  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id) };
+  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), ai: isAethria(other) };
 }
 
 /** People to write to, by any part of their name. The same names the community already shows. */

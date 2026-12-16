@@ -1,13 +1,15 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after as later } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zText } from "@/lib/action";
 import { Block, Chat, ChatMessage, ChatReport, Member, Notice, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/types";
+import { aethriaAnswers } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
-import { ASKS, chatOf, chatWith, findPeople, messagesShut, reachable } from "../messages";
+import { ASKS, chatOf, chatWith, findPeople, isAethria, messagesShut, reachable } from "../messages";
 import { refuseBadWords } from "../moderate";
 
 const one = z.object({ id: zId });
@@ -29,14 +31,15 @@ export async function sendMessage(input: unknown) {
     const id = chatOf(user.id, to);
     if (!(await Chat.exists({ _id: id }))) {
       await rateLimit("dm-new", user.id, isStaff(user) ? 100 : 15, 86_400);
-      // A teacher writing to a student needs no permission.
-      await Chat.updateOne({ _id: id }, { $setOnInsert: { people: [user.id, to], startedBy: user.id, open: isStaff(user), asks: 0, last: null, unread: {}, cleared: {}, gone: [] } }, { upsert: true });
+      // A teacher writing to a student needs no permission, and Aethria always has time.
+      await Chat.updateOne({ _id: id }, { $setOnInsert: { people: [user.id, to], startedBy: user.id, open: isStaff(user) || isAethria(other), asks: 0, last: null, unread: {}, cleared: {}, gone: [] } }, { upsert: true });
     }
     // One step in the database, so two tabs can't slip past the limit together.
     const chat = await Chat.findOneAndUpdate({ _id: id, $or: [{ open: true }, { startedBy: { $ne: user.id } }, { asks: { $lt: ASKS } }] }, { $inc: { asks: 1 } }).select("open startedBy").lean<ChatDoc>();
     if (!chat) throw new UserError(`You can write more once ${other.name.split(" ")[0]} answers.`);
     const made = await ChatMessage.create({ chat: id, from: user.id, text });
     await Chat.updateOne({ _id: id }, { $set: { last: { text: text.slice(0, 120), from: user.id, at: (made as unknown as ChatMessageDoc).createdAt }, [`unread.${user.id}`]: 0, ...(!chat.open && String(chat.startedBy) !== user.id && { open: true }) }, $inc: { [`unread.${to}`]: 1 } });
+    if (isAethria(other)) later(() => aethriaAnswers({ id: user.id, name: user.name }));
     return { data: await chatWith(user, to, { after }) };
   });
 }

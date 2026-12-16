@@ -9,7 +9,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
-import { aethriaReactToPost, maybePublishAethriaPost } from "../aethria";
+import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
 import { notifyFollow, notifyFollowersOfPost, notifyLike, notifyReply } from "../email-notify";
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
@@ -60,8 +60,8 @@ export async function createPost(input: unknown) {
     const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags, image: saved });
     after(async () => {
       await notifyFollowersOfPost(user.id, user.name, String(post._id), text);
-      await aethriaReactToPost(String(post._id), { authorId: user.id, text, code: code.trimEnd(), kind, tags });
-      await maybePublishAethriaPost();
+      await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags });
+      await aethriaPosts();
     });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
@@ -94,6 +94,7 @@ export async function replyTo(input: unknown) {
     await Reply.create({ post: id, author: user.id, text });
     await tell(post.author, user, "reply", id);
     if (String(post.author) !== user.id && !(await apartFrom(user.id)).includes(String(post.author))) after(() => notifyReply(post.author, user.name, id, text));
+    after(() => aethriaAnswersReply(id, { id: user.id, name: user.name }, text));
     refresh();
     return { data: await repliesTo(id, user) };
   });

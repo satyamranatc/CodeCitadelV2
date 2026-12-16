@@ -6,6 +6,7 @@
     "src/app/api/live/**/*": { "supportsCancellation": true }
   },
   "crons": [
-    { "path": "/api/cron/aethria", "schedule": "0 5 * * *" }
+    { "path": "/api/cron/aethria", "schedule": "30 3 * * *" },
+    { "path": "/api/cron/aethria", "schedule": "30 12 * * *" }
   ]
 }

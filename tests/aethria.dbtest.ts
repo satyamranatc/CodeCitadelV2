@@ -1,0 +1,81 @@
+import mongoose, { Types } from "mongoose";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { Block, ChatMessage, Member, Notice, Post, RateLimit, Reply, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
+import type { Role } from "@/lib/types";
+import * as act from "@/server/actions/messages";
+import { aethriaAnswers, aethriaAnswersReply, aethriaPosts, aethriaReads, aethriaRound, ensureAethria } from "@/server/aethria";
+import { aethriaFor, chatOf, chatRows, chatWith } from "@/server/messages";
+
+const ai = vi.hoisted(() => ({ said: null as unknown, asked: [] as string[] }));
+let me: ReadyUser;
+vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
+vi.mock("@/server/aethria-card", () => ({ CARD: { width: 10, height: 10 }, drawCard: async () => Buffer.from("picture") }));
+vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, groqConfigured: () => true, screenText: async () => ({ ok: true, why: "" }), screenPhoto: async () => ({ ok: true, why: "" }), askGroq: async (schema: { parse: (x: unknown) => unknown }, system: string, prompt: string) => { ai.asked.push(system + prompt); if (!ai.said) throw new Error("busy"); return schema.parse(ai.said); } }));
+vi.mock("@/lib/session", () => { class AuthError extends Error {} return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, requireUser: async () => me }; });
+const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
+if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
+process.env.MONGODB_URI = uri;
+const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
+const write = async (by: ReadyUser, text: string, kind = "talk") => { const p = (await Post.create({ author: by.id, text, code: "", kind, tags: [] } as object)) as unknown as { _id: Types.ObjectId }; await aethriaReads({ _id: p._id, author: by.id, text, code: "", kind: kind as "talk", tags: [] }); const now = (await Post.findById(p._id).lean())!; return { id: String(p._id), liked: now.likes.length > 0, count: now.replies, replies: (await Reply.find({ post: p._id }).lean()).map((r) => r.text) }; };
+const tell = async (u: ReadyUser, text: string) => { me = u; const r = await act.sendMessage({ id: bot, text }); await aethriaAnswers(u); return r; };
+let asha: ReadyUser, teacher: ReadyUser, bot = "";
+beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); bot = await ensureAethria(); });
+beforeEach(async () => { ai.said = null; ai.asked = []; await Promise.all([RateLimit.deleteMany({}), Post.deleteMany({})]); [asha, teacher] = await Promise.all([make("student", "Asha Rao"), make("teacher", "Meera Shah")]); });
+afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
+
+test("a good post is liked and answered, an empty one isn't liked, and nothing is done twice", async () => {
+  ai.said = { good: true, mood: "cheer", reply: "Three programs in one day is real practice." };
+  const good = await write(asha, "Wrote three programs with loops today"); expect(good).toMatchObject({ liked: true, count: 1, replies: ["Three programs in one day is real practice."] });
+  await aethriaReads({ _id: new Types.ObjectId(good.id), author: asha.id, text: "Wrote three programs with loops today", code: "", tags: [] }); expect(await Reply.countDocuments({ post: good.id })).toBe(1);
+  ai.said = { good: false, mood: "none", reply: "" }; expect(await write(asha, "hello hello hello everyone")).toMatchObject({ liked: false, count: 0 });
+});
+test("a student is teased once in three days at most, never when asking or hurting, and a teacher never", async () => {
+  ai.said = { good: false, mood: "tease", reply: "This post is shorter than my patience for semicolons. What did you build?" };
+  expect((await write(asha, "good morning to all")).count).toBe(1); expect((await write(asha, "good evening to all")).count).toBe(0);
+  const other = await make("student", "Ravi Jain"); expect((await write(other, "why is my loop not ending", "help")).count).toBe(0); expect((await write(other, "I failed the test again")).count).toBe(0);
+  expect((await write(teacher, "class at five today")).count).toBe(0);
+});
+test("a post about self harm gets the helpline, whatever the AI says", async () => {
+  for (const said of [{ good: false, mood: "tease", reply: "Funny!" }, { good: false, mood: "none", reply: "" }]) { ai.said = said; expect((await write(await make("student", "Someone"), "I want to die, nothing works")).replies.join()).toMatch(/14416/); }
+});
+test("someone who blocked Aethria is left alone", async () => {
+  await Block.create({ _id: `${asha.id}:${bot}`, by: asha.id, who: bot } as object); ai.said = { good: true, mood: "cheer", reply: "Nicely done on the loops." };
+  expect(await write(asha, "Wrote three programs with loops today")).toMatchObject({ liked: false, count: 0 });
+});
+test("it answers under its own post and when called by name, not elsewhere", async () => {
+  ai.said = { reply: "Good question. Think of a box with a label." };
+  const mine = (await Post.create({ author: bot, text: "Variables", code: "" } as object)) as unknown as { _id: Types.ObjectId }, theirs = (await Post.create({ author: teacher.id, text: "Class", code: "" } as object)) as unknown as { _id: Types.ObjectId };
+  await aethriaAnswersReply(String(mine._id), asha, "What is a variable?"); await aethriaAnswersReply(String(theirs._id), asha, "Thank you"); expect(await Reply.countDocuments({ post: theirs._id })).toBe(0);
+  await aethriaAnswersReply(String(theirs._id), asha, "@Aethria what do you think?"); expect(await Reply.countDocuments({ post: mine._id })).toBe(1); expect(await Reply.countDocuments({ post: theirs._id })).toBe(1);
+  expect(await Notice.countDocuments({ to: asha.id, from: bot, kind: "reply" })).toBe(2);
+});
+test("a private message is answered once, as an AI, and the other side of the chat stays open", async () => {
+  expect((await aethriaFor(asha, []))?.name).toBe("Aethria AI"); ai.said = { reply: "Aethria: That sounds tiring. What was the hardest part? https://x.example" };
+  expect(await tell(asha, "Long day yaar")).toMatchObject({ ok: true, data: { ai: true, shut: "" } });
+  const chat = (await chatWith(asha, bot))!; expect(chat.messages.map((m) => [m.mine, m.text])).toEqual([[true, "Long day yaar"], [false, "That sounds tiring. What was the hardest part?"]]);
+  expect((await chatRows(asha))[0]).toMatchObject({ unread: 1, isNew: false }); expect(await aethriaFor(asha, await chatRows(asha))).toBeNull();
+  await aethriaAnswers(asha); expect(await ChatMessage.countDocuments({ chat: chatOf(asha.id, bot) })).toBe(2);
+  for (let i = 0; i < 4; i++) expect((await tell(asha, `More ${i}`)).ok).toBe(true);
+  expect(ai.asked[0]).toMatch(/never claim or hint that you are a human/);
+});
+test("in a crisis the helpline always comes, also when the AI is down", async () => {
+  await tell(asha, "mujhe jeena nahi hai, mar jana chahti hoon"); expect((await chatWith(asha, bot))!.messages.at(-1)!.text).toMatch(/14416/);
+  ai.said = { reply: "I'm glad you told me. ".repeat(60) }; await tell(asha, "I want to kill myself"); const last = (await chatWith(asha, bot))!.messages.at(-1)!.text; expect(last).toMatch(/call 112/); expect(last.length).toBeLessThanOrEqual(1000);
+});
+test("a busy AI says so, and a chat that is blocked meanwhile gets nothing", async () => {
+  await tell(asha, "Hi"); expect((await chatWith(asha, bot))!.messages.at(-1)!.text).toMatch(/Ask me again/);
+  me = teacher; await act.sendMessage({ id: bot, text: "Hello" }); await Block.create({ _id: `${teacher.id}:${bot}`, by: teacher.id, who: bot } as object); await aethriaAnswers(teacher);
+  expect(await ChatMessage.countDocuments({ chat: chatOf(teacher.id, bot) })).toBe(1);
+});
+test("two posts a day at most, even when asked together, and every teacher is followed once", async () => {
+  vi.stubGlobal("fetch", async () => { throw new Error("offline"); });
+  ai.said = { text: "Think of the labelled boxes in your kitchen. A variable is one of those boxes, with a name on it and something inside.\n\nGive it a good name and you will thank yourself later.", card: { title: "Variables", points: ["A box with a name", "Put something in it", "Change it later"] } };
+  expect((await Promise.all([aethriaPosts(), aethriaPosts(), aethriaPosts()])).filter(Boolean)).toHaveLength(1); expect(await aethriaPosts()).toBeNull();
+  const [first] = await Post.find({ author: bot }).lean(); expect(first!.text).toMatch(/From the Python tutorial: https:\/\/docs\.python\.org/); expect(first!.image).toMatchObject({ width: 10 });
+  expect(await aethriaPosts({ gapHours: 0 })).toBeTruthy(); expect(await aethriaPosts({ gapHours: 0 })).toBeNull(); expect(await Post.countDocuments({ author: bot })).toBe(2);
+  expect(new Set((await Post.find({ author: bot }).lean()).map((p) => p.text.split("https://")[1])).size).toBe(2);
+  await aethriaRound(); await aethriaRound(); expect((await Member.findById(bot).lean())!.following.map(String)).toContain(teacher.id); expect(await Notice.countDocuments({ to: teacher.id, from: bot, kind: "follow" })).toBe(1);
+  vi.unstubAllGlobals();
+});
