@@ -15,7 +15,8 @@ jobs:
     timeout-minutes: 15
     services:
       mongo:
-        image: mongo:8
+        # Amazon's copy of the official image. Downloads from Docker Hub kept failing here.
+        image: public.ecr.aws/docker/library/mongo:8
         ports: ["27017:27017"]
     steps:
       - uses: actions/checkout@v4
