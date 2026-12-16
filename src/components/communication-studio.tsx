@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { VOICES, type Lang, type Voice } from "@/lib/career";
 import { CORE_TOPICS, DEFAULT_LANG, DEFAULT_VOICE, ENGLISH_TOPICS, type CommMode, type CommTurn } from "@/lib/communication";
 import { coachRespond } from "@/server/actions/communication";
-import { Check, Mic, RefreshCw, Send, Sparkle, Volume, X } from "./icons";
+import { Check, Mic, Play, RefreshCw, Send, Sparkle, Volume, X } from "./icons";
 import { useAction } from "./client";
 import { Badge, Button, cx, Panel } from "./ui";
 
@@ -21,6 +21,9 @@ interface BrowserSpeech {
   stop: () => void;
 }
 type SpeechCtor = new () => BrowserSpeech;
+
+const HAS_DEVANAGARI = /[\u0900-\u097F]/;
+const AUTO_SEND_SILENCE_MS = 2200;
 
 function pickNext<T>(list: T[], current?: T): T {
   if (list.length <= 1) return list[0]!;
@@ -37,12 +40,13 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
   const [lang, setLang] = useState<Lang>(DEFAULT_LANG);
   const [voice, setVoice] = useState<Voice>(DEFAULT_VOICE);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [liveSession, setLiveSession] = useState(false);
   const [topic, setTopic] = useState(ENGLISH_TOPICS[0]!);
   const [turns, setTurns] = useState<CommTurn[]>([
     {
       id: "init-0",
       role: "coach",
-      text: `Hi ${firstName}! Let's practise speaking clearly. ${ENGLISH_TOPICS[0]}`,
+      text: `Hi ${firstName}! Let's have a relaxed English chat. ${ENGLISH_TOPICS[0]}`,
     },
   ]);
   const [draft, setDraft] = useState("");
@@ -51,10 +55,34 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recRef = useRef<BrowserSpeech | null>(null);
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveRef = useRef(false);
+  const draftRef = useRef("");
+  const pendingRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => { liveRef.current = liveSession; }, [liveSession]);
+  useEffect(() => { draftRef.current = draft; }, [draft]);
+  useEffect(() => { pendingRef.current = pending; }, [pending]);
 
   const subject = CORE_TOPICS.find((s) => s.id === subjectId) ?? CORE_TOPICS[0]!;
   const activeLang: Lang = mode === "english" ? "english" : lang;
+
+  const clearSilence = () => {
+    if (silenceTimer.current) { clearTimeout(silenceTimer.current); silenceTimer.current = null; }
+  };
+
+  const stopMic = useCallback(() => {
+    clearSilence();
+    if (recRef.current) {
+      recRef.current.onend = null;
+      recRef.current.onerror = null;
+      recRef.current.onresult = null;
+      try { recRef.current.stop(); } catch {}
+      recRef.current = null;
+    }
+    setListening(false);
+  }, []);
 
   const stopAudio = useCallback(() => {
     if (audioRef.current) {
@@ -68,11 +96,24 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
     setSpeakingId(null);
   }, []);
 
-  /** Speaks text via Cartesia (/api/communication/speak), falling back cleanly to browser TTS if unavailable. */
-  const speakOut = useCallback(async (text: string, id: string, overrideLang?: Lang) => {
+  const sendRef = useRef<(overrideText?: string) => void>(() => {});
+  const startListeningRef = useRef<() => void>(() => {});
+
+  /** Speaks via the exact same Cartesia TTS engine as Interview (/api/communication/speak), auto-resuming mic when done in live mode. */
+  const speakOut = useCallback(async (text: string, id: string, overrideLang?: Lang, resumeMic = false) => {
     stopAudio();
-    const useLang = overrideLang ?? activeLang;
+    stopMic();
+    // If the text contains Devanagari Hindi (for gentle Hindi correction), use Cartesia's Hindi+English voice mode.
+    const useLang: Lang = overrideLang ?? (HAS_DEVANAGARI.test(text) ? "hinglish" : activeLang);
     setSpeakingId(id);
+
+    const finish = () => {
+      setSpeakingId(null);
+      if (resumeMic && liveRef.current && !pendingRef.current) {
+        setTimeout(() => { if (liveRef.current && !pendingRef.current) startListeningRef.current(); }, 250);
+      }
+    };
+
     try {
       const res = await fetch("/api/communication/speak", {
         method: "POST",
@@ -84,86 +125,79 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audioRef.current = audio;
-      audio.onended = () => { URL.revokeObjectURL(url); setSpeakingId(null); };
-      audio.onerror = () => { URL.revokeObjectURL(url); setSpeakingId(null); };
+      audio.onended = () => { URL.revokeObjectURL(url); finish(); };
+      audio.onerror = () => { URL.revokeObjectURL(url); finish(); };
       await audio.play();
     } catch {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = useLang === "hinglish" ? "hi-IN" : "en-IN";
-        u.onend = () => setSpeakingId(null);
-        u.onerror = () => setSpeakingId(null);
+        u.onend = finish;
+        u.onerror = finish;
         window.speechSynthesis.speak(u);
       } else {
-        setSpeakingId(null);
+        finish();
       }
     }
-  }, [activeLang, stopAudio, voice]);
+  }, [activeLang, stopAudio, stopMic, voice]);
 
-  useEffect(() => () => {
-    stopAudio();
-    recRef.current?.stop();
-  }, [stopAudio]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [turns.length]);
-
-  const startFresh = (nextMode: CommMode, nextSubjectId = subjectId, nextTopic?: string) => {
-    stopAudio();
-    recRef.current?.stop();
-    setListening(false);
-    setDraft("");
-    const subj = CORE_TOPICS.find((s) => s.id === nextSubjectId) ?? CORE_TOPICS[0]!;
-    const chosen = nextTopic ?? (nextMode === "english" ? pickNext(ENGLISH_TOPICS, topic) : pickNext(subj.topics, topic));
-    setMode(nextMode);
-    setSubjectId(subj.id);
-    setTopic(chosen);
-    const intro = nextMode === "english"
-      ? `Let's talk! ${chosen}`
-      : `Your topic from ${subj.name}: "${chosen}". Explain it in your own words as if you're teaching a classmate or answering in an interview.`;
-    setTurns([{ id: `c-${Date.now()}`, role: "coach", text: intro }]);
-  };
-
-  const toggleMic = () => {
-    if (listening) {
-      recRef.current?.stop();
-      setListening(false);
-      return;
-    }
+  const startListening = useCallback(() => {
     const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Ctor) {
-      toast.error("Voice input works best in Chrome or Edge. You can type your answer below.");
+      toast.error("Live voice works best in Chrome or Edge. You can type your reply below.");
+      setLiveSession(false);
       return;
     }
     stopAudio();
+    stopMic();
     const rec = new Ctor();
     rec.lang = activeLang === "hinglish" ? "hi-IN" : "en-IN";
     rec.continuous = true;
     rec.interimResults = true;
-    const base = draft.trim();
+    const base = draftRef.current.trim();
+    let latest = base;
+
     rec.onresult = (e) => {
       let spoken = "";
       for (let i = 0; i < e.results.length; i++) {
         spoken += e.results[i]?.[0]?.transcript ?? "";
       }
-      setDraft(base ? `${base} ${spoken.trim()}` : spoken.trim());
+      latest = base ? `${base} ${spoken.trim()}` : spoken.trim();
+      setDraft(latest);
+
+      // In live hands-free mode, automatically send after a natural pause once the student finishes talking.
+      if (liveRef.current && latest.length >= 4) {
+        clearSilence();
+        silenceTimer.current = setTimeout(() => {
+          if (liveRef.current && !pendingRef.current && latest.trim()) {
+            stopMic();
+            sendRef.current(latest.trim());
+          }
+        }, AUTO_SEND_SILENCE_MS);
+      }
     };
     rec.onerror = (e) => {
-      if (e.error !== "no-speech" && e.error !== "aborted") toast.error("Microphone stopped. Try again or type.");
+      if (e.error === "not-allowed") {
+        toast.error("Allow microphone permission to talk hands-free.");
+        setLiveSession(false);
+      }
       setListening(false);
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => {
+      setListening(false);
+    };
     recRef.current = rec;
     setListening(true);
-    rec.start();
-  };
+    try { rec.start(); } catch { setListening(false); }
+  }, [activeLang, stopAudio, stopMic]);
 
-  const send = () => {
-    const message = draft.trim();
-    if (!message || pending) return;
-    if (listening) { recRef.current?.stop(); setListening(false); }
+  useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
+
+  const send = useCallback((overrideText?: string) => {
+    const message = (overrideText ?? draftRef.current).trim();
+    if (!message || pendingRef.current) return;
+    stopMic();
     stopAudio();
 
     const studentTurnId = `s-${Date.now()}`;
@@ -176,16 +210,73 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
       (data) => {
         if (!data) return;
         const coachTurnId = `c-${Date.now()}`;
+        const hasFeedback = Boolean(data.right || data.wrong || data.nicer || data.score !== null);
         setTurns((prev) => [
-          ...prev.map((t) => (t.id === studentTurnId ? { ...t, feedback: { right: data.right, wrong: data.wrong, nicer: data.nicer, score: data.score } } : t)),
+          ...prev.map((t) => (t.id === studentTurnId && hasFeedback ? { ...t, feedback: { right: data.right, wrong: data.wrong, nicer: data.nicer, score: data.score } } : t)),
           { id: coachTurnId, role: "coach", text: data.reply, say: data.say },
         ]);
-        if (autoSpeak) {
-          void speakOut(data.say || data.reply, coachTurnId);
+        if (autoSpeak || liveRef.current) {
+          void speakOut(data.say || data.reply, coachTurnId, undefined, liveRef.current);
         }
       },
     );
+  }, [activeLang, autoSpeak, mode, run, speakOut, stopAudio, stopMic, subject.name, topic, turns, voice]);
+
+  useEffect(() => { sendRef.current = send; }, [send]);
+
+  useEffect(() => () => {
+    stopAudio();
+    stopMic();
+  }, [stopAudio, stopMic]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [turns.length]);
+
+  const startFresh = (nextMode: CommMode, nextSubjectId = subjectId, nextTopic?: string) => {
+    stopAudio();
+    stopMic();
+    setLiveSession(false);
+    setDraft("");
+    const subj = CORE_TOPICS.find((s) => s.id === nextSubjectId) ?? CORE_TOPICS[0]!;
+    const chosen = nextTopic ?? (nextMode === "english" ? pickNext(ENGLISH_TOPICS, topic) : pickNext(subj.topics, topic));
+    setMode(nextMode);
+    setSubjectId(subj.id);
+    setTopic(chosen);
+    const intro = nextMode === "english"
+      ? `Let's have a relaxed English chat! ${chosen}`
+      : `Your topic from ${subj.name}: "${chosen}". Explain it in your own words as if you're teaching a classmate or answering in an interview.`;
+    setTurns([{ id: `c-${Date.now()}`, role: "coach", text: intro }]);
   };
+
+  const toggleLiveSession = () => {
+    if (liveSession) {
+      setLiveSession(false);
+      stopAudio();
+      stopMic();
+      return;
+    }
+    setLiveSession(true);
+    setAutoSpeak(true);
+    const last = turns.at(-1);
+    if (last?.role === "coach") {
+      void speakOut(last.say || last.text, last.id, undefined, true);
+    } else {
+      startListening();
+    }
+  };
+
+  const statusText = speakingId
+    ? `${VOICES[voice].name} is speaking…`
+    : pending
+      ? "Thinking…"
+      : listening
+        ? liveSession
+          ? "Listening — pause when you finish, I'll reply automatically"
+          : "Listening… speak naturally"
+        : liveSession
+          ? "Live conversation active"
+          : "";
 
   return (
     <div className="space-y-6">
@@ -193,8 +284,8 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
       <LayoutGroup id={tabId}>
         <div role="tablist" aria-label="Communication practice mode" className="grid gap-3 sm:grid-cols-2">
           {([
-            ["english", "Fluent English Talk", "Chat freely on random topics. Get instant tips on grammar, tone, and smoother phrasing."],
-            ["explain", "Explain a Core Topic", "Present a syllabus concept in English or Hindi/Hinglish. Build real explanation power."],
+            ["english", "Fluent English Talk", "Natural voice chat on simple topics. Gently corrects real mistakes in Hindi, then keeps talking."],
+            ["explain", "Explain a Core Topic", "Present a syllabus concept in English or Hindi/Hinglish. Build clear explanation power."],
           ] as const).map(([id, title, sub]) => {
             const on = mode === id;
             return (
@@ -218,10 +309,19 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
         </div>
       </LayoutGroup>
 
-      {/* Controls Bar: Voice, Language, Subject */}
+      {/* Controls Bar: Hands-free Start, Voice, Language, Subject */}
       <Panel className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              type="button"
+              variant={liveSession ? "danger" : "primary"}
+              onClick={toggleLiveSession}
+              className="min-h-11 w-full sm:w-auto"
+            >
+              {liveSession ? <X className="size-4" aria-hidden /> : <Play filled className="size-4" aria-hidden />}
+              {liveSession ? "Stop voice chat" : "Start voice chat"}
+            </Button>
             <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
               <span className="shrink-0">Voice</span>
               <select value={voice} onChange={(e) => setVoice(e.target.value as Voice)} className="field min-h-10! min-w-0 flex-1 py-1.5! text-sm sm:w-auto sm:flex-none">
@@ -242,7 +342,7 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
           </div>
           <div className="flex items-center gap-2">
             <button type="button" aria-pressed={autoSpeak} onClick={() => { if (autoSpeak) stopAudio(); setAutoSpeak(!autoSpeak); }} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors sm:flex-none", autoSpeak ? "border-brand/40 bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink")}>
-              <Volume className="size-4" aria-hidden />{autoSpeak ? "Voice on" : "Voice muted"}
+              <Volume className="size-4" aria-hidden />{autoSpeak ? "Voice on" : "Muted"}
             </button>
             <Button variant="secondary" size="sm" className="min-h-10! flex-1 sm:flex-none" onClick={() => startFresh(mode)}><RefreshCw className="size-4" aria-hidden />New topic</Button>
           </div>
@@ -263,9 +363,12 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
         )}
 
         {/* Active Topic Banner */}
-        <div className="mt-4 rounded-xl bg-brand-soft/60 px-4 py-3">
-          <p className="text-xs font-semibold text-brand-strong">{mode === "english" ? "Current topic" : `${subject.name} presentation topic`}</p>
-          <p className="mt-0.5 text-base font-medium text-ink">{topic}</p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-soft/60 px-4 py-3">
+          <div>
+            <p className="text-xs font-semibold text-brand-strong">{mode === "english" ? "Current topic" : `${subject.name} presentation topic`}</p>
+            <p className="mt-0.5 text-base font-medium text-ink">{topic}</p>
+          </div>
+          {statusText && <Badge tone={listening ? "danger" : "brand"}>{statusText}</Badge>}
         </div>
       </Panel>
 
@@ -293,14 +396,14 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
             {t.feedback && (
               <Panel className="mt-2.5 w-full max-w-[95%] space-y-3 p-4 sm:max-w-[86%] sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-brand-strong"><Sparkle className="size-4" aria-hidden />Coach feedback</p>
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-brand-strong"><Sparkle className="size-4" aria-hidden />Quick note</p>
                   {t.feedback.score !== null && (
                     <Badge tone={t.feedback.score >= 7 ? "brand" : t.feedback.score >= 5 ? "gold" : "danger"}>
                       Clarity: {t.feedback.score} / 10
                     </Badge>
                   )}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={cx("grid gap-3", t.feedback.right && t.feedback.wrong && "sm:grid-cols-2")}>
                   {t.feedback.right && (
                     <div className="rounded-xl bg-brand-soft/60 p-3 text-sm">
                       <p className="flex items-center gap-1.5 font-semibold text-brand-strong"><Check className="size-4" aria-hidden />What went right</p>
@@ -309,7 +412,7 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
                   )}
                   {t.feedback.wrong && (
                     <div className="rounded-xl bg-warn-soft/70 p-3 text-sm">
-                      <p className="flex items-center gap-1.5 font-semibold text-warn"><X className="size-4" aria-hidden />What to fix</p>
+                      <p className="flex items-center gap-1.5 font-semibold text-warn"><X className="size-4" aria-hidden />Gentle fix</p>
                       <p className="mt-1 text-ink/90">{t.feedback.wrong}</p>
                     </div>
                   )}
@@ -335,7 +438,7 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
             )}
           </div>
         ))}
-        {pending && <p role="status" className="text-sm text-muted">Listening and preparing feedback…</p>}
+        {pending && <p role="status" className="text-sm text-muted">Listening and preparing reply…</p>}
         <div ref={bottomRef} />
       </div>
 
@@ -348,7 +451,7 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              placeholder={listening ? "Listening… speak naturally" : mode === "english" ? "Tap Speak to talk in English, or type…" : `Tap Speak to explain "${topic}" (${activeLang === "hinglish" ? "Hindi/Hinglish" : "English"}), or type…`}
+              placeholder={listening ? "Listening… speak naturally" : mode === "english" ? "Press Start voice chat to talk hands-free, or type here…" : `Tap Speak to explain "${topic}" (${activeLang === "hinglish" ? "Hindi/Hinglish" : "English"}), or type…`}
               maxLength={2500}
               className="field resize-none [field-sizing:content]"
             />
@@ -356,7 +459,7 @@ export function CommunicationStudio({ firstName }: { firstName: string }) {
           <div className="flex items-center gap-2 sm:justify-end">
             <button
               type="button"
-              onClick={toggleMic}
+              onClick={() => listening ? stopMic() : startListening()}
               aria-pressed={listening}
               className={cx(
                 "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 font-medium transition-colors sm:flex-none",

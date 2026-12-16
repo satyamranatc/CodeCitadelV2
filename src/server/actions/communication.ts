@@ -37,25 +37,32 @@ export async function coachRespond(input: unknown) {
     const fence = `SPEECH_${crypto.randomUUID()}`;
     const recent = d.history.slice(-6).map((t) => `${t.role === "coach" ? "Coach" : "Student"}: ${t.text}`).join("\n");
 
-    const langRule = d.mode === "english" || d.lang === "english"
-      ? `Speak natural, clear, friendly English. Leave "say" as "". Keep your spoken "reply" under 45 words with no markdown, lists, or emojis so it sounds great read aloud.`
-      : `Speak warm, everyday Hinglish (Hindi sentences with English tech words, polite "aap"). Write "reply" in Roman Hinglish. Write "say" as the exact same "reply" with Hindi in Devanagari and English tech words in English letters so the Hindi voice reads it naturally. Write "right", "wrong", and "nicer" in clear Roman Hinglish (or crisp English when showing a better English phrasing). Keep "reply" under 45 words with no markdown or emojis.`;
+    const langRule = d.mode === "english"
+      ? `In "reply": speak like a warm, natural Indian English teacher.
+- If the student made a noticeable grammar, tense, or phrasing mistake (ignore tiny slips or speech-to-text punctuation): gently teach the fix in 1 short, friendly Hindi/Hinglish sentence (Roman Hindi + English words, polite "aap/tum" teacher tone), then immediately continue the English conversation right where you left off with a natural follow-up question.
+- If their English was already clear and natural: do NOT force a correction — just respond warmly in natural English and continue the conversation!
+- Whenever "reply" contains any Hindi/Hinglish words, write "say" as the exact same "reply" with Hindi words in Devanagari and English words in English letters so Cartesia's Hindi voice pronounces both naturally. If "reply" is pure English, leave "say" as "".
+- Keep "reply" concise (under 55 words), conversational, with no markdown, bullet points, or emojis so it sounds completely natural spoken aloud.`
+      : d.lang === "english"
+        ? `Speak natural, clear, friendly English. Leave "say" as "". Keep your spoken "reply" under 45 words with no markdown, lists, or emojis so it sounds great read aloud.`
+        : `Speak warm, everyday Hinglish (Hindi sentences with English tech words, polite "aap"). Write "reply" in Roman Hinglish. Write "say" as the exact same "reply" with Hindi in Devanagari and English tech words in English letters so Cartesia's Hindi voice reads it naturally. Write "right", "wrong", and "nicer" in clear Roman Hinglish (or crisp English when showing a better English phrasing). Keep "reply" under 45 words with no markdown or emojis.`;
 
     const modeRule = d.mode === "english"
-      ? `Mode: Fluent English Conversation Practice.
+      ? `Mode: Natural Fluent English Practice (Teacher-like Conversation).
 Topic: "${d.topic}".
+Be encouraging and relaxed — do NOT be strict and do NOT nitpick every minor detail. Only correct meaningful mistakes that actually help the student sound better.
 Your job:
-1. Keep a friendly, engaging conversation going in "reply" — respond naturally to what the student said and ask one easy follow-up question so they keep talking.
-2. In "right": name 1 specific thing they expressed well (clear idea, good word choice, or natural flow).
-3. In "wrong": gently point out grammar, tense, preposition, or awkward phrasing mistakes (or say "No major mistakes — nice and clear!" if clean). Ignore minor speech-to-text punctuation slips.
-4. In "nicer": rewrite their message into 1–2 smooth, natural, confident English sentences they can practice saying aloud.
-5. Set "score": null.`
+1. "reply": If there is a real mistake, gently explain the fix in simple Hindi/Hinglish (1 short line), then smoothly continue the English conversation where it left off with a friendly follow-up question. If no real mistake, just reply naturally in English and keep talking.
+2. "right": 1 short line on what they said well.
+3. "wrong": Only mention a real mistake in simple Hinglish/English if one happened; otherwise leave as "" (empty string — don't invent faults!).
+4. "nicer": A smooth, natural English way to say their sentence (or "" if theirs was already great).
+5. "score": null.`
       : `Mode: Core Syllabus Explanation Practice (${d.subject || "Tech"}).
 Topic to explain: "${d.topic}".
 Your job:
 1. Judge how clearly, accurately, and simply the student explained the concept (as if presenting to a teacher or interviewer).
 2. In "right": state what they explained accurately or clearly.
-3. In "wrong": point out any technical mistake, missing core point, or confusing part in plain words.
+3. In "wrong": point out any technical mistake, missing core point, or confusing part in plain words (leave "" if spotless).
 4. In "nicer": give a short, crisp, confident 2–3 sentence model explanation ("how to say it nicely") in ${d.lang === "hinglish" ? "natural Hinglish" : "plain English"} with a concrete example.
 5. In "reply": react encouragingly in 1–2 short spoken sentences and ask one quick follow-up question to sharpen their explanation further.
 6. Set "score" from 1 to 10 based on accuracy and clarity.`;
