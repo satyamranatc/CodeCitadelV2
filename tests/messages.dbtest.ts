@@ -21,10 +21,11 @@ if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Er
 process.env.MONGODB_URI = uri;
 const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
 const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
+const friends = async (a: ReadyUser, b: ReadyUser) => { await as(a, () => follow({ id: b.id, on: true })); await as(b, () => follow({ id: a.id, on: true })); };
 const write = (from: ReadyUser, to: ReadyUser, text = "Hello") => as(from, () => act.sendMessage({ id: to.id, text }));
 let asha: ReadyUser, ravi: ReadyUser, zoya: ReadyUser, teacher: ReadyUser, admin: ReadyUser;
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
-beforeEach(async () => { [asha, ravi, zoya, teacher, admin] = await Promise.all([make("student", "Asha Rao"), make("student", "Ravi Jain"), make("student", "Zoya Khan"), make("teacher", "Meera Shah"), make("admin", "Office")]); });
+beforeEach(async () => { [asha, ravi, zoya, teacher, admin] = await Promise.all([make("student", "Asha Rao"), make("student", "Ravi Jain"), make("student", "Zoya Khan"), make("teacher", "Meera Shah"), make("admin", "Office")]); await friends(asha, ravi); });
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
 test("a message reaches the other person, is counted once and is cleared by reading", async () => {
@@ -48,10 +49,19 @@ test("nobody else can reach a chat", async () => {
   expect(await chatWith(zoya, "nonsense")).toBeNull();
 });
 test("a stranger gets three messages until there is an answer, even when sent together", async () => {
-  me = asha; const sent = await Promise.all(Array.from({ length: 8 }, (_, i) => act.sendMessage({ id: ravi.id, text: `Please ${i}` })));
-  expect(sent.filter((r) => r.ok)).toHaveLength(3); expect((await chatWith(asha, ravi.id))!.shut).toMatch(/once Ravi answers/);
-  await write(ravi, asha, "Yes?"); expect((await write(asha, ravi)).ok).toBe(true);
+  me = asha; const sent = await Promise.all(Array.from({ length: 8 }, (_, i) => act.sendMessage({ id: teacher.id, text: `Please ${i}` })));
+  expect(sent.filter((r) => r.ok)).toHaveLength(3); expect((await chatWith(asha, teacher.id))!.shut).toMatch(/once Meera answers/);
+  await write(teacher, asha, "Yes?"); expect((await write(asha, teacher)).ok).toBe(true);
   for (let i = 0; i < 5; i++) expect((await write(teacher, zoya, `Note ${i}`)).ok).toBe(true);
+});
+test("two students write only while both follow, and everyone else is open", async () => {
+  expect((await write(asha, zoya)).ok).toBe(false); expect((await chatWith(asha, zoya.id))).toMatchObject({ follow: { mine: false, theirs: false }, shut: "You can chat once you and Zoya follow each other." });
+  await as(asha, () => follow({ id: zoya.id, on: true })); expect((await write(asha, zoya)).ok).toBe(false); expect((await write(zoya, asha)).ok).toBe(false);
+  expect((await chatWith(zoya, asha.id))!.shut).toBe("Asha follows you. Follow back to chat."); expect((await chatWith(asha, zoya.id))!.shut).toMatch(/follows you back/);
+  await as(zoya, () => follow({ id: asha.id, on: true })); expect((await write(asha, zoya)).ok).toBe(true); expect((await chatWith(zoya, asha.id))!.follow).toBeNull();
+  // Unfollowing stops new messages. What was said stays readable.
+  await as(zoya, () => follow({ id: asha.id, on: false })); expect((await write(asha, zoya)).ok).toBe(false); expect((await chatWith(asha, zoya.id))!.messages).toHaveLength(1);
+  expect((await write(zoya, teacher)).ok).toBe(true); expect((await write(teacher, ravi)).ok).toBe(true); expect((await write(admin, zoya)).ok).toBe(true);
 });
 test("a block stops both sides, hides posts and follows, and isn't given away", async () => {
   await write(asha, ravi); await write(ravi, asha);
@@ -69,7 +79,7 @@ test("a block stops both sides, hides posts and follows, and isn't given away", 
   expect((await findPeople(ravi, "Asha")).some((p) => p.id === asha.id)).toBe(false); expect((await blockedPeople(asha)).map((p) => p.id)).toEqual([ravi.id]); expect(await blockedPeople(ravi)).toEqual([]);
   // Only the one who blocked can undo it.
   await as(ravi, () => act.setBlock({ id: asha.id, on: false })); expect((await write(ravi, asha)).ok).toBe(false);
-  await as(asha, () => act.setBlock({ id: ravi.id, on: false })); expect((await write(ravi, asha)).ok).toBe(true);
+  await as(asha, () => act.setBlock({ id: ravi.id, on: false })); await friends(asha, ravi); expect((await write(ravi, asha)).ok).toBe(true);
 });
 test("messages close during an exam, for removed people, and stay polite", async () => {
   const examId = new Types.ObjectId();

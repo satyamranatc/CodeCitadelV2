@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Messenger } from "@/components/messenger";
 import { Empty } from "@/components/ui";
 import { connectDb } from "@/lib/db";
@@ -12,6 +12,7 @@ export async function Messages({ with: other }: { with?: string }) {
   const shut = await messagesShut(user);
   if (shut) return shut === "exam" ? <Empty title="Closed until your exam ends">Messages open again as soon as you submit. Good luck.</Empty> : <Empty title="Messages are closed to you">A teacher has removed your access to the community. Talk to your teacher if you think this is a mistake.</Empty>;
   const [rows, chat, blocked] = await Promise.all([chatRows(user), other ? chatWith(user, other) : null, blockedPeople(user)]);
-  if (other && !chat) notFound();
+  // Your own link, or someone who has left: the list is more use than a page that says nothing is here.
+  if (other && !chat) redirect("/messages");
   return <Messenger helper={await aethriaFor(user, rows)} rows={rows} chat={chat} blocked={blocked} />;
 }

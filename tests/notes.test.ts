@@ -16,7 +16,7 @@ describe("written notes", () => {
     expect(bodyFor("python", "nothing")).toBeNull();
   });
   it.each(written)("$at draws every part", ({ s, c }) => {
-    const { blocks } = bodyFor(s.slug, c.slug)!, html = renderToStaticMarkup(createElement(NotesBody, { blocks })), all = flat(blocks);
+    const { blocks } = bodyFor(s.slug, c.slug)!, html = renderToStaticMarkup(createElement(NotesBody, { art: "books", blocks })), all = flat(blocks);
     c.covers.forEach((_, i) => expect(html).toContain(`id="topic-${i + 1}"`));
     for (const b of all) if (b.t === "art") { expect(ART).toContain(b.name); expect(b.caption.length).toBeGreaterThan(10); }
     // Marks of the writing format that were never turned into anything.

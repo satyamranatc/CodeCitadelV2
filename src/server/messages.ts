@@ -14,6 +14,7 @@ export interface MessageView { id: string; mine: boolean; text: string; at: stri
 export interface ChatView {
   person: Person; messages: MessageView[]; /** There are older ones. */ more: boolean; gone: string[]; blocked: boolean;
   /** Why nothing can be written here, in words for the person reading. */ shut: string; /** They wrote first and haven't had an answer. */ asking: boolean;
+  /** Two students who don't both follow each other yet, and which half is done. */ follow: { mine: boolean; theirs: boolean } | null;
   /** An AI answers here, and everyone who writes is told so. */ ai: boolean;
 }
 
@@ -32,6 +33,12 @@ export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" 
 }
 
 export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
+/** Two students can write to each other once both follow. Teachers, the office and Aethria are open to everyone. Null means nothing is missing. */
+export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine: boolean; theirs: boolean } | null> {
+  if (isStaff(user) || other.role !== "student" || isAethria(other)) return null;
+  const [mine, theirs] = await Promise.all([Member.exists({ _id: user.id, following: other._id }), Member.exists({ _id: other._id, following: user.id })]);
+  return mine && theirs ? null : { mine: Boolean(mine), theirs: Boolean(theirs) };
+}
 /** The AI friend, offered to anyone who hasn't written to it or blocked it. */
 export async function aethriaFor(user: ReadyUser, rows: ChatRow[]): Promise<Person | null> {
   const u = await User.findOne({ email: AETHRIA.email }).select(FIELDS).lean<UserDoc>(), id = u && String(u._id);
@@ -57,16 +64,16 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
   if (otherId === user.id) return null;
   const other = await reachable(otherId);
   if (!other) return null;
-  const id = chatOf(user.id, otherId), [chat, mine, apart, them, me] = await Promise.all([
+  const id = chatOf(user.id, otherId), [chat, mine, apart, them, me, follow] = await Promise.all([
     Chat.findById(id).lean<ChatDoc>(), Block.exists({ _id: `${user.id}:${otherId}` }), apartFrom(user.id),
-    Member.findById(otherId).select("removed").lean<MemberDoc>(), Member.findById(user.id).select("paused").lean<MemberDoc>(),
+    Member.findById(otherId).select("removed").lean<MemberDoc>(), Member.findById(user.id).select("paused").lean<MemberDoc>(), followGap(user, other),
   ]);
   const name = other.name.split(" ")[0]!, waiting = chat && !chat.open && String(chat.startedBy) === user.id && chat.asks >= ASKS;
-  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || them?.removed ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : waiting ? `You can write more once ${name} answers.` : "";
+  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || them?.removed ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : follow ? (follow.mine ? `You can chat as soon as ${name} follows you back.` : follow.theirs ? `${name} follows you. Follow back to chat.` : `You can chat once you and ${name} follow each other.`) : waiting ? `You can write more once ${name} answers.` : "";
   const since = chat ? clearedAt(chat, user.id) : 0, oid = (s: string) => new mongoose.Types.ObjectId(s);
   const range = { ...(at.after && { $gt: oid(at.after) }), ...(at.before && { $lt: oid(at.before) }) };
   const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), ...(since && { createdAt: { $gt: new Date(since) } }) }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
-  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), ai: isAethria(other) };
+  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), follow: mine || apart.includes(otherId) || them?.removed || me?.paused ? null : follow, ai: isAethria(other) };
 }
 
 /** People to write to, by any part of their name. The same names the community already shows. */

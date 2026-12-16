@@ -1,3 +1,4 @@
+import type { ArtName } from "./roadmaps";
 /**
  * Practice problems anyone can read without signing in. `npm run check:practice` runs every solution and compares what
  * it prints with `out`, so a wrong answer can't be published.
@@ -589,3 +590,5 @@ export const PRACTICE = [PYTHON, JAVA, JAVASCRIPT, SQL, DSA];
 export const practiceFor = (slug: string) => PRACTICE.find((p) => p.slug === slug);
 export const problemsIn = (p: PracticeSet) => p.groups.flatMap((g) => g.problems);
 export const anchor = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** The same characters the notes use, so a subject looks like itself everywhere. */
+export const PRACTICE_ART: Record<string, ArtName> = { python: "snake", java: "cup", javascript: "bolt", sql: "database", dsa: "tree" };

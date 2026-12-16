@@ -3,6 +3,7 @@ import { DesignRules } from "@/components/design-rules";
 import { Thumb } from "@/components/design-stage";
 import { ArrowRight, Check } from "@/components/icons";
 import Link from "@/components/link";
+import { RoadArt } from "@/components/roadmap-art";
 import { Choices, cx, Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
 import { GROUPS, TASKS, type Group } from "@/lib/design/tasks";
@@ -14,13 +15,13 @@ const LEVEL = ["", "Easy", "Medium", "Hard"];
 
 export default async function Designs({ searchParams }: PageProps<"/design">) {
   const user = await openLabs();
-  if (!user) return <><PageHeader title="Design practice" /><Empty title="Design practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  if (!user) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} /><Empty title="Design practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
-  if (unlock && !unlock.open) return <><PageHeader title="Design practice" /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Design practice" /></Panel></>;
+  if (unlock && !unlock.open) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Design practice" /></Panel></>;
   const staff = user.role !== "student", p = await designProgress(user.id), { group } = await searchParams, names = Object.keys(GROUPS) as Group[], on = names.find((g) => g === group) ?? p.next?.group ?? "html", list = TASKS.filter((t) => t.group === on);
   return (
     <>
-      <PageHeader title="Design practice" lead={`Copy ${TASKS.length} real designs in HTML and CSS. Each one is measured against yours and gets points out of 10.`}>{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
+      <PageHeader title="Design practice" art={<RoadArt name="palette" />} lead={`Copy ${TASKS.length} real designs in HTML and CSS. Each one is measured against yours and gets points out of 10.`}>{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
       {!staff && <Panel className="mb-8 overflow-hidden">
         <div className="grid items-center gap-x-8 gap-y-5 p-5 sm:grid-cols-[minmax(0,1fr)_15rem] sm:p-7">
           {p.next ? <><div className="min-w-0"><p className="text-muted">{p.half ? "Pick up where you left off" : p.solved ? "Next for you" : "Start here"}</p><h2 className="mt-0.5 text-2xl">{p.next.title}</h2><p className="mt-1 max-w-[55ch] text-muted">{p.next.ask}</p><LinkButton href={`/design/${p.next.id}`} className="mt-5 max-sm:w-full">{p.half ? "Continue" : "Build it"}<ArrowRight aria-hidden /></LinkButton></div><div className="overflow-hidden rounded-xl border border-line max-sm:hidden"><Thumb html={p.next.html} css={p.next.css} width={p.next.width} height={p.next.height} /></div></> : <div><h2 className="text-2xl">You copied all of them</h2><p className="text-muted">Go back and turn every one into a pixel perfect 9.5.</p></div>}

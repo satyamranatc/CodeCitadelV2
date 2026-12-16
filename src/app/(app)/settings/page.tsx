@@ -3,6 +3,7 @@ import { PhotoPicker, ProfileForm } from "@/components/office-forms";
 import { hidePhoto, signOutApps, toggleEmailNotifications } from "@/server/actions/account";
 import { ActionButton } from "@/components/client";
 import { SheetKey } from "@/components/sheet-key";
+import { RoadArt } from "@/components/roadmap-art";
 import { buttonClass, Facts, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { Member } from "@/lib/models";
@@ -16,7 +17,7 @@ export default async function Settings() {
   await connectDb();
   const member = await Member.findById(u.id).select("bio link emailMuted").lean<MemberDoc>();
   return (
-    <div className="max-w-2xl"><PageHeader title="Settings" />
+    <div className="max-w-2xl"><PageHeader title="Settings" art={<RoadArt name="gear" />} />
       <Panel className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-5 border-b border-line p-5 sm:p-7"><PhotoPicker name={u.name} photo={u.photo} /><div className="min-w-0 flex-1"><h2 className="truncate">{u.name}</h2><p className="truncate text-muted">{u.email}</p></div></div><div className="p-5 sm:p-7"><ProfileForm name={u.name} className={u.className} bio={member?.bio ?? ""} link={member?.link ?? ""} student={u.role === "student"} /></div></Panel>
       <Panel className="mt-5 p-5 sm:p-7"><Facts items={[["Account", <span key="r" className="capitalize">{u.role}</span>], ...(u.rollNumber ? [["Roll number", u.rollNumber] as [string, string]] : [])]} /><p className="mt-4 text-sm text-muted">To change your email or account type, ask The Prime Step.</p></Panel>
       {(u.photo || u.photoHidden) && <Panel className="mt-5 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div className="max-w-[46ch]"><h2 className="text-lg!">Photo visibility</h2><p className="mt-1 text-muted">{u.photoHidden ? "Hidden. Everyone sees your initials." : "Everyone signed in to CodeCitadel can see your profile photo."}</p></div><ActionButton variant="secondary" action={hidePhoto.bind(null, { hide: !u.photoHidden })}>{u.photoHidden ? "Show my photo" : "Hide my photo"}</ActionButton></Panel>}

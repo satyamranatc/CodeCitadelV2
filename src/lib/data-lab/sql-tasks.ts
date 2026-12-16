@@ -453,7 +453,7 @@ export const SQL_TASKS: SqlTask[] = [
   {
     id: "a-rank", level: 6, kit: "institute",
     title: "Rank inside each course",
-    ask: "Rank students **within each course** by marks, best first. Leave out missing marks. Show `course_id`, `student_id`, `marks` and the rank as `place`, sorted by course and then place.",
+    ask: "Rank students **within each course** by marks, best first. Leave out missing marks. Show `course_id`, `student_id`, `marks` and the rank as `place`, sorted by course, then place, and by `student_id` when two share a place.",
     hints: ["A window function looks at other rows without grouping them away. PARTITION BY starts the count again for each course.", "Use `RANK() OVER (PARTITION BY course_id ORDER BY marks DESC) AS place`."],
     starter: "",
     checks: [],

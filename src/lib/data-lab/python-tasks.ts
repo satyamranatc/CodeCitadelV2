@@ -2,36 +2,150 @@ import type { PythonTask } from ".";
 
 /** The notebook questions, in the order they are done. A question keeps its id for good, because a student's progress is stored under it. */
 export const PYTHON_TASKS: PythonTask[] = [
-  /* ---- Level 1: NumPy and pandas basics ---- */
+  /* ---- Level 1: Meet pandas ---- */
   {
-    id: "np-discount", level: 1,
-    title: "Ten percent off every price",
-    dataset: "none",
-    ask: "Turn the list `prices` into a NumPy array, then take **10% off every price** in one line. Store the new array in `answer`.",
-    hints: ["An array does maths on all its values at once, so you don't need a loop.", "Use `np.array(prices) * 0.9`."],
-    starter: `prices = [1200, 450, 800, 350]\n\nanswer = ...\nprint(answer)\n`,
+    id: "pd-read", level: 1,
+    title: "Open your first file",
+    dataset: "students", fresh: true,
+    ask: "Your teacher sent you a marks sheet called `students.csv`. Open it with pandas, keep it in a variable called `df`, then **print** it. `pd` is already there for you: it is the short name everyone uses for pandas.",
+    hints: ["A CSV is a plain sheet: rows, and commas between the cells. pandas has a command that reads one, and its name says so: `read_csv`.", "Write `df = pd.read_csv('students.csv')`, and on the next line `print(df)`."],
+    starter: "# 1. Read the file into df\n\n# 2. Print it\n",
     check: `
 ans = user_ns.get("answer")
-want = np.array([1080.0, 405.0, 720.0, 315.0])
 checks = [
-  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
-  {"label": "Every price is 10% lower", "ok": same(ans, want), "note": "1200 should become 1080. Multiply the whole array by 0.9."},
+  {"label": "df holds the sheet", "ok": same(user_ns.get('df'), raw), "note": "Start the line with df = and read 'students.csv'. Mind the quotes around the name."},
+  {"label": "You printed it", "ok": shown(raw), "note": "Add print(df) on the last line."},
 ]
 `,
   },
   {
-    id: "np-above", level: 1,
-    title: "Marks above the average",
-    dataset: "none",
-    ask: "Make a NumPy array from `marks`. Store only the marks that are **higher than the average** in `answer`, in the same order.",
-    hints: ["Ask `arr > arr.mean()`. It answers True or False for each value.", "Put that question inside square brackets: `arr[arr > arr.mean()]`."],
-    starter: `marks = [82, 67, 91, 55, 78, 88]\narr = np.array(marks)\n\nanswer = ...\nprint(answer)\n`,
+    id: "pd-head", level: 1,
+    title: "Look at the top",
+    dataset: "students",
+    ask: "A real file can have a lakh rows, so nobody reads all of it. They look at the top. Show the **first 5 rows** of `df`.",
+    hints: ["The top of a table is called its head.", "Write `print(df.head())`. With nothing in the brackets you get 5 rows."],
+    starter: "# df is already loaded from students.csv\n",
     check: `
 ans = user_ns.get("answer")
-want = np.array([82, 91, 78, 88])
 checks = [
-  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
-  {"label": "Only the marks above the average are kept", "ok": same(ans, want), "note": "The average is about 76.8, so four marks should stay."},
+  {"label": "The first 5 rows are on the screen", "ok": shown(raw.head()), "note": "Use df.head() and print it, or leave it alone on the last line."},
+]
+`,
+  },
+  {
+    id: "pd-tail", level: 1,
+    title: "Look at the bottom",
+    dataset: "students",
+    ask: "New rows are added at the bottom, so that is where you check whether today's entry was saved. Show only the **last 3 rows** of `df`.",
+    hints: ["If the top is the head, the bottom is the tail. You can say how many rows you want inside the brackets.", "Write `print(df.tail(3))`."],
+    starter: "# df is already loaded from students.csv\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "The last 3 rows are on the screen", "ok": shown(raw.tail(3)), "note": "Use df.tail with 3 inside the brackets, and print it."},
+]
+`,
+  },
+  {
+    id: "pd-1-shape", level: 1,
+    title: "Count rows and columns",
+    dataset: "orders",
+    ask: "Find the total number of rows in `df` and store it as an integer in `answer`.",
+    hints: ["A DataFrame knows its own size. Which Python function tells you how long something is?", "Use `len(df)` or `df.shape[0]`."],
+    starter: `# df is already loaded from orders.csv\n# Store the number of rows in answer\nanswer = ...\nprint(answer)\n`,
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is defined", "ok": ans is not None, "note": "Assign your result to the variable named answer."},
+  {"label": "Correct row count (12)", "ok": ans == 12, "note": f"Expected 12, got {ans!r}."},
+]
+`,
+  },
+  {
+    id: "pd-columns", level: 1,
+    title: "What is in this sheet?",
+    dataset: "students",
+    ask: "Before you use a column you must know its exact name. Store the **names of all the columns** as a list in `answer`.",
+    hints: ["`df.columns` holds the names. It is not a plain list yet.", "Use `df.columns.tolist()`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is a list", "ok": isinstance(ans, list), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "It has every column name, in order", "ok": isinstance(ans, list) and ans == raw.columns.tolist(), "note": "There are 6 names, from name to attendance."},
+]
+`,
+  },
+  {
+    id: "pd-one-col", level: 1,
+    title: "Take out one column",
+    dataset: "students",
+    ask: "You want to call out the names, nothing else. Take the **`name` column** out of `df` and store it in `answer`.",
+    hints: ["Think of `df` as a cupboard and the column name as the label on a drawer. Square brackets open the drawer.", "Write `answer = df['name']`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is one column (a Series)", "ok": isinstance(ans, pd.Series), "note": f"answer is a {type(ans).__name__} at the moment. One pair of brackets gives one column."},
+  {"label": "It is the name column", "ok": same(ans, raw['name']), "note": "Use the exact name: name."},
+]
+`,
+  },
+  {
+    id: "pd-types", level: 1,
+    title: "Numbers or words?",
+    dataset: "students",
+    ask: "You can add marks, but you can't add names. pandas keeps a **type** for every column: `int64` is a whole number. Store the types of all the columns in `answer`.",
+    hints: ["The word for a kind of data is dtype. Every table keeps its own, for all the columns.", "Use `df.dtypes`, with no brackets at the end."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer has the type of every column", "ok": isinstance(ans, pd.Series) and ans.to_dict() == raw.dtypes.to_dict(), "note": "Use df.dtypes. It has no brackets because it is something the table has, not something it does."},
+]
+`,
+  },
+  {
+    id: "pd-max", level: 1,
+    title: "Who scored the most?",
+    dataset: "students",
+    ask: "Find the **highest `python` mark** in the class and store that number in `answer`.",
+    hints: ["Take out the column first, then ask it for its biggest value.", "Use `df['python'].max()`. `min()`, `sum()` and `mean()` work the same way."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is one number", "ok": np.ndim(ans) == 0 and isinstance(ans, (int, float, np.number)), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "It is the highest Python mark", "ok": same(ans, raw['python'].max()), "note": "Look down the python column in your data. The biggest is above 90."},
+]
+`,
+  },
+  {
+    id: "pd-average", level: 1,
+    title: "The class average",
+    dataset: "students",
+    ask: "The principal wants one number: the **average `attendance`**. Round it to 1 decimal place and store it in `answer`.",
+    hints: ["The average is also called the mean. `round(number, 1)` keeps one digit after the point.", "Use `round(df['attendance'].mean(), 1)`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is the average attendance", "ok": np.ndim(ans) == 0 and abs(float(ans) - raw['attendance'].mean()) < 0.06, "note": "Add all the attendance values and divide by 10. mean() does it for you."},
+  {"label": "It is rounded to 1 decimal place", "ok": np.ndim(ans) == 0 and float(ans) == round(float(ans), 1), "note": "Put the whole thing inside round( , 1)."},
+]
+`,
+  },
+  {
+    id: "pd-describe", level: 1,
+    title: "Everything in one go",
+    dataset: "students",
+    ask: "Count, average, lowest, highest: you could ask one by one, or ask once. Store the **summary of all the number columns** in `answer`.",
+    hints: ["You want pandas to describe the table to you.", "Use `df.describe()`. The row called 50% is the middle student."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is the summary table", "ok": isinstance(ans, pd.DataFrame) and same(ans, raw.describe()), "note": "Use df.describe() with nothing inside the brackets."},
 ]
 `,
   },
@@ -52,22 +166,26 @@ checks = [
 `,
   },
   {
-    id: "pd-1-shape", level: 1,
-    title: "Count rows and columns",
-    dataset: "orders",
-    ask: "Find the total number of rows in `df` and store it as an integer in `answer`.",
-    hints: ["A DataFrame knows its own size. Which Python function tells you how long something is?", "Use `len(df)` or `df.shape[0]`."],
-    starter: `# df is already loaded from orders.csv\n# Store the number of rows in answer\nanswer = ...\nprint(answer)\n`,
+    id: "pd-save", level: 1,
+    title: "Save your work",
+    dataset: "students",
+    ask: "The other way round: from pandas back to a file. Save `df` as **`backup.csv`**, without the row numbers on the left.",
+    hints: ["You read with `read_csv`. Writing is `to_csv`.", "Use `df.to_csv('backup.csv', index=False)`. Without `index=False`, the row numbers become an extra column."],
+    starter: "# Save df, then read the new file back to be sure\n",
     check: `
 ans = user_ns.get("answer")
+import os
+back = pd.read_csv("backup.csv") if os.path.exists("backup.csv") else None
 checks = [
-  {"label": "answer is defined", "ok": ans is not None, "note": "Assign your result to the variable named answer."},
-  {"label": "Correct row count (12)", "ok": ans == 12, "note": f"Expected 12, got {ans!r}."},
+  {"label": "backup.csv was saved", "ok": back is not None, "note": "Use df.to_csv('backup.csv', index=False)."},
+  {"label": "It has the same rows and columns as df", "ok": back is not None and same(back, raw), "note": "There is an extra column of row numbers. Add index=False."},
 ]
 `,
   },
+
+  /* ---- Level 2: Pick, filter and sort ---- */
   {
-    id: "pd-pick", level: 1,
+    id: "pd-pick", level: 2,
     title: "Pick two columns",
     dataset: "orders",
     ask: "Keep only the columns `city` and `price`, in that order. Store the smaller table in `answer`.",
@@ -83,7 +201,22 @@ checks = [
 `,
   },
   {
-    id: "pd-1-filter", level: 1,
+    id: "pd-row", level: 2,
+    title: "Read one row",
+    dataset: "orders",
+    ask: "Someone calls about the **very first order** in the file. Take that whole row out of `df` and store it in `answer`.",
+    hints: ["Rows are picked by their place with `iloc`. Counting starts at 0, not 1.", "Use `df.iloc[0]`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is one row", "ok": isinstance(ans, pd.Series) and len(ans) == 7, "note": f"answer is a {type(ans).__name__} at the moment. Use a single number inside the brackets."},
+  {"label": "It is the first order, number 101", "ok": isinstance(ans, pd.Series) and ans.get('order_id') == 101, "note": "The first row is number 0."},
+]
+`,
+  },
+  {
+    id: "pd-1-filter", level: 2,
     title: "Filter orders from Pune",
     dataset: "orders",
     ask: "Filter `df` to keep only rows where `city` is `'Pune'`, and store the filtered DataFrame in `answer`.",
@@ -101,7 +234,37 @@ checks = [
 `,
   },
   {
-    id: "pd-1-top-price", level: 1,
+    id: "pd-cheap", level: 2,
+    title: "Orders under ₹800",
+    dataset: "orders",
+    ask: "Keep only the orders where `price` is **less than 800**. Store them in `answer`.",
+    hints: ["Ask the column a yes or no question: `df['price'] < 800`.", "Put the question inside the brackets: `df[df['price'] < 800]`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is a table", "ok": isinstance(ans, pd.DataFrame), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "Only prices below 800 are left", "ok": isinstance(ans, pd.DataFrame) and same(ans, raw[raw['price'] < 800]), "note": "Five orders should stay. An order of exactly 800 does not count."},
+]
+`,
+  },
+  {
+    id: "pd-isin", level: 2,
+    title: "Two cities at once",
+    dataset: "orders",
+    ask: "The delivery van only goes to **Pune and Delhi**. Keep the orders from those two cities and store them in `answer`.",
+    hints: ["Writing two questions works, but there is a shorter way: ask whether the city is in a list.", "Use `df[df['city'].isin(['Pune', 'Delhi'])]`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is a table", "ok": isinstance(ans, pd.DataFrame), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "Every order from Pune and Delhi is there, and no other", "ok": isinstance(ans, pd.DataFrame) and same(ans.sort_index(), raw[raw['city'].isin(['Pune', 'Delhi'])]), "note": "Six orders should stay."},
+]
+`,
+  },
+  {
+    id: "pd-1-top-price", level: 2,
     title: "Top 3 most expensive items",
     dataset: "orders",
     ask: "Sort `df` by `price` from highest to lowest and store the top 3 rows in `answer`.",
@@ -119,7 +282,7 @@ checks = [
 `,
   },
   {
-    id: "pd-1-unique", level: 1,
+    id: "pd-1-unique", level: 2,
     title: "Count orders per category",
     dataset: "orders",
     ask: "Count how many orders belong to each `category` using `value_counts()` and store the resulting Series in `answer`.",
@@ -136,10 +299,148 @@ checks = [
 ]
 `,
   },
-
-  /* ---- Level 2: Cleaning: the simple part ---- */
   {
-    id: "cl-count-missing", level: 2,
+    id: "pd-new-col", level: 2,
+    title: "Add a column of your own",
+    dataset: "orders",
+    ask: "Every order also pays **₹50 for delivery**. Add a new column to `df` called `to_pay`, which is `price` plus 50.",
+    hints: ["Write to a column that doesn't exist yet, and pandas makes it.", "Use `df['to_pay'] = df['price'] + 50`."],
+    starter: "# Add the column, then look at the top rows\n\nprint(df.head())\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "df has a column called to_pay", "ok": df is not None and 'to_pay' in df.columns, "note": "Check the spelling: to_pay, with an underscore."},
+  {"label": "It is price plus 50 in every row", "ok": df is not None and 'to_pay' in df.columns and same(df['to_pay'], raw['price'] + 50), "note": "The first order costs 1200, so it should be 1250."},
+]
+`,
+  },
+
+  /* ---- Level 3: NumPy ---- */
+  {
+    id: "np-from-df", level: 3,
+    title: "What is inside a column?",
+    dataset: "students",
+    ask: "Surprise: you have been using NumPy all along. Under every pandas column of numbers sits a **NumPy array**, a fast row of values. Take it out of the `python` column and store it in `answer`.",
+    hints: ["pandas can hand you the plain values, without the row numbers on the left.", "Use `df['python'].to_numpy()`."],
+    starter: "# np is the short name for NumPy. It is ready, like pd.\nanswer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "It has the 10 Python marks", "ok": same(ans, raw['python'].to_numpy()), "note": "Take the python column, and nothing else."},
+]
+`,
+  },
+  {
+    id: "np-build", level: 3,
+    title: "Make an array yourself",
+    dataset: "none",
+    ask: "Turn the list `steps`, the steps you walked each day, into a **NumPy array**. Store it in `answer`.",
+    hints: ["There is one function for it, and it is simply called `array`.", "Use `np.array(steps)`."],
+    starter: "steps = [4200, 7800, 6100, 9000, 5300]\n\nanswer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "It has all five values", "ok": same(ans, np.array([4200, 7800, 6100, 9000, 5300])), "note": "Give np.array the whole list."},
+]
+`,
+  },
+  {
+    id: "np-discount", level: 3,
+    title: "Ten percent off every price",
+    dataset: "none",
+    ask: "Turn the list `prices` into a NumPy array, then take **10% off every price** in one line. Store the new array in `answer`.",
+    hints: ["An array does maths on all its values at once, so you don't need a loop.", "Use `np.array(prices) * 0.9`."],
+    starter: `prices = [1200, 450, 800, 350]\n\nanswer = ...\nprint(answer)\n`,
+    check: `
+ans = user_ns.get("answer")
+want = np.array([1080.0, 405.0, 720.0, 315.0])
+checks = [
+  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "Every price is 10% lower", "ok": same(ans, want), "note": "1200 should become 1080. Multiply the whole array by 0.9."},
+]
+`,
+  },
+  {
+    id: "np-slice", level: 3,
+    title: "Only the first three days",
+    dataset: "none",
+    ask: "From the array `steps`, take the **first three values** and store them in `answer`.",
+    hints: ["Square brackets with a colon cut out a piece: `[from:to]`. The end is not included.", "Use `steps[:3]`."],
+    starter: "steps = np.array([4200, 7800, 6100, 9000, 5300])\n\nanswer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "The first three values are there", "ok": same(ans, np.array([4200, 7800, 6100])), "note": "You should get 4200, 7800 and 6100."},
+]
+`,
+  },
+  {
+    id: "np-range", level: 3,
+    title: "The table of 5",
+    dataset: "none",
+    ask: "Make the numbers **5, 10, 15 and so on up to 50** without typing them. Store the array in `answer`.",
+    hints: ["`np.arange(start, stop, step)` counts for you. It stops just before the stop.", "Use `np.arange(5, 51, 5)`."],
+    starter: "answer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "It goes from 5 to 50 in steps of 5", "ok": same(ans, np.arange(5, 51, 5)), "note": "If 50 is missing, your stop is too early. It must be a little past 50."},
+]
+`,
+  },
+  {
+    id: "np-above", level: 3,
+    title: "Marks above the average",
+    dataset: "none",
+    ask: "Make a NumPy array from `marks`. Store only the marks that are **higher than the average** in `answer`, in the same order.",
+    hints: ["Ask `arr > arr.mean()`. It answers True or False for each value.", "Put that question inside square brackets: `arr[arr > arr.mean()]`."],
+    starter: `marks = [82, 67, 91, 55, 78, 88]\narr = np.array(marks)\n\nanswer = ...\nprint(answer)\n`,
+    check: `
+ans = user_ns.get("answer")
+want = np.array([82, 91, 78, 88])
+checks = [
+  {"label": "answer is a NumPy array", "ok": isinstance(ans, np.ndarray), "note": f"answer is a {type(ans).__name__} at the moment."},
+  {"label": "Only the marks above the average are kept", "ok": same(ans, want), "note": "The average is about 76.8, so four marks should stay."},
+]
+`,
+  },
+  {
+    id: "np-where", level: 3,
+    title: "Pass or fail",
+    dataset: "none",
+    ask: "Give each mark a label: `'Pass'` for **60 or more**, `'Fail'` for less. Store the array of labels in `answer`.",
+    hints: ["`np.where(question, if_yes, if_no)` answers for every value at once.", "Use `np.where(marks >= 60, 'Pass', 'Fail')`."],
+    starter: "marks = np.array([82, 45, 60, 91, 38])\n\nanswer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "There is a label for each mark", "ok": np.shape(ans) == (5,), "note": "You should have five labels."},
+  {"label": "60 and above is Pass, the rest Fail", "ok": np.shape(ans) == (5,) and list(ans) == ['Pass', 'Fail', 'Pass', 'Pass', 'Fail'], "note": "Exactly 60 is a Pass, so use >= and not >."},
+]
+`,
+  },
+  {
+    id: "np-grid", level: 3,
+    title: "Rows and columns",
+    dataset: "none",
+    ask: "`marks` is a small grid: **3 students** in rows, **2 tests** in columns. Store the average of **each student** in `answer`.",
+    hints: ["`mean()` takes an `axis`. 0 goes down the columns, 1 goes across each row.", "Use `marks.mean(axis=1)`."],
+    starter: "marks = np.array([[80, 90], [60, 70], [50, 100]])\n\nanswer = ...\nprint(answer)\n",
+    check: `
+ans = user_ns.get("answer")
+checks = [
+  {"label": "There is one average for each student", "ok": np.shape(ans) == (3,), "note": "Three students, so three numbers. With axis=0 you get one for each test instead."},
+  {"label": "The averages are right", "ok": same(ans, np.array([85.0, 65.0, 75.0])), "note": "The first student has 80 and 90, so 85."},
+]
+`,
+  },
+
+  /* ---- Level 4: Cleaning: the simple part ---- */
+  {
+    id: "cl-count-missing", level: 4,
     title: "Find the gaps first",
     dataset: "signups",
     ask: "Before you clean anything, look at the damage. Count the **missing values in every column** of `df` and store the Series in `answer`.",
@@ -155,7 +456,7 @@ checks = [
 `,
   },
   {
-    id: "cl-duplicates", level: 2,
+    id: "cl-duplicates", level: 4,
     title: "Remove repeated rows",
     dataset: "signups",
     ask: "Two students were typed in twice. Remove the **repeated rows** and store the clean table in `answer`.",
@@ -171,7 +472,7 @@ checks = [
 `,
   },
   {
-    id: "cl-names", level: 2,
+    id: "cl-names", level: 4,
     title: "Tidy up the names",
     dataset: "signups",
     ask: "Names have extra spaces and random capitals. Make them look like `Asha Verma`: **no spaces at the ends, and a capital for each word**. Store the cleaned `name` column in `answer`.",
@@ -187,7 +488,7 @@ checks = [
 `,
   },
   {
-    id: "cl-rename", level: 2,
+    id: "cl-rename", level: 4,
     title: "Give columns clearer names",
     dataset: "signups",
     ask: "Rename `joined` to `joined_on` and `fee` to `fee_paid`. Leave every other column as it is, and store the table in `answer`.",
@@ -203,7 +504,7 @@ checks = [
 `,
   },
   {
-    id: "cl-drop-missing", level: 2,
+    id: "cl-drop-missing", level: 4,
     title: "Keep rows that have marks",
     dataset: "signups",
     ask: "A report needs marks. Keep only the rows where `marks` is **not missing** and store them in `answer`. A gap in another column is fine.",
@@ -219,7 +520,7 @@ checks = [
 `,
   },
   {
-    id: "pd-2-missing", level: 2,
+    id: "pd-2-missing", level: 4,
     title: "Fill missing ratings",
     dataset: "orders",
     ask: "One order has a missing `rating` (`NaN`). Fill missing values in `df['rating']` with the mean of `df['rating']`, then store the updated `rating` Series in `answer`.",
@@ -239,7 +540,7 @@ checks = [
 `,
   },
   {
-    id: "cl-age-int", level: 2,
+    id: "cl-age-int", level: 4,
     title: "Fill ages and make them whole numbers",
     dataset: "signups",
     ask: "Missing ages turned the column into decimals. Fill the gaps in `age` with the column's **median**, then change the type to **int**. Store the column in `answer`.",
@@ -256,9 +557,9 @@ checks = [
 `,
   },
 
-  /* ---- Level 3: Cleaning: the hard part ---- */
+  /* ---- Level 5: Cleaning: the hard part ---- */
   {
-    id: "cl-money", level: 3,
+    id: "cl-money", level: 5,
     title: "Turn ₹8,000 into a number",
     dataset: "signups",
     ask: "`fee` is text like `₹8,000`, so it can't be added. Remove the **₹ sign and the comma**, make the column numeric, count a missing fee as **0**, and store the cleaned column in `answer`.",
@@ -275,7 +576,7 @@ checks = [
 `,
   },
   {
-    id: "cl-cities", level: 3,
+    id: "cl-cities", level: 5,
     title: "One city, four spellings",
     dataset: "signups",
     ask: "`Indore`, `indore `, `INDORE` and `Indor` are the same place. Clean `city` so there are only **Indore, Bhopal and Ujjain**. Store the cleaned column in `answer`.",
@@ -291,7 +592,7 @@ checks = [
 `,
   },
   {
-    id: "cl-dates", level: 3,
+    id: "cl-dates", level: 5,
     title: "Dates written two ways",
     dataset: "signups",
     ask: "Some dates look like `2026-01-10` and others like `15/01/2026`, where the **day comes first**. Turn `joined` into real dates and store the column in `answer`.",
@@ -308,7 +609,7 @@ checks = [
 `,
   },
   {
-    id: "cl-outlier", level: 3,
+    id: "cl-outlier", level: 5,
     title: "Nobody is 210 years old",
     dataset: "signups",
     ask: "An age above 100 is a typing mistake. Replace **impossible and missing ages** with the median of the **sensible** ages only. Store the column in `answer`.",
@@ -324,7 +625,7 @@ checks = [
 `,
   },
   {
-    id: "cl-split", level: 3,
+    id: "cl-split", level: 5,
     title: "Two facts in one cell",
     dataset: "signups",
     ask: "`course` holds two things, like `Python - Basic`. Split it into two new columns called `subject` and `stage`, and store a table with **just those two** in `answer`.",
@@ -340,7 +641,7 @@ checks = [
 `,
   },
   {
-    id: "cl-group-fill", level: 3,
+    id: "cl-group-fill", level: 5,
     title: "Fill a gap with the right average",
     dataset: "signups",
     ask: "A missing mark is best guessed from the student's **own batch**. Remove the repeated rows, then fill each missing mark with the **average of that batch**. Store the `marks` column in `answer`.",
@@ -357,7 +658,7 @@ checks = [
 `,
   },
   {
-    id: "cl-pipeline", level: 3,
+    id: "cl-pipeline", level: 5,
     title: "Clean the whole file",
     dataset: "signups",
     ask: "Put it together. Remove repeated rows, tidy `name` and `city` (with `Indor` fixed), and make `fee` a number with a missing fee as **0**. Store a table with only `name`, `city` and `fee` in `answer`.",
@@ -378,9 +679,9 @@ checks = [
 `,
   },
 
-  /* ---- Level 4: Group and compare ---- */
+  /* ---- Level 6: Group and compare ---- */
   {
-    id: "pd-2-revenue", level: 4,
+    id: "pd-2-revenue", level: 6,
     title: "Add a revenue column",
     dataset: "orders",
     ask: "Create a new column `revenue` on `df` equal to `price * qty`, then store the total revenue across all orders in `answer`.",
@@ -398,7 +699,7 @@ checks = [
 `,
   },
   {
-    id: "pd-2-multi-filter", level: 4,
+    id: "pd-2-multi-filter", level: 6,
     title: "High-scoring Morning students",
     dataset: "students",
     ask: "From `students.csv`, find students in the `'Morning'` batch who scored **85 or higher** in `python`. Store their names as a Python list in `answer`.",
@@ -415,7 +716,7 @@ checks = [
 `,
   },
   {
-    id: "pd-2-average-score", level: 4,
+    id: "pd-2-average-score", level: 6,
     title: "Student average score column",
     dataset: "students",
     ask: "Add a column `avg` equal to the mean of `python`, `sql`, and `stats` for each student. Store the **highest** `avg` score rounded to 2 decimal places in `answer`.",
@@ -433,7 +734,7 @@ checks = [
 `,
   },
   {
-    id: "pd-3-city-revenue", level: 4,
+    id: "pd-3-city-revenue", level: 6,
     title: "Total revenue by city",
     dataset: "orders",
     ask: "Compute `revenue = price * qty`, then group by `city` to get the **total revenue per city** sorted from highest to lowest. Store the Series in `answer`.",
@@ -455,7 +756,7 @@ checks = [
 `,
   },
   {
-    id: "pd-3-category-rating", level: 4,
+    id: "pd-3-category-rating", level: 6,
     title: "Average rating per category",
     dataset: "orders",
     ask: "Find the **mean rating** for each `category` rounded to 2 decimal places, and store the Series in `answer`.",
@@ -473,7 +774,7 @@ checks = [
 `,
   },
   {
-    id: "pd-3-batch-agg", level: 4,
+    id: "pd-3-batch-agg", level: 6,
     title: "Batch comparison summary",
     dataset: "students",
     ask: "Group `students.csv` by `batch` and compute the **mean** of `python`, `sql`, and `attendance` in a single DataFrame. Store it in `answer`.",
@@ -496,7 +797,7 @@ checks = [
 `,
   },
   {
-    id: "pd-3-top-month", level: 4,
+    id: "pd-3-top-month", level: 6,
     title: "Best revenue month",
     dataset: "orders",
     ask: "Calculate `revenue = price * qty`, group by `month`, and find the **name of the month** (e.g. `'Mar'`) with the highest total revenue. Store that string in `answer`.",
@@ -514,9 +815,9 @@ checks = [
 `,
   },
 
-  /* ---- Level 5: Analytics ---- */
+  /* ---- Level 7: Analytics ---- */
   {
-    id: "an-merge", level: 5,
+    id: "an-merge", level: 7,
     title: "Did each city reach its target?",
     dataset: "orders",
     ask: "Merge the total revenue of each city with `targets`. Store a table with `city`, `revenue`, `target` and a True or False column `hit` in `answer`, **sorted by city**. A city hits its target when revenue is **at least** the target.",
@@ -534,7 +835,7 @@ checks = [
 `,
   },
   {
-    id: "pd-4-pivot", level: 5,
+    id: "pd-4-pivot", level: 7,
     title: "City × Category revenue pivot table",
     dataset: "orders",
     ask: "Build a pivot table with `city` as rows (index), `category` as columns, total `revenue` (`price * qty`) as values, and `0` where a city had no orders in a category. Store the DataFrame in `answer`.",
@@ -558,7 +859,7 @@ checks = [
 `,
   },
   {
-    id: "pd-4-share", level: 5,
+    id: "pd-4-share", level: 7,
     title: "Category percentage share of revenue",
     dataset: "orders",
     ask: "Compute each category's **percentage share** of total revenue (0–100, rounded to 1 decimal place). Store the Series in `answer`.",
@@ -580,7 +881,7 @@ checks = [
 `,
   },
   {
-    id: "pd-4-profit-margin", level: 5,
+    id: "pd-4-profit-margin", level: 7,
     title: "Monthly profit margin analysis",
     dataset: "sales",
     ask: "Using `sales.csv`, calculate `profit = revenue - cost` and `margin = (profit / revenue) * 100`. Find which **months** had a profit margin above **40%**, and store those month names as a list in `answer`.",
@@ -599,7 +900,7 @@ checks = [
 `,
   },
   {
-    id: "an-growth", level: 5,
+    id: "an-growth", level: 7,
     title: "Growth from month to month",
     dataset: "sales",
     ask: "How fast is revenue growing? Work out the **percentage change from the month before**, rounded to **1 decimal place**, with `month` as the index. Store the Series in `answer`. January has nothing before it, so it stays `NaN`.",
@@ -615,7 +916,7 @@ checks = [
 `,
   },
   {
-    id: "pd-4-at-risk", level: 5,
+    id: "pd-4-at-risk", level: 7,
     title: "Identify students needing support",
     dataset: "students",
     ask: "Find students whose average score across `python`, `sql`, and `stats` is **below 75** OR whose `attendance` is **below 80**. Store a DataFrame with only `['name', 'batch', 'attendance']` sorted by `attendance` ascending in `answer`.",
@@ -636,9 +937,9 @@ checks = [
 `,
   },
 
-  /* ---- Level 6: Matplotlib: first charts ---- */
+  /* ---- Level 8: Matplotlib: first charts ---- */
   {
-    id: "mpl-1-line", level: 6,
+    id: "mpl-1-line", level: 8,
     title: "Monthly revenue line chart",
     dataset: "sales", plot: true,
     ask: "Plot `month` on the x-axis and `revenue` on the y-axis as a **line chart** using `plt.plot(...)`. Add a clear **title**, **x-axis label**, and **y-axis label**.",
@@ -658,7 +959,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-1-bar", level: 6,
+    id: "mpl-1-bar", level: 8,
     title: "Monthly orders bar chart",
     dataset: "sales", plot: true,
     ask: "Create a **vertical bar chart** (`plt.bar`) showing `orders` for each `month`. Include a **title** and **y-axis label**.",
@@ -679,7 +980,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-1-barh", level: 6,
+    id: "mpl-1-barh", level: 8,
     title: "Horizontal bar chart of student Python scores",
     dataset: "students", plot: true,
     ask: "Sort `students.csv` by `python` score ascending and draw a **horizontal bar chart** (`plt.barh`) with `name` on the y-axis and `python` on the x-axis. Add a title and x-axis label.",
@@ -700,7 +1001,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-2-multiline", level: 6,
+    id: "mpl-2-multiline", level: 8,
     title: "Revenue vs Cost comparison",
     dataset: "sales", plot: true,
     ask: "Plot **both** `revenue` and `cost` against `month` on the same chart. Give each line a `label=...`, display a **legend** (`plt.legend()`), and add a title.",
@@ -720,7 +1021,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-2-hist", level: 6,
+    id: "mpl-2-hist", level: 8,
     title: "Distribution of Python scores",
     dataset: "students", plot: true,
     ask: "Plot a **histogram** (`plt.hist`) of the `python` scores using `bins=5` and `edgecolor='white'`. Add a title and x-axis label.",
@@ -741,7 +1042,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-2-scatter", level: 6,
+    id: "mpl-2-scatter", level: 8,
     title: "Ad Spend vs Revenue scatter plot",
     dataset: "sales", plot: true,
     ask: "Draw a **scatter plot** (`plt.scatter`) with `ad_spend` on the x-axis and `revenue` on the y-axis. Add a title, x-axis label, y-axis label, and grid lines (`plt.grid(True)`).",
@@ -761,9 +1062,9 @@ checks = [
 `,
   },
 
-  /* ---- Level 7: Matplotlib: tell the story ---- */
+  /* ---- Level 9: Matplotlib: tell the story ---- */
   {
-    id: "mpl-3-pie", level: 7,
+    id: "mpl-3-pie", level: 9,
     title: "Revenue share pie chart",
     dataset: "orders", plot: true,
     ask: "Group `orders.csv` by `category` to get total revenue (`price * qty`), then plot a **pie chart** (`plt.pie`) with category labels and percentage text (`autopct='%1.1f%%'`). Add a title.",
@@ -785,7 +1086,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-3-boxplot", level: 7,
+    id: "mpl-3-boxplot", level: 9,
     title: "Compare subject scores with a box plot",
     dataset: "students", plot: true,
     ask: "Create a **box plot** (`plt.boxplot`) comparing the distributions of `python`, `sql`, and `stats` side by side. Label the 3 boxes on the x-axis and add a title.",
@@ -807,7 +1108,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-3-styled", level: 7,
+    id: "mpl-3-styled", level: 9,
     title: "Styled profit trend with markers & reference line",
     dataset: "sales", plot: true,
     ask: "Compute `profit = revenue - cost`. Plot monthly `profit` as a **styled line** with markers (`marker='o'`), add a horizontal dashed **average line** (`plt.axhline(profit.mean(), linestyle='--')`), add a legend and title.",
@@ -828,7 +1129,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-heatmap", level: 7,
+    id: "mpl-heatmap", level: 9,
     title: "Which subjects go together?",
     dataset: "students", plot: true,
     ask: "Draw a **heatmap** of how `python`, `sql` and `stats` move together. Work out their correlation, show it with `plt.imshow`, add a **colour bar**, and name the rows and columns. Add a title.",
@@ -848,7 +1149,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-4-subplots", level: 7,
+    id: "mpl-4-subplots", level: 9,
     title: "1×2 side-by-side dashboard",
     dataset: "sales", plot: true,
     ask: "Use `fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))`. On `ax1`, draw a **line chart** of `revenue` by `month`. On `ax2`, draw a **bar chart** of `orders` by `month`. Give both subplots titles!",
@@ -868,7 +1169,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-4-annotate", level: 7,
+    id: "mpl-4-annotate", level: 9,
     title: "Highlight peak revenue with annotation",
     dataset: "sales", plot: true,
     ask: "Plot `revenue` by `month` as a line chart, then add an **annotation** (`plt.annotate`) or text label pointing out the peak month (`Jun`, revenue `220`). Include a title and axis labels.",
@@ -888,7 +1189,7 @@ checks = [
 `,
   },
   {
-    id: "mpl-4-pandas-combo", level: 7,
+    id: "mpl-4-pandas-combo", level: 9,
     title: "Pandas + Matplotlib: City revenue bar chart",
     dataset: "orders", plot: true,
     ask: "First use Pandas to compute `revenue = price * qty` and group by `city` (sorted highest to lowest). Then plot a **bar chart** of total revenue per city with a title, y-axis label, and value labels on top of each bar (or grid).",

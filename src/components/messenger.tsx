@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { fmtAgo, fmtDay, fmtTimeShort } from "@/lib/format";
 import type { Person } from "@/server/community";
 import type { ChatRow, ChatView, MessageView } from "@/server/messages";
+import { follow } from "@/server/actions/community";
 import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack } from "@/server/actions/messages";
 import { ActionButton, Modal, useAction } from "./client";
 import { RichInline } from "./community";
@@ -51,7 +52,7 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
 }
 
 function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => void }) {
-  const { person } = chat, name = first(person.name), router = useRouter();
+  const { person } = chat, name = first(person.name), router = useRouter(), following = useAction();
   const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [draft, setDraft] = useState(""), [sending, setSending] = useState<{ key: number; text: string }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false);
   const box = useRef<HTMLDivElement>(null), latest = useRef(messages.at(-1)?.id), active = useRef(0), key = useRef(0);
 
@@ -115,14 +116,14 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
 
       <div ref={box} onScroll={(e) => { const b = e.currentTarget; away.current = b.scrollHeight - b.scrollTop - b.clientHeight > 120; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 lg:px-5">
         {more && <div className="mb-4 text-center"><Button variant="secondary" size="sm" disabled={loading} onClick={() => void older()}>Older messages</Button></div>}
-        {!messages.length && !sending.length && <div className="grid h-full place-items-center text-center"><div className="max-w-sm"><Avatar name={person.name} photo={person.photo} className="mx-auto size-16 text-xl" /><p className="mt-4 font-semibold">Say hello to {name}</p><p className="mt-1 text-muted">{chat.ai ? "An AI you can talk to about studies, work or anything on your mind. It can be wrong, and what you write is sent to an AI service, so leave out passwords, numbers and other people’s secrets." : "Ask a doubt or plan something together. Never send passwords, codes or bank details to anyone."}</p></div></div>}
+        {!messages.length && !sending.length && <div className="grid h-full place-items-center text-center"><div className="max-w-sm"><Avatar name={person.name} photo={person.photo} className="mx-auto size-16 text-xl" /><p className="mt-4 font-semibold">{info.follow ? `Follow each other to chat` : `Say hello to ${name}`}</p><p className="mt-1 text-muted">{info.follow ? "Students can write to each other when both follow. That way nobody gets messages from people they don’t know." : chat.ai ? "An AI you can talk to about studies, work or anything on your mind. It can be wrong, and what you write is sent to an AI service, so leave out passwords, numbers and other people’s secrets." : "Ask a doubt or plan something together. Never send passwords, codes or bank details to anyone."}</p></div></div>}
         <ol aria-live="polite" className="space-y-1.5">{messages.map((m, i) => { const day = fmtDay(m.at); return <li key={m.id}>{(i === 0 || fmtDay(messages[i - 1]!.at) !== day) && <p className="py-3 text-center text-sm text-muted">{day}</p>}<Bubble m={m} name={name} onGone={() => setMessages((x) => x.filter((y) => y.id !== m.id))} /></li>; })}
           {sending.map((s) => <li key={s.key} className="flex justify-end pr-11"><p className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 break-words whitespace-pre-line text-on-brand opacity-60">{s.text}</p></li>)}
           {waiting && waiting !== tired && <li className="flex"><span className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-sunken px-4 py-3.5"><span className="sr-only">Aethria is writing</span>{[0, 1, 2].map((i) => <span key={i} aria-hidden className="size-2 animate-[pulse-dot_1.2s_infinite] rounded-full bg-muted" style={{ animationDelay: `${i * 180}ms` }} />)}</span></li>}</ol>
       </div>
 
       {info.asking && !info.shut && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sunken px-4 py-3 lg:px-5"><p className="min-w-0 flex-1">{name} wants to talk to you. Answer if you’d like to.</p><BlockButton id={person.id} name={person.name} on={false} /></div>}
-      {info.shut ? <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line px-4 py-4 text-muted"><p>{info.shut}</p>{info.blocked && <BlockButton id={person.id} name={person.name} on />}</div>
+      {info.shut ? <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line px-4 py-4 text-muted"><p>{info.shut}</p>{info.blocked && <BlockButton id={person.id} name={person.name} on />}{info.follow && !info.follow.mine && <Button size="sm" disabled={following.pending} onClick={() => following.run(() => follow({ id: person.id, on: true }), () => { active.current = Date.now(); setInfo((i) => ({ ...i, follow: i.follow?.theirs ? null : { mine: true, theirs: false }, shut: i.follow?.theirs ? "" : `You can chat as soon as ${name} follows you back.` })); })}>{info.follow.theirs ? "Follow back" : `Follow ${name}`}</Button>}</div>
         : <form className="border-t border-line p-3 lg:px-4" onSubmit={(e) => { e.preventDefault(); void send(); }}>{lost && <p role="status" className="mb-2 px-1 text-sm text-warn">No connection. Trying again.</p>}<div className="flex items-end gap-2"><textarea aria-label={`Message to ${name}`} rows={1} value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }} placeholder={`Write to ${name}`} className="field max-h-40 min-h-12 flex-1 resize-none [field-sizing:content]" /><Button type="submit" aria-label="Send" disabled={!draft.trim()} className="size-12 shrink-0 rounded-full! px-0!"><Send className="size-5!" aria-hidden /></Button></div></form>}
     </section>
   );

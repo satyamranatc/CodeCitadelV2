@@ -1,25 +1,27 @@
 import type { ReactNode } from "react";
 import Link from "@/components/link";
+import { RoadArt } from "@/components/roadmap-art";
 import { fmtDate } from "@/lib/format";
 import { JsonLd, crumbs } from "@/lib/seo";
+import type { ArtName } from "@/lib/roadmaps";
 import { AUTHOR, PRIME_STEP } from "@/lib/site";
 
 export const H2 = "text-2xl tracking-[-0.015em] sm:text-3xl";
 export const textLink = "font-medium text-brand-strong underline underline-offset-4";
 
 /** The frame of every public reading page: where you are, one clear heading, then the page. */
-export function PublicPage({ trail, h1, intro, aside, graph = [], children }: { trail: [name: string, path: string][]; h1: string; intro?: string[]; aside?: ReactNode; graph?: object[]; children: ReactNode }) {
+export function PublicPage({ trail, h1, intro, aside, art, graph = [], children }: { trail: [name: string, path: string][]; h1: string; intro?: string[]; aside?: ReactNode; /** A big friendly drawing beside the heading, on screens with the room. */ art?: ArtName; graph?: object[]; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 pb-20 sm:px-8 sm:pt-10 sm:pb-28">
       <nav aria-label="Where you are"><ol className="flex flex-wrap gap-x-2 text-muted">{trail.map(([name, path], i) => (
         <li key={path} className="flex gap-x-2">{i > 0 && <span aria-hidden>/</span>}{i < trail.length - 1 ? <Link href={path} className="hover:text-ink">{name}</Link> : <span aria-current="page">{name}</span>}</li>
       ))}</ol></nav>
-      <header className="mt-6 grid gap-x-16 gap-y-6 sm:mt-10 lg:grid-cols-[1fr_20rem] lg:items-end">
-        <div>
+      <header className={art ? "mt-5 flex items-center gap-8 overflow-hidden rounded-3xl bg-brand-soft p-6 sm:mt-6 sm:p-12" : "mt-6 grid gap-x-16 gap-y-6 sm:mt-10 lg:grid-cols-[1fr_20rem] lg:items-end"}>
+        <div className="min-w-0 flex-1">
           <h1 className="max-w-[20ch] text-4xl leading-[1.06] tracking-[-0.025em] sm:text-6xl">{h1}</h1>
-          {intro?.map((p) => <p key={p} className="mt-5 max-w-[60ch] text-lg text-muted">{p}</p>)}
+          {intro?.map((p) => <p key={p} className={`mt-5 max-w-[60ch] text-lg ${art ? "" : "text-muted"}`}>{p}</p>)}
         </div>
-        {aside}
+        {aside}{art && <RoadArt name={art} className="size-56 shrink-0 max-lg:hidden" />}
       </header>
       {children}
       <JsonLd graph={[crumbs(trail), ...graph]} />

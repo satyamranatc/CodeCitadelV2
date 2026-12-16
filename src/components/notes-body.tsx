@@ -1,6 +1,12 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { colorLines, type Kind } from "@/lib/code-color";
 import type { Block } from "@/lib/notes-types";
+import { CopyCode } from "./notes-progress";
+import type { ArtName } from "@/lib/roadmaps";
+import { Buddy } from "./exam-report";
+import { Bubble, HAND, Scribble, Wave } from "./hand";
+import { Bookmark } from "./icons";
+import { RoadArt } from "./roadmap-art";
 import { Art } from "./notes-art";
 import { Printed, Results } from "./notes-result";
 import { RunIt, RunPython } from "./notes-run";
@@ -12,19 +18,19 @@ export function Inline({ text }: { text: string }): ReactNode {
 }
 
 const COLOR: Record<Kind, string | undefined> = { word: "text-brand-strong", text: "text-[#0b7050] dark:text-[#6ee7b7]", number: "text-warn", note: "text-muted italic", "": undefined };
-const Code = ({ text, lang = "mysql" }: { text: string; lang?: string }) => <pre tabIndex={0} className="overflow-x-auto rounded-2xl bg-sunken p-4 font-mono text-[0.875rem] leading-[1.7] sm:p-5 sm:text-[0.9375rem]"><code>{colorLines(text, lang).map((line, i) => <span key={i} className="block min-h-[1.7em]">{line.map(([kind, t], j) => <span key={j} className={COLOR[kind]}>{t}</span>)}</span>)}</code></pre>;
+const LANG: Record<string, string> = { mysql: "SQL", sql: "SQL", python: "Python", java: "Java", bash: "Terminal", text: "Text", json: "JSON", js: "JavaScript", javascript: "JavaScript", html: "HTML", yaml: "YAML" };
+export const Code = ({ text, lang = "mysql" }: { text: string; lang?: string }) => <div className="overflow-hidden rounded-2xl border border-line bg-sunken"><div className="flex items-center justify-between border-b border-line py-1 pr-1.5 pl-4 sm:pl-5"><span className="text-sm font-medium text-muted">{LANG[lang] ?? "Code"}</span><CopyCode text={text} /></div><pre tabIndex={0} className="overflow-x-auto p-4 font-mono text-[0.875rem] leading-[1.7] sm:p-5 sm:text-[0.9375rem]"><code>{colorLines(text, lang).map((line, i) => <span key={i} className="block min-h-[1.7em]">{line.map(([kind, t], j) => <span key={j} className={COLOR[kind]}>{t}</span>)}</span>)}</code></pre></div>;
 
-const NOTE = { class: ["In class", "bg-brand-soft", "text-brand-strong"], mistake: ["Common mistake", "bg-danger-soft", "text-danger"], remember: ["Remember", "bg-gold-soft", "text-gold"] } as const;
-const text = "max-w-[66ch]", Arrow = () => <span aria-hidden className="text-2xl leading-none text-muted transition-transform group-open:rotate-45">+</span>;
+const text = "max-w-[66ch]", Arrow = () => <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xl leading-none text-brand-strong transition-transform group-open:rotate-45">+</span>;
 
-function One({ b, topic }: { b: Block; topic?: number }) {
+function One({ b, topic, art }: { b: Block; topic?: number; art: ArtName }) {
   switch (b.t) {
-    case "h2": return <h2 id={`topic-${topic}`} className="max-w-[32ch] scroll-mt-20 pt-10 text-2xl tracking-[-0.015em] first:pt-0 sm:pt-14 sm:text-[2rem]"><Inline text={b.text} /></h2>;
+    case "h2": return <h2 id={`topic-${topic}`} className="flex scroll-mt-20 items-start gap-3.5 pt-10 text-2xl tracking-[-0.015em] first:pt-0 sm:gap-4 sm:pt-14 sm:text-[2rem]"><span aria-hidden className="num grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-lg text-on-brand sm:size-11 sm:text-xl">{topic}</span><span className="max-w-[30ch] pt-0.5"><Inline text={b.text} /><Wave className="mt-2" /></span></h2>;
     case "h3": return <h3 className="pt-4 text-xl"><Inline text={b.text} /></h3>;
     case "p": return <p className={text}><Inline text={b.text} /></p>;
     case "ul": return <ul className={cx(text, "list-disc space-y-2 pl-5 marker:text-brand")}>{b.items.map((x, i) => <li key={i} className="pl-1"><Inline text={x} /></li>)}</ul>;
     case "ol": return <ol className={cx(text, "num list-decimal space-y-2 pl-6 marker:font-medium marker:text-brand-strong")}>{b.items.map((x, i) => <li key={i} className="pl-1"><Inline text={x} /></li>)}</ol>;
-    case "table": return <div tabIndex={0} className="overflow-x-auto rounded-2xl border border-line"><table className="w-full text-base"><thead><tr>{b.head.map((h, i) => <th key={i} scope="col" className="px-4 py-3 text-left font-medium text-muted"><Inline text={h} /></th>)}</tr></thead><tbody>{b.rows.map((r, i) => <tr key={i} className="border-t border-line align-top">{r.map((c, j) => <td key={j} className="min-w-28 px-4 py-3"><Inline text={c} /></td>)}</tr>)}</tbody></table></div>;
+    case "table": return <div tabIndex={0} className="overflow-x-auto rounded-2xl border border-line bg-surface"><table className="w-full text-base"><thead className="bg-brand-soft"><tr>{b.head.map((h, i) => <th key={i} scope="col" className="px-4 py-3 text-left font-semibold text-brand-strong"><Inline text={h} /></th>)}</tr></thead><tbody>{b.rows.map((r, i) => <tr key={i} className="border-t border-line align-top">{r.map((c, j) => <td key={j} className="min-w-28 px-4 py-3"><Inline text={c} /></td>)}</tr>)}</tbody></table></div>;
     case "code": if (b.lang === "python") return (
       <div className="min-w-0"><Code text={b.sql} lang="python" />
         {b.input !== undefined && <p className="mt-3 text-base text-muted">If you type <Inline text={b.input.split("\n").map((x) => `\`${x}\``).join(", then ")} /></p>}
@@ -36,18 +42,24 @@ function One({ b, topic }: { b: Block; topic?: number }) {
         <Results out={b.out} empty={b.empty} error={b.error} />
         {(b.out || b.empty || b.error) && <RunIt sql={b.sql} lone={b.lone} />}
       </div>);
-    case "note": { const [name, bg, ink] = NOTE[b.kind]; return <aside className={cx("max-w-[46rem] space-y-3 rounded-3xl px-5 py-5 sm:px-7 sm:py-6", bg)}><p className={cx("font-semibold", ink)}>{name}</p>{b.blocks.map((x, i) => <One key={i} b={x} />)}</aside>; }
+    case "note": {
+      const inside = b.blocks.map((x, i) => <One key={i} b={x} art={art} />);
+      // Somebody explains it, a paper stuck on the wall, and a mistake everyone makes once.
+      if (b.kind === "class") return <aside aria-label="In class" className="flex max-w-[48rem] items-start gap-3 sm:gap-5"><RoadArt name={art} className="mt-1 size-14 shrink-0 sm:size-24" /><Bubble tone="bg-brand-soft border-brand-pale" className="min-w-0 flex-1"><p className={cx(HAND, "mb-2 text-xl font-bold text-brand-strong sm:text-2xl")}>Picture this</p><div className="space-y-3">{inside}</div></Bubble></aside>;
+      if (b.kind === "remember") return <aside aria-label="Remember" className="relative max-w-[44rem] rotate-[-0.6deg] rounded-sm bg-gold-soft px-5 pt-8 pb-6 shadow-[0_10px_24px_-14px_rgb(15_23_42/0.45)] sm:px-8"><span aria-hidden className="absolute -top-3 left-1/2 h-7 w-28 -translate-x-1/2 rotate-[1.5deg] bg-gold-mark opacity-35" /><p className={cx(HAND, "mb-2 flex items-center gap-2 text-xl font-bold text-gold sm:text-2xl")}><Bookmark filled aria-hidden className="size-5" />Stick this on your wall</p><div className="space-y-3">{inside}</div></aside>;
+      return <aside aria-label="Common mistake" className="flex max-w-[48rem] items-start gap-4 rounded-3xl border-2 border-dashed border-danger/45 bg-danger-soft px-5 py-5 sm:gap-6 sm:px-7 sm:py-6"><div className="min-w-0 flex-1"><p className={cx(HAND, "mb-2 text-xl font-bold text-danger sm:text-2xl")}>Careful, everyone trips here once</p><div className="space-y-3">{inside}</div></div><Buddy mood="kind" className="size-20 shrink-0 max-sm:hidden" /></aside>;
+    }
     case "ask": case "try": return (
-      <details className="group border-t border-line [&+*:not(details)]:mt-10">
-        <summary className="flex list-none items-start justify-between gap-6 rounded-lg py-4 [&::-webkit-details-marker]:hidden"><span className="max-w-[62ch] font-medium">{b.t === "try" && <span className="mr-2 text-brand-strong">Try it.</span>}<Inline text={b.q} /></span><Arrow /></summary>
-        <div className="space-y-4 pb-7">{b.blocks.map((x, i) => <One key={i} b={x} />)}</div>
+      <details className={cx("group rounded-2xl border-2 transition-colors", b.t === "try" ? "border-dashed border-gold-mark/60 bg-surface hover:border-gold-mark" : "border-line bg-surface open:border-brand/40 hover:border-line-strong", " [&+*:not(details)]:mt-10")}>
+        <summary className="flex list-none items-start justify-between gap-6 rounded-2xl px-5 py-4 [&::-webkit-details-marker]:hidden"><span className="max-w-[62ch] font-medium"><span className={cx(HAND, "mb-1 block text-lg font-bold", b.t === "try" ? "text-gold" : "text-brand-strong")}>{b.t === "try" ? "Grab a pencil" : "Think first, then open"}</span><Inline text={b.q} /></span><Arrow /></summary>
+        <div className="space-y-4 border-t border-line px-5 py-5">{b.blocks.map((x, i) => <One key={i} b={x} art={art} />)}</div>
       </details>);
-    case "art": return <figure className="py-2"><div className="overflow-x-auto rounded-3xl border border-line bg-surface p-4 sm:p-8"><Art name={b.name} data={b.data} /></div><figcaption className="mt-3 max-w-[66ch] text-base text-muted"><Inline text={b.caption} /></figcaption></figure>;
+    case "art": return <figure className="py-2"><div className="overflow-x-auto rounded-3xl border border-line bg-surface p-4 sm:p-8"><Art name={b.name} data={b.data} /></div><figcaption className={cx(HAND, "mt-2 ml-4 flex max-w-[62ch] items-start gap-3 text-lg")}><Scribble up className="h-7 w-8" /><span className="pt-1"><Inline text={b.caption} /></span></figcaption></figure>;
   }
 }
 
 /** A whole chapter. Each main heading gets the address its name in the side list points to. */
-export function NotesBody({ blocks }: { blocks: Block[] }) {
-  const topics = blocks.filter((b) => b.t === "h2");
-  return <div className="mt-12 max-w-[52rem] text-lg leading-[1.65] [&>*]:mt-5 [&>details]:mt-0 [&>figure]:mt-8 [&>aside]:mt-7 [&>h2+*]:mt-4">{blocks.map((b, i) => <One key={i} b={b} topic={b.t === "h2" ? topics.indexOf(b) + 1 : undefined} />)}</div>;
+export function NotesBody({ blocks, art }: { blocks: Block[]; art: ArtName }) {
+  const topics = blocks.filter((b) => b.t === "h2"), middle = topics.length > 5 ? topics[Math.ceil(topics.length / 2)] : null;
+  return <div className="mt-12 max-w-[52rem] text-lg leading-[1.65] [&>*]:mt-5 [&>details]:mt-3 [&>figure]:mt-8 [&>aside]:mt-7 [&>h2+*]:mt-4">{blocks.map((b, i) => <Fragment key={i}>{b === middle && <div className="flex items-center gap-4 pt-8 sm:gap-6"><Buddy mood="great" className="size-20 shrink-0" /><p className={cx(HAND, "max-w-[34ch] text-xl sm:text-2xl")}>Half of it is behind you. Look out of the window for ten seconds. I will wait.</p></div>}<One b={b} art={art} topic={b.t === "h2" ? topics.indexOf(b) + 1 : undefined} /></Fragment>)}</div>;
 }

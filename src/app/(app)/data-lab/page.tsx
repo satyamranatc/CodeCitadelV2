@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { ArrowRight, Code2, Database } from "@/components/icons";
+import { RoadArt } from "@/components/roadmap-art";
+import { ArrowRight, Play } from "@/components/icons";
 import { Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
-import { TRACKS } from "@/lib/data-lab";
+import { HOSTS, TRACKS } from "@/lib/data-lab";
 import { dataPaths } from "@/server/data-lab";
 import { openLabs } from "@/server/labs";
 import { unlockOf } from "@/server/unlock";
@@ -18,16 +19,16 @@ export default async function DataLabHub() {
   const staff = user.role !== "student", p = await dataPaths(user);
   return (
     <>
-      <PageHeader title={TITLE} lead="Two paths, level by level. Start with SQL to get data out of a database, then use Python to clean it, study it and draw it." />
-      <div className="grid gap-5 md:grid-cols-2">{([["sql", p.sql, Database], ["python", p.python, Code2]] as const).map(([id, x, Icon]) => {
+      <PageHeader title={TITLE} lead="Two paths, level by level. Start with SQL to get data out of a database, then use pandas to open a file, clean it, study it and draw it." />
+      <div className="grid gap-5 md:grid-cols-2">{([["sql", p.sql], ["python", p.python]] as const).map(([id, x]) => {
         const t = TRACKS[id];
         return (
           <Panel key={id} className="flex flex-col overflow-hidden">
             <div className="flex flex-1 flex-col p-5 sm:p-7">
-              <div className="flex items-center gap-3.5"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong"><Icon className="size-6" aria-hidden /></span><div className="min-w-0"><h2 className="text-2xl">{t.name}</h2><p className="text-sm text-muted">{t.tools}</p></div></div>
-              <p className="mt-4 text-muted">{t.about}</p>
+              <div className="-mx-5 -mt-5 flex items-center gap-4 bg-brand-soft p-5 sm:-mx-7 sm:-mt-7 sm:p-7"><div className="min-w-0 flex-1"><h2 className="text-2xl sm:text-3xl">{t.name}</h2><p className="mt-0.5 text-muted">{t.tools}</p><p className="mt-3 font-medium text-brand-strong">{HOSTS[id].hello}</p></div><RoadArt name={HOSTS[id].art} className="size-24 shrink-0 sm:size-32" /></div>
+              <p className="mt-5 text-muted">{t.about}</p>
               <ol className="mt-5 mb-6 space-y-2">{x.levels.map((l) => <li key={l.level} className="flex items-baseline gap-3"><span className="num w-4 shrink-0 text-sm text-muted">{l.level}</span><span className="min-w-0 flex-1">{l.name}</span><span className="num shrink-0 text-sm text-muted">{staff ? l.tasks.length : `${l.done} of ${l.tasks.length}`}</span></li>)}</ol>
-              <div className="mt-auto flex flex-wrap items-center gap-2"><LinkButton href={!staff && x.next ? `/data-lab/${id}/${x.next.id}` : `/data-lab/${id}`} className="max-sm:w-full">{staff ? "Open" : !x.next ? "Look back" : x.solved ? "Continue" : "Start level 1"}<ArrowRight aria-hidden /></LinkButton>{!staff && <LinkButton href={`/data-lab/${id}`} variant="secondary" className="max-sm:w-full">All levels</LinkButton>}{!staff && <span className="num ml-auto text-sm text-muted max-sm:hidden">{x.points} of {x.most} points</span>}</div>
+              <div className="mt-auto flex flex-wrap items-center gap-2"><LinkButton href={!staff && x.next ? `/data-lab/${id}/${x.next.id}` : `/data-lab/${id}`} className="max-sm:w-full">{staff ? "Open" : !x.next ? "Look back" : x.solved ? "Continue" : "Start level 1"}<ArrowRight aria-hidden /></LinkButton>{!staff && <LinkButton href={`/data-lab/${id}`} variant="secondary" className="max-sm:w-full">All levels</LinkButton>}<LinkButton href={`/data-lab/${id}/play`} variant="quiet" className="max-sm:w-full"><Play aria-hidden />Playground</LinkButton>{!staff && <span className="num ml-auto text-sm text-muted max-sm:hidden">{x.points} of {x.most} points</span>}</div>
             </div>
             {!staff && <Meter value={(x.solved / x.total) * 100} label={`${x.solved} of ${x.total} solved`} />}
           </Panel>

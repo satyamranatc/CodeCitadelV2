@@ -13,7 +13,7 @@ export interface CommFeedback {
   wrong: string;
   /** A cleaner, more confident way to say the exact same idea. */
   nicer: string;
-  /** 1–10 explanation clarity score (used in Explain a Core Topic mode). */
+  /** 1 to 10, for how clear and correct this one answer was. */
   score: number | null;
 }
 
@@ -122,9 +122,16 @@ export const DEFAULT_LANG: Lang = "english";
 /** As much of the talk as the coach needs to follow it, kept inside what the server accepts. */
 export const recent = (turns: CommTurn[]) => turns.slice(-8).map((t) => ({ role: t.role, text: t.text.slice(0, 900) }));
 /** What is worth keeping from a talk. A better way to say something only counts when something was wrong, or the list gets too long to use. */
-export function notesOf(turns: CommTurn[]) {
+export interface TalkNotes { answers: number; /** Out of 10, the average of every answer. */ score: number | null; good: string[]; fixes: { id: string; said: string; wrong: string; nicer: string }[] }
+export interface PastTalk { id: string; mode: CommMode; topic: string; at: string; notes: TalkNotes }
+/** How one kind of talk has gone so far. */
+export function standing(talks: PastTalk[], mode: CommMode) {
+  const scores = talks.flatMap((t) => (t.mode === mode && t.notes.score !== null ? [t.notes.score] : []));
+  return { talks: talks.filter((t) => t.mode === mode).length, last: scores[0] ?? null, best: scores.length ? Math.max(...scores) : null };
+}
+export function notesOf(turns: CommTurn[]): TalkNotes {
   const mine = turns.filter((t) => t.role === "student" && t.feedback), scores = mine.flatMap((t) => (t.feedback!.score === null ? [] : [t.feedback!.score]));
-  return { answers: mine.length, score: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null, fixes: mine.filter((t) => t.feedback!.wrong).map((t) => ({ id: t.id, wrong: t.feedback!.wrong, nicer: t.feedback!.nicer })) };
+  return { answers: mine.length, score: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null, good: [...new Set(mine.map((t) => t.feedback!.right).filter(Boolean))].slice(-3), fixes: mine.filter((t) => t.feedback!.wrong).map((t) => ({ id: t.id, said: t.text, wrong: t.feedback!.wrong, nicer: t.feedback!.nicer })) };
 }
 /** The same first question for everyone on a day, so a class can talk about it together. */
 export const topicOfTheDay = (day: string) => ENGLISH_TOPICS[[...day].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % ENGLISH_TOPICS.length]!;

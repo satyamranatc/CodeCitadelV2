@@ -81,10 +81,11 @@ export function Steps({ value, total, className = "h-8", label }: { value: numbe
   );
 }
 
-export function PageHeader({ title, children, lead }: { title: string; children?: ReactNode; lead?: ReactNode }) {
+/** `art` is the little character that belongs to the page, the same one wherever the page is mentioned. */
+export function PageHeader({ title, children, lead, art }: { title: string; children?: ReactNode; lead?: ReactNode; art?: ReactNode }) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0"><h1 className="text-[1.75rem] break-words sm:text-[2rem]">{title}</h1>{lead && <p className="mt-1.5 max-w-[65ch] text-muted">{lead}</p>}</div>
+      <div className={cx("min-w-0", art && "flex items-center gap-3 sm:gap-5")}>{art && <span aria-hidden className="size-14 shrink-0 sm:size-18 print:hidden [&>svg]:size-full">{art}</span>}<div className="min-w-0"><h1 className="text-[1.75rem] break-words sm:text-[2rem]">{title}</h1>{lead && <p className="mt-1.5 max-w-[65ch] text-muted">{lead}</p>}</div></div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
   );

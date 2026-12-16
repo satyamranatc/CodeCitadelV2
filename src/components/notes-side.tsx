@@ -1,11 +1,12 @@
 import Link from "@/components/link";
+import { ChapterMark, Topics } from "@/components/notes-progress";
 import { cx } from "@/components/ui";
 import type { NotesSubject } from "@/lib/notes";
 
 const Chapters = ({ subject: s, at }: { subject: NotesSubject; at?: string }) => (
   <ol className="space-y-0.5">{s.chapters.map((c, i) => (
-    <li key={c.slug}><Link href={`/notes/${s.slug}/${c.slug}`} aria-current={c.slug === at ? "page" : undefined} className={cx("flex min-h-11 items-baseline gap-3 rounded-lg px-3 py-2.5 leading-snug transition-colors", c.slug === at ? "bg-brand-soft font-medium text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}><span className="num w-5 shrink-0 text-sm">{i + 1}</span>{c.title}</Link>
-      {c.slug === at && c.covers.length > 0 && <ul className="mt-1 mb-3 ml-[1.4rem] border-l border-line">{c.covers.map((t, n) => <li key={t}><a href={`#topic-${n + 1}`} className="block py-1.5 pr-3 pl-[1.4rem] text-[0.9375rem] leading-snug text-muted transition-colors hover:text-ink">{t}</a></li>)}</ul>}
+    <li key={c.slug}><Link href={`/notes/${s.slug}/${c.slug}`} aria-current={c.slug === at ? "page" : undefined} className={cx("flex min-h-11 items-baseline gap-3 rounded-lg px-3 py-2.5 leading-snug transition-colors", c.slug === at ? "bg-brand-soft font-medium text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}><ChapterMark id={`${s.slug}/${c.slug}`} n={i + 1} />{c.title}</Link>
+      {c.slug === at && c.covers.length > 0 && <Topics names={c.covers} />}
     </li>
   ))}</ol>
 );

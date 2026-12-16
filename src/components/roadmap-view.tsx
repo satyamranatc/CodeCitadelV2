@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 import { AnimatePresence, LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import type { RoadmapStep, RoadmapTrack } from "@/lib/roadmaps";
@@ -7,27 +7,15 @@ import { Buddy } from "./exam-report";
 import { ArrowRight, Check, ChevronRight, Clock } from "./icons";
 import Link from "./link";
 import { RoadArt } from "./roadmap-art";
+import { doneStore } from "./done-store";
 import { cx, Panel } from "./ui";
 
-const STORAGE_KEY = "codecitadel:roadmap:done", EMPTY_DONE = "{}";
-const listeners = new Set<() => void>();
-const subscribe = (cb: () => void) => {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) cb(); };
-  window.addEventListener("storage", onStorage);
-  return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
-};
-const readRaw = () => { try { return localStorage.getItem(STORAGE_KEY) ?? EMPTY_DONE; } catch { return EMPTY_DONE; } };
+const useStops = doneStore("codecitadel:roadmap:done");
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
   const [trackId, setTrackId] = useState(tracks[0]!.id), [open, setOpen] = useState<string | null>(null), tabs = useId();
-  const raw = useSyncExternalStore(subscribe, readRaw, () => EMPTY_DONE);
-  const done: Record<string, boolean> = (() => { try { return (JSON.parse(raw) as Record<string, boolean> | null) ?? {}; } catch { return {}; } })();
-  const toggle = (id: string) => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...done, [id]: !done[id] })); } catch {}
-    listeners.forEach((cb) => cb());
-  };
+  const [done, toggle] = useStops();
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0]!, steps = track.steps, count = steps.filter((s) => done[s.id]).length;
   const here = steps.findIndex((s) => !done[s.id]), finished = here < 0;
 
@@ -49,7 +37,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
             <p className="mt-2 max-w-[60ch] text-lg">{track.tagline}</p>
             <p className="mt-1.5 max-w-[68ch] text-muted">{track.forWho}</p>
             <p className="mt-3 flex items-center gap-2 text-muted"><Clock className="size-4.5" aria-hidden />About {track.totalTime}, at your own speed</p>
-            <Trail steps={steps} done={done} here={here} />
+            <Trail ids={steps.map((s) => s.id)} done={done} here={here} />
             <p className="mt-4 font-medium" aria-live="polite">{finished ? "You walked the whole road!" : count ? `${count} of ${steps.length} stops done. Next: ${steps[here]!.title}` : "Your little citadel is ready when you are."}</p>
           </section>
 
@@ -67,19 +55,19 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
 }
 
 /** The whole road in one line, with the little citadel standing where you are. */
-function Trail({ steps, done, here }: { steps: RoadmapStep[]; done: Record<string, boolean>; here: number }) {
-  const at = here < 0 ? steps.length : here, total = steps.length;
+export function Trail({ ids, done, here }: { ids: string[]; done: Record<string, boolean>; here: number }) {
+  const at = here < 0 ? ids.length : here, total = ids.length, many = total > 8;
   return (
     <div aria-hidden className="relative mx-4 mt-4 h-20 max-w-2xl">
       <span className="absolute inset-x-0 bottom-3 h-2 rounded-full bg-surface" /><m.span className="absolute bottom-3 left-0 h-2 rounded-full bg-brand" initial={false} animate={{ width: `${(at / total) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
-      {[...steps, null].map((s, i) => <span key={i} className={cx("absolute bottom-1.5 size-5 -translate-x-1/2 rounded-full border-4", s && done[s.id] ? "border-brand bg-brand" : s ? "border-surface bg-brand-pale" : "border-surface bg-gold-mark")} style={{ left: `${(i / total) * 100}%` }} />)}
+      {[...ids, null].map((s, i) => <span key={i} className={cx("absolute -translate-x-1/2 rounded-full", many && s ? "bottom-2.5 size-3 border-2" : "bottom-1.5 size-5 border-4", s && done[s] ? "border-brand bg-brand" : s ? "border-surface bg-brand-pale" : "border-surface bg-gold-mark")} style={{ left: `${(i / total) * 100}%` }} />)}
       <m.span className="absolute bottom-4.5 -ml-7 block size-14" initial={false} animate={{ left: `${(at / total) * 100}%` }} transition={{ type: "spring", stiffness: 90, damping: 14 }}><Buddy mood={here < 0 ? "great" : "good"} className="size-14" /></m.span>
     </div>
   );
 }
 
 /** Half of the way between two stops. Both halves meet at the same side, running straight down, so the bend has no corner in it. */
-function Road({ half, side, passed }: { half: "top" | "bottom"; side: 1 | -1; passed: boolean }) {
+export function Road({ half, side, passed }: { half: "top" | "bottom"; side: 1 | -1; passed: boolean }) {
   const x = 50 + 26 * side, d = half === "top" ? `M${x} 0 C ${x} 60, 50 40, 50 100` : `M50 0 C 50 60, ${x} 40, ${x} 100`;
   return <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full"><path d={d} fill="none" strokeWidth="18" vectorEffect="non-scaling-stroke" className={cx("transition-colors duration-500", passed ? "stroke-brand" : "stroke-line")} /><path d={d} fill="none" strokeWidth="2" strokeDasharray="8 9" vectorEffect="non-scaling-stroke" className={passed ? "stroke-on-brand" : "stroke-surface"} /></svg>;
 }

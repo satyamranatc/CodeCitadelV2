@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Check } from "@/components/icons";
 import Link from "@/components/link";
 import { IdeaForm } from "@/components/projects";
+import { RoadArt } from "@/components/roadmap-art";
 import { Badge, Button, Choices, Empty, PageHeader } from "@/components/ui";
 import { groqConfigured } from "@/lib/ai";
 import { connectDb } from "@/lib/db";
@@ -21,7 +22,7 @@ export default async function Projects({ searchParams }: PageProps<"/projects">)
   const add = staff && <IdeaForm subjects={names} hasAi={groqConfigured()}><Button>Add an idea</Button></IdeaForm>;
   return (
     <>
-      <PageHeader title="Project ideas" lead={staff ? "Publish things worth building for each subject, and see who is building them." : "Pick something to build. Tick the steps as you go, and show your teacher when it works."}>{add}</PageHeader>
+      <PageHeader title="Project ideas" art={<RoadArt name="bolt" />} lead={staff ? "Publish things worth building for each subject, and see who is building them." : "Pick something to build. Tick the steps as you go, and show your teacher when it works."}>{add}</PageHeader>
       {!all.length ? <Empty title="No project ideas yet">{staff ? "Add the first one. It stays a draft until you publish it." : "Your teachers will add some soon."}</Empty> : <>
         {(by.length > 1 || building.length > 0) && <div className="mb-8"><Choices label="Subject" items={[{ href: "/projects", on: !on && !mine, label: <>All<Count n={all.length} /></> }, ...(building.length ? [{ href: "/projects?subject=mine", on: mine, label: <>Your projects<Count n={building.length} /></> }] : []), ...by.map(([s, l]) => ({ href: `/projects?subject=${encodeURIComponent(s)}`, on: s === on, label: <>{s}<Count n={l.length} /></> }))]} /></div>}
         <div className="space-y-10">{groups.map(([subject, list]) => <section key={subject}>{!(on && by.length > 1) && <h2 className="mb-4">{subject}</h2>}

@@ -9,7 +9,7 @@ import { isStaff, type ReadyUser } from "@/lib/session";
 import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/types";
 import { aethriaAnswers } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
-import { ASKS, chatOf, chatWith, findPeople, isAethria, messagesShut, reachable } from "../messages";
+import { ASKS, chatOf, chatWith, findPeople, followGap, isAethria, messagesShut, reachable } from "../messages";
 import { refuseBadWords } from "../moderate";
 
 const one = z.object({ id: zId });
@@ -28,6 +28,7 @@ export async function sendMessage(input: unknown) {
     const [other, apart, them] = await Promise.all([reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>()]);
     // The same words whether they blocked you or left, so nobody learns from this that they were blocked.
     if (!other || apart.includes(to) || them?.removed) throw new UserError("You can't message this person.");
+    if (await followGap(user, other)) throw new UserError(`You can chat once you and ${other.name.split(" ")[0]} follow each other.`);
     const id = chatOf(user.id, to);
     if (!(await Chat.exists({ _id: id }))) {
       await rateLimit("dm-new", user.id, isStaff(user) ? 100 : 15, 86_400);

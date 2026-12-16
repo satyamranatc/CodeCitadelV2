@@ -9,6 +9,7 @@ import { judgeDataWork, reviewDataWork, saveDataWork, type DataVerdict } from "@
 import type { DataTaskView } from "@/server/data-lab";
 import { runnerFailed } from "./checks";
 import { CodeArea } from "./code-area";
+import { Buddy } from "./exam-report";
 import { FocusButton } from "./focus";
 import { ArrowLeft, ArrowRight, Bulb, Check, CloudOff, Database, Play, Plus, RefreshCw, Sparkle, Trash2, X } from "./icons";
 import { Busy, ReviewBody } from "./lab-panels";
@@ -25,7 +26,7 @@ type Side = "task" | "code";
 export const Say = ({ text }: { text: string }) => <>{text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] break-words">{p.slice(1, -1)}</code> : p.startsWith("**") ? <strong key={i} className="font-semibold">{p.slice(2, -2)}</strong> : p))}</>;
 
 /** Rows and columns from a file, a query or a notebook. `index` sets the first column apart, as pandas does. */
-function DataTable({ head, rows, index, tall }: { head: string[]; rows: string[][]; index?: boolean; tall?: boolean }) {
+export function DataTable({ head, rows, index, tall }: { head: string[]; rows: string[][]; index?: boolean; tall?: boolean }) {
   const gap = (c: string) => !c || /^(NULL|NaN|NaT|None|<NA>)$/.test(c), right = head.map((_, i) => rows.length > 0 && rows.every((r) => gap(r[i]!) || /^-?[\d,]+(\.\d+)?$/.test(r[i]!)));
   return (
     <div tabIndex={0} role="region" aria-label="Table" className={cx("overflow-auto overscroll-x-contain rounded-xl border border-line", tall ? "max-h-96" : "max-h-72")}>
@@ -39,7 +40,7 @@ function DataTable({ head, rows, index, tall }: { head: string[]; rows: string[]
 const Wrong = ({ text }: { text: string }) => <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 font-mono text-sm break-words whitespace-pre-wrap text-danger">{text}</p>;
 
 /** What a cell showed, in the order Jupyter would: printed text, then the table or the chart. */
-function CellOut({ out }: { out: PythonRun }) {
+export function CellOut({ out }: { out: PythonRun }) {
   const t = out.table, none = !out.text && !out.error && !t && !out.chart;
   return (
     <div className="space-y-3">
@@ -52,7 +53,7 @@ function CellOut({ out }: { out: PythonRun }) {
     </div>
   );
 }
-function SqlOut({ run }: { run: SqlRun }) {
+export function SqlOut({ run }: { run: SqlRun }) {
   if (!run.steps.length) return <p className="text-sm text-muted">There is no statement yet. Write one and end it with a semicolon.</p>;
   return (
     <ol className="space-y-4">{run.steps.map((s, i) => (
@@ -71,6 +72,7 @@ function Verdict({ v, checks, track }: { v: DataVerdict; checks: CheckItem[]; tr
       <div className="flex items-center gap-4">
         <Ring key={`${v.score}${v.passed}`} value={v.score} className="size-20"><strong className="block text-xl leading-none font-semibold">{v.score}</strong><span className="text-xs text-muted">of 100</span></Ring>
         <div className="min-w-0"><h2 className="text-xl">{v.solved ? (v.first ? "Right on the first try" : "Solved") : v.score >= 50 ? "Nearly there" : "Not yet"}</h2><p className="text-muted">{v.earned ? `You earned ${v.earned} points.` : `${v.passed} of ${v.total} checks passed.`}</p></div>
+        <Buddy mood={v.solved ? "great" : v.score >= 50 ? "good" : "kind"} className="ml-auto size-20 shrink-0" />
       </div>
       <ul className="space-y-2.5">{checks.map((c) => <li key={c.label} className="flex gap-2.5">{c.ok ? <Check aria-label="Passed" className="mt-0.5 size-5 shrink-0 text-brand" /> : <X aria-label="Not passed" className="mt-0.5 size-5 shrink-0 text-danger" />}<span className="min-w-0"><span className={cx(!c.ok && "font-medium")}>{c.label}</span>{!c.ok && c.note && <span className="block text-sm break-words text-muted">{c.note}</span>}</span></li>)}</ul>
       {v.opened && <p className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-brand-strong">New level open: <span className="font-medium">{v.opened}</span></p>}
@@ -91,11 +93,13 @@ function Hints({ hints }: { hints: string[] }) {
 
 /** What there is to work with: the tables already in the database, or the file already loaded. */
 function Source({ room }: { room: DataTaskView["room"] }) {
+  // The tables a question needs come first and are already open. The others wait below, closed.
+  const uses = (name: string) => room.kind === "sql" && new RegExp(`\\b${name}\\b`).test(room.task.want ?? room.task.ask);
   if (room.kind === "sql") return (
     <section aria-label="Your data"><h3 className="flex items-center gap-2 text-base"><Database aria-hidden className="size-5 text-brand" />Your database</h3>
       {room.task.kit === "server" ? <p className="mt-1 text-sm text-muted">There is nothing here yet. You are about to create the first database.</p> : room.task.kit === "empty" ? <p className="mt-1 text-sm text-muted">You are inside <code className="font-mono">school</code>, and it has no tables yet.</p>
-        : <><p className="mt-1 mb-2 text-sm text-muted">These tables are ready. Every run starts with them as you see them here, so nothing you try can break them.</p><div className="space-y-2">{room.tables.map((t, i) => (
-          <details key={t.name} open={!i && room.tables.length < 3} className="overflow-hidden rounded-xl border border-line"><summary className="flex min-h-11 items-center gap-2 px-3.5"><code className="font-mono font-medium">{t.name}</code><span className="num text-sm text-muted">{plural(t.rows.length, "row")}</span></summary>
+        : <><p className="mt-1 mb-2 text-sm text-muted">These tables are ready. Every run starts with them as you see them here, so nothing you try can break them.</p><div className="space-y-2">{room.tables.toSorted((a, b) => Number(uses(b.name)) - Number(uses(a.name))).map((t) => (
+          <details key={t.name} open={uses(t.name)} className="overflow-hidden rounded-xl border border-line"><summary className="flex min-h-11 items-center gap-2 px-3.5"><code className="font-mono font-medium">{t.name}</code><span className="num text-sm text-muted">{plural(t.rows.length, "row")}</span>{room.tables.length > 2 && uses(t.name) && <span className="ml-auto text-sm font-medium text-brand-strong">Used here</span>}</summary>
             <div className="space-y-2.5 border-t border-line p-3"><ul className="flex flex-wrap gap-1.5">{t.columns.map((c) => <li key={c.name} className="rounded-md bg-sunken px-2 py-1 font-mono text-[0.8125rem]">{c.name} <span className="text-muted">{c.type.toLowerCase()}{c.key && `, ${c.key} key`}</span></li>)}</ul><DataTable head={t.columns.map((c) => c.name)} rows={t.rows} /></div></details>
         ))}</div></>}
     </section>
@@ -104,7 +108,7 @@ function Source({ room }: { room: DataTaskView["room"] }) {
   const [head, ...rows] = rowsOf(room.file.csv);
   return (
     <section aria-label="Your data"><h3 className="flex items-center gap-2 text-base"><Database aria-hidden className="size-5 text-brand" /><code className="font-mono">{room.file.filename}</code></h3>
-      <p className="mt-1 mb-2 text-sm text-muted">{room.file.about} It is already loaded as <code className="font-mono text-ink">df</code>.</p>
+      <p className="mt-1 mb-2 text-sm text-muted">{room.file.about} {room.kind === "python" && room.task.fresh ? "It lies next to your notebook. You open it yourself." : <>It is already loaded as <code className="font-mono text-ink">df</code>.</>}</p>
       <DataTable head={head!} rows={rows} />
     </section>
   );
@@ -216,6 +220,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
             <Hints hints={info.hints} />
             <Source room={room} />
             {level.read && <p className="text-sm text-muted">New to this? Read <Link href={level.read.href} className="font-medium text-brand-strong underline underline-offset-3">{level.read.label}</Link> first.</p>}
+            <p className="text-sm text-muted">Want to try things without marks? Open the <Link href={`/data-lab/${track}/play`} className="font-medium text-brand-strong underline underline-offset-3">playground</Link>.</p>
           </div>
           <nav aria-label="Questions in this level" className="flex items-center justify-between border-t border-line px-1.5 py-1">{step(-1)}<ol className="flex items-center gap-1.5">{level.tasks.map((t, i) => <li key={t.id} aria-current={i === at ? "step" : undefined} className={cx("h-2 rounded-full transition-all", i === at ? "w-5" : "w-2", t.solved || (i === at && solved) ? "bg-brand" : i === at ? "bg-brand-mid" : "bg-line-strong/50")}><span className="sr-only">Question {i + 1}{t.solved && ", solved"}</span></li>)}</ol>{step(1)}</nav>
         </section>

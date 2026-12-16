@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SlotCard } from "@/components/timetable";
+import { RoadArt } from "@/components/roadmap-art";
 import { cx, Empty, LinkButton, List, PageHeader, Row, Section } from "@/components/ui";
 import { dayParts, plural } from "@/lib/format";
 import { isStaff, requirePageUser } from "@/lib/session";
@@ -11,7 +12,7 @@ export default async function Timetable() {
   const week = weekOf(classes), timed = classes.filter((c) => c.slots.length), without = classes.filter((c) => !c.slots.length), total = week.reduce((n, d) => n + d.items.length, 0);
   return (
     <>
-      <PageHeader title="Timetable" lead={timed.length ? `${plural(total, "class", "classes")} in the next seven days.` : undefined} />
+      <PageHeader title="Timetable" art={<RoadArt name="table" />} lead={timed.length ? `${plural(total, "class", "classes")} in the next seven days.` : undefined} />
       {timed.length ? (
         <ol className="grid gap-x-3 gap-y-6 lg:grid-cols-7">
           {week.map(({ day, at, items }, i) => { const p = dayParts(at); return (

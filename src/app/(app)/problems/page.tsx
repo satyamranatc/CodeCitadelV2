@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight, Brush, Check, Database, Lock } from "@/components/icons";
 import { InView } from "@/components/in-view";
 import Link from "@/components/link";
+import { RoadArt } from "@/components/roadmap-art";
 import { Badge, cx, Empty, LinkButton, Meter, PageHeader, Panel, Ring } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
 import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
@@ -15,16 +16,16 @@ export const metadata: Metadata = { title: "Practice" };
 
 export default async function Problems({ searchParams }: PageProps<"/problems">) {
   const user = await openLabs();
-  if (!user) return <><PageHeader title="Practice" /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  if (!user) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
-  if (unlock && !unlock.open) return <><PageHeader title="Practice" /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
+  if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const { stage } = await searchParams, staff = user.role !== "student";
   const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user)]), now = b.stages[b.shown]!;
   // One level is open when the page arrives: the one being worked on.
   const current = Math.max(0, b.levels.findIndex((l) => l.open && l.done < l.problems.length));
   return (
     <>
-      <PageHeader title="Practice" lead="Solve one small program at a time. Web design and data have paths of their own.">{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
+      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time. Web design and data have paths of their own.">{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
       <nav aria-label="Other practice" className="mb-8 grid gap-4 md:grid-cols-2">{([
         ["/design", "Web design", "Copy a design with HTML and CSS, checked pixel by pixel.", Brush, staff ? `${DESIGN_TASKS.length} designs` : `${design.solved} of ${DESIGN_TASKS.length} solved`],
         ["/data-lab", "Data Analytics and Science", "SQL from the first table, then pandas and Matplotlib in a notebook.", Database, staff ? `${da.total} questions` : `${da.solved} of ${da.total} solved`],

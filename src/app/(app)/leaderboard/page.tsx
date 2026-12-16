@@ -2,6 +2,7 @@ import { isValidObjectId } from "mongoose";
 import type { Metadata } from "next";
 import { Crown } from "@/components/icons";
 import Link from "@/components/link";
+import { RoadArt } from "@/components/roadmap-art";
 import { Avatar, Choices, cx, Empty, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { plural } from "@/lib/format";
@@ -44,7 +45,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
   const top = rows.filter((r) => r.rank <= 3).slice(0, 3), max = rows[0]?.points || 1, at = rows.findIndex((r) => r.id === user.id), mine = rows[at], ahead = mine && rows.slice(0, at).findLast((r) => r.points > mine.points);
   return (
     <>
-      <PageHeader title="Leaderboard" lead="Open any name to see where the points came from." />
+      <PageHeader title="Leaderboard" art={<RoadArt name="trophy" />} lead="Open any name to see where the points came from." />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Choices label="Time" items={[{ href: url(classId, false), label: "All time", on: !month }, { href: url(classId, true), label: "Last 30 days", on: month }]} />
         {classes.length > 1 && <Choices label="Class" items={[{ href: url(undefined, month), label: user.role === "admin" ? "All classes" : "All my classes", on: !classId }, ...classes.map((c) => ({ href: url(c.id, month), label: c.name, on: c.id === classId }))]} />}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { ThemeToggle } from "@/components/client";
+import { WayIn } from "@/components/notes-progress";
 import { LinkButton, Wordmark } from "@/components/ui";
 import { AUTHOR, PRIME_STEP } from "@/lib/site";
 
@@ -14,7 +15,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
         <Link href="/" className="inline-flex min-h-11 items-center"><Wordmark /></Link>
         <nav className="flex items-center gap-1">
           {READ.map(([href, name]) => <LinkButton key={href} href={href} variant="quiet" className="max-lg:hidden">{name}</LinkButton>)}
-          <ThemeToggle /><LinkButton href="/login">Sign in</LinkButton>
+          <ThemeToggle /><WayIn />
         </nav></div>
       </header>
       <main className="flex-1">{children}</main>

@@ -6,6 +6,7 @@ import { clamp, VOICES } from "@/lib/career";
 import type { CommFeedback } from "@/lib/communication";
 import { rateLimit } from "@/lib/rate-limit";
 import { inExam } from "../community";
+import { keepAnswer } from "../communication";
 
 const text = z.coerce.string().default("").transform((s) => s.trim());
 const coachSchema = z.object({
@@ -18,6 +19,8 @@ const coachSchema = z.object({
 });
 
 const inputSchema = z.object({
+  /** When this talk began, which is also its name. */
+  talk: z.number().int().min(1e12).max(9e12),
   mode: z.enum(["english", "explain"]),
   topic: zText(240, "Topic"),
   subject: z.string().max(40).default(""),
@@ -28,8 +31,8 @@ const inputSchema = z.object({
 });
 
 /**
- * Evaluates a student's spoken or typed turn in the Communication studio:
- * tells them what was right, what was wrong, how to say it nicely, and continues the conversation naturally.
+ * Reads one spoken or typed answer, says what was right, what was not and how to say it better, and carries the conversation on.
+ * The answer and its score are kept, so the student can come back to them.
  */
 export async function coachRespond(input: unknown) {
   return run([], inputSchema, input, async (d, user) => {
@@ -58,7 +61,7 @@ Your job:
 2. "right": 1 short line on what they said well.
 3. "wrong": Only mention a real mistake in simple Hinglish/English if one happened; otherwise leave as "" (empty string — don't invent faults!).
 4. "nicer": A smooth, natural English way to say their sentence (or "" if theirs was already great).
-5. "score": null.`
+5. "score": 1 to 10 for how clear, correct and complete this one answer was as spoken English. A short answer that is correct still gets 7 or more. Never mention the score in "reply".`
       : `Mode: Core Syllabus Explanation Practice (${d.subject || "Tech"}).
 Topic to explain: "${d.topic}".
 Your job:
@@ -78,6 +81,7 @@ ${modeRule}`;
     const prompt = `${recent ? `Conversation so far:\n${recent}\n\n` : ""}Student (${user.name.split(" ")[0]}) just said:\n<${fence}>\n${d.message}\n</${fence}>`;
 
     const res: CommFeedback = await askGroq(coachSchema, system, prompt, { quick: true, budgetMs: 25_000 });
+    await keepAnswer(user.id, d.talk, { mode: d.mode, topic: d.topic, lang: d.lang }, { said: d.message.slice(0, 600), right: res.right, wrong: res.wrong, nicer: res.nicer, score: res.score });
     return { data: res };
   });
 }

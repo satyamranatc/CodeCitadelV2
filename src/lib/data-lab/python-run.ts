@@ -6,7 +6,7 @@ export interface PythonRun { text: string; error: string; table: TableOutput | n
 
 const str = JSON.stringify;
 /** Runs cells the way a notebook does: the last line shows its value, a table stays a table, and a chart becomes a picture. `mark` is new each time, so a program can't print a result of its own making. */
-export function pythonScript(task: PythonTask, before: string[], cell: string, mark: string, judge: boolean) {
+export function pythonScript(task: Pick<PythonTask, "dataset" | "plot" | "fresh" | "check">, before: string[], cell: string, mark: string, judge: boolean) {
   const { csv, filename } = DATASETS[task.dataset];
   return `import ast, io, json, base64, contextlib, traceback
 import numpy as np
@@ -17,7 +17,7 @@ ns = {'__name__': '__main__', 'pd': pd, 'np': np${task.plot ? ", 'plt': plt" : "
 if _CSV:
     with open(${str(filename || "data.csv")}, 'w', encoding='utf-8') as _f:
         _f.write(_CSV)
-    ns['df'] = pd.read_csv(io.StringIO(_CSV))
+${task.fresh ? "" : "    ns['df'] = pd.read_csv(io.StringIO(_CSV))"}
 def _say(kind, value):
     print('\\n${mark} ' + kind + ' ' + base64.b64encode(json.dumps(value).encode()).decode())
 def _cell(v):
@@ -35,11 +35,11 @@ def _run(src, name):
         last = ast.Expression(tree.body.pop().value)
     exec(compile(tree, name, 'exec'), ns)
     return eval(compile(last, name, 'eval'), ns) if last else None
-_out, _last, _err = io.StringIO(), None, ''
+_out, _last, _err, _old, _seen = io.StringIO(), None, '', io.StringIO(), []
 try:
     for _src in ${str(before)}:
-        with contextlib.redirect_stdout(io.StringIO()):
-            _run(_src, 'an earlier cell')${task.plot ? "\n        plt.close('all')" : ""}
+        with contextlib.redirect_stdout(_old):
+            _seen.append(_run(_src, 'an earlier cell'))${task.plot ? "\n        plt.close('all')" : ""}
     with contextlib.redirect_stdout(_out):
         _last = _run(${str(cell)}, 'this cell')
 except SyntaxError as e:
@@ -68,8 +68,11 @@ ${judge ? `def same(a, b):
         else: return bool(a == b)
         return True
     except Exception: return False
+def shown(x):
+    flat = lambda t: ' '.join(str(t).split())
+    return any(type(o) is type(x) and same(o, x) and list(o.index) == list(x.index) for o in [*_seen, _last]) or any(flat(t) in flat(_old.getvalue() + _out.getvalue()) for t in (x, x.to_string(), x.to_string(index=False)))
 if not _err:
-    _ns = {'pd': pd, 'np': np, 'plt': plt, 'df': ns.get('df'), 'raw': pd.read_csv(io.StringIO(_CSV)) if _CSV else None, 'user_ns': ns, 'same': same, 'checks': []}
+    _ns = {'pd': pd, 'np': np, 'plt': plt, 'df': ns.get('df'), 'raw': pd.read_csv(io.StringIO(_CSV)) if _CSV else None, 'user_ns': ns, 'same': same, 'shown': shown, 'checks': []}
     try:
         exec(compile(${str(task.check)}, 'check', 'exec'), _ns)
         _say('checks', [{'label': str(c['label']), 'ok': bool(c['ok']), 'note': str(c.get('note', ''))} for c in _ns['checks']])

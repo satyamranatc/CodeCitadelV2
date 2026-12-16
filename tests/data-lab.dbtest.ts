@@ -44,7 +44,7 @@ test("a level opens at half of the one before, for the page and for the server",
   const four = level(1).slice(0, 4); for (const t of four.slice(0, 3)) await solve(t.id);
   expect(await solve(four[3]!.id)).toMatchObject({ data: { opened: "CRUD, one by one", left: 0 } });
   expect((await solve("c-one")).ok).toBe(true); expect(await openDataTask(me, "sql", "c-one")).toMatchObject({ info: { number: 9, level: { number: 2 } } });
-  me = await make("teacher"); expect(await openDataTask(me, "python", "mpl-heatmap")).toMatchObject({ info: { level: { number: 7 } } });
+  me = await make("teacher"); expect(await openDataTask(me, "python", "mpl-heatmap")).toMatchObject({ info: { level: { number: 9 } } });
 });
 test("work is saved without counting as a try, and belongs to one person", async () => {
   await saveDataWork({ id: "db-create", code: "CREATE" });
@@ -57,4 +57,8 @@ const examId = new Types.ObjectId();
   await Exam.collection.insertOne({ _id: examId, title: "Test", duration: 60, kind: "exam" } as never);
   await Attempt.collection.insertOne({ examId, studentId: new Types.ObjectId(me.id), status: "in-progress", startedAt: new Date() } as never);
   expect(await solve("db-create")).toMatchObject({ ok: false });
+});
+test("someone who was already further on finds every earlier level open", async () => {
+  const far = SQL_TASKS.find((t) => t.level === 4)!; await DataLab.collection.insertOne({ _id: `${me.id}:${far.id}`, user: me.id, track: "sql", task: far.id, best: 100, tries: 1, solvedAt: new Date() } as never);
+  expect((await dataPaths(me)).sql.levels.map((l) => l.open)).toEqual([true, true, true, true, false, false]);
 });

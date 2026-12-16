@@ -59,7 +59,7 @@ export async function reviewDataWork(input: unknown) {
     const { task, track } = await ready(user, id);
     if (code.replace(/\s+/g, "") === task.starter.replace(/\s+/g, "") || code.trim().length < 8) throw new UserError("Write some code of your own first.");
     await rateLimit("review", user.id, 20, 3600);
-    const review = await reviewCode({ title: task.title, task: task.ask, language: track === "sql" ? "SQL on MySQL 8. The tables already exist" : "Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt, and the file is already loaded as df", files: [{ name: track === "sql" ? "answer.sql" : "notebook.py", content: code }], ran, out });
+    const review = await reviewCode({ title: task.title, task: task.ask, language: track === "sql" ? "SQL on MySQL 8. The tables already exist" : `Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt, ${"fresh" in task && task.fresh ? "and the student has to open the file" : "and the file is already loaded as df"}`, files: [{ name: track === "sql" ? "answer.sql" : "notebook.py", content: code }], ran, out });
     // Cells are numbered one by one on the screen, so a line counted across all of them would point at the wrong place.
     if (track === "python" && review.fix) review.fix.line = null;
     await DataLab.updateOne({ _id: dataLabId(user.id, id) }, { $set: { review } });

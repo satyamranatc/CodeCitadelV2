@@ -20,12 +20,12 @@ export const dataLabId = (user: string, task: string) => `${user}:${task}`;
 export const dataLabRows = cache(async (user: string) => DataLab.find({ _id: { $gte: `${user}:`, $lt: `${user};` } }).select("task best tries solvedAt").lean<DataLabDoc[]>());
 export type Rows = Pick<DataLabDoc, "task" | "best" | "tries" | "solvedAt">[];
 
-/** A path with someone's progress in it. A level opens when half of the one before is solved, and never closes again on work already done there. */
+/** A path with someone's progress in it. A level opens when half of the one before is solved, and nothing up to the furthest solved question is ever closed, so new questions added in front lock nobody out. */
 export function pathOf(track: TrackId, rows: Rows, staff: boolean) {
-  const by = new Map(rows.map((r) => [r.task, r])); let clear = true, number = 0;
+  const by = new Map(rows.map((r) => [r.task, r])), reached = Math.max(0, ...TASKS[track].filter((t) => by.get(t.id)?.solvedAt).map((t) => t.level)); let clear = true, number = 0;
   const levels = TRACKS[track].levels.map((l) => {
     const tasks = TASKS[track].filter((t) => t.level === l.level).map((t) => { const r = by.get(t.id); return { id: t.id, title: t.title, number: ++number, solved: Boolean(r?.solvedAt), tried: Boolean(r?.tries), best: r?.solvedAt ? 100 : (r?.best ?? 0), first: Boolean(r?.solvedAt) && r!.tries === 1 }; });
-    const done = tasks.filter((t) => t.solved).length, open = staff || clear || done > 0, need = toOpenNext(tasks.length);
+    const done = tasks.filter((t) => t.solved).length, open = staff || clear || l.level <= reached, need = toOpenNext(tasks.length);
     clear = clear && done >= need;
     return { ...l, tasks, done, open, left: Math.max(0, need - done) };
   });

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { CareerClosed } from "@/components/career-bits";
 import { ProgressChart } from "@/components/career-charts";
-import { Briefcase, Mic } from "@/components/icons";
 import Link from "@/components/link";
+import { RoadArt } from "@/components/roadmap-art";
 import { Badge, buttonClass, Empty, List, PageHeader, Panel, Row, Section } from "@/components/ui";
 import { groqConfigured } from "@/lib/ai";
 import { fmtAgo, plural } from "@/lib/format";
@@ -17,15 +17,15 @@ export default async function Career() {
   const user = await openCareer();
   if (!user) return <CareerClosed />;
   const [resumes, interviews] = await Promise.all([myResumes(user), myInterviews(user)]), open = interviews.find((i) => !i.done && !i.left), past = progress(interviews);
-  if (!groqConfigured()) return <><PageHeader title="Career" /><Empty title="Career isn’t switched on yet">The admin needs to add a Groq key on the server.</Empty></>;
+  if (!groqConfigured()) return <><PageHeader title="Career" art={<RoadArt name="rocket" />} /><Empty title="Career isn’t switched on yet">The admin needs to add a Groq key on the server.</Empty></>;
   const doors = [
-    { icon: Briefcase, title: "Resume check", text: "See if hiring software can read your resume, how it fits a job, and what to fix first.", href: "/career/resume", cta: "Check my resume" },
-    { icon: Mic, title: "Practice interview", text: "Talk with an interviewer in English or Hinglish, at easy, medium or hard. It follows what you say.", href: open ? `/interview/${open.id}` : "/career/interview", cta: open ? "Continue interview" : "Start an interview" },
+    { art: "robot" as const, title: "Resume check", text: "See if hiring software can read your resume, how it fits a job, and what to fix first.", href: "/career/resume", cta: "Check my resume" },
+    { art: "bubble" as const, title: "Practice interview", text: "Talk with an interviewer in English or Hinglish, at easy, medium or hard. It follows what you say.", href: open ? `/interview/${open.id}` : "/career/interview", cta: open ? "Continue interview" : "Start an interview" },
   ];
   return (
     <>
-      <PageHeader title="Career" lead="Get your resume ready, then practise talking about it." />
-      <ul className="grid gap-4 md:grid-cols-2">{doors.map(({ icon: Icon, ...d }) => <li key={d.title} className="flex flex-col items-start rounded-2xl border border-line bg-surface p-6 sm:p-7"><span className="mb-5 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Icon className="size-6" aria-hidden /></span><h2>{d.title}</h2><p className="mt-1.5 mb-6 flex-1 text-muted">{d.text}</p><Link href={d.href} className={buttonClass()}>{d.cta}</Link></li>)}</ul>
+      <PageHeader title="Career" art={<RoadArt name="rocket" />} lead="Get your resume ready, then practise talking about it." />
+      <ul className="grid gap-4 md:grid-cols-2">{doors.map((d) => <li key={d.title} className="flex flex-col items-start rounded-2xl border border-line bg-surface p-6 sm:p-7"><RoadArt name={d.art} className="mb-4 -ml-1 size-20" /><h2>{d.title}</h2><p className="mt-1.5 mb-6 flex-1 text-muted">{d.text}</p><Link href={d.href} className={buttonClass()}>{d.cta}</Link></li>)}</ul>
       {past.length > 1 && <Section title="Your progress" className="mt-12"><Panel className="p-5 sm:p-7"><p className="mb-5 text-muted">Overall interview score out of 100. Best so far: <span className="num font-semibold text-ink">{Math.max(...past.map((p) => p.overall))}</span></p><ProgressChart rows={past} /></Panel></Section>}
       <div className="mt-12 grid items-start gap-10 lg:grid-cols-2">
         <Section title="Your resumes">{resumes.length ? <List>{resumes.map((r) => <Row key={r.id} href={`/career/resume/${r.id}`} title={r.role} sub={`${r.file}, ${fmtAgo(r.at)}`} end={<Score value={r.overall} />} />)}</List> : <p className="text-muted">Reports on the resumes you check show up here.</p>}</Section>

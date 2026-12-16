@@ -1,12 +1,13 @@
 "use client";
-import { Bulb, ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageCircle, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, type Icon } from "./icons";
+import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageCircle, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
 import Link from "./link";
 import { usePathname } from "next/navigation";
-import { useId, useState, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import Image from "next/image";
+import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
@@ -17,25 +18,28 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], IDEAS: Item = ["/projects", "Project ideas", Bulb], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], AWARDS: Item = ["/certificates", "Certificates", Award];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], IDEAS: Item = ["/projects", "Project ideas", Bulb], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL]], ["Learn", [ROADMAP, ["/problems", "Practice", Dumbbell], COMM, ["/labs", "Labs", Code2], NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]]],
-  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]]],
+  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
-function NavList({ role, unread, mail, onGo }: { role: Role; unread: number; mail: number; onGo?: () => void }) {
+type Tip = { label: string; top: number } | null;
+/** Folded, every icon stays in its row and only the words fade, so nothing jumps up or down. */
+function NavList({ role, unread, mail, folded = false, onGo, tip }: { role: Role; unread: number; mail: number; folded?: boolean; onGo?: () => void; tip?: (t: Tip) => void }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
+  const show = (e: { currentTarget: HTMLElement }, label: string) => { if (!folded) return; const r = e.currentTarget.getBoundingClientRect(); tip?.({ label, top: r.top + r.height / 2 }); };
   return (
     <LayoutGroup id={id}>{[...NAV[role], ["", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
-      <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="mb-1 px-4 text-sm! font-medium! text-muted [font-stretch:100%]">{title}</h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
+      <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="relative mb-1 px-4 text-sm! font-medium! whitespace-nowrap text-muted [font-stretch:100%]"><span className={cx("transition-opacity duration-200", folded && "opacity-0")}>{title}</span><span aria-hidden className={cx("absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 bg-line-strong transition-opacity duration-200", !folded && "opacity-0")} /></h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
         const on = active(path, href), count = href === "/community" ? unread : href === "/messages" ? mail : 0;
         return (
-          <li key={href}><Link href={href} onClick={onGo} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} className="size-[1.3rem]" /><span className="truncate">{label}</span>{count > 0 && <span aria-label={`${count} unread`} className={cx("num ml-auto inline-flex min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Link></li>
+          <li key={href}><Link href={href} onClick={() => { tip?.(null); onGo?.(); }} onMouseEnter={(e) => show(e, label)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) show(e, label); }} onMouseLeave={() => tip?.(null)} onBlur={() => tip?.(null)} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} className="size-[1.3rem] shrink-0" /><span className={cx("truncate transition-opacity duration-200", folded && "opacity-0")}>{label}</span>{count > 0 && <span aria-label={`${count} unread`} className={cx("num inline-flex", folded ? "absolute top-0.5 right-0.5 scale-90" : "ml-auto", " min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-semibold", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Link></li>
         );
       })}</ul></div>))}
     </LayoutGroup>
@@ -73,6 +77,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "messages" && parts[1]) return ["/messages", "Messages"];
+  if (parts[0] === "certificates") return ["/students", "Student progress"];
   if (parts[0] === "attempts") return role === "student" ? ["/results", "Report card"] : ["/exams", "Exams"];
   if (parts[0] === "admin" && parts[2]) return ["/admin/subjects", "Subjects"];
   return null;
@@ -112,28 +117,49 @@ function TabBar({ role, unread, mail, name, photo }: { role: Role; unread: numbe
   );
 }
 
+/** The menu on a wide screen. It folds to icons by itself on pages that need the room, and the arrow on its edge overrules that. */
+function SideMenu({ folded, onFold, role, unread, mail, name, photo }: { folded: boolean; onFold: () => void; role: Role; unread: number; mail: number; name: string; photo?: string }) {
+  const here = usePathname(), list = useRef<HTMLElement>(null), [tip, setTip] = useState<Tip>(null), words = cx("transition-opacity duration-200", folded && "pointer-events-none opacity-0");
+  // A short window hides the end of the menu, so the page you are on is brought into view.
+  useEffect(() => {
+    const nav = list.current, on = nav?.querySelector("[aria-current=page]"); if (!nav || !on) return;
+    const box = nav.getBoundingClientRect(), row = on.getBoundingClientRect();
+    if (row.top < box.top) nav.scrollTop -= box.top - row.top + 12; else if (row.bottom > box.bottom) nav.scrollTop += row.bottom - box.bottom + 12;
+  }, [here, folded]);
+  return (
+    <aside data-shell className={cx("sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface py-4 transition-[padding] duration-300 ease-out lg:flex print:hidden", folded ? "px-2.5" : "px-4")}>
+      <button onClick={() => { setTip(null); onFold(); }} aria-expanded={!folded} aria-controls="side-menu" aria-label={folded ? "Open the menu" : "Fold the menu"} title={folded ? "Open the menu" : "Fold the menu"} className="absolute top-8 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-muted shadow-sm transition-colors before:absolute before:-inset-2 hover:border-brand hover:text-brand-strong"><ChevronLeft className={cx("size-4 transition-transform duration-300", folded && "rotate-180")} aria-hidden /></button>
+      <Link href="/dashboard" aria-label="CodeCitadel home" className="relative mb-5 flex min-h-11 items-center overflow-hidden px-4 pt-2"><span className={words}><Wordmark /></span><Image src="/icon.svg" alt="" width={32} height={32} unoptimized className={cx("absolute left-1/2 size-8 -translate-x-1/2 transition-[opacity,scale] duration-300", !folded && "scale-75 opacity-0")} /></Link>
+      <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} unread={unread} mail={mail} folded={folded} tip={setTip} /></m.nav>
+      {role !== "admin" && !folded && <GetApp />}
+      <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
+        {folded ? <Link href="/settings" aria-label={`${name}, settings`} className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div>}
+        <ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forget}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form>
+      </div>
+      {folded && tip && <span aria-hidden style={{ top: tip.top }} className="pointer-events-none fixed left-25 z-40 -translate-y-1/2 animate-[fade_120ms_ease-out] rounded-lg bg-ink px-3 py-1.5 text-sm font-medium whitespace-nowrap text-bg shadow-lg">{tip.label}</span>}
+    </aside>
+  );
+}
+
 /** A teacher's coding problem opens in Labs by its id, and homework is never locked. */
 const isWork = (path: string) => /^\/labs\/[a-f\d]{24}$/.test(path);
-export function Shell({ name, photo, role, unlock, unread = 0, mail = 0, children }: { unlock: Unlock | null; unread?: number; mail?: number; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+export function Shell({ name, photo, role, unlock, menu, unread = 0, mail = 0, children }: { /** How this person left the menu. */ menu: MenuChoice; unlock: Unlock | null; unread?: number; mail?: number; name: string; photo?: string; role: Role; children: React.ReactNode }) {
   const [tool, setTool] = useState<string | null>(null), shut = unlock?.open === false;
+  const here = usePathname(), wide = isWide(useGoing() || here), [choice, setChoice] = useState(menu), folded = wide ? choice.wide : choice.rest;
+  const fold = () => { const next = { ...choice, [wide ? "wide" : "rest"]: !folded }; setChoice(next); document.cookie = `${MENU_COOKIE}=${writeMenu(next)}; path=/; max-age=31536000; samesite=lax`; };
   // One listener for every link on every page, so nothing new has to remember to ask.
   const stopLocked = (e: MouseEvent) => {
     const a = shut && (e.target as Element).closest?.("a"), to = a ? new URL(a.href, location.href) : null, name = to?.origin === location.origin && !isWork(to.pathname) ? lockedName(to.pathname) : null;
     if (name) { e.preventDefault(); e.stopPropagation(); stay(); setTool(name); }
   };
   return (
-    <div onClickCapture={stopLocked} className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
+    <div onClickCapture={stopLocked} className={cx("app min-h-dvh transition-[grid-template-columns] duration-300 ease-out lg:grid print:block!", folded ? "lg:grid-cols-[5.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]")}>
       <Going /><RememberMe /><RememberUnlock unlock={unlock} />{shut && <UnlockPopup unlock={unlock} tool={tool} close={() => setTool(null)} />}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <aside data-shell className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
-        <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
-        <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} unread={unread} mail={mail} /></m.nav>
-        {role !== "admin" && <GetApp />}
-        <div className="mt-4 flex items-center gap-0.5 border-t border-line pt-4 pl-1"><div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div><ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forget}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form></div>
-      </aside>
+      <SideMenu folded={folded} onFold={fold} role={role} unread={unread} mail={mail} name={name} photo={photo} />
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9 has-data-workspace:max-w-none has-data-workspace:py-4 lg:has-data-workspace:px-5">{children}</main>
+        <main id="main" className={cx(isWide(here) ? "max-w-[86rem]" : "max-w-6xl", "mx-auto px-4 py-6 sm:px-8 sm:py-9 has-data-workspace:max-w-none has-data-workspace:py-4 lg:has-data-workspace:px-5")}>{children}</main>
       </div>
       <TabBar role={role} unread={unread} mail={mail} name={name} photo={photo} />
     </div>
