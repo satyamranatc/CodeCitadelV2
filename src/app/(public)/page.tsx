@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { Citadel } from "@/components/citadel";
 import { ExamStage } from "@/components/exam-stage";
-import { Hero } from "@/components/hero";
 import Link from "@/components/link";
 import { LiveDemo } from "@/components/live-demo";
 import { Story } from "@/components/story";
@@ -80,7 +79,7 @@ const WIDE = "mx-auto max-w-7xl px-4 sm:px-8";
 export default function Landing() {
   return (
     <>
-      <Hero>
+      <Story steps={STEPS} castle={<Citadel className="size-full" />}>
         <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
           Learn to code at <a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a>
         </h1>
@@ -89,7 +88,7 @@ export default function Landing() {
           <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">I&rsquo;m a student</LinkButton>
           <LinkButton href="/login?as=teacher" variant="secondary" className="min-h-13! px-6! text-lg">I&rsquo;m a teacher</LinkButton>
         </div>
-      </Hero>
+      </Story>
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>
@@ -97,11 +96,6 @@ export default function Landing() {
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={`/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
         </div>
       </section>
-
-      <Story steps={STEPS} castle={<Citadel className="size-full" />}>
-        <h2 className="max-w-[13ch] text-[1.875rem] leading-[1.1] tracking-[-0.02em] sm:text-6xl sm:leading-[1.04] sm:tracking-[-0.03em] xl:text-[4.25rem]">Nobody climbs a castle in one jump.</h2>
-        <p className="mt-6 max-w-[42ch] text-lg text-muted sm:text-xl">You take the next step, then the one after it. Every class, exam and lab here shows you which step that is.</p>
-      </Story>
 
       <section className={`${WIDE} py-20 sm:py-32`}>
         <div data-reveal className="grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
