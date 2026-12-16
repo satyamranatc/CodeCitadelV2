@@ -9,24 +9,17 @@ type Message = { files?: LabFile[] };
 const same = (a: LabFile[], b: LabFile[]) => a.length === b.length && a.every((f, i) => f.content.trim() === b[i]!.content.trim() && f.name === b[i]!.name);
 
 /**
- * Reusable Monaco sandbox editor (OneCompiler embed) used across Design practice and Exam labs.
- * Passes `hideResult=true` so the editor's own output pane is minimized whenever the host page
- * already renders its own live preview or test output. Falls back to CodeArea if offline.
+ * The compiler's own editor, for design practice. Its output pane stays closed because the page beside it already shows the result.
+ * When it can't be reached, our simple editor takes its place. Exams never use this: pasting and leaving can't be noticed inside another site's frame.
  */
 export function SandboxEditor({
-  lang, files, onChange, resetKey = 0, hideOutput = true, hidden = false, label, fallbackFile, fallbackLine, onRun, maxLength,
+  lang, files, onChange, resetKey = 0, label,
 }: {
   lang: string;
   files: LabFile[];
   onChange: (files: LabFile[]) => void;
   resetKey?: number;
-  hideOutput?: boolean;
-  hidden?: boolean;
   label: string;
-  fallbackFile?: string;
-  fallbackLine?: number | null;
-  onRun?: () => void;
-  maxLength?: number;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [dark, setDark] = useState<boolean | null>(null);
@@ -34,6 +27,7 @@ export function SandboxEditor({
   const [slow, setSlow] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [turn, setTurn] = useState(0);
+  const [chosen, setChosen] = useState("");
   const now = useRef({ files, ready: false });
   const onChangeRef = useRef(onChange);
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
@@ -89,19 +83,11 @@ export function SandboxEditor({
   }, [dark, turn, lang, fallback]);
 
   if (fallback) {
-    const first = files[0] ?? { name: fallbackFile ?? "code.txt", content: "" };
+    const file = files.find((f) => f.name === chosen) ?? files[0]!;
     return (
-      <div className={cx("h-full", hidden && "hidden")}>
-        <CodeArea
-          file={fallbackFile ?? first.name}
-          lang={lang === "html" ? undefined : lang}
-          label={label}
-          value={first.content}
-          line={fallbackLine}
-          onRun={onRun}
-          maxLength={maxLength}
-          onChange={(v) => onChange([{ ...first, content: v }, ...files.slice(1)])}
-        />
+      <div className="flex h-full flex-col">
+        {files.length > 1 && <div role="group" aria-label="File" className="flex shrink-0 gap-1 border-b border-line px-2 py-1">{files.map((f) => <button key={f.name} type="button" aria-pressed={f === file} onClick={() => setChosen(f.name)} className={cx("min-h-11 rounded-lg px-3 font-mono text-sm", f === file ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken")}>{f.name}</button>)}</div>}
+        <div className="min-h-0 flex-1"><CodeArea key={file.name} file={file.name} lang={lang === "html" ? undefined : lang} label={label} value={file.content} onChange={(v) => onChange(files.map((f) => (f === file ? { ...f, content: v } : f)))} /></div>
       </div>
     );
   }
@@ -116,13 +102,13 @@ export function SandboxEditor({
     listenToEvents: "true",
     codeChangeEvent: "true",
     fontSize: "14",
-    ...(hideOutput ? { hideResult: "true" } : {}),
+    hideResult: "true",
     ...(dark ? { theme: "dark" } : {}),
   });
   const src = `${HOST}/embed/${lang}?${params}`;
 
   return (
-    <div className={cx("relative h-full w-full overflow-hidden bg-surface", hidden && "hidden")}>
+    <div className={cx("relative h-full w-full overflow-hidden bg-surface")}>
       {dark !== null && (
         <iframe
           key={`${dark}-${turn}-${lang}`}
@@ -138,14 +124,14 @@ export function SandboxEditor({
         <div className="absolute inset-0 grid place-items-center bg-surface p-6 text-center">
           {slow ? (
             <div>
-              <p className="font-medium">Editor is taking a moment to load</p>
+              <p className="font-medium">The editor is taking a while to open</p>
               <div className="mt-3 flex justify-center gap-2">
-                <Button size="sm" onClick={() => { setReady(false); setSlow(false); setTurn((t) => t + 1); }}>Retry</Button>
+                <Button size="sm" onClick={() => { setReady(false); setSlow(false); setTurn((t) => t + 1); }}>Try again</Button>
                 <Button size="sm" variant="secondary" onClick={() => setFallback(true)}>Use simple editor</Button>
               </div>
             </div>
           ) : (
-            <p role="status" className="text-sm text-muted">Opening editor…</p>
+            <p role="status" className="text-sm text-muted">Opening the editor</p>
           )}
         </div>
       )}

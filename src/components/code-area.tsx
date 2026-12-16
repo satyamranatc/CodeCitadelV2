@@ -9,7 +9,7 @@ const FONT = "font-mono text-[0.875rem] leading-[1.6] [tab-size:4] whitespace-pr
 const PAIR: Record<string, string> = { "{": "}", "(": ")", "[": "]", '"': '"', "'": "'" }, CLOSE = new Set(Object.values(PAIR));
 
 /** A small editor: colours, line numbers, closed tags and brackets. Typing goes through the browser, so undo works. Give it `lang` for a programming language; without one it writes HTML and CSS. */
-export function CodeArea({ value, onChange, file, lang, label, hidden, line, onRun, maxLength }: { value: string; onChange: (v: string) => void; file: string; lang?: string; label: string; hidden?: boolean; line?: number | null; onRun?: () => void; maxLength?: number }) {
+export function CodeArea({ value, onChange, file, lang, label, hidden, line, onRun, notebook, maxLength }: { value: string; onChange: (v: string) => void; file: string; lang?: string; label: string; hidden?: boolean; line?: number | null; onRun?: () => void; /** Shift and Enter runs a cell too, as it does in Jupyter. */ notebook?: boolean; maxLength?: number }) {
   const lines = useMemo(() => colorLines(value, lang ?? "html", file), [value, lang, file]), esc = useRef(false), html = file === "index.html";
   const put = (el: HTMLTextAreaElement, text: string, back = 0) => {
     if (!document.execCommand("insertText", false, text)) { el.setRangeText(text, el.selectionStart, el.selectionEnd, "end"); onChange(el.value); }
@@ -37,6 +37,7 @@ export function CodeArea({ value, onChange, file, lang, label, hidden, line, onR
     else if (e.key === "Backspace" && !some && next && PAIR[last] === next) { e.preventDefault(); el.setSelectionRange(s - 1, s + 1); document.execCommand("delete"); }
   }
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (notebook && e.shiftKey && e.key === "Enter") { e.preventDefault(); onRun?.(); return; }
     if (lang && (e.metaKey || e.ctrlKey)) {
       if (e.key === "Enter") { e.preventDefault(); onRun?.(); }
       // Everyone saves with Ctrl+S in VS Code. Here it saves by itself, so the habit does nothing.

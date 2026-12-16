@@ -40,7 +40,7 @@ export const ROADMAPS: RoadmapTrack[] = [
         summary: "Before touching fancy tools, learn how real business data is stored, cleaned, and summarized without errors.",
         topics: ["Rows, columns, and primary keys", "Fixing blank cells, duplicates, and mixed dates", "Averages, medians, percentages, and growth rates"],
         outcome: "Clean a raw sales sheet and verify every total matches.",
-        links: [{ label: "SQL Notes", href: "/notes/sql" }],
+        links: [{ label: "SQL Notes", href: "/notes/sql" }, { label: "SQL Practice", href: "/data-lab/sql" }],
       },
       {
         id: "da-2",
@@ -49,7 +49,7 @@ export const ROADMAPS: RoadmapTrack[] = [
         summary: "Most company data lives in SQL databases. Learn to filter, group, join tables, and write clear reports.",
         topics: ["SELECT, WHERE, ORDER BY, and LIMIT", "GROUP BY, COUNT, SUM, and AVG", "INNER & LEFT JOIN across multiple tables", "Window functions for rankings and running totals"],
         outcome: "Answer 20 real business questions directly from a database.",
-        links: [{ label: "SQL Notes", href: "/notes/sql" }, { label: "SQL Lab", href: "/labs/new?lang=sql" }],
+        links: [{ label: "SQL Notes", href: "/notes/sql" }, { label: "SQL Practice", href: "/data-lab/sql" }],
       },
       {
         id: "da-3",
@@ -58,7 +58,7 @@ export const ROADMAPS: RoadmapTrack[] = [
         summary: "When files grow too big for Excel, Python and Pandas clean and reshape thousands of rows in seconds.",
         topics: ["Python variables, lists, loops, and functions", "Reading CSVs with Pandas DataFrames", "Grouping, merging, and handling missing values"],
         outcome: "Write a Python script that cleans a monthly report automatically.",
-        links: [{ label: "Python Notes", href: "/notes/python" }, { label: "Practice Workbook", href: "/problems" }],
+        links: [{ label: "Python Notes", href: "/notes/python" }, { label: "Python Libraries Practice", href: "/data-lab/python" }],
       },
       {
         id: "da-4",
@@ -105,7 +105,7 @@ export const ROADMAPS: RoadmapTrack[] = [
         summary: "Explore datasets fast, spot outliers before they ruin your model, and visualize how columns relate.",
         topics: ["NumPy arrays and fast vectorized math", "Pandas grouping, merging, and missing-data fixes", "Histograms, boxplots, scatter plots, and correlations"],
         outcome: "Complete a full exploratory report on a real public dataset.",
-        links: [{ label: "Python for Data Science", href: "/notes/ai/python-for-data-science" }],
+        links: [{ label: "Python for Data Science", href: "/notes/ai/python-for-data-science" }, { label: "Python Libraries Practice", href: "/data-lab/python" }],
       },
       {
         id: "ds-3",

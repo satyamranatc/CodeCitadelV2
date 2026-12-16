@@ -56,6 +56,13 @@ export async function checkPost(user: ReadyUser, { texts, photo, kind = "post", 
   const bad = [words, picture].find((v) => v && !v.ok);
   if (bad) await refuse(user, bad.why);
 }
+/** A profile photo shows up beside every post, so it follows the same safety rules. A plain face is exactly what it should be, so nothing is off topic. */
+export async function checkFace(user: ReadyUser, photo: Buffer) {
+  if (!aiConfigured()) return;
+  const v = await screenPhoto(verdict, `${RULES.replace("ONTOPIC", "")}\nThis is a person's profile photo. Selfies, portraits, pets, places, drawings and logos are all fine, so never refuse it as "off". Refuse nudity, underwear or sexual poses, gore, weapons pointed at someone, obscene gestures, hateful symbols, abusive words in the picture, and pictures made to mock someone.`, photo);
+  if (!v) throw new UserError("We couldn't check that photo just now. Try again in a minute.");
+  if (!v.ok && v.why && v.why !== "off") throw new UserError("That photo isn't suitable for a profile. Choose another one.");
+}
 /** For quick things like live chat and class comments, where waiting on an AI would be felt. */
 export function refuseBadWords(...texts: string[]) { if (texts.some(badWord)) throw new UserError(SAY.abuse); }
 

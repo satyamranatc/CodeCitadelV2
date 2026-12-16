@@ -252,29 +252,26 @@ const AUTHOR = "You write clear, accurate computer science questions for Indian 
 export async function generateQuestions(input: {
   topic: string; subject: string; mcqCount: number; codeCount: number; difficulty: string; language: string;
 }) {
-  const BATCH = 20;
-  const allMcq: z.output<typeof mcq>[] = [];
-  let allCoding: z.output<typeof practical>[] = [];
-  let left = input.mcqCount, codeLeft = input.codeCount;
-  // Batch large MCQ requests so the model doesn't truncate long outputs, while still allowing unlimited count.
-  while (left > 0 || codeLeft > 0) {
-    const takeMcq = Math.min(left, BATCH), takeCode = codeLeft;
-    const seen = allMcq.length ? `\nDo not repeat any of these already-written questions:\n${allMcq.map((q) => `- ${q.question.slice(0, 120)}`).join("\n")}` : "";
+  // A long list is written 20 at a time, so no answer is cut short. The whole page has a minute, so what is ready by then is kept.
+  const BATCH = 20, end = Date.now() + 52_000, made: { mcq: z.output<typeof mcq>[]; coding: z.output<typeof practical>[] } = { mcq: [], coding: [] };
+  for (let first = true; first || made.mcq.length < input.mcqCount; first = false) {
+    const takeMcq = Math.min(input.mcqCount - made.mcq.length, BATCH), takeCode = first ? input.codeCount : 0, budgetMs = end - Date.now();
+    if (!first && budgetMs < 12_000) break;
+    const seen = made.mcq.length ? `\nDo not repeat any of these already-written questions:\n${made.mcq.map((q) => `- ${q.question.slice(0, 120)}`).join("\n")}` : "";
     const wanted = z.object({ mcq: good(mcq), coding: good(practical) }).refine((r) => r.mcq.length >= Math.ceil(takeMcq / 2) && r.coding.length >= Math.ceil(takeCode / 2), "too few usable questions");
-    const result = await askJson(wanted, AUTHOR,
+    const ask = askJson(wanted, AUTHOR,
       `Subject: ${input.subject}. Difficulty: ${input.difficulty}. Coding language: ${input.language}.
 Source notes or topic:
 """
 ${input.topic.slice(0, 12000)}
 """
 Write ${takeMcq} multiple-choice questions and ${takeCode} coding questions.${seen}
-Return {"mcq": [${MCQ_SHAPE}], "coding": [${CODE_SHAPE}]}. Use an empty array for a count of 0.${takeCode ? `\n${CODE_RULES}` : ""}`, undefined, { budgetMs: 52_000 });
-    allMcq.push(...result.mcq.slice(0, takeMcq));
-    if (takeCode) allCoding = result.coding.slice(0, takeCode);
-    left -= takeMcq;
-    codeLeft = 0;
+Return {"mcq": [${MCQ_SHAPE}], "coding": [${CODE_SHAPE}]}. Use an empty array for a count of 0.${takeCode ? `\n${CODE_RULES}` : ""}`, undefined, { budgetMs });
+    const result = first ? await ask : await ask.catch(() => null);
+    if (!result) break;
+    made.mcq.push(...result.mcq.slice(0, takeMcq)); if (takeCode) made.coding = result.coding.slice(0, takeCode);
   }
-  return { mcq: allMcq.slice(0, input.mcqCount), coding: allCoding.slice(0, input.codeCount) };
+  return made;
 }
 
 export const draftLiveMcq = (prompt: string) =>

@@ -23,10 +23,10 @@ const MAX_PHOTOS = 1200;
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 10);
 const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
 
-/** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. */
+/** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. Says whether it is the first, because only that one is worth an email. */
 async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "follow", post: string | null = null) {
-  if (String(to) === user.id) return;
-  await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true });
+  if (String(to) === user.id) return false;
+  return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
 }
 
 const postSchema = z.object({
@@ -77,10 +77,7 @@ async function setMark(input: unknown, field: "likes" | "saves") {
     await rateLimit("react", user.id, 120, 600);
     const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author text").lean<PostDoc>();
     if (!before) throw new UserError("That post has been removed.");
-    if (field === "likes" && on) {
-      await tell(before.author, user, "like", id);
-      if (String(before.author) !== user.id) after(() => notifyLike(before.author, user.name, id, before.text));
-    }
+    if (field === "likes" && on && (await tell(before.author, user, "like", id))) after(() => notifyLike(before.author, user.name, id, before.text));
   });
 }
 export async function likePost(input: unknown) { return setMark(input, "likes"); }
@@ -171,10 +168,7 @@ export async function follow(input: unknown) {
     await rateLimit("react", user.id, 120, 600);
     if (on && !(await User.exists({ _id: id, role: { $ne: null } }))) throw new UserError("That person has left.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
-    if (on) {
-      await tell(id, user, "follow");
-      after(() => notifyFollow(id, user.id, user.name));
-    }
+    if (on && (await tell(id, user, "follow"))) after(() => notifyFollow(id, user.id, user.name));
     refresh();
   });
 }
@@ -197,14 +191,14 @@ export async function pausePosting(input: unknown) {
     return { message: on ? "Posting paused" : "Posting allowed again" };
   });
 }
-/** Teachers and admins can remove any student from the community; nobody can ever remove a teacher. */
+/** Teachers and admins can remove any student from the community; nobody can ever remove a teacher. A pause is separate, and stays as it was. */
 export async function removeMember(input: unknown) {
   return run(["teacher", "admin"], toggle, input, async ({ id, on }, user) => {
     if (id === user.id) throw new UserError("You can't remove yourself.");
     const target = await User.findById(id).select("role").lean<UserDoc>();
     if (!target) throw new UserError("That person doesn't exist.");
-    if (target.role !== "student") throw new UserError("Teachers cannot be removed from the community.");
-    await Member.updateOne({ _id: id }, { $set: { removed: on, paused: on } }, { upsert: true });
+    if (target.role !== "student") throw new UserError("Only students can be removed from the community.");
+    await Member.updateOne({ _id: id }, { $set: { removed: on } }, { upsert: true });
     refresh();
     return { message: on ? "Student removed from the community" : "Student restored to the community" };
   });

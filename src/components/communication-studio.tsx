@@ -1,479 +1,163 @@
 "use client";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { LayoutGroup } from "motion/react";
-import * as m from "motion/react-m";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { VOICES, type Lang, type Voice } from "@/lib/career";
-import { CORE_TOPICS, DEFAULT_LANG, DEFAULT_VOICE, ENGLISH_TOPICS, type CommMode, type CommTurn } from "@/lib/communication";
+import { CORE_TOPICS, DEFAULT_LANG, DEFAULT_VOICE, ENGLISH_TOPICS, notesOf, recent, type CommMode, type CommTurn } from "@/lib/communication";
 import { coachRespond } from "@/server/actions/communication";
-import { Check, Mic, Play, RefreshCw, Send, Sparkle, Volume, X } from "./icons";
-import { useAction } from "./client";
-import { Badge, Button, cx, Panel } from "./ui";
+import { Modal } from "./client";
+import { ArrowRight, Check, Mic, RefreshCw, Send, Volume, X } from "./icons";
+import { Button, cx, Panel, Ring } from "./ui";
 
-interface BrowserSpeech {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
+interface Speech {
+  lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
+  onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null;
 }
-type SpeechCtor = new () => BrowserSpeech;
+const speechOf = () => { const w = window as unknown as Record<string, (new () => Speech) | undefined>; return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null; };
+/** A pause this long means they have finished. */
+const PAUSE = 2200, HINDI = /[ऀ-ॿ]/;
+/** Played on the first press. Phones only let a page speak later if it made a sound during a touch. */
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+const pick = (list: string[], not: string) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)] ?? list[0]!; };
+const opening = (mode: CommMode, topic: string, name: string) => (mode === "english" ? `Hi ${name}! Let’s talk in English for a few minutes. ${topic}` : `Explain this in your own words, as if I were a classmate who missed the lecture: ${topic}.`);
+const nothing = () => () => {};
+type Phase = "idle" | "listening" | "thinking" | "speaking";
 
-const HAS_DEVANAGARI = /[\u0900-\u097F]/;
-const AUTO_SEND_SILENCE_MS = 2200;
+/** One conversation: the coach speaks, the student answers by voice or by typing, and each answer gets a short note. Nothing is stored. */
+export function CommunicationStudio({ firstName, firstTopic }: { firstName: string; firstTopic: string }) {
+  const [mode, setMode] = useState<CommMode>("english"), [subjectId, setSubjectId] = useState(CORE_TOPICS[0]!.id), [lang, setLang] = useState<Lang>(DEFAULT_LANG), [voice, setVoice] = useState<Voice>(DEFAULT_VOICE), [aloud, setAloud] = useState(true);
+  const [topic, setTopic] = useState(firstTopic), [turns, setTurns] = useState<CommTurn[]>([{ id: "0", role: "coach", text: opening("english", firstTopic, firstName) }]), [draft, setDraft] = useState("");
+  const [phase, setPhase] = useState<Phase>("idle"), [live, setLive] = useState(false), [saying, setSaying] = useState("");
+  const canHear = useSyncExternalStore(nothing, () => Boolean(speechOf()), () => true);
+  const subject = CORE_TOPICS.find((s) => s.id === subjectId)!, speaks: Lang = mode === "english" ? "english" : lang, notes = notesOf(turns);
+  // What the callbacks of the microphone and the speaker need to know long after they were made.
+  const now = useRef({ live: false, round: 0, id: 0, heard: "", rec: null as Speech | null, audio: null as HTMLAudioElement | null, quiet: undefined as ReturnType<typeof setTimeout> | undefined, fails: 0 });
+  const actions = useRef({ listen: () => {}, send: (_text: string) => {} }), end = useRef<HTMLDivElement>(null);
 
-function pickNext<T>(list: T[], current?: T): T {
-  if (list.length <= 1) return list[0]!;
-  const pool = list.filter((x) => x !== current);
-  return pool[Math.floor(Math.random() * pool.length)]!;
-}
-
-export function CommunicationStudio({ firstName }: { firstName: string }) {
-  const tabId = useId();
-  const { pending, run } = useAction();
-
-  const [mode, setMode] = useState<CommMode>("english");
-  const [subjectId, setSubjectId] = useState(CORE_TOPICS[0]!.id);
-  const [lang, setLang] = useState<Lang>(DEFAULT_LANG);
-  const [voice, setVoice] = useState<Voice>(DEFAULT_VOICE);
-  const [autoSpeak, setAutoSpeak] = useState(true);
-  const [liveSession, setLiveSession] = useState(false);
-  const [topic, setTopic] = useState(ENGLISH_TOPICS[0]!);
-  const [turns, setTurns] = useState<CommTurn[]>([
-    {
-      id: "init-0",
-      role: "coach",
-      text: `Hi ${firstName}! Let's have a relaxed English chat. ${ENGLISH_TOPICS[0]}`,
-    },
-  ]);
-  const [draft, setDraft] = useState("");
-  const [listening, setListening] = useState(false);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recRef = useRef<BrowserSpeech | null>(null);
-  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const liveRef = useRef(false);
-  const draftRef = useRef("");
-  const pendingRef = useRef(false);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => { liveRef.current = liveSession; }, [liveSession]);
-  useEffect(() => { draftRef.current = draft; }, [draft]);
-  useEffect(() => { pendingRef.current = pending; }, [pending]);
-
-  const subject = CORE_TOPICS.find((s) => s.id === subjectId) ?? CORE_TOPICS[0]!;
-  const activeLang: Lang = mode === "english" ? "english" : lang;
-
-  const clearSilence = () => {
-    if (silenceTimer.current) { clearTimeout(silenceTimer.current); silenceTimer.current = null; }
-  };
-
-  const stopMic = useCallback(() => {
-    clearSilence();
-    if (recRef.current) {
-      recRef.current.onend = null;
-      recRef.current.onerror = null;
-      recRef.current.onresult = null;
-      try { recRef.current.stop(); } catch {}
-      recRef.current = null;
-    }
-    setListening(false);
+  const hush = useCallback(() => {
+    const n = now.current; clearTimeout(n.quiet);
+    if (n.rec) { n.rec.onend = n.rec.onerror = n.rec.onresult = null; try { n.rec.stop(); } catch { /* It had stopped already. */ } n.rec = null; }
+    if (n.audio) { n.audio.onended = n.audio.onerror = null; n.audio.pause(); }
+    window.speechSynthesis?.cancel(); setSaying("");
   }, []);
+  /** Ends the voice chat. Whatever was on its way back belongs to an older round and is ignored. */
+  const stop = useCallback(() => { now.current.live = false; setLive(false); hush(); setPhase((p) => (p === "thinking" ? p : "idle")); }, [hush]);
+  useEffect(() => { const n = now.current; return () => { n.round++; n.live = false; hush(); }; }, [hush]);
 
-  const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = "";
-      audioRef.current = null;
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setSpeakingId(null);
-  }, []);
-
-  const sendRef = useRef<(overrideText?: string) => void>(() => {});
-  const startListeningRef = useRef<() => void>(() => {});
-
-  /** Speaks via the exact same Cartesia TTS engine as Interview (/api/communication/speak), auto-resuming mic when done in live mode. */
-  const speakOut = useCallback(async (text: string, id: string, overrideLang?: Lang, resumeMic = false) => {
-    stopAudio();
-    stopMic();
-    // If the text contains Devanagari Hindi (for gentle Hindi correction), use Cartesia's Hindi+English voice mode.
-    const useLang: Lang = overrideLang ?? (HAS_DEVANAGARI.test(text) ? "hinglish" : activeLang);
-    setSpeakingId(id);
-
-    const finish = () => {
-      setSpeakingId(null);
-      if (resumeMic && liveRef.current && !pendingRef.current) {
-        setTimeout(() => { if (liveRef.current && !pendingRef.current) startListeningRef.current(); }, 250);
-      }
-    };
-
+  async function speak(text: string, id: string, then?: () => void) {
+    hush(); setSaying(id); setPhase("speaking");
+    const n = now.current, round = n.round, done = () => { if (n.round !== round) return; setSaying(""); setPhase("idle"); then?.(); };
     try {
-      const res = await fetch("/api/communication/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.slice(0, 680), voice, lang: useLang }),
-      });
-      if (!res.ok) throw new Error("tts unavailable");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => { URL.revokeObjectURL(url); finish(); };
-      audio.onerror = () => { URL.revokeObjectURL(url); finish(); };
-      await audio.play();
+      const r = await fetch("/api/communication/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 690), voice, lang: HINDI.test(text) ? "hinglish" : speaks }) });
+      if (!r.ok) throw new Error();
+      const url = URL.createObjectURL(await r.blob());
+      if (n.round !== round) return URL.revokeObjectURL(url);
+      const a = (n.audio ??= new Audio()), over = () => { URL.revokeObjectURL(url); done(); };
+      a.onended = a.onerror = over; a.src = url; await a.play();
     } catch {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = useLang === "hinglish" ? "hi-IN" : "en-IN";
-        u.onend = finish;
-        u.onerror = finish;
-        window.speechSynthesis.speak(u);
-      } else {
-        finish();
-      }
+      if (n.round !== round) return;
+      // Without the coach's own voice, the one in the browser reads it.
+      if (!window.speechSynthesis) return done();
+      const u = new SpeechSynthesisUtterance(text); u.lang = HINDI.test(text) ? "hi-IN" : "en-IN"; u.onend = u.onerror = done; window.speechSynthesis.speak(u);
     }
-  }, [activeLang, stopAudio, stopMic, voice]);
-
-  const startListening = useCallback(() => {
-    const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
-    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!Ctor) {
-      toast.error("Live voice works best in Chrome or Edge. You can type your reply below.");
-      setLiveSession(false);
-      return;
-    }
-    stopAudio();
-    stopMic();
-    const rec = new Ctor();
-    rec.lang = activeLang === "hinglish" ? "hi-IN" : "en-IN";
-    rec.continuous = true;
-    rec.interimResults = true;
-    const base = draftRef.current.trim();
-    let latest = base;
-
+  }
+  function listen() {
+    const Ctor = speechOf(), n = now.current;
+    if (!Ctor) return stop();
+    hush();
+    const rec = new Ctor(), round = n.round, before = draft.trim(); n.heard = before; n.rec = rec;
+    rec.lang = speaks === "hinglish" ? "hi-IN" : "en-IN"; rec.continuous = true; rec.interimResults = true;
+    const finish = () => { const said = n.heard.trim(); if (n.round === round && n.live && said.length > 1) { hush(); actions.current.send(said); } };
     rec.onresult = (e) => {
-      let spoken = "";
-      for (let i = 0; i < e.results.length; i++) {
-        spoken += e.results[i]?.[0]?.transcript ?? "";
-      }
-      latest = base ? `${base} ${spoken.trim()}` : spoken.trim();
-      setDraft(latest);
-
-      // In live hands-free mode, automatically send after a natural pause once the student finishes talking.
-      if (liveRef.current && latest.length >= 4) {
-        clearSilence();
-        silenceTimer.current = setTimeout(() => {
-          if (liveRef.current && !pendingRef.current && latest.trim()) {
-            stopMic();
-            sendRef.current(latest.trim());
-          }
-        }, AUTO_SEND_SILENCE_MS);
-      }
+      n.fails = 0; n.heard = [before, Array.from(e.results, (r) => r[0]?.transcript.trim() ?? "").join(" ")].filter(Boolean).join(" "); setDraft(n.heard.slice(0, 2500));
+      clearTimeout(n.quiet); n.quiet = setTimeout(finish, PAUSE);
     };
-    rec.onerror = (e) => {
-      if (e.error === "not-allowed") {
-        toast.error("Allow microphone permission to talk hands-free.");
-        setLiveSession(false);
-      }
-      setListening(false);
-    };
-    rec.onend = () => {
-      setListening(false);
-    };
-    recRef.current = rec;
-    setListening(true);
-    try { rec.start(); } catch { setListening(false); }
-  }, [activeLang, stopAudio, stopMic]);
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { toast.error("Allow the microphone in your browser, then start again."); stop(); } };
+    // Browsers stop listening by themselves after a while. If nothing was said yet, it simply starts again.
+    rec.onend = () => { n.rec = null; if (!n.live || n.round !== round) return; if (n.heard.trim().length > 1) return finish(); if (++n.fails > 4) { toast.error("The microphone keeps stopping. Type your answer, or start again."); return stop(); } setTimeout(() => { if (n.live && n.round === round) actions.current.listen(); }, 300); };
+    setPhase("listening");
+    try { rec.start(); } catch { stop(); }
+  }
+  async function send(text: string) {
+    const message = text.trim().slice(0, 2500), n = now.current;
+    if (!message || phase === "thinking") return;
+    hush(); setDraft(""); setPhase("thinking");
+    const round = n.round, id = `s${++n.id}`;
+    setTurns((t) => [...t, { id, role: "student", text: message }]);
+    const r = await coachRespond({ mode, topic, subject: subject.name, lang: speaks, voice, message, history: recent(turns) }).catch(() => ({ ok: false as const, message: "Couldn’t reach the coach. Check your connection and send it again." }));
+    if (n.round !== round) return;
+    if (!r.ok || !r.data) { setTurns((t) => t.filter((x) => x.id !== id)); setDraft(message); setPhase("idle"); n.live = false; setLive(false); return void toast.error(r.ok ? "The coach had no answer. Send it again." : r.message); }
+    const { reply, say, ...feedback } = r.data, answer = `c${++n.id}`;
+    setTurns((t) => [...t.map((x) => (x.id === id ? { ...x, feedback } : x)), { id: answer, role: "coach", text: reply, say }]);
+    const next = () => { if (n.live) actions.current.listen(); };
+    if (aloud || n.live) void speak(say || reply, answer, next); else setPhase("idle");
+  }
+  useEffect(() => { actions.current = { listen, send: (t) => void send(t) }; });
+  useEffect(() => { if (turns.length > 1) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, phase]);
 
-  useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
+  function begin() {
+    const n = now.current, last = turns.at(-1)!; n.live = true; n.fails = 0; setLive(true);
+    n.audio ??= new Audio(); n.audio.src = SILENCE; void n.audio.play().catch(() => {});
+    if (last.role === "coach" && !draft.trim()) void speak(last.say || last.text, last.id, () => actions.current.listen()); else listen();
+  }
+  function fresh(to: CommMode, sid = subjectId, chosen?: string) {
+    const n = now.current; n.round++; stop(); setPhase("idle"); setDraft("");
+    const t = chosen ?? pick(to === "english" ? ENGLISH_TOPICS : CORE_TOPICS.find((s) => s.id === sid)!.topics, topic);
+    setMode(to); setSubjectId(sid); setTopic(t); setTurns([{ id: `c${++n.id}`, role: "coach", text: opening(to, t, firstName) }]);
+  }
 
-  const send = useCallback((overrideText?: string) => {
-    const message = (overrideText ?? draftRef.current).trim();
-    if (!message || pendingRef.current) return;
-    stopMic();
-    stopAudio();
-
-    const studentTurnId = `s-${Date.now()}`;
-    const history = turns.map((t) => ({ role: t.role, text: t.text }));
-    setDraft("");
-    setTurns((prev) => [...prev, { id: studentTurnId, role: "student", text: message }]);
-
-    run(
-      () => coachRespond({ mode, topic, subject: subject.name, lang: activeLang, voice, message, history }),
-      (data) => {
-        if (!data) return;
-        const coachTurnId = `c-${Date.now()}`;
-        const hasFeedback = Boolean(data.right || data.wrong || data.nicer || data.score !== null);
-        setTurns((prev) => [
-          ...prev.map((t) => (t.id === studentTurnId && hasFeedback ? { ...t, feedback: { right: data.right, wrong: data.wrong, nicer: data.nicer, score: data.score } } : t)),
-          { id: coachTurnId, role: "coach", text: data.reply, say: data.say },
-        ]);
-        if (autoSpeak || liveRef.current) {
-          void speakOut(data.say || data.reply, coachTurnId, undefined, liveRef.current);
-        }
-      },
-    );
-  }, [activeLang, autoSpeak, mode, run, speakOut, stopAudio, stopMic, subject.name, topic, turns, voice]);
-
-  useEffect(() => { sendRef.current = send; }, [send]);
-
-  useEffect(() => () => {
-    stopAudio();
-    stopMic();
-  }, [stopAudio, stopMic]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [turns.length]);
-
-  const startFresh = (nextMode: CommMode, nextSubjectId = subjectId, nextTopic?: string) => {
-    stopAudio();
-    stopMic();
-    setLiveSession(false);
-    setDraft("");
-    const subj = CORE_TOPICS.find((s) => s.id === nextSubjectId) ?? CORE_TOPICS[0]!;
-    const chosen = nextTopic ?? (nextMode === "english" ? pickNext(ENGLISH_TOPICS, topic) : pickNext(subj.topics, topic));
-    setMode(nextMode);
-    setSubjectId(subj.id);
-    setTopic(chosen);
-    const intro = nextMode === "english"
-      ? `Let's have a relaxed English chat! ${chosen}`
-      : `Your topic from ${subj.name}: "${chosen}". Explain it in your own words as if you're teaching a classmate or answering in an interview.`;
-    setTurns([{ id: `c-${Date.now()}`, role: "coach", text: intro }]);
-  };
-
-  const toggleLiveSession = () => {
-    if (liveSession) {
-      setLiveSession(false);
-      stopAudio();
-      stopMic();
-      return;
-    }
-    setLiveSession(true);
-    setAutoSpeak(true);
-    const last = turns.at(-1);
-    if (last?.role === "coach") {
-      void speakOut(last.say || last.text, last.id, undefined, true);
-    } else {
-      startListening();
-    }
-  };
-
-  const statusText = speakingId
-    ? `${VOICES[voice].name} is speaking…`
-    : pending
-      ? "Thinking…"
-      : listening
-        ? liveSession
-          ? "Listening — pause when you finish, I'll reply automatically"
-          : "Listening… speak naturally"
-        : liveSession
-          ? "Live conversation active"
-          : "";
-
+  const status = phase === "speaking" ? `${VOICES[voice].name} is speaking` : phase === "thinking" ? "Reading your answer" : phase === "listening" ? "Listening. Pause when you have finished." : live ? "One moment" : canHear ? "Press the microphone and talk, or type." : "Type your answer. Talking works in Chrome, Edge and Safari.";
+  const pill = (on: boolean) => cx("min-h-11 shrink-0 rounded-lg px-4 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (
-    <div className="space-y-6">
-      {/* Mode Switcher Tabs */}
-      <LayoutGroup id={tabId}>
-        <div role="tablist" aria-label="Communication practice mode" className="grid gap-3 sm:grid-cols-2">
-          {([
-            ["english", "Fluent English Talk", "Natural voice chat on simple topics. Gently corrects real mistakes in Hindi, then keeps talking."],
-            ["explain", "Explain a Core Topic", "Present a syllabus concept in English or Hindi/Hinglish. Build clear explanation power."],
-          ] as const).map(([id, title, sub]) => {
-            const on = mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => { if (id !== mode) startFresh(id); }}
-                className={cx(
-                  "relative isolate rounded-2xl border p-4 text-left transition-colors sm:p-5",
-                  on ? "border-brand bg-brand-soft/50 text-ink" : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink",
-                )}
-              >
-                {on && <m.span layoutId="comm-tab" aria-hidden className="absolute inset-0 -z-10 rounded-2xl ring-2 ring-brand" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                <p className="text-lg font-semibold text-ink">{title}</p>
-                <p className="mt-1 text-sm text-muted">{sub}</p>
-              </button>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+    <div className="space-y-5">
+      <div role="group" aria-label="What to practise" className="flex rounded-xl bg-sunken p-1">{([["english", "Talk in English"], ["explain", "Explain a topic"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => k !== mode && fresh(k)} className={cx(pill(mode === k), "flex-1")}>{label}</button>)}</div>
 
-      {/* Controls Bar: Hands-free Start, Voice, Language, Subject */}
-      <Panel className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button
-              type="button"
-              variant={liveSession ? "danger" : "primary"}
-              onClick={toggleLiveSession}
-              className="min-h-11 w-full sm:w-auto"
-            >
-              {liveSession ? <X className="size-4" aria-hidden /> : <Play filled className="size-4" aria-hidden />}
-              {liveSession ? "Stop voice chat" : "Start voice chat"}
-            </Button>
-            <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
-              <span className="shrink-0">Voice</span>
-              <select value={voice} onChange={(e) => setVoice(e.target.value as Voice)} className="field min-h-10! min-w-0 flex-1 py-1.5! text-sm sm:w-auto sm:flex-none">
-                {(Object.keys(VOICES) as Voice[]).map((k) => (
-                  <option key={k} value={k}>{VOICES[k].name} ({VOICES[k].about})</option>
-                ))}
-              </select>
-            </label>
-            {mode === "explain" && (
-              <div role="group" aria-label="Language" className="flex rounded-xl bg-sunken p-1 text-sm">
-                {([["english", "English"], ["hinglish", "Hindi / Hinglish"]] as const).map(([l, label]) => (
-                  <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className={cx("min-h-9 flex-1 rounded-lg px-3 font-medium whitespace-nowrap transition-colors sm:flex-none", lang === l ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" aria-pressed={autoSpeak} onClick={() => { if (autoSpeak) stopAudio(); setAutoSpeak(!autoSpeak); }} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors sm:flex-none", autoSpeak ? "border-brand/40 bg-brand-soft text-brand-strong" : "border-line text-muted hover:text-ink")}>
-              <Volume className="size-4" aria-hidden />{autoSpeak ? "Voice on" : "Muted"}
-            </button>
-            <Button variant="secondary" size="sm" className="min-h-10! flex-1 sm:flex-none" onClick={() => startFresh(mode)}><RefreshCw className="size-4" aria-hidden />New topic</Button>
-          </div>
-        </div>
-
-        {/* Subject pills for Explain mode */}
-        {mode === "explain" && (
-          <div className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto border-t border-line px-4 pt-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-            {CORE_TOPICS.map((s) => {
-              const on = s.id === subjectId;
-              return (
-                <button key={s.id} type="button" onClick={() => startFresh("explain", s.id)} className={cx("min-h-9 shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors", on ? "bg-ink text-bg" : "bg-sunken text-muted hover:text-ink")}>
-                  {s.name}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Active Topic Banner */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-soft/60 px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold text-brand-strong">{mode === "english" ? "Current topic" : `${subject.name} presentation topic`}</p>
-            <p className="mt-0.5 text-base font-medium text-ink">{topic}</p>
-          </div>
-          {statusText && <Badge tone={listening ? "danger" : "brand"}>{statusText}</Badge>}
+      <Panel className="space-y-4 p-4 sm:p-6">
+        {mode === "explain" && <div className="grid grid-cols-2 gap-3"><label className="min-w-0"><span className="mb-1.5 block text-sm text-muted">Subject</span><select className="field" value={subjectId} onChange={(e) => fresh("explain", e.target.value)}>{CORE_TOPICS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="min-w-0"><span className="mb-1.5 block text-sm text-muted">Speak in</span><select className="field" value={lang} onChange={(e) => { stop(); setLang(e.target.value as Lang); }}><option value="english">English</option><option value="hinglish">Hinglish</option></select></label></div>}
+        <div><p className="text-sm text-muted">{mode === "english" ? "Today’s question" : "Your topic"}</p><h2 className="mt-1 text-xl sm:text-2xl">{topic}</h2></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => fresh(mode)}><RefreshCw aria-hidden />Another one</Button>
+          <label className="flex items-center gap-2"><span className="sr-only">The coach’s voice</span><select className="field min-h-11 w-auto!" value={voice} onChange={(e) => { stop(); setVoice(e.target.value as Voice); }}>{(Object.keys(VOICES) as Voice[]).map((k) => <option key={k} value={k}>{VOICES[k].name}, {VOICES[k].about}</option>)}</select></label>
+          <Button variant="quiet" aria-pressed={aloud} onClick={() => { if (aloud) { hush(); setPhase((p) => (p === "speaking" ? "idle" : p)); if (live) stop(); } setAloud(!aloud); }}><Volume aria-hidden className={cx(!aloud && "opacity-40")} />{aloud ? "Reads aloud" : "Silent"}</Button>
+          {notes.answers > 1 && <Modal title="Your notes from this talk" trigger={<Button variant="secondary" className="sm:ml-auto" onClick={stop}>Finish</Button>}>{(close) => <Notes notes={notes} again={() => { close(); fresh(mode); }} />}</Modal>}
         </div>
       </Panel>
 
-      {/* Conversation & Live Coaching Feed */}
-      <div className="space-y-4">
-        {turns.map((t) => (
-          <div key={t.id} className={cx("flex flex-col", t.role === "student" ? "items-end" : "items-start")}>
-            <div className={cx("max-w-[92%] rounded-2xl px-4 py-3.5 sm:max-w-[82%]", t.role === "student" ? "bg-brand text-on-brand" : "border border-line bg-surface")}>
-              <div className="flex items-start justify-between gap-3">
-                <p className="whitespace-pre-line text-base leading-relaxed">{t.text}</p>
-                {t.role === "coach" && (
-                  <button
-                    type="button"
-                    aria-label={speakingId === t.id ? "Stop speaking" : "Hear aloud"}
-                    onClick={() => speakingId === t.id ? stopAudio() : void speakOut(t.say || t.text, t.id)}
-                    className={cx("grid size-9 shrink-0 place-items-center rounded-full transition-colors", speakingId === t.id ? "bg-brand text-on-brand" : "bg-sunken text-muted hover:text-ink")}
-                  >
-                    <Volume className="size-4" aria-hidden />
-                  </button>
-                )}
-              </div>
-            </div>
+      <ol aria-label="Conversation" aria-live="polite" className="space-y-4">{turns.map((t) => t.role === "coach" ? (
+        <li key={t.id} className="flex max-w-[92%] items-start gap-2 sm:max-w-[82%]"><p className="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 leading-relaxed whitespace-pre-line">{t.text}</p><Hear on={saying === t.id} label="Hear this" onClick={() => (saying === t.id ? stop() : void speak(t.say || t.text, t.id))} /></li>
+      ) : (
+        <li key={t.id} className="flex flex-col items-end gap-2"><p className="max-w-[92%] rounded-2xl rounded-tr-md bg-brand px-4 py-3 leading-relaxed break-words whitespace-pre-line text-on-brand sm:max-w-[82%]">{t.text}</p>
+          {t.feedback && (t.feedback.right || t.feedback.wrong || t.feedback.nicer) && <div className="w-full max-w-[92%] space-y-2.5 rounded-2xl bg-sunken p-4 sm:max-w-[82%]">
+            {t.feedback.score !== null && <p className="num font-semibold">{t.feedback.score} of 10 for a clear explanation</p>}
+            {t.feedback.right && <p className="flex gap-2.5"><Check aria-label="Good" className="mt-0.5 size-5 shrink-0 text-brand" />{t.feedback.right}</p>}
+            {t.feedback.wrong && <p className="flex gap-2.5"><X aria-label="To fix" className="mt-0.5 size-5 shrink-0 text-danger" />{t.feedback.wrong}</p>}
+            {t.feedback.nicer && <div className="flex items-start gap-2 border-t border-line pt-2.5"><p className="min-w-0 flex-1"><span className="block text-sm text-muted">Say it like this</span>{t.feedback.nicer}</p><Hear on={saying === `${t.id}n`} label="Hear the better way" onClick={() => (saying === `${t.id}n` ? stop() : void speak(t.feedback!.nicer, `${t.id}n`))} /></div>}
+          </div>}</li>
+      ))}</ol>
+      <div ref={end} className="scroll-mb-48" />
 
-            {/* Coach Feedback Card right under the student's message */}
-            {t.feedback && (
-              <Panel className="mt-2.5 w-full max-w-[95%] space-y-3 p-4 sm:max-w-[86%] sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-brand-strong"><Sparkle className="size-4" aria-hidden />Quick note</p>
-                  {t.feedback.score !== null && (
-                    <Badge tone={t.feedback.score >= 7 ? "brand" : t.feedback.score >= 5 ? "gold" : "danger"}>
-                      Clarity: {t.feedback.score} / 10
-                    </Badge>
-                  )}
-                </div>
-                <div className={cx("grid gap-3", t.feedback.right && t.feedback.wrong && "sm:grid-cols-2")}>
-                  {t.feedback.right && (
-                    <div className="rounded-xl bg-brand-soft/60 p-3 text-sm">
-                      <p className="flex items-center gap-1.5 font-semibold text-brand-strong"><Check className="size-4" aria-hidden />What went right</p>
-                      <p className="mt-1 text-ink/90">{t.feedback.right}</p>
-                    </div>
-                  )}
-                  {t.feedback.wrong && (
-                    <div className="rounded-xl bg-warn-soft/70 p-3 text-sm">
-                      <p className="flex items-center gap-1.5 font-semibold text-warn"><X className="size-4" aria-hidden />Gentle fix</p>
-                      <p className="mt-1 text-ink/90">{t.feedback.wrong}</p>
-                    </div>
-                  )}
-                </div>
-                {t.feedback.nicer && (
-                  <div className="flex items-start justify-between gap-3 rounded-xl border border-line bg-sunken/50 p-3 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-ink">How to say it nicely</p>
-                      <p className="mt-1 break-words text-ink/90">&ldquo;{t.feedback.nicer}&rdquo;</p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Hear better phrasing"
-                      onClick={() => void speakOut(t.feedback!.nicer, `${t.id}-nicer`, "english")}
-                      className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-brand-strong hover:border-brand"
-                      title="Hear how to say it"
-                    >
-                      <Volume className="size-4" aria-hidden />
-                    </button>
-                  </div>
-                )}
-              </Panel>
-            )}
-          </div>
-        ))}
-        {pending && <p role="status" className="text-sm text-muted">Listening and preparing reply…</p>}
-        <div ref={bottomRef} />
-      </div>
+      <form onSubmit={(e) => { e.preventDefault(); void send(draft); }} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 rounded-2xl border border-line bg-surface p-3 shadow-[0_-8px_24px_-18px_rgb(0_0_0/0.35)] sm:p-4 lg:bottom-4">
+        <p role="status" className="mb-2 flex items-center gap-2 px-1 text-sm text-muted">{phase !== "idle" && <span aria-hidden className={cx("size-2 animate-[pulse-dot_1.6s_infinite] rounded-full", phase === "listening" ? "bg-danger" : "bg-brand")} />}{status}</p>
+        <div className="flex items-end gap-2">
+          {canHear && <button type="button" aria-label={live ? "Stop talking" : "Start talking"} title={live ? "Stop talking" : "Start talking"} aria-pressed={live} disabled={phase === "thinking" && !live} onClick={() => (live ? stop() : begin())} className={cx("grid size-12 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-55", live ? "bg-danger text-white" : "bg-brand text-on-brand hover:bg-brand-strong")}>{live ? <X className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>}
+          <textarea aria-label="Your answer" rows={1} value={draft} maxLength={2500} onChange={(e) => { if (live) stop(); setDraft(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }} placeholder={phase === "listening" ? "Your words appear here" : "Type your answer"} className="field max-h-40 min-h-12 flex-1 resize-none [field-sizing:content]" />
+          <Button type="submit" aria-label="Send" disabled={!draft.trim() || phase === "thinking"} className="size-12 shrink-0 rounded-full! px-0!"><Send className="size-5!" aria-hidden /></Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+const Hear = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => <button type="button" aria-label={on ? "Stop" : label} title={on ? "Stop" : label} aria-pressed={on} onClick={onClick} className={cx("grid size-11 shrink-0 place-items-center rounded-full transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}><Volume className="size-5" aria-hidden /></button>;
 
-      {/* Speak or Type Input Bar */}
-      <Panel className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 p-3 shadow-sm sm:p-4 lg:bottom-4">
-        <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <div className="min-w-0 flex-1">
-            <textarea
-              rows={2}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              placeholder={listening ? "Listening… speak naturally" : mode === "english" ? "Press Start voice chat to talk hands-free, or type here…" : `Tap Speak to explain "${topic}" (${activeLang === "hinglish" ? "Hindi/Hinglish" : "English"}), or type…`}
-              maxLength={2500}
-              className="field resize-none [field-sizing:content]"
-            />
-          </div>
-          <div className="flex items-center gap-2 sm:justify-end">
-            <button
-              type="button"
-              onClick={() => listening ? stopMic() : startListening()}
-              aria-pressed={listening}
-              className={cx(
-                "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 font-medium transition-colors sm:flex-none",
-                listening ? "bg-danger text-white animate-pulse" : "border border-line-strong bg-surface text-ink hover:bg-sunken",
-              )}
-            >
-              <Mic className="size-5" aria-hidden />{listening ? "Stop" : "Speak"}
-            </button>
-            <Button type="submit" disabled={pending || !draft.trim()} className="min-h-11 flex-1 px-5! sm:flex-none">
-              <Send className="size-4" aria-hidden />Send
-            </Button>
-          </div>
-        </form>
-      </Panel>
+/** What to take away: the sentences worth saying once more, in the student's own conversation. */
+function Notes({ notes, again }: { notes: ReturnType<typeof notesOf>; again: () => void }) {
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-4">{notes.score !== null && <Ring value={notes.score * 10} className="size-20"><strong className="block text-xl leading-none font-semibold">{notes.score}</strong><span className="text-xs text-muted">of 10</span></Ring>}<p>You answered {notes.answers} times{notes.fixes.length ? ` and have ${notes.fixes.length} ${notes.fixes.length === 1 ? "thing" : "things"} to remember.` : ", and nothing needed fixing. Well done."}</p></div>
+      {notes.fixes.length > 0 && <ul className="space-y-4">{notes.fixes.map((f) => <li key={f.id} className="border-t border-line pt-4">{f.wrong && <p>{f.wrong}</p>}{f.nicer && <p className="mt-1.5 rounded-xl bg-brand-soft px-3.5 py-2.5 text-brand-strong">{f.nicer}</p>}</li>)}</ul>}
+      <p className="text-sm text-muted">Say each better sentence aloud twice. These notes aren’t saved, so copy what you want to keep.</p>
+      <Button onClick={again}>Start another talk<ArrowRight aria-hidden /></Button>
     </div>
   );
 }

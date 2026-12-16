@@ -1,10 +1,11 @@
 "use server";
 import { z } from "zod";
-import { run, zText } from "@/lib/action";
+import { run, UserError, zText } from "@/lib/action";
 import { askGroq } from "@/lib/ai";
 import { clamp, VOICES } from "@/lib/career";
 import type { CommFeedback } from "@/lib/communication";
 import { rateLimit } from "@/lib/rate-limit";
+import { inExam } from "../community";
 
 const text = z.coerce.string().default("").transform((s) => s.trim());
 const coachSchema = z.object({
@@ -32,6 +33,7 @@ const inputSchema = z.object({
  */
 export async function coachRespond(input: unknown) {
   return run([], inputSchema, input, async (d, user) => {
+    if (await inExam(user)) throw new UserError("The coach is closed to you until your exam ends.");
     await rateLimit("comm", user.id, 120, 3600);
     const v = VOICES[d.voice];
     const fence = `SPEECH_${crypto.randomUUID()}`;

@@ -1,0 +1,246 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { rowsOf, type CheckItem } from "@/lib/data-lab";
+import { pythonScript, readPython, type PythonRun } from "@/lib/data-lab/python-run";
+import { planSql, readSql, type SqlRun } from "@/lib/data-lab/sql-run";
+import { plural } from "@/lib/format";
+import { judgeDataWork, reviewDataWork, saveDataWork, type DataVerdict } from "@/server/actions/data-lab";
+import type { DataTaskView } from "@/server/data-lab";
+import { runnerFailed } from "./checks";
+import { CodeArea } from "./code-area";
+import { FocusButton } from "./focus";
+import { ArrowLeft, ArrowRight, Bulb, Check, CloudOff, Database, Play, Plus, RefreshCw, Sparkle, Trash2, X } from "./icons";
+import { Busy, ReviewBody } from "./lab-panels";
+import Link from "./link";
+import { Button, cx, LinkButton, Ring } from "./ui";
+
+const OFFLINE = { ok: false as const, message: "Couldn't reach the server. Check your connection and try again." };
+const SPLIT = "\n# %%\n", tight = (s: string) => s.replace(/\s+/g, "");
+interface Cell { key: number; code: string; out: PythonRun | null; n: number }
+const toCells = (code: string): Cell[] => code.split(/\r?\n# %%\r?\n/).map((c, i) => ({ key: i, code: c.trimEnd(), out: null, n: 0 }));
+type Side = "task" | "code";
+
+/** Words with `code` and **bold** in them, which is how questions are written. */
+export const Say = ({ text }: { text: string }) => <>{text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] break-words">{p.slice(1, -1)}</code> : p.startsWith("**") ? <strong key={i} className="font-semibold">{p.slice(2, -2)}</strong> : p))}</>;
+
+/** Rows and columns from a file, a query or a notebook. `index` sets the first column apart, as pandas does. */
+function DataTable({ head, rows, index, tall }: { head: string[]; rows: string[][]; index?: boolean; tall?: boolean }) {
+  const gap = (c: string) => !c || /^(NULL|NaN|NaT|None|<NA>)$/.test(c), right = head.map((_, i) => rows.length > 0 && rows.every((r) => gap(r[i]!) || /^-?[\d,]+(\.\d+)?$/.test(r[i]!)));
+  return (
+    <div tabIndex={0} role="region" aria-label="Table" className={cx("overflow-auto overscroll-x-contain rounded-xl border border-line", tall ? "max-h-96" : "max-h-72")}>
+      <table className="min-w-full border-collapse text-sm">
+        <thead><tr>{head.map((h, i) => <th key={i} scope="col" className={cx("sticky top-0 bg-sunken px-3 py-2 font-medium whitespace-nowrap", right[i] ? "text-right" : "text-left")}>{h}</th>)}</tr></thead>
+        <tbody className="num">{rows.map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className={cx("px-3 py-1.5 whitespace-nowrap", ((index && !j) || gap(c)) && "text-muted", right[j] && "text-right")}>{c || "empty"}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+const Wrong = ({ text }: { text: string }) => <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 font-mono text-sm break-words whitespace-pre-wrap text-danger">{text}</p>;
+
+/** What a cell showed, in the order Jupyter would: printed text, then the table or the chart. */
+function CellOut({ out }: { out: PythonRun }) {
+  const t = out.table, none = !out.text && !out.error && !t && !out.chart;
+  return (
+    <div className="space-y-3">
+      {out.text && <pre className="max-h-80 overflow-auto font-mono text-sm leading-relaxed">{out.text}</pre>}
+      {t && <div><DataTable index tall head={[t.indexName, ...t.columns]} rows={t.rows.map((r) => [r.index, ...r.values])} /><p className="num mt-1.5 text-sm text-muted">{plural(t.shape[0], "row")}, {plural(t.shape[1], "column")}{t.truncated && `. The first ${t.rows.length} are shown.`}</p></div>}
+      {/* eslint-disable-next-line @next/next/no-img-element -- drawn a moment ago, in this browser */}
+      {out.chart && <img src={`data:image/png;base64,${out.chart}`} alt="The chart your code drew" className="max-h-[28rem] w-auto max-w-full rounded-xl bg-white" />}
+      {out.error && <Wrong text={out.error} />}
+      {none && <p className="text-sm text-muted">It ran and showed nothing. Put a name on the last line to see what it holds.</p>}
+    </div>
+  );
+}
+function SqlOut({ run }: { run: SqlRun }) {
+  if (!run.steps.length) return <p className="text-sm text-muted">There is no statement yet. Write one and end it with a semicolon.</p>;
+  return (
+    <ol className="space-y-4">{run.steps.map((s, i) => (
+      <li key={i}>
+        <p className="mb-1.5 flex items-center gap-2 text-sm"><span className={cx("num shrink-0 rounded-md px-1.5 py-0.5", s.error ? "bg-danger-soft text-danger" : "bg-sunken text-muted")}>Line {s.line}</span><code className="min-w-0 truncate font-mono text-muted">{s.text.replace(/\s+/g, " ")}</code></p>
+        {s.error ? <Wrong text={s.error} /> : s.grid ? <><DataTable head={s.grid.head} rows={s.grid.rows} /><p className="num mt-1.5 text-sm text-muted">{plural(s.grid.rows.length, "row")}</p></> : <p className="flex items-center gap-2"><Check aria-hidden className="size-4.5 shrink-0 text-brand" />{s.done}</p>}
+      </li>
+    ))}</ol>
+  );
+}
+
+/** The score first, then each check, so the first thing to fix is never far away. */
+function Verdict({ v, checks, track }: { v: DataVerdict; checks: CheckItem[]; track: string }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-4">
+        <Ring key={`${v.score}${v.passed}`} value={v.score} className="size-20"><strong className="block text-xl leading-none font-semibold">{v.score}</strong><span className="text-xs text-muted">of 100</span></Ring>
+        <div className="min-w-0"><h2 className="text-xl">{v.solved ? (v.first ? "Right on the first try" : "Solved") : v.score >= 50 ? "Nearly there" : "Not yet"}</h2><p className="text-muted">{v.earned ? `You earned ${v.earned} points.` : `${v.passed} of ${v.total} checks passed.`}</p></div>
+      </div>
+      <ul className="space-y-2.5">{checks.map((c) => <li key={c.label} className="flex gap-2.5">{c.ok ? <Check aria-label="Passed" className="mt-0.5 size-5 shrink-0 text-brand" /> : <X aria-label="Not passed" className="mt-0.5 size-5 shrink-0 text-danger" />}<span className="min-w-0"><span className={cx(!c.ok && "font-medium")}>{c.label}</span>{!c.ok && c.note && <span className="block text-sm break-words text-muted">{c.note}</span>}</span></li>)}</ul>
+      {v.opened && <p className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-brand-strong">New level open: <span className="font-medium">{v.opened}</span></p>}
+      {v.solved && <LinkButton className="w-full" href={v.next ? `/data-lab/${track}/${v.next.id}` : `/data-lab/${track}`}>{v.next ? <><span className="truncate">Next: {v.next.title}</span><ArrowRight aria-hidden /></> : "Back to all levels"}</LinkButton>}
+    </div>
+  );
+}
+
+function Hints({ hints }: { hints: string[] }) {
+  const [shown, setShown] = useState(0);
+  return (
+    <div className="space-y-2" aria-live="polite">
+      {hints.slice(0, shown).map((h, i) => <p key={i} className="flex gap-2.5 rounded-xl bg-gold-soft px-3.5 py-3"><Bulb aria-hidden className="mt-0.5 size-5 shrink-0 text-gold" /><span className="min-w-0"><Say text={h} /></span></p>)}
+      {shown < hints.length && <Button variant="secondary" size="sm" className="min-h-11!" onClick={() => setShown(shown + 1)}><Bulb aria-hidden />{shown ? `Next hint (${shown} of ${hints.length} shown)` : "Show a hint"}</Button>}
+    </div>
+  );
+}
+
+/** What there is to work with: the tables already in the database, or the file already loaded. */
+function Source({ room }: { room: DataTaskView["room"] }) {
+  if (room.kind === "sql") return (
+    <section aria-label="Your data"><h3 className="flex items-center gap-2 text-base"><Database aria-hidden className="size-5 text-brand" />Your database</h3>
+      {room.task.kit === "server" ? <p className="mt-1 text-sm text-muted">There is nothing here yet. You are about to create the first database.</p> : room.task.kit === "empty" ? <p className="mt-1 text-sm text-muted">You are inside <code className="font-mono">school</code>, and it has no tables yet.</p>
+        : <><p className="mt-1 mb-2 text-sm text-muted">These tables are ready. Every run starts with them as you see them here, so nothing you try can break them.</p><div className="space-y-2">{room.tables.map((t, i) => (
+          <details key={t.name} open={!i && room.tables.length < 3} className="overflow-hidden rounded-xl border border-line"><summary className="flex min-h-11 items-center gap-2 px-3.5"><code className="font-mono font-medium">{t.name}</code><span className="num text-sm text-muted">{plural(t.rows.length, "row")}</span></summary>
+            <div className="space-y-2.5 border-t border-line p-3"><ul className="flex flex-wrap gap-1.5">{t.columns.map((c) => <li key={c.name} className="rounded-md bg-sunken px-2 py-1 font-mono text-[0.8125rem]">{c.name} <span className="text-muted">{c.type.toLowerCase()}{c.key && `, ${c.key} key`}</span></li>)}</ul><DataTable head={t.columns.map((c) => c.name)} rows={t.rows} /></div></details>
+        ))}</div></>}
+    </section>
+  );
+  if (!room.file.csv) return null;
+  const [head, ...rows] = rowsOf(room.file.csv);
+  return (
+    <section aria-label="Your data"><h3 className="flex items-center gap-2 text-base"><Database aria-hidden className="size-5 text-brand" /><code className="font-mono">{room.file.filename}</code></h3>
+      <p className="mt-1 mb-2 text-sm text-muted">{room.file.about} It is already loaded as <code className="font-mono text-ink">df</code>.</p>
+      <DataTable head={head!} rows={rows} />
+    </section>
+  );
+}
+
+export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }) {
+  const { info, room } = view, { id, track, level } = info, sql = room.kind === "sql", at = level.tasks.findIndex((t) => t.id === id);
+  const [cells, setCells] = useState<Cell[]>(() => (sql ? [{ key: 0, code: info.code, out: null, n: 0 }] : toCells(info.code))), [sqlRun, setSqlRun] = useState<SqlRun | null>(null);
+  const [busy, setBusy] = useState<"" | "run" | "check" | "review">(""), [active, setActive] = useState<number | null>(null), [side, setSide] = useState<Side>("task"), [saved, setSaved] = useState<"" | "saving" | "saved" | "failed">("");
+  const [verdict, setVerdict] = useState<{ v: DataVerdict; checks: CheckItem[] } | null>(null), [review, setReview] = useState(info.review), [solved, setSolved] = useState(level.tasks[at]!.solved);
+  const code = (list: Cell[]) => list.map((c) => c.code.trimEnd()).join(SPLIT), count = useRef(0), nextKey = useRef(100), top = useRef<HTMLDivElement>(null), outRef = useRef<HTMLDivElement>(null);
+
+  // Typing is saved a moment after it stops, and at once when the page is left.
+  const keep = useRef({ code: info.code, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
+  const again = useRef(() => {});
+  const save = useCallback(async () => {
+    const k = keep.current; clearTimeout(k.timer);
+    if (!k.dirty) return;
+    k.dirty = false; setSaved("saving");
+    const r = await saveDataWork({ id, code: k.code }).catch(() => null);
+    if (r?.ok) return setSaved(k.dirty ? "saving" : "saved");
+    setSaved("failed"); k.dirty = true;
+    if (r) toast.error(r.message, { id: "data-save" }); else k.timer = setTimeout(() => again.current(), 5000);
+  }, [id]);
+  useEffect(() => {
+    again.current = () => void save();
+    const k = keep.current, leave = () => { if (document.visibilityState === "hidden") void save(); };
+    void import("@/lib/runner").then((r) => r.warm(track === "sql" ? "mysql" : "python"));
+    document.addEventListener("visibilitychange", leave);
+    return () => { document.removeEventListener("visibilitychange", leave); clearTimeout(k.timer); if (k.dirty) void saveDataWork({ id, code: k.code }).catch(() => {}); k.dirty = false; };
+  }, [save, id, track]);
+  const change = (list: Cell[]) => { setCells(list); const k = keep.current; k.code = code(list); k.dirty = true; clearTimeout(k.timer); k.timer = setTimeout(() => void save(), 1200); };
+  const write = (key: number, text: string) => change(cells.map((c) => (c.key === key ? { ...c, code: text } : c)));
+
+  /** Runs the work, and judges it too when asked. Null means the compiler couldn't be reached. */
+  async function go(judge: boolean, upTo?: number): Promise<{ checks: CheckItem[]; failed: boolean; out: string } | null> {
+    const runner = await import("@/lib/runner"), mark = `M${crypto.randomUUID().replaceAll("-", "")}`;
+    if (room.kind === "sql") {
+      const plan = planSql(room.task, room.setup, cells[0]!.code, mark, judge), r = readSql(room.task, plan, plan.script ? await runner.runSql(plan.script) : null, mark, judge);
+      if (!r) return null;
+      setSqlRun(r);
+      return { checks: r.checks ?? [], failed: r.steps.some((s) => s.error), out: r.steps.map((s) => `Line ${s.line}: ${s.error || s.done || `${s.grid?.head.join(" | ")}\n${s.grid?.rows.slice(0, 12).map((x) => x.join(" | ")).join("\n")}`}`).join("\n") };
+    }
+    const i = upTo ?? cells.findLastIndex((c) => c.code.trim()), cell = cells[i]!, raw = await runner.runPython(pythonScript(room.task, cells.slice(0, i).map((c) => c.code).filter((c) => c.trim()), cell.code, mark, judge)), r = raw && readPython(raw.stdout, raw.stderr, mark);
+    if (!r) return null;
+    const n = ++count.current;
+    setCells((now) => now.map((c) => (c.key === cell.key ? { ...c, out: r, n } : c)));
+    return { checks: r.checks ?? [{ label: "The code runs without an error", ok: false, note: r.error }], failed: Boolean(r.error), out: [r.text, r.table && [r.table.columns.join(" | "), ...r.table.rows.slice(0, 12).map((x) => `${x.index} | ${x.values.join(" | ")}`)].join("\n"), r.chart && "A chart was drawn.", r.error].filter(Boolean).join("\n") };
+  }
+  async function run(i?: number) {
+    if (busy) return;
+    if (!cells[i ?? 0]!.code.trim()) return void toast.error("This is empty. Write something to run.", { id: "data-run" });
+    setBusy("run"); setActive(i === undefined ? null : cells[i]!.key);
+    const r = await go(false, i).catch(() => null); setBusy(""); setActive(null);
+    if (!r) return runnerFailed();
+    if (sql) outRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  async function check() {
+    const mine = code(cells);
+    if (busy) return;
+    if (!tight(mine) || tight(mine) === tight(info.starter)) return void toast.error("Write your answer first, then check it.", { id: "data-run" });
+    setBusy("check"); setSide("task"); top.current?.scrollTo({ top: 0, behavior: "smooth" });
+    const r = await go(true).catch(() => null);
+    if (!r) { setBusy(""); return runnerFailed(); }
+    const s = await judgeDataWork({ id, code: mine, checks: r.checks.map((c) => c.ok) }).catch(() => OFFLINE); setBusy("");
+    if (!s.ok) return void toast.error(s.message);
+    if (keep.current.code === mine) { clearTimeout(keep.current.timer); keep.current.dirty = false; } setSaved("saved");
+    setVerdict({ v: s.data!, checks: r.checks }); setReview(null); if (s.data!.solved) setSolved(true);
+  }
+  async function explain() {
+    if (busy) return;
+    setBusy("review");
+    const r = await go(true).catch(() => null);
+    if (!r) { setBusy(""); return runnerFailed(); }
+    const missed = r.checks.filter((c) => !c.ok).map((c) => c.label), s = await reviewDataWork({ id, code: code(cells), out: `${r.out.slice(0, 6500)}\n\n${missed.length ? `Checks that did not pass: ${missed.join("; ")}` : "Every check passed."}`, ran: r.failed ? "failed" : "ok" }).catch(() => OFFLINE); setBusy("");
+    if (!s.ok) return void toast.error(s.message);
+    setReview(s.data!);
+  }
+  function reset() {
+    const old = cells;
+    change(sql ? [{ key: ++nextKey.current, code: info.starter, out: null, n: 0 }] : toCells(info.starter).map((c) => ({ ...c, key: ++nextKey.current }))); setSqlRun(null);
+    toast("Back to the starting code", { action: { label: "Undo", onClick: () => change(old) } });
+  }
+
+  const step = (by: number) => { const t = level.tasks[at + by]; return t ? <Link href={`/data-lab/${track}/${t.id}`} aria-label={`${by < 0 ? "Previous" : "Next"} question: ${t.title}`} title={t.title} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink">{by < 0 ? <ArrowLeft aria-hidden className="size-5" /> : <ArrowRight aria-hidden className="size-5" />}</Link> : <span aria-hidden className="size-11" />; };
+  return (
+    <div data-workspace="fit" className="flex h-[calc(100dvh-10.5rem)] min-h-[30rem] flex-col lg:h-[calc(100dvh-2rem)]">
+      <header className="mb-3 flex items-center gap-2 sm:gap-3">
+        <Link href={`/data-lab/${track}`} aria-label="All levels" title="All levels" className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink max-lg:hidden"><ArrowLeft className="size-5" aria-hidden /></Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg sm:text-xl">{info.title}</h1>
+          <p className="num flex items-center gap-1.5 text-sm whitespace-nowrap text-muted" aria-live="polite">Level {level.number}<span className="max-sm:hidden">: {level.name}</span><span aria-hidden className="text-line-strong">·</span>{saved === "failed" ? <><CloudOff aria-hidden className="size-4 text-danger" />Not saved yet</> : saved === "saving" ? "Saving" : saved === "saved" ? <><Check aria-hidden className="size-4 text-brand" />Saved</> : `${level.points} points`}</p>
+        </div>
+        <FocusButton />
+        {sql && <Button variant="secondary" className="max-lg:hidden" onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button>}
+        <Button onClick={() => void check()} disabled={Boolean(busy)} className="min-w-24">{busy === "check" ? "Checking" : "Check"}</Button>
+      </header>
+      <div role="group" aria-label="Show" className="mb-3 flex rounded-xl bg-sunken p-1 lg:hidden">{([["task", "Question"], ["code", sql ? "SQL" : "Notebook"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-11 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
+
+      <div className="flex min-h-0 flex-1 gap-4">
+        <section aria-label="Question" className={cx("flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex lg:w-[25rem] lg:shrink-0 xl:w-[29rem]", side === "task" ? "flex w-full" : "hidden")}>
+          <div ref={top} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:p-5">
+            {(busy === "check" || busy === "review" || verdict || review) && <div aria-live="polite" className="space-y-5 border-b border-line pb-6">
+              {busy === "check" ? <Busy>Running and checking your answer</Busy> : verdict && <Verdict {...verdict} track={track} />}
+              {busy === "review" ? <Busy>Reading your code. It takes a few seconds.</Busy> : review ? <div className={cx(verdict && "border-t border-line pt-5")}><ReviewBody review={review} /></div> : null}
+              {hasAi && verdict && !busy && !review && <Button variant="secondary" className="w-full" onClick={() => void explain()}><Sparkle aria-hidden />{verdict.v.solved ? "How can I write this better?" : "Explain what is wrong"}</Button>}
+            </div>}
+            <div><p className="num mb-1.5 flex items-center gap-2 text-sm text-muted">Question {at + 1} of {level.tasks.length}{solved && <span className="inline-flex items-center gap-1 text-brand-strong"><Check filled aria-hidden className="size-4" />Solved</span>}</p><p className="text-[1.0625rem] leading-relaxed"><Say text={info.ask} /></p></div>
+            <Hints hints={info.hints} />
+            <Source room={room} />
+            {level.read && <p className="text-sm text-muted">New to this? Read <Link href={level.read.href} className="font-medium text-brand-strong underline underline-offset-3">{level.read.label}</Link> first.</p>}
+          </div>
+          <nav aria-label="Questions in this level" className="flex items-center justify-between border-t border-line px-1.5 py-1">{step(-1)}<ol className="flex items-center gap-1.5">{level.tasks.map((t, i) => <li key={t.id} aria-current={i === at ? "step" : undefined} className={cx("h-2 rounded-full transition-all", i === at ? "w-5" : "w-2", t.solved || (i === at && solved) ? "bg-brand" : i === at ? "bg-brand-mid" : "bg-line-strong/50")}><span className="sr-only">Question {i + 1}{t.solved && ", solved"}</span></li>)}</ol>{step(1)}</nav>
+        </section>
+
+        <section aria-label={sql ? "SQL editor" : "Notebook"} className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", side === "code" ? "flex" : "hidden")}>
+          {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+            <div className="min-h-0 flex-[3]"><CodeArea lang="mysql" file="answer.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run()} maxLength={30_000} /></div>
+            <div className="flex min-h-13 items-center gap-2 border-y border-line px-3 py-1"><h2 className="flex-1 text-base">Output</h2><Button variant="quiet" size="sm" className="min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button><Button variant="secondary" size="sm" className="min-h-11! lg:hidden" onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button></div>
+            <div ref={outRef} aria-live="polite" aria-busy={busy === "run"} className={cx("min-h-0 flex-[2] overflow-y-auto overscroll-contain p-4 transition-opacity", busy && "opacity-60")}>{sqlRun ? <SqlOut run={sqlRun} /> : <p className="text-muted">{busy ? "Starting MySQL. The first run takes a few seconds." : <>Press Run to see what your SQL does<span className="max-lg:hidden">, or use Ctrl and Enter</span>.</>}</p>}</div>
+          </div> : <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">
+            {cells.map((c, i) => (
+              <div key={c.key} className="overflow-hidden rounded-2xl border border-line bg-surface focus-within:border-brand-mid">
+                <div className="flex min-h-12 items-center gap-1 border-b border-line pr-1.5 pl-2">
+                  <Button variant="quiet" size="sm" className="min-h-11!" onClick={() => void run(i)} disabled={Boolean(busy)}><Play filled aria-hidden className={cx(busy === "run" && active === c.key && "animate-pulse")} />{busy === "run" && active === c.key ? "Running" : "Run"}</Button>
+                  <span className="num flex-1 font-mono text-sm text-muted">[{c.n || " "}]</span>
+                  {cells.length > 1 && <Button variant="quiet" size="sm" className="min-h-11! text-muted!" aria-label={`Delete cell ${i + 1}`} onClick={() => { const old = cells; change(cells.filter((x) => x.key !== c.key)); toast("Cell deleted", { action: { label: "Undo", onClick: () => change(old) } }); }}><Trash2 aria-hidden /></Button>}
+                </div>
+                <div className="min-h-24"><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(i)} maxLength={20_000} /></div>
+                {c.out && <div aria-live="polite" className={cx("border-t border-line p-4 transition-opacity", busy === "run" && active === c.key && "opacity-60")}><CellOut out={c.out} /></div>}
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" className="min-h-11!" onClick={() => change([...cells, { key: ++nextKey.current, code: "", out: null, n: 0 }])}><Plus aria-hidden />Add cell</Button><Button variant="quiet" size="sm" className="min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button><p className="text-sm text-muted max-lg:hidden">Shift and Enter runs a cell. The cells above it run first.</p></div>
+          </div>}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,165 +1,51 @@
 import "server-only";
 import { cache } from "react";
-import {
-  ALL_DA_POINTS,
-  DATA_TASKS,
-  neededToUnlock,
-  taskById,
-  tasksFor,
-  TRACKS,
-  trackTotalPoints,
-  type DataTask,
-  type DataTrackId,
-} from "@/lib/data-lab";
+import { toOpenNext, TRACKS, type PythonTask, type SqlTask, type TrackId } from "@/lib/data-lab";
+import { DATASETS } from "@/lib/data-lab/datasets";
+import { KITS, tablesOf } from "@/lib/data-lab/kits";
+import { PYTHON_TASKS } from "@/lib/data-lab/python-tasks";
+import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
 import { DataLab } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { DataLabDoc } from "@/lib/types";
 
+const TASKS: Record<TrackId, (SqlTask | PythonTask)[]> = { sql: SQL_TASKS, python: PYTHON_TASKS };
+const ALL = (Object.keys(TASKS) as TrackId[]).flatMap((track) => TASKS[track].map((task) => ({ track, task })));
+export const findTask = (id: string) => ALL.find((x) => x.task.id === id) ?? null;
+export const pointsOf = (track: TrackId, level: number) => TRACKS[track].levels[level - 1]!.points;
+/** How many checks a question has, so a browser can't send fewer. Every SQL question also has to run, and an answer is compared in two or three ways. */
+export const checkCount = (t: SqlTask | PythonTask) => ("kit" in t ? 1 + t.checks.length + (t.want ? (t.ordered ? 3 : 2) : 0) : (t.check.match(/"label":/g) ?? []).length);
+
 export const dataLabId = (user: string, task: string) => `${user}:${task}`;
-const mine = (user: string) => ({ _id: { $gte: `${user}:`, $lt: `${user};` } });
+export const dataLabRows = cache(async (user: string) => DataLab.find({ _id: { $gte: `${user}:`, $lt: `${user};` } }).select("task best tries solvedAt").lean<DataLabDoc[]>());
+export type Rows = Pick<DataLabDoc, "task" | "best" | "tries" | "solvedAt">[];
 
-export const dataLabRows = cache(async (user: string) =>
-  DataLab.find(mine(user)).select("track task points tries solvedAt at").lean<DataLabDoc[]>(),
-);
-
-export function levelOpenMap(track: DataTrackId, solvedIds: Set<string>, staff: boolean): Record<1 | 2 | 3 | 4, boolean> {
-  const all = tasksFor(track);
-  const byLevel = (lvl: 1 | 2 | 3 | 4) => all.filter((t) => t.level === lvl);
-  const open: Record<1 | 2 | 3 | 4, boolean> = { 1: true, 2: false, 3: false, 4: false };
-  let prevCleared = true;
-  for (const lvl of [1, 2, 3, 4] as const) {
-    const items = byLevel(lvl);
-    const doneCount = items.filter((t) => solvedIds.has(t.id)).length;
-    open[lvl] = staff || prevCleared || doneCount > 0;
-    prevCleared = prevCleared && doneCount >= neededToUnlock(items.length);
-  }
-  return open;
-}
-
-export async function dataLabSummary(user: string) {
-  const rows = await dataLabRows(user);
-  const solvedIds = new Set(rows.filter((r) => r.solvedAt).map((r) => r.task));
-  const statsFor = (track: DataTrackId) => {
-    const items = tasksFor(track);
-    const done = items.filter((t) => solvedIds.has(t.id));
-    const points = done.reduce((s, t) => s + t.points, 0);
-    return { solved: done.length, total: items.length, points, maxPoints: trackTotalPoints(track) };
-  };
-  const pandas = statsFor("pandas");
-  const matplotlib = statsFor("matplotlib");
-  return {
-    solved: pandas.solved + matplotlib.solved,
-    total: DATA_TASKS.length,
-    points: pandas.points + matplotlib.points,
-    maxPoints: ALL_DA_POINTS,
-    pandas,
-    matplotlib,
-  };
-}
-
-export async function trackProgress(user: ReadyUser, track: DataTrackId) {
-  const staff = user.role !== "student";
-  const rows = await dataLabRows(user.id);
-  const by = new Map(rows.map((r) => [r.task, r]));
-  const solvedIds = new Set(rows.filter((r) => r.solvedAt).map((r) => r.task));
-  const open = levelOpenMap(track, solvedIds, staff);
-  const items = tasksFor(track);
-  const spec = TRACKS[track];
-
-  const levels = spec.levels.map((lvl) => {
-    const tasks = items.filter((t) => t.level === lvl.level);
-    const done = tasks.filter((t) => solvedIds.has(t.id)).length;
-    const earned = tasks.filter((t) => solvedIds.has(t.id)).reduce((s, t) => s + t.points, 0);
-    const max = tasks.reduce((s, t) => s + t.points, 0);
-    return {
-      ...lvl,
-      open: open[lvl.level],
-      done,
-      total: tasks.length,
-      needed: neededToUnlock(tasks.length),
-      earned,
-      max,
-      tasks: tasks.map((t) => {
-        const r = by.get(t.id);
-        return {
-          id: t.id,
-          order: t.order,
-          title: t.title,
-          points: t.points,
-          dataset: t.dataset,
-          solved: Boolean(r?.solvedAt),
-          tried: Boolean(r?.tries),
-        };
-      }),
-    };
+/** A path with someone's progress in it. A level opens when half of the one before is solved, and never closes again on work already done there. */
+export function pathOf(track: TrackId, rows: Rows, staff: boolean) {
+  const by = new Map(rows.map((r) => [r.task, r])); let clear = true, number = 0;
+  const levels = TRACKS[track].levels.map((l) => {
+    const tasks = TASKS[track].filter((t) => t.level === l.level).map((t) => { const r = by.get(t.id); return { id: t.id, title: t.title, number: ++number, solved: Boolean(r?.solvedAt), tried: Boolean(r?.tries), best: r?.solvedAt ? 100 : (r?.best ?? 0), first: Boolean(r?.solvedAt) && r!.tries === 1 }; });
+    const done = tasks.filter((t) => t.solved).length, open = staff || clear || done > 0, need = toOpenNext(tasks.length);
+    clear = clear && done >= need;
+    return { ...l, tasks, done, open, left: Math.max(0, need - done) };
   });
-
-  const points = levels.reduce((s, l) => s + l.earned, 0);
-  const maxPoints = trackTotalPoints(track);
-  const solved = items.filter((t) => solvedIds.has(t.id)).length;
-  const highestOpen = ([4, 3, 2, 1] as const).find((l) => open[l]) ?? 1;
-  const next: DataTask | null =
-    items.find((t) => open[t.level] && !solvedIds.has(t.id)) ??
-    null;
-
-  return {
-    track: spec,
-    levels,
-    points,
-    maxPoints,
-    solved,
-    total: items.length,
-    currentLevel: highestOpen,
-    next: next ? { id: next.id, title: next.title, level: next.level, points: next.points } : null,
-  };
+  const tasks = levels.flatMap((l) => l.tasks), next = levels.filter((l) => l.open).flatMap((l) => l.tasks.map((t) => ({ ...t, level: l.level }))).find((t) => !t.solved) ?? null;
+  return { levels, next, solved: tasks.filter((t) => t.solved).length, total: tasks.length, first: tasks.filter((t) => t.first).length, points: levels.reduce((n, l) => n + l.done * l.points, 0), most: levels.reduce((n, l) => n + l.tasks.length * l.points, 0) };
+}
+export type Path = ReturnType<typeof pathOf>;
+export async function dataPaths(user: Pick<ReadyUser, "id" | "role">) {
+  const rows = await dataLabRows(user.id), staff = user.role !== "student", sql = pathOf("sql", rows, staff), python = pathOf("python", rows, staff);
+  return { sql, python, solved: sql.solved + python.solved, total: sql.total + python.total, points: sql.points + python.points, most: sql.most + python.most };
 }
 
-export function nextDataTask(track: DataTrackId, currentId: string, solvedIds: Set<string>, staff: boolean) {
-  const items = tasksFor(track);
-  const open = levelOpenMap(track, solvedIds, staff);
-  const at = items.findIndex((t) => t.id === currentId);
-  const ordered = [...items.slice(at + 1), ...items.slice(0, at)];
-  const next = ordered.find((t) => open[t.level] && !solvedIds.has(t.id)) ?? ordered.find((t) => open[t.level]) ?? null;
-  return next ? { id: next.id, title: next.title, level: next.level, points: next.points } : null;
+/** One question with everything its room needs, "closed" while its level is locked, or null when it doesn't exist. */
+export async function openDataTask(user: ReadyUser, track: TrackId, id: string) {
+  const at = TASKS[track].findIndex((t) => t.id === id), task = TASKS[track][at];
+  if (!task) return null;
+  const [rows, mine] = await Promise.all([dataLabRows(user.id), DataLab.findById(dataLabId(user.id, id)).select("code review").lean<DataLabDoc>()]);
+  const path = pathOf(track, rows, user.role !== "student"), level = path.levels[task.level - 1]!;
+  if (!level.open) return "closed" as const;
+  const info = { id, track, title: task.title, ask: task.ask, hints: task.hints, number: at + 1, code: mine?.code || task.starter, starter: task.starter, review: mine?.review ?? null, level: { number: level.level, name: level.name, points: level.points, left: level.left, last: level.level === path.levels.length, read: level.read ?? null, tasks: level.tasks } };
+  return { info, path: { points: path.points, most: path.most }, room: "kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] } };
 }
-
-export async function openDataTask(user: ReadyUser, track: DataTrackId, id: string) {
-  const task = taskById(id);
-  if (!task || task.track !== track) return null;
-  const staff = user.role !== "student";
-  const rows = await dataLabRows(user.id);
-  const solvedIds = new Set(rows.filter((r) => r.solvedAt).map((r) => r.task));
-  const open = levelOpenMap(track, solvedIds, staff);
-  if (!open[task.level]) return "closed" as const;
-
-  const saved = await DataLab.findById(dataLabId(user.id, task.id)).select("code tries solvedAt points").lean<DataLabDoc>();
-  const trackItems = tasksFor(track);
-  const trackPoints = trackItems.filter((t) => solvedIds.has(t.id)).reduce((s, t) => s + t.points, 0);
-  const levelTasks = trackItems.filter((t) => t.level === task.level);
-  const levelSolved = levelTasks.filter((t) => solvedIds.has(t.id)).length;
-  const levelNeeded = neededToUnlock(levelTasks.length);
-
-  return {
-    task,
-    code: saved?.code || task.starter,
-    solved: Boolean(saved?.solvedAt),
-    tries: saved?.tries ?? 0,
-    trackPoints,
-    trackMaxPoints: trackTotalPoints(track),
-    trackSolved: trackItems.filter((t) => solvedIds.has(t.id)).length,
-    trackTotal: trackItems.length,
-    levelSolved,
-    levelTotal: levelTasks.length,
-    levelLeftToUnlock: Math.max(0, levelNeeded - levelSolved),
-    next: nextDataTask(track, task.id, solvedIds, staff),
-    allTasks: trackItems.map((t) => ({
-      id: t.id,
-      order: t.order,
-      level: t.level,
-      title: t.title,
-      points: t.points,
-      solved: solvedIds.has(t.id),
-      open: open[t.level],
-    })),
-  };
-}
+export type DataTaskView = Exclude<Awaited<ReturnType<typeof openDataTask>>, null | "closed">;

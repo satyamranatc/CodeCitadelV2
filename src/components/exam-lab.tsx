@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { canCheck, gradeRows, type CheckRow, type RunResult } from "@/lib/checks";
 import { langOf } from "@/lib/labs";
 import { runTests } from "./checks";
-import { SandboxEditor } from "./sandbox-editor";
+import { CodeArea } from "./code-area";
 import { Check, Play, X } from "./icons";
 import { LangMark } from "./lab-bits";
 import { Button, cx } from "./ui";
@@ -56,22 +56,7 @@ export function ExamLab({ language, value, samples, onChange }: { language: stri
         {can && <>{samples.length > 0 && <Button size="sm" variant="secondary" disabled={busy !== ""} onClick={() => void go("tests")}>{busy === "tests" ? "Testing" : <><span className="sm:hidden">Test</span><span className="max-sm:hidden">Test examples</span></>}</Button>}
           <Button size="sm" disabled={busy !== ""} onClick={() => void go("run")}><Play filled aria-hidden className={cx(busy === "run" && "animate-pulse")} />{busy === "run" ? "Running" : "Run"}</Button></>}
       </div>
-      <div className="h-[24rem] min-h-0 sm:h-[28rem] lg:h-auto lg:flex-[3]">
-        <SandboxEditor
-          lang={key}
-          label={`Your ${lang?.name ?? language} code`}
-          hideOutput
-          files={[{ name: file, content: value }]}
-          fallbackFile={file}
-          fallbackLine={line}
-          maxLength={50_000}
-          onRun={() => void go("run")}
-          onChange={(files) => {
-            const next = files[0]?.content;
-            if (typeof next === "string" && next !== value) { setLine(null); onChange(next); }
-          }}
-        />
-      </div>
+      <div className="h-[24rem] min-h-0 sm:h-[28rem] lg:h-auto lg:flex-[3]"><CodeArea lang={key} file={file} label={`Your ${lang?.name ?? language} code`} value={value} maxLength={50_000} line={line} onRun={() => void go("run")} onChange={(v) => { setLine(null); onChange(v); }} /></div>
       {can ? <div ref={box} className="grid min-h-0 border-t border-line sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] lg:flex-[2]">
         <label className={cx("flex min-h-0 flex-col p-3 max-sm:border-b sm:border-r border-line sm:p-4", !reads && "opacity-60")}><span className={label}>Input, one value on each line</span><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={2000} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="field mt-2 min-h-16 flex-1 resize-none font-mono text-base sm:text-sm" /></label>
         <div className="min-h-40 overflow-y-auto p-3 sm:p-4" aria-live="polite">

@@ -64,8 +64,8 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
   if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
-  if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "matplotlib" ? "Matplotlib Lab" : "Pandas Lab"];
-  if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "DA Labs"];
+  if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "sql" ? "SQL" : "Python Libraries"];
+  if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "Data labs"];
   if (parts[0] === "data-lab") return ["/problems", "Practice"];
   if (parts[0] === "design" && parts[1]) return ["/design", "Design practice"];
   if (parts[0] === "projects" && parts[1]) return ["/projects", "Project ideas"];
@@ -80,7 +80,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
 function AppBar({ role }: { role: Role }) {
   const path = usePathname(), back = parentOf(path, role);
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[env(safe-area-inset-top)] lg:hidden print:hidden">
+    <header data-shell className="sticky top-0 z-30 border-b border-line bg-surface pt-[env(safe-area-inset-top)] lg:hidden print:hidden">
       <div className="flex h-14 items-center justify-between px-2">
         {back
           ? <Link href={back[0]} className="flex min-h-11 items-center gap-0.5 rounded-lg pr-3 font-medium text-brand-strong active:bg-brand-soft"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to </span>{back[1]}</Link>
@@ -98,7 +98,7 @@ function TabBar({ role, unread, name, photo }: { role: Role; unread: number; nam
   const pill = <m.span layoutId="tab-here" aria-hidden className="absolute top-1.5 -z-10 h-8 w-14 rounded-full bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />;
   return (
     <LayoutGroup id={id}>
-      <m.nav layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden", "grid-cols-5")} aria-label="Main">
+      <m.nav data-shell layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden", "grid-cols-5")} aria-label="Main">
         {tabs.map(([href, label, Icon]) => {
           const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams"), count = href === "/community" ? unread : 0;
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</span>{label}</Link>;
@@ -124,7 +124,7 @@ export function Shell({ name, photo, role, unlock, unread = 0, children }: { unl
     <div onClickCapture={stopLocked} className="app min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block!">
       <Going /><RememberMe /><RememberUnlock unlock={unlock} />{shut && <UnlockPopup unlock={unlock} tool={tool} close={() => setTool(null)} />}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <aside className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
+      <aside data-shell className="sticky top-3 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface p-4 lg:flex print:hidden">
         <Link href="/dashboard" className="mb-5 inline-flex min-h-11 items-center px-4 pt-2"><Wordmark /></Link>
         <m.nav layoutRoot className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} unread={unread} /></m.nav>
         {role !== "admin" && <GetApp />}

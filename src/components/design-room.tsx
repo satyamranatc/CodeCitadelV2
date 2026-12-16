@@ -6,6 +6,7 @@ import { measure, PHONE } from "@/lib/design/measure";
 import { BASE, coloursOf, starterOf, type Task } from "@/lib/design/tasks";
 import type { DesignReview } from "@/lib/types";
 import { checkDesign, explainDesign, saveDesign } from "@/server/actions/design";
+import { FocusButton } from "./focus";
 import { SandboxEditor } from "./sandbox-editor";
 import { Outline, Page, Stage } from "./design-stage";
 import { ArrowRight, Check, CloudOff, Sparkle, X } from "./icons";
@@ -43,7 +44,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(saved ? "saved" : "new"), [busy, setBusy] = useState(false), [live, setLive] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null), [review, setReview] = useState<DesignReview | null>(saved?.review ?? null), [reading, setReading] = useState(false), [spot, setSpot] = useState<Issue | null>(null), [facts, setFacts] = useState<Facts | null>(null), [done, setDone] = useState(saved?.solved ?? false);
   const now = useRef({ html, css, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }), [tall, setTall] = useState({ want: t.height, got: t.height });
-  const width = phone ? PHONE : t.width, sheet = htmlOnly ? t.css : shown.css, code = tab === "css" && !htmlOnly ? "css" : "html", together = view === "goal" || view === "yours";
+  const width = phone ? PHONE : t.width, sheet = htmlOnly ? t.css : shown.css, together = view === "goal" || view === "yours";
   const goalBox = useRef<HTMLDivElement>(null), yoursBox = useRef<HTMLDivElement>(null);
 
   const save = useCallback(async () => {
@@ -126,6 +127,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
       <div className="mb-3 flex items-center gap-3">
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl">{t.title}</h1><p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite"><span>{LEVEL[t.level]}</span><span aria-hidden>·</span>{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : "Saves by itself"}</p></div>
         {match !== null && <p className="flex items-center gap-2"><Ring key="live" value={match} className="size-12"><span className="num text-sm font-semibold">{match}</span></Ring><span className="text-sm text-muted max-sm:sr-only">% match</span></p>}
+        <FocusButton />
         <Button onClick={() => void check()} disabled={busy} title="Command or Ctrl and Enter" className="min-w-28">{busy ? "Checking" : "Submit"}</Button>
       </div>
       <p className="mb-3 max-w-[110ch]">{t.ask}</p>
@@ -149,7 +151,6 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
             <SandboxEditor
               lang="html"
               label="HTML and CSS editor"
-              hideOutput
               resetKey={resetKey}
               files={htmlOnly ? [{ name: "index.html", content: html }] : [{ name: "index.html", content: html }, { name: "styles.css", content: css }]}
               onChange={(files) => {
@@ -158,8 +159,6 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
                 if (typeof nextHtml === "string" && nextHtml !== now.current.html) write("html", nextHtml);
                 if (!htmlOnly && typeof nextCss === "string" && nextCss !== now.current.css) write("css", nextCss);
               }}
-              fallbackFile={code === "css" ? "styles.css" : "index.html"}
-              fallbackLine={review?.fix?.file === code ? review.fix.line : null}
             />
           </div>
           {tab === "result" && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" aria-live="polite">{result ? <Found r={result} review={review} reading={reading} spot={spot} look={look} /> : <Before t={t} review={review} best={saved?.best ?? 0} />}{done && <Answer t={t} />}</div>}

@@ -5,14 +5,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dropAll, dropSheetKey, makeSheetKey } from "@/lib/app-token";
 import { run, UserError, zOptional, zText, zUrl } from "@/lib/action";
-import { cloudPhotos, photoUrl, putPhoto } from "@/lib/cloud-photos";
+import { cloudPhotos, dropPhoto, photoUrl, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
 import { Member, PostImage, User } from "@/lib/models";
 import { nameProblem, properName } from "@/lib/person-name";
 import { rateLimit } from "@/lib/rate-limit";
 import { ownsSheet } from "@/lib/sheet-owner";
-import { refuseBadWords } from "../moderate";
+import type { UserDoc } from "@/lib/types";
+import { checkFace, refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
 
 /** A role can be chosen once. Teachers then wait for an admin; nobody can pick "admin". */
@@ -62,11 +63,15 @@ export async function uploadPhoto(input: unknown) {
     if (buf.length > MAX_DP || buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) {
       throw new UserError("That photo couldn't be read. Try a JPEG or PNG.");
     }
+    await checkFace(user, buf);
+    const old = (await User.findById(user.id).select("photo photoCustom").lean<UserDoc>()) ?? null, oldId = old?.photoCustom ? /([a-f\d]{24})(?:\D*)$/.exec(old.photo ?? "")?.[1] : null;
     const made = new PostImage({ owner: user.id }), id = String(made._id);
     const cloud = cloudPhotos() && (await putPhoto(id, buf).then(() => true, (err: Error) => { console.warn("[dp]", err.message); return false; }));
     await PostImage.create({ _id: made._id, owner: user.id, cloud, ...(!cloud && { data: buf }) } as object);
     const url = cloud ? (photoUrl(id)?.replace("{w}", "400") ?? `/api/community/image/${id}`) : `/api/community/image/${id}`;
     await User.updateOne({ _id: user.id }, { $set: { photo: url, photoCustom: true, photoHidden: false } });
+    // The one it replaces is nobody's any more, so it doesn't stay behind. Only a photo of their own is ever removed.
+    if (oldId) { const gone = await PostImage.findOneAndDelete({ _id: oldId, owner: user.id }).lean<{ cloud?: boolean }>(); if (gone?.cloud) await dropPhoto(oldId).catch((err: Error) => console.warn("[dp]", err.message)); }
     revalidatePath("/", "layout");
     return { message: "Profile photo updated", data: { url } };
   });

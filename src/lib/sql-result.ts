@@ -5,7 +5,7 @@ export const MARK = "START HERE";
 export const withTables = (tables: string, sql: string) => `${tables}\nSELECT '${MARK}' AS mark;\n${sql}`;
 
 /** MySQL draws its results as text tables. This reads them back. */
-function grids(text: string): Grid[] {
+export function grids(text: string): Grid[] {
   const out: Grid[] = []; let now: Grid | null = null, rules = 0;
   for (const line of text.split("\n")) {
     if (/^\+[-+]+\+$/.test(line)) { rules = rules === 3 ? 1 : rules + 1; if (rules === 3) { if (now) out.push(now); now = null; } continue; }

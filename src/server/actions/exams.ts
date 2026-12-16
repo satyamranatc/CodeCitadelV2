@@ -114,7 +114,7 @@ export async function deleteQuestion(input: unknown) {
   });
 }
 export async function importQuestions(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, rows: z.array(z.record(z.string(), z.unknown())).min(1, "That file has no rows.") }), input, async ({ examId, rows }, user) => {
+  return run([...STAFF], z.object({ examId: zId, rows: z.array(z.record(z.string(), z.unknown())).min(1, "That file has no rows.").max(2000, "Import at most 2000 rows at a time.") }), input, async ({ examId, rows }, user) => {
     await assertEditable(examId, user);
     const parsed = rows.map(parseRow);
     const good = parsed.flatMap((r) => (r.ok ? [r.question] : []));
@@ -126,7 +126,7 @@ export async function importQuestions(input: unknown) {
   });
 }
 export async function copyFromBank(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.") }), input, async ({ examId, questionIds }, user) => {
+  return run([...STAFF], z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.").max(1000, "Add at most 1000 questions at a time.") }), input, async ({ examId, questionIds }, user) => {
     await assertEditable(examId, user);
     const own = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).distinct("_id");
     const qs = await Question.find({ _id: { $in: questionIds }, examId: { $in: own } }).lean<QuestionDoc[]>();
@@ -136,7 +136,7 @@ export async function copyFromBank(input: unknown) {
   });
 }
 export async function generateWithAi(input: unknown) {
-  const schema = z.object({ examId: zId, topic: zText(12_000, "Topic or notes"), mcqCount: z.number().int().min(0), codeCount: z.number().int().min(0).max(5), difficulty: z.enum(["easy", "medium", "hard"]) });
+  const schema = z.object({ examId: zId, topic: zText(12_000, "Topic or notes"), mcqCount: z.number().int().min(0).max(100, "Draft at most 100 multiple choice questions at a time."), codeCount: z.number().int().min(0).max(5), difficulty: z.enum(["easy", "medium", "hard"]) });
   return run([...STAFF], schema, input, async ({ examId, topic, mcqCount, codeCount, difficulty }, user) => {
     if (!mcqCount && !codeCount) throw new UserError("Ask for at least one question.");
     await assertEditable(examId, user);
@@ -152,7 +152,8 @@ export async function generateWithAi(input: unknown) {
     await refreshExamTotals(examId); refresh(examId);
     // The teacher's browser runs each solution against its own tests, because nothing is ever run on our servers.
     const toRun = canCheck(lang) ? made.coding.filter((q) => q.solution.trim()).map((q) => ({ text: q.question, solution: q.solution, tests: q.testCases })) : [];
-    return { message: `${docs.length} ${docs.length === 1 ? "question" : "questions"} added. Read each one before you publish.`, data: { lang, toRun } };
+    const short = mcqCount + codeCount - docs.length;
+    return { message: `${docs.length} ${docs.length === 1 ? "question" : "questions"} added. ${short > 0 ? `There wasn’t time for the other ${short}, so draft again for more.` : "Read each one before you publish."}`, data: { lang, toRun } };
   });
 }
 

@@ -63,7 +63,7 @@ export function PhotoPicker({ name, photo, size = "lg" }: { name: string; photo?
     try {
       const data = await cropSquare(file);
       setPreview(`data:image/jpeg;base64,${data}`);
-      run(() => uploadPhoto({ data }), (res) => { if (res?.url) setPreview(res.url); router.refresh(); });
+      run(async () => { const r = await uploadPhoto({ data }).catch(() => null); if (!r?.ok) setPreview(photo ?? ""); if (!r) throw new Error(); return r; }, (res) => { if (res?.url) setPreview(res.url); router.refresh(); });
     } catch { toast.error("That photo couldn't be opened. Try a JPEG or PNG."); }
     setBusy(false);
   }

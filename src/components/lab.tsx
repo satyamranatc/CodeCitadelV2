@@ -11,6 +11,7 @@ import { judge as mark, saveSolve } from "@/server/actions/logic";
 import { deleteLab, reviewLab, saveLab } from "@/server/actions/labs";
 import { runnerFailed, runTests } from "./checks";
 import { ActionButton, CopyButton } from "./client";
+import { FocusButton } from "./focus";
 import { CloudOff, Check, Play, Sparkle, Trash2 } from "./icons";
 import { LangMark } from "./lab-bits";
 import { JudgePanel, type Verdict } from "./judge";
@@ -156,7 +157,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
   };
   const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(problem || judge ? { hideNewFileOption: "true" } : {}), ...(dark ? { theme: "dark" } : {}) })}`;
   return (
-    <div className={cx("flex flex-col", live ? "h-full min-h-0" : "h-[calc(100dvh-11.5rem)] min-h-[34rem] lg:h-[calc(100dvh-4.5rem)]")}>
+    <div data-workspace={live ? undefined : "fit"} className={cx("flex flex-col", live ? "h-full min-h-0" : "h-[calc(100dvh-11.5rem)] min-h-[34rem] lg:h-[calc(100dvh-2rem)]")}>
       <div className="mb-3 flex items-center gap-3">
         <LangMark lang={key} className={cx("size-11 text-base max-sm:hidden", live && "hidden")} />
         <div className="min-w-0 flex-1">
@@ -165,6 +166,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
         </div>
         <div className="flex items-center gap-2">
           {state !== "new" && !problem && !judge && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
+          {!live && <FocusButton className="max-sm:hidden" />}
           {canReview && <Button variant="secondary" className="max-sm:px-3!" onClick={() => void look()} disabled={!ready || checking !== ""}><Sparkle aria-hidden className="max-sm:hidden" />{checking ? "Checking" : "Check"}</Button>}
           {problem && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
           {judge && <Button onClick={() => void submit()} disabled={!ready || checking !== ""} className="order-last min-w-28 max-sm:min-w-0">{checking ? "Checking" : "Submit"}</Button>}

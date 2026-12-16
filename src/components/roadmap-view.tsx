@@ -45,7 +45,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
     <div className="space-y-8">
       {/* Track selector tabs with animated spring pill */}
       <LayoutGroup id={tabGroup}>
-        <div role="tablist" aria-label="Choose a course roadmap" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+        <div role="group" aria-label="Choose a course roadmap" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
           {tracks.map((t) => {
             const on = t.id === track.id;
             const tDone = t.steps.filter((s) => done[s.id]).length;
@@ -53,8 +53,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
               <button
                 key={t.id}
                 type="button"
-                role="tab"
-                aria-selected={on}
+                aria-pressed={on}
                 onClick={() => selectTrack(t)}
                 className={cx(
                   "relative isolate flex min-h-12 shrink-0 items-center gap-2.5 rounded-2xl border px-4 py-2 text-left font-medium transition-colors",
@@ -71,7 +70,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                 )}
                 <span className="whitespace-nowrap">{t.name}</span>
                 {tDone > 0 && (
-                  <span className={cx("num rounded-full px-2 py-0.5 text-xs font-semibold", on ? "bg-white/20 text-white" : "bg-brand-soft text-brand-strong")}>
+                  <span className={cx("num rounded-full px-2 py-0.5 text-xs font-semibold", on ? "bg-on-brand/20 text-on-brand" : "bg-brand-soft text-brand-strong")}>
                     {tDone}/{t.steps.length}
                   </span>
                 )}
@@ -103,11 +102,12 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                   <p className="mt-2 text-lg text-ink/90">{track.tagline}</p>
                   <p className="mt-1.5 text-muted">{track.forWho}</p>
                 </div>
-                <div className="rounded-2xl bg-sunken px-5 py-3.5 text-right max-sm:w-full max-sm:text-left">
+                <div className="rounded-2xl bg-sunken px-5 py-3.5 max-sm:w-full">
                   <p className="text-sm text-muted">Your progress</p>
                   <p className="num mt-0.5 text-2xl font-semibold">
                     {completedCount} <span className="text-base font-normal text-muted">of {track.steps.length} steps</span>
                   </p>
+                  <p className="text-sm text-muted">Kept on this device</p>
                 </div>
               </div>
             </div>
@@ -139,24 +139,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                     transition={{ duration: 0.28, delay: index * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
                     className="relative"
                   >
-                    {/* Animated milestone node on the spine (clear gap from the card on mobile & desktop) */}
-                    <button
-                      type="button"
-                      onClick={() => toggleDone(step.id)}
-                      aria-pressed={isDone}
-                      aria-label={isDone ? `Mark step ${index + 1} not done` : `Mark step ${index + 1} done`}
-                      title={isDone ? "Completed — click to undo" : "Click to mark step complete"}
-                      className={cx(
-                        "num absolute -left-12 top-5 grid size-9 place-items-center rounded-full border-2 text-sm font-semibold transition-all duration-200 hover:scale-110 active:scale-95 sm:-left-14 sm:size-10",
-                        isDone
-                          ? "border-brand bg-brand text-on-brand shadow-sm"
-                          : isOpen
-                            ? "border-brand bg-brand-soft text-brand-strong"
-                            : "border-line-strong bg-surface text-muted hover:border-brand",
-                      )}
-                    >
-                      {isDone ? <Check className="size-5" aria-hidden /> : index + 1}
-                    </button>
+                    <span aria-hidden className={cx("num absolute top-5 -left-12 grid size-9 place-items-center rounded-full border-2 text-sm font-semibold transition-colors sm:-left-14 sm:size-10", isDone ? "border-brand bg-brand text-on-brand" : isOpen ? "border-brand bg-brand-soft text-brand-strong" : "border-line-strong bg-surface text-muted")}>{isDone ? <Check className="size-5" /> : index + 1}</span>
 
                     <Panel className={cx("overflow-hidden transition-colors", isOpen && "border-brand/60", isDone && "bg-surface/80")}>
                       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
@@ -170,7 +153,6 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                             <span className="font-medium text-brand-strong">Step {index + 1}</span>
                             <span aria-hidden>·</span>
                             <span>{step.weeks}</span>
-                            {isDone && <Badge tone="brand">Done</Badge>}
                           </div>
                           <h3 className={cx("mt-1 text-lg sm:text-xl", isDone && "text-muted line-through decoration-line-strong")}>{step.title}</h3>
                           <p className="mt-1 max-w-[64ch] text-muted">{step.summary}</p>
@@ -178,14 +160,15 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                         <button
                           type="button"
                           onClick={() => toggleDone(step.id)}
+                          aria-pressed={isDone}
                           className={cx(
-                            "min-h-9 w-fit shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                            "inline-flex min-h-11 w-fit shrink-0 items-center rounded-lg border px-4 font-medium transition-colors",
                             isDone
                               ? "border-brand/30 bg-brand-soft text-brand-strong"
                               : "border-line text-muted hover:border-brand hover:text-brand-strong",
                           )}
                         >
-                          {isDone ? "Completed" : "Mark done"}
+                          {isDone ? "Done" : "Mark done"}<span className="sr-only">: {step.title}</span>
                         </button>
                       </div>
 
@@ -221,7 +204,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                                   <Link
                                     key={l.href + l.label}
                                     href={l.href}
-                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-surface border border-line px-3.5 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand-strong"
+                                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 font-medium text-ink transition-colors hover:border-brand hover:text-brand-strong"
                                   >
                                     {l.label}
                                     <ArrowRight className="size-3.5" aria-hidden />

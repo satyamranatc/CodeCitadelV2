@@ -82,7 +82,8 @@ export interface DesignDoc { _id: string; user: Id; task: string; html: string; 
 /** What the AI said about the code, after the points were measured. */
 export interface DesignReview { good: string[]; fix: { file: "html" | "css"; line: number | null; text: string } | null; next: string }
 export interface SolveDoc { _id: string; user: Id; problem: string; lang: string; code: string; tries: number; best: number; total: number; solvedAt: Date | null; at: Date }
-export interface DataLabDoc { _id: string; user: Id; track: "pandas" | "matplotlib"; task: string; code: string; points: number; tries: number; solvedAt: Date | null; at: Date }
+/** `best` is the share of the checks that passed, out of 100. `tries` stops counting once it is solved. */
+export interface DataLabDoc { _id: string; user: Id; track: string; task: string; code: string; best: number; tries: number; solvedAt: Date | null; review?: Review | null; at: Date }
 
 /** One class's register for one day. `_id` is "class:yyyy-mm-dd", so a class has at most one a day and no new index is needed. */
 export interface RegisterDoc { _id: string; held: boolean; note: string; marks: { student: Id; mark: Mark }[]; by: Id; updatedAt: Date }
