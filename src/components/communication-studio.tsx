@@ -5,6 +5,7 @@ import { VOICES, type Lang, type Voice } from "@/lib/career";
 import { CORE_TOPICS, DEFAULT_LANG, DEFAULT_VOICE, ENGLISH_TOPICS, notesOf, recent, type CommMode, type CommTurn } from "@/lib/communication";
 import { coachRespond } from "@/server/actions/communication";
 import { Modal } from "./client";
+import { useRecorder } from "./use-media";
 import { ArrowRight, Check, Mic, RefreshCw, Send, Volume, X } from "./icons";
 import { Button, cx, Panel, Ring } from "./ui";
 
@@ -14,6 +15,8 @@ interface Speech {
   onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null;
 }
 const speechOf = () => { const w = window as unknown as Record<string, (new () => Speech) | undefined>; return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null; };
+/** The browser's own speech service, or a recording that our server turns into words. */
+const canRecord = () => Boolean(speechOf() ?? (window.MediaRecorder && navigator.mediaDevices));
 /** A pause this long means they have finished. */
 const PAUSE = 2200, HINDI = /[ऀ-ॿ]/;
 /** Played on the first press. Phones only let a page speak later if it made a sound during a touch. */
@@ -28,20 +31,39 @@ export function CommunicationStudio({ firstName, firstTopic }: { firstName: stri
   const [mode, setMode] = useState<CommMode>("english"), [subjectId, setSubjectId] = useState(CORE_TOPICS[0]!.id), [lang, setLang] = useState<Lang>(DEFAULT_LANG), [voice, setVoice] = useState<Voice>(DEFAULT_VOICE), [aloud, setAloud] = useState(true);
   const [topic, setTopic] = useState(firstTopic), [turns, setTurns] = useState<CommTurn[]>([{ id: "0", role: "coach", text: opening("english", firstTopic, firstName) }]), [draft, setDraft] = useState("");
   const [phase, setPhase] = useState<Phase>("idle"), [live, setLive] = useState(false), [saying, setSaying] = useState("");
-  const canHear = useSyncExternalStore(nothing, () => Boolean(speechOf()), () => true);
+  const canHear = useSyncExternalStore(nothing, canRecord, () => true);
   const subject = CORE_TOPICS.find((s) => s.id === subjectId)!, speaks: Lang = mode === "english" ? "english" : lang, notes = notesOf(turns);
   // What the callbacks of the microphone and the speaker need to know long after they were made.
   const now = useRef({ live: false, round: 0, id: 0, heard: "", rec: null as Speech | null, audio: null as HTMLAudioElement | null, quiet: undefined as ReturnType<typeof setTimeout> | undefined, fails: 0 });
+  const waiting = useRef(false);
   const actions = useRef({ listen: () => {}, send: (_text: string) => {} }), end = useRef<HTMLDivElement>(null);
 
+  /** Some browsers and the Windows app have no speech service. There the answer is recorded, and our server writes it down. */
+  const byServer = useRef(false), recorder = useRecorder({
+    level: () => {},
+    done: async (audio) => {
+      const n = now.current, round = n.round, still = () => n.live && n.round === round;
+      if (!still()) return;
+      if (!audio) { toast("I couldn’t hear you. Press the microphone to try again."); return stop(); }
+      setPhase("thinking");
+      const form = new FormData(); form.set("audio", audio); form.set("lang", speaks); form.set("topic", topic);
+      try {
+        const r = await fetch("/api/communication/hear", { method: "POST", body: form }), got = (await r.json()) as { text?: string; message?: string };
+        if (!still()) return;
+        if (!r.ok || !got.text) { toast.error(got.message ?? "Couldn’t hear that. Try again."); setPhase("idle"); return stop(); }
+        actions.current.send([n.heard, got.text].filter(Boolean).join(" "));
+      } catch { if (still()) { toast.error("Couldn’t reach the server. Check your connection and try again."); setPhase("idle"); stop(); } }
+    },
+  }), drop = recorder.finish;
+
   const hush = useCallback(() => {
-    const n = now.current; clearTimeout(n.quiet);
+    const n = now.current; clearTimeout(n.quiet); drop(false);
     if (n.rec) { n.rec.onend = n.rec.onerror = n.rec.onresult = null; try { n.rec.stop(); } catch { /* It had stopped already. */ } n.rec = null; }
     if (n.audio) { n.audio.onended = n.audio.onerror = null; n.audio.pause(); }
     window.speechSynthesis?.cancel(); setSaying("");
-  }, []);
+  }, [drop]);
   /** Ends the voice chat. Whatever was on its way back belongs to an older round and is ignored. */
-  const stop = useCallback(() => { now.current.live = false; setLive(false); hush(); setPhase((p) => (p === "thinking" ? p : "idle")); }, [hush]);
+  const stop = useCallback(() => { now.current.live = false; setLive(false); hush(); setPhase(waiting.current ? "thinking" : "idle"); }, [hush]);
   useEffect(() => { const n = now.current; return () => { n.round++; n.live = false; hush(); }; }, [hush]);
 
   async function speak(text: string, id: string, then?: () => void) {
@@ -63,8 +85,11 @@ export function CommunicationStudio({ firstName, firstTopic }: { firstName: stri
   }
   function listen() {
     const Ctor = speechOf(), n = now.current;
-    if (!Ctor) return stop();
     hush();
+    if (!Ctor || byServer.current) {
+      n.heard = draft.trim(); setPhase("listening");
+      return void recorder.ready().then((ok) => { if (!n.live) return; if (ok) return recorder.start(); toast.error("Allow the microphone in your browser, then start again."); stop(); });
+    }
     const rec = new Ctor(), round = n.round, before = draft.trim(); n.heard = before; n.rec = rec;
     rec.lang = speaks === "hinglish" ? "hi-IN" : "en-IN"; rec.continuous = true; rec.interimResults = true;
     const finish = () => { const said = n.heard.trim(); if (n.round === round && n.live && said.length > 1) { hush(); actions.current.send(said); } };
@@ -72,7 +97,7 @@ export function CommunicationStudio({ firstName, firstTopic }: { firstName: stri
       n.fails = 0; n.heard = [before, Array.from(e.results, (r) => r[0]?.transcript.trim() ?? "").join(" ")].filter(Boolean).join(" "); setDraft(n.heard.slice(0, 2500));
       clearTimeout(n.quiet); n.quiet = setTimeout(finish, PAUSE);
     };
-    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { toast.error("Allow the microphone in your browser, then start again."); stop(); } };
+    rec.onerror = (e) => { if (e.error === "network" || e.error === "language-not-supported" || e.error === "service-not-allowed") { byServer.current = true; return actions.current.listen(); } if (e.error === "not-allowed") { toast.error("Allow the microphone in your browser, then start again."); stop(); } };
     // Browsers stop listening by themselves after a while. If nothing was said yet, it simply starts again.
     rec.onend = () => { n.rec = null; if (!n.live || n.round !== round) return; if (n.heard.trim().length > 1) return finish(); if (++n.fails > 4) { toast.error("The microphone keeps stopping. Type your answer, or start again."); return stop(); } setTimeout(() => { if (n.live && n.round === round) actions.current.listen(); }, 300); };
     setPhase("listening");
@@ -80,12 +105,13 @@ export function CommunicationStudio({ firstName, firstTopic }: { firstName: stri
   }
   async function send(text: string) {
     const message = text.trim().slice(0, 2500), n = now.current;
-    if (!message || phase === "thinking") return;
+    if (!message || waiting.current) return;
     hush(); setDraft(""); setPhase("thinking");
-    const round = n.round, id = `s${++n.id}`;
+    waiting.current = true; const round = n.round, id = `s${++n.id}`;
     setTurns((t) => [...t, { id, role: "student", text: message }]);
     const r = await coachRespond({ mode, topic, subject: subject.name, lang: speaks, voice, message, history: recent(turns) }).catch(() => ({ ok: false as const, message: "Couldn’t reach the coach. Check your connection and send it again." }));
     if (n.round !== round) return;
+    waiting.current = false;
     if (!r.ok || !r.data) { setTurns((t) => t.filter((x) => x.id !== id)); setDraft(message); setPhase("idle"); n.live = false; setLive(false); return void toast.error(r.ok ? "The coach had no answer. Send it again." : r.message); }
     const { reply, say, ...feedback } = r.data, answer = `c${++n.id}`;
     setTurns((t) => [...t.map((x) => (x.id === id ? { ...x, feedback } : x)), { id: answer, role: "coach", text: reply, say }]);
@@ -101,12 +127,12 @@ export function CommunicationStudio({ firstName, firstTopic }: { firstName: stri
     if (last.role === "coach" && !draft.trim()) void speak(last.say || last.text, last.id, () => actions.current.listen()); else listen();
   }
   function fresh(to: CommMode, sid = subjectId, chosen?: string) {
-    const n = now.current; n.round++; stop(); setPhase("idle"); setDraft("");
+    const n = now.current; n.round++; waiting.current = false; stop(); setPhase("idle"); setDraft("");
     const t = chosen ?? pick(to === "english" ? ENGLISH_TOPICS : CORE_TOPICS.find((s) => s.id === sid)!.topics, topic);
     setMode(to); setSubjectId(sid); setTopic(t); setTurns([{ id: `c${++n.id}`, role: "coach", text: opening(to, t, firstName) }]);
   }
 
-  const status = phase === "speaking" ? `${VOICES[voice].name} is speaking` : phase === "thinking" ? "Reading your answer" : phase === "listening" ? "Listening. Pause when you have finished." : live ? "One moment" : canHear ? "Press the microphone and talk, or type." : "Type your answer. Talking works in Chrome, Edge and Safari.";
+  const status = phase === "speaking" ? `${VOICES[voice].name} is speaking` : phase === "thinking" ? "Reading your answer" : phase === "listening" ? "Listening. Pause when you have finished." : live ? "One moment" : canHear ? "Press the microphone and talk, or type." : "Type your answer. This browser can’t use a microphone here.";
   const pill = (on: boolean) => cx("min-h-11 shrink-0 rounded-lg px-4 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (
     <div className="space-y-5">
