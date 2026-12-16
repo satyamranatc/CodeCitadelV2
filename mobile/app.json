@@ -3,7 +3,7 @@
     "name": "CodeCitadel",
     "slug": "codecitadel",
     "scheme": "codecitadel",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -96,6 +96,12 @@
         "projectId": "3d6c01a1-0568-43b5-8710-f2a5d553c066"
       }
     },
-    "owner": "satyamrana"
+    "owner": "satyamrana",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/3d6c01a1-0568-43b5-8710-f2a5d553c066"
+    }
   }
 }

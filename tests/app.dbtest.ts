@@ -11,6 +11,9 @@ import { classesForSheet } from "@/server/sheet";
 
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
+let sent = new Headers({ "x-app-version": "1.4.0" });
+vi.mock("next/headers", () => ({ headers: async () => sent }));
+vi.mock("@/lib/app-release", () => ({ APP_VERSION: "1.4.0", GET_APP: "/get-app" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
@@ -106,4 +109,11 @@ test("the attendance key reads only its owner's own classes, and opens nothing e
   expect(await readSheetKey(key)).not.toBeNull(); // signing phones out leaves it
   await dropSheetKey(admin.id);
   await expect(classesForSheet(key)).rejects.toThrow();
+});
+
+test("only a student on an old app is told to install the new one", async () => {
+  const asha = await make("student"), cards = async () => (await see<A.StudentHome>(asha, "home")).cards.filter((c) => c.key === "app1.4.0");
+  expect(await cards()).toHaveLength(0);
+  sent = new Headers();
+  expect(await cards()).toMatchObject([{ kind: "notice", href: "/get-app" }]);
 });

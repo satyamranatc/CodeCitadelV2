@@ -14,6 +14,8 @@ export interface StudentHome {
   todo: { key: string; href: string; title: string; kind: string; where: string; due: At; urgent: string }[];
   scores: { id: string; title: string; percentage: number }[]; cards: HomeCard[]; day: StudentDay;
 }
+/** The newest app to download, and whether it is newer than the one asking. `url` is an address on this website. */
+export interface NewestApp { version: string; newer: boolean; url: string }
 /** What the student's home mixes in between community posts. */
 export type HomeCard = { key: string } & (
   | { kind: "todo"; href: string; title: string; what: string; where: string; due: At; urgent: string }

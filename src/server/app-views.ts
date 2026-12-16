@@ -1,5 +1,8 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
+import { headers } from "next/headers";
+import { APP_VERSION, GET_APP } from "@/lib/app-release";
+import { isNewer } from "@/lib/newer";
 import { aiConfigured } from "@/lib/ai";
 import type * as A from "@/lib/app-api";
 import { connectDb } from "@/lib/db";
@@ -95,11 +98,19 @@ async function practice(user: ReadyUser, stage: string | null): Promise<A.Practi
   };
 }
 
+/**
+ * Apps before 1.4 don't say which version they are and can't tell anyone about a newer one, so a student on one sees it
+ * as a notice, which even the first app knows how to show. Its button opens the download on the website.
+ */
+async function oldApp(): Promise<A.HomeCard[]> {
+  if ((await headers()).has("x-app-version") || !isNewer(APP_VERSION, "1.3.0")) return [];
+  return [{ kind: "notice", key: `app${APP_VERSION}`, href: GET_APP, className: "App update", author: "CodeCitadel", title: "A new version of the app is ready", text: "Press the button below to download it, then open the file to install it over this one. You stay signed in, and from then on most updates arrive by themselves.", at: new Date().toISOString() }];
+}
 async function home(user: ReadyUser): Promise<A.Home> {
   const week = (w: { at: Date | string; title: string; href: string; what: string }[]) => w.map((x) => ({ ...x, at: at(x.at) }));
   if (user.role === "student") {
     const h = await studentHome(user);
-    return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })), cards: await studentCards(user, h), day: await studentDay(user, h) };
+    return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })), cards: [...(await oldApp()), ...(await studentCards(user, h))], day: await studentDay(user, h) };
   }
   const h = await teacherHome(user);
   return { kind: "teacher", classes: h.classes, week: week(h.week), students: h.students, liveCode: h.liveCode, review: h.review, running: h.running.map((r) => ({ ...r, end: iso(r.end) })), insights: await insightsFor(user, h.exams), day: await teacherDay(user, h) };

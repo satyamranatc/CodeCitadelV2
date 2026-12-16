@@ -10,6 +10,7 @@ import { awake, classReminders } from "@/server/app-day";
 import { view } from "@/server/app-views";
 
 let me: ReadyUser;
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-app-version": "1.4.0" }) }));
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {

@@ -36,9 +36,25 @@ npx eas-cli@latest submit -p ios
 
 Then invite testers in TestFlight.
 
-## Put a new version on the website
+## Send a change to every phone
 
-The website's download button always gives the newest GitHub release, so the link never changes. When an Android build finishes, copy its `.apk` address from expo.dev. On GitHub open **Actions**, then **Publish the Android app**, press **Run workflow**, and paste the address and the version from `app.json`.
+There are two ways, and the app works out which phones can take the first one.
+
+**Screens, words, colours and fixes** go to every installed app by themselves:
+
+```bash
+npm run update -- --message "What changed"
+```
+
+A phone downloads it quietly when the app opens, and shows it the next time the app is started. Nothing changes in the middle of an exam.
+
+**A new phone feature** (a new `expo-` package, a permission, the icon, a new Expo version or the version number) needs a new app file. Expo takes a fingerprint of those parts, so an update never reaches an app that can't run it. If an update seems to reach nobody, this is why: make a new build.
+
+1. Raise `version` in `app.json`.
+2. Build it: `npm run build:android`
+3. Put the same version and the finished `.apk` address from expo.dev in `release.json`, then push to `main`.
+
+GitHub then puts the file behind the website's download button, whose address never changes. Students with the app see **A new version is ready** on their home screen and install it over the old one. Apps before 1.4 show it once as a notice from CodeCitadel.
 
 ## Work on it
 

@@ -1,9 +1,12 @@
 import type { Result } from "@api";
+import * as Application from "expo-application";
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 export const BASE = (process.env.EXPO_PUBLIC_API || "https://www.codecitadel.in").replace(/\/$/, "");
+/** The version of the installed app itself, which stays the same when only its screens are updated. */
+export const VERSION = Application.nativeApplicationVersion ?? "";
 export class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
 
 let token: string | null = null, onSignedOut = () => {};
@@ -16,7 +19,7 @@ export async function call<T>(path: string, init: { method?: string; body?: unkn
   const used = token, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 30_000);
   let res: Response;
   try {
-    res = await fetch(BASE + path, { method: init.method ?? (init.body ? "POST" : "GET"), credentials: "omit", signal: stop.signal, headers: { ...authHeader(), ...(init.body ? { "Content-Type": "application/json" } : {}) }, body: init.body ? JSON.stringify(init.body) : undefined });
+    res = await fetch(BASE + path, { method: init.method ?? (init.body ? "POST" : "GET"), credentials: "omit", signal: stop.signal, headers: { ...authHeader(), "X-App-Version": VERSION, ...(init.body ? { "Content-Type": "application/json" } : {}) }, body: init.body ? JSON.stringify(init.body) : undefined });
   } catch { throw new ApiError("Can't reach CodeCitadel. Check your connection.", 0); }
   finally { clearTimeout(timer); }
   const body = (await res.json().catch(() => null)) as (T & { message?: string }) | null;

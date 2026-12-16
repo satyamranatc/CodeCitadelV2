@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { ANDROID_APP } from "./src/lib/site";
 
 const isProd = process.env.NODE_ENV === "production";
 // Scripts need 'unsafe-inline' for Next's inline bootstrap and the theme script; a nonce would force every
@@ -48,7 +49,7 @@ const nextConfig: NextConfig = {
   },
   // Courses belong to the institute's own website. These addresses were public here for a short while.
   async redirects() {
-    return [{ source: "/courses/:path*", destination: "https://www.theprimestep.com/", permanent: true }];
+    return [{ source: "/get-app", destination: ANDROID_APP, permanent: false }, { source: "/courses/:path*", destination: "https://www.theprimestep.com/", permanent: true }];
   },
   async headers() {
     return [

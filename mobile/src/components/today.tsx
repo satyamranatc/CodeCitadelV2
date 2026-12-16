@@ -5,10 +5,11 @@ import Svg, { G, Path, Polygon } from "react-native-svg";
 import { citadel, FULL, progressOf, SIZE } from "@/lib/citadel";
 import { dateTime, parts, plural } from "@/lib/format";
 import { go } from "@/lib/go";
+import { useNewest } from "@/lib/newest";
 import { turnOn, useReminders } from "@/lib/reminders";
 import { useColors } from "@/lib/theme";
 import { LiveDot } from "./classes";
-import { Bell, CalendarClock } from "./icons";
+import { Bell, CalendarClock, Smartphone } from "./icons";
 import { Badge, Button, Card, Cover, DateTile, List, Muted, Press, Row, Section, T, ui, useToast } from "./ui";
 
 /** The one thing to do next, with something beside it. */
@@ -75,6 +76,12 @@ export function TodayCount({ items, students }: { items: TodayRow[]; students: n
 }
 
 /** Asked once, on the home screen, where it's clear what the reminders are for. */
+/** Says that a newer app can be installed. It stays away for three days after "Later", and More always has it. */
+export function NewApp() {
+  const c = useColors(), { newest, quiet, busy, get, later } = useNewest();
+  if (!newest || quiet) return null;
+  return <Card style={{ gap: 14 }}><View style={[ui.row, { gap: 14 }]}><View style={{ width: 46, height: 46, borderRadius: 46, backgroundColor: c.brandSoft, alignItems: "center", justifyContent: "center" }}><Smartphone size={22} filled color={c.brandStrong} /></View><View style={{ flex: 1 }}><T weight="semi">A new version is ready</T><Muted size="small">{`Version ${newest.version}. Download it, then open the file to install it. You stay signed in.`}</Muted></View></View><View style={[ui.row, { gap: 10 }]}><Button small busy={busy} onPress={() => void get()} style={{ flex: 1 }}>Update</Button><Button small kind="secondary" onPress={later} style={{ flex: 1 }}>Later</Button></View></Card>;
+}
 export function AskReminders({ staff }: { staff: boolean }) {
   const c = useColors(), { state, choose } = useReminders(), toast = useToast(), [busy, setBusy] = useState(false);
   if (state !== "ask") return null;

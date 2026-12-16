@@ -5,7 +5,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ClassRow, ClassTile, JoinClass } from "@/components/classes";
-import { AskReminders, CodingWeek, ComingUp, Hero, NextStep, TodayCount, TodayList } from "@/components/today";
+import { AskReminders, CodingWeek, ComingUp, Hero, NewApp, NextStep, TodayCount, TodayList } from "@/components/today";
 import { DayBars, FeedCard } from "@/components/home";
 import { Feed } from "@/components/posts";
 import { Avatar, Badge, Button, Card, DateTile, Empty, Link, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, T, ui } from "@/components/ui";
@@ -43,6 +43,7 @@ function StudentHome({ h, closed, reload }: { h: Student; closed: boolean; reloa
     <Feed top={inset.top} path="community?tab=all" off={closed} onRefresh={reload} empty="Share something you built, or ask a question." cards={h.cards.filter((x) => x.kind !== "todo" && x.kind !== "opens").map((card) => ({ key: card.key, node: <FeedCard card={card} /> }))} header={<View style={{ gap: 18 }}>
       <View style={{ gap: 2 }}><T size="h1" accessibilityRole="header">{`${greeting()}, ${first(me.name)}`}</T><Muted>{h.day.lead}</Muted></View>
       {h.classes.length > 0 && <NextStep day={h.day} />}
+      {!closed && <NewApp />}
       <AskReminders staff={false} />
       <ClassRow classes={h.classes} onJoin={() => setJoin(true)} />
       {h.day.soon.length > 0 && <ComingUp items={h.day.soon} />}
@@ -58,6 +59,7 @@ function TeacherHome({ h, waiting }: { h: Teacher; waiting: number }) {
   const stats = [["Students", h.students], ["Waiting for you", waiting], ["Exams taken, 30 days", n.taken], ["Average score", n.average === null ? "None yet" : `${n.average}%`]] as const;
   return <>
     {h.classes.length > 0 && <Hero next={h.day.next}><TodayCount items={h.day.today} students={h.students} /></Hero>}
+    <NewApp />
     <AskReminders staff />
     {h.classes.length > 0 && <Section title="Today" action={<Link onPress={() => router.push("/timetable")}>Timetable</Link>}>{h.day.today.length ? <TodayList items={h.day.today} showTeacher={me.role === "admin"} /> : <Card><Muted>{h.day.timed ? "No class is planned today." : "Add your batch timings on the website to see your day here and take attendance in one tap."}</Muted></Card>}</Section>}
     {h.review.length > 0 && <Section title="Waiting for you"><List>{h.review.map((r) => <Row key={r.href} lead={<View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: c.warnSoft, alignItems: "center", justifyContent: "center" }}><T weight="semi" color={c.warn}>{r.count}</T></View>} title={r.title} sub={r.href.startsWith("/admin") ? "Opens on the website" : "To mark"} onPress={() => go(r.href)} />)}</List></Section>}
