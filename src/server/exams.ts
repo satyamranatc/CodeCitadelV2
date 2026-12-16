@@ -10,6 +10,7 @@ import {
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
+import { push } from "./push";
 import type { ReadyUser } from "@/lib/session";
 import type { AnswerDoc, AnyId, AttemptDoc, BatchDoc, ExamDoc, QuestionDoc } from "@/lib/types";
 
@@ -244,6 +245,12 @@ export async function gradePendingCode(attemptId: string) {
     }
   }));
   await recompute(attempt._id);
+  await resultReady(attemptId);
+}
+/** Tells the student once nothing is waiting to be marked. Called only by what marks the waiting answers, so a result that was there at once says nothing. */
+export async function resultReady(attemptId: string) {
+  const a = await Attempt.findOne({ _id: attemptId, "answers.needsReview": { $ne: true } }).select("studentId examId").lean<AttemptDoc>(), e = a && await findExam(String(a.examId));
+  if (a && e) push([a.studentId], { title: "Your result is ready", body: e.title, href: `/attempts/${attemptId}`, channel: "reminders", tag: `result:${attemptId}` });
 }
 
 /** A whole class hands in at once, and the AI can be too busy for some of them. Opening the result tries those again, at most once a minute. */

@@ -12,6 +12,7 @@ import type { ChatDoc, ChatMessageDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, U
 import { CARD, drawCard } from "./aethria-card";
 import { apartFrom } from "./community";
 import { notifyFollowersOfPost, notifyReply } from "./email-notify";
+import { push } from "./push";
 import { chatOf } from "./messages";
 import { checkAgain } from "./moderate";
 
@@ -140,6 +141,7 @@ Reply with JSON only: {"reply": string}`, `The chat so far. The last message is 
     if ((await apartFrom(me)).includes(user.id)) return;
     const made = (await ChatMessage.create({ chat, from: me, text: text.slice(0, 1000) })) as unknown as ChatMessageDoc;
     await Chat.updateOne({ _id: chat }, { $set: { open: true, last: { text: text.slice(0, 120), from: me, at: made.createdAt } }, $inc: { [`unread.${user.id}`]: 1 } });
+    push([user.id], { title: "Aethria", body: "Answered your message", href: `/messages/${me}`, channel: "messages", tag: `chat:${me}` });
   } catch (err) { warn("chat")(err); }
 }
 

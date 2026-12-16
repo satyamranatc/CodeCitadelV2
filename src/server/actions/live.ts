@@ -14,6 +14,7 @@ import { refuseBadWords } from "../moderate";
 import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
 import { poke } from "../live-hub";
+import { push } from "../push";
 
 const STAFF = ["teacher", "admin"] as const;
 async function currentSession(id: string) {
@@ -25,7 +26,10 @@ async function currentSession(id: string) {
 export async function startLive(input: unknown) {
   return run([...STAFF], z.object({ id: zId, title: zOptional(120) }), input, async ({ id, title }, user) => {
     const { batch } = await classForAction(id, user, true);
-    if (!(await activeSession(id))) await LiveSession.create({ batch: id, teacher: user.id, title: title || `${batch.name} live class` });
+    if (!(await activeSession(id))) {
+      await LiveSession.create({ batch: id, teacher: user.id, title: title || `${batch.name} live class` });
+      push(batch.students, { title: "Your class is live", body: title ? `${title}, ${batch.name}` : batch.name, href: `/classes/${id}/live`, channel: "reminders", tag: `live:${id}` });
+    }
     revalidatePath(`/classes/${id}`, "layout");
     return { message: "Class is live" };
   });

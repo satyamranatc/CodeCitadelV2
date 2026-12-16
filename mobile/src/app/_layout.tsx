@@ -42,6 +42,11 @@ function Screens() {
           <Stack.Screen name="labs" options={{ title: "Labs" }} />
           <Stack.Screen name="leaderboard" options={{ title: "Leaderboard" }} />
           <Stack.Screen name="profile" options={{ title: "Your details" }} />
+          <Stack.Screen name="learn/index" />
+          <Stack.Screen name="learn/[id]/index" />
+          <Stack.Screen name="learn/[id]/[lesson]" />
+          <Stack.Screen name="messages/index" options={{ title: "Messages" }} />
+          <Stack.Screen name="messages/[id]" />
           <Stack.Screen name="community/[postId]" options={{ title: "Post" }} />
           <Stack.Screen name="community/people/[userId]" options={{ title: "Profile" }} />
           <Stack.Screen name="community/activity" options={{ title: "Activity" }} />

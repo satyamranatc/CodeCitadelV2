@@ -151,9 +151,33 @@ export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface Post { id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null; likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface Reply { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: Post[]; next: string | null }
-export interface Around { tags: { tag: string; count: number }[]; people: Person[]; paused: boolean; news: boolean }
+export interface Around { tags: { tag: string; count: number }[]; people: Person[]; paused: boolean; news: boolean; /** Chats with something new. Newer servers only. */ unread?: number }
 export interface Profile { id: string; name: string; photo?: string; role: Role; since: string; bio: string; paused: boolean; followers: number; following: number; posts: number; isFollowed: boolean; isMe: boolean; canModerate: boolean }
 export interface Activity { id: string; kind: "like" | "reply" | "follow"; from: Person; at: string; isNew: boolean; post: string; text: string }
+
+/* ---- Courses: a teacher's videos with notes ---- */
+export interface CourseCard { id: string; topic: string; title: string; summary: string; level: string; art: string; published: boolean; by: string; students: number; count: number; seconds: number; mine: { done: number; percent: number; next: string; title: string } | null }
+export interface LessonRow { id: string; title: string; video: boolean; seconds: number }
+export interface CoursePage extends CourseCard { learn: string[]; photo: string; done: string[]; canEdit: boolean; sections: { name: string; items: LessonRow[] }[]; learners: { id: string; name: string; photo?: string; done: number; percent: number; last: string; at: string }[] }
+/** A diagram as plain numbers, the same ones the website draws. */
+export interface GraphPlan {
+  high: number; says: string; boxes: { x: number; y: number; w: number; h: number; kind: "first" | "middle" | "last"; lines: { x: number; y: number; text: string }[] }[];
+  arrows: { d: string; tip: string; back: boolean }[]; labels: { x: number; y: number; w: number; text: string }[];
+}
+/** One piece of a lesson's notes. A kind added later is skipped by older apps. */
+export type Piece =
+  | { t: "h2" | "h3" | "p"; text: string } | { t: "ul" | "ol"; items: string[] } | { t: "table"; head: string[]; rows: string[][] } | { t: "code"; text: string; lang: string }
+  | { t: "note"; kind: "class" | "mistake" | "remember"; blocks: Piece[] } | { t: "ask"; q: string; blocks: Piece[] } | { t: "graph"; plan: GraphPlan; caption: string } | { t: "pic"; id: string; caption: string };
+export interface Lesson {
+  id: string; section: string; title: string; video: string; notes: Piece[]; links: LinkItem[]; n: number; /** Seconds into the video to go on from. */ start: number; done: string[]; before: { id: string; title: string } | null; after: { id: string; title: string } | null;
+  course: { id: string; title: string; art: string; count: number; sections: { name: string; items: LessonRow[] }[] };
+}
+
+/* ---- Private messages ---- */
+export interface ChatRow { person: Person; last: string; mine: boolean; at: string; unread: number; isNew: boolean }
+export interface Chats { shut: "exam" | "removed" | null; rows: ChatRow[]; /** The AI friend, until someone has written to it. */ aethria: Person | null }
+export interface ChatLine { id: string; mine: boolean; text: string; at: string }
+export interface Chat { person: Person; messages: ChatLine[]; more: boolean; gone: string[]; blocked: boolean; /** Why nothing can be written here. */ shut: string; asking: boolean; follow: { mine: boolean; theirs: boolean } | null; ai: boolean }
 
 export interface LiveActivity {
   id: string; type: "mcq" | "practical"; language: string; question: string; options: { id: string; text: string }[]; marks: number; open: boolean; openedAt: number; starterCode: string; samples: { input: string; output: string }[];

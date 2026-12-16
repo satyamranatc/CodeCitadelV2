@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ClassRow, ClassTile, JoinClass } from "@/components/classes";
 import { AskReminders, CodingWeek, ComingUp, Hero, NewApp, NextStep, TodayCount, TodayList } from "@/components/today";
 import { DayBars, FeedCard } from "@/components/home";
+import { LearnRow } from "@/components/learn";
 import { Feed } from "@/components/posts";
 import { Avatar, Badge, Button, Card, DateTile, Empty, Link, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, T, ui } from "@/components/ui";
 import { useView } from "@/lib/api";
@@ -45,6 +46,7 @@ function StudentHome({ h, closed, reload }: { h: Student; closed: boolean; reloa
       {h.classes.length > 0 && <NextStep day={h.day} />}
       {!closed && <NewApp />}
       <AskReminders staff={false} />
+      {!closed && <LearnRow />}
       <ClassRow classes={h.classes} onJoin={() => setJoin(true)} />
       {h.day.soon.length > 0 && <ComingUp items={h.day.soon} />}
       {h.classes.length > 0 && <CodingWeek coding={h.day.coding} />}

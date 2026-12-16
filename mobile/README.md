@@ -2,8 +2,8 @@
 
 One Expo (React Native) app for both. Students and teachers use it with the same account and data as the website.
 
-**In the app:** a home that starts with what is next, timetable, attendance, Labs, the practice workbook, the report card that joins everything, reminders, classes, announcements, classwork and marking, live class, syllabus, notes, exams with autosave, the exam monitor, results, leaderboard and Community.
-**Opens on the website, inside the app:** writing and running code in Labs, solving coding problems and practice questions, and Career.
+**In the app:** a home that starts with what is next, timetable, attendance, Labs, the practice workbook, the report card that joins everything, reminders, classes, announcements, classwork and marking, live class, syllabus, notes, exams with autosave, the exam monitor, results, leaderboard, Community, courses with their videos and notes, and messages.
+**Opens on the website, inside the app:** writing and running code in Labs, solving coding problems and practice questions, Speaking, Data labs, Design, Notes, Roadmap, Projects and Career. Making and editing a course also opens there.
 **On the website only:** batch timings, creating classes, exams and syllabuses, asking coding questions in a live class, and office work.
 
 ## Before anything else
@@ -22,6 +22,23 @@ npx eas-cli@latest build -p android --profile preview
 ```
 
 Say yes when it offers to create the project and a signing key. It ends with a link and a QR code. Open it on the phone to install the APK.
+
+## Turn on push notifications
+
+Without this the app still works: it asks for class news about once an hour. With it, messages, results, new work and replies arrive at once. It is needed once, before building.
+
+1. At console.firebase.google.com make a project, and add an Android app with the package name `com.codecitadel.app`.
+2. Download `google-services.json` into this folder and commit it. `app.config.js` picks it up.
+3. In Firebase, open **Project settings**, **Service accounts**, and generate a new private key. This file is a secret: keep it out of this folder and never commit it.
+4. Give that key to Expo:
+
+```bash
+npx eas-cli@latest credentials -p android
+```
+
+Choose **production**, **Google Service Account**, **Push Notifications (FCM V1)**, and upload the file. Do steps 2 and 4 together: with only the first, phones register but nothing arrives.
+
+5. Make a new build. An app that is already installed can't get push from an update.
 
 ## Put it on an iPhone
 
@@ -83,13 +100,13 @@ src/lib          sign-in, server calls, exam saving, colours and dates
 
 - **Sign-in** happens on the website in the phone's own browser window, so the app never sees a password. It gets a one-use code that only this phone can exchange for a token, kept in the Keychain or Keystore. Tokens last 90 days. Website settings has a button that ends them all.
 - **Exams** (`src/lib/exam.ts`) follow the website's exam room. The server owns the clock, and unsent answers stay on the phone until it has them. Leaving the app is recorded. In strict exams screenshots are blocked.
-- **Reminders** (`src/lib/reminders.ts`) need no Firebase. The server sends what to say and when (`/api/app/view/reminders`), and the phone keeps the next ones itself. It asks again when the app opens and about once an hour while it is closed, so a new result can take an hour or so to be announced. They can be turned off under More. They only work in a built app, not in the browser preview.
+- **Reminders** (`src/lib/reminders.ts`) for what is planned need no Firebase. The server sends what to say and when (`/api/app/view/reminders`), and the phone keeps the next ones itself. It asks again when the app opens and about once an hour while it is closed, so without push a new result can take an hour or so to be announced.
+- **Push** (`src/server/push.ts` on the website) is for what just happened. Titles and short texts travel through Expo and Google, so a message only says who wrote, never what. Students writing an exam get none. Both can be turned off under More. They only work in a built app, not in the browser preview.
 - The `com.codecitadel.app` ids in `app.json` can't be changed after the first store release.
 
 ## Needed before the app stores
 
 - A privacy policy page
 - Account deletion that starts in the app
-- A way to block another person in Community
 - Sign in with Apple, if Google sign-in is offered on iPhone
 - Apple Developer and Google Play Console memberships

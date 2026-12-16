@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { AppSession } from "./models";
+import { AppSession, Device } from "./models";
 
 /**
  * Signing a phone in, the same way big apps do it (OAuth's PKCE). The app invents a secret and sends
@@ -26,8 +26,9 @@ export async function trade(code: string, verifier: string) {
   return token;
 }
 export const readToken = (token: string) => AppSession.findOne({ _id: hashOf(token), kind: "token", expiresAt: { $gt: new Date() } }).select("user verified").lean().exec();
-export const dropToken = (token: string) => AppSession.deleteOne({ _id: hashOf(token), kind: "token" });
-export const dropAll = (user: string) => AppSession.deleteMany({ user, kind: { $ne: "sheet" } });
+/** A phone that signs out stops getting that person's notifications at the same moment. */
+export const dropToken = (token: string) => Promise.all([AppSession.deleteOne({ _id: hashOf(token), kind: "token" }), Device.deleteMany({ session: hashOf(token) })]);
+export const dropAll = (user: string) => Promise.all([AppSession.deleteMany({ user, kind: { $ne: "sheet" } }), Device.deleteMany({ user })]);
 
 /**
  * A key for the owner's own Attendance Sheet app. Its kind is "sheet", so readToken never accepts it: all it can do

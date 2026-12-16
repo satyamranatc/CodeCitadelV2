@@ -11,6 +11,7 @@ import { aethriaAnswers } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
 import { ASKS, chatOf, chatWith, findPeople, followGap, isAethria, messagesShut, reachable } from "../messages";
 import { refuseBadWords } from "../moderate";
+import { push } from "../push";
 
 const one = z.object({ id: zId });
 async function refuseShut(user: ReadyUser) {
@@ -40,6 +41,8 @@ export async function sendMessage(input: unknown) {
     if (!chat) throw new UserError(`You can write more once ${other.name.split(" ")[0]} answers.`);
     const made = await ChatMessage.create({ chat: id, from: user.id, text });
     await Chat.updateOne({ _id: id }, { $set: { last: { text: text.slice(0, 120), from: user.id, at: (made as unknown as ChatMessageDoc).createdAt }, [`unread.${user.id}`]: 0, ...(!chat.open && String(chat.startedBy) !== user.id && { open: true }) }, $inc: { [`unread.${to}`]: 1 } });
+    // The words stay out of it: a phone shows this to whoever is looking at it.
+    if (!isAethria(other)) push([to], { title: user.name, body: "Sent you a message", href: `/messages/${user.id}`, channel: "messages", tag: `chat:${user.id}` });
     if (isAethria(other)) later(() => aethriaAnswers({ id: user.id, name: user.name }));
     return { data: await chatWith(user, to, { after }) };
   });

@@ -263,7 +263,7 @@ export const ProjectIdea = model<T.ProjectIdeaDoc>("ProjectIdea", new Schema({
 export const ProjectBuild = model<T.ProjectBuildDoc>("ProjectBuild", new Schema({ _id: String, idea: Ref, user: Ref, done: [Number], link: str(), doneAt: { type: Date, default: null }, at: Date }), "projectbuilds");
 
 export const Course = model<T.CourseDoc>("Course", new Schema({
-  author: ref("User"), topic: { type: String, required: true }, title: { type: String, required: true }, summary: str(), level: num(1), art: str(), learn: [String], published: { type: Boolean, default: false },
+  author: ref("User"), topic: { type: String, required: true }, title: { type: String, required: true }, summary: str(), level: num(1), art: str(), learn: [String], published: { type: Boolean, default: false }, /** Students were told once. */ told: { type: Boolean, default: false },
   lessons: [new Schema({ id: String, section: str(), title: str(), video: str(), seconds: num(), notes: str(), links: [new Schema({ label: str(), url: str() }, noId)] }, { _id: false, id: false })],
 }, timestamps), "videocourses");
 export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new Schema({ _id: String, course: Ref, user: Ref, done: [String], last: str(), place: num(), doneAt: { type: Date, default: null }, at: Date }), "videocourseprogress");
@@ -304,6 +304,8 @@ export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id:
 export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token" | "sheet"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
   _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,
 }, timestamps), "appsessions");
+/** _id is the address Expo gave this phone. `session` is the sign-in it belongs to, so signing out stops its notifications. `receipt` is asked about before the next one is sent. */
+export const Device = model<T.DeviceDoc>("Device", new Schema({ _id: String, user: ref("User"), session: String, receipt: { type: String, default: "" }, seenAt: Date }), "appdevices");
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
   _id: String, count: num(), expiresAt: Date,
 }), "ratelimits");

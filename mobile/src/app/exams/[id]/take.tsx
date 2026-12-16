@@ -55,7 +55,7 @@ function Room({ paper, device, kept, offset, examId, restart }: { paper: Paper; 
   const q = x.questions[x.index]!, done = (k: typeof q) => (k.practical ? Boolean(k.answerCode?.trim()) : Boolean(k.selected)), answered = x.questions.filter(done).length, flagged = x.questions.filter((k) => k.marked).length, low = x.left < 300_000, sending = x.end === "submitting";
   const ask = () => setAsking(true), last = x.index === x.questions.length - 1;
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: inset.top + 8, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: c.surface, borderBottomWidth: 1, borderColor: c.line, gap: 10 }}>
         <View style={[ui.row, { gap: 12 }]}>
           <View style={{ flex: 1 }}><T weight="semi" numberOfLines={1}>{paper.title}</T><View style={[ui.row, { gap: 6 }]}>{x.save === "saved" ? <Check size={15} color={c.brand} /> : x.save === "saving" ? <RefreshCw size={14} color={c.muted} /> : <CloudOff size={15} color={c.warn} />}<T size="small" color={x.save === "offline" ? c.warn : c.muted} accessibilityLiveRegion="polite">{x.save === "saved" ? "Saved" : x.save === "saving" ? "Saving" : "Offline, kept on this phone"}</T></View></View>

@@ -16,7 +16,7 @@ function Hop({ on, children }: { on: boolean; children: ReactNode }) {
   return <Animated.View style={a}>{children}</Animated.View>;
 }
 export default function TabLayout() {
-  const c = useColors(), inset = useSafeAreaInsets(), news = useView<Around>("community/around", 120_000).data?.news ?? peek<Around>("community/around")?.news;
+  const c = useColors(), inset = useSafeAreaInsets(), near = useView<Around>("community/around", 120_000).data ?? peek<Around>("community/around"), news = near?.news || Boolean(near?.unread);
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: c.brandStrong, tabBarInactiveTintColor: c.muted, tabBarLabelStyle: { fontFamily: font.medium, fontSize: 12, lineHeight: 16 }, tabBarStyle: { height: 58 + inset.bottom, paddingTop: 4, backgroundColor: c.surface, borderTopColor: c.line, elevation: 0 }, sceneStyle: { backgroundColor: c.bg } }}>
       {TABS.map(([name, title, Icon]) => <Tabs.Screen key={name} name={name} options={{ title, tabBarIcon: ({ color, focused }) => <Hop on={focused}><Icon size={24} color={String(color)} filled={focused} />{name === "community" && news && <View accessibilityLabel="New activity" style={{ position: "absolute", top: -2, right: -5, width: 9, height: 9, borderRadius: 9, backgroundColor: c.danger }} />}</Hop> }} />)}

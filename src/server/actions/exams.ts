@@ -5,13 +5,14 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { generateQuestions } from "@/lib/ai";
 import { canCheck } from "@/lib/checks";
-import { fromLocalInput } from "@/lib/format";
+import { fmtDateTime, fromLocalInput } from "@/lib/format";
 import { Attempt, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import { parseRow } from "@/lib/question-import";
 import { rateLimit } from "@/lib/rate-limit";
-import type { AttemptDoc, QuestionDoc } from "@/lib/types";
-import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, type Paper } from "../exams";
+import type { AttemptDoc, BatchDoc, QuestionDoc } from "@/lib/types";
+import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
 import { beginFeedback } from "../feedback";
+import { push } from "../push";
 
 const STAFF = ["teacher", "admin"] as const;
 const refresh = (id: string) => revalidatePath(`/exams/${id}`, "layout");
@@ -54,6 +55,8 @@ export async function setExamStatus(input: unknown) {
     // Re-opening an exam whose window has passed would leave it closed, so drop the old end time.
     const reopen = status === "published" && exam.endDate && +new Date(exam.endDate) < Date.now();
     await Exam.updateOne({ _id: id }, { status, expiresAt: null, ...(reopen && { endDate: null }) });
+    const opens = +new Date(exam.startDate);
+    if (status === "published" && exam.status !== "published" && exam.batches.length) push(async () => (await Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students), { title: `New ${exam.kind === "quiz" ? "quiz" : "exam"}: ${exam.title}`, body: opens > Date.now() ? `Opens ${fmtDateTime(opens)}.` : "It is open now.", href: `/exams/${id}`, channel: "reminders", tag: `exam:${id}` });
     revalidatePath("/exams"); refresh(id);
     return { message: { draft: "Moved to drafts", published: "Published", expired: "Closed. No new attempts can start." }[status] };
   });
@@ -192,6 +195,7 @@ export async function markAnswer(input: unknown) {
       "answers.$.marksEarned": marks, "answers.$.isCorrect": marks >= q.marks * 0.8, "answers.$.aiFeedback": feedback, "answers.$.needsReview": false, "answers.$.gradedBy": "teacher",
     } });
     await recompute(attemptId);
+    if (attempt.answers.some((a) => a.needsReview)) await resultReady(attemptId);
     revalidatePath(`/attempts/${attemptId}`); refresh(String(attempt.examId));
     return { message: "Marks saved" };
   });

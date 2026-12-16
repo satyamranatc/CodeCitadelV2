@@ -49,3 +49,7 @@ exam-expiry-backup.json
 
 # Old names kept by scripts/clean-names.ts
 .names-before-*.json
+
+# Google keys for push notifications: the service account is a secret
+/mobile/*service-account*.json
+/mobile/*firebase-adminsdk*.json

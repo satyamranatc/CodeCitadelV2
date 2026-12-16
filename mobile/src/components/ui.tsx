@@ -124,7 +124,7 @@ export function Note({ children, tone = "brand" }: { children: ReactNode; tone?:
 export function Page({ children, view, top, title, lead, end }: { children: ReactNode; view?: { refreshing: boolean; refresh: () => Promise<void> }; top?: boolean; title?: string; lead?: string; end?: ReactNode }) {
   const c = useColors(), inset = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={top ? 0 : inset.top + 44} style={{ flex: 1, backgroundColor: c.bg }}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top ? 0 : inset.top + BAR} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ padding: 16, paddingTop: top ? inset.top + 18 : 16, paddingBottom: inset.bottom + 40, gap: 28, width: "100%", maxWidth: 720, alignSelf: "center" }}
         refreshControl={view && <RefreshControl refreshing={view.refreshing} onRefresh={() => void view.refresh()} tintColor={c.brand} colors={[c.brand]} progressViewOffset={top ? inset.top : 0} />}>
         {title && <View style={[ui.row, { justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: -8 }]}><View style={{ flex: 1, gap: 2 }}><T size="h1" accessibilityRole="header">{title}</T>{Boolean(lead) && <Muted>{lead}</Muted>}</View>{end}</View>}
@@ -141,6 +141,8 @@ export function Segments<K extends string>({ items, value, onChange, label }: { 
 }
 
 /** Tabs that share the full width, with a line under the open one. */
+/** How tall the bar at the top is. On both phones the keyboard covers the app, so every screen makes room for it itself. */
+export const BAR = Platform.OS === "ios" ? 44 : 56;
 export function Tabs<K extends string>({ items, value, onChange, label }: { items: readonly (readonly [K, string])[]; value: K; onChange: (k: K) => void; label: string }) {
   const c = useColors(), [wide, setWide] = useState(0), at = Math.max(0, items.findIndex(([k]) => k === value)), x = useSharedValue(0), line = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] })), one = wide / items.length;
   useEffect(() => { x.set(withTiming(at * one, { duration: 220, easing: Easing.out(Easing.cubic) })); }, [x, at, one]);
@@ -183,7 +185,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   const c = useColors(), inset = useSafeAreaInsets();
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={[ui.row, { justifyContent: "space-between", paddingHorizontal: 16, paddingTop: Platform.OS === "ios" ? 14 : inset.top + 8, paddingBottom: 12, borderBottomWidth: 1, borderColor: c.line, backgroundColor: c.surface }]}><T size="h2" style={{ flex: 1 }} numberOfLines={2}>{title}</T><Press onPress={onClose} label="Close" style={ui.icon}><X size={22} color={c.muted} /></Press></View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: inset.bottom + 32, gap: 18 }}>{children}</ScrollView>
       </KeyboardAvoidingView>

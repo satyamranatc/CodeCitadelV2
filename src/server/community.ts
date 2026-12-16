@@ -36,13 +36,15 @@ async function peopleById(ids: Id[]) {
 /** True while this student's timer is running on a graded exam, when a place to ask for answers has to be shut. */
 export const inExam = async (user: ReadyUser) => user.role === "student" && writing(user.id);
 /** One trip to the database, remembered for one page view, because the layout and the page both ask. */
-const writing = cache(async (id: string) => {
-  const open = await Attempt.aggregate<Pick<AttemptDoc, "startedAt" | "extraMinutes"> & { exam: Pick<ExamDoc, "duration" | "kind">[] }>([
-    { $match: { studentId: oid(id), status: "in-progress", startedAt: { $gt: new Date(Date.now() - 12 * 3600_000) } } },
-    { $lookup: { from: Exam.collection.name, localField: "examId", foreignField: "_id", as: "exam", pipeline: [{ $project: { duration: 1, kind: 1 } }] } }, { $project: { startedAt: 1, extraMinutes: 1, exam: 1 } },
+const writing = cache(async (id: string) => (await writersAmong([id])).has(id));
+/** Which of these students are in a graded exam right now. */
+export async function writersAmong(ids: (string | Id)[]) {
+  const open = await Attempt.aggregate<Pick<AttemptDoc, "studentId" | "startedAt" | "extraMinutes"> & { exam: Pick<ExamDoc, "duration" | "kind">[] }>([
+    { $match: { studentId: { $in: ids.map((i) => oid(String(i))) }, status: "in-progress", startedAt: { $gt: new Date(Date.now() - 12 * 3600_000) } } },
+    { $lookup: { from: Exam.collection.name, localField: "examId", foreignField: "_id", as: "exam", pipeline: [{ $project: { duration: 1, kind: 1 } }] } }, { $project: { studentId: 1, startedAt: 1, extraMinutes: 1, exam: 1 } },
   ]);
-  return open.some(({ exam: [e], ...a }) => e && e.kind !== "quiz" && +new Date(a.startedAt) + (e.duration + (a.extraMinutes ?? 0)) * 60_000 > Date.now());
-});
+  return new Set(open.filter(({ exam: [e], ...a }) => e && e.kind !== "quiz" && +new Date(a.startedAt) + (e.duration + (a.extraMinutes ?? 0)) * 60_000 > Date.now()).map((a) => String(a.studentId)));
+}
 /** For pages: the member, or null while their exam runs. Every page asks, since a layout doesn't run again between pages. */
 export const openCommunity = cache(async (...roles: Role[]) => {
   const user = await requirePageUser(...roles);

@@ -13,12 +13,17 @@ import { GOAL, jokeFor } from "@/lib/unlock";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
 import { dayKey, isPast, youtubeId } from "@/lib/format";
 import { Announcement, Attempt, ClassroomNote, Classwork, Comment, Exam, Submission, User } from "@/lib/models";
+import { UserError } from "@/lib/action";
 import { AuthError, getUser, isStaff, requireUser, type ReadyUser } from "@/lib/session";
 import type { AnnouncementDoc, AttemptDoc, ClassworkDoc, ExamDoc, LinkItem, NoteDoc, SubmissionDoc, UserDoc } from "@/lib/types";
+import { COURSE_LEVELS, pageOfNotes } from "@/lib/courses";
+import { planOfGraph } from "@/lib/graph-plan";
+import type { Block } from "@/lib/notes-types";
 import { findClass, listClasses, progressIn, subjectOf } from "./classes";
 import { commentsFor } from "./comments";
 import { attendance, labs, reminders, studentDay, teacherDay, timetable } from "./app-day";
 import { activity, around, feed, inExam, onePost, profile, refuseInExam, repliesTo, reported } from "./community";
+import { courseFor, courses, learnersOf, lessonFor, type CourseCard } from "./courses";
 import { examsForStudent, resultsForStudent, studentHome, teacherHome } from "./dashboard";
 import { findExam, ownsExam, studentCanOpen } from "./exams";
 import { feedbackFor } from "./feedback";
@@ -26,6 +31,7 @@ import { insightsFor, studentCards } from "./home";
 import { leaderboard } from "./leaderboard";
 import { activeSession } from "./live";
 import { logicSummary, workbook } from "./logic";
+import { aethriaFor, chatRows, chatWith, messagesShut, unreadChats } from "./messages";
 import { performanceOf } from "./performance";
 import { planChoices, planView } from "./plan";
 import { reportFor } from "./report";
@@ -57,6 +63,8 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
     case "report": return user.role === "student" ? report(user, q.get("subject") ?? undefined) : null;
     case "attempts": return id ? attempt(user, id) : null;
     case "leaderboard": { await refuseLocked(user); const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, q.get("period") === "month")) satisfies A.Board; }
+    case "courses": return id ? (part ? lesson(user, id, part) : course(user, id)) : (await courses(user)).map(courseCard) satisfies A.CourseCard[];
+    case "messages": return id ? chat(user, id, q) : chats(user);
     case "community": return community(user, q, id, part);
     default: return null;
   }
@@ -253,6 +261,33 @@ async function attempt(user: ReadyUser, id: string): Promise<A.AttemptView | nul
   };
 }
 
+/* ---- Courses ---- */
+const courseCard = ({ id, topic, title, summary, level, art, published, by, students, count, seconds, mine }: CourseCard): A.CourseCard => ({ id, topic, title, summary, level: COURSE_LEVELS[level] ?? "", art, published, by, students, count, seconds, mine: mine && { done: mine.done, percent: mine.percent, next: mine.next, title: mine.title } });
+const parts = (s: { name: string; items: A.LessonRow[] }[]) => s.map((x) => ({ name: x.name, items: x.items.map(({ id, title, video, seconds }) => ({ id, title, video, seconds })) }));
+async function course(user: ReadyUser, id: string): Promise<A.CoursePage | null> {
+  const c = await courseFor(user, id);
+  return c && { ...courseCard(c), learn: c.learn, photo: c.photo, done: c.done, canEdit: c.canEdit, sections: parts(c.sections), learners: isStaff(user) ? await learnersOf(user, id) : [] };
+}
+/** The website's blocks, without the kinds that only its own chapters have. */
+const pieces = (l: Block[]): A.Piece[] => l.flatMap((b): A.Piece[] => b.t === "graph" ? [{ t: "graph", plan: planOfGraph(b), caption: b.caption }] : b.t === "code" ? [{ t: "code", text: b.sql, lang: b.lang ?? "text" }] : b.t === "note" ? [{ t: "note", kind: b.kind, blocks: pieces(b.blocks) }] : b.t === "ask" || b.t === "try" ? [{ t: "ask", q: b.q, blocks: pieces(b.blocks) }] : b.t === "art" ? [] : [b as A.Piece]);
+async function lesson(user: ReadyUser, id: string, which: string): Promise<A.Lesson | null> {
+  const v = await lessonFor(user, id, which); if (!v) return null;
+  const { course: c, lesson: l, n, start, done, before, after } = v;
+  return { id: l.id, section: l.section, title: l.title, video: l.video, notes: pieces(pageOfNotes(l.notes)), links: links(l.links), n, start, done, before, after, course: { id: c.id, title: c.title, art: c.art, count: c.count, sections: parts(c.sections) } };
+}
+
+/* ---- Messages ---- */
+async function chats(user: ReadyUser): Promise<A.Chats> {
+  const shut = await messagesShut(user); if (shut) return { shut, rows: [], aethria: null };
+  const rows = await chatRows(user);
+  return { shut, rows, aethria: await aethriaFor(user, rows) };
+}
+async function chat(user: ReadyUser, id: string, q: URLSearchParams): Promise<A.Chat | null> {
+  if (await messagesShut(user)) throw new UserError("Messages are closed to you right now.");
+  const one = (k: string) => { const v = q.get(k); return v && isValidObjectId(v) ? v : undefined; };
+  return isValidObjectId(id) ? chatWith(user, id, { after: one("after"), before: one("before") }) : null;
+}
+
 /* ---- Community ---- */
 async function community(user: ReadyUser, q: URLSearchParams, id?: string, sub?: string) {
   await refuseInExam(user);
@@ -260,7 +295,7 @@ async function community(user: ReadyUser, q: URLSearchParams, id?: string, sub?:
     const tab = q.get("tab") ?? "all", query = { tab, tag: q.get("tag")?.slice(0, 30) || undefined, by: q.get("by") ?? undefined, before: q.get("before") ?? undefined };
     return feed(user, query) satisfies Promise<A.FeedPage>;
   }
-  if (id === "around") return around(user) satisfies Promise<A.Around>;
+  if (id === "around") { const [near, unread] = await Promise.all([around(user), unreadChats(user)]); return { ...near, unread } satisfies A.Around; }
   if (id === "activity") return (await activity(user)).map((r) => ({ ...r, at: at(r.at) })) satisfies A.Activity[];
   if (id === "reports") return isStaff(user) ? reported(user) : null;
   if (id === "people" && sub) { const p = await profile(sub, user); return p && ({ ...p, since: at(p.since) } satisfies A.Profile); }

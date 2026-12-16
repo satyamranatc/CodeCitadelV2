@@ -7,6 +7,7 @@ import { addLessons, addPicture, deleteCourse, deleteLesson, keepPlace, markLess
 import { courseFor, courses, goOn, learnersOf, lessonFor } from "@/server/courses";
 
 let me: ReadyUser;
+vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
 vi.mock("@/lib/cloud-photos", () => ({ cloudPhotos: () => false, putPhoto: async () => {}, dropPhoto: async () => {} }));
 vi.mock("@/lib/ai", () => ({ groqConfigured: () => false, draftNotes: async () => ({ notes: "x" }) }));

@@ -10,7 +10,9 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
 import { classForAction } from "../classes";
 
-import { refuseBadWords } from "../moderate";import { startPlan } from "./plan";
+import { refuseBadWords } from "../moderate";
+import { push } from "../push";
+import { startPlan } from "./plan";
 
 const STAFF = ["teacher", "admin"] as const;
 const refresh = (id: string) => revalidatePath(`/classes/${id}`, "layout");
@@ -104,9 +106,10 @@ export async function removeStudent(input: unknown) {
 /* ---- Stream ---- */
 export async function postAnnouncement(input: unknown) {
   return run([...STAFF], z.object({ id: zId, message: zText(4000, "Announcement") }), input, async ({ id, message }, user) => {
-    await classForAction(id, user, true);
+    const { batch } = await classForAction(id, user, true);
     // The original site requires a title, so the first line doubles as one there.
     await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student" });
+    push(batch.students, { title: batch.name, body: message, href: `/classes/${id}`, channel: "reminders" });
     refresh(id);
     return { message: "Announcement posted" };
   });
@@ -158,11 +161,13 @@ export async function saveClasswork(input: unknown) {
     code: zCode.nullable().optional(),
   });
   return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, ...d }, user) => {
-    await classForAction(id, user, true);
+    const { batch } = await classForAction(id, user, true), old = classworkId ? await Classwork.findOne({ _id: classworkId, batch: id }).select("status").lean<ClassworkDoc>() : null;
     const isAssignment = d.type === "assignment";
     const doc = { ...d, ...(isAssignment ? {} : { code: null }), dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
     if (classworkId) await Classwork.updateOne({ _id: classworkId, batch: id }, doc);
     else classworkId = String((await Classwork.create({ ...doc, batch: id, createdBy: user.id }))._id);
+    // Only the first time it is published. Fixing a spelling mistake is no news.
+    if (d.status === "published" && old?.status !== "published") push(batch.students, { title: isAssignment ? "New assignment" : "New notes in class", body: `${d.title}, ${batch.name}`, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders" });
     refresh(id);
     return { message: d.status === "draft" ? "Draft saved" : "Published to the class", data: { id: classworkId } };
   });
@@ -219,6 +224,7 @@ export async function returnWork(input: unknown) {
     await Submission.updateOne({ classwork: classworkId, student: studentId }, {
       $set: { grade, feedback, status: "returned", returnedAt: new Date() }, $setOnInsert: { batch: id },
     }, { upsert: true });
+    push([studentId], { title: "Your work was returned", body: work.title, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders", tag: `work:${classworkId}` });
     refresh(id);
     return { message: "Returned to student" };
   });

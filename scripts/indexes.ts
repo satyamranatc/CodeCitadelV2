@@ -22,7 +22,7 @@ const OWN: Spec[] = [
   ["communitychats", { people: 1, "last.at": -1 }], ["communitychatmessages", { chat: 1, _id: -1 }], ["communitychatmessages", { createdAt: 1 }, { expireAfterSeconds: 365 * 86_400 }],
   ["communityblocks", { by: 1 }], ["communityblocks", { who: 1 }],
   ["solves", { user: 1, solvedAt: 1 }], ["designs", { user: 1, solvedAt: 1 }], ["projectideas", { published: 1, _id: -1 }], ["projectbuilds", { idea: 1 }], ["videocourses", { published: 1, _id: -1 }], ["videocourseprogress", { course: 1 }], ["videocourseprogress", { user: 1, at: -1 }], ["communityposts", { kind: 1, _id: -1 }], ["communityposts", { group: 1, _id: -1 }],
-  ["appsessions", { user: 1 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
+  ["appsessions", { user: 1 }], ["appdevices", { user: 1 }], ["appdevices", { session: 1 }], ["appdevices", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
   ["ratelimits", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
 ];
 const ORIGINAL: Spec[] = [

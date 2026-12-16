@@ -5,11 +5,12 @@ import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
 import { draftNotes as askForNotes } from "@/lib/ai";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { COURSE_ART, inOrder, MAX_LESSONS, moved, NOTES_MAX, percentOf, picturesIn, TOPICS, videoOf } from "@/lib/courses";
-import { Course, CourseProgress, PostImage } from "@/lib/models";
+import { Course, CourseProgress, PostImage, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ArtName } from "@/lib/roadmaps";
 import type { ReadyUser } from "@/lib/session";
 import type { CourseDoc, Id, LessonDoc } from "@/lib/types";
+import { push } from "../push";
 import { mayEditCourse, progressId, topicNames } from "../courses";
 
 const STAFF = ["teacher", "admin"] as const;
@@ -44,7 +45,8 @@ export async function publishCourse(input: unknown) {
   return run([...STAFF], z.object({ id: zId, on: z.boolean() }), input, async ({ id, on }, user) => {
     const c = await own(id, user);
     if (on && !c.lessons.some((l) => l.video || l.notes.trim())) throw new UserError("Add at least one lesson with a video or notes before you publish.");
-    await Course.updateOne({ _id: id }, { $set: { published: on } }); refresh();
+    await Course.updateOne({ _id: id }, { $set: { published: on, ...(on && { told: true }) } }); refresh();
+    if (on && !c.told) push(() => User.distinct("_id", { role: "student" }), { title: `New course: ${c.title}`, body: c.summary || `${c.topic}, ${c.lessons.length} ${c.lessons.length === 1 ? "lesson" : "lessons"}`, href: `/learn/${id}`, channel: "community", tag: `course:${id}` });
     return { message: on ? "Published. Every student can see it now." : "Hidden. Students can't see it until you publish it again." };
   });
 }

@@ -14,6 +14,7 @@ import { notifyFollow, notifyFollowersOfPost, notifyLike, notifyReply } from "..
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
+import { push } from "../push";
 import { apartFrom, canModerate, mayDelete, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
@@ -93,7 +94,10 @@ export async function replyTo(input: unknown) {
     if (!post) throw new UserError("That post has been removed.");
     await Reply.create({ post: id, author: user.id, text });
     await tell(post.author, user, "reply", id);
-    if (String(post.author) !== user.id && !(await apartFrom(user.id)).includes(String(post.author))) after(() => notifyReply(post.author, user.name, id, text));
+    if (String(post.author) !== user.id && !(await apartFrom(user.id)).includes(String(post.author))) {
+      after(() => notifyReply(post.author, user.name, id, text));
+      push([post.author], { title: `${user.name} replied to your post`, body: text, href: `/community/${id}`, channel: "community", tag: `reply:${id}` });
+    }
     after(() => aethriaAnswersReply(id, { id: user.id, name: user.name }, text));
     refresh();
     return { data: await repliesTo(id, user) };
@@ -169,7 +173,10 @@ export async function follow(input: unknown) {
     if (on && !(await User.exists({ _id: id, role: { $ne: null } }))) throw new UserError("That person has left.");
     if (on && (await apartFrom(user.id)).includes(id)) throw new UserError("You can't follow this person.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
-    if (on && (await tell(id, user, "follow"))) after(() => notifyFollow(id, user.id, user.name));
+    if (on && (await tell(id, user, "follow"))) {
+      after(() => notifyFollow(id, user.id, user.name));
+      push([id], { title: `${user.name} follows you`, body: "See their profile, or follow them back.", href: `/community/people/${user.id}`, channel: "community" });
+    }
     refresh();
   });
 }
