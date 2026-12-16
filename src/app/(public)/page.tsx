@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { Citadel } from "@/components/citadel";
 import { ExamStage } from "@/components/exam-stage";
+import { Hero } from "@/components/hero";
 import Link from "@/components/link";
 import { LiveDemo } from "@/components/live-demo";
 import { Story } from "@/components/story";
 import { Badge, buttonClass, LinkButton } from "@/components/ui";
-import { SUBJECTS } from "@/lib/notes";
+import { isReady, SUBJECTS } from "@/lib/notes";
 import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
 import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_NAME, SITE_URL, WINDOWS_APP } from "@/lib/site";
 
@@ -23,6 +24,8 @@ const INSIDE: { who: string; items: [name: string, what: string][] }[] = [
   { who: "For students", items: [
     ["Live class", "Answer questions as they're asked, from a phone or a laptop. Joining marks you present."],
     ["Labs", "Write and run code in 18 languages, right in the browser, and see how much you practise each day."],
+    ["Communication", "Speak to a voice coach. Learn English from the first sentence, and how to explain a topic in an interview."],
+    ["Courses", "Video lessons from your teachers, with notes beside them and your place remembered."],
     ["Roadmaps", "Every subject split into modules, with practice assignments and a record of what you've finished."],
     ["Assignments", "Due dates, private questions to your teacher, and work returned with marks."],
     ["Results", "Your score, rank and answer review, once your teacher releases them."],
@@ -47,7 +50,12 @@ const START = [
   ["Start learning", "Live classes, assignments and exams show up on your home screen when they're due."],
 ];
 
+/** The first few are what people ask Google and AI assistants, so each answer makes sense on its own. */
 const QUESTIONS = [
+  ["What is CodeCitadel?", "CodeCitadel is the online classroom of The Prime Step, a computer institute in Indore. Students join live classes, practise code in the browser, learn to speak in interviews, and take exams that come back with clear feedback."],
+  ["Is CodeCitadel free?", "The notes and practice problems are free for everyone, with no account. Classes are for students of The Prime Step, whose courses and fees are on its own website."],
+  ["What can I learn here?", "Python, SQL, AI and Generative AI have full notes. There are also solved problems in Python, Java, JavaScript, SQL and DSA, labs for 18 languages, and roadmaps for web development, data and DevOps."],
+  ["Can a complete beginner start?", "Yes. The notes start from zero, with everyday examples and simple English. Python is the first subject we suggest."],
   ["Do I need a laptop for a live class?", "No. Live questions, assignments and exams all work in a phone's browser. There is also an Android app you can download from this page."],
   ["What happens if my internet drops during an exam?", "Keep going. Your answers stay on your device and are sent when you're back online. The timer keeps running, and your teacher can add time."],
   ["How are exams kept fair?", "Questions and options are shuffled for each student. Your teacher can see if you leave the exam, paste text or open it on a second device."],
@@ -72,7 +80,7 @@ const WIDE = "mx-auto max-w-7xl px-4 sm:px-8";
 export default function Landing() {
   return (
     <>
-      <Story steps={STEPS} castle={<Citadel className="size-full" />}>
+      <Hero>
         <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
           Learn to code at <a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a>
         </h1>
@@ -81,14 +89,19 @@ export default function Landing() {
           <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">I&rsquo;m a student</LinkButton>
           <LinkButton href="/login?as=teacher" variant="secondary" className="min-h-13! px-6! text-lg">I&rsquo;m a teacher</LinkButton>
         </div>
-      </Story>
+      </Hero>
 
       <section className="border-y border-line">
         <div className={`${WIDE} grid gap-x-12 gap-y-4 py-10 lg:grid-cols-[14rem_1fr] lg:items-baseline`}>
-          <h2 className="text-lg">{SUBJECTS.length} subjects of notes. Python and SQL are ready, and the rest are on the way</h2>
+          <h2 className="text-lg">{SUBJECTS.length} subjects of notes. {new Intl.ListFormat("en").format(SUBJECTS.filter(isReady).map((s) => s.name))} are ready, and the rest are on the way</h2>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg text-muted">{SUBJECTS.map((s) => <li key={s.slug}><Link href={`/notes/${s.slug}`} className="hover:text-ink hover:underline hover:underline-offset-4">{s.name}</Link></li>)}</ul>
         </div>
       </section>
+
+      <Story steps={STEPS} castle={<Citadel className="size-full" />}>
+        <h2 className="max-w-[13ch] text-[1.875rem] leading-[1.1] tracking-[-0.02em] sm:text-6xl sm:leading-[1.04] sm:tracking-[-0.03em] xl:text-[4.25rem]">Nobody climbs a castle in one jump.</h2>
+        <p className="mt-6 max-w-[42ch] text-lg text-muted sm:text-xl">You take the next step, then the one after it. Every class, exam and lab here shows you which step that is.</p>
+      </Story>
 
       <section className={`${WIDE} py-20 sm:py-32`}>
         <div data-reveal className="grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
@@ -194,7 +207,8 @@ export default function Landing() {
       </section>
       <JsonLd graph={[
         { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, alternateName: ["CodeCitadel", "CodeCitadel The Prime Step"], description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
-        { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },
+        { "@type": "WebPage", "@id": `${SITE_URL}/#page`, url: `${SITE_URL}/`, name: SITE_NAME, isPartOf: { "@id": `${SITE_URL}/#website` }, about: { "@id": `${SITE_URL}/#org` }, inLanguage: "en-IN" },
+        { "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "CodeCitadel", url: SITE_URL, description: DESCRIPTION, applicationCategory: "EducationalApplication", operatingSystem: "Any", featureList: INSIDE.flatMap((g) => g.items.map(([name]) => name)), browserRequirements: "Requires a modern web browser", isAccessibleForFree: true, provider: { "@id": `${SITE_URL}/#org` }, creator: { "@id": `${SITE_URL}/#author` } },
         ORG, PERSON,
         { "@type": "FAQPage", mainEntity: QUESTIONS.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
       ]} />

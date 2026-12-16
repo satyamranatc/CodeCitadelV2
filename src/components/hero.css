@@ -1,0 +1,46 @@
+/* The light on the landing page. `--x` is where it falls, measured across the app's window. */
+.hero {
+  --x: 73%; --glow: #a5b4fc; --deep: #6366f1; --core: #4f46e5; --hot: #ffffff; --warm: #fbbf24; --soft: 0.55;
+  position: relative; isolation: isolate; overflow-x: clip; padding: 4.5rem max(1rem, calc((100vw - 76rem) / 2)) 0;
+  background: linear-gradient(to bottom, transparent, var(--sunken));
+}
+.dark .hero { --glow: #6366f1; --deep: #4f46e5; --core: #c7d2fe; --hot: #ffffff; --warm: #fcd34d; --soft: 0.8; background: none; }
+.hero-words { position: relative; z-index: 2; max-width: 43rem; }
+.hero-app { position: relative; margin-top: 6.5rem; }
+
+.beam { position: absolute; z-index: 0; bottom: 100%; left: var(--x); width: 0; height: 46rem; pointer-events: none; }
+.beam > span { position: absolute; }
+.beam-wide, .beam-mid, .beam-core { bottom: 0; transform-origin: top; animation: beam-fall 1100ms cubic-bezier(0.3, 0, 0.1, 1) backwards; }
+.beam-wide { left: -17rem; width: 34rem; height: 100%; opacity: var(--soft); background: linear-gradient(to bottom, transparent 4%, var(--glow)); mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.16) 26%, #000 50%, rgb(0 0 0 / 0.16) 74%, transparent); }
+.beam-mid { left: -3.5rem; width: 7rem; height: 100%; opacity: 0.85; background: linear-gradient(to bottom, transparent, var(--deep) 70%, var(--glow)); mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.3) 35%, #000 50%, rgb(0 0 0 / 0.3) 65%, transparent); }
+.beam-core { left: -2px; width: 4px; height: 100%; border-radius: 4px; background: linear-gradient(to bottom, transparent, var(--core) 45%, var(--hot) 92%); }
+/* Where it lands: a wide soft pool, then a small hot one. */
+.beam-flare, .beam-hot { bottom: 0; animation: beam-land 900ms 750ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: bottom; }
+.beam-flare { bottom: -15rem !important; left: -36rem; width: 72rem; height: 30rem; transform-origin: center !important; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 85%, transparent), color-mix(in srgb, var(--glow) 32%, transparent) 42%, transparent); }
+.beam-hot { left: -14rem; width: 28rem; height: 7rem; background: radial-gradient(50% 100% at 50% 100%, var(--hot), color-mix(in srgb, var(--warm) 60%, transparent) 30%, transparent 78%); }
+.beam-block { bottom: 100%; opacity: 0; animation: block-fall linear infinite; will-change: transform, opacity; }
+
+.hero-buddy { position: absolute; z-index: 2; bottom: calc(100% - 7px); left: var(--x); width: 7.5rem; height: 7.5rem; translate: -50% 0; animation: buddy-land 700ms 900ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+/* The edge of the window catches the light. */
+.hero-rim { position: absolute; z-index: 3; top: -1px; left: 12px; right: 12px; height: 2px; border-radius: 2px; background: radial-gradient(60% 100% at var(--x) 50%, var(--hot), var(--warm) 14%, var(--deep) 42%, transparent); animation: rim 1100ms 800ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: var(--x); }
+.hero-app > .day { position: relative; z-index: 1; }
+.hero-app > .day::before { content: ""; position: absolute; z-index: 4; inset: 0; border-radius: 16px 16px 0 0; pointer-events: none; background: radial-gradient(34rem 12rem at var(--x) 0, color-mix(in srgb, var(--glow) 30%, transparent), transparent); }
+
+@keyframes beam-fall { from { transform: scaleY(0); opacity: 0; } }
+@keyframes beam-land { from { transform: scale(0.2, 0); opacity: 0; } }
+@keyframes rim { from { transform: scaleX(0); opacity: 0; } }
+@keyframes buddy-land { from { transform: translateY(-2.5rem); opacity: 0; } }
+@keyframes block-fall { from { transform: translateY(0) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 78% { opacity: 1; } to { transform: translateY(40rem) rotate(8deg); opacity: 0; } }
+
+@media (max-width: 1023px) {
+  .hero { --x: 50%; padding-top: 2.5rem; }
+  .hero-app { margin-top: 11.5rem; }
+  .beam { height: 12rem; }
+  .beam-wide { left: -10rem; width: 20rem; }
+  .beam-flare { bottom: -7rem !important; left: -14rem; width: 28rem; height: 14rem; }
+  .beam-hot { left: -8rem; width: 16rem; height: 4rem; }
+  .hero-buddy { width: 6.5rem; height: 6.5rem; }
+  .beam-block { display: none; }
+}
+/* Nothing to pause for: without motion the light is simply on. */
+@media (prefers-reduced-motion: reduce) { .beam-block { display: none; } }

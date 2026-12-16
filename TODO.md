@@ -4,7 +4,7 @@ Last updated: 17 December 2026. Do the sections in order: each one needs the one
 
 ## 1. Website settings
 
-- [ ] Add the new database indexes once on production: `npm run db:indexes`, with the production `MONGODB_URI`. It only adds, it never deletes. Courses, messages and push need it.
+- [ ] Add the new database indexes once on production: `npm run db:indexes`, with the production `MONGODB_URI`. It only adds, it never deletes. Courses, messages and push need it, and report cards and exam lists get faster.
 - [ ] Check that `CRON_SECRET` is set on Vercel. Aethria's two daily posts need it. Redeploy after adding it.
 
 ## 2. Push notifications (Firebase)
@@ -53,6 +53,6 @@ After this, changes to screens and words reach phones with `npm run update`, wit
 
 ## Later
 
-- [ ] Update the architecture document (HTML and PDF) with Courses, the new app and push
+- [ ] Add the site to Google Search Console and Bing Webmaster Tools, and submit `/sitemap.xml` in both. ChatGPT's search uses Bing. This needs your own accounts.
 - [ ] Before the Play Store or App Store: a privacy policy page, and account deletion that starts in the app
 - [ ] iPhone app: needs an Apple Developer membership

@@ -65,6 +65,21 @@ function LogoFace({ logo }: { logo: CodeLogo }) {
 const DRAWN = ["JavaScript", "Python", "React", "Java"].map((name) => CODE_LOGOS.find((l) => l.name === name)!);
 const FACE = 1.2 * Z / 100;
 
+function Cube({ logo }: { logo: CodeLogo }) {
+  return (
+    <>
+      <path d={quad(at(0, 0, 1.2), at(1, 0, 1.2), at(1, 1, 1.2), at(0, 1, 1.2))} fill={logo.top} />
+      <g transform={`matrix(${W / 100} ${H / 100} 0 ${FACE} ${-W} ${H - 1.2 * Z})`}><LogoFace logo={logo} /></g>
+      <g transform={`matrix(${W / 100} ${-H / 100} 0 ${FACE} 0 ${2 * H - 1.2 * Z})`}><LogoFace logo={logo} /><rect width={100} height={100} fill="#000" opacity={0.28} /></g>
+    </>
+  );
+}
+/** One language block by itself. */
+export function CodeCube({ name, className, style }: { name: string; className?: string; style?: React.CSSProperties }) {
+  const logo = CODE_LOGOS.find((l) => l.name === name);
+  return logo ? <svg viewBox="-23 -26.5 46 52.5" className={className} style={style} aria-hidden><Cube logo={logo} /></svg> : null;
+}
+
 export function Citadel({ className }: { className?: string }) {
   return (
     <svg viewBox="-290 -172 580 580" className={cx("animate-[drift_9s_ease-in-out_infinite]", className)} role="img" aria-label="A floating citadel with a staircase leading up to its tallest tower">
@@ -77,11 +92,7 @@ export function Citadel({ className }: { className?: string }) {
       {LOOSE.map((b, n) => {
         const logo = DRAWN[n % DRAWN.length]!;
         return (
-          <g key={b.x} transform={`translate(${b.x} ${b.y}) scale(${Math.max(b.s, 0.75) * 1.6})`}>
-            <path d={quad(at(0, 0, 1.2), at(1, 0, 1.2), at(1, 1, 1.2), at(0, 1, 1.2))} fill={logo.top} />
-            <g transform={`matrix(${W / 100} ${H / 100} 0 ${FACE} ${-W} ${H - 1.2 * Z})`}><LogoFace logo={logo} /></g>
-            <g transform={`matrix(${W / 100} ${-H / 100} 0 ${FACE} 0 ${2 * H - 1.2 * Z})`}><LogoFace logo={logo} /><rect width={100} height={100} fill="#000" opacity={0.28} /></g>
-          </g>
+          <g key={b.x} transform={`translate(${b.x} ${b.y}) scale(${Math.max(b.s, 0.75) * 1.6})`}><Cube logo={logo} /></g>
         );
       })}
     </svg>

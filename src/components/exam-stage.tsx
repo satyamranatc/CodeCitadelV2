@@ -1,5 +1,4 @@
 "use client";
-import { useSyncExternalStore } from "react";
 import { Button } from "./stage/controls/Button";
 import { Avatar } from "./stage/parts/Avatar";
 import { Phone } from "./stage/phone";
@@ -7,6 +6,7 @@ import { Roll } from "./stage/motion/Roll";
 import { Stage } from "./stage/stage";
 import { Bar, Window } from "./stage/window";
 import type { Act } from "./stage/act";
+import { useDark } from "./use-dark";
 import "./exam-stage.css";
 
 // One event on two screens. Kabir answers on a phone, the connection drops and comes back with
@@ -30,13 +30,6 @@ const script = async (a: Act<S>) => {
 const OTHERS = [{ name: "Ishita Jain", done: 10, time: "12:40" }, { name: "Rohan Gupta", done: 9, time: "12:40" }];
 const OPTIONS = [["A", "[1, 2, 3]"], ["B", "[1, 2, 3, 4]"], ["C", "[4]"], ["D", "Error"]] as const;
 
-const watchTheme = (changed: () => void) => {
-  const m = new MutationObserver(changed);
-  m.observe(document.documentElement, { attributeFilter: ["class"] });
-  return () => m.disconnect();
-};
-const isDark = () => document.documentElement.classList.contains("dark");
-
 function Student({ name, done, time, status, warn, focus }: { name: string; done: number; time: string; status: string; warn?: boolean; focus?: boolean }) {
   return (
     <div className="xs-row" data-focus={focus || undefined}>
@@ -49,7 +42,7 @@ function Student({ name, done, time, status, warn, focus }: { name: string; done
 }
 
 export function ExamStage() {
-  const dark = useSyncExternalStore(watchTheme, isDark, () => false);
+  const dark = useDark();
   return (
     <div role="img" aria-label="A student's phone loses its connection during an exam and keeps every answer, while the teacher watches on the monitor and adds five minutes">
       <Stage<S> width={1080} height={540} compact={{ below: 760, width: 358, height: 640 }} initial={START} poster={{ picked: true, net: "back", added: true }}

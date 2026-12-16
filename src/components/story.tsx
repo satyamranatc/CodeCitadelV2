@@ -4,10 +4,10 @@ import { START, type View } from "./citadel-map";
 import { cx } from "./ui";
 
 /**
- * The top of the landing page. On large screens it stays in place while you scroll: the castle turns, and a
+ * The castle on the landing page. On large screens it stays in place while you scroll: the castle turns, and a
  * block climbs its stairs as the text changes. GSAP ties that to the scroll and Three.js (WebGL) draws it.
- * The server's drawing and words show first. Neither library is fetched until someone starts using the page
- * or it has been quiet for a while, and never for people who prefer less motion or are saving data.
+ * The server's drawing and words show first. Neither library is fetched until someone scrolls near it,
+ * and never for people who prefer less motion or are saving data.
  */
 export function Story({ children, castle, steps }: { children: ReactNode; castle: ReactNode; steps: [title: string, body: string][] }) {
   const root = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null);
@@ -54,12 +54,11 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         stops.push(() => { stop(); canvas.remove(); });
       } catch { canvas.remove(); } // No WebGL here: the drawing stays.
     };
-    const events = ["pointermove", "scroll", "keydown", "touchstart"] as const;
+    // It sits further down the page now, so nothing is fetched for people who never get that far.
+    const near = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) go(); }, { rootMargin: "400px" });
     const go = () => { cleanup(); void scroll().catch(() => {}); if ("requestIdleCallback" in window) requestIdleCallback(() => void draw(), { timeout: 600 }); else setTimeout(draw, 100); };
-    const cleanup = () => { events.forEach((e) => removeEventListener(e, go)); clearTimeout(timer); };
-    events.forEach((e) => addEventListener(e, go, { once: true, passive: true }));
-    const timer = setTimeout(go, 6000);
-    if (scrollY > 0) go();
+    const cleanup = () => near.disconnect();
+    near.observe(root.current!);
     return () => { gone = true; cleanup(); stops.forEach((s) => s()); setReady(false); };
   }, []);
 

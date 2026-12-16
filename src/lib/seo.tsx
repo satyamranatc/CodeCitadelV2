@@ -11,7 +11,7 @@ export const seo = ({ path, title, description, type = "website", plain, ownCard
 });
 
 export const ORG = { "@type": "EducationalOrganization", "@id": `${SITE_URL}/#org`, name: "The Prime Step", url: PRIME_STEP, address: { "@type": "PostalAddress", addressLocality: "Indore", addressRegion: "Madhya Pradesh", addressCountry: "IN" } };
-export const PERSON = { "@type": "Person", "@id": `${SITE_URL}/#author`, name: AUTHOR.name, alternateName: AUTHOR.alternateName, url: AUTHOR.url };
+export const PERSON = { "@type": "Person", "@id": `${SITE_URL}/#author`, name: AUTHOR.name, alternateName: AUTHOR.alternateName, url: AUTHOR.url, jobTitle: "Teacher and software developer", worksFor: { "@id": `${SITE_URL}/#org` }, sameAs: ["https://github.com/satyamranatc"] };
 export const crumbs = (trail: [name: string, path: string][]) => ({ "@type": "BreadcrumbList", itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${SITE_URL}${path === "/" ? "" : path}` })) });
 
 export const JsonLd = ({ graph }: { graph: object[] }) => (
