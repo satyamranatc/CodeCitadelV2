@@ -1,5 +1,5 @@
 /** Light colouring for code people only read, such as a classmate's or teacher's screen in a live lab. The real editor does its own. */
-export type Kind = "word" | "text" | "number" | "note" | "";
+export type Kind = "word" | "text" | "number" | "note" | "call" | "";
 export type Piece = [kind: Kind, text: string];
 
 const WORDS = new Set("abstract and as async await bool boolean break case catch char class const continue def default del do done double echo elif else end enum except export extends false False final finally fi float fn for foreach from func function fun go if impl implements import in include int interface is lambda let long match mut namespace new nil None not null NULL or package pass private protected pub public raise return self static string struct switch then this throw True true try type typeof undefined using val var void while with yield".split(" "));
@@ -26,7 +26,7 @@ export function colorLines(code: string, lang: string, file = ""): Piece[][] {
   for (const m of code.matchAll(rules(lang, file))) {
     const [all, note, text, number, name] = m;
     put("", code.slice(at, m.index));
-    put(note ? "note" : text ? "text" : number ? "number" : name && (markup || WORDS.has(name) || (lang === "mysql" && SQL.has(name.toLowerCase()))) ? "word" : "", all);
+    put(note ? "note" : text ? "text" : number ? "number" : name && (markup || WORDS.has(name) || (lang === "mysql" && SQL.has(name.toLowerCase()))) ? "word" : name && !markup && /^\s*\(/.test(code.slice(m.index + all.length, m.index + all.length + 3)) ? "call" : "", all);
     at = m.index + all.length;
   }
   put("", code.slice(at));

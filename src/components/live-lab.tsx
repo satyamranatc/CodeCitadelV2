@@ -141,7 +141,7 @@ function changedLine(before: string, after: string) {
   return j;
 }
 
-const COLOR: Record<Kind, string | undefined> = { word: "text-brand-strong", text: "text-[#0b7050] dark:text-[#6ee7b7]", number: "text-warn", note: "text-muted italic", "": undefined };
+const COLOR: Record<Kind, string | undefined> = { word: "text-brand-strong", text: "text-[#0b7050] dark:text-[#6ee7b7]", number: "text-warn", note: "text-muted italic", call: "text-[#0369a1] dark:text-[#7dd3fc]", "": undefined };
 /** Someone else's code, read-only and up to date. It marks the line being typed and keeps it in view. */
 function CodeView({ title, lang, lead, sub, end, code, empty, onOpen }: { title: string; lang: string; lead?: ReactNode; sub?: ReactNode; end?: ReactNode; code: LiveCode | undefined; empty: string; onOpen?: () => void }) {
   const [pick, setPick] = useState(""), files = code?.files ?? [], file = files.find((f) => f.name === pick) ?? files[0], text = file?.content ?? "", name = file?.name ?? "";

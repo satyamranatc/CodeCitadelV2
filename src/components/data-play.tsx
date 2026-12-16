@@ -7,7 +7,7 @@ import { planSql, readSql, type SqlRun } from "@/lib/data-lab/sql-run";
 import { plural } from "@/lib/format";
 import { runnerFailed } from "./checks";
 import { CodeArea } from "./code-area";
-import { CellOut, DataTable, SqlOut } from "./data-room";
+import { CellOut, DataTable, SqlOut, wordsFor } from "./data-room";
 import { FocusButton } from "./focus";
 import { ArrowLeft, Database, Play, Plus, Trash2 } from "./icons";
 import Link from "./link";
@@ -72,12 +72,12 @@ export function DataPlay({ track, setup, tables, files, drawing }: { track: Trac
             <p className="mt-4 mb-2 text-sm text-muted">{chosen.about} It is loaded as <code className="font-mono text-ink">df</code>.</p><DataTable head={rowsOf(chosen.csv)[0]!} rows={rowsOf(chosen.csv).slice(1)} /></div>}
         </section>
         <section aria-label={sql ? "SQL editor" : "Notebook"} className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", side === "code" ? "flex" : "hidden")}>
-          {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface"><div className="min-h-0 flex-[2]"><CodeArea lang="mysql" file="play.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run(cells, 0)} maxLength={30_000} /></div>
+          {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface"><div className="min-h-0 flex-[2]"><CodeArea lang="mysql" file="play.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run(cells, 0)} maxLength={30_000} words={{ tables }} /></div>
             <h2 className="border-y border-line px-4 py-2.5 text-base">Output</h2><div aria-live="polite" aria-busy={busy !== null} className={cx("min-h-0 flex-[3] overflow-y-auto overscroll-contain p-4 transition-opacity", busy !== null && "opacity-60")}>{ran ? <SqlOut run={ran} /> : <p className="text-muted">{busy !== null ? "Starting MySQL. The first run takes a few seconds." : "Press Run and see what comes back."}</p>}</div></div>
           : <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">{cells.map((c, i) => (
             <div key={c.key} className="overflow-hidden rounded-2xl border border-line bg-surface focus-within:border-brand-mid">
               <div className="flex min-h-12 items-center gap-1 border-b border-line pr-1.5 pl-2"><Button variant="quiet" size="sm" className="min-h-11!" onClick={() => void run(cells, i)} disabled={busy !== null}><Play filled aria-hidden className={cx(busy === c.key && "animate-pulse")} />{busy === c.key ? "Running" : "Run"}</Button><span className="num flex-1 font-mono text-sm text-muted">[{c.n || " "}]</span>{cells.length > 1 && <Button variant="quiet" size="sm" className="min-h-11! text-muted!" aria-label={`Delete cell ${i + 1}`} disabled={busy !== null} onClick={() => setCells(cells.filter((x) => x.key !== c.key))}><Trash2 aria-hidden /></Button>}</div>
-              <div className="min-h-24"><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(cells, i)} maxLength={20_000} /></div>
+              <div className="min-h-24"><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(cells, i)} maxLength={20_000} words={wordsFor(chosen, cells.filter((x) => x !== c).map((x) => x.code), true)} /></div>
               {c.out && <div aria-live="polite" className={cx("border-t border-line p-4 transition-opacity", busy === c.key && "opacity-60")}><CellOut out={c.out} /></div>}
             </div>))}
             <Button variant="secondary" size="sm" className="min-h-11!" onClick={() => setCells([...cells, { key: next.current++, code: "", out: null, n: 0 }])}><Plus aria-hidden />Add cell</Button></div>}
