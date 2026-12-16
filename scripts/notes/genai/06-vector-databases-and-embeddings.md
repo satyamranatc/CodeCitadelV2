@@ -2,7 +2,12 @@
 > Turning text into semantic vectors, running similarity search with Cosine Similarity, how vector indexing works, comparing FAISS, ChromaDB, Pinecone, and Qdrant, and filtering by metadata.
 ---
 ## What is a Vector Database?
-Traditional SQL databases excel at exact lookups (`WHERE email = 'asha@example.com'`) and range queries (`WHERE score >= 80`). They struggle with **meaning-based search**: searching for *"laptop won't turn on"* won't match a help article titled *"Fixing power button and battery boot issues"* because they share almost no exact words.
+Imagine a **giant GPS map of meaning**. On this map, `"laptop won't turn on"` and `"battery boot issue"` live right next door on the same street — even though they don't share a single word! Meanwhile, `"chocolate cake recipe"` lives on a completely different continent.
+
+@art compare
+{"left":{"title":"Traditional Keyword / SQL Search","sub":"Matches exact letters","points":["Searching 'laptop dead' misses 'battery issue'","Great for exact IDs, emails, prices, and dates","Has zero idea that two phrases mean the same thing","Breaks as soon as a user uses a synonym"]},"right":{"title":"Vector Database Search","sub":"Matches real meaning","points":["Turns every sentence into a GPS coordinate (embedding)","Finds nearby meanings even with totally different words","Searches millions of documents in milliseconds","Combines meaning search with metadata filters"]}}
+Why Vector Databases power modern AI search and RAG.
+@end
 
 A **Vector Database** stores dense numerical embeddings (`[0.012, -0.44, 0.89, ...]`) alongside your documents and metadata, letting you retrieve the top-K items closest in **meaning** out of millions in milliseconds.
 

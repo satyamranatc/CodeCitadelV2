@@ -2,11 +2,11 @@
 > Understanding LangChain architecture (models, prompt templates, output parsers, LCEL runnables, loaders, splitters, retrievers, memory, and tools), LangGraph, LlamaIndex, and when to use a framework vs plain APIs.
 ---
 ## Introduction to LangChain & Architecture
-Once you understand how raw LLM APIs, embeddings, and RAG work under the hood, frameworks help you wire recurring building blocks together without rewriting boilerplate. **LangChain** organizes GenAI apps into composable pieces connected by **LCEL (LangChain Expression Language)** using the pipe (`|`) operator:
+Think of building a GenAI app like **building with LEGO bricks**. Without a framework, you hand-code every HTTP call, PDF reader, text splitter, and vector database connector from scratch. **LangChain** gives you pre-built LEGO bricks that snap together in one line using the pipe (`|`) operator — data flows left-to-right like an assembly line:
 
 @art flow
-{"items":[["PromptTemplate","Fills variables into system + user messages"],["ChatModel","Calls OpenAI, Gemini, Claude, or Ollama"],["OutputParser","Parses reply into clean text or Pydantic JSON"],["Retriever / Tools","Connects vector stores & external functions"]]}
-Core composable pipeline in LangChain (Prompt | Model | Parser).
+{"items":[["1. PromptTemplate","Fills variables into your clean instruction template"],["2. ChatModel","Sends the prompt to OpenAI, Gemini, Claude, or Ollama"],["3. OutputParser","Turns the raw reply into plain text or strict JSON"],["4. Retriever / Tools","Plugs in your PDFs, Vector DB, or Python functions"]]}
+Core composable assembly line in LangChain (Prompt | Model | Parser).
 @end
 
 ## Models, Prompts, Output Parsers & Runnables

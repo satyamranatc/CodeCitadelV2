@@ -2,7 +2,15 @@
 > Deciding between Prompt Engineering, RAG, and Fine-Tuning, preparing clean instruction datasets, running SFT with PEFT (LoRA & QLoRA) on Hugging Face, quantizing models, and evaluating custom weights.
 ---
 ## Prompt Engineering vs RAG vs Fine-Tuning
-Always follow the **simplest-first ladder** — don't jump to fine-tuning before exhausting prompting and RAG:
+Before spending money on GPUs, always climb the **simplest-first ladder**. Imagine trying to help a new chef cook your family's biryani:
+1. **Prompt Engineering** = Tell them the recipe clearly *(takes 5 minutes, costs ₹0)*.
+2. **RAG** = Hand them your family recipe book whenever they cook *(takes hours, easy to update anytime)*.
+3. **Fine-Tuning** = Send them to a 2-week training camp so the style becomes muscle memory *(takes GPUs and clean training data)*.
+
+@art flow
+{"items":[["Step 1 · Prompt Engineering","Fix instructions & examples first (minutes, ₹0 training)"],["Step 2 · Add RAG","Connect live PDFs & databases when facts are missing"],["Step 3 · Fine-Tune (LoRA / QLoRA)","Only when you need custom style, strict format, or a tiny fast model"]]}
+The simplest-first ladder: 90% of apps succeed at Step 1 or Step 2.
+@end
 
 | Approach | What changes | Cost & Speed | Best used for |
 |---|---|---|---|
@@ -25,7 +33,13 @@ Standard **Instruction Tuning / SFT** JSONL format:
 Always split your dataset into **train (85–90%)** and **held-out validation (10–15%)** and deduplicate near-identical prompts before training.
 
 ## PEFT: LoRA & QLoRA with Hugging Face
-Full fine-tuning updates billions of parameters and demands multi-GPU clusters. **PEFT (Parameter-Efficient Fine-Tuning)** keeps the base model frozen and trains tiny adapter weights:
+Full fine-tuning is like **rebuilding an entire 500-page encyclopedia from scratch** just to teach it your company's tone — it needs huge GPU clusters. **LoRA** is like **sticking 5 neat sticky notes** onto the right pages while keeping the original book untouched! You train less than `1%` of the weights and get nearly the same quality on a single normal GPU.
+
+@art bars
+{"items":[["Full Fine-Tuning (100% weights)",100,"Needs 4–8 big GPUs (80GB+ VRAM)"],["LoRA Adapters (<1% weights)",12,"Runs on 1 medium GPU"],["QLoRA (4-bit + LoRA)",4,"Runs on a single 16GB GPU / Colab"]]}
+Rough GPU memory needed to fine-tune an 8B parameter LLM: QLoRA shrinks it by ~25×.
+@end
+
 - **LoRA (Low-Rank Adaptation)** — Adds two small matrices `A (d × r)` and `B (r × d)` (rank `r = 8` or `16`) to attention projections, training `< 1%` of total weights.
 - **QLoRA** — Loads the frozen base weights in **4-bit NF4** precision while training LoRA adapters in `bfloat16`, letting you fine-tune a `7B–8B` model on a single 16–24 GB GPU (like an RTX 4090 or Colab T4/L4).
 

@@ -2,6 +2,13 @@
 > Calling OpenAI and Gemini APIs from Python, managing API keys safely, maintaining conversation history, streaming responses, handling rate limits, and working with Multimodal AI (vision & audio).
 ---
 ## LLM APIs, Environment Variables & API Keys
+Calling an LLM from Python is just like **ordering food through a delivery app**: your Python script sends a JSON order (`model`, `messages`, `temperature`) over HTTPS, and the provider's server sends back the AI's reply.
+
+@art flow
+{"items":[["1. Your Python App","Reads API key safely from .env and builds the messages list"],["2. HTTPS POST Request","Sends JSON payload to OpenAI, Gemini, Claude, or Ollama"],["3. LLM Server","Runs the model and streams back tokens one by one"],["4. Your App UI","Displays words live and appends the reply to chat history"]]}
+How every Python GenAI application talks to an LLM behind the scenes.
+@end
+
 Never paste an API key directly into `.py` files or commit it to Git — automated scanners steal leaked keys from GitHub in seconds. Always store secrets in `.env` (listed in `.gitignore`) and read them via `os.environ`:
 
 ```python

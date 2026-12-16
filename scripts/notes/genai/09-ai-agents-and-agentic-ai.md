@@ -2,7 +2,12 @@
 > Moving from chatbots to autonomous tool-using agents: ReAct reasoning loops, function calling, short-term and long-term memory, Multi-Agent Systems, Agentic RAG, LangGraph, MCP (Model Context Protocol), and safety guardrails.
 ---
 ## Chatbot vs AI Agent vs Agentic System
-Not every LLM app is an agent. The difference is **autonomy and tool use**:
+Think of a **Chatbot** like a **smart friend sitting in a locked room with no phone or computer** — they can answer questions from memory, but they cannot check today's weather, look up your order, or send an email. An **AI Agent** is that same smart friend **given a laptop, a calculator, a database login, and a goal**: they think, use tools, check what came back, and keep going until the job is actually done.
+
+@art compare
+{"left":{"title":"AI Chatbot","sub":"Talks only, one shot","points":["One prompt in -> one text reply out","Cannot check live databases or APIs","Cannot verify its own math or code","Stops immediately after one reply"]},"right":{"title":"AI Agent","sub":"Thinks, acts, verifies, repeats","points":["Breaks a goal into steps on its own","Calls real tools (SQL, web search, APIs, Python)","Reads tool results and fixes mistakes automatically","Loops until the goal is genuinely finished"]}}
+The leap from a plain chatbot to an autonomous AI Agent.
+@end
 
 | Level | What it does | Example |
 |---|---|---|
@@ -14,11 +19,11 @@ Not every LLM app is an agent. The difference is **autonomy and tool use**:
 ## Agent Architecture, Tool Calling & ReAct Loop
 An AI Agent has four parts: the **LLM brain**, a registry of **Tools** (APIs, SQL, search, code execution), **Memory** (short-term conversation + long-term vector/DB store), and a **Control Loop**.
 
-The **ReAct (Reason + Act)** pattern alternates thinking and acting:
+The **ReAct (Reason + Act)** pattern alternates thinking and acting in a clean loop:
 
-@art flow
-{"items":[["1. Thought (Reason)","LLM inspects goal and decides what info is missing"],["2. Action (Tool Call)","LLM emits structured JSON: tool name + arguments"],["3. Execution","Your code validates & runs the tool safely"],["4. Observation","Tool output goes back to LLM -> loop or Final Answer"]]}
-The ReAct (Reason -> Act -> Observe) agent execution loop.
+@art agentloop
+{}
+The ReAct (Reason -> Act -> Observe) cycle that lets an AI Agent solve multi-step tasks.
 @end
 
 Let's run a complete, working **tool-calling agent loop** in pure Python so you can see how tool dispatch, observation, and max-steps safety work:

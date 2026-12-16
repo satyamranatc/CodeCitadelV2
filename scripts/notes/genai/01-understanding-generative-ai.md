@@ -20,6 +20,11 @@ For decades, teaching a computer to read a sentence felt natural to do **one wor
 3. **Chapter 3 — LSTMs & GRUs (Long Short-Term Memory):** LSTMs added a protected memory highway ("cell state") with Forget, Input, and Output gates so important facts could survive 50–100 words. Better — but still trapped in slow, strictly sequential step-by-step processing.
 4. **Chapter 4 — The Transformer Breakthrough (2017):** Researchers asked a radical question: *"What if we delete the loop completely and let every word look directly at every other word at the exact same time?"* That single idea (**Self-Attention**) unlocked massive GPU parallelism, instant long-range memory, and models trained on the entire internet.
 
+@art compare
+{"left":{"title":"Old way: RNN / LSTM","sub":"Reads through a tiny keyhole","points":["Reads strictly 1 word at a time, left to right","Carries only one cramped sticky note of memory","Forgets the start of long paragraphs","Slow to train because GPUs have to wait in line"]},"right":{"title":"Modern way: Transformer","sub":"Opens every page on one table","points":["Reads every single word at the exact same time","Any word can directly look at any other word","Holds 100K to 1M+ words in working memory","Trains super fast in parallel on modern GPUs"]}}
+Why the Transformer architecture unlocked ChatGPT, Gemini, and Claude.
+@end
+
 | Feature | RNN | LSTM / GRU | Transformer (Modern GenAI) |
 |---|---|---|---|
 | **How it reads text** | Strictly left-to-right, 1 word at a time | Strictly left-to-right with memory gates | **All tokens simultaneously in parallel** |
@@ -51,7 +56,12 @@ Every AI system you meet falls cleanly into one of three buckets:
 | **Generative AI** | Learn `P(data)` or `P(output \| prompt)` | Brand-new text, code, image, audio, or video | ChatGPT, Gemini, Claude, Imagen, Copilot |
 
 ## Every Type of Generative AI Model (Complete Map)
-"Generative AI" is not just chatbots. Five distinct model families power text, images, audio, and video generation:
+"Generative AI" is not just chatbots. Five distinct model families power text, images, audio, and video generation — each works with its own simple real-life idea:
+
+@art family
+{"items":[["Autoregressive","Writes one word at a time","Like an author finishing a sentence by picking the best next word over and over.","GPT, Gemini, Claude, Llama"],["Diffusion","Sculpts pictures from static","Starts with TV snow and gently wipes away noise step by step until a crisp photo appears.","Stable Diffusion, Imagen, Sora"],["GANs","The Forger vs Detective game","One network paints fake images while a second tries to spot fakes — both get brilliant.","StyleGAN, ESRGAN"],["VAEs","The smooth map maker","Compresses data into a smooth map of ideas so you can blend between styles cleanly.","Image & Audio Latent Codecs"]]}
+The four core Generative AI families in plain English.
+@end
 
 | Generative Family | Core intuition (Story) | Strengths | Famous examples |
 |---|---|---|---|

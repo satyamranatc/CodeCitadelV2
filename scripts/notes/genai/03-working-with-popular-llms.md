@@ -14,6 +14,13 @@ No single model is best at everything. Production GenAI engineers match the mode
 | **Mistral / Mixtral** | Mistral AI | Open weights + API | Fast, compact European models; strong multilingual support |
 
 ## Open-Source (Open-Weight) vs Closed-Source LLMs
+Think of this like **eating at a restaurant vs cooking in your own kitchen**: cloud APIs are instant and top-quality right away, while open-weight models give you total privacy and control over every ingredient.
+
+@art compare
+{"left":{"title":"Cloud APIs (Closed-Source)","sub":"OpenAI, Gemini, Claude","points":["Ready in 2 minutes with just an API key","Strongest overall reasoning and multimodal polish","Zero GPU hardware to buy or maintain","Your prompt travels to the provider's servers"]},"right":{"title":"Open-Weight Models","sub":"Llama, Mistral, DeepSeek","points":["Run 100% privately on your laptop or company server","Zero per-token bills when self-hosted with Ollama","Full freedom to fine-tune and customize","Needs GPU memory for larger model sizes"]}}
+Choosing between hosted cloud APIs and open-weight models you control.
+@end
+
 | Dimension | Closed-Source APIs (OpenAI, Gemini, Claude) | Open-Weight Models (Llama, Mistral, DeepSeek) |
 |---|---|---|
 | **Setup speed** | Instant — just an API key | Needs local GPU or inference host (vLLM, Groq, Together, Fireworks) |

@@ -2343,7 +2343,8 @@
      "4. Self-Attention (`Q`, `K`, `V`) & Multi-Head Attention",
      "5. Residual Connections, LayerNorm, MLP & KV Cache",
      "6. Logits, Softmax, Temperature, Top-K & Top-P",
-     "7. Deep-Down Training Terms Glossary"
+     "7. How an LLM Grows Up (From Raw Reader to Helpful Assistant)",
+     "8. Deep-Down Training Terms Glossary"
     ],
     "body": true
    },

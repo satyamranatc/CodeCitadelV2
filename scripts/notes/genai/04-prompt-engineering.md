@@ -2,7 +2,12 @@
 > Writing reliable prompts: zero-shot, one-shot, few-shot, role prompting, Chain-of-Thought, structured JSON outputs, system vs user prompts, templates, context management, and common mistakes.
 ---
 ## Core Prompting Techniques
-**Prompt Engineering** is the craft of structuring instructions, examples, and constraints so an LLM produces accurate, consistent outputs every time — not just once in a lucky demo.
+Think of an LLM like a **brilliant new intern on day one**. If you walk over and say *"Handle this email"*, they have to guess your tone, length, and format. If you give them a clear role, two good examples, and the exact output shape you want, they nail it every single time. That is all **Prompt Engineering** really is.
+
+@art nest
+{"layers":[["1. System Prompt (The House Rules)","You are a friendly Python tutor. Explain in 3 short lines."],["2. Few-Shot Examples (Show What Good Looks Like)","Input: What is a list? -> Output: An ordered, changeable box of items."],["3. User Input (Fenced Safely)","<question> What is a dictionary? </question>"]]}
+How a strong production prompt layers rules, examples, and user input cleanly.
+@end
 
 | Technique | What you include | Best used for |
 |---|---|---|

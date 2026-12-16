@@ -39,10 +39,18 @@ Because Self-Attention looks at all tokens at once, without position info `"Dog 
 - Modern LLMs (Llama, Gemini, Qwen, DeepSeek) use **RoPE (Rotary Positional Embedding)**, which rotates each token's `Q` and `K` vectors by an angle proportional to its position so attention naturally measures **relative distance** between words.
 
 ## 4. Self-Attention (`Q`, `K`, `V`) & Multi-Head Attention
-Inside every Transformer block, each token projects its embedding into three specialized vectors:
-- **Query (`Q`)** — *"What information am I looking for right now?"*
-- **Key (`K`)** — *"What topic or role do I represent to others?"*
-- **Value (`V`)** — *"Here is the actual meaning I will hand over if you attend to me."*
+Imagine reading the sentence: *"The trophy didn’t fit in the suitcase because **it** was too big."*
+Your brain immediately knows **"it"** means the **trophy**, not the suitcase. How does an LLM figure that out? Through **Self-Attention** — every word asks every other word *"Are you relevant to me?"* and draws a stronger spotlight on the ones that matter:
+
+@art attention
+{}
+Self-Attention lets “it” look straight back at “trophy” in one step instead of guessing from memory.
+@end
+
+Inside every Transformer block, each token plays a simple library game using three tags:
+- **Query (`Q`)** — *"What am I looking for right now?"* (like your search question)
+- **Key (`K`)** — *"What topic do I represent?"* (like the label on each book spine)
+- **Value (`V`)** — *"Here is the actual meaning I hand over if you pick me."* (the book's pages)
 
 The **Scaled Dot-Product Attention** formula is `softmax((Q · K^T) / sqrt(d_k)) · V`:
 1. `Q · K^T` scores how relevant every token is to every other token.
@@ -103,7 +111,15 @@ for t in [0.2, 1.0, 2.0]:
     print(f"T={t}:", dict(zip(words, decode_probs(logits, t))))
 ```
 
-## 7. Deep-Down Training Terms Glossary
+## 7. How an LLM Grows Up (From Raw Reader to Helpful Assistant)
+An LLM does not start out helpful. It goes through three simple stages — just like a student going from reading textbooks to practising with a teacher:
+
+@art flow
+{"items":[["Stage 1 · Pre-training (Read the Library)","Reads trillions of words just guessing the next word. Result: smart raw brain, bad at chatting."],["Stage 2 · SFT (Learn to Follow Instructions)","Practises on thousands of clean Question -> Good Answer examples. Result: helpful assistant."],["Stage 3 · RLHF / DPO (Learn Good Judgement)","Humans rank better vs worse replies so the model becomes polite, honest, and safe."]]}
+The 3-stage journey that turns raw internet text into an AI assistant.
+@end
+
+## 8. Deep-Down Training Terms Glossary
 | Term | What it really means |
 |---|---|
 | **Parameters / Weights** | The billions of learned numbers (`8B`, `70B`, `671B`) storing everything the model knows |

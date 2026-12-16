@@ -2,6 +2,8 @@
 > Taking GenAI from notebook to live users: FastAPI/Django backends, React streaming UIs, auth and API security, Redis caching, Docker & cloud deployment, LLM evaluation, hallucination checks, cost/latency optimization, and Responsible AI.
 ---
 ## Building GenAI Backends (FastAPI / Django) & React Frontend
+Building a GenAI demo in a notebook takes 10 minutes. Putting it in front of 1,000 real users safely is like **turning a home kitchen recipe into a real restaurant**: you need a front counter (React), a locked cash register (Auth & Rate Limits), a fast prep station (Redis Cache), and a kitchen (FastAPI + LLM).
+
 **Never call an LLM API directly from browser JavaScript** — anyone can open DevTools and steal your API key in 2 seconds. Always place a backend (FastAPI, Django, or Next.js Server Actions) between your React UI and the LLM provider.
 
 @art flow

@@ -85,7 +85,140 @@ function Bars({ items }: Items<[string, number, string][]>) {
   return <ul className="mx-auto max-w-xl space-y-5">{items.map(([name, n, t]) => <li key={name}><p className="flex justify-between gap-4 text-base"><span className="font-semibold">{name}</span><span className="num text-muted">{t}</span></p><div className="mt-2 h-7 rounded-lg bg-sunken"><div className="h-full min-w-[3px] rounded-lg bg-brand" style={{ width: `${(n / top) * 100}%` }} /></div></li>)}</ul>;
 }
 
+/** Side-by-side comparison cards for contrasting two mental models clearly. */
+function Compare({ left, right }: { left: { title: string; sub: string; points: string[] }; right: { title: string; sub: string; points: string[] } }) {
+  const card = (side: { title: string; sub: string; points: string[] }, accent: boolean) => (
+    <div className={cx("rounded-2xl border p-5", accent ? "border-brand/40 bg-brand-soft/60" : "border-line bg-sunken")}>
+      <p className={cx("text-lg font-semibold", accent ? "text-brand-strong" : "text-ink")}>{side.title}</p>
+      <p className="mt-0.5 text-sm text-muted">{side.sub}</p>
+      <ul className="mt-3.5 space-y-2 text-sm text-ink">
+        {side.points.map((pt, i) => (
+          <li key={i} className="flex items-start gap-2">
+            <span aria-hidden className={cx("mt-1.5 size-1.5 shrink-0 rounded-full", accent ? "bg-brand" : "bg-muted")} />
+            <span>{pt}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">{card(left, false)}{card(right, true)}</div>;
+}
+
+/** Visual Self-Attention diagram: shows how "it" connects strongly back to "trophy" instead of "suitcase". */
+function Attention() {
+  const words = [
+    { w: "The", x: 22 },
+    { w: "trophy", x: 76, strong: true },
+    { w: "didn’t", x: 138 },
+    { w: "fit", x: 184 },
+    { w: "in", x: 214 },
+    { w: "suitcase", x: 266, weak: true },
+    { w: "it", x: 326, focus: true },
+  ];
+  return (
+    <Svg h={158} label="Self-attention connects the word 'it' strongly (82%) back to 'trophy' and only weakly (9%) to 'suitcase'.">
+      <Head />
+      {/* Strong attention arc from 'it' to 'trophy' */}
+      <path d="M326 88 C 300 18, 102 18, 76 88" fill="none" className="stroke-brand" strokeWidth={3} markerEnd="url(#to)" />
+      <rect x={165} y={18} width={72} height={22} rx={11} className="fill-brand" />
+      <Txt x={201} y={33} middle bold size={11} className="fill-on-brand">82% focus</Txt>
+      {/* Weak attention arc from 'it' to 'suitcase' */}
+      <path d="M322 88 C 308 58, 280 58, 268 88" fill="none" className="stroke-line-strong" strokeWidth={1.5} strokeDasharray="4 3" />
+      <Txt x={295} y={59} middle size={10.5} className="fill-muted">9%</Txt>
+      {/* Word pills */}
+      {words.map((item) => {
+        const w = Math.max(32, item.w.length * 8 + 14);
+        return (
+          <g key={item.w}>
+            <rect
+              x={item.x - w / 2}
+              y={94}
+              width={w}
+              height={30}
+              rx={9}
+              className={item.focus ? "fill-brand" : item.strong ? "fill-brand-soft stroke-brand" : item.weak ? "fill-gold-soft" : "fill-sunken"}
+              strokeWidth={item.strong ? 1.5 : 0}
+            />
+            <Txt x={item.x} y={113} middle bold={Boolean(item.focus || item.strong)} size={11.5} className={item.focus ? "fill-on-brand" : item.strong ? "fill-brand-strong" : "fill-ink"}>
+              {item.w}
+            </Txt>
+          </g>
+        );
+      })}
+      <Txt x={180} y={146} middle size={11} className="fill-muted">One direct glance connects “it” straight to “trophy”</Txt>
+    </Svg>
+  );
+}
+
+/** Two-track RAG diagram: Track 1 prepares the library, Track 2 answers a live question with citations. */
+function RagDiagram() {
+  const step = (x: number, y: number, w: number, title: string, sub: string, accent = false) => (
+    <g>
+      <rect x={x} y={y} width={w} height={46} rx={10} className={accent ? "fill-brand-soft stroke-brand" : "fill-sunken stroke-line-strong"} strokeWidth={1.1} />
+      <Txt x={x + w / 2} y={y + 20} middle bold size={11.5} className={accent ? "fill-brand-strong" : "fill-ink"}>{title}</Txt>
+      <Txt x={x + w / 2} y={y + 35} middle size={9.5} className="fill-muted">{sub}</Txt>
+    </g>
+  );
+  return (
+    <Svg h={196} label="RAG has two parts: preparing documents into a searchable Vector DB, then retrieving the best chunks when a user asks a question so the LLM answers with real facts.">
+      <Head />
+      <Txt x={10} y={18} bold size={11} className="fill-brand-strong">PART 1 · PREPARE YOUR LIBRARY (ONCE)</Txt>
+      {step(8, 28, 76, "Your Files", "PDF / Notes")}
+      <path d="M84 51 H 99" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
+      {step(102, 28, 78, "Chunk", "Small pieces")}
+      <path d="M180 51 H 195" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
+      {step(198, 28, 74, "Embed", "To numbers")}
+      <path d="M272 51 H 284" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
+      {step(286, 28, 68, "Vector DB", "Saved", true)}
+
+      <Txt x={10} y={108} bold size={11} className="fill-brand-strong">PART 2 · ANSWER A LIVE QUESTION</Txt>
+      {step(8, 118, 76, "Question", "User asks")}
+      <path d="M84 141 H 99" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
+      {step(102, 118, 78, "Search DB", "Top 3 chunks", true)}
+      <path d="M320 74 C 320 98, 141 92, 141 116" fill="none" className="stroke-brand" strokeWidth={1.4} strokeDasharray="4 3" markerEnd="url(#to)" />
+      <path d="M180 141 H 195" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
+      {step(198, 118, 74, "LLM Reads", "Facts + Q")}
+      <path d="M272 141 H 284" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
+      {step(286, 118, 68, "Answer", "With sources", true)}
+      <Txt x={180} y={186} middle size={10.5} className="fill-muted">Like an open-book exam: look up the exact page first, then write the answer.</Txt>
+    </Svg>
+  );
+}
+
+/** Visual ReAct Agent Loop diagram: Goal -> Think -> Tool -> Observe -> Repeat or Final Answer. */
+function AgentLoop() {
+  const box = (x: number, y: number, w: number, title: string, sub: string, tone: "brand" | "gold" | "neutral" = "neutral") => (
+    <g>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={44}
+        rx={11}
+        className={tone === "brand" ? "fill-brand-soft stroke-brand" : tone === "gold" ? "fill-gold-soft stroke-gold-mark" : "fill-sunken stroke-line-strong"}
+        strokeWidth={1.2}
+      />
+      <Txt x={x + w / 2} y={y + 19} middle bold size={12} className={tone === "brand" ? "fill-brand-strong" : tone === "gold" ? "fill-gold" : "fill-ink"}>{title}</Txt>
+      <Txt x={x + w / 2} y={y + 34} middle size={10} className="fill-muted">{sub}</Txt>
+    </g>
+  );
+  return (
+    <Svg h={210} label="An AI Agent runs in a loop: Think and plan, pick and run a tool, observe the result, and repeat until the goal is finished.">
+      <Head />
+      {box(120, 8, 120, "1. Think & Plan", "What do I need next?", "brand")}
+      <path d="M240 30 C 296 30, 296 64, 296 74" fill="none" className="stroke-brand" strokeWidth={1.7} markerEnd="url(#to)" />
+      {box(236, 78, 114, "2. Use a Tool", "Search / SQL / API", "gold")}
+      <path d="M296 122 C 296 146, 250 156, 240 156" fill="none" className="stroke-brand" strokeWidth={1.7} markerEnd="url(#to)" />
+      {box(120, 134, 120, "3. Observe Result", "Check what came back")}
+      <path d="M120 156 C 64 156, 64 128, 64 122" fill="none" className="stroke-brand" strokeWidth={1.7} markerEnd="url(#to)" />
+      {box(10, 78, 112, "4. Decide", "Done, or loop again?", "brand")}
+      <path d="M64 78 C 64 42, 92 30, 118 30" fill="none" className="stroke-brand" strokeWidth={1.7} strokeDasharray="4 3" markerEnd="url(#to)" />
+      <Txt x={180} y={198} middle size={10.5} className="fill-muted">Repeats until solved — then replies to the user with a verified answer.</Txt>
+    </Svg>
+  );
+}
+
 // Each drawing knows the shape of its own data, and the notes' test draws every one of them.
-const ALL = { flow: Flow, anatomy: Anatomy, schema: Schema, family: Family, match: Match, grids: Grids, nest: Nest, tree: Tree, transaction: Transaction, window: Running, venn: Venn, bars: Bars } as unknown as Record<string, (p: object) => ReactNode>;
+const ALL = { flow: Flow, anatomy: Anatomy, schema: Schema, family: Family, match: Match, grids: Grids, nest: Nest, tree: Tree, transaction: Transaction, window: Running, venn: Venn, bars: Bars, compare: Compare, attention: Attention, rag: RagDiagram, agentloop: AgentLoop } as unknown as Record<string, (p: object) => ReactNode>;
 export const ART = Object.keys(ALL);
 export function Art({ name, data }: { name: string; data: unknown }) { const Draw = ALL[name]; if (!Draw) throw new Error(`There is no drawing called ${name}`); return <Draw {...(data as object)} />; }

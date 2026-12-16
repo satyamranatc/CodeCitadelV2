@@ -2,7 +2,12 @@
 > Building knowledge-based AI systems: why RAG matters, RAG vs fine-tuning, document loading and chunking, retrieval, Advanced RAG (hybrid search, re-ranking, multi-query), and RAG evaluation.
 ---
 ## What is RAG & Why Do We Need It?
-**Retrieval-Augmented Generation (RAG)** connects an LLM to an external knowledge base (PDFs, company wikis, SQL rows, course notes) at query time. Instead of hoping the model memorized an answer during pre-training, your app **retrieves** the exact relevant passages first and tells the LLM: *"Answer using ONLY these sources, and cite them."*
+Think of a regular LLM as a student taking a **closed-book exam** — it can only answer from whatever it memorized months ago, and if it forgets, it might make up a confident-sounding guess. **RAG (Retrieval-Augmented Generation)** turns that into an **open-book exam**: before the LLM writes a single word, your app opens the exact right pages of your PDFs, notes, or database and says: *"Answer using ONLY these pages, and cite them."*
+
+@art rag
+{}
+RAG in two clear halves: prepare your documents once, then look up the exact pages for every live question.
+@end
 
 | Problem without RAG | How RAG solves it |
 |---|---|
@@ -10,7 +15,12 @@
 | Private / internal docs unknown | Index your PDFs, DOCX, CSVs securely with per-user metadata filters |
 | Confident hallucinations | Grounded context + strict citation prompt lets the model say "Not found in docs" |
 
-**RAG vs Fine-Tuning:** Use **RAG** for *facts and knowledge* that change or require citations. Use **Fine-Tuning** for *style, tone, domain vocabulary, or output behavior*. Many strong systems use both together.
+**RAG vs Fine-Tuning:** Think of **RAG** as handing someone a **reference book** (great for facts that change every week), and **Fine-Tuning** as sending them to **training camp** (great for changing how they speak, format, or behave).
+
+@art compare
+{"left":{"title":"Use RAG when...","sub":"Give the model an open book","points":["Your facts, prices, or PDFs change frequently","You need source citations and zero guesswork","You want to keep private user data separate","You want fast setup with low cost"]},"right":{"title":"Use Fine-Tuning when...","sub":"Train new habits & style","points":["You want a very specific tone or strict format","You need deep domain jargon (medical, legal)","You want a smaller, cheaper model to act smart","The rules stay stable over time"]}}
+RAG gives fresh knowledge; Fine-Tuning teaches new behavior.
+@end
 
 ## RAG Architecture: Indexing & Querying
 Every RAG system has two distinct pipelines:

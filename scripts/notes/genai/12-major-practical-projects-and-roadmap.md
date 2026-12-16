@@ -2,7 +2,12 @@
 > Five portfolio-grade GenAI projects to build throughout the course, the recommended technology stack, the 12-week three-track learning plan, and how to master concepts before frameworks.
 ---
 ## Five Major Practical Projects
-Build these projects **progressively across the course** rather than saving all coding for the end — each project cements the exact modules you just learned:
+Build these projects **progressively across the course** rather than saving all coding for the end — each project cements the exact modules you just learned, moving from a simple chatbot all the way to a voice-powered AI assistant:
+
+@art bars
+{"items":[["1. AI Chatbot (Beginner)",20,"Weeks 2–3 · API + Streaming UI"],["2. PDF Q&A Assistant (Intermediate)",45,"Weeks 5–6 · Embeddings + RAG"],["3. Support Agent (Intermediate)",65,"Weeks 8–9 · Tool Calling + DB"],["4. Multi-Agent Researcher (Advanced)",85,"Weeks 10–11 · LangGraph + MCP"],["5. AI Voice Assistant (Advanced)",100,"Week 12 · STT + LLM + TTS"]]}
+How the 5 portfolio projects build your skills step by step across 12 weeks.
+@end
 
 | # | Project | Level | What you build | Core stack |
 |---|---|---|---|---|
