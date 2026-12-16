@@ -20,6 +20,7 @@ const eslintConfig = defineConfig([
     "public/vision/**",
     // The phone app has its own packages and checks.
     "mobile/**",
+    "desktop/**",
   ]),
 ]);
 

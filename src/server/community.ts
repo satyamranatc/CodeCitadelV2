@@ -22,7 +22,9 @@ export interface FeedPage { posts: PostView[]; next: string | null }
 export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; before?: string }
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
-/** Teachers look after students' posts, and the admin looks after everyone's. */
+/** Any teacher may take down any post or reply, whoever wrote it. */
+export const mayDelete = (user: ReadyUser, authorId: string) => authorId === user.id || isStaff(user);
+/** Reviewing reports and pausing people goes by rank: teachers look after students, and the admin looks after everyone. */
 export const canModerate = (user: ReadyUser, authorRole: Role | null) => user.role === "admin" || (user.role === "teacher" && authorRole === "student");
 
 async function peopleById(ids: Id[]) {
@@ -85,7 +87,7 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
   ]);
   const followed = new Set((me?.following ?? []).map(String));
   return rows.map((r) => {
-    const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = author.id === user.id || canModerate(user, author.role);
+    const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = mayDelete(user, author.id);
     return {
       id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
@@ -105,6 +107,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.group) { if (!isValidObjectId(q.group)) return { posts: [], next: null }; match.group = oid(q.group); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
+  if (q.tab === "teachers") match.author = { $in: (await cached("community:teachers", 60_000, () => User.distinct("_id", { role: { $in: ["teacher", "admin"] } }))).filter((id) => !hidden.includes(String(id))) };
   if (q.tab === "photos") match.image = { $ne: null };
   if (q.tab === "saved") match.saves = oid(user.id);
   if (q.tab === "following") {
@@ -138,7 +141,7 @@ export async function onePost(id: string, user: ReadyUser) {
 }
 async function replyViews(rows: ReplyDoc[], user: ReadyUser): Promise<ReplyView[]> {
   const who = await peopleById(rows.map((r) => r.author));
-  return rows.map((r) => { const author = who(r.author); return { id: String(r._id), author, text: r.text, at: new Date(r.createdAt).toISOString(), canDelete: author.id === user.id || canModerate(user, author.role), reported: r.reports.some((x) => String(x) === user.id), reports: isStaff(user) ? r.reports.length : 0 }; });
+  return rows.map((r) => { const author = who(r.author); return { id: String(r._id), author, text: r.text, at: new Date(r.createdAt).toISOString(), canDelete: mayDelete(user, author.id), reported: r.reports.some((x) => String(x) === user.id), reports: isStaff(user) ? r.reports.length : 0 }; });
 }
 export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(await Reply.find({ post: postId, author: { $nin: await hiddenFrom(user) } }).sort({ _id: 1 }).limit(300).lean<ReplyDoc[]>(), user);
 
@@ -185,5 +188,5 @@ export async function reported(user: ReadyUser) {
     Reply.find({ "reports.0": { $exists: true } }).sort({ _id: -1 }).limit(50).lean<ReplyDoc[]>(),
   ]);
   const views2 = await replyViews(replies, user);
-  return { posts: (await views(posts, user)).filter((p) => p.canDelete), replies: views2.map((r, i) => ({ ...r, post: String(replies[i]!.post) })).filter((r) => r.canDelete) };
+  return { posts: (await views(posts, user)).filter((p) => canModerate(user, p.author.role)), replies: views2.map((r, i) => ({ ...r, post: String(replies[i]!.post) })).filter((r) => canModerate(user, r.author.role)) };
 }

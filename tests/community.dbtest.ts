@@ -58,13 +58,13 @@ test("following shows in both profiles and the feed, and can be undone", async (
   expect((await as(asha, () => act.follow({ id: asha.id, on: true }))).ok).toBe(false);
 });
 
-test("people delete only their own posts; teachers look after students, the admin everyone", async () => {
+test("people delete only their own posts, and any teacher may delete anyone's", async () => {
   const id = await postAs(asha), byTeacher = await postAs(teacher);
   expect((await as(ravi, () => act.deletePost({ id }))).ok).toBe(false);
   expect((await as(asha, () => act.deletePost({ id: byTeacher }))).ok).toBe(false);
-  expect((await as(other, () => act.deletePost({ id: byTeacher }))).ok).toBe(false);
+  const ids = (await feed(asha, { tab: "teachers" })).posts.map((p) => p.id); expect(ids).toContain(byTeacher); expect(ids).not.toContain(id);
   expect((await as(teacher, () => act.deletePost({ id }))).ok).toBe(true);
-  expect((await as(admin, () => act.deletePost({ id: byTeacher }))).ok).toBe(true);
+  expect((await as(other, () => act.deletePost({ id: byTeacher }))).ok).toBe(true);
   expect(await Post.countDocuments({ _id: { $in: [id, byTeacher] } })).toBe(0);
 });
 

@@ -148,3 +148,6 @@ html[data-focus]:has([data-workspace]) {
   & #main { padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.75rem max(0.75rem, env(safe-area-inset-left)); }
   & [data-workspace="fit"] { height: calc(100dvh - 1.5rem - env(safe-area-inset-top)); min-height: 0; }
 }
+
+/* The answers of one exam: choosing a kind hides the others. Printing always shows them all. */
+@media screen { .exam-answers[data-show="right"] > li:not([data-kind="right"]), .exam-answers[data-show="part"] > li:not([data-kind="part"]), .exam-answers[data-show="wrong"] > li:not([data-kind="wrong"]), .exam-answers[data-show="skipped"] > li:not([data-kind="skipped"]), .exam-answers[data-show="marking"] > li:not([data-kind="marking"]), .exam-answers[data-show="given"] > li:not([data-kind="given"]) { display: none; } }

@@ -1,0 +1,35 @@
+# Builds the Windows app and keeps it at one address that never changes:
+# https://github.com/satyamranatc/CodeCitadelV2/releases/download/windows-app/CodeCitadel-Setup.exe
+name: Publish the Windows app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["desktop/**", .github/workflows/windows-app.yml]
+permissions:
+  contents: write
+concurrency:
+  group: windows-app
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run: { working-directory: desktop, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum CodeCitadel-Setup.exe | tee CodeCitadel-Setup.exe.sha256
+          # Never marked as the latest release: the Android link follows whichever one is.
+          gh release view windows-app >/dev/null 2>&1 || gh release create windows-app --latest=false --title "CodeCitadel for Windows" --notes "Download CodeCitadel-Setup.exe and open it. Windows may warn that it doesn't know the publisher: choose More info, then Run anyway."
+          gh release upload windows-app CodeCitadel-Setup.exe CodeCitadel-Setup.exe.sha256 --clobber

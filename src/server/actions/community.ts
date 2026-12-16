@@ -14,7 +14,7 @@ import { notifyFollow, notifyFollowersOfPost, notifyLike, notifyReply } from "..
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
-import { apartFrom, canModerate, mayWrite, onePost, repliesTo } from "../community";
+import { apartFrom, canModerate, mayDelete, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
 const MAX_PHOTO = 200_000;
@@ -99,16 +99,14 @@ export async function replyTo(input: unknown) {
   });
 }
 
-async function mayRemove(authorId: unknown, user: ReadyUser) {
-  if (String(authorId) === user.id) return;
-  const author = await User.findById(authorId).select("role").lean<UserDoc>();
-  if (!canModerate(user, author?.role ?? "student")) throw new UserError("You can only delete your own posts.");
+function refuseOthers(authorId: unknown, user: ReadyUser) {
+  if (!mayDelete(user, String(authorId))) throw new UserError("You can only delete your own posts.");
 }
 export async function deletePost(input: unknown) {
   return run([], z.object({ id: zId }), input, async ({ id }, user) => {
     const post = await Post.findById(id).select("author image").lean<PostDoc>();
     if (!post) return;
-    await mayRemove(post.author, user);
+    refuseOthers(post.author, user);
     await Post.deleteOne({ _id: id });
     await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), post.image && PostImage.deleteOne({ _id: post.image.id }), post.image?.cloud && dropPhoto(String(post.image.id)).catch((err: Error) => console.warn("[photo]", err.message))]);
     refresh();
@@ -119,7 +117,7 @@ export async function deleteReply(input: unknown) {
   return run([], z.object({ id: zId }), input, async ({ id }, user) => {
     const reply = await Reply.findById(id).select("author post").lean<ReplyDoc>();
     if (!reply) return;
-    await mayRemove(reply.author, user);
+    refuseOthers(reply.author, user);
     if ((await Reply.deleteOne({ _id: id })).deletedCount) await Post.updateOne({ _id: reply.post }, { $inc: { replies: -1 } });
     refresh();
   });

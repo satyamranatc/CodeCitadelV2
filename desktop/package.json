@@ -1,0 +1,20 @@
+{
+  "name": "codecitadel-desktop",
+  "productName": "CodeCitadel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CodeCitadel by The Prime Step, as a Windows app",
+  "author": "The Prime Step",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "test": "node --test", "dist": "electron-builder --win --x64 --publish never" },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "in.codecitadel.desktop",
+    "files": ["main.js", "rules.js", "offline.html"],
+    "protocols": [{ "name": "CodeCitadel", "schemes": ["codecitadel"] }],
+    "electronLanguages": ["en-US"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "CodeCitadel-Setup.exe" },
+    "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true, "enableCookieEncryption": true }
+  }
+}
