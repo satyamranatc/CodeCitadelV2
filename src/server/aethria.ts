@@ -5,6 +5,7 @@ import { connectDb } from "@/lib/db";
 import { dayKey } from "@/lib/format";
 import { Member, Notice, Post, Reply, User } from "@/lib/models";
 import type { PostDoc, PostKind, UserDoc } from "@/lib/types";
+import { notifyFollowersOfPost, notifyLike, notifyReply } from "./email-notify";
 
 const AETHRIA_EMAIL = "aethria@codecitadel.in";
 const AETHRIA_NAME = "Aethria";
@@ -62,6 +63,7 @@ export async function aethriaReactToPost(
       { $set: { at: new Date() } },
       { upsert: true },
     );
+    await notifyLike(post.authorId, AETHRIA_NAME, postId, post.text);
 
     // 2. Read the post carefully and only comment selectively — never on every post.
     const body = [post.text.trim(), post.code.trim() ? `Code:\n${post.code.trim().slice(0, 1200)}` : ""].filter(Boolean).join("\n\n");
@@ -98,6 +100,7 @@ Reply with JSON only: {"shouldComment": boolean, "comment": string}.`,
       { $set: { at: new Date() } },
       { upsert: true },
     );
+    await notifyReply(post.authorId, AETHRIA_NAME, postId, decision.comment);
   } catch (err) {
     console.warn("[aethria:react]", err instanceof Error ? err.message : err);
   }
@@ -264,6 +267,7 @@ Return JSON only: {"text": string, "tags": [string]}.`,
     tags,
     image: null,
   });
+  await notifyFollowersOfPost(aethriaId, AETHRIA_NAME, String(created._id), text);
   return String(created._id);
 }
 

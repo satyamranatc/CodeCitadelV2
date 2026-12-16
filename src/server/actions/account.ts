@@ -81,6 +81,14 @@ export async function hidePhoto(input: unknown) {
   });
 }
 
+export async function toggleEmailNotifications(input: unknown) {
+  return run([], z.object({ muted: z.boolean() }), input, async ({ muted }, user) => {
+    await Member.updateOne({ _id: user.id }, { $set: { emailMuted: muted } }, { upsert: true });
+    revalidatePath("/settings");
+    return { message: muted ? "Community emails turned off" : "Community emails turned on" };
+  });
+}
+
 /** For a lost or shared phone: every app sign-in stops working at once. */
 export async function signOutApps() {
   return run([], z.object({}), {}, async (_d, user) => { await dropAll(user.id); return { message: "Signed out of the app on every phone" }; });

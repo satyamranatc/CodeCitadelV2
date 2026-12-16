@@ -10,6 +10,7 @@ import type { ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
 import { aethriaReactToPost, maybePublishAethriaPost } from "../aethria";
+import { notifyFollow, notifyFollowersOfPost, notifyLike, notifyReply } from "../email-notify";
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
@@ -58,6 +59,7 @@ export async function createPost(input: unknown) {
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
     const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags, image: saved });
     after(async () => {
+      await notifyFollowersOfPost(user.id, user.name, String(post._id), text);
       await aethriaReactToPost(String(post._id), { authorId: user.id, text, code: code.trimEnd(), kind, tags });
       await maybePublishAethriaPost();
     });
@@ -73,9 +75,12 @@ const toggle = z.object({ id: zId, on: z.boolean() });
 async function setMark(input: unknown, field: "likes" | "saves") {
   return run([], toggle, input, async ({ id, on }, user) => {
     await rateLimit("react", user.id, 120, 600);
-    const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author").lean<PostDoc>();
+    const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author text").lean<PostDoc>();
     if (!before) throw new UserError("That post has been removed.");
-    if (field === "likes" && on) await tell(before.author, user, "like", id);
+    if (field === "likes" && on) {
+      await tell(before.author, user, "like", id);
+      if (String(before.author) !== user.id) after(() => notifyLike(before.author, user.name, id, before.text));
+    }
   });
 }
 export async function likePost(input: unknown) { return setMark(input, "likes"); }
@@ -90,6 +95,7 @@ export async function replyTo(input: unknown) {
     if (!post) throw new UserError("That post has been removed.");
     await Reply.create({ post: id, author: user.id, text });
     await tell(post.author, user, "reply", id);
+    if (String(post.author) !== user.id) after(() => notifyReply(post.author, user.name, id, text));
     refresh();
     return { data: await repliesTo(id, user) };
   });
@@ -165,7 +171,10 @@ export async function follow(input: unknown) {
     await rateLimit("react", user.id, 120, 600);
     if (on && !(await User.exists({ _id: id, role: { $ne: null } }))) throw new UserError("That person has left.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
-    if (on) await tell(id, user, "follow");
+    if (on) {
+      await tell(id, user, "follow");
+      after(() => notifyFollow(id, user.id, user.name));
+    }
     refresh();
   });
 }
