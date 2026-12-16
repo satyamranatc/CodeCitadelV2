@@ -115,12 +115,12 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
           </Panel>
 
           {/* Animated Step-by-Step Journey Spine */}
-          <div className="relative pl-6 sm:pl-10">
-            {/* Vertical journey line */}
-            <div aria-hidden className="absolute top-6 bottom-6 left-[1.15rem] w-0.5 rounded-full bg-line sm:left-[1.4rem]" />
+          <div className="relative pl-12 sm:pl-14">
+            {/* Vertical journey line centered behind milestone circles */}
+            <div aria-hidden className="absolute top-6 bottom-6 left-[1.125rem] w-0.5 rounded-full bg-line sm:left-[1.25rem]" />
             <m.div
               aria-hidden
-              className="absolute top-6 left-[1.15rem] w-0.5 origin-top rounded-full bg-brand sm:left-[1.4rem]"
+              className="absolute top-6 left-[1.125rem] w-0.5 origin-top rounded-full bg-brand sm:left-[1.25rem]"
               initial={{ scaleY: 0 }}
               animate={{ scaleY: Math.max(0.08, pct / 100) }}
               transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
@@ -139,7 +139,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                     transition={{ duration: 0.28, delay: index * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
                     className="relative"
                   >
-                    {/* Animated milestone node on the spine */}
+                    {/* Animated milestone node on the spine (clear gap from the card on mobile & desktop) */}
                     <button
                       type="button"
                       onClick={() => toggleDone(step.id)}
@@ -147,7 +147,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                       aria-label={isDone ? `Mark step ${index + 1} not done` : `Mark step ${index + 1} done`}
                       title={isDone ? "Completed — click to undo" : "Click to mark step complete"}
                       className={cx(
-                        "num absolute -left-6 top-5 grid size-9 place-items-center rounded-full border-2 text-sm font-semibold transition-all duration-200 hover:scale-110 active:scale-95 sm:-left-10 sm:size-10",
+                        "num absolute -left-12 top-5 grid size-9 place-items-center rounded-full border-2 text-sm font-semibold transition-all duration-200 hover:scale-110 active:scale-95 sm:-left-14 sm:size-10",
                         isDone
                           ? "border-brand bg-brand text-on-brand shadow-sm"
                           : isOpen
@@ -159,7 +159,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                     </button>
 
                     <Panel className={cx("overflow-hidden transition-colors", isOpen && "border-brand/60", isDone && "bg-surface/80")}>
-                      <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
+                      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
                         <button
                           type="button"
                           onClick={() => setOpenStep(isOpen ? null : step.id)}
@@ -179,7 +179,7 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
                           type="button"
                           onClick={() => toggleDone(step.id)}
                           className={cx(
-                            "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                            "min-h-9 w-fit shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
                             isDone
                               ? "border-brand/30 bg-brand-soft text-brand-strong"
                               : "border-line text-muted hover:border-brand hover:text-brand-strong",

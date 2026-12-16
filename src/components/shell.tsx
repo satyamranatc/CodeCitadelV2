@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Settings, TrendUp, Trophy, Users, UsersRound, type Icon } from "./icons";
+import { Bulb, ArrowDown, Award, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -17,12 +17,12 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], IDEAS: Item = ["/projects", "Project ideas", Bulb], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], AWARDS: Item = ["/certificates", "Certificates", Award];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], IDEAS: Item = ["/projects", "Project ideas", Bulb], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], AWARDS: Item = ["/certificates", "Certificates", Award];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
-  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Quick links", [ROADMAP, ["/problems", "Practice", Dumbbell], ["/labs", "Labs", Code2], NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, IDEAS]]],
-  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Quick links", [ROADMAP, ["/problems", "Practice", Dumbbell], COMM, ["/labs", "Labs", Code2], NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]]],
+  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, AWARDS]], ["Teaching material", [EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };

@@ -229,13 +229,14 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
   return (
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
-      <div className="flex items-center gap-3 py-2.5 pr-2 pl-4">
+      <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
-        <p className="flex min-w-0 flex-1 items-center gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
         {!post.isOwn && post.author.id && <FollowButton id={post.author.id} on={post.followingAuthor} size="sm" />}
-        {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 max-sm:text-xs", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
+        {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("hidden rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 sm:inline-flex", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>
+      {post.kind !== "talk" && <div className="-mt-1 px-4 pb-2 sm:hidden"><Link href={`/community?kind=${post.kind}`} className={cx("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", CHIP[post.kind])}>{KIND[post.kind].name}</Link></div>}
       {post.group && !hideGroup && (
         <div className="-mt-1 flex items-center justify-between gap-3 px-4 pb-2.5 text-sm">
           <p className="truncate text-muted">In <Link href={`/community/groups/${post.group.id}`} className="font-semibold text-brand-strong hover:underline">{post.group.name}</Link></p>
