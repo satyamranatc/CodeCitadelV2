@@ -99,6 +99,7 @@ export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, sec
 export const ReadDay = model<T.ReadDayDoc>("ReadDay", new Schema({ _id: String, seconds: num(), pages: Schema.Types.Mixed, at: Date }), "readdays");
 export const Design = model<T.DesignDoc>("Design", new Schema({ _id: String, user: Ref, task: String, html: str(), css: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, last: { type: Schema.Types.Mixed, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "designs");
 export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: Ref, problem: String, lang: String, code: str(), tries: num(), best: num(), total: num(), solvedAt: { type: Date, default: null }, at: Date }), "solves");
+export const DataLab = model<T.DataLabDoc>("DataLab", new Schema({ _id: String, user: Ref, track: String, task: String, code: str(), points: num(), tries: num(), solvedAt: { type: Date, default: null }, at: Date }), "datalabs");
 
 export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");
 const turn = new Schema({

@@ -6,6 +6,7 @@ import { Badge, cx, Empty, LinkButton, Meter, PageHeader, Panel, Ring } from "@/
 import { UnlockCard } from "@/components/unlock";
 import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
 import { needed } from "@/lib/logic";
+import { dataLabSummary } from "@/server/data-lab";
 import { designProgress } from "@/server/design";
 import { openLabs } from "@/server/labs";
 import { logicSummary, workbook } from "@/server/logic";
@@ -18,7 +19,7 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const { stage } = await searchParams, staff = user.role !== "student";
-  const [b, s, design] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id)]), now = b.stages[b.shown]!;
+  const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataLabSummary(user.id)]), now = b.stages[b.shown]!;
   // One level is open when the page arrives: the one being worked on.
   const current = Math.max(0, b.levels.findIndex((l) => l.open && l.done < l.problems.length));
   return (
@@ -57,15 +58,16 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="grid size-10 place-items-center rounded-xl bg-sunken text-ink"><BarChart3 className="size-5" aria-hidden /></span>
-              <Badge tone="neutral">SQL &amp; BI</Badge>
+              <Badge tone={da.points > 0 ? "brand" : "neutral"}>{staff ? `${da.total} labs` : `${da.points} / ${da.maxPoints} pts`}</Badge>
             </div>
             <h2 className="mt-4 text-xl">Data Analytics</h2>
-            <p className="mt-1 text-sm text-muted">Interactive SQL queries, Power BI concepts, and Python data exercises.</p>
+            <p className="mt-1 text-sm text-muted">Separate Pandas &amp; Matplotlib labs with real CSV data, levels, and points — plus SQL &amp; Power BI.</p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            <LinkButton href="/notes/sql" size="sm">SQL notes<ArrowRight className="size-4" aria-hidden /></LinkButton>
-            <LinkButton href="/notes/power-bi" variant="secondary" size="sm">Power BI</LinkButton>
-            <LinkButton href="/labs/new?lang=sql" variant="secondary" size="sm">SQL lab</LinkButton>
+            <LinkButton href="/data-lab/pandas" size="sm">Pandas lab<ArrowRight className="size-4" aria-hidden /></LinkButton>
+            <LinkButton href="/data-lab/matplotlib" size="sm" variant="secondary">Matplotlib lab</LinkButton>
+            <LinkButton href="/labs/new?lang=mysql" variant="secondary" size="sm">SQL lab</LinkButton>
+            <LinkButton href="/notes/sql" variant="secondary" size="sm">SQL notes</LinkButton>
           </div>
         </Panel>
       </section>

@@ -64,6 +64,9 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
   if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
+  if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "matplotlib" ? "Matplotlib Lab" : "Pandas Lab"];
+  if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "DA Labs"];
+  if (parts[0] === "data-lab") return ["/problems", "Practice"];
   if (parts[0] === "design" && parts[1]) return ["/design", "Design practice"];
   if (parts[0] === "projects" && parts[1]) return ["/projects", "Project ideas"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];

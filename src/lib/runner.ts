@@ -56,6 +56,28 @@ export function runSql(sql: string) {
   line = job.catch(() => null);
   return job;
 }
+/** Runs a Python script (including Pandas & Matplotlib) and returns stdout/stderr. */
+function oncePython(code: string): Promise<{ stdout: string; stderr: string } | null> {
+  const tagged = `${code.trimEnd()}\n# ${crypto.randomUUID()}`, f = open("python"), files: LabFile[] = [{ name: "main.py", content: tagged }];
+  return new Promise((done) => {
+    const tell = (m: object) => f.contentWindow?.postMessage(m, HOST);
+    let filled = false, again: ReturnType<typeof setInterval>;
+    const end = (r: { stdout: string; stderr: string } | null) => { clearInterval(fill); clearInterval(again); clearTimeout(limit); window.removeEventListener("message", hear); done(r); };
+    const send = () => tell({ eventType: "populateCode", language: "python", files }), fill = setInterval(send, 400), limit = setTimeout(() => end(null), 35_000); send();
+    const hear = (e: MessageEvent) => {
+      if (e.origin !== HOST || e.source !== f.contentWindow || !e.data || typeof e.data !== "object") return;
+      const held = Array.isArray(e.data.files) && e.data.files.some((x: LabFile) => x?.content?.trim() === tagged);
+      if (!filled && held) { filled = true; clearInterval(fill); const go = () => tell({ eventType: "triggerRun" }); setTimeout(go, 350); again = setInterval(go, 4000); }
+      if (held && e.data.action === "runComplete") { const r = e.data.result ?? {}; end({ stdout: String(r.stdout ?? r.output ?? ""), stderr: [r.stderr, r.exception].filter(Boolean).join("\n") }); }
+    };
+    window.addEventListener("message", hear);
+  });
+}
+export function runPython(code: string) {
+  const job = line.then(async () => (await oncePython(code)) ?? (frame?.remove(), oncePython(code)));
+  line = job.catch(() => null);
+  return job;
+}
 /** Runs one program against every input, one program at a time. Null means the compiler couldn't be reached. */
 export function runTests(lang: string, files: LabFile[], inputs: string[]) {
   const job = line.then(async () => (await once(lang, files, inputs)) ?? (frame?.remove(), once(lang, files, inputs)));
