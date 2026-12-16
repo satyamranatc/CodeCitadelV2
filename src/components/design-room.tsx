@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
 import { toast } from "sonner";
 import { compare, PARTS, PASS, PERFECT, type Issue, type Part } from "@/lib/design/compare";
-import { measure, PHONE } from "@/lib/design/measure";
-import { BASE, coloursOf, starterOf, type Task } from "@/lib/design/tasks";
+import type { Slip } from "@/lib/design/css-help";
+import { findSlips, measure, PHONE } from "@/lib/design/measure";
+import { BASE, coloursOf, givenCss, onlyCss, sheetOf, starterOf, type Task } from "@/lib/design/tasks";
 import type { DesignReview } from "@/lib/types";
 import { checkDesign, explainDesign, saveDesign } from "@/server/actions/design";
 import { FocusButton } from "./focus";
@@ -38,13 +39,13 @@ function factsOf(el: Element) {
 type Facts = ReturnType<typeof factsOf>;
 
 export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved | null; hasAi: boolean }) {
-  const start = useMemo(() => starterOf(t), [t]), htmlOnly = t.group === "html";
+  const start = useMemo(() => starterOf(t), [t]), htmlOnly = t.group === "html", given = onlyCss(t);
   const [html, setHtml] = useState(saved?.html ?? start.html), [css, setCss] = useState(saved?.css ?? start.css), [shown, setShown] = useState({ html, css });
-  const [tab, setTab] = useState<Tab>(t.group === "components" ? "css" : "html"), [phone, setPhone] = useState(false), [view, setView] = useState<View>("goal"), [split, setSplit] = useState(50), [slide, setSlide] = useState(50), [resetKey, setResetKey] = useState(0);
+  const [tab, setTab] = useState<Tab>(given ? "css" : "html"), [phone, setPhone] = useState(false), [view, setView] = useState<View>("goal"), [split, setSplit] = useState(50), [slide, setSlide] = useState(50), [resetKey, setResetKey] = useState(0);
   const [state, setState] = useState<"new" | "saving" | "saved" | "failed">(saved ? "saved" : "new"), [busy, setBusy] = useState(false), [live, setLive] = useState<number | null>(null);
-  const [result, setResult] = useState<Result | null>(null), [review, setReview] = useState<DesignReview | null>(saved?.review ?? null), [reading, setReading] = useState(false), [spot, setSpot] = useState<Issue | null>(null), [facts, setFacts] = useState<Facts | null>(null), [done, setDone] = useState(saved?.solved ?? false);
+  const [result, setResult] = useState<Result | null>(null), [review, setReview] = useState<DesignReview | null>(saved?.review ?? null), [reading, setReading] = useState(false), [spot, setSpot] = useState<Issue | null>(null), [facts, setFacts] = useState<Facts | null>(null), [done, setDone] = useState(saved?.solved ?? false), [slips, setSlips] = useState<Slip[]>([]);
   const now = useRef({ html, css, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }), [tall, setTall] = useState({ want: t.height, got: t.height });
-  const width = phone ? PHONE : t.width, sheet = htmlOnly ? t.css : shown.css, together = view === "goal" || view === "yours";
+  const width = phone ? PHONE : t.width, sheet = sheetOf(t, shown.css), want = sheetOf(t, t.css), together = view === "goal" || view === "yours";
   const goalBox = useRef<HTMLDivElement>(null), yoursBox = useRef<HTMLDivElement>(null);
 
   const save = useCallback(async () => {
@@ -62,9 +63,11 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   // The number at the top moves while you work. It is worked out here; only Submit sends anything.
   useEffect(() => {
     let off = false;
-    const id = setTimeout(() => { if (shown.html !== start.html || shown.css !== start.css) void measure(t, shown.html, shown.css).then((m) => { if (!off) setLive(compare(t.group, m.views, m.must).points); }, () => {}); }, 450);
+    const id = setTimeout(() => { if (shown.html !== start.html || shown.css !== start.css) void measure(t, shown.html, shown.css).then((m) => { if (!off) setLive(compare(t.group, m.views, m.must, m.start).points); }, () => {}); }, 450);
     return () => { off = true; clearTimeout(id); };
   }, [shown, t, start]);
+  // Slips wait until the typing stops, so a line that is half written isn’t called wrong.
+  useEffect(() => { const id = setTimeout(() => setSlips(findSlips(t, html, css)), slips.length ? 300 : 1300); return () => clearTimeout(id); }, [t, html, css, slips.length]);
   useEffect(() => {
     const leave = () => { if (document.visibilityState === "hidden") void save(); };
     const n = now.current; document.addEventListener("visibilitychange", leave);
@@ -74,7 +77,8 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   async function check() {
     const n = now.current; clearTimeout(n.timer); setBusy(true); setSpot(null);
     try {
-      const m = await measure(t, n.html, n.css), own = compare(t.group, m.views, m.must);
+      const m = await measure(t, n.html, n.css), own = compare(t.group, m.views, m.must, m.start);
+      setSlips(findSlips(t, n.html, n.css));
       const r = await checkDesign({ task: t.id, html: n.html, css: n.css, parts: own.parts.map(({ part, got }) => ({ part, got })), found: own.issues.map((i) => i.text.slice(0, 200)) });
       if (!r.ok) return void toast.error(r.message);
       n.dirty = false; setState("saved"); setResult({ ...r.data!, issues: own.issues }); setLive(r.data!.points); setReview(null); setTab("result"); if (r.data!.solved) setDone(true);
@@ -90,7 +94,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   const turn = (v: View) => { setView(v); setSpot(null); setFacts(null); };
   /** Scrolling one page moves the other, so the same part of both is in view. */
   const follow = (e: UIEvent<HTMLDivElement>) => { const other = e.currentTarget === goalBox.current ? yoursBox.current : goalBox.current; if (other && e.currentTarget.matches(":hover")) other.scrollTop = e.currentTarget.scrollTop; };
-  const startAgain = async () => { write("html", start.html); write("css", start.css); setResetKey((k) => k + 1); setResult(null); setLive(null); setTab(t.group === "components" ? "css" : "html"); return { ok: true as const, message: "Back to the start" }; };
+  const startAgain = async () => { write("html", start.html); write("css", start.css); setResetKey((k) => k + 1); setResult(null); setLive(null); setTab(given ? "css" : "html"); return { ok: true as const, message: "Back to the start" }; };
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${text} copied`), () => toast.error("Couldn’t copy. Select it by hand."));
   const onWant = useCallback((h: number) => setTall((x) => (x.want === h ? x : { ...x, want: h })), []), onGot = useCallback((h: number) => setTall((x) => (x.got === h ? x : { ...x, got: h })), []);
   const both = Math.max(tall.want, tall.got), small = t.height <= 450, wrong = spot && Boolean(spot.phone) === phone, match = live === null ? null : Math.round(live * 10);
@@ -99,7 +103,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   const goal = (
     <section aria-label="The goal" className={cx("flex min-h-0 flex-1 flex-col", view !== "goal" && "max-lg:hidden")}>
       <header className={cx(paneHead, "max-lg:hidden")}><h2 className="text-sm">Goal</h2><p className="truncate text-sm text-muted">Point at anything to measure it</p></header>
-      <div ref={goalBox} onScroll={follow} className={canvas}><Stage fit={small} width={width} height={tall.want}><Page html={t.html} css={t.css} width={width} height={t.height} title="The goal" onSize={onWant} />
+      <div ref={goalBox} onScroll={follow} className={canvas}><Stage fit={small} width={width} height={tall.want}><Page html={t.html} css={want} width={width} height={t.height} title="The goal" onSize={onWant} />
         <div className="absolute inset-0 cursor-crosshair touch-pan-y" onPointerMove={(e) => e.pointerType === "mouse" && point(e)} onPointerDown={point} onPointerLeave={(e) => e.pointerType === "mouse" && setFacts(null)} />{facts && <Outline at={facts.at} label={facts.tag} />}{!facts && wrong && spot.at && <Outline at={spot.at} label="Look here" show />}</Stage></div>
     </section>
   );
@@ -116,7 +120,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
   );
   const overlay = (
     <section aria-label="Compare" className="flex min-h-0 flex-1 flex-col">
-      <div className={canvas}><Stage fit={small} width={width} height={both}><Page html={t.html} css={t.css} width={width} height={t.height} title="The goal" onSize={onWant} />
+      <div className={canvas}><Stage fit={small} width={width} height={both}><Page html={t.html} css={want} width={width} height={t.height} title="The goal" onSize={onWant} />
         <div className="absolute inset-0" style={view === "slide" ? { clipPath: `inset(0 0 0 ${slide}%)` } : { mixBlendMode: "difference" }}><Page html={shown.html} css={sheet} width={width} height={t.height} title="Your output on top" onSize={onGot} /></div>
         {view === "slide" && <span aria-hidden className="absolute inset-y-0 bg-[#ec4899]" style={{ left: `${slide}%`, width: "calc(var(--px) * 2)" }} />}</Stage></div>
       <div className="flex min-h-13 shrink-0 items-center border-t border-line px-4 text-sm">{view === "slide" ? <label className="flex flex-1 items-center gap-3 text-muted">Goal<input type="range" aria-label="How much of the goal to show" min={0} max={100} value={slide} onChange={(e) => setSlide(Number(e.target.value))} className="min-h-9 flex-1 accent-(--brand)" />Yours</label> : <p className="text-muted">Black means it matches. Any other colour is a difference.</p>}</div>
@@ -130,7 +134,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
         <FocusButton />
         <Button onClick={() => void check()} disabled={busy} title="Command or Ctrl and Enter" className="min-w-28">{busy ? "Checking" : "Submit"}</Button>
       </div>
-      <p className="mb-3 max-w-[110ch]">{t.ask}</p>
+      <p className="mb-3 max-w-[110ch]">{t.ask}{t.step && <span className="mt-1.5 block text-muted"><span className="font-medium text-brand-strong">How.</span> {t.tip}</span>}</p>
       <div style={{ "--split": `${split}%` } as CSSProperties} className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-0">
         {/* On a phone the pages stay above the code, so both are in view while writing. */}
         <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface max-lg:h-[38dvh] max-lg:min-h-64 lg:order-3 lg:min-w-0 lg:flex-1">
@@ -152,7 +156,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
               lang="html"
               label="HTML and CSS editor"
               resetKey={resetKey}
-              files={htmlOnly ? [{ name: "index.html", content: html }] : [{ name: "index.html", content: html }, { name: "styles.css", content: css }]}
+              files={htmlOnly ? [{ name: "index.html", content: html }] : given ? [{ name: "styles.css", content: css }, { name: "index.html", content: html }] : [{ name: "index.html", content: html }, { name: "styles.css", content: css }]}
               onChange={(files) => {
                 const nextHtml = files.find((f) => f.name === "index.html")?.content;
                 const nextCss = files.find((f) => f.name === "styles.css")?.content;
@@ -161,20 +165,26 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
               }}
             />
           </div>
-          {tab === "result" && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" aria-live="polite">{result ? <Found r={result} review={review} reading={reading} spot={spot} look={look} /> : <Before t={t} review={review} best={saved?.best ?? 0} />}{done && <Answer t={t} />}</div>}
+          {tab !== "result" && slips[0] && <div role="status" className="flex shrink-0 items-start gap-2.5 border-t border-line bg-warn-soft px-4 py-2.5 text-sm"><span className="num shrink-0 font-medium text-warn">styles.css, line {slips[0].line}</span><span className="min-w-0 flex-1 break-words">{slips[0].text}</span>{slips.length > 1 && <button type="button" onClick={() => setTab("result")} className="shrink-0 font-medium text-brand-strong underline">{slips.length - 1} more</button>}</div>}
+          {tab === "result" && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" aria-live="polite">{slips.length > 0 && <Slips slips={slips} />}{result ? <Found r={result} review={review} reading={reading} spot={spot} look={look} /> : <Before t={t} review={review} best={saved?.best ?? 0} />}{done && <Answer t={t} />}</div>}
         </div>
       </div>
     </div>
   );
 }
 
+/** A browser skips a line it can't read and says nothing. This says which line, and why. */
+const Slips = ({ slips }: { slips: Slip[] }) => (
+  <section className="mb-6 rounded-xl bg-warn-soft p-4"><h3 className="text-base">The browser is skipping {slips.length === 1 ? "a line" : "some lines"} of your CSS</h3>
+    <ul className="mt-2 space-y-1.5">{slips.slice(0, 6).map((s, i) => <li key={i} className="flex gap-3"><span className="num shrink-0 font-medium text-warn">Line {s.line}</span><span className="min-w-0 break-words">{s.text}</span></li>)}</ul></section>
+);
 const Before = ({ t, review, best }: { t: Task; review: DesignReview | null; best: number }) => (
   <div className="space-y-6">
     {best > 0 && <p>Your best so far is <strong className="num">{best} of 10</strong>. Press Submit to see the differences again.</p>}
     {review && <Advice review={review} />}
     <div><h2 className="text-lg">What is checked</h2><ul className="mt-2.5 space-y-2">{t.must.map((m) => <li key={m.say} className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />{m.say}</li>)}<li className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />Places, sizes, colours and letters match the design{t.phone && ", on a wide screen and on a phone"}</li></ul></div>
     <p className="rounded-xl bg-brand-soft p-4"><span className="font-medium text-brand-strong">Tip.</span> {t.tip}</p>
-    <details className="rounded-xl border border-line p-4"><summary className="flex items-center justify-between gap-3 font-medium">CSS that’s already set for you</summary><pre className="mt-3 overflow-x-auto font-mono text-sm">{BASE}{t.group === "html" && `\n\n${t.css}`}</pre></details>
+    <details className="rounded-xl border border-line p-4"><summary className="flex items-center justify-between gap-3 font-medium">CSS that’s already set for you</summary><pre className="mt-3 overflow-x-auto font-mono text-sm">{BASE}{givenCss(t) && `\n\n${givenCss(t)}`}</pre></details>
     <p className="text-sm text-muted">{PASS} of 10 solves it. {PERFECT} or more is pixel perfect.</p>
   </div>
 );
@@ -201,5 +211,5 @@ const Answer = ({ t }: { t: Task }) => <details className="mt-6 rounded-xl borde
 export function StudentDesign({ task: t, html, css }: { task: Task; html: string; css: string }) {
   const [phone, setPhone] = useState(false), [tall, setTall] = useState({ want: t.height, got: t.height }), width = phone ? PHONE : t.width;
   const onWant = useCallback((h: number) => setTall((x) => (x.want === h ? x : { ...x, want: h })), []), onGot = useCallback((h: number) => setTall((x) => (x.got === h ? x : { ...x, got: h })), []);
-  return <>{t.phone && <Pills label="Width" className="mb-3 w-fit" value={phone ? "phone" : "wide"} items={[["wide", "Wide"], ["phone", "Phone"]]} onChange={(v) => setPhone(v === "phone")} />}<div className="grid gap-4 lg:grid-cols-2">{([["The design", t.html, t.css, tall.want, onWant], ["The student’s page", html, t.group === "html" ? t.css : css, tall.got, onGot]] as const).map(([name, h, c, high, on]) => <section key={name} className="overflow-hidden rounded-2xl border border-line bg-surface"><h3 className="px-4 py-3 text-base">{name}</h3><div className="border-t border-line bg-sunken"><Stage width={width} height={high}><Page html={h} css={c} width={width} height={t.height} title={name} onSize={on} /></Stage></div></section>)}</div></>;
+  return <>{t.phone && <Pills label="Width" className="mb-3 w-fit" value={phone ? "phone" : "wide"} items={[["wide", "Wide"], ["phone", "Phone"]]} onChange={(v) => setPhone(v === "phone")} />}<div className="grid gap-4 lg:grid-cols-2">{([["The design", t.html, sheetOf(t, t.css), tall.want, onWant], ["The student’s page", html, sheetOf(t, css), tall.got, onGot]] as const).map(([name, h, c, high, on]) => <section key={name} className="overflow-hidden rounded-2xl border border-line bg-surface"><h3 className="px-4 py-3 text-base">{name}</h3><div className="border-t border-line bg-sunken"><Stage width={width} height={high}><Page html={h} css={c} width={width} height={t.height} title={name} onSize={on} /></Stage></div></section>)}</div></>;
 }

@@ -1,7 +1,10 @@
+import { BASICS } from "./basics";
+
 /** The designs students copy. Every one is real HTML and CSS, drawn in the same browser as the student's own page, so the two can be measured against each other. */
-export type Group = "html" | "components" | "sections" | "layouts" | "pages";
+export type Group = "html" | "css" | "components" | "sections" | "layouts" | "pages";
 export const GROUPS: Record<Group, [name: string, about: string]> = {
   html: ["HTML", "The CSS is written for you. Pick the right tags and the page falls into place."],
+  css: ["CSS basics", "New to CSS? Start here. The HTML is ready, and each small design teaches one new idea."],
   components: ["Components", "The HTML is ready. Style one small piece until it matches."],
   sections: ["Sections", "The parts every website has. You write both the HTML and the CSS."],
   layouts: ["Layouts", "Columns, grids and sidebars, on wide screens and on phones."],
@@ -9,7 +12,7 @@ export const GROUPS: Record<Group, [name: string, about: string]> = {
 };
 /** Something the design can't show on its own, such as the right tag or a hover. `find` looks in the page, `css` in the stylesheet. */
 export interface Must { say: string; find?: string; n?: number; css?: string }
-export interface Task { id: string; title: string; group: Group; level: 1 | 2 | 3; ask: string; width: number; height: number; /** Also measured at phone width. */ phone?: true; html: string; css: string; must: Must[]; tip: string }
+export interface Task { id: string; title: string; group: Group; /** Where it belongs in the CSS basics, counted from 1. */ step?: number; level: 1 | 2 | 3; ask: string; width: number; height: number; /** Also measured at phone width. */ phone?: true; html: string; css: string; must: Must[]; tip: string }
 
 const tag = (say: string, find: string, n = 1): Must => ({ say, find, n }), rule = (say: string, css: string): Must => ({ say, css });
 const FLEX = rule("Uses flexbox", "display:\\s*(inline-)?flex"), GRID = rule("Uses grid", "display:\\s*(inline-)?grid"), HOVER = rule("Changes when the mouse is over it", ":hover"), MEDIA = rule("Has a rule for small screens", "@media|auto-fit|auto-fill");
@@ -33,6 +36,8 @@ export const TASKS: Task[] = [
     html: `<h1>Ask about a course</h1>\n<form>\n  <label for="name">Your name</label>\n  <input id="name" type="text" placeholder="Rohan Gupta">\n  <label for="email">Email</label>\n  <input id="email" type="email" placeholder="rohan@example.com">\n  <label for="course">Course</label>\n  <select id="course">\n    <option>Web development</option>\n    <option>Python</option>\n  </select>\n  <label for="message">Message</label>\n  <textarea id="message" placeholder="What do you want to learn?"></textarea>\n  <button type="submit">Send</button>\n</form>`, css: PAPER + `label { display: block; margin: 12px 0 4px; font-size: 14px; font-weight: 700; }\ninput, select, textarea { display: block; width: 100%; height: 44px; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; background: #ffffff; font: 16px Arial, sans-serif; }\ntextarea { height: 80px; }\nbutton { margin-top: 16px; padding: 12px 24px; border: 0; border-radius: 8px; background: #4338ca; color: #ffffff; font: 700 16px Arial, sans-serif; }`, must: [tag("Everything is inside a form", "form button"), tag("4 labels, each tied to a field", "label[for]", 4), tag("An email field", "input[type=email]"), tag("A list to choose from", "select option", 2), tag("A message box", "textarea")] },
   { id: "blog-page", title: "A page with landmarks", group: "html", level: 3, width: 720, height: 420, ask: "The same page a blog uses: a header with a menu, the article, and a footer. Use the tags made for each part.", tip: "header, nav, main, article and footer tell the browser and screen readers what each part is.",
     html: `<header>\n  <strong>Campus Diary</strong>\n  <nav>\n    <a href="#">Home</a>\n    <a href="#">Stories</a>\n    <a href="#">About</a>\n  </nav>\n</header>\n<main>\n  <article>\n    <h1>My first hackathon</h1>\n    <p>Twenty-four hours, four friends and one working app.</p>\n    <p>We slept for two hours and learnt more than in a month.</p>\n  </article>\n</main>\n<footer>Written by students in Indore</footer>`, css: `header { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; background: #134e4a; color: #ffffff; }\nnav a { margin-left: 20px; color: #ccfbf1; text-decoration: none; }\nmain { padding: 32px; }\narticle { padding: 24px; border: 1px solid #cbd5e1; border-radius: 12px; }\nh1 { margin: 0 0 12px; font-size: 28px; }\np { margin: 0 0 8px; color: #475569; }\nfooter { padding: 16px 32px; background: #f1f5f9; color: #475569; font-size: 14px; }`, must: [tag("A header with a nav inside", "header nav"), tag("3 links in the menu", "nav a[href]", 3), tag("The article is inside main", "main article"), tag("A footer", "footer"), tag("One h1", "h1")] },
+
+  ...BASICS,
 
   { id: "buttons", title: "Three buttons", group: "components", level: 1, width: 520, height: 120, ask: "A filled button, an outlined one and a quiet one, side by side.", tip: "Put display: flex and gap on the parent. A transparent border keeps all three the same height.",
     html: `<div class="row">\n  <button class="btn fill">Save</button>\n  <button class="btn line">Preview</button>\n  <button class="btn quiet">Cancel</button>\n</div>`, css: `.row { display: flex; gap: 12px; padding: 36px; }\n.btn { padding: 12px 24px; border: 2px solid transparent; border-radius: 10px; font: 700 16px Arial, sans-serif; cursor: pointer; }\n.fill { background: #4f46e5; color: #ffffff; }\n.fill:hover { background: #4338ca; }\n.line { background: #ffffff; border-color: #4f46e5; color: #4f46e5; }\n.quiet { background: #eef2ff; color: #4338ca; }`, must: [FLEX, HOVER] },
@@ -88,6 +93,13 @@ export const TASKS: Task[] = [
   { id: "dashboard", title: "Student dashboard", group: "pages", level: 3, width: 960, height: 660, ask: "A page like the one you are using now: a sidebar, three numbers and a table of marks.", tip: "One grid for the sidebar and the page, and a second grid inside the page for the three tiles.",
     html: `<div class="app">\n  <nav>\n    <strong>Citadel</strong>\n    <a class="on" href="#">Home</a>\n    <a href="#">Classes</a>\n    <a href="#">Practice</a>\n  </nav>\n  <main>\n    <h1>Good morning, Sana</h1>\n    <div class="tiles">\n      <div class="tile"><strong>42</strong>Questions solved</div>\n      <div class="tile"><strong>7</strong>Days in a row</div>\n      <div class="tile"><strong>81%</strong>Average marks</div>\n    </div>\n    <h2>Latest marks</h2>\n    <table>\n      <tr><th>Exam</th><th>Marks</th></tr>\n      <tr><td>HTML basics</td><td>18 of 20</td></tr>\n      <tr><td>Loops quiz</td><td>9 of 10</td></tr>\n      <tr><td>CSS layouts</td><td>14 of 20</td></tr>\n    </table>\n  </main>\n</div>`, css: `.app { display: grid; grid-template-columns: 200px 1fr; min-height: 100vh; background: #f8fafc; }\nnav { display: flex; flex-direction: column; gap: 4px; padding: 24px 16px; background: #ffffff; border-right: 1px solid #e2e8f0; }\nnav strong { padding: 0 12px 20px; font-size: 20px; color: #4338ca; }\nnav a { padding: 10px 14px; border-radius: 999px; color: #475569; text-decoration: none; }\nnav .on { background: #4f46e5; color: #ffffff; }\nmain { padding: 32px; }\nh1 { margin: 0 0 24px; font-size: 28px; }\n.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }\n.tile { padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff; color: #64748b; }\n.tile strong { display: block; font-size: 32px; line-height: 1.2; color: #0f172a; }\nh2 { margin: 0 0 12px; font-size: 20px; }\ntable { width: 100%; border-collapse: collapse; background: #ffffff; }\nth, td { padding: 14px 16px; border-bottom: 1px solid #e2e8f0; text-align: left; }\nth { color: #64748b; font-size: 14px; }`, must: [tag("A nav with 3 links", "nav a", 3), tag("The page is in main", "main"), tag("Marks are in a table", "table tr", 4), GRID] },
 ];
+/** The first designs are about colours and letters, so the page already keeps its words off the edge. */
+const GIVEN = "body { padding: 8px 24px; }";
+export const givenCss = (t: Task) => (t.group === "html" ? t.css : t.step && t.step < 3 ? GIVEN : "");
+/** A stylesheet as it's drawn: what is given, then what was written. */
+export const sheetOf = (t: Task, css: string) => (t.group === "html" ? t.css : [givenCss(t), css].filter(Boolean).join("\n"));
+/** Whether the HTML is ready and only the CSS is missing. */
+export const onlyCss = (t: Task) => t.group === "components" || t.group === "css";
 export const taskOf = (id: string) => TASKS.find((t) => t.id === id) ?? null;
 
 /** What every page starts with, for the design and the student alike. */
@@ -98,7 +110,7 @@ img { display: block; max-width: 100%; }`;
 export const wordsOf = (html: string) => [...html.matchAll(/placeholder="([^"]+)"|>([^<>]+)</g)].map((m) => (m[1] ?? m[2])!.replace(/\s+/g, " ").trim()).filter(Boolean);
 /** What the editor opens with: ready HTML for a component, and only the words for everything bigger. */
 export function starterOf(t: Task) {
-  if (t.group === "components") return { html: t.html, css: "" };
+  if (onlyCss(t)) return { html: t.html, css: "" };
   const copy = [...wordsOf(`>${t.html}<`), ...new Set([...t.html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]!))];
   return { html: `<!-- Everything on this page, ready to copy:\n${copy.map((w) => `  ${w}`).join("\n")}\n-->\n\n`, css: "" };
 }

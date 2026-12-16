@@ -10,10 +10,10 @@ export const designId = (user: string, task: string) => `${user}:${task}`;
 const mine = (user: string) => ({ _id: { $gte: `${user}:`, $lt: `${user};` } });
 export const designsOf = cache(async (user: string) => Design.find(mine(user)).select("task best tries solvedAt at").lean<DesignDoc[]>());
 
-/** What this person has copied so far, and the one to do next: something half done, or else the first that isn't solved. */
+/** What this person has copied so far, and the one to do next: something half done, or else the first unsolved one after the furthest they got. */
 export async function designProgress(user: string) {
   const rows = await designsOf(user), by = new Map(rows.map((r) => [r.task, r])), open = (t: Task) => !by.get(t.id)?.solvedAt;
-  const half = [...rows].filter((r) => !r.solvedAt && r.tries).sort((a, b) => +new Date(b.at) - +new Date(a.at)).map((r) => TASKS.find((t) => t.id === r.task)).find(Boolean), next = half ?? TASKS.find(open) ?? null;
+  const last = TASKS.findLastIndex((t) => !open(t)), half = [...rows].filter((r) => !r.solvedAt && r.tries).sort((a, b) => +new Date(b.at) - +new Date(a.at)).map((r) => TASKS.find((t) => t.id === r.task)).find(Boolean), next = half ?? [...TASKS.slice(last + 1), ...TASKS].find(open) ?? null;
   return { by, solved: rows.filter((r) => r.solvedAt).length, perfect: rows.filter((r) => r.best >= 9.5).length, next, half: Boolean(half) };
 }
 /** The next design after this one that isn't solved yet, going round to the ones skipped. */

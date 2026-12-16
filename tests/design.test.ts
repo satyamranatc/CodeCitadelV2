@@ -1,8 +1,10 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
-import { compare, honest, pointsOf, worthOf, type Box, type Snap, type Words } from "@/lib/design/compare";
+import { compare, honest, pointsOf, sharesOf, worthOf, type Box, type Snap, type Words } from "@/lib/design/compare";
+import { slipsOf } from "@/lib/design/css-help";
+import { STEPS } from "@/lib/design/basics";
 import { checkMust, pageOf } from "@/lib/design/measure";
-import { GROUPS, starterOf, TASKS, wordsOf } from "@/lib/design/tasks";
+import { GROUPS, onlyCss, starterOf, TASKS, wordsOf } from "@/lib/design/tasks";
 
 const word = (text: string, x: number, y: number, o: Partial<Words> = {}): Words => ({ text, x, y, w: text.length * 8, h: 20, color: [15, 23, 42], size: 16, weight: 400, under: false, ...o });
 const box = (x: number, y: number, w: number, h: number, o: Partial<Box> = {}): Box => ({ x, y, w, h, tag: "div", holds: "", bg: [79, 70, 229], fade: false, radius: 8, line: null, shadow: false, src: "", ...o });
@@ -43,14 +45,44 @@ test("a student's page can't run anything", () => {
   expect(page).not.toContain("alert(1)"); expect(page).not.toContain("refresh"); expect(page.match(/<\/style>/g)).toHaveLength(2); expect(page).toContain("default-src 'none'");
 });
 test("every design is complete", () => {
-  expect(new Set(TASKS.map((t) => t.id)).size).toBe(TASKS.length); expect(TASKS.length).toBeGreaterThanOrEqual(30);
+  expect(new Set(TASKS.map((t) => t.id)).size).toBe(TASKS.length); expect(TASKS.length).toBeGreaterThanOrEqual(50);
   for (const t of TASKS) {
     const at = `${t.id}`;
-    expect(t.id, at).toMatch(/^[a-z-]+$/); expect(t.must.length, at).toBeGreaterThan(0); expect(wordsOf(`>${t.html}<`).length + (t.html.match(/<img/g)?.length ?? 0), at).toBeGreaterThan(1);
+    expect(t.id, at).toMatch(/^[a-z-]+$/); expect(t.must.length, at).toBeGreaterThan(0); expect(wordsOf(`>${t.html}<`).length + (t.html.match(/<img/g)?.length ?? 0), at).toBeGreaterThan(0);
     expect(checkMust(t.must.filter((m) => m.css), null, t.css).filter((m) => !m.ok), at).toEqual([]);
     if (t.phone) expect(/@media|auto-fit|max-width/.test(t.css), at).toBe(true);
     for (const [, f] of t.html.matchAll(/src="([^"]+)"/g)) expect(existsSync(`public${f}`), `${at} ${f}`).toBe(true);
-    if (t.group !== "components") expect(starterOf(t).html, at).toMatch(/^<!--[\s\S]*-->\s*$/);
+    if (!onlyCss(t)) expect(starterOf(t).html, at).toMatch(/^<!--[\s\S]*-->\s*$/);
   }
   expect(checkMust([{ say: "x", css: "display:\\s*flex" }], null, "/* display: flex */")[0]!.ok).toBe(false);
+});
+
+test("what was given earns nothing, and what the student changed earns everything", () => {
+  const start = copy(); for (const x of [...start.words, ...start.boxes]) { x.x += 200; x.y += 60; } start.boxes[0]!.bg = null;
+  const views = (got: Snap) => [{ want, got }], none = [{ say: "Uses flexbox", ok: false }], given = sharesOf(views(start), none);
+  const before = compare("css", views(start), none, given).points;
+  expect(before).toBeLessThan(5); expect(before).toBeLessThan(compare("css", views(start), none).points); expect(compare("css", views(copy()), must, given).points).toBe(10);
+});
+test("every CSS level has designs, and each shows a slip-free answer", () => {
+  const basics = TASKS.filter((t) => t.group === "css"); expect(basics).toHaveLength(24);
+  STEPS.forEach((_, i) => expect(basics.filter((t) => t.step === i + 1)).toHaveLength(4));
+  for (const t of TASKS) expect(slipsOf(t.css, () => true), t.id).toEqual([]);
+});
+test("a slip in the CSS is found on its own line, with a way out", () => {
+  const known = ["color", "font-size", "padding", "background", "display"], fits = (p: string, v: string) => known.includes(p) && (v === "inherit" || (p === "font-size" || p === "padding" ? /^\d+px$/.test(v) : p === "display" ? v === "flex" : /^(red|#[\da-f]{6})$/.test(v)));
+  const page = { querySelector: (s: string) => (["h1", ".card"].includes(s) ? ({} as Element) : null) }, say = (css: string) => slipsOf(css, fits, page).map((s) => `${s.line}: ${s.text}`);
+  expect(say("h1 {\n  color: red;\n  font-size: 20px\n}\n/* } */ .card { padding: 4px; }")).toEqual([]);
+  expect(say("h1 {\n  color: red\n  font-size: 20px;\n}")).toEqual(["2: This line needs a semicolon at the end"]);
+  expect(say("h1 {\n  colour: red;\n}")).toEqual(["2: “colour” isn’t a CSS property. Did you mean color?"]);
+  expect(say("h1 { fnt-size: 20px; }")[0]).toContain("Did you mean font-size?");
+  expect(say("h1 { font-size: 20; }")).toEqual(["1: A size needs a unit: 20px"]);
+  expect(say("h1 { padding: 20 px; }")[0]).toContain("space between a number and its unit");
+  expect(say("h1 { color: 4338ca; }")[0]).toContain("starts with #");
+  expect(say("h1 { color = red; }")[0]).toContain("colon here, not an equals sign");
+  expect(say("card { color: red; }")).toEqual(["1: “card” is a class here, so it needs a dot: .card"]);
+  expect(say(".crd { color: red; }")).toEqual(["1: Nothing on the page matches .crd"]);
+  expect(say("h1 {\n  color: red;\n\n.card { color: red; }")[0]).toBe("1: This { is never closed. Add a } after its last line");
+  expect(say("h1 { color: red; }\n}")).toEqual(["2: There is a } here with no { before it"]);
+  expect(say("color: red;")[0]).toContain("outside any curly brackets");
+  expect(say("@media (max-width: 600px) {\n  h1 { color: red; }\n}")).toEqual([]);
 });

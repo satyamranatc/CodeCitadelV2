@@ -3,14 +3,14 @@ import type { Group } from "./tasks";
 /** How a design is scored: both pages are drawn in the student's browser and measured, then compared piece by piece here. Nothing is guessed by AI. */
 export interface Rect { x: number; y: number; w: number; h: number }
 type Rgb = [number, number, number];
-export interface Words extends Rect { text: string; color: Rgb; size: number; weight: number; under: boolean }
+export interface Words extends Rect { text: string; color: Rgb; size: number; weight: number; under: boolean; lean?: boolean }
 export interface Box extends Rect { tag: string; holds: string; bg: Rgb | null; fade: boolean; radius: number; line: { w: number; color: Rgb } | null; shadow: boolean; src: string }
 export interface Snap { w: number; h: number; words: Words[]; boxes: Box[] }
 
 export const PARTS = { content: "Everything is there", place: "Places and sizes", colour: "Colours", detail: "Fonts and corners", tags: "The right HTML and CSS" } as const;
 export type Part = keyof typeof PARTS;
-const WORTH: Record<"html" | "css", Record<Part, number>> = { css: { content: 1.5, place: 3.5, colour: 1.5, detail: 1.5, tags: 2 }, html: { content: 2, place: 2, colour: 0.5, detail: 0.5, tags: 5 } };
-export const worthOf = (g: Group) => WORTH[g === "html" ? "html" : "css"];
+const WORTH: Record<"html" | "basics" | "css", Record<Part, number>> = { basics: { content: 0.5, place: 2.5, colour: 2, detail: 2, tags: 3 }, css: { content: 1.5, place: 3.5, colour: 1.5, detail: 1.5, tags: 2 }, html: { content: 2, place: 2, colour: 0.5, detail: 0.5, tags: 5 } };
+export const worthOf = (g: Group) => WORTH[g === "html" ? "html" : g === "css" ? "basics" : "css"];
 export interface Issue { text: string; part: Part; cost: number; /** Where to look: on the design, and on the student's page. */ at?: Rect; mine?: Rect; phone?: boolean }
 export interface Report { points: number; parts: { part: Part; got: number; of: number }[]; issues: Issue[] }
 export const PASS = 8, PERFECT = 9.5;
@@ -52,8 +52,8 @@ function look(want: Snap, got: Snap) {
     const p = place(a, b);
     add("place", p.score, 1, `${name} is ${moved(p.dx, p.dy)}`, a, b);
     add("colour", sameColour(a.color, b.color), 1, `${name} should be ${hex(a.color)}, and yours is ${hex(b.color)}`, a, b);
-    const size = near(Math.abs(a.size - b.size) / a.size, 0.03, 0.5), bold = a.weight >= 600 === b.weight >= 600, under = a.under === b.under;
-    add("detail", size * 0.6 + (bold ? 0.25 : 0) + (under ? 0.15 : 0), 1, size < 0.97 ? `${name} should be ${px(a.size)} tall letters, and yours are ${px(b.size)}` : !bold ? `${name} should ${a.weight >= 600 ? "" : "not "}be bold` : `${name} should ${a.under ? "" : "not "}have a line under it`, a, b);
+    const size = near(Math.abs(a.size - b.size) / a.size, 0.03, 0.5), bold = a.weight >= 600 === b.weight >= 600, under = a.under === b.under, lean = Boolean(a.lean) === Boolean(b.lean);
+    add("detail", size * 0.55 + (bold ? 0.2 : 0) + (under ? 0.125 : 0) + (lean ? 0.125 : 0), 1, size < 0.97 ? `${name} should be ${px(a.size)} tall letters, and yours are ${px(b.size)}` : !bold ? `${name} should ${a.weight >= 600 ? "" : "not "}be bold` : !under ? `${name} should ${a.under ? "" : "not "}have a line under it` : `${name} should ${a.lean ? "lean over, in italic" : "stand straight, not italic"}`, a, b);
   });
   want.boxes.forEach((a, i) => {
     const b = boxes.to.has(i) ? got.boxes[boxes.to.get(i)!]! : null, name = a.src ? "The picture" : a.tag === "body" ? "The page" : a.holds ? `The box around “${cut(a.holds)}”` : `The ${a.tag === "input" || a.tag === "textarea" || a.tag === "select" ? "field" : "box"}`, weight = 1 + Math.min(1, (a.w * a.h) / (want.w * want.h));
@@ -71,11 +71,20 @@ function look(want: Snap, got: Snap) {
   return { share: (p: keyof typeof sum) => (sum[p][1] ? sum[p][0] / sum[p][1] : 1), issues, empty: !words.to.size && !boxes.to.size };
 }
 
-/** `views` are the two pages at each width. `must` says which of the checks passed. */
-export function compare(group: Group, views: { want: Snap; got: Snap; phone?: boolean }[], must: { say: string; ok: boolean }[]): Report {
-  const worth = worthOf(group), seen = views.map((v) => ({ ...look(v.want, v.got), phone: v.phone })), empty = seen.every((v) => v.empty);
+export type Views = { want: Snap; got: Snap; phone?: boolean }[];
+export type Shares = Record<Part, number>;
+const seenIn = (views: Views) => views.map((v) => ({ ...look(v.want, v.got), phone: v.phone }));
+const shareOf = (seen: ReturnType<typeof seenIn>, must: { ok: boolean }[], part: Part) => (seen.every((v) => v.empty) ? 0 : part === "tags" ? (must.length ? must.filter((m) => m.ok).length / must.length : 1) : seen.reduce((n, v) => n + v.share(part), 0) / seen.length);
+/** How much of each part is right already. Asked about the page a student starts with. */
+export function sharesOf(views: Views, must: { ok: boolean }[]): Shares { const seen = seenIn(views); return Object.fromEntries((Object.keys(PARTS) as Part[]).map((p) => [p, shareOf(seen, must, p)])) as Shares; }
+/** What was right before the student wrote anything earns nothing, unless there was nothing to do in that part. */
+const earned = (share: number, start = 0) => (start > 0.9 ? share : Math.max(0, (share - start) / (1 - start)));
+
+/** `views` are the two pages at each width. `must` says which of the checks passed. `start` is how the page was when it was opened. */
+export function compare(group: Group, views: Views, must: { say: string; ok: boolean }[], start?: Shares | null): Report {
+  const worth = worthOf(group), seen = seenIn(views);
   const parts = (Object.keys(PARTS) as Part[]).map((part) => {
-    const share = empty ? 0 : part === "tags" ? (must.length ? must.filter((m) => m.ok).length / must.length : 1) : seen.reduce((n, v) => n + v.share(part), 0) / seen.length;
+    const share = earned(shareOf(seen, must, part), start?.[part]);
     return { part, got: Math.round(share * worth[part] * 100) / 100, of: worth[part] };
   });
   const issues = [...must.filter((m) => !m.ok).map((m): Issue => ({ text: `Still to do: ${m.say[0]!.toLowerCase()}${m.say.slice(1)}`, part: "tags", cost: 2 })), ...seen.flatMap((v) => v.issues.map((i) => ({ ...i, ...(v.phone && { phone: true }) })))];

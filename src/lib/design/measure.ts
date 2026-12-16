@@ -1,5 +1,6 @@
-import type { Box, Snap, Words } from "./compare";
-import { BASE, type Must, type Task } from "./tasks";
+import { sharesOf, type Box, type Shares, type Snap, type Words } from "./compare";
+import { slipsOf, type Slip } from "./css-help";
+import { BASE, onlyCss, sheetOf, starterOf, type Must, type Task } from "./tasks";
 
 /**
  * A page for a frame. Scripts never run in it (the frame's sandbox doesn't allow them), and it can only load our own pictures,
@@ -47,7 +48,7 @@ export function read(doc: Document): Snap {
     const sides = (["Top", "Right", "Bottom", "Left"] as const).map((k) => ({ w: s[`border${k}Style`] === "none" ? 0 : parseFloat(s[`border${k}Width`]) || 0, color: rgba(s[`border${k}Color`]) })).filter((b) => b.w > 0 && b.color[3] > 0.05), thick = sides.sort((a, b) => b.w - a.w)[0];
     const paints = (bg[3] > 0.05 && Math.hypot(solid[0] - under[0], solid[1] - under[1], solid[2] - under[2]) > 4) || fade || thick || s.boxShadow !== "none" || tag === "img", line = thick ? { w: thick.w, color: over(thick.color, solid) } : null;
     if (paints && r.width > 1 && r.height > 1) boxes.push({ ...at, ...(tag === "body" && { h }), tag, holds: tidy(el.textContent ?? "").slice(0, 80).toLowerCase(), bg: bg[3] > 0.05 ? solid : null, fade, radius: s.borderTopLeftRadius.endsWith("%") ? (parseFloat(s.borderTopLeftRadius) / 100) * Math.min(r.width, r.height) : parseFloat(s.borderTopLeftRadius) || 0, line, shadow: s.boxShadow !== "none", src: tag === "img" ? (el.getAttribute("src") ?? "").replace(/^.*\/design\//, "") : "" });
-    const down = lined || s.textDecorationLine.includes("underline"), say = (text: string, b: DOMRect, color: string) => words.push({ text, x: b.left + win.scrollX, y: b.top + win.scrollY, w: b.width, h: b.height, color: over(rgba(color), solid), size: parseFloat(s.fontSize), weight: Number(s.fontWeight) || 400, under: down });
+    const down = lined || s.textDecorationLine.includes("underline"), say = (text: string, b: DOMRect, color: string) => words.push({ text, x: b.left + win.scrollX, y: b.top + win.scrollY, w: b.width, h: b.height, color: over(rgba(color), solid), size: parseFloat(s.fontSize), weight: Number(s.fontWeight) || 400, under: down, lean: s.fontStyle !== "normal" });
     if (tag === "input" || tag === "textarea" || tag === "select") {
       const f = el as HTMLInputElement, text = tag === "select" ? tidy((el as HTMLSelectElement).selectedOptions[0]?.textContent ?? "") : tidy(f.value || f.placeholder);
       if (text) say(text, r, f.value || tag === "select" ? s.color : win.getComputedStyle(el, "::placeholder").color);
@@ -72,8 +73,8 @@ export const checkMust = (must: Must[], doc: Document | null, css: string) => mu
 });
 
 /** Both pages side by side, at every width this design is checked at. */
-export async function measure(t: Task, html: string, css: string) {
-  const views = [], sheet = t.group === "html" ? t.css : css, mine = pageOf(html, sheet), target = pageOf(t.html, t.css);
+async function sideBySide(t: Task, html: string, css: string) {
+  const views = [], sheet = t.group === "html" ? t.css : css, mine = pageOf(html, sheetOf(t, css)), target = pageOf(t.html, sheetOf(t, t.css));
   let must: { say: string; ok: boolean }[] = [];
   for (const phone of t.phone ? [false, true] : [false]) {
     const w = phone ? PHONE : t.width, [want, got] = await Promise.all([draw(target, w, t.height, read), draw(mine, w, t.height, (doc) => { if (!phone) must = checkMust(t.must, doc, sheet); return read(doc); })]);
@@ -81,3 +82,17 @@ export async function measure(t: Task, html: string, css: string) {
   }
   return { views, must };
 }
+/** The page as it is when the HTML is given and the stylesheet is still empty. It never changes, so it's measured once. */
+const starts = new Map<string, Shares>();
+async function startOf(t: Task) {
+  if (!onlyCss(t)) return null;
+  const old = starts.get(t.id); if (old) return old;
+  const s = starterOf(t), m = await sideBySide(t, s.html, s.css), shares = sharesOf(m.views, m.must);
+  starts.set(t.id, shares); return shares;
+}
+export async function measure(t: Task, html: string, css: string) {
+  const [now, start] = await Promise.all([sideBySide(t, html, css), startOf(t)]);
+  return { ...now, start };
+}
+/** Lines of CSS the browser is ignoring, and why. */
+export const findSlips = (t: Task, html: string, css: string): Slip[] => (t.group === "html" ? [] : slipsOf(css, (p, v) => CSS.supports(p, v), new DOMParser().parseFromString(html, "text/html")));
