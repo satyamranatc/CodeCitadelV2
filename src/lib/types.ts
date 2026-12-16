@@ -217,6 +217,13 @@ export interface ProjectIdeaDoc { _id: Id; author: Id; subject: string; title: s
 /** A student building one. _id is "idea:student", so starting twice can't make two. */
 export interface ProjectBuildDoc { _id: string; idea: Id; user: Id; done: number[]; link: string; doneAt: Date | null; at: Date }
 
+/* ---- Courses ---- */
+/** `video` is YouTube's own id, and empty for a lesson that is only to read. `seconds` is learnt from the player. */
+export interface LessonDoc { id: string; section: string; title: string; video: string; seconds: number; notes: string; links: LinkItem[] }
+export interface CourseDoc { _id: Id; author: Id; topic: string; title: string; summary: string; level: 1 | 2 | 3; art: string; learn: string[]; published: boolean; lessons: LessonDoc[]; createdAt: Date; updatedAt: Date }
+/** _id is "course:student". `last` is the lesson that was open and `place` how many seconds into it. */
+export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: string[]; last: string; place: number; doneAt: Date | null; at: Date }
+
 export type PostKind = "talk" | "built" | "found" | "help" | "win";
 export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean } | null; group?: Id | null; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }

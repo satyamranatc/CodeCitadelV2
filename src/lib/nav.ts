@@ -3,6 +3,7 @@ const WIDE = [
   /^\/(labs|problems|data-lab|design|messages|question-bank|students)(\/|$)/,
   /^\/exams\/(new$|[^/]+\/(monitor|questions|results)$)/,
   /^\/classes\/[^/]+\/(live|grades|attendance|labs)(\/|$)/,
+  /^\/learn\/[^/]+\/./,
   /^\/career\/resume\/./,
 ];
 export const isWide = (path: string) => WIDE.some((p) => p.test(path));

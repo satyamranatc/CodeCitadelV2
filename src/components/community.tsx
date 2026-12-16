@@ -4,6 +4,7 @@ import { Bookmark, Check, Code2, Flag, Heart, ImagePlus, Link2, MessageCircle, M
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { shrink, type Photo } from "@/lib/shrink";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { mix } from "@/lib/mix";
 import { KIND, KINDS, SUGGESTED_TAGS } from "@/lib/post-kinds";
@@ -73,22 +74,6 @@ function Picture({ image, alt, sizes, first, className }: { image: NonNullable<P
 }
 
 /* ---- Writing a post ---- */
-interface Photo { data: string; width: number; height: number; url: string }
-/** Shrinks the photo here, in the browser. That also strips the location and camera details phones store in it. */
-async function shrink(file: File): Promise<Photo> {
-  const src = await createImageBitmap(file), canvas = document.createElement("canvas");
-  let side = 1280, quality = 0.82;
-  for (let i = 0; i < 8; i++) {
-    const scale = Math.min(1, side / Math.max(src.width, src.height));
-    canvas.width = Math.max(1, Math.round(src.width * scale)); canvas.height = Math.max(1, Math.round(src.height * scale));
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", quality), data = url.slice(url.indexOf(",") + 1);
-    if (data.length * 0.75 < 190_000) return { data, width: canvas.width, height: canvas.height, url };
-    if (quality > 0.6) quality -= 0.1; else side = Math.round(side * 0.8);
-  }
-  throw new Error("too large");
-}
 
 function Compose({ name, face, group, start, onPosted }: { name: string; face?: string; group?: string; start?: PostKind; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();

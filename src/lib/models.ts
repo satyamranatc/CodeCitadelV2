@@ -262,6 +262,12 @@ export const ProjectIdea = model<T.ProjectIdeaDoc>("ProjectIdea", new Schema({
 }, timestamps), "projectideas");
 export const ProjectBuild = model<T.ProjectBuildDoc>("ProjectBuild", new Schema({ _id: String, idea: Ref, user: Ref, done: [Number], link: str(), doneAt: { type: Date, default: null }, at: Date }), "projectbuilds");
 
+export const Course = model<T.CourseDoc>("Course", new Schema({
+  author: ref("User"), topic: { type: String, required: true }, title: { type: String, required: true }, summary: str(), level: num(1), art: str(), learn: [String], published: { type: Boolean, default: false },
+  lessons: [new Schema({ id: String, section: str(), title: str(), video: str(), seconds: num(), notes: str(), links: [new Schema({ label: str(), url: str() }, noId)] }, { _id: false, id: false })],
+}, timestamps), "videocourses");
+export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new Schema({ _id: String, course: Ref, user: Ref, done: [String], last: str(), place: num(), doneAt: { type: Date, default: null }, at: Date }), "videocourseprogress");
+
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
   author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],

@@ -1,5 +1,7 @@
 /** What a written chapter is made of. `npm run notes` makes these from the files in scripts/notes; nobody writes them by hand. */
 export interface Grid { head: string[]; rows: string[][] }
+/** Boxes and the arrows between them, by place in `nodes`. */
+export interface Graph { nodes: string[]; links: [from: number, to: number, label: string][] }
 export type Block =
   | { t: "h2" | "h3" | "p"; text: string }
   | { t: "ul" | "ol"; items: string[] }
@@ -8,6 +10,9 @@ export type Block =
   | { t: "code"; sql: string; out?: Grid[]; error?: string; empty?: boolean; lone?: boolean; lang?: string; /** For Python: what it printed, and the lines typed into it. */ print?: string; input?: string }
   | { t: "note"; kind: "class" | "mistake" | "remember"; blocks: Block[] }
   | { t: "ask" | "try"; q: string; blocks: Block[] }
+  /** These two come from a teacher's notes in a course. */
+  | ({ t: "graph"; caption: string } & Graph)
+  | { t: "pic"; id: string; caption: string }
   | { t: "art"; name: string; data: unknown; caption: string };
 /** `setup` is the practice tables for SQL, and empty for other subjects. */
 export interface Body { setup: string; updated: string; chapters: Record<string, Block[]> }

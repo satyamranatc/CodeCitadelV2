@@ -5,7 +5,7 @@
 import mongoose, { type Model } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { gradeAnswers, tally } from "@/lib/exam-core";
-import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Exam, LiveActivity, LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, Question, Reply, Subject, Submission, User } from "@/lib/models";
+import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Course, CourseProgress, Exam, LiveActivity, LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, Question, Reply, Subject, Submission, User } from "@/lib/models";
 import type { QuestionDoc } from "@/lib/types";
 import { createIndexes } from "./indexes";
 import syllabus from "./data/syllabus.json";
@@ -103,6 +103,47 @@ const said = await add(Post, ...[...SAID].reverse().map(([w, text, code = ""], i
 await add(Reply, ...[{ post: said.at(-1)!._id, author: students[1]!._id, text: "Can it be something from the loops quiz?" }, { post: said.at(-1)!._id, author: teacher!._id, text: "Yes, that's a good place to start." }]);
 await add(Member, ...[{ _id: teacher!._id, bio: "I teach Python and web development. Ask me anything about loops.", following: [] }, ...students.slice(1, 8).map((s) => ({ _id: s._id, bio: "", following: [teacher!._id, students[0]!._id] }))]);
 await add(Notice, ...[2, 3].map((i) => ({ to: students[0]!._id, from: students[i]!._id, kind: "follow", at: ago(i * 50 * MIN) })));
+const NOTES = `## Why does Git exist?
+Think of a project folder with files called final, final2 and final-really. Git keeps every version for you, under **one** name.
+
+> Picture this: You are writing exam notes with a friend. Each evening you take a photo of the notebook. If somebody spills chai on it, you go back to yesterday's photo. Git takes those photos of your code.
+
+## Where your work lives
+\`\`\`diagram From your laptop to your friend's
+Your files -> Staging area: git add
+Staging area -> Your history: git commit
+Your history -> GitHub: git push
+GitHub -> Your friend: git pull
+GitHub -> Your files: git clone
+\`\`\`
+
+## Your first three commands
+1. Start a project with \`git init\`
+2. Choose what to save with \`git add\`
+3. Save it with a message
+
+\`\`\`bash
+git init
+git add .
+git commit -m "My first version"
+\`\`\`
+
+> Careful: \`git add\` does not save anything yet. Only \`git commit\` does.
+
+| Command | What it does |
+| --- | --- |
+| git status | Shows what changed |
+| git log | Lists every version |
+
+? What is the difference between Git and GitHub?
+= Git runs on your laptop and keeps the versions. GitHub is a website that stores a copy for others.
+
+> Remember: Commit when it works, not when you are tired.`;
+const lesson = (id: string, section: string, title: string, video: string, seconds: number, notes = "") => ({ id, section, title, video, seconds, notes, links: id === "gitaaaa1" ? [{ label: "Git's own book", url: "https://git-scm.com/book" }] : [] });
+const [git] = await add(Course, { author: teacher!._id, topic: "Git", title: "Git from zero", summary: "Keep every version of your code, and work on one project with your friends without breaking each other's work.", level: 1, art: "tree", learn: ["Save your work with Git and go back to any version", "Put a project on GitHub", "Work with a friend using branches"], published: true, lessons: [lesson("gitaaaa1", "Getting started", "What is Git, and why everyone uses it", "M7lc1UVf-VE", 1345, NOTES), lesson("gitaaaa2", "Getting started", "Install Git and make your first commit", "M7lc1UVf-VE", 1345), lesson("gitaaaa3", "Getting started", "Commands to keep beside you", "", 0, NOTES), lesson("gitbbbb1", "Working together", "Branches without fear", "M7lc1UVf-VE", 1345), lesson("gitbbbb2", "Working together", "Your first pull request", "M7lc1UVf-VE", 1345)] },
+  { author: teacher!._id, topic: "Networking", title: "How the internet reaches your phone", summary: "From a Wi-Fi router to a website on the other side of the world.", level: 1, art: "network", learn: [], published: true, lessons: [lesson("netaaaa1", "", "What is an IP address?", "M7lc1UVf-VE", 1345)] },
+  { author: teacher!._id, topic: "Generative AI", title: "AI for everyone", summary: "What happens when you press Send in an AI chat.", level: 1, art: "robot", learn: [], published: false, lessons: [] });
+await add(CourseProgress, ...students.slice(0, 5).map((s, i) => ({ _id: `${git!._id}:${s._id}`, course: git!._id, user: s._id, done: ["gitaaaa1", "gitaaaa2", "gitaaaa3", "gitbbbb1", "gitbbbb2"].slice(0, i + 1), last: "gitaaaa2", place: 40, doneAt: i === 4 ? new Date(now) : null, at: ago(i * 90 * MIN) })));
 await Batch.updateOne({ _id: web!._id }, { description: "HTML, CSS and JavaScript from zero." });
 console.log(`Seeded ${name}: 2 classes, ${students.length} students, ${exams.length} exams. Sign in as anyone from /login with DEV_AUTH=1.`);
 await mongoose.disconnect();
