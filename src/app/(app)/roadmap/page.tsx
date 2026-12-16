@@ -11,8 +11,8 @@ export default async function RoadmapPage() {
   return (
     <>
       <PageHeader
-        title="Course Roadmap"
-        lead="Pick a path to see the right order to learn each topic, what to build at every step, and tick off your progress as you go."
+        title="Roadmap"
+        lead="Pick where you want to go. Every stop is explained the way a friend would explain it."
       />
       <RoadmapView tracks={ROADMAPS} />
     </>

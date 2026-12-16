@@ -3,6 +3,8 @@ export const PRIME_STEP = "https://www.theprimestep.com/";
 
 /** Always the newest Android app. A GitHub workflow puts each new build here, so this address never changes. */
 export const ANDROID_APP = "https://github.com/satyamranatc/CodeCitadelV2/releases/latest/download/CodeCitadel.apk";
+/** Always the newest Windows app. It has its own fixed release, so it never takes the Android app's place as the latest one. */
+export const WINDOWS_APP = "https://github.com/satyamranatc/CodeCitadelV2/releases/download/windows-app/CodeCitadel-Setup.exe";
 
 /** The name Google shows above every result, and the end of every page title. */
 export const SITE_NAME = "CodeCitadel by The Prime Step";
