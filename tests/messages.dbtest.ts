@@ -1,0 +1,104 @@
+import mongoose, { Types } from "mongoose";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { Attempt, Chat, ChatMessage, ChatReport, Exam, Member, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
+import type { Role } from "@/lib/types";
+import { createPost, follow, replyTo } from "@/server/actions/community";
+import * as act from "@/server/actions/messages";
+import { feed, onePost } from "@/server/community";
+import { blockedPeople, chatRows, chatWith, findPeople, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
+
+let me: ReadyUser;
+vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
+vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async () => ({ ok: true, why: "" }), screenPhoto: async () => ({ ok: true, why: "" }), askGroq: async () => null }));
+vi.mock("@/lib/session", () => {
+  class AuthError extends Error {}
+  return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; } };
+});
+const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
+if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
+process.env.MONGODB_URI = uri;
+const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
+const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
+const write = (from: ReadyUser, to: ReadyUser, text = "Hello") => as(from, () => act.sendMessage({ id: to.id, text }));
+let asha: ReadyUser, ravi: ReadyUser, zoya: ReadyUser, teacher: ReadyUser, admin: ReadyUser;
+beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
+beforeEach(async () => { [asha, ravi, zoya, teacher, admin] = await Promise.all([make("student", "Asha Rao"), make("student", "Ravi Jain"), make("student", "Zoya Khan"), make("teacher", "Meera Shah"), make("admin", "Office")]); });
+afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
+
+test("a message reaches the other person, is counted once and is cleared by reading", async () => {
+  expect(await write(asha, ravi)).toMatchObject({ ok: true, data: { messages: [{ mine: true, text: "Hello" }], asking: false } });
+  expect(await chatRows(ravi)).toMatchObject([{ person: { id: asha.id }, last: "Hello", mine: false, unread: 1, isNew: true }]);
+  expect(await unreadChats(ravi)).toBe(1); expect(await unreadChats(asha)).toBe(0);
+  await as(ravi, () => act.readChat({ id: asha.id })); expect(await unreadChats(ravi)).toBe(0);
+  const seen = (await chatWith(ravi, asha.id))!; expect(seen).toMatchObject({ asking: true, messages: [{ mine: false }] });
+  await write(ravi, asha, "Hi!"); expect((await chatWith(ravi, asha.id, { after: seen.messages[0]!.id }))!.messages.map((m) => m.text)).toEqual(["Hi!"]);
+  expect((await chatWith(ravi, asha.id))!.asking).toBe(false);
+});
+test("nobody else can reach a chat", async () => {
+  await write(asha, ravi, "Only for Ravi");
+  const m = (await ChatMessage.findOne({ text: "Only for Ravi" }).lean())!, id = String(m._id);
+  expect((await chatWith(zoya, asha.id))!.messages).toEqual([]); expect((await chatWith(teacher, ravi.id))!.messages).toEqual([]);
+  expect(await chatRows(zoya)).toEqual([]); expect(await chatRows(admin)).toEqual([]);
+  expect((await as(zoya, () => act.reportMessage({ id }))).ok).toBe(false); expect((await as(asha, () => act.reportMessage({ id }))).ok).toBe(false);
+  await as(zoya, () => act.takeBack({ id })); await as(ravi, () => act.takeBack({ id }));
+  expect(await ChatMessage.findById(id).lean()).toMatchObject({ text: "Only for Ravi" });
+  for (const bad of ["x", `${asha.id}:${ravi.id}`, { $ne: null }]) expect((await as(zoya, () => act.sendMessage({ id: bad, text: "hi" }))).ok).toBe(false);
+  expect(await chatWith(zoya, "nonsense")).toBeNull();
+});
+test("a stranger gets three messages until there is an answer, even when sent together", async () => {
+  me = asha; const sent = await Promise.all(Array.from({ length: 8 }, (_, i) => act.sendMessage({ id: ravi.id, text: `Please ${i}` })));
+  expect(sent.filter((r) => r.ok)).toHaveLength(3); expect((await chatWith(asha, ravi.id))!.shut).toMatch(/once Ravi answers/);
+  await write(ravi, asha, "Yes?"); expect((await write(asha, ravi)).ok).toBe(true);
+  for (let i = 0; i < 5; i++) expect((await write(teacher, zoya, `Note ${i}`)).ok).toBe(true);
+});
+test("a block stops both sides, hides posts and follows, and isn't given away", async () => {
+  await write(asha, ravi); await write(ravi, asha);
+  await as(asha, () => follow({ id: ravi.id, on: true }));
+  const post = await as(ravi, () => createPost({ text: "Today I learnt #Python loops and wrote three programs" })); if (!post.ok) throw new Error(post.message);
+  const postId = post.data!.id; expect((await onePost(postId, asha))?.id).toBe(postId);
+  await write(ravi, asha, "One more");
+  expect(await as(asha, () => act.setBlock({ id: ravi.id, on: true }))).toMatchObject({ ok: true });
+  expect(await write(ravi, asha)).toMatchObject({ ok: false, message: "You can't message this person." }); expect((await write(asha, ravi)).ok).toBe(false);
+  expect(await chatRows(asha)).toEqual([]); expect(await unreadChats(asha)).toBe(0);
+  expect((await chatWith(asha, ravi.id))).toMatchObject({ blocked: true }); expect(await chatWith(ravi, asha.id)).toMatchObject({ blocked: false, shut: "You can’t message Asha." });
+  expect((await feed(asha, {})).posts.some((p) => p.id === postId)).toBe(false); expect((await feed(teacher, {})).posts.some((p) => p.id === postId)).toBe(true); expect(await onePost(postId, asha)).toBeNull();
+  expect((await as(asha, () => replyTo({ id: postId, text: "hi there" }))).ok).toBe(false); expect((await as(ravi, () => follow({ id: asha.id, on: true }))).ok).toBe(false);
+  expect((await Member.findById(asha.id).lean())!.following).toEqual([]);
+  expect((await findPeople(ravi, "Asha")).some((p) => p.id === asha.id)).toBe(false); expect((await blockedPeople(asha)).map((p) => p.id)).toEqual([ravi.id]); expect(await blockedPeople(ravi)).toEqual([]);
+  // Only the one who blocked can undo it.
+  await as(ravi, () => act.setBlock({ id: asha.id, on: false })); expect((await write(ravi, asha)).ok).toBe(false);
+  await as(asha, () => act.setBlock({ id: ravi.id, on: false })); expect((await write(ravi, asha)).ok).toBe(true);
+});
+test("messages close during an exam, for removed people, and stay polite", async () => {
+  const examId = new Types.ObjectId();
+  await Exam.collection.insertOne({ _id: examId, title: "T", duration: 60, kind: "exam" } as never);
+  await Attempt.collection.insertOne({ examId, studentId: new Types.ObjectId(asha.id), status: "in-progress", startedAt: new Date() } as never);
+  expect(await messagesShut(asha)).toBe("exam"); expect((await write(asha, ravi)).ok).toBe(false); expect((await as(asha, () => act.searchPeople({ words: "Ravi" }))).ok).toBe(false);
+  await Member.updateOne({ _id: ravi.id }, { $set: { removed: true } }, { upsert: true });
+  expect(await messagesShut(ravi)).toBe("removed"); expect((await write(ravi, zoya)).ok).toBe(false); expect((await write(zoya, ravi)).ok).toBe(false);
+  await Member.updateOne({ _id: zoya.id }, { $set: { paused: true } }, { upsert: true }); expect((await write(zoya, teacher)).ok).toBe(false);
+  expect((await write(teacher, admin, "you bitch")).ok).toBe(false); expect((await write(teacher, admin, " ".repeat(5))).ok).toBe(false); expect((await write(teacher, admin, "a".repeat(1001))).ok).toBe(false);
+});
+test("a report keeps a copy that staff can read and nobody can take back", async () => {
+  await write(asha, ravi, "Before"); await write(ravi, asha, "Something nasty");
+  const m = String((await ChatMessage.findOne({ text: "Something nasty" }).lean())!._id);
+  expect((await as(asha, () => act.reportMessage({ id: m }))).ok).toBe(true); await as(asha, () => act.reportMessage({ id: m }));
+  await as(ravi, () => act.takeBack({ id: m })); expect((await chatWith(asha, ravi.id))!).toMatchObject({ messages: [{ text: "Before" }], gone: [m] }); expect((await chatRows(asha))[0]!.last).toBe("Before");
+  const [r, ...rest] = (await reportedMessages(teacher)).filter((x) => x.author.id === ravi.id); expect(rest).toEqual([]); expect(r).toMatchObject({ text: "Something nasty", by: { id: asha.id }, before: [{ mine: true, text: "Before" }] });
+  expect(await reportedMessages(asha)).toEqual([]); expect((await as(asha, () => act.closeReport({ id: r!.id }))).ok).toBe(false);
+  // A report about a teacher goes to the office, never to the teacher.
+  await write(teacher, asha, "Come now"); const t = String((await ChatMessage.findOne({ text: "Come now" }).lean())!._id); await as(asha, () => act.reportMessage({ id: t }));
+  expect((await reportedMessages(teacher)).some((x) => x.text === "Come now")).toBe(false); expect((await reportedMessages(admin)).some((x) => x.text === "Come now")).toBe(true); expect((await as(teacher, () => act.closeReport({ id: `${t}:${asha.id}` }))).ok).toBe(false);
+  await as(teacher, () => act.closeReport({ id: r!.id })); expect(await ChatReport.findById(r!.id)).toBeNull();
+});
+test("deleting a chat empties it for one person only", async () => {
+  await write(asha, ravi, "Old"); await as(asha, () => act.clearChat({ id: ravi.id }));
+  expect(await chatRows(asha)).toEqual([]); expect((await chatWith(asha, ravi.id))!.messages).toEqual([]); expect((await chatWith(ravi, asha.id))!.messages).toHaveLength(1);
+  await new Promise((r) => setTimeout(r, 5)); await write(ravi, asha, "New"); expect((await chatWith(asha, ravi.id))!.messages.map((m) => m.text)).toEqual(["New"]); expect(await Chat.countDocuments({ people: asha.id })).toBe(1);
+});
+test("search treats typed symbols as plain letters and leaves out people who can't be written to", async () => {
+  expect(await findPeople(asha, ".*")).toEqual([]); expect((await findPeople(asha, "ravi")).some((p) => p.id === ravi.id)).toBe(true); expect(JSON.stringify(await findPeople(asha, "ravi"))).not.toContain("@");
+  await User.create({ name: "Waiting Teacher", email: `${new Types.ObjectId()}@example.com`, role: "teacher", isApproved: false } as object); expect(await findPeople(asha, "Waiting")).toEqual([]);
+});

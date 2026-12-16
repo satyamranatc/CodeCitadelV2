@@ -1,0 +1,17 @@
+import { notFound } from "next/navigation";
+import { Messenger } from "@/components/messenger";
+import { Empty } from "@/components/ui";
+import { connectDb } from "@/lib/db";
+import { requirePageUser } from "@/lib/session";
+import { blockedPeople, chatRows, chatWith, messagesShut } from "@/server/messages";
+
+/** Both addresses show the same screen: the list, and the chat that is open, if any. */
+export async function Messages({ with: other }: { with?: string }) {
+  const user = await requirePageUser();
+  await connectDb();
+  const shut = await messagesShut(user);
+  if (shut) return shut === "exam" ? <Empty title="Closed until your exam ends">Messages open again as soon as you submit. Good luck.</Empty> : <Empty title="Messages are closed to you">A teacher has removed your access to the community. Talk to your teacher if you think this is a mistake.</Empty>;
+  const [rows, chat, blocked] = await Promise.all([chatRows(user), other ? chatWith(user, other) : null, blockedPeople(user)]);
+  if (other && !chat) notFound();
+  return <Messenger rows={rows} chat={chat} blocked={blocked} />;
+}

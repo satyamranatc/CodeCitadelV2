@@ -14,7 +14,7 @@ import { notifyFollow, notifyFollowersOfPost, notifyLike, notifyReply } from "..
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
-import { canModerate, mayWrite, onePost, repliesTo } from "../community";
+import { apartFrom, canModerate, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
 const MAX_PHOTO = 200_000;
@@ -25,7 +25,7 @@ const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p
 
 /** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. Says whether it is the first, because only that one is worth an email. */
 async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "follow", post: string | null = null) {
-  if (String(to) === user.id) return false;
+  if (String(to) === user.id || (await apartFrom(user.id)).includes(String(to))) return false;
   return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
 }
 
@@ -88,11 +88,12 @@ export async function replyTo(input: unknown) {
     await mayWrite(user);
     await rateLimit("reply", user.id, 40, 3600);
     await checkPost(user, { texts: [text], kind: "reply" });
-    const post = await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author").lean<PostDoc>();
+    const found = await Post.findById(id).select("author").lean<PostDoc>(), apart = found && user.role === "student" && (await apartFrom(user.id)).includes(String(found.author));
+    const post = !apart && (await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author").lean<PostDoc>());
     if (!post) throw new UserError("That post has been removed.");
     await Reply.create({ post: id, author: user.id, text });
     await tell(post.author, user, "reply", id);
-    if (String(post.author) !== user.id) after(() => notifyReply(post.author, user.name, id, text));
+    if (String(post.author) !== user.id && !(await apartFrom(user.id)).includes(String(post.author))) after(() => notifyReply(post.author, user.name, id, text));
     refresh();
     return { data: await repliesTo(id, user) };
   });
@@ -167,6 +168,7 @@ export async function follow(input: unknown) {
     if (id === user.id) throw new UserError("You can't follow yourself.");
     await rateLimit("react", user.id, 120, 600);
     if (on && !(await User.exists({ _id: id, role: { $ne: null } }))) throw new UserError("That person has left.");
+    if (on && (await apartFrom(user.id)).includes(id)) throw new UserError("You can't follow this person.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
     if (on && (await tell(id, user, "follow"))) after(() => notifyFollow(id, user.id, user.name));
     refresh();

@@ -7,7 +7,7 @@ import { Member, Notice, Post, Reply, User } from "@/lib/models";
 import type { PostDoc, PostKind, UserDoc } from "@/lib/types";
 import { notifyFollowersOfPost, notifyLike, notifyReply } from "./email-notify";
 
-const AETHRIA_EMAIL = "aethria@codecitadel.in";
+export const AETHRIA_EMAIL = "aethria@codecitadel.in";
 const AETHRIA_NAME = "Aethria";
 const AETHRIA_BIO = "Learning the basics well, one small topic at a time. Sharing simple notes on coding, data, web and study habits.";
 

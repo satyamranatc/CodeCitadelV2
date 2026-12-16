@@ -283,6 +283,16 @@ export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },
 }), "communitynotices");
 
+/* Private messages. Only the two people in a chat are ever sent its messages. Teachers see a message only when one of the two reports it. */
+export const Chat = model<T.ChatDoc>("Chat", new Schema({
+  _id: String, people: [Ref], startedBy: ref("User"), open: { type: Boolean, default: false }, asks: num(),
+  last: { type: new Schema({ text: String, from: Ref, at: Date }, noId), default: null }, unread: { type: Schema.Types.Mixed, default: {} }, cleared: { type: Schema.Types.Mixed, default: {} }, gone: [String],
+}, { ...timestamps, minimize: false }), "communitychats");
+export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ chat: { type: String, required: true }, from: ref("User"), text: { ...str(), maxlength: 1000 }, gone: Boolean }, timestamps), "communitychatmessages");
+/** _id is "who blocked:who is blocked", so blocking twice is one row. */
+export const Block = model<T.BlockDoc>("Block", new Schema({ _id: String, by: ref("User"), who: ref("User") }, timestamps), "communityblocks");
+export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id: String, by: ref("User"), author: ref("User"), text: str(), before: [new Schema({ mine: Boolean, text: String }, noId)], sentAt: Date }, timestamps), "communitychatreports");
+
 /** Phones signed in to the app. Only a hash is stored, so a copy of the database can't sign in as anyone. */
 export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token" | "sheet"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
   _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,

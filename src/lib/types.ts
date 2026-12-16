@@ -220,6 +220,15 @@ export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface MemberDoc { _id: Id; bio: string; link?: string; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+/** One for each pair of people. Its id is both ids in order, so a pair can never have two. `unread` and `cleared` are kept by person. */
+export interface ChatDoc {
+  _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;
+  last: { text: string; from: Id; at: Date } | null; unread?: Record<string, number>; /** Someone who deletes the chat sees only what came after. */ cleared?: Record<string, Date>; /** The latest messages taken back, so an open screen can take them away too. */ gone: string[];
+}
+export interface ChatMessageDoc { _id: Id; chat: string; from: Id; text: string; gone?: boolean; createdAt: Date }
+export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }
+/** A copy of what was reported and the few messages before it. Taking a message back doesn't take it out of a report. */
+export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; before: { mine: boolean; text: string }[]; sentAt: Date; createdAt: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
 
 /* ---- Exam feedback ---- */

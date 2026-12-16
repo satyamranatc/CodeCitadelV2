@@ -11,6 +11,7 @@ import type { PostKind } from "@/lib/types";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
 import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follow, likePost, markSeen, pausePosting, removeMember, replyTo, report, saveBio, savePost } from "@/server/actions/community";
 import { joinGroup } from "@/server/actions/groups";
+import { closeReport } from "@/server/actions/messages";
 import { colorOf, Rampart } from "./cover";
 import { ActionButton, CodeInput, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
@@ -34,7 +35,7 @@ function firstLink(text: string): string | null {
 }
 
 /** Links, #topics, **bold**, and `inline code` render cleanly while staying pure React nodes (never raw HTML). */
-function RichInline({ text }: { text: string }) {
+export function RichInline({ text }: { text: string }) {
   const parts = text.split(/(https?:\/\/[^\s<>"]+|(?<=^|\s)#[\p{L}\p{N}_]{2,30}|\*\*[^*\n]+\*\*|`[^`\n]+`)/gu);
   return (
     <>
@@ -91,15 +92,10 @@ async function shrink(file: File): Promise<Photo> {
 
 function Compose({ name, face, group, start, onPosted }: { name: string; face?: string; group?: string; start?: PostKind; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();
-  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [tagInput, setTagInput] = useState(""), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start)), [kind, setKind] = useState<PostKind>(start ?? "talk");
+  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start)), [kind, setKind] = useState<PostKind>(start ?? "talk");
   const picker = useRef<HTMLInputElement>(null);
-  const reset = () => { setText(""); setCode(null); setPhoto(null); setTags([]); setTagInput(""); setOpen(false); setKind(start ?? "talk"); };
+  const reset = () => { setText(""); setCode(null); setPhoto(null); setTags([]); setOpen(false); setKind(start ?? "talk"); };
   const toggleTag = (t: string) => setTags((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : prev.length < 10 ? [...prev, t] : prev);
-  const addCustomTag = () => {
-    const clean = tagInput.trim().replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
-    if (clean.length >= 2 && !tags.includes(clean) && tags.length < 10) setTags((prev) => [...prev, clean]);
-    setTagInput("");
-  };
   async function pick(file?: File) {
     if (!file) return;
     setBusy(true); setOpen(true);
@@ -114,26 +110,7 @@ function Compose({ name, face, group, start, onPosted }: { name: string; face?: 
           <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? KIND[kind].ask : "Share what you're learning"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
         </div>
         {open && <div role="group" aria-label="What is this post about?" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{KINDS.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors", k === kind ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}>{KIND[k].name}</button>)}</div>}
-        {open && (
-          <div className="mt-3 rounded-xl bg-sunken/70 p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted">Add hashtags</span>
-              {tags.length > 0 && <span className="num text-xs text-muted">{tags.length}/10</span>}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[...new Set([...tags, ...SUGGESTED_TAGS])].map((t) => {
-                const on = tags.includes(t);
-                return (
-                  <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("rounded-full px-2.5 py-1 text-xs font-medium transition-colors", on ? "bg-brand text-on-brand" : "bg-surface text-muted hover:bg-brand-soft hover:text-brand-strong")}>#{t}</button>
-                );
-              })}
-            </div>
-            <div className="mt-2.5 flex gap-2">
-              <input type="text" value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addCustomTag(); } }} placeholder="Add custom hashtag…" maxLength={30} aria-label="Custom hashtag" className="field min-h-8! py-1! text-sm" />
-              <Button type="button" variant="secondary" size="sm" disabled={!tagInput.trim() || tags.length >= 10} onClick={addCustomTag}>Add</Button>
-            </div>
-          </div>
-        )}
+        {open && <div role="group" aria-label="Topics" className="-mx-4 mt-2 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">{SUGGESTED_TAGS.map((t) => { const on = tags.includes(t); return <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("min-h-10 shrink-0 rounded-full px-3 text-sm font-medium transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>#{t}</button>; })}</div>}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
         {!photo && youtubeId(text) && (
@@ -145,7 +122,7 @@ function Compose({ name, face, group, start, onPosted }: { name: string; face?: 
           <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a photo" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="quiet" size="sm" disabled={busy} onClick={() => picker.current?.click()}><ImagePlus />{busy ? "Preparing" : "Photo"}</Button>
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
-          {open && <span className="ml-1 hidden text-xs text-muted sm:inline">Paste any link or YouTube URL</span>}
+          {open && <span className="ml-1 hidden text-sm text-muted sm:inline">Type # to add your own topic</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
           <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || (!text.trim() && !code?.trim() && !photo)}>{pending ? "Checking" : "Post"}</Button>
         </div>
@@ -208,14 +185,12 @@ function LinkCard({ url }: { url: string }) {
   );
 }
 
-function GroupFollowPill({ id, joined }: { id: string; joined: boolean }) {
+/** Offered only to people who haven't joined, and quietly: the post is what matters here. */
+function JoinGroup({ id, joined }: { id: string; joined: boolean }) {
   const [now, change] = useInstant(joined, (on) => joinGroup({ id, on }));
-  return (
-    <button type="button" aria-pressed={now} onClick={() => change(!now)} className={cx("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors", now ? "border border-line-strong bg-surface text-muted hover:text-ink" : "bg-brand text-on-brand hover:bg-brand-strong")}>
-      {now && <Check className="size-3.5" aria-hidden />}{now ? "Following" : "Follow"}
-    </button>
-  );
+  return joined ? null : <button type="button" aria-pressed={now} onClick={() => change(!now)} className={quietly(now)}>{now ? "Joined" : "Join"}</button>;
 }
+const quietly = (on: boolean) => cx("inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold transition-colors", on ? "text-muted hover:text-ink" : "text-brand-strong hover:underline");
 
 const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn" };
 export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean }) {
@@ -232,15 +207,15 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
       <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
-        {!post.isOwn && post.author.id && <FollowButton id={post.author.id} on={post.followingAuthor} size="sm" />}
+        {!post.isOwn && post.author.id && !post.followingAuthor && <FollowButton id={post.author.id} on={false} quiet />}
         {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("hidden rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 sm:inline-flex", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>
-      {post.kind !== "talk" && <div className="-mt-1 px-4 pb-2 sm:hidden"><Link href={`/community?kind=${post.kind}`} className={cx("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", CHIP[post.kind])}>{KIND[post.kind].name}</Link></div>}
+      {post.kind !== "talk" && <div className="-mt-1 px-4 pb-2 sm:hidden"><Link href={`/community?kind=${post.kind}`} className={cx("inline-flex rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap", CHIP[post.kind])}>{KIND[post.kind].name}</Link></div>}
       {post.group && !hideGroup && (
-        <div className="-mt-1 flex items-center justify-between gap-3 px-4 pb-2.5 text-sm">
+        <div className="-mt-2 flex min-h-11 items-center justify-between gap-3 pr-2 pl-4 text-sm">
           <p className="truncate text-muted">In <Link href={`/community/groups/${post.group.id}`} className="font-semibold text-brand-strong hover:underline">{post.group.name}</Link></p>
-          <GroupFollowPill id={post.group.id} joined={post.group.joined} />
+          <JoinGroup id={post.group.id} joined={post.group.joined} />
         </div>
       )}
       <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />
@@ -249,7 +224,7 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
           {long && <Link href={here} className="mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
           {link && <LinkCard url={link} />}
-          {extraTags.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
+          {extraTags.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3 text-sm font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
         </div>
       )}
       <div className="mt-1 border-t border-line/70 px-4 pt-1 pb-3">
@@ -330,6 +305,7 @@ export function Replies({ postId, name, photo, first, canReply }: { postId: stri
 /* ---- People ---- */
 /** Circle DPs at the top ONLY for people the user follows. Clicking one filters the feed by that person; clicking again shows all posts. */
 export function PeopleRow({ me, following, selectedBy }: { me: { id: string; name: string; photo?: string }; following: (Person & { recent: boolean })[]; selectedBy?: string }) {
+  if (!following.length) return null;
   return (
     <ul aria-label="People you follow" className="-mx-4 mb-5 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
       <li className="relative shrink-0">
@@ -361,11 +337,11 @@ export function InviteButton({ className }: { className?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button type="button" className={cx("flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted transition-colors hover:bg-sunken hover:text-ink", className)} onClick={async () => {
-      try { await navigator.clipboard.writeText(`${location.origin}/community`); setCopied(true); toast.success("Community invite link copied"); setTimeout(() => setCopied(false), 2000); }
-      catch { toast.error("Couldn't copy the invite link."); }
+      try { await navigator.clipboard.writeText(`${location.origin}/community`); setCopied(true); toast.success("Link copied. Send it to a friend."); setTimeout(() => setCopied(false), 2000); }
+      catch { toast.error("Couldn't copy the link."); }
     }}>
       {copied ? <Check className="size-5 text-brand" aria-hidden /> : <Link2 className="size-5" aria-hidden />}
-      <span>{copied ? "Invite copied" : "Invite link"}</span>
+      <span>{copied ? "Link copied" : "Copy invite link"}</span>
     </button>
   );
 }
@@ -374,9 +350,9 @@ export function RemoveMemberButton({ p }: { p: Profile }) {
     ? <ActionButton variant="secondary" size="sm" action={removeMember.bind(null, { id: p.id, on: false })}>Restore to community</ActionButton>
     : <ActionButton variant="danger" size="sm" action={removeMember.bind(null, { id: p.id, on: true })} confirm={{ title: `Remove ${p.name} from Community?`, body: "They won't be able to view or post in the community until a teacher restores them. Their classes and exams aren't affected.", cta: "Remove student" }}>Remove from community</ActionButton>;
 }
-export function FollowButton({ id, on, size }: { id: string; on: boolean; size?: "sm" | "md" }) {
+export function FollowButton({ id, on, size, quiet }: { id: string; on: boolean; size?: "sm" | "md"; quiet?: boolean }) {
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
-  return <button type="button" aria-pressed={now} className={buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && <Check />}{now ? "Following" : "Follow"}</button>;
+  return <button type="button" aria-pressed={now} className={quiet ? quietly(now) : buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && !quiet && <Check />}{now ? "Following" : "Follow"}</button>;
 }
 export function EditBio({ bio, link = "", cta = "Edit profile", variant = "secondary" }: { bio: string; link?: string; cta?: string; variant?: "primary" | "secondary" }) {
   const { pending, run } = useAction(), [words, setWords] = useState(bio);
@@ -401,5 +377,6 @@ export function Seen() {
 export function ReviewButtons({ id, what }: { id: string; what: "post" | "reply" }) {
   return <div className="flex gap-2"><ActionButton size="sm" variant="secondary" action={clearReports.bind(null, { id, what })}>Keep it</ActionButton><ActionButton size="sm" variant="danger" action={(what === "post" ? deletePost : deleteReply).bind(null, { id })}>Delete</ActionButton></div>;
 }
+export const CloseReport = ({ id }: { id: string }) => <ActionButton size="sm" variant="secondary" action={closeReport.bind(null, { id })}>Close report</ActionButton>;
 export const CheckOld = () => <ActionButton variant="secondary" action={checkOldPosts}>Check older posts</ActionButton>;
 export const ClosedForExam = () => <Empty title="Closed until your exam ends">The community opens again as soon as you submit. Good luck.</Empty>;

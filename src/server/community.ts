@@ -4,7 +4,7 @@ import { UserError } from "@/lib/action";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Batch, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
+import { Attempt, Batch, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
@@ -58,6 +58,11 @@ export const isRemovedFromCommunity = async (user: ReadyUser) => {
   return Boolean(me?.removed);
 };
 
+/** Everyone this person has blocked or was blocked by. The two stay out of each other's way in both directions, and neither is told who did it. */
+export const apartFrom = cache(async (id: string) => (await Block.find({ $or: [{ by: id }, { who: id }] }).select("by who").lean<{ by: Id; who: Id }[]>()).map((b) => String(String(b.by) === id ? b.who : b.by)));
+/** Staff still see everything that is posted, or nobody could look after it. */
+const hiddenFrom = async (user: ReadyUser): Promise<string[]> => (isStaff(user) ? [] : apartFrom(user.id));
+
 /** Everyone who writes here passes this first. */
 export async function mayWrite(user: ReadyUser) {
   const [me] = await Promise.all([Member.findById(user.id).select("paused removed").lean<MemberDoc>(), refuseInExam(user)]);
@@ -94,7 +99,9 @@ const HIDE_AT = 3;
 export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   const match: Record<string, unknown> = isStaff(user) ? { ...OUR_POST } : { ...OUR_POST, $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] };
   if (q.before && isValidObjectId(q.before)) match._id = { $lt: oid(q.before) };
-  if (q.by) { if (!isValidObjectId(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
+  const hidden = await hiddenFrom(user);
+  if (q.by) { if (!isValidObjectId(q.by) || hidden.includes(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
+  else if (hidden.length) match.author = { $nin: hidden.map(oid) };
   if (q.group) { if (!isValidObjectId(q.group)) return { posts: [], next: null }; match.group = oid(q.group); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
@@ -126,19 +133,20 @@ export async function followingPeople(userId: string): Promise<(Person & { recen
 export const recentAuthors = (page: FeedPage) => { const since = new Date(Date.now() - 86_400_000).toISOString(); return [...new Map(page.posts.filter((p) => p.at > since && p.author.id).map((p) => [p.author.id, p.author])).values()]; };
 export async function onePost(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  return (await views(await Post.aggregate<Shaped>([{ $match: { _id: oid(id), ...OUR_POST } }, ...shape(user.id)]), user))[0] ?? null;
+  const [[post], hidden] = await Promise.all([Post.aggregate<Shaped>([{ $match: { _id: oid(id), ...OUR_POST } }, ...shape(user.id)]).then((rows) => views(rows, user)), hiddenFrom(user)]);
+  return post && !hidden.includes(post.author.id) ? post : null;
 }
 async function replyViews(rows: ReplyDoc[], user: ReadyUser): Promise<ReplyView[]> {
   const who = await peopleById(rows.map((r) => r.author));
   return rows.map((r) => { const author = who(r.author); return { id: String(r._id), author, text: r.text, at: new Date(r.createdAt).toISOString(), canDelete: author.id === user.id || canModerate(user, author.role), reported: r.reports.some((x) => String(x) === user.id), reports: isStaff(user) ? r.reports.length : 0 }; });
 }
-export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(await Reply.find({ post: postId }).sort({ _id: 1 }).limit(300).lean<ReplyDoc[]>(), user);
+export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(await Reply.find({ post: postId, author: { $nin: await hiddenFrom(user) } }).sort({ _id: 1 }).limit(300).lean<ReplyDoc[]>(), user);
 
 export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  const [person, member, me, followers, posts] = await Promise.all([User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
+  const [blocked, person, member, me, followers, posts] = await Promise.all([Block.exists({ _id: `${user.id}:${id}` }), User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
-  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
+  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, blocked: Boolean(blocked), canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 
@@ -151,7 +159,7 @@ export async function around(user: ReadyUser) {
     Member.findById(user.id).lean<MemberDoc>(), Notice.findOne({ to: user.id }).sort({ at: -1 }).select("at").lean<NoticeDoc>(),
     user.role === "student" ? Batch.distinct("teacherId", { students: user.id }) : [],
   ]);
-  const known = new Set([user.id, ...(me?.following ?? []).map(String)]);
+  const known = new Set([user.id, ...(await apartFrom(user.id)), ...(me?.following ?? []).map(String)]);
   const ids = [...new Set([...teachers, ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
   return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: Boolean(newest && (!me?.seenAt || newest.at > me.seenAt)) };
 }
@@ -159,13 +167,16 @@ export async function around(user: ReadyUser) {
 export async function unreadCount(userId: string): Promise<number> {
   await connectDb();
   const me = await Member.findById(userId).select("seenAt").lean<MemberDoc>();
-  return Notice.countDocuments({ to: userId, ...(me?.seenAt ? { at: { $gt: me.seenAt } } : {}) });
+  // What a blocked person did earlier isn't shown, so it isn't counted either.
+  const apart = await apartFrom(userId);
+  return Notice.countDocuments({ to: userId, ...(me?.seenAt && { at: { $gt: me.seenAt } }), ...(apart.length && { from: { $nin: apart } }) });
 }
 
 export async function activity(user: ReadyUser) {
   const [rows, me] = await Promise.all([Notice.find({ to: user.id }).sort({ at: -1 }).limit(60).lean<NoticeDoc[]>(), Member.findById(user.id).select("seenAt").lean<MemberDoc>()]);
   const [who, posts] = await Promise.all([peopleById(rows.map((r) => r.from)), Post.find({ _id: { $in: rows.map((r) => r.post).filter(Boolean) } }).select("text").lean<PostDoc[]>()]);
-  return rows.filter((r) => r.kind === "follow" || posts.some((p) => String(p._id) === String(r.post))).map((r) => ({ id: String(r._id), kind: r.kind, from: who(r.from), at: r.at, isNew: !me?.seenAt || r.at > me.seenAt, post: r.post ? String(r.post) : "", text: posts.find((p) => String(p._id) === String(r.post))?.text ?? "" }));
+  const hidden = await hiddenFrom(user);
+  return rows.filter((r) => !hidden.includes(String(r.from))).filter((r) => r.kind === "follow" || posts.some((p) => String(p._id) === String(r.post))).map((r) => ({ id: String(r._id), kind: r.kind, from: who(r.from), at: r.at, isNew: !me?.seenAt || r.at > me.seenAt, post: r.post ? String(r.post) : "", text: posts.find((p) => String(p._id) === String(r.post))?.text ?? "" }));
 }
 
 export async function reported(user: ReadyUser) {

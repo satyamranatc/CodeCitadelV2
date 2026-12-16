@@ -1,0 +1,81 @@
+import "server-only";
+import mongoose, { isValidObjectId } from "mongoose";
+import { Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models";
+import { isStaff, type ReadyUser } from "@/lib/session";
+import type { BlockDoc, ChatDoc, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
+import { AETHRIA_EMAIL } from "./aethria";
+import { apartFrom, canModerate, inExam, isRemovedFromCommunity, type Person } from "./community";
+
+export const MESSAGE_PAGE = 40;
+/** How many messages someone may send before the other person has answered. */
+export const ASKS = 3;
+export interface ChatRow { person: Person; last: string; mine: boolean; at: string; unread: number; isNew: boolean }
+export interface MessageView { id: string; mine: boolean; text: string; at: string }
+export interface ChatView {
+  person: Person; messages: MessageView[]; /** There are older ones. */ more: boolean; gone: string[]; blocked: boolean;
+  /** Why nothing can be written here, in words for the person reading. */ shut: string; /** They wrote first and haven't had an answer. */ asking: boolean;
+}
+
+/** The pair's id is worked out from who is signed in, never taken from the browser, so nobody can ask for a chat they aren't in. */
+export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
+const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: u.role ?? "student", photo: u.photo });
+const FIELDS = "name role photo isApproved email";
+/** Someone who can be written to. The community's own account has nobody reading its messages. */
+const canBeFound = { role: { $ne: null }, email: { $ne: AETHRIA_EMAIL }, $nor: [{ role: "teacher" as const, isApproved: { $ne: true } }] };
+export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound }).select(FIELDS).lean<UserDoc>() : null);
+
+/** Messages follow the community's rules: shut while an exam runs, and for anyone a teacher removed. */
+export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" | null> {
+  const [exam, removed] = await Promise.all([inExam(user), isRemovedFromCommunity(user)]);
+  return exam ? "exam" : removed ? "removed" : null;
+}
+
+const clearedAt = (c: ChatDoc, id: string) => +new Date(c.cleared?.[id] ?? 0);
+export async function chatRows(user: ReadyUser): Promise<ChatRow[]> {
+  const [chats, apart] = await Promise.all([Chat.find({ people: user.id, last: { $ne: null } }).sort({ "last.at": -1 }).limit(80).lean<ChatDoc[]>(), apartFrom(user.id)]);
+  const shown = chats.filter((c) => +new Date(c.last!.at) > clearedAt(c, user.id)).map((c) => ({ c, other: String(c.people.find((p) => String(p) !== user.id)) })).filter((x) => !apart.includes(x.other));
+  const people = new Map((await User.find({ _id: { $in: shown.map((x) => x.other) } }).select(FIELDS).lean<UserDoc[]>()).map((u) => [String(u._id), person(u)]));
+  return shown.flatMap(({ c, other }) => { const p = people.get(other), mine = String(c.last!.from) === user.id; return p ? [{ person: p, last: c.last!.text, mine, at: new Date(c.last!.at).toISOString(), unread: c.unread?.[user.id] ?? 0, isNew: !c.open && String(c.startedBy) !== user.id }] : []; });
+}
+/** How many people have written something this user hasn't read. */
+export async function unreadChats(user: ReadyUser) {
+  const apart = await apartFrom(user.id);
+  return Chat.countDocuments({ people: user.id, [`unread.${user.id}`]: { $gt: 0 }, ...(apart.length && { _id: { $nin: apart.map((id) => chatOf(user.id, id)) } }) });
+}
+
+const view = (m: ChatMessageDoc, me: string): MessageView => ({ id: String(m._id), mine: String(m.from) === me, text: m.text, at: new Date(m.createdAt).toISOString() });
+/** One chat. `after` brings only what is new, `before` the page above. Null when there is nobody by that id. */
+export async function chatWith(user: ReadyUser, otherId: string, at: { after?: string; before?: string } = {}): Promise<ChatView | null> {
+  if (otherId === user.id) return null;
+  const other = await reachable(otherId);
+  if (!other) return null;
+  const id = chatOf(user.id, otherId), [chat, mine, apart, them, me] = await Promise.all([
+    Chat.findById(id).lean<ChatDoc>(), Block.exists({ _id: `${user.id}:${otherId}` }), apartFrom(user.id),
+    Member.findById(otherId).select("removed").lean<MemberDoc>(), Member.findById(user.id).select("paused").lean<MemberDoc>(),
+  ]);
+  const name = other.name.split(" ")[0]!, waiting = chat && !chat.open && String(chat.startedBy) === user.id && chat.asks >= ASKS;
+  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || them?.removed ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : waiting ? `You can write more once ${name} answers.` : "";
+  const since = chat ? clearedAt(chat, user.id) : 0, oid = (s: string) => new mongoose.Types.ObjectId(s);
+  const range = { ...(at.after && { $gt: oid(at.after) }), ...(at.before && { $lt: oid(at.before) }) };
+  const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), ...(since && { createdAt: { $gt: new Date(since) } }) }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
+  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id) };
+}
+
+/** People to write to, by any part of their name. The same names the community already shows. */
+export async function findPeople(user: ReadyUser, words: string): Promise<Person[]> {
+  const apart = await apartFrom(user.id), safe = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return (await User.find({ ...canBeFound, name: { $regex: safe, $options: "i" }, _id: { $nin: [user.id, ...apart] } }).sort({ name: 1 }).limit(12).select(FIELDS).lean<UserDoc[]>()).map(person);
+}
+export async function blockedPeople(user: ReadyUser): Promise<Person[]> {
+  const ids = (await Block.find({ by: user.id }).sort({ createdAt: -1 }).limit(200).lean<BlockDoc[]>()).map((b) => b.who);
+  return ids.length ? (await User.find({ _id: { $in: ids } }).select(FIELDS).lean<UserDoc[]>()).map(person) : [];
+}
+
+export interface ReportedMessage { id: string; author: Person; by: Person; text: string; before: { mine: boolean; text: string }[]; at: string }
+/** What people reported, for the staff who may look after its writer. Nothing else in a chat is ever shown to staff. */
+export async function reportedMessages(user: ReadyUser): Promise<ReportedMessage[]> {
+  if (!isStaff(user)) return [];
+  const rows = await ChatReport.find().sort({ createdAt: -1 }).limit(100).lean<ChatReportDoc[]>(), ids: Id[] = rows.flatMap((r) => [r.by, r.author]);
+  const people = new Map((await User.find({ _id: { $in: ids } }).select(FIELDS).lean<UserDoc[]>()).map((u) => [String(u._id), person(u)]));
+  return rows.flatMap((r) => { const author = people.get(String(r.author)), by = people.get(String(r.by)); return author && by && author.id !== user.id && canModerate(user, author.role) ? [{ id: r._id, author, by, text: r.text, before: r.before, at: new Date(r.sentAt).toISOString() }] : []; });
+}

@@ -1,7 +1,7 @@
-import { Bell, Users } from "@/components/icons";
+import { Bell, MessageCircle, Users } from "@/components/icons";
 import type { Metadata } from "next";
 import { isValidObjectId } from "mongoose";
-import { Feed, InviteButton, PeopleRow } from "@/components/community";
+import { Feed, PeopleRow } from "@/components/community";
 import Link from "@/components/link";
 import { cx, Empty, PageHeader } from "@/components/ui";
 import { KIND, KINDS } from "@/lib/post-kinds";
@@ -20,8 +20,8 @@ export default async function Community({ searchParams }: PageProps<"/community"
   const [first, following] = await Promise.all([feed(user, query), followingPeople(user.id)]);
   const chosen = by ? following.find((p) => p.id === by) : null;
   return (
-    <div className="max-sm:[&>header]:flex-nowrap max-sm:[&>header]:items-start">
-      <PageHeader title={tag ? `#${tag}` : "Community"} ><InviteButton className="rounded-full! border border-line bg-surface px-3.5! lg:hidden" /><Link href="/community/groups" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 font-medium lg:hidden"><Users className="size-5" aria-hidden />Groups</Link><Link href="/community/activity" aria-label="Activity" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Bell className="size-5" /></Link></PageHeader>
+    <div className="max-sm:[&>header]:flex-nowrap max-sm:[&>header]:items-center max-sm:[&>header>div:last-child]:flex-nowrap">
+      <PageHeader title={tag ? `#${tag}` : "Community"}><Link href="/community/groups" aria-label="Groups" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Users className="size-5" /></Link><Link href="/messages" aria-label="Messages" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><MessageCircle className="size-5" /></Link><Link href="/community/activity" aria-label="Activity" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Bell className="size-5" /></Link></PageHeader>
       {tag ? <p className="-mt-4 mb-5"><Link href="/community" className="font-medium text-brand-strong hover:underline">See all posts</Link></p>
         : <><PeopleRow me={{ id: user.id, name: user.name, photo: user.photo }} following={following} selectedBy={by} />
           {chosen && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm"><span>Showing posts by <strong className="font-semibold">{chosen.name}</strong></span><span className="flex items-center gap-3"><Link href={`/community/people/${chosen.id}`} className="font-medium text-brand-strong hover:underline">View profile</Link><Link href="/community" className="font-medium text-muted hover:text-ink">Show all</Link></span></div>}

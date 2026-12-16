@@ -1,0 +1,111 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { run, UserError, zId, zText } from "@/lib/action";
+import { Block, Chat, ChatMessage, ChatReport, Member, Notice, User } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
+import { isStaff, type ReadyUser } from "@/lib/session";
+import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/types";
+import { apartFrom, canModerate, mayWrite } from "../community";
+import { ASKS, chatOf, chatWith, findPeople, messagesShut, reachable } from "../messages";
+import { refuseBadWords } from "../moderate";
+
+const one = z.object({ id: zId });
+async function refuseShut(user: ReadyUser) {
+  const why = await messagesShut(user);
+  if (why) throw new UserError(why === "exam" ? "Messages are closed to you until your exam ends." : "You have been removed from the community by a teacher.");
+}
+
+/** Sends one message. The first ones to someone new are a request: three at most until they answer. */
+export async function sendMessage(input: unknown) {
+  return run([], z.object({ id: zId, text: zText(1000, "Your message"), after: zId.optional() }), input, async ({ id: to, text, after }, user) => {
+    if (to === user.id) throw new UserError("You can't write to yourself.");
+    await mayWrite(user);
+    await Promise.all([rateLimit("dm", user.id, 30, 60), rateLimit("dm-day", user.id, 600, 86_400)]);
+    refuseBadWords(text);
+    const [other, apart, them] = await Promise.all([reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>()]);
+    // The same words whether they blocked you or left, so nobody learns from this that they were blocked.
+    if (!other || apart.includes(to) || them?.removed) throw new UserError("You can't message this person.");
+    const id = chatOf(user.id, to);
+    if (!(await Chat.exists({ _id: id }))) {
+      await rateLimit("dm-new", user.id, isStaff(user) ? 100 : 15, 86_400);
+      // A teacher writing to a student needs no permission.
+      await Chat.updateOne({ _id: id }, { $setOnInsert: { people: [user.id, to], startedBy: user.id, open: isStaff(user), asks: 0, last: null, unread: {}, cleared: {}, gone: [] } }, { upsert: true });
+    }
+    // One step in the database, so two tabs can't slip past the limit together.
+    const chat = await Chat.findOneAndUpdate({ _id: id, $or: [{ open: true }, { startedBy: { $ne: user.id } }, { asks: { $lt: ASKS } }] }, { $inc: { asks: 1 } }).select("open startedBy").lean<ChatDoc>();
+    if (!chat) throw new UserError(`You can write more once ${other.name.split(" ")[0]} answers.`);
+    const made = await ChatMessage.create({ chat: id, from: user.id, text });
+    await Chat.updateOne({ _id: id }, { $set: { last: { text: text.slice(0, 120), from: user.id, at: (made as unknown as ChatMessageDoc).createdAt }, [`unread.${user.id}`]: 0, ...(!chat.open && String(chat.startedBy) !== user.id && { open: true }) }, $inc: { [`unread.${to}`]: 1 } });
+    return { data: await chatWith(user, to, { after }) };
+  });
+}
+export async function readChat(input: unknown) {
+  return run([], one, input, async ({ id }, user) => {
+    const r = await Chat.updateOne({ _id: chatOf(user.id, id), people: user.id, [`unread.${user.id}`]: { $gt: 0 } }, { $set: { [`unread.${user.id}`]: 0 } });
+    if (r.modifiedCount) revalidatePath("/", "layout");
+  });
+}
+/** Takes back your own message, for both people. */
+export async function takeBack(input: unknown) {
+  return run([], one, input, async ({ id }, user) => {
+    const m = await ChatMessage.findOneAndUpdate({ _id: id, from: user.id, gone: { $ne: true } }, { $set: { gone: true, text: "" } }).lean<ChatMessageDoc>();
+    if (!m) return;
+    const last = await ChatMessage.findOne({ chat: m.chat, gone: { $ne: true } }).sort({ _id: -1 }).lean<ChatMessageDoc>();
+    await Chat.updateOne({ _id: m.chat }, { $push: { gone: { $each: [id], $slice: -40 } }, $set: { last: last && { text: last.text.slice(0, 120), from: last.from, at: last.createdAt } } });
+  });
+}
+/** Empties the chat for the person who asks. The other one keeps theirs. */
+export async function clearChat(input: unknown) {
+  return run([], one, input, async ({ id }, user) => {
+    await Chat.updateOne({ _id: chatOf(user.id, id), people: user.id }, { $set: { [`cleared.${user.id}`]: new Date(), [`unread.${user.id}`]: 0 } });
+    revalidatePath("/messages", "layout");
+    return { message: "Chat deleted for you" };
+  });
+}
+export async function searchPeople(input: unknown) {
+  return run([], z.object({ words: z.string().trim().min(2).max(60) }), input, async ({ words }, user) => {
+    await refuseShut(user);
+    await rateLimit("people", user.id, 60, 60);
+    return { data: await findPeople(user, words) };
+  });
+}
+
+/** Blocking ends it in both directions: no messages, no follows, no posts in each other's feed. Always allowed, also when posting is paused. */
+export async function setBlock(input: unknown) {
+  return run([], z.object({ id: zId, on: z.boolean() }), input, async ({ id, on }, user) => {
+    if (id === user.id) throw new UserError("You can't block yourself.");
+    await rateLimit("block", user.id, 40, 3600);
+    if (!on) await Block.deleteOne({ _id: `${user.id}:${id}` });
+    else {
+      if (!(await User.exists({ _id: id }))) throw new UserError("That person has left.");
+      await Block.updateOne({ _id: `${user.id}:${id}` }, { $setOnInsert: { by: user.id, who: id } }, { upsert: true });
+      await Promise.all([Member.updateOne({ _id: user.id }, { $pull: { following: id } }), Member.updateOne({ _id: id }, { $pull: { following: user.id } }), Notice.deleteMany({ to: user.id, from: id }), Chat.updateOne({ _id: chatOf(user.id, id) }, { $set: { [`unread.${user.id}`]: 0 } })]);
+    }
+    revalidatePath("/", "layout");
+    return { message: on ? "Blocked. They aren't told." : "Unblocked" };
+  });
+}
+
+/** Hands staff a copy of the message and the five before it. Only something you were sent can be reported. */
+export async function reportMessage(input: unknown) {
+  return run([], one, input, async ({ id }, user) => {
+    await rateLimit("report", user.id, 20, 3600);
+    const m = await ChatMessage.findById(id).lean<ChatMessageDoc>();
+    if (!m || m.gone || !m.chat.split(":").includes(user.id) || String(m.from) === user.id) throw new UserError("That message can't be reported.");
+    const before = await ChatMessage.find({ chat: m.chat, _id: { $lt: m._id }, gone: { $ne: true } }).sort({ _id: -1 }).limit(5).lean<ChatMessageDoc[]>();
+    await ChatReport.updateOne({ _id: `${id}:${user.id}` }, { $setOnInsert: { by: user.id, author: m.from, text: m.text, sentAt: m.createdAt, before: before.reverse().map((b) => ({ mine: String(b.from) === user.id, text: b.text })) } }, { upsert: true });
+    return { message: "Thanks. A teacher will look at it." };
+  });
+}
+export async function closeReport(input: unknown) {
+  return run(["teacher", "admin"], z.object({ id: z.string().regex(/^[a-f\d]{24}:[a-f\d]{24}$/) }), input, async ({ id }, user) => {
+    const r = await ChatReport.findById(id).select("author").lean<ChatReportDoc>();
+    if (!r) return;
+    const author = await User.findById(r.author).select("role").lean<UserDoc>();
+    if (String(r.author) === user.id || !canModerate(user, author?.role ?? "student")) throw new UserError("Only the office can review this one.");
+    await ChatReport.deleteOne({ _id: id });
+    revalidatePath("/community/reports");
+    return { message: "Closed" };
+  });
+}
