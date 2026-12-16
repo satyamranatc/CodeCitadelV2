@@ -1,8 +1,8 @@
 /**
- * Creates the indexes for collections this app added. Safe on the shared database: it never
- * drops anything and never touches a collection the original site owns.
+ * Creates the indexes this app needs. Safe on the shared database: it never drops or changes
+ * anything. Three of them are on collections shared with the original site, where they only make reads faster.
  *
- *   npm run db:indexes            new collections only (run once against production)
+ *   npm run db:indexes            run against production after an update
  *   npm run db:indexes -- --all   also the original collections, for a fresh local database
  */
 import mongoose from "mongoose";
@@ -25,6 +25,10 @@ const OWN: Spec[] = [
   ["appsessions", { user: 1 }], ["appdevices", { user: 1 }], ["appdevices", { session: 1 }], ["appdevices", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
   ["ratelimits", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
 ];
+/** Without these, each of these reads goes through every answer ever given in a live class, or every exam. */
+const FASTER: Spec[] = [
+  ["liveresponses", { student: 1, submittedAt: -1 }], ["liveresponses", { batch: 1, pendingReview: 1 }], ["exams", { examType: 1, status: 1 }],
+];
 const ORIGINAL: Spec[] = [
   ["users", { email: 1 }, { unique: true }], ["users", { auth0Id: 1 }, { unique: true, sparse: true }], ["users", { role: 1, name: 1 }],
   ["batches", { code: 1 }, { unique: true }], ["batches", { students: 1 }], ["batches", { teacherId: 1 }],
@@ -36,7 +40,7 @@ const ORIGINAL: Spec[] = [
 
 export async function createIndexes(all: boolean) {
   const db = mongoose.connection.db!;
-  for (const [name, keys, options] of all ? [...OWN, ...ORIGINAL] : OWN) await db.collection(name).createIndex(keys, options ?? {});
+  for (const [name, keys, options] of [...OWN, ...FASTER, ...(all ? ORIGINAL : [])]) await db.collection(name).createIndex(keys, options ?? {});
 }
 
 if (process.argv[1]?.endsWith("indexes.ts")) {

@@ -1,16 +1,14 @@
 "use client";
-import { animate, inView } from "motion";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { useEffect, type ReactNode } from "react";
 
 const features = () => import("./motion-features").then((m) => m.default);
-const EASE = [0.2, 0.8, 0.2, 1] as const;
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y") {
-  animate(el, { opacity: [0, 1], [axis]: [distance, 0] }, { duration: axis === "x" ? 0.32 : 0.45, delay, ease: EASE }).then(() => {
-    // Leave nothing behind: a leftover transform would trap fixed and sticky children.
-    el.style.removeProperty("opacity"); el.style.removeProperty("transform");
-  });
+  el.style.removeProperty("opacity");
+  // The browser's own animation: nothing to download, and it leaves nothing behind that could trap fixed and sticky children.
+  el.animate?.([{ opacity: 0, translate: axis === "x" ? `${distance}px 0` : `0 ${distance}px` }, { opacity: 1, translate: "0 0" }], { duration: axis === "x" ? 320 : 450, delay: delay * 1000, easing: EASE, fill: "backwards" });
 }
 
 /**
@@ -22,11 +20,11 @@ function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y")
 export function PageMotion({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const stops: (() => void)[] = [];
+    const seen = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) if (isIntersecting) { seen.unobserve(target); enter(target as HTMLElement, 0, 32); } }, { rootMargin: "0px 0px -12% 0px" });
     const reveal = (root: ParentNode) => root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
       if (el.getBoundingClientRect().top < innerHeight) return;
       el.style.opacity = "0";
-      stops.push(inView(el, () => enter(el, 0, 32), { margin: "0px 0px -12% 0px" }));
+      seen.observe(el);
     });
     // On a phone, pages slide like an app's: forward from the right, back from the left.
     const phone = matchMedia("(max-width: 1023px)"), depth = () => location.pathname.split("/").length;
@@ -51,7 +49,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
       if (sections.length) arrived([...new Set(sections)]);
     });
     watch.observe(document.body, { childList: true, subtree: true });
-    return () => { watch.disconnect(); stops.forEach((s) => s()); };
+    return () => { watch.disconnect(); seen.disconnect(); };
   }, []);
   return <LazyMotion features={features} strict><MotionConfig reducedMotion="user">{children}</MotionConfig></LazyMotion>;
 }

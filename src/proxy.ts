@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
  */
 export const config = {
   matcher: [{
-    source: "/((?!api/|_next/|callback$|(?:practice|notes)(?:/|$)|opengraph-image|llms.txt|logo|favicon.ico|icon.svg|icon-|\\.well-known|apple-icon|manifest.webmanifest|sitemap.xml|robots.txt).+)",
+    source: "/((?!api/|_next/|callback$|(?:practice|notes)(?:/|$)|opengraph-image|llms(?:\\.txt|/)|logo|favicon.ico|icon.svg|icon-|\\.well-known|apple-icon|manifest.webmanifest|sitemap.xml|robots.txt).+)",
     missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }],
   }],
 };

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { ThemeToggle } from "@/components/client";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { WayIn } from "@/components/notes-progress";
 import { LinkButton, Wordmark } from "@/components/ui";
 import { AUTHOR, PRIME_STEP } from "@/lib/site";

@@ -7,6 +7,6 @@ const runs = (url: string, headers: Record<string, string> = {}) => unstable_doe
 
 describe("where the sign-in proxy runs", () => {
   test.each(["/auth/login", "/auth/callback", "/dashboard", "/exams/abc/take", "/verify", "/login", "/classes/abc/notes"])("runs on %s", (p) => expect(runs(p)).toBe(true));
-  test.each(["/", "/callback", "/practice", "/practice/sql", "/notes/devops/containers", "/api/attempts/abc/pulse", "/api/live/abc/stream", "/_next/static/a.js", "/robots.txt", "/llms.txt", "/icon-192.png"])("skips %s", (p) => expect(runs(p)).toBe(false));
+  test.each(["/", "/callback", "/practice", "/practice/sql", "/notes/devops/containers", "/api/attempts/abc/pulse", "/api/live/abc/stream", "/_next/static/a.js", "/robots.txt", "/llms.txt", "/llms/sql.txt", "/icon-192.png"])("skips %s", (p) => expect(runs(p)).toBe(false));
   test("skips prefetches", () => expect(runs("/dashboard", { "next-router-prefetch": "1" })).toBe(false));
 });

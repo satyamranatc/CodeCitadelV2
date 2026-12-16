@@ -1,0 +1,23 @@
+import type { Block, Grid } from "./notes-types";
+
+const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+const grid = (g: Grid) => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
+const fence = (lang: string, code: string) => `\`\`\`${lang}\n${code}\n\`\`\``;
+
+/** A chapter as plain Markdown, for AI assistants and anyone who wants only the words. Drawings become their captions. */
+export function notesText(blocks: Block[], lang: string): string {
+  return blocks.map((b): string => {
+    switch (b.t) {
+      case "h2": return `### ${b.text}`;
+      case "h3": return `#### ${b.text}`;
+      case "p": return b.text;
+      case "ul": return b.items.map((i) => `- ${i}`).join("\n");
+      case "ol": return b.items.map((i, n) => `${n + 1}. ${i}`).join("\n");
+      case "table": return grid(b);
+      case "code": return [fence(b.lang ?? lang, b.sql), ...(b.print ? ["Prints:", fence("", b.print)] : []), ...(b.out?.map(grid) ?? []), ...(b.error ? [`Error: ${b.error}`] : [])].join("\n\n");
+      case "note": return `**${{ class: "In class", mistake: "Common mistake", remember: "Remember" }[b.kind]}**\n\n${notesText(b.blocks, lang)}`;
+      case "ask": case "try": return `**${b.t === "ask" ? "Question" : "Try it"}: ${b.q}**\n\n${notesText(b.blocks, lang)}`;
+      default: return b.caption ? `(Diagram: ${b.caption})` : "";
+    }
+  }).filter(Boolean).join("\n\n");
+}

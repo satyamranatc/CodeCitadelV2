@@ -1,6 +1,6 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check as CheckIcon, Copy, Moon, Sun, X } from "./icons";
+import { Check as CheckIcon, Copy, X } from "./icons";
 import { LayoutGroup, useDragControls } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "./link";
@@ -94,16 +94,6 @@ export function CopyButton({ text, label, className }: { text: string; label: st
     <button type="button" className={cx(buttonClass("secondary", "sm"), className)} onClick={async () => {
       try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { toast.error(`Copy it by hand: ${text}`); }
     }}>{done ? <CheckIcon /> : <Copy />}{done ? "Copied" : label}</button>
-  );
-}
-
-export function ThemeToggle({ className }: { className?: string }) {
-  return (
-    <button type="button" aria-label="Switch between light and dark" className={cx("grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink", className)} onClick={() => {
-      const dark = document.documentElement.classList.toggle("dark");
-      try { localStorage.theme = dark ? "dark" : "light"; } catch {}
-      document.querySelector("meta[name=theme-color]")?.setAttribute("content", dark ? "#000000" : "#ffffff");
-    }}><Moon className="size-5 dark:hidden" /><Sun className="hidden size-5 dark:block" /></button>
   );
 }
 

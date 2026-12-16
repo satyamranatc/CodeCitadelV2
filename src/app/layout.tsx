@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Anek_Latin, Spline_Sans_Mono } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Toaster } from "sonner";
 import { PageMotion } from "@/components/page-motion";
+import { Toasts } from "@/components/toasts";
 import { AUTHOR, DESCRIPTION, SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh">
         <PageMotion>{children}</PageMotion>
         <SpeedInsights />
-        <Toaster position="top-center" mobileOffset={{ top: "calc(env(safe-area-inset-top) + 4rem)" }} toastOptions={{ style: { background: "var(--surface)", color: "var(--ink)", border: "1px solid var(--line)", fontFamily: "var(--font-anek)", fontSize: "0.9375rem" } }} />
+        <Toasts />
       </body>
     </html>
   );

@@ -6,7 +6,8 @@ import { ANSWER_CHARS, LANGS, MOST_LEFT, SPEAK_SECONDS, VOICES } from "@/lib/car
 import { SILENT } from "@/lib/ear";
 import { fmtClock } from "@/lib/format";
 import type { Room } from "@/server/career/interviews";
-import { Modal, ThemeToggle } from "./client";
+import { Modal } from "./client";
+import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, Mic, Video, Volume } from "./icons";
 import Link from "./link";
 import { useCaptions } from "./use-captions";
