@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import { CommunicationStudio } from "@/components/communication-studio";
-import { Empty, PageHeader } from "@/components/ui";
-import { groqConfigured } from "@/lib/ai";
+import { CourseCard } from "@/components/speaking-course";
 import { topicOfTheDay } from "@/lib/communication";
 import { dayKey } from "@/lib/format";
-import { requirePageUser } from "@/lib/session";
-import { inExam } from "@/server/community";
+import { COURSES, keyOf, nextUp, type Course } from "@/lib/speaking";
 import { myTalks } from "@/server/communication";
+import { passedOf, progressOf } from "@/server/speaking";
+import { coachUser } from "./open";
 
 export const metadata: Metadata = { title: "Communication" };
 
 export default async function CommunicationPage() {
-  const user = await requirePageUser();
-  if (!groqConfigured()) return <><PageHeader title="Communication" /><Empty title="Communication practice isn't switched on yet">The admin needs to add a Groq key on the server.</Empty></>;
-  if (await inExam(user)) return <><PageHeader title="Communication" /><Empty title="Closed until your exam ends">The coach is back as soon as you submit.</Empty></>;
-  return <CommunicationStudio firstName={user.name.split(/\s+/)[0] || "there"} firstTopic={topicOfTheDay(dayKey(new Date()))} talks={await myTalks(user.id)} />;
+  const { user, closed } = await coachUser(); if (closed) return closed;
+  const [talks, progress] = await Promise.all([myTalks(user.id), progressOf(user.id)]), passed = passedOf(progress);
+  return <CommunicationStudio firstName={user.name.split(/\s+/)[0] || "there"} firstTopic={topicOfTheDay(dayKey(new Date()))} talks={talks}>
+    <div className="grid gap-5 lg:grid-cols-2">{(Object.keys(COURSES) as Course[]).map((k) => { const { title, about, art, levels } = COURSES[k], all = levels.flatMap((l) => l.chapters), n = nextUp(k, passed); return <CourseCard key={k} course={k} {...{ title, about, art }} done={all.filter((c) => passed.has(keyOf(k, c.id))).length} total={all.length} next={n && { id: n.chapter.id, title: n.chapter.title, level: n.level }} />; })}</div>
+  </CommunicationStudio>;
 }

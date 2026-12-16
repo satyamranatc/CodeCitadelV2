@@ -4,6 +4,7 @@ import type { Review } from "./review";
 import type { Mark, Slot } from "./attendance";
 import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./career";
 import type { Types } from "mongoose";
+import type { Place } from "./speaking/rules";
 
 export type Id = Types.ObjectId;
 export type AnyId = Id | string;
@@ -85,6 +86,8 @@ export interface SolveDoc { _id: string; user: Id; problem: string; lang: string
 /** `best` is the share of the checks that passed, out of 100. `tries` stops counting once it is solved. */
 export interface DataLabDoc { _id: string; user: Id; track: string; task: string; code: string; best: number; tries: number; solvedAt: Date | null; review?: Review | null; at: Date }
 
+/** How far one person is in the two speaking courses. `_id` is the person. Keys are "english_hello". */
+export interface SpeakingDoc { _id: string; passed: Record<string, { at: Date; score: number | null }>; at: Record<string, Place & { sum: number; marked: number }>; seen: Date }
 /** One talk with the speaking coach. `_id` is "person:when it began", so a person's talks are found in order without an index of their own. */
 export interface TalkDoc { _id: string; user: Id; mode: "english" | "explain"; topic: string; lang: string; turns: { said: string; right: string; wrong: string; nicer: string; score: number | null }[]; at: Date }
 

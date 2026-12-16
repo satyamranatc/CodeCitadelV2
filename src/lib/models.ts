@@ -100,6 +100,7 @@ export const ReadDay = model<T.ReadDayDoc>("ReadDay", new Schema({ _id: String, 
 export const Design = model<T.DesignDoc>("Design", new Schema({ _id: String, user: Ref, task: String, html: str(), css: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, last: { type: Schema.Types.Mixed, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "designs");
 export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: Ref, problem: String, lang: String, code: str(), tries: num(), best: num(), total: num(), solvedAt: { type: Date, default: null }, at: Date }), "solves");
 export const DataLab = model<T.DataLabDoc>("DataLab", new Schema({ _id: String, user: Ref, track: String, task: String, code: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "datalabs");
+export const Speaking = model<T.SpeakingDoc>("Speaking", new Schema({ _id: String, passed: Schema.Types.Mixed, at: Schema.Types.Mixed, seen: Date }), "speakingprogress");
 export const Talk = model<T.TalkDoc>("Talk", new Schema({ _id: String, user: Ref, mode: String, topic: str(), lang: String, turns: [new Schema({ said: str(), right: str(), wrong: str(), nicer: str(), score: { type: Number, default: null } }, noId)], at: Date }), "talks");
 
 export const Resume = model<T.ResumeDoc>("Resume", new Schema({ _id: String, file: str(), role: str(), job: str(), text: str(), report: Schema.Types.Mixed }, timestamps), "resumes");

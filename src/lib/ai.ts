@@ -31,7 +31,11 @@ async function groq(model: string, system: string, prompt: string | object[], ms
           messages: [{ role: "system", content: system }, { role: "user", content: prompt }], ...more,
         }),
       });
-      if (res.ok) return (await res.json()).choices?.[0]?.message?.content as string;
+      if (res.ok) {
+        const r = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } } };
+        if (process.env.AI_USAGE) console.info("[tokens]", model, r.usage?.prompt_tokens, "in,", r.usage?.prompt_tokens_details?.cached_tokens ?? 0, "of them cached,", r.usage?.completion_tokens, "out");
+        return r.choices?.[0]?.message?.content as string;
+      }
       const err = new HttpError(model, res.status, (Number(res.headers.get("retry-after")) || 0) * 1000, ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code);
       lastErr = err;
       // Retry with backup key on auth failure, rate limit, or server error.
@@ -64,9 +68,9 @@ export const words = (n: number) => z.union([z.array(z.coerce.string()), z.strin
 export const groqConfigured = () => groqKeys().length > 0;
 /**
  * Resumes and interviews go to Groq only, never to a second company. `quick` is for someone waiting on a reply: the models
- * think less before answering. Everything has to finish inside the time a request is allowed.
+ * think less before answering. `most` caps how much they may write. Everything has to finish inside the time a request is allowed.
  */
-export async function askGroq<S extends z.ZodType>(schema: S, system: string, prompt: string, { quick = false, budgetMs = 50_000 } = {}): Promise<z.output<S>> {
+export async function askGroq<S extends z.ZodType>(schema: S, system: string, prompt: string, { quick = false, budgetMs = 50_000, most = 0 } = {}): Promise<z.output<S>> {
   if (!groqConfigured()) throw new UserError("AI is not set up on this server. Add GROQ_API_KEY.");
   const end = Date.now() + budgetMs, free = new Map<string, number>(); let busy = false;
   // Twice through. Groq says how long a full model needs, usually a few seconds, and waiting that long beats asking a person to press a button.
@@ -77,7 +81,7 @@ export async function askGroq<S extends z.ZodType>(schema: S, system: string, pr
     const left = end - Date.now();
     if (left < 3000) break;
     try {
-      return schema.parse(readJson(await groq(model, system, prompt, Math.min(left, quick ? 15_000 : 35_000), { ...(model.startsWith("openai/") && { reasoning_effort: "low" }), ...(quick && { temperature: 0.5 }) })));
+      return schema.parse(readJson(await groq(model, system, prompt, Math.min(left, quick ? 15_000 : 35_000), { ...(model.startsWith("openai/") && { reasoning_effort: "low" }), ...(quick && { temperature: 0.5 }), ...(most && { max_completion_tokens: most }) })));
     } catch (err) {
       if (err instanceof HttpError && (err.status === 429 || err.status === 503)) { busy = true; free.set(model, Date.now() + Math.max(err.waitMs, 1500)); }
       console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);
