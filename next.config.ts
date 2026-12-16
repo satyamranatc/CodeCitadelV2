@@ -10,6 +10,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
+  // The speaking coach plays its voice from memory, after one silent sound that lets phones play it.
+  "media-src 'self' blob: data:",
   // The face tracker's model is a public file. Nothing about the student is sent for it.
   "connect-src 'self' https://storage.googleapis.com/mediapipe-models/",
   "frame-src https://onecompiler.com https://www.youtube-nocookie.com https://www.youtube.com",
