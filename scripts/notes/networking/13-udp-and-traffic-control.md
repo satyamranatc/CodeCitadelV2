@@ -65,12 +65,36 @@ A new connection begins slowly. In the first round trip, only about **14 KB** fi
 "UDP is faster, so I'll take it for my API." Then you have to build order, repeating and security yourself. For nearly everything on the web TCP is right, or QUIC, where others have already done that work.
 :::
 
+### Watch the window grow
+Slow start doubles. After the first loss the sender halves, and then climbs carefully, one by one.
+
+```run
+window, limit = 1, 64
+for trip in range(1, 15):
+    lost = window > 40 or trip == 12
+    print(f"trip {trip:>2}: {window:>2} {'#' * window}{'  loss!' if lost else ''}")
+    if lost: limit = window = max(1, window // 2)
+    elif window < limit: window *= 2
+    else: window += 1
+```
+
+This sawtooth is the shape of nearly every download in the world.
+
 ## Check yourself
 ::: ask Netflix uses TCP, a video call uses UDP. Both are video. Why?
 With a film, a few seconds are loaded ahead, so there's time to repeat. In a call, nothing can be loaded ahead, because the future hasn't been spoken yet.
 :::
 ::: ask The sender sends 20 segments at once, and one gets lost. How many does it send next?
 About 10. It halves, and then goes up again one by one.
+:::
+::: ask What's the difference between flow control and congestion control?
+Flow control protects the receiver: not faster than it can read. Congestion control protects the network in between.
+:::
+::: ask How can you build reliability on top of UDP?
+Number and confirm in your own program. QUIC does just that.
+:::
+::: ask Interview: name three things that use UDP, and why.
+DNS: one question, one answer. Video calls: an old picture is worthless. Games: the newest position counts, not the last but one.
 :::
 ::: try Start a big download and watch the speed in the first few seconds.
 It climbs, instead of starting at full speed. You're watching slow start.

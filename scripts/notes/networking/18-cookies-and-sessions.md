@@ -70,6 +70,15 @@ Everything that you can, as long as the session is valid. That's why it has to b
 ::: ask Is a session really against "HTTP is stateless"?
 No. HTTP still forgets everything. The memory is in your database, and the cookie is only the key to it.
 :::
+::: ask What does `Max-Age` change about a cookie?
+Without it, it disappears when the browser closes. With it, it stays that many seconds.
+:::
+::: ask Where do you store sessions if three servers share the work?
+In one place they all reach, such as Redis or the database. Otherwise the second server doesn't know you.
+:::
+::: ask Interview: what do `HttpOnly`, `Secure` and `SameSite` do?
+JavaScript can't read it. It's only sent over HTTPS. And it isn't sent along when another website starts the request.
+:::
 ::: try Open the developer tools, *Application, Cookies*. Which cookies does this website set, and which of them are HttpOnly?
 The one for the login should have a tick there. If it doesn't, any script on the page can read it.
 :::

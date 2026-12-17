@@ -62,12 +62,38 @@ A browser first tries HTTP/2 and learns from the `alt-svc` header that there's m
 Expecting wonders from HTTP/3. On a good line near the server, you'll hardly measure a difference. It shines on weak mobile lines and over long distances. A slow database query remains slow with every protocol.
 :::
 
+### One lost packet, two ways of waiting
+Three files share one line, and one packet of file A gets lost. Who has to wait?
+
+```run
+arrival = [("A1", 1), ("B1", 2), ("C1", 3), ("A2", None), ("B2", 5), ("C2", 6)]     # A2 is lost, the repeat comes at 12
+repeat = 12
+t = [(n, at or repeat) for n, at in arrival]
+tcp, latest = {}, 0
+for name, at in t:
+    latest = max(latest, at); tcp[name] = latest                # everything behind the gap waits
+quic = {name: at for name, at in t}                             # only file A waits
+print("piece  over TCP  over QUIC")
+for name in tcp: print(f"{name:<6} {tcp[name]:>8} {quic[name]:>10}")
+```
+
+B2 and C2 were there long ago. With TCP they stand in the queue behind A2. With QUIC each file has a queue of its own.
+
 ## Check yourself
 ::: ask Why was QUIC built on UDP, and not as something completely new beside TCP?
 Many routers and firewalls only let TCP and UDP through. A third protocol would have been thrown away everywhere. UDP is let through, and adds practically nothing.
 :::
 ::: ask Why can QUIC be improved faster than TCP?
 It's inside the browser and the server program. An update is enough. TCP is in the operating system of billions of devices.
+:::
+::: ask What happens to your download when you leave the house and the phone goes from Wi-Fi to 5G?
+With TCP it breaks, as your address has changed. QUIC knows the connection by a number of its own, so it goes on.
+:::
+::: ask Why can a company firewall switch HTTP/3 off?
+It blocks UDP at port 443. The browser then falls back to HTTP/2, and you hardly notice.
+:::
+::: ask Interview: how many round trips until the first request, with TCP and TLS 1.3, and with QUIC?
+Two with TCP and TLS 1.3, one with QUIC. And none, if you were there before (0-RTT).
 :::
 ::: try In the Network tab, switch on the column *Protocol* and open YouTube or google.com. How many lines show `h3`?
 If not a single one does, your network may be blocking UDP on port 443.

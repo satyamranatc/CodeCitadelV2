@@ -71,12 +71,48 @@ Writing secrets into the payload of a JWT: password, Aadhaar number, salary. The
 
 Two more: choose a long random secret, not `"secret"`. And always set an expiry date (`exp`).
 
+### Make a JWT by hand
+Three parts and two dots. Everyone can read the middle. But nobody can change it without the secret.
+
+```run
+import base64, hashlib, hmac, json
+secret = b"only the server knows this"
+b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+sign = lambda text: b64(hmac.new(secret, text.encode(), hashlib.sha256).digest())
+
+def make(data):
+    text = b64(b'{"alg":"HS256","typ":"JWT"}') + "." + b64(json.dumps(data).encode())
+    return text + "." + sign(text)
+def check(token):
+    text, sig = token.rsplit(".", 1)
+    middle = text.split(".")[1]
+    data = json.loads(base64.urlsafe_b64decode(middle + "=" * (-len(middle) % 4)))
+    return data, hmac.compare_digest(sig, sign(text))
+
+t = make({"id": 7, "role": "student"})
+print(t[:60], "...")
+print(check(t))
+head, _, sig = t.split(".")
+print(check(head + "." + b64(b'{"id": 7, "role": "admin"}') + "." + sig))
+```
+
+In the last line Ravi made himself an admin. The text can be read, but the signature no longer fits, so the server says no. In your own project use a library for this. It also checks the time.
+
 ## Check yourself
 ::: ask Someone has a valid token, but no right to delete. Which status?
 403. We know who it is. They just aren't allowed to.
 :::
 ::: ask You block a user who has a JWT that's valid for 7 days. What happens?
 Nothing, for up to 7 days, unless you keep a list of blocked tokens. That's why access tokens should be short.
+:::
+::: ask Why aren't passwords stored encrypted, but hashed?
+What's encrypted can be decrypted if the key is stolen. A hash has no way back. And use a slow one, such as bcrypt or Argon2.
+:::
+::: ask What's a refresh token for?
+The access token lives only for minutes. With the refresh token you get a new one without signing in. And it can be blocked on the server.
+:::
+::: ask Interview: may you put the role `admin` in a JWT?
+Yes, since it's signed and can't be changed. But if the role is taken away, the old token is still valid until it runs out. So keep it short.
 :::
 ::: try In your own project, sign in as user A, and open the address of something that belongs to user B.
 If you can see it, authorization is missing. Repair that today.

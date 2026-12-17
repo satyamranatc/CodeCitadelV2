@@ -64,12 +64,40 @@ How fast the error comes already tells you half of it.
 Opening a new database connection for every request. Each time you pay for TCP, TLS and the login. Open a few at the start and share them (**connection pool**). Mongoose and Prisma do that by themselves, as long as you don't connect again in every function.
 :::
 
+### TCP in miniature
+Number, confirm, repeat. A network that loses every third packet, and a sender that doesn't give up:
+
+```run
+pieces = ["Dear", "Ravi,", "the", "exam", "is", "on", "Monday."]
+sent, got = 0, {}
+waiting = list(range(len(pieces)))
+while waiting:
+    n = waiting.pop(0); sent += 1
+    if sent % 3 == 0:
+        print(f"piece {n} lost, so it is sent again later"); waiting.append(n)
+    else:
+        got[n] = pieces[n]
+print("packets sent:", sent)
+print("the program reads:", " ".join(got[n] for n in sorted(got)))
+```
+
+The text is complete and in order, although three packets never arrived. The program above sees nothing of it, only that it took a bit longer.
+
 ## Check yourself
 ::: ask Pieces 1, 2, 4 and 5 have arrived. What does the program above get?
 Only 1 and 2. TCP holds back 4 and 5 until 3 is there. This waiting has a name: **head-of-line blocking**. You'll meet it again in chapter 16.
 :::
 ::: ask Why are the starting numbers random?
 So that nobody can guess them and push false pieces into a conversation that isn't theirs.
+:::
+::: ask Why does the client wait a little at the end (TIME_WAIT)?
+Its last confirmation might get lost. Then the other side says FIN again, and somebody has to be there to answer.
+:::
+::: ask What's a SYN flood?
+An attacker sends thousands of SYNs and never the third message. The server keeps a place free for each. SYN cookies help: it keeps nothing until the third message arrives.
+:::
+::: ask Interview: how does TCP notice that a packet is lost?
+Either no confirmation comes in time, or three times the same confirmation comes, which says: I'm still waiting for that one.
 :::
 ::: try What's the difference between a curl that says "Connection refused" at once, and one that hangs for a minute?
 Refused: you reached the machine, but the port is closed. Hanging: your packets don't get an answer at all.

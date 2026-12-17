@@ -42,12 +42,34 @@ The internet isn't in the sky. About 99% of the traffic between continents runs 
 In an interview, answering "the browser sends a request and the server sends a page". That's not wrong, but it's one step out of eight. Name DNS, TCP, TLS, HTTP and drawing the page, and then offer: "Where should I go deeper?"
 :::
 
+### Cut, shuffle, put together
+Packets take different ways and arrive in any order. A number on each is enough to fix that.
+
+```run
+import random
+text = "The notes for tomorrow are online."
+size = 8
+packets = [(n, text[n:n + size]) for n in range(0, len(text), size)]
+random.seed(4); random.shuffle(packets)
+print("arrives as:", packets)
+print("put right: ", "".join(piece for _, piece in sorted(packets)))
+```
+
 ## Check yourself
 ::: ask Why isn't a file sent in one piece?
 One lost bit would mean sending everything again, and the line would be blocked for everyone else. Small packets can be repeated one by one and can take different ways.
 :::
 ::: ask The second visit to a page is much faster. Which steps may be left out?
 DNS (it's remembered), often TCP and TLS (the connection is still open), and many files (they're in the cache).
+:::
+::: ask Why do two pings to the same server take different times?
+Each packet may take another way, and at every router it may have to queue.
+:::
+::: ask A ship cuts a sea cable near Egypt. Why does the internet in India still work?
+There are other cables and other ways. Routers find them by themselves. It only gets slower, as the remaining ones are fuller.
+:::
+::: ask Interview: what's packet switching, and what came before?
+Data is cut into packets, and many share the same lines. Before that a phone call had a line of its own from end to end, even while nobody was speaking.
 :::
 ::: try Open the Network tab of your browser (F12), load a page and click the first line, then Timing.
 You'll see: DNS Lookup, Initial connection, SSL, Waiting for server response, Content Download. It's the drawing above, with your own times.

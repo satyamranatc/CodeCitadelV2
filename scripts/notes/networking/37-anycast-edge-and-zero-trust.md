@@ -73,6 +73,15 @@ They don't. For them there are only several ways to the same address, and they t
 ::: ask Your function makes five database queries, and the database is in Mumbai. Where should it run?
 In Mumbai. One long way to the user is better than five long ways to the database.
 :::
+::: ask Anycast and TCP: what could go wrong?
+If the way changes in the middle, the packets reach another machine that doesn't know the conversation. It's rare, and large networks have ways of dealing with it.
+:::
+::: ask What can't an edge function do well?
+Long calculations, large libraries, and many questions to a database that is far away.
+:::
+::: ask Interview: explain zero trust in one sentence.
+Being in the office network doesn't count: every request has to show who it is and whether it may.
+:::
 ::: try Go to `https://1.1.1.1/cdn-cgi/trace`. What's behind `colo`?
 The airport code of the city whose machine has answered you, for example BOM for Mumbai or MAA for Chennai.
 :::

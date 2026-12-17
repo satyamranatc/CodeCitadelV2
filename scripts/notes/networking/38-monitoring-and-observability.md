@@ -81,12 +81,33 @@ Fifty alarms a day. After a week nobody reads them any more, and the one that ma
 
 And never write passwords, tokens, or complete card numbers into logs. Logs are kept for a long time and read by many.
 
+### Why the average lies
+100 requests. 97 are quick and three are terrible.
+
+```run
+times = sorted([80 + i % 40 for i in range(97)] + [4000, 6500, 9000])
+p = lambda n: times[min(len(times) - 1, int(len(times) * n / 100))]
+print("average:", round(sum(times) / len(times)), "ms")
+print("p50:", p(50), "ms | p95:", p(95), "ms | p99:", p(99), "ms")
+```
+
+Nobody ever waited 290 ms. Most waited 100, and three were close to leaving. p50 and p99 tell you that, and the average hides it.
+
 ## Check yourself
 ::: ask The average is 120 ms and p99 is 8 seconds. What does this mean?
 One in a hundred waits for at least 8 seconds. Something is badly wrong in certain cases, and the average hides it.
 :::
 ::: ask Why should the watcher not run on your own server?
 If the server fails, the watcher fails with it, and nobody tells you.
+:::
+::: ask What are logs, metrics and traces, each in one sentence?
+Logs: what happened, line by line. Metrics: numbers over time. Traces: the way of one request through all services.
+:::
+::: ask You get 50 alarms a day. What's wrong?
+Too many. Soon nobody looks any more. Only wake people for what users feel, and what somebody can do something about.
+:::
+::: ask Interview: what does 99.9% availability mean in a month?
+About 43 minutes of downtime at most. With 99.99% it's only 4.
 :::
 ::: try Build `/api/health` into your project, and let a free service watch it. Then switch the app off for a moment.
 How long did it take until you got the message? That's exactly how long your users would have been alone with it.

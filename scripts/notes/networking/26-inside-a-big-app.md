@@ -63,12 +63,36 @@ The customer waits only for what they really need.
 Starting with microservices. For three students and a hundred users, you'd be building twenty networks instead of one app. Begin with **one** well-ordered program. Cut it up only when several teams get in each other's way.
 :::
 
+### Share the work
+Two ways of sharing, with one request that takes much longer than the others.
+
+```run
+jobs = [1, 1, 9, 1, 1, 9, 1, 1, 9, 1, 1, 1]
+def share(choose):
+    load = [0, 0, 0]
+    for i, job in enumerate(jobs): load[choose(i, load)] += job
+    return load
+print("round robin:      ", share(lambda i, load: i % 3))
+print("least busy first: ", share(lambda i, load: load.index(min(load))))
+```
+
+Taking turns sounds fair, but here one server gets all the heavy jobs. **Least connections** looks at who has the least to do.
+
 ## Check yourself
 ::: ask After adding a second server, users are logged out again and again. Why?
 The session lies in the memory of one server, and the next request lands on the other. It belongs in a shared store.
 :::
 ::: ask Is the load balancer itself a single point of failure?
 Yes, if there's only one. So there are always at least two, and cloud providers do that for you.
+:::
+::: ask What does a health check of the load balancer do?
+It asks each server every few seconds whether it's well. Whoever doesn't answer gets no more requests until it does again.
+:::
+::: ask Synchronous or through a queue: sending the invoice as a PDF?
+Through a queue. The user sees "order received" at once, and the PDF comes when it's ready.
+:::
+::: ask Interview: what speaks against microservices at the start?
+Every call now goes over a network that can fail. You need more monitoring, more deployments and more people. One well-ordered app carries you very far.
 :::
 ::: try For your project, write down what a user really has to wait for, and what could go into a queue.
 E-mails, thumbnails, reports and statistics nearly always can.

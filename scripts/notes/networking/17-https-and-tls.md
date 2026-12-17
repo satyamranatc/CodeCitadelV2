@@ -84,12 +84,38 @@ Switching off the check, because "then it works": `rejectUnauthorized: false` in
 
 And one more: the lock doesn't say that a website is **honest**. A fraud can get a certificate for `paytm-offer.xyz` too. It only says: you're really talking to this name.
 
+### Agree on a secret in public
+Two people can agree on a secret key while everybody listens. It sounds impossible, and it's the heart of TLS. With small numbers you can follow it:
+
+```run
+p, g = 23, 5                                  # everyone may know these two
+asha, server = 6, 15                          # secret, never sent
+A, B = g ** asha % p, g ** server % p         # these two go over the line
+print("the spy sees:", p, g, A, B)
+print("Asha works out:  ", B ** asha % p)
+print("the server does: ", A ** server % p)
+```
+
+Both get 2, and 2 was never sent. With such small numbers a spy could simply try. In reality the numbers are gigantic, and trying them all would take longer than the universe has existed.
+
 ## Check yourself
 ::: ask In a café with open Wi-Fi you sign in on an HTTPS page. Can the person at the next table read your password?
 No. They see at most which website you're talking to.
 :::
 ::: ask Why isn't everything encrypted with the asymmetric method?
 It's far too slow. It's only used to agree on a symmetric key.
+:::
+::: ask The certificate has run out. Is the line still encrypted?
+Technically yes. But nobody vouches any more that it's the right server, so the browser warns.
+:::
+::: ask What is the job of a certificate authority?
+It checks that the domain is yours, and signs that. Your browser trusts it because its key was already there when it was installed.
+:::
+::: ask Does HTTPS hide which website you visit?
+Not completely. The content and the path are hidden. The name can often still be seen, in DNS and at the start of TLS, though newer techniques hide that too.
+:::
+::: ask Interview: why two kinds of encryption?
+The asymmetric kind can agree on a key between strangers, but it's slow. The symmetric kind is fast, but needs a shared key. So first the one, then the other.
 :::
 ::: try Click on the lock (or the sign beside the address) in your browser, and look at the certificate. Who signed it, and until when is it valid?
 If it runs out in less than three months, it's probably from Let's Encrypt or a similar service that renews by itself.

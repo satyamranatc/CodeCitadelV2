@@ -63,12 +63,41 @@ Sending your friend `http://localhost:3000`, so they can look at your project. O
 Often the server only listens to `127.0.0.1`, so only to its own machine. It has to listen on `0.0.0.0`, which means "on all my addresses". And sometimes the firewall of your computer says no.
 :::
 
+### Ask Python
+Python knows IP addresses by heart. This is also how you check them in your own programs, and not with a home-made pattern.
+
+```run
+import ipaddress
+for text in ["192.168.1.10", "8.8.8.8", "172.20.0.5", "127.0.0.1", "192.168.1.300", "2606:4700:4700::1111"]:
+    try:
+        ip = ipaddress.ip_address(text)
+        kind = "loopback" if ip.is_loopback else "private" if ip.is_private else "public"
+        print(f"{text:<22} IPv{ip.version} {kind}")
+    except ValueError:
+        print(f"{text:<22} not an address")
+print("as one number:", int(ipaddress.ip_address("192.168.1.10")))
+```
+
+The last line shows the secret: an IPv4 address is only one number with 32 bits. The dots are there for people.
+
 ## Check yourself
 ::: ask Your laptop has 192.168.1.10, and so does somebody's in Delhi. Why is there no conflict?
 Private addresses only count inside their own network. The two never meet.
 :::
 ::: ask Is `192.168.1.300` a valid address?
 No. Each of the four numbers has 8 bits, so 255 is the largest.
+:::
+::: ask How many IPv4 addresses are there, and why isn't that enough?
+2 to the power of 32, about 4.3 billion. There are more devices than that. NAT stretched them, and IPv6 solves it.
+:::
+::: ask What is 127.0.0.1?
+Yourself. What goes there never leaves the computer. `localhost` is its name.
+:::
+::: ask Shorten the IPv6 address `2001:0db8:0000:0000:0000:0000:0000:0001`.
+`2001:db8::1`. Zeros at the front of a group may go, and one single row of zero groups becomes `::`.
+:::
+::: ask Interview: your server should keep its address. Static or dynamic?
+Static, or a fixed reservation. DNS points there, and if the address changed nobody would find it.
 :::
 ::: try Find both of your addresses: the private one with `ipconfig` (Windows) or `ipconfig getifaddr en0` (Mac), the public one on a website.
 If you see `192.168…`, `10…` or `172.16…` to `172.31…`, that's your private one.

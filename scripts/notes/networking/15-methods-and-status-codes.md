@@ -81,12 +81,45 @@ if (!res.ok) throw new Error(`The server said ${res.status}`);
 const note = await res.json();
 ```
 
+### What idempotent looks like
+The line breaks, and the app sends the same request twice. For which methods is that a problem?
+
+```run
+def post(orders, item): orders.append(item)
+def put(profile, name): profile["name"] = name
+def delete(orders, item):
+    if item in orders: orders.remove(item)
+
+orders, profile = [], {}
+for _ in range(2): post(orders, "pizza")
+for _ in range(2): put(profile, "Asha")
+print("POST twice:  ", orders)
+print("PUT twice:   ", profile)
+shop = ["pizza", "tea"]
+for _ in range(2): delete(shop, "pizza")
+print("DELETE twice:", shop)
+```
+
+Two pizzas. That's why payment services want an **idempotency key** with each POST: a number that you make up, so that they recognise the second one as the same.
+
 ## Check yourself
 ::: ask A student opens the page of a teacher. They're signed in. 401 or 403?
 403. We know who they are, but they aren't allowed to. 401 would be right if they weren't signed in.
 :::
 ::: ask Is DELETE idempotent, although the second time a 404 may come?
 Yes. It's about the effect on the server: after one or two calls the note is gone either way. The answer may be different.
+:::
+::: ask PUT or PATCH: only the phone number changes.
+PATCH, as you send only the part that changes. PUT replaces the whole thing.
+:::
+::: ask 301 or 302: the shop is closed for one day and shows another page.
+302, since it's only for now. Browsers and Google remember a 301 for a long time.
+:::
+::: ask Which code for "too many attempts, wait a minute"?
+429, with the header `Retry-After`.
+:::
+::: ask Interview: what does 200 with `{"error": "not found"}` do wrong?
+Every program that looks at the status thinks it went well: the browser, the cache, the monitoring. Use 404.
 :::
 ::: try Which code do you return: a form without an e-mail, a username that's already taken, a crashed database?
 400 or 422, then 409, then 500 (or 503, if you know that it's only for a short time).

@@ -94,12 +94,37 @@ The `Content-Type` must fit the body, because the server decides from it how to 
 The last part, after #, is never sent to the server. Only the browser uses it.
 @end
 
+### Read a request yourself
+This is what a server really gets: plain text. Taking it apart needs only `split`.
+
+```run
+raw = "POST /login HTTP/1.1\r\nHost: codecitadel.in\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"name\": \"Asha\"}"
+head, body = raw.split("\r\n\r\n", 1)
+first, *lines = head.split("\r\n")
+method, path, version = first.split()
+headers = {k.lower(): v for k, v in (line.split(": ", 1) for line in lines)}
+print(method, "|", path, "|", version)
+print(headers)
+print("body:", body, "| length fits:", len(body) == int(headers["content-length"]))
+```
+
+The empty line in the middle is the border. Everything before it is about the message, and everything after it is the message.
+
 ## Check yourself
 ::: ask What separates the headers from the body?
 One empty line.
 :::
 ::: ask Why is the Host header needed, when the IP address is known?
 Many websites may live on one IP address. Only the Host tells the server which one you want.
+:::
+::: ask What does `Content-Type` do, and what if it's wrong?
+It says what kind of data the body is. With JSON marked as text, your `express.json()` leaves the body empty.
+:::
+::: ask Why must a password never be in the URL?
+URLs end up in history, in server logs and in the Referer header. Put it in the body of a POST.
+:::
+::: ask Interview: HTTP is stateless. What does that mean?
+The server forgets you after every answer. Whatever it should know next time must be sent along, for example in a cookie.
 :::
 ::: try Open the Network tab, click any request, and find: method, status, `Content-Type` and `User-Agent`.
 All are under *Headers*. The body is under *Response*, and what you sent under *Payload*.

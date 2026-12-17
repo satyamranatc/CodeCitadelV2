@@ -1,112 +1,121 @@
-# Introduction to AI, ML & Data Science
-> How Artificial Intelligence, Machine Learning, Deep Learning, and Generative AI fit together, the three learning paradigms, essential math, and the end-to-end project lifecycle.
+# What Machine Learning Is
+> What it means for a machine to learn, how AI, machine learning and deep learning fit together, the three ways of learning, and the path these notes take.
+part: Start here
 ---
-## AI vs ML vs Deep Learning vs GenAI
-People often use **Artificial Intelligence**, **Machine Learning**, **Deep Learning**, and **Generative AI** as synonyms, but they are nested layers — each one is a more specialized slice of the layer before it.
+## Rules, or examples?
+You want a program that says whether a mango is sweet. With the Python you know, you would write rules:
 
-| Layer | What it means | Everyday example |
-|---|---|---|
-| Artificial Intelligence (AI) | Any computer system that performs tasks requiring human-like judgment or perception | Chess engines, rule-based fraud alerts, voice assistants |
-| Machine Learning (ML) | AI systems that learn patterns from data instead of hand-written `if/else` rules | Email spam filter, house price prediction, loan risk scoring |
-| Deep Learning (DL) | ML built with multi-layer neural networks that learn representations automatically from raw inputs | Face unlock, speech-to-text, medical X-ray screening |
-| Generative AI (GenAI) | Deep Learning models trained to create new text, code, images, or audio | ChatGPT, Gemini, Claude, image and code generators |
+```python
+if colour == "yellow" and smell > 5 and not hard:
+    print("sweet")
+```
 
-Traditional programming takes **rules + data** and produces **answers**. Machine Learning flips that around: it takes **data + answers** and learns the **rules** (a model) so it can answer new cases it has never seen.
+Then a green mango turns out to be sweet. You add a rule. Then a yellow one is sour, and you add another. After fifty rules the program is a mess, and it's still wrong every day.
 
-@art flow
-{"items":[["Traditional code","You write the rules -> computer outputs answers"],["Machine Learning","You give data + answers -> computer learns the rules"],["Trained model","Feed new unseen data -> model predicts answers"]]}
-The core shift from rule-based programming to Machine Learning.
+Your grandmother never wrote a rule. She has tasted thousands of mangoes, and now she just knows. **Machine learning is that second way.** You don't give the computer rules. You give it examples with answers, and it works out the rules by itself.
+
+@art compare
+{"left":{"title":"Ordinary program","sub":"You write the rules","points":["In: data and rules","Out: answers","Good when the rules are clear: tax, marks, a bill"]},"right":{"title":"Machine learning","sub":"It finds the rules","points":["In: data and answers","Out: rules, called a model","Good when you can't write the rules down: sweet, spam, a face"]}}
+Look at what goes in and what comes out. The two are swapped.
 @end
-
-::: class
-Think of teaching a child to recognize mangoes. You don't write a 50-line rulebook about exact RGB values and curvature. You show them 30 mangoes and 30 apples, and their brain extracts the pattern. Machine Learning works the same way — examples replace manual rules.
-:::
-
-## Supervised, Unsupervised & Reinforcement Learning
-Almost every ML algorithm falls into one of three paradigms, defined by the kind of feedback the model receives during training.
-
-| Paradigm | What the training data has | Main goal | Classic examples |
-|---|---|---|---|
-| Supervised Learning | Inputs `X` paired with known labels `y` | Predict a label or number for new inputs | Spam detection, exam score prediction, disease diagnosis |
-| Unsupervised Learning | Inputs `X` only — no labels at all | Discover hidden structure, groups, or anomalies | Customer segmentation, topic grouping, fraud anomaly detection |
-| Reinforcement Learning | An agent taking actions in an environment for rewards | Learn a policy that maximizes long-term reward | Game playing (Go, Chess), robotics, dynamic pricing |
-
-Inside **Supervised Learning**, there are two sub-tasks:
-- **Regression** predicts a continuous number (house price in lakhs, tomorrow's temperature, monthly sales).
-- **Classification** predicts a discrete category (spam vs not spam, pass vs fail, cat vs dog vs bird).
-
-Here is a tiny, runnable example of the difference between a hand-written rule and a simple learned threshold on exam hours:
-
-```run
-# Training data: (study_hours, passed)
-data = [(1, 0), (2, 0), (3, 0), (4, 1), (5, 1), (6, 1)]
-
-# Learn the best single threshold from data
-best_t, best_acc = 0, -1
-for t in [1.5, 2.5, 3.5, 4.5, 5.5]:
-    correct = sum((1 if h >= t else 0) == y for h, y in data)
-    acc = correct / len(data)
-    if acc > best_acc:
-        best_t, best_acc = t, acc
-
-print(f"Learned rule: pass if hours >= {best_t} (accuracy: {best_acc:.0%})")
-for h in [2.0, 3.8, 5.0]:
-    print(f"  {h} hrs -> {'Pass' if h >= best_t else 'Fail'}")
-```
-
-## Mathematical Prerequisites
-You do not need a PhD in mathematics to build strong ML systems, but four core ideas appear everywhere under the hood:
-
-1. **Linear Algebra** — Data is stored as **vectors** (one student's features) and **matrices** (a full table of students). Dot products measure similarity and power every layer of a neural network.
-2. **Probability & Statistics** — Real-world data is noisy. Mean, variance, standard deviation, and conditional probability (`P(Spam | "free lottery")`) let models quantify uncertainty.
-3. **Calculus (Derivatives & Gradients)** — Training a model means minimizing error. A derivative tells the model *which direction* to nudge each weight to reduce error (gradient descent).
-4. **Optimization** — Choosing step sizes (learning rate) so the model converges smoothly without overshooting.
-
-Let's compute a dot product, mean, and standard deviation in pure Python — the exact building blocks behind feature scaling and linear models:
-
-```run
-import math
-
-weights = [0.6, 0.3, 0.1]      # importance of [exam, labs, attendance]
-student = [85, 90, 95]
-
-# Dot product: weighted sum
-score = sum(w * x for w, x in zip(weights, student))
-print(f"Weighted score (dot product): {score:.2f}")
-
-# Mean and standard deviation of class scores
-scores = [62, 70, 74, 81, 88, 93]
-mean = sum(scores) / len(scores)
-variance = sum((x - mean) ** 2 for x in scores) / len(scores)
-std = math.sqrt(variance)
-print(f"Mean: {mean:.2f}, Std Dev: {std:.2f}")
-```
 
 ::: remember
-A **dot product** (`sum(w * x)`) is the single most common operation in all of Machine Learning and Deep Learning — from linear regression to attention layers in GPT.
+A **model** is the set of rules that came out of the examples. **Training** is the work of finding them.
 :::
 
-## Data Science Project Lifecycle
-In real teams, training the model is only about 15% of the work. Most projects succeed or fail on problem framing, data quality, and deployment.
+## Boxes inside boxes
+People use AI, ML and deep learning as if they were the same word. They sit inside each other.
 
-@art flow
-{"items":[["1. Frame the problem","Define the target metric and business goal"],["2. Collect & clean data","Fix missing values, duplicates, and leaks"],["3. Explore & engineer","Visualize distributions and craft features"],["4. Train & evaluate","Compare baselines with cross-validation"],["5. Deploy & monitor","Serve via API and watch for data drift"]]}
-The five stages of a production Data Science and ML project.
+@art rings
+{"items":[["Artificial intelligence","Any machine that does something which seems to need thinking. Even a chess program with fixed rules."],["Machine learning","It learns the rules from examples. This is the first half of these notes."],["Deep learning","Machine learning with many layers of tiny sums, called a neural network. The second half."],["Generative AI","Deep learning that makes new text and pictures. It has its own notes, called Gen AI."]]}
+Everything inside a ring also belongs to the rings around it.
 @end
 
-::: mistake
-Jumping straight to Deep Learning or LLMs before building a simple baseline. Always start with a fast, interpretable baseline (like Logistic Regression or a Decision Tree) — you need a benchmark to prove that a complex model actually helps.
+**Data science** is a job more than a box. It means getting answers out of data. Sometimes the answer is one chart, and sometimes it's a trained model.
+
+## Three ways to learn
+A child learns in more than one way, and so does a machine.
+
+@art family
+{"items":[["Supervised","With answers","Like a worksheet with the answer key at the back. You show many examples and the right answer for each.","House prices, spam, will it rain"],["Unsupervised","Without answers","Like sorting a box of mixed buttons. Nobody tells you the groups, but you still see them.","Groups of customers, strange payments"],["Reinforcement","By trying","Like learning to ride a cycle. You try, you fall, you do a little better next time.","Games, robots"]]}
+About nine out of ten projects at work are the first kind, so these notes spend the most time there.
+@end
+
+Supervised learning has two kinds of question, and you will hear their names every day:
+
+| Name | The answer is | Example |
+|---|---|---|
+| **Regression** | a number | What will this flat cost? |
+| **Classification** | one of a few labels | Is this mail spam or not? |
+
+::: ask Is "how many cups of chai will we sell tomorrow?" regression or classification? And "will it be a busy day, yes or no?"
+The first is regression, because the answer is a number. The second is classification, because it is one of two labels. The same data can often answer both.
 :::
 
-::: ask What is the difference between Regression and Classification?
-**Regression** predicts a continuous numerical value (like ₹45.5 lakhs or 82.4 marks). **Classification** predicts a discrete class label (like Fraud vs Legitimate, or Grade A / B / C).
-:::
+## The words everybody uses
+Here is a tiny table of mangoes. Every ML table in the world looks like this one.
 
-::: try Write a function that computes the dot product of two equal-length lists and test it on `[2, 4, 6]` and `[0.5, 0.25, 0.25]`.
+@art grids
+{"items":[{"name":"Six mangoes","head":["softness","smell","sweet?"],"rows":[["8","9","yes"],["7","8","yes"],["9","7","yes"],["2","3","no"],["3","1","no"],["1","2","no"]],"tone":[0,0,0,1,1,1]}],"arrows":[]}
+Each row is one mango. The first two columns are what we know, and the last is what we want to know.
+@end
+
+- A row is an **example**, or a **sample**.
+- The columns we know are **features**. Together they are called `X`.
+- The column we want is the **label**, or **target**. It's called `y`.
+- Giving the model a new row and asking for the answer is called **prediction**.
+
+You will see `X` and `y` in every piece of ML code. Big X because it's a whole table, small y because it's one column.
+
 ```run
-def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
+import pandas as pd
 
-print(dot([2, 4, 6], [0.5, 0.25, 0.25]))
+mangoes = pd.DataFrame({
+    "softness": [8, 7, 9, 2, 3, 1],
+    "smell":    [9, 8, 7, 3, 1, 2],
+    "sweet":    ["yes", "yes", "yes", "no", "no", "no"],
+})
+X = mangoes[["softness", "smell"]]
+y = mangoes["sweet"]
+print("X has", X.shape[0], "examples and", X.shape[1], "features")
+print("y is", list(y))
 ```
+
+## How a project really goes
+Training the model is one line of code. The work is around it.
+
+@art graph
+{"nodes":["A clear question","Collect data","Look at it and clean it","Make good features","Train a model","Test it on new data","Put it to use","Watch it"],"links":[[0,1,""],[1,2,""],[2,3,""],[3,4,""],[4,5,""],[5,3,"not good enough"],[5,6,"good enough"],[6,7,""]]}
+You go around the loop in the middle many times. That isn't failing. That is the job.
+@end
+
+## When you should not use it
+ML isn't always the clever choice. Use a plain `if` when the rule is known, when you have only a handful of examples, or when a wrong answer can't be allowed even once.
+
+::: mistake
+"We have data, so let's use AI." Start from the question instead: what would somebody **do** differently if they had the answer? If nobody would do anything, even a perfect model is worth nothing.
+:::
+
+## The road ahead
+You know Python and pandas, so you are ready. Nothing here needs maths beyond Class 10, and every symbol is explained when it arrives.
+
+@art stairs
+{"items":[["Basics","A first model, and an honest test"],["ML","Lines, trees, neighbours, groups"],["Deep","Neural networks, pictures, text"],["Real","Putting it online, and the interview"]],"up":"you are here","over":"you can build it"}
+Every step uses the one before. If something feels hard later, the answer is usually one step down.
+@end
+
+Press "Run it yourself" under the examples and change the numbers. Reading about swimming doesn't make you wet.
+
+## Check yourself
+::: ask What goes into training, and what comes out?
+Examples with their answers go in. A model comes out, which is a set of rules the computer found.
+:::
+::: ask A shop wants to sort its customers into groups, but nobody knows which groups there are. Which way of learning is that?
+Unsupervised. There is no answer column to learn from.
+:::
+::: ask In a table of flats with area, floor, distance to the station and price, what are the features and what is the label, if you want to guess the price?
+Area, floor and distance are the features, so they are X. Price is the label, so it's y.
+:::
+::: try Take one thing you decide every day, such as what to wear or which road to take. Write down four features, the label, and ask: is it regression or classification?
+Example: which road to take. Features are the time, the weekday, rain and roadworks. The label is the road, so it's classification. If you wanted the minutes instead, it would be regression.
 :::

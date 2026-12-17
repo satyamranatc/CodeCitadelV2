@@ -116,6 +116,15 @@ DNS. The network is fine, only names aren't being translated.
 ::: ask In traceroute, stop 6 shows stars, and stop 7 answers. Is stop 6 broken?
 No. It passes everything on, it just doesn't report back.
 :::
+::: ask ping says 'Request timed out', but the website opens. How can that be?
+Many servers and firewalls ignore ping on purpose. It's a hint, not proof.
+:::
+::: ask What does `time=230 ms` tell you about where the server is?
+Probably far away, such as in the USA. Inside India 10 to 50 ms are normal.
+:::
+::: ask Interview: how does traceroute find the routers on the way?
+It sends packets with TTL 1, 2, 3 and so on. Each router takes one off, and the one where it reaches 0 reports back.
+:::
 ::: try Ping a server in India and one in the USA. How many times longer does it take?
 Often five to ten times. That's distance, and you can't optimise it away. You can only move closer.
 :::

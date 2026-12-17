@@ -79,6 +79,15 @@ GET must not change anything. Browsers, search engines and previews open links o
 ::: ask When would you still use REST, even with a large team?
 If caching matters, if others outside use the API, or if each screen needs roughly one thing.
 :::
+::: ask What's better, `GET /getStudents` or `GET /students`?
+`GET /students`. GET already says what to do. The address only names the thing.
+:::
+::: ask What is the N+1 problem?
+One query for the list, and then one more for each entry. 100 students become 101 queries. Ask for all at once, with a join or `IN`.
+:::
+::: ask Interview: how do you add a new field without breaking old apps?
+Adding is harmless, as old apps ignore it. Removing or renaming breaks them. For that you need a new version, such as `/v2`.
+:::
 ::: try Write down the addresses for a class with students and attendance.
 For example `GET /classes/3/students`, `POST /classes/3/attendance`, `GET /students/9/attendance?month=2026-12`.
 :::

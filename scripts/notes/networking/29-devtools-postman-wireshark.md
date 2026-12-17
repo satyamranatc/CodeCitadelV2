@@ -80,6 +80,15 @@ No. The time is lost on the server. Look at the database query first.
 ::: ask Why can Postman do things that are forbidden for your React app?
 The Same-Origin Policy is a rule of browsers. Postman isn't one.
 :::
+::: ask The request is red with status `(blocked:mixed-content)`. What is it?
+Your page comes over HTTPS and wants to load something over HTTP. Change the address to https.
+:::
+::: ask How do you give a colleague exactly the request that fails?
+Right-click in the Network tab, *Copy as cURL*. Take out the cookie and the token first!
+:::
+::: ask Interview: what can Wireshark see of an HTTPS request?
+The addresses, the ports, the sizes and the times, and usually the name of the server. Not the content.
+:::
 ::: try Load your own project with Slow 4G and an empty cache. After how many seconds can you read something?
 More than three, and many users are gone. The waterfall shows you what it's waiting for.
 :::

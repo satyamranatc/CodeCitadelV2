@@ -37,7 +37,7 @@ function One({ b, topic, art }: { b: Block; topic?: number; art: ArtName }) {
       <div className="min-w-0"><Code text={b.sql} lang={b.lang} copy={b.lang === "java" ? javaMain(b.sql) : undefined} />
         {b.input !== undefined && <p className="mt-3 text-base text-muted">If you type <Inline text={b.input.split("\n").map((x) => `\`${x}\``).join(", then ")} /></p>}
         <Printed text={b.print} error={b.error} who={who} />
-        {ran && <RunCode lang={b.lang} code={b.sql} input={b.input} />}
+        {ran && (b.away ? <p className="mt-3 text-base text-muted">This one needs PyTorch. Paste it into a free Google Colab notebook to run it.</p> : <RunCode lang={b.lang} code={b.sql} input={b.input} />)}
       </div>);
       return (
       <div className="min-w-0"><Code text={b.sql} lang={b.lang} />

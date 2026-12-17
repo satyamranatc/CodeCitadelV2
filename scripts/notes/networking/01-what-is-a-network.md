@@ -58,6 +58,15 @@ No. Both are in the same LAN. The router hands the data over directly.
 ::: ask What is the difference between the internet and the web?
 The internet is the network that carries data. The web is one use of it: pages that are fetched with HTTP.
 :::
+::: ask Is a printer that's connected to your laptop by USB part of a network?
+Not by itself. Only one computer can talk to it. If it has its own address in the Wi-Fi, then it is.
+:::
+::: ask Two branches of a bank, one in Indore and one in Bhopal, share data. LAN, MAN or WAN?
+WAN. The line goes over the networks of a provider, across cities.
+:::
+::: ask Interview: what is a protocol? Give an example from daily life.
+Rules that both sides know beforehand. On the phone you say hello, then who you are, and you take turns. HTTP, TCP and DNS are such rules for computers.
+:::
 ::: try Switch off your router's internet line, but leave the Wi-Fi on. What still works?
 Everything inside: the printer, files from another computer, and your own project at `localhost`. Everything outside stops.
 :::

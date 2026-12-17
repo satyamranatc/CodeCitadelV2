@@ -55,12 +55,35 @@ Vite and Next.js put this code into the name by themselves. That's why they can 
 Setting a personal page to `public`. Then the CDN keeps Asha's page, and shows it to Ravi. This has happened to big companies. For everything behind a login: `Cache-Control: private, no-store`.
 :::
 
+### Why distance costs time
+Light in a glass fibre travels about 2,00,000 km in a second. Nobody can make it quicker. So this is the best possible round trip:
+
+```run
+for place, km in [("Mumbai", 600), ("Singapore", 3900), ("Frankfurt", 6700), ("New York", 12500)]:
+    trip = 2 * km / 200_000 * 1000
+    print(f"Indore - {place:<10} {trip:>5.0f} ms for one round trip, {4 * trip:>5.0f} ms for DNS, TCP, TLS and the question")
+```
+
+Real numbers are higher, as cables don't run straight and every router takes its time. A CDN can't make light faster. It only makes the way shorter.
+
 ## Check yourself
 ::: ask A user in Indore, the server in Mumbai. Is a CDN still worth it?
 Less for the distance, but still for the load and the protection. And as soon as you have users in other countries, it pays off at once.
 :::
 ::: ask What does MISS mean?
 The edge server didn't have the file, and had to fetch it from the origin. The next one will probably get a HIT.
+:::
+::: ask Should the page with a user's own marks lie in the CDN?
+No, or only marked as `private`. Otherwise the next person might see them.
+:::
+::: ask You changed `logo.png`, and everyone still sees the old one. Two ways out?
+Clear it in the CDN (purge), or give the file a new name, such as `logo.8f3a.png`. The second is safer, since it also reaches the browsers.
+:::
+::: ask How does a CDN help during an attack?
+It has far more capacity than your server, spread over the world, so it swallows the flood before it reaches you.
+:::
+::: ask Interview: what's the origin?
+Your real server. The CDN only asks it if it doesn't have a fresh copy itself.
 :::
 ::: try Load a big website with the Network tab open, click on a picture and look for `age`, `x-cache` or `cf-cache-status`.
 With that you can tell whether it came from a CDN, and how old the copy is.

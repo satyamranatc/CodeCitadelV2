@@ -64,12 +64,46 @@ Providers in India often do the same thing once more for whole districts (**CGNA
 Blocking users by IP address after too many wrong passwords. Behind one address there may be a whole college. Count by account *and* by address, and be generous with the address.
 :::
 
+### A NAT router in ten lines
+The whole trick is a table. On the way out the router writes a line into it. On the way back it looks the line up.
+
+```run
+public, table, next_port = "203.0.113.7", {}, 40001
+def out(ip, port, to):
+    global next_port
+    table[next_port] = (ip, port)
+    print(f"out:  {ip}:{port} -> {to}   leaves as {public}:{next_port}")
+    next_port += 1
+def back(port):
+    print(f"back: to port {port} ->", "%s:%s" % table[port] if port in table else "nobody asked for this, thrown away")
+
+out("192.168.1.10", 51000, "google:443")
+out("192.168.1.11", 51000, "google:443")
+back(40002)
+back(40001)
+back(55555)
+```
+
+Two laptops use the same inner port, and there's still no mix-up. And the last line shows why nobody from outside can simply start talking to your laptop.
+
 ## Check yourself
 ::: ask Two tabs of your browser are open on the same website. How does your computer keep the answers apart?
 Each tab has its own source port. Address and port together are different.
 :::
 ::: ask `connection refused` at port 3000. What does it tell you?
 The machine was reached, but no program is listening at that port. Your server isn't running, or it's on another port.
+:::
+::: ask Two programs both want port 3000. What happens?
+The second gets `EADDRINUSE`. A port can belong to only one program at an address.
+:::
+::: ask How does a friend reach the game server on your PC at home?
+With port forwarding. You tell the router: what comes in at port 25565 goes to 192.168.1.20.
+:::
+::: ask Is NAT a firewall?
+It isn't meant as one, but it has a similar effect, since nobody from outside finds a line in the table. Don't rely on it. With IPv6 there's no NAT, so you need a real firewall.
+:::
+::: ask Interview: how many ports are there, and which are reserved?
+65,536, from 0 to 65,535. Up to 1023 are the well-known ones, and on many systems only an administrator may open them.
 :::
 ::: try Which port is meant in `http://example.com`, and which in `https://example.com`?
 80 and 443. The browser adds them without showing them.

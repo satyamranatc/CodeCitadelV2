@@ -70,12 +70,37 @@ app.get("/api/me", (req, res) => {
 
 In the Size column you can see where it came from: *memory cache*, *disk cache*, or a number of bytes.
 
+### A cache that asks politely
+This is an ETag at work: the fingerprint of a file. Only if it has changed does the whole file travel.
+
+```run
+import hashlib
+page = {"body": "<h1>Notes</h1>" * 200}
+tag = lambda: hashlib.sha256(page["body"].encode()).hexdigest()[:8]
+def server(if_none_match=None):
+    return (304, None, 0) if if_none_match == tag() else (200, tag(), len(page["body"]))
+
+status, etag, size = server();      print("first visit:   ", status, size, "bytes")
+status, _, size = server(etag);     print("second visit:  ", status, size, "bytes")
+page["body"] += "<p>new</p>"
+status, etag, size = server(etag);  print("after a change:", status, size, "bytes")
+```
+
 ## Check yourself
 ::: ask What is faster: max-age or a 304?
 max-age. Nothing is sent at all. With a 304, the trip there and back remains, and only the content is saved.
 :::
 ::: ask A page shows the user's bank balance. Which header?
 `Cache-Control: private, no-store`. No CDN may have it, and the Back button after logging out shouldn't show it either.
+:::
+::: ask What's the difference between `no-cache` and `no-store`?
+`no-cache`: you may keep it, but ask each time whether it's still valid. `no-store`: don't keep it at all.
+:::
+::: ask Your JavaScript has a fingerprint in its name, `app.3f9c.js`. Which header?
+`public, max-age=31536000, immutable`. The name changes with the content, so it may stay for a year.
+:::
+::: ask Interview: how does a browser ask whether its copy is still good?
+It sends `If-None-Match` with the ETag, or `If-Modified-Since` with the date. The answer is 304, or a new file with 200.
 :::
 ::: try Load a page twice with the Network tab open. How many files come from the cache the second time?
 Often more than half. Click on one of them, and look for its `Cache-Control`.

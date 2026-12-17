@@ -68,12 +68,39 @@ The times are examples. The first one pays, and everyone after gets it almost fr
 "The website is gone!" Often it isn't. If the page opens with its IP address or on another network, but not by its name, it's DNS. Emptying the memory often helps: `ipconfig /flushdns` on Windows.
 :::
 
+### A DNS question, byte by byte
+A DNS question isn't magic, only a few bytes. This builds the real packet that goes to a resolver at port 53, without sending it.
+
+```run
+def question(name):
+    head = bytes([0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0])      # number, "please look it up for me", one question
+    body = b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0"
+    return head + body + bytes([0, 1, 0, 1])                       # type A, internet
+q = question("codecitadel.in")
+print(len(q), "bytes")
+print(q[12:])
+```
+
+Look at the name. There are no dots in it. Before each part stands its length: 11 letters, then 2 letters, then 0 for the end.
+
 ## Check yourself
 ::: ask Does the root server know the address of codecitadel.in?
 No. It only knows who looks after `.in`. That's all it needs to know.
 :::
 ::: ask Why isn't DNS terribly slow, with so many questions?
 Because of the memory at each stop. Nearly all questions are answered by your browser, your computer or the resolver.
+:::
+::: ask What is a resolver?
+The one that does the running for you. You ask it once, and it asks root, TLD and the authoritative server.
+:::
+::: ask You changed a record, and your friend sees the new site while you don't. Why?
+Your computer or your resolver still has the old answer in its cache, until the TTL is over.
+:::
+::: ask Why is DNS mostly UDP?
+A question and an answer fit into one packet each. A handshake would cost more than the question itself. For large answers it changes to TCP.
+:::
+::: ask Interview: what does the browser check before it asks a DNS server at all?
+Its own cache, then the one of the operating system, and the hosts file.
 :::
 ::: try Run `nslookup codecitadel.in`, and then `nslookup codecitadel.in 1.1.1.1`. What does the second one do differently?
 It asks Cloudflare's resolver instead of yours. If the answers differ, one of them still remembers an older one.

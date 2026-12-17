@@ -1,137 +1,156 @@
-# Python for Data Science
-> Mastering NumPy arrays and vectorization, Pandas DataFrames, cleaning missing values and outliers, and exploratory data visualization with Matplotlib and Seaborn.
+# NumPy and pandas, Just What ML Needs
+> A short warm-up with the few NumPy and pandas moves that machine learning uses every day: shapes, whole-column sums, axes, picking rows, missing values and a first look at data.
 ---
-## NumPy N-Dimensional Arrays & Vectorization
-Plain Python lists are flexible, but looping over a million numbers in Python is slow because every element is a boxed Python object. **NumPy** stores numbers contiguously in C memory (`ndarray`) and runs math across entire arrays at once — a technique called **vectorization**.
+## Why not plain lists?
+You have the prices of a million orders and want 18% tax on each. With a list you walk through them one at a time. A NumPy **array** does the same sum on all of them in one go.
 
-```python
-import numpy as np
-
-marks = np.array([72, 85, 90, 64, 78])
-curved = marks + 5                 # vectorized: adds 5 to every element at C speed
-normalized = (marks - marks.mean()) / marks.std()
-
-matrix = np.array([[1, 2, 3],
-                   [4, 5, 6]])
-print(matrix.shape)                # (2, 3) -> 2 rows, 3 columns
-print(matrix.sum(axis=0))          # column sums: [5, 7, 9]
-print(matrix.sum(axis=1))          # row sums:    [6, 15]
-```
-
-Key NumPy concepts every ML engineer uses daily:
-- **Shape & Axes** — `axis=0` collapses down rows (one result per column); `axis=1` collapses across columns (one result per row).
-- **Broadcasting** — Adding a 1D array of column means to a 2D matrix automatically stretches across rows without copying memory.
-- **Boolean masking** — `marks[marks >= 80]` selects all passing honors scores in one expression.
-
-Here is the exact same axis-wise logic and boolean filtering running in pure Python so you can test the mechanics directly:
-
-```run
-matrix = [
-    [72, 85, 90],
-    [64, 78, 88],
-    [91, 94, 82],
-]
-
-col_means = [sum(row[c] for row in matrix) / len(matrix) for c in range(3)]
-row_means = [sum(row) / len(row) for row in matrix]
-
-print("Column means (axis=0):", [round(x, 1) for x in col_means])
-print("Row means    (axis=1):", [round(x, 1) for x in row_means])
-```
-
-## Pandas DataFrames, Series & Indexing
-If NumPy is a fast calculator for numbers, **Pandas** is a programmable spreadsheet for mixed tabular data (names, dates, categories, and numbers).
-
-- A **Series** is a single labeled column.
-- A **DataFrame** is a table of aligned Series sharing an index.
-
-| Operation | Pandas syntax | What it does |
-|---|---|---|
-| Load CSV | `df = pd.read_csv("students.csv")` | Reads a CSV file into a DataFrame |
-| Inspect | `df.head()`, `df.info()`, `df.describe()` | First 5 rows, column types/nulls, summary stats |
-| Label select | `df.loc[0:5, ["name", "score"]]` | Selects by row/column labels |
-| Position select | `df.iloc[:5, :2]` | Selects by integer row/column positions |
-| Filter | `df[df["score"] >= 80]` | Keeps rows matching a condition |
-| Group & aggregate | `df.groupby("batch")["score"].mean()` | Average score per batch |
-
-```python
-import pandas as pd
-
-df = pd.DataFrame({
-    "student": ["Asha", "Kabir", "Meera", "Rohan"],
-    "batch":   ["Python", "Python", "Data", "Data"],
-    "score":   [88, 74, 92, 81],
-})
-
-print(df.groupby("batch")["score"].agg(["count", "mean", "max"]))
-```
-
-## Data Cleaning, Missing Values & Outliers
-Real datasets are messy: blank cells, typos like `"indore "` vs `"Indore"`, duplicate rows, and impossible numbers (like age `250`). Cleaning comes before modeling.
-
-| Problem | Common fix in Pandas | When to choose it |
-|---|---|---|
-| Few missing rows (<2%) | `df.dropna(subset=["target"])` | Never fabricate the target label |
-| Missing numeric feature | `df["age"].fillna(df["age"].median())` | Median resists extreme outliers better than mean |
-| Missing category | `df["city"].fillna("Unknown")` | Missingness itself can carry signal |
-| Extreme outliers | IQR clipping or winsorization | Sensor errors or typos that distort linear models |
-
-Let's run an **IQR (Interquartile Range)** outlier detector and median imputation right here:
-
-```run
-raw_scores = [72, 75, 78, None, 80, 82, 85, 88, 250]
-
-# 1. Impute missing value with median of valid entries
-valid = sorted(x for x in raw_scores if x is not None)
-median = valid[len(valid) // 2]
-filled = [median if x is None else x for x in raw_scores]
-
-# 2. Detect outliers using 1.5 * IQR rule
-s = sorted(filled)
-q1, q3 = s[len(s) // 4], s[(3 * len(s)) // 4]
-iqr = q3 - q1
-low, high = q1 - 1.5 * iqr, q3 + 1.5 * iqr
-outliers = [x for x in filled if x < low or x > high]
-
-print("Filled data:", filled)
-print(f"IQR bounds: [{low:.1f}, {high:.1f}] -> Outliers:", outliers)
-```
-
-::: mistake
-Computing the imputation mean or median on the *entire* dataset before splitting into train and test sets causes **data leakage**. Always fit your imputer on training data only, then apply it to validation and test data.
+::: class
+Imagine carrying cups of chai to a class of sixty. One cup at a time means sixty trips. With a tray it's one. NumPy is the tray.
 :::
 
-## Data Visualization with Matplotlib & Seaborn
-Numbers in a summary table can hide patterns (like Anscombe's Quartet, where four very different datasets have identical mean and variance). Always plot your data during Exploratory Data Analysis (EDA).
+```run
+import numpy as np, time
 
-| Chart type | Best used for | Seaborn call |
+prices = list(range(1_000_000))
+t = time.perf_counter()
+slow = [p * 1.18 for p in prices]
+a = time.perf_counter() - t
+
+arr = np.array(prices)
+t = time.perf_counter()
+fast = arr * 1.18
+b = time.perf_counter() - t
+print("same answer:", round(slow[500], 2) == round(float(fast[500]), 2))
+print("the array was faster:", b < a)
+```
+
+Writing `arr * 1.18` instead of a loop is called **vectorization**. Every ML library works this way inside.
+
+## Shape: the first thing to check
+Half of all ML errors are about shape. The **shape** says how many rows and columns there are.
+
+```run
+import numpy as np
+
+marks = np.array([[70, 80], [60, 90], [85, 75]])
+print(marks.shape)        # 3 students, 2 subjects
+print(marks[0])           # the first row
+print(marks[:, 1])        # the second column, for everyone
+
+one = np.array([70, 60, 85])
+print(one.shape)          # just a row of numbers
+print(one.reshape(-1, 1).shape)   # now a table with one column
+```
+
+That last line matters. A model wants `X` as a table, even if there is only one feature. `reshape(-1, 1)` means "one column, and you work out how many rows".
+
+::: mistake
+`Expected 2D array, got 1D array instead`. You will meet this error in your first week. You gave the model a list where it wanted a table. With pandas, write `df[["area"]]` with two brackets for a table, and `df["area"]` with one for a single column.
+:::
+
+## Down or across?
+`axis=0` goes down the rows and gives one answer for each column. `axis=1` goes across and gives one for each row.
+
+@art grids
+{"items":[{"name":"Marks","head":["maths","english"],"rows":[["70","80"],["60","90"],["85","75"]]},{"name":"axis=0, the mean of each subject","head":["maths","english"],"rows":[["71.7","81.7"]],"on":[0]}],"arrows":["squash the rows"]}
+Think of axis as the direction that disappears. With axis=0, the rows are gone.
+@end
+
+```run
+import numpy as np
+marks = np.array([[70, 80], [60, 90], [85, 75]])
+print("each subject:", marks.mean(axis=0).round(1))
+print("each student:", marks.mean(axis=1))
+```
+
+## The dot product
+This one small operation is under nearly everything that follows: lines, neural networks, even ChatGPT. Multiply in pairs, then add.
+
+Two samosas at ₹15, one chai at ₹10, three jalebis at ₹20. What's the bill?
+
+```run
+import numpy as np
+how_many = np.array([2, 1, 3])
+price = np.array([15, 10, 20])
+print(2*15 + 1*10 + 3*20)
+print(how_many @ price)
+
+# Two customers at once: a table times a list
+orders = np.array([[2, 1, 3], [0, 4, 1]])
+print(orders @ price)
+```
+
+The `@` sign is the dot product. You have been doing it at every shop counter since childhood.
+
+## The pandas moves you will use
+You know pandas already, so here is the short list that ML work leans on.
+
+```run
+import pandas as pd, numpy as np
+
+flats = pd.DataFrame({
+    "area":  [500, 750, 900, 1200, None, 650],
+    "city":  ["Indore", "Indore", "Bhopal", "Indore", "Bhopal", "Indore"],
+    "price": [25, 38, 41, 62, 30, 33],
+})
+print(flats.isna().sum())                                   # 1 what is missing?
+flats["area"] = flats["area"].fillna(flats["area"].median())  # 2 fill the gap
+print(flats[flats["price"] > 35])                           # 3 pick rows
+print(flats.groupby("city")["price"].mean())                # 4 compare groups
+flats["rate"] = (flats["price"] * 100000 / flats["area"]).round()  # 5 a new column
+print(flats[["area", "rate"]].head(3))
+```
+
+## Look before you train
+A model never complains about bad data. It quietly learns the nonsense. So look first, every time.
+
+1. `df.head()` shows a few rows. Do the columns mean what you think?
+2. `df.info()` shows the types. Is a number stored as text?
+3. `df.describe()` shows the smallest and largest. Is somebody 250 years old?
+4. `df["y"].value_counts()` shows how many of each label you have.
+
+```run
+import pandas as pd
+people = pd.DataFrame({"age": [21, 34, 250, 45, -3], "salary": ["30000", "52000", "48000", "61000", "27000"]})
+print(people.dtypes.to_string())
+print(people.describe().loc[["min", "max"]])
+```
+
+Two problems in five rows: impossible ages, and a salary that is text. You will find such things in almost every real file.
+
+### Four pictures that tell you most
+| You want to see | Draw a | What to look for |
 |---|---|---|
-| Histogram / KDE | Distribution & skew of one numeric column | `sns.histplot(df["score"], kde=True)` |
-| Boxplot | Comparing medians, spread, and outliers across groups | `sns.boxplot(data=df, x="batch", y="score")` |
-| Scatter plot | Relationship between two continuous variables | `sns.scatterplot(data=df, x="hours", y="score")` |
-| Heatmap | Correlation matrix across all numeric features | `sns.heatmap(df.corr(numeric_only=True), annot=True)` |
+| How one number is spread | histogram | two humps, or a long tail |
+| Odd values | boxplot | dots far outside the box |
+| Two numbers together | scatter plot | a line, a curve or a cloud |
+| All pairs at once | heatmap of `df.corr()` | pairs close to 1 or -1 |
 
 ```python
 import matplotlib.pyplot as plt
-import seaborn as sns
-
-fig, ax = plt.subplots(figsize=(6, 4))
-sns.scatterplot(data=df, x="study_hours", y="score", hue="batch", ax=ax)
-ax.set_title("Study Hours vs Exam Score")
-plt.tight_layout()
-plt.show()
+df["price"].hist(bins=30); plt.show()
+df.plot.scatter("area", "price"); plt.show()
 ```
 
-::: ask Why is median usually preferred over mean when filling missing values in income or house-price columns?
-Income and house prices are **right-skewed** — a few very large values pull the mean sharply upward. The median stays anchored to a typical value.
+@art plot
+{"panels":[{"title":"Rise together","points":[[10,14],[22,30],[30,26],[42,45],[55,52],[63,68],[76,70],[90,92]],"say":"Correlation near 1"},{"title":"One up, one down","points":[[10,90],[20,76],[33,72],[45,55],[56,48],[68,30],[80,26],[92,10]],"say":"Near −1"},{"title":"Nothing to see","points":[[12,50],[20,85],[30,20],[42,64],[50,34],[62,90],[70,15],[84,58],[92,38]],"say":"Near 0"}]}
+Correlation is one number for how closely two things move together along a straight line.
+@end
+
+::: mistake
+"Ice cream sales and drowning go up together, so ice cream is dangerous." Both go up because it's summer. Two things moving together doesn't mean that one causes the other.
 :::
 
-::: try Write Python code that replaces `None` values in `[10, None, 20, 30, None, 40]` with the mean of the non-missing numbers.
-```run
-vals = [10, None, 20, 30, None, 40]
-present = [v for v in vals if v is not None]
-mean = sum(present) / len(present)
-cleaned = [mean if v is None else v for v in vals]
-print(cleaned)
-```
+## Check yourself
+::: ask `X.shape` prints `(200, 5)`. What do the two numbers mean?
+200 examples, which are rows, and 5 features, which are columns.
+:::
+::: ask You want the highest mark of each student, one row per student. Which axis?
+`axis=1`. You go across the columns, and one answer is left for every row.
+:::
+::: ask Why is the median often better than the mean for filling a missing salary?
+One person who earns crores pulls the mean far up. The median is the person in the middle, and they don't move.
+:::
+::: try Work out `[3, 2] @ [10, 5]` by hand, then check it in Python.
+3 × 10 plus 2 × 5 is 40.
 :::

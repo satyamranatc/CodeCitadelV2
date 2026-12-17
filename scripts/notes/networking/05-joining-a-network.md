@@ -66,12 +66,36 @@ The last thing on the list: the address of a machine that knows names. Without i
 An address like `169.254.12.7` isn't a lucky number. It means: "I asked for an address, and nobody answered, so I made one up." DHCP has failed. Turn the Wi-Fi off and on, or restart the router.
 :::
 
+### The decision your laptop makes
+Same network or not? Your laptop asks this before every single packet. It lays the mask over both addresses and compares what is left.
+
+```run
+import ipaddress
+me = ipaddress.ip_interface("192.168.1.20/255.255.255.0")
+gateway = "192.168.1.1"
+for target in ["192.168.1.77", "192.168.2.77", "142.250.183.14"]:
+    near = ipaddress.ip_address(target) in me.network
+    print(f"{target:<15}", "my own network: ask for its MAC, send directly" if near else f"somewhere else: give it to {gateway}")
+```
+
 ## Check yourself
 ::: ask Your laptop is 10.0.0.5 with the mask 255.255.255.0. It wants to reach 10.0.1.9. Who gets the packet first?
 The default gateway. The third number differs, so it's another network.
 :::
 ::: ask Why does DHCP shout instead of sending it to the router directly?
 The new device doesn't know the router's address yet. Shouting (a **broadcast**) is the only thing it can do.
+:::
+::: ask Your laptop shows 169.254.12.7. What does that tell you?
+It got no answer from a DHCP server and gave itself an address. Check the Wi-Fi password, the cable or the router.
+:::
+::: ask Name the four DHCP messages in order.
+Discover, Offer, Request, Acknowledge. The first letters make DORA.
+:::
+::: ask You set the DNS server wrongly, and all else is right. What works and what doesn't?
+Addresses work, such as `ping 1.1.1.1`. Names don't, so nearly every website seems dead.
+:::
+::: ask Interview: what is a lease?
+The time for which DHCP lends you an address. After half of it your device asks to extend it.
 :::
 ::: try Look at your own five values. Windows: `ipconfig /all`. Mac: System Settings, Wi-Fi, Details.
 The gateway usually ends in `.1`, and DNS is often the same machine.

@@ -69,12 +69,50 @@ If you see exactly **this** picture, think of the MTU. With a VPN, a smaller val
 Blocking all of ICMP in the firewall, "because of ping". The important message "packet too large" also comes over ICMP. Block it, and you'll get exactly these ghosts. Leave at least these messages through.
 :::
 
+### Longest prefix match, and a checksum
+The rule of the most precise line, as a program:
+
+```run
+import ipaddress
+table = {"0.0.0.0/0": "provider", "10.0.0.0/16": "company router", "10.0.1.0/24": "directly"}
+def way(ip):
+    fits = [ipaddress.ip_network(n) for n in table if ipaddress.ip_address(ip) in ipaddress.ip_network(n)]
+    best = max(fits, key=lambda n: n.prefixlen)
+    return f"{len(fits)} fit, {best} wins: {table[str(best)]}"
+for ip in ["10.0.1.9", "10.0.77.3", "8.8.8.8"]:
+    print(f"{ip:<10}", way(ip))
+```
+
+How does a router notice that a packet was damaged on the way? The sender adds up the header in pieces of 16 bits, and writes the result beside it: the **checksum**. Whoever receives it adds up again. If it doesn't fit, the packet goes into the bin, and TCP will send it again.
+
+```run
+def checksum(data):
+    total = sum(int.from_bytes(data[i:i + 2]) for i in range(0, len(data), 2))
+    while total >> 16: total = (total & 0xFFFF) + (total >> 16)
+    return ~total & 0xFFFF
+good = bytes.fromhex("45000073000040004011c0a80001c0a800c7")
+bad = bytes([good[0] ^ 4]) + good[1:]                     # one bit flipped on the way
+print("sent with:   ", hex(checksum(good)))
+print("recalculated:", hex(checksum(bad)), "-> thrown away" if checksum(bad) != checksum(good) else "")
+```
+
+On the wire itself Ethernet uses a stronger one, called **CRC**. It also finds several wrong bits next to each other.
+
 ## Check yourself
 ::: ask A table has lines for 10.0.0.0/8 and 10.5.0.0/16. Which one counts for 10.5.7.9?
 10.5.0.0/16. It's more precise.
 :::
 ::: ask Why does your laptop not need to know the way to Google?
 It only knows one line: everything unknown goes to the gateway. The next router takes care of the rest, and so on.
+:::
+::: ask What does the TTL in an IP packet do?
+It counts down at each router. At 0 the packet is thrown away. So nothing can run in circles for ever.
+:::
+::: ask Small requests work over the VPN, and large uploads hang. What do you suspect?
+The MTU. The VPN needs room for its own envelope, so full packets no longer fit.
+:::
+::: ask Interview: what's the difference between OSPF and BGP?
+OSPF works inside one organisation and looks for the shortest way. BGP works between organisations, and there contracts and money count more than distance.
 :::
 ::: try Look at your own routing table. Where does the line with `default` or `0.0.0.0` lead?
 To your router. It's the same address you found in chapter 5.

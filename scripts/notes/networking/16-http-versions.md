@@ -75,12 +75,37 @@ But old tricks have turned into mistakes:
 "We have HTTP/2, so the number of files doesn't matter at all." Asking is cheap now, but a chain isn't. If file A only loads file B, and B loads C, those are still three round trips, one after the other. Look in the Network tab for stairs.
 :::
 
+### Count the round trips
+30 small files, each costs one round trip of 100 ms. The three versions side by side:
+
+```run
+import math
+trip, files = 0.1, 30
+old = (2 + math.ceil(files / 1)) * trip          # 1 connection, one after the other
+six = (2 + math.ceil(files / 6)) * trip          # HTTP/1.1 in a browser: 6 connections
+two = (2 + 1) * trip                             # HTTP/2: TCP, TLS, then all at once
+three = (1 + 1) * trip                           # HTTP/3: one hello for both, then all at once
+for name, s in [("one by one", old), ("HTTP/1.1, six lines", six), ("HTTP/2", two), ("HTTP/3", three)]:
+    print(f"{name:<20} {s:.1f} s {'#' * round(s * 10)}")
+```
+
+A simple sum, without the size of the files and without losses. But the order is right, and the biggest step is from one to many at a time.
+
 ## Check yourself
 ::: ask Why do browsers open six connections with HTTP/1.1?
 Because only one request at a time fits on each. Six connections mean six files at once.
 :::
 ::: ask Both HTTP/2 and HTTP/3 can do many things at once. What does HTTP/3 do better?
 If a packet is lost, only the file it belongs to waits. And the greeting is shorter.
+:::
+::: ask Is it still worth putting all pictures into one large file, as people used to?
+Hardly. With HTTP/2 many small files are cheap. And if one changes, only that one has to be loaded again.
+:::
+::: ask What does head-of-line blocking mean, with an example from a shop?
+The first person in the queue looks for coins, and everyone behind them waits, though they have the right money in hand.
+:::
+::: ask Interview: what does HTTP/2 do with headers, and why?
+It squeezes them (HPACK). Cookies and User-Agent are the same each time, so later only a short number is sent.
 :::
 ::: try Find out which version a website uses: in the Network tab, right-click the column names and switch on *Protocol*.
 You'll see `http/1.1`, `h2` or `h3`. In the terminal: `curl -sI https://example.com` shows it in the first line.

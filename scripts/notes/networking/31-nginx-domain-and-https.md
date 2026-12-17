@@ -132,6 +132,18 @@ It could. But Nginx is better at handing out files, TLS and several apps at once
 ::: ask `/products/7` gives a 404 after reloading, but works by clicking. What's missing?
 `try_files $uri /index.html;`. The server looks for a file called products/7, although only React knows this address.
 :::
+::: ask What does `nginx -t` do, and when do you use it?
+It checks the configuration without starting it. Always before a reload, so a typing mistake doesn't take the site down.
+:::
+::: ask Let's Encrypt certificates are valid for 90 days at most. Why does nobody forget them?
+Certbot renews them by itself. Test it once with `certbot renew --dry-run`.
+:::
+::: ask Uploads of 5 MB fail with 413. Where do you look?
+In Nginx: `client_max_body_size` is 1 MB by default.
+:::
+::: ask Interview: how does your app know the real IP of the visitor behind Nginx?
+From the header `X-Forwarded-For` that Nginx sets. Trust it only if the request really comes from your own proxy.
+:::
 ::: try Draw the way of one request for your own project, from the address bar to the database. Write the port at each stop.
 If you can do that without looking, you're ready for your first real deployment.
 :::

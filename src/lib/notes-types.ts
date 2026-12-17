@@ -7,7 +7,7 @@ export type Block =
   | { t: "ul" | "ol"; items: string[] }
   | ({ t: "table" } & Grid)
   /** `out` is what MySQL really printed. `lone` means it doesn't need the practice tables. */
-  | { t: "code"; sql: string; out?: Grid[]; error?: string; empty?: boolean; lone?: boolean; lang?: string; /** For Python: what it printed, and the lines typed into it. */ print?: string; input?: string }
+  | { t: "code"; sql: string; out?: Grid[]; error?: string; empty?: boolean; lone?: boolean; lang?: string; /** For Python: what it printed, and the lines typed into it. */ print?: string; input?: string; /** It needs a library that the compiler on the page doesn't have, so it has no button there. */ away?: boolean }
   | { t: "note"; kind: "class" | "mistake" | "remember"; blocks: Block[] }
   | { t: "ask" | "try"; q: string; blocks: Block[] }
   /** These two come from a teacher's notes in a course. */

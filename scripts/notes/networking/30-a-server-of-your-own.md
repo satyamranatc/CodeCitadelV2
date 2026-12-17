@@ -95,6 +95,15 @@ The public one (`.pub`). The private one never leaves your laptop.
 ::: ask Your app listens on 127.0.0.1:3000 on the VPS. Why can't you open `http://203.0.113.7:3000`?
 It only accepts visits from its own machine. That's good, because Nginx should stand in front of it. That's the next chapter.
 :::
+::: ask Why should nobody sign in as root over SSH?
+Root may do everything, and every attacker knows this name. Use a user of your own with `sudo`.
+:::
+::: ask In the log you see thousands of failed sign-ins per day. Do you panic?
+No, that's normal noise on the internet. With keys instead of passwords they have no chance.
+:::
+::: ask Interview: how does signing in with a key pair work?
+The server has your public key and sends a riddle. Only the private key can solve it, and it never leaves your laptop.
+:::
 ::: try Make a key pair and put the public key into your GitHub account (*Settings, SSH keys*). Test it with `ssh -T git@github.com`.
 GitHub greets you with your name. From now on `git push` works without a password.
 :::

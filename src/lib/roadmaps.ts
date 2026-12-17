@@ -157,7 +157,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Vectors, matrices, and simple slopes (gradients)", plain: "A vector is a list of numbers and a matrix is a table of them. A slope tells you which way is downhill, and that is how a computer learns." },
         ],
         outcome: "explain why the middle salary tells you more than the average when one person earns crores.",
-        links: [{ label: "AI & ML Foundations", href: "/notes/ai/introduction-to-ai-ml-and-data-science" }],
+        links: [{ label: "The Little Maths You Need", href: "/notes/ai/the-maths-you-need" }],
       },
       {
         id: "ds-4",
@@ -171,7 +171,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Random Forest & XGBoost on real tables", plain: "Ask one tree and it may be wrong. Ask hundreds of trees and combine their answers, and you are wrong far less often." },
         ],
         outcome: "train three models on the same problem and say which one is best, and why.",
-        links: [{ label: "Feature Engineering", href: "/notes/ai/feature-engineering-and-data-preprocessing" }, { label: "Supervised ML", href: "/notes/ai/supervised-machine-learning" }],
+        links: [{ label: "Feature Engineering", href: "/notes/ai/feature-engineering-and-data-preprocessing" }, { label: "Linear Regression", href: "/notes/ai/linear-regression" }, { label: "Decision Trees", href: "/notes/ai/decision-trees" }, { label: "Boosting", href: "/notes/ai/gradient-boosting" }],
       },
       {
         id: "ds-5",

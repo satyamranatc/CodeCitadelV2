@@ -58,6 +58,15 @@ Your Express app. In this conversation it asks. A moment earlier, towards the br
 ::: ask In a star, which machine do you protect best?
 The one in the middle. If it fails, everything fails. This is called a **single point of failure**, and you'll hear this word in every system design interview.
 :::
+::: ask Why do large downloads such as Linux images often use peer-to-peer?
+Each one who downloads also gives pieces to others. So the server doesn't have to carry everything, and it gets faster with more people.
+:::
+::: ask A single server dies. What happens in a client-server system, and what in a peer-to-peer one?
+In the first, nobody gets anything, unless there's a second server. In the second the others simply go on.
+:::
+::: ask Interview: can one machine be client and server at the same time?
+Yes, all the time. Your backend is a server for the browser, and a client of the database.
+:::
 ::: try Draw the network of your institute. Which topology is it?
 Most likely a tree: a switch on every floor, and all of them connected to one larger switch or router.
 :::

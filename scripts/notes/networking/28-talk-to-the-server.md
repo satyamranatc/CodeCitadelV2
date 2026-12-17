@@ -111,6 +111,15 @@ The server. It has to send the permission header. curl has no such rule, so it n
 ::: ask What does `curl -I` do differently from `curl -i`?
 `-I` asks only for the headers (with the method HEAD). `-i` fetches everything, and shows the headers as well.
 :::
+::: ask How do you send JSON with curl?
+`curl -X POST -H 'Content-Type: application/json' -d '{"name":"Asha"}' https://...`. With `-d` it's a POST anyway.
+:::
+::: ask What does `curl -v` show that `-i` doesn't?
+Also the connection: DNS, TCP, the TLS handshake with the certificate, and the headers that you sent.
+:::
+::: ask `lsof -i :3000` shows nothing, and the app should be running. What do you conclude?
+It isn't listening there. It crashed, or runs on another port. Look at its output.
+:::
 ::: try Start any dev server, and find its process with `lsof` or `netstat`. Then stop it, and check with `nc` or `curl` that the port is free.
 Now you get "connection refused". That's exactly what you want to see here.
 :::

@@ -79,6 +79,15 @@ Passwords can be stolen or guessed, and programs have security holes. If there's
 ::: ask An app server in a private subnet has to call the Razorpay API. What does it need?
 A NAT gateway, or something similar. It lets it out, without anyone getting in.
 :::
+::: ask What is an availability zone?
+One or more data centres with their own power and network. Two zones in a region protect you if one fails.
+:::
+::: ask Security groups are stateful. What does that mean for your rules?
+You only allow the way in. The answer may go out by itself.
+:::
+::: ask Interview: what surprises people on the first cloud bill?
+Traffic out to the internet, NAT gateways that run all the time, and forgotten machines and disks.
+:::
 ::: try For your project, write down three groups (door, app, data), and who may talk to whom at which port.
 If "everyone" appears anywhere except for 443 and 80, think about it again.
 :::

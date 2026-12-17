@@ -76,6 +76,18 @@ MX records that point to your e-mail provider. And TXT records (SPF, DKIM), so t
 ::: ask A website moves at 10:00. The TTL was 24 hours. Until when may someone see the old server?
 Until 10:00 on the next day. So leave the old server running for that long.
 :::
+::: ask What's the difference between an A record and a CNAME?
+A points to an address. A CNAME points to another name, which then has to be looked up itself.
+:::
+::: ask Why can't you usually put a CNAME on `yourname.in` itself?
+The bare domain must also hold NS and SOA records, and a CNAME allows no neighbours. Many providers help with ALIAS or flattening.
+:::
+::: ask You move the site tomorrow. What do you do today?
+Lower the TTL, for example to 300 seconds. Then everybody notices the move within five minutes.
+:::
+::: ask Interview: how do you prove to Google that a domain is yours?
+With a TXT record that holds a text from Google. Only the owner can write it.
+:::
 ::: try Ask for the records of any domain with `dig example.com NS +short` or `nslookup -type=ns example.com`. What do you learn?
 Who runs its DNS. Often you can see from that where it's hosted.
 :::

@@ -54,12 +54,38 @@ Providers count in mega**bits**, your files are measured in mega**bytes**. One b
 Testing your website only on your own laptop. From `localhost` the latency is below 1 ms, so even a hundred requests fly. In the browser's Network tab, choose **Slow 4G** for a moment. That's how your user in a train sees it.
 :::
 
+### Work it out
+Megabits on the bill, megabytes in the folder. Let Python do the sum, once for the size and once for the way there and back.
+
+```run
+def seconds(megabytes, mbps, round_trip_ms, trips=1):
+    return megabytes * 8 / mbps + trips * round_trip_ms / 1000
+
+print("one film, 1500 MB:")
+for mbps in (20, 100, 500):
+    print(f"  {mbps:>3} Mbps: {seconds(1500, mbps, 30):>6.1f} s")
+print("80 small files of 10 KB, one after the other, server in the USA:")
+for mbps in (20, 100, 500):
+    print(f"  {mbps:>3} Mbps: {seconds(0.8, mbps, 200, 80):>6.1f} s")
+```
+
+For the film the line decides. For many small files it hardly matters, because the time goes into 80 round trips. That is bandwidth against latency in seven lines.
+
 ## Check yourself
 ::: ask A page loads 40 pictures. You move from a 50 to a 500 Mbps line, and it's hardly quicker. Why?
 The waiting time for each request is the same as before. A wider road doesn't shorten the trip. It needs a closer server, fewer requests, or several at the same time.
 :::
 ::: ask Which device connects two different networks?
 The router. A switch only knows the machines of its own network.
+:::
+::: ask Your video call breaks up, though the speed test shows 200 Mbps. What do you look at?
+Latency and how much it jumps about, called jitter, and lost packets. A call needs little bandwidth, but it needs it evenly.
+:::
+::: ask What does a modem do that a router doesn't?
+It translates between the line of the provider, such as fibre or cable, and Ethernet. Many boxes at home are modem, router, switch and Wi-Fi in one.
+:::
+::: ask Interview: what's the difference between bandwidth and throughput?
+Bandwidth is what the line could carry at most. Throughput is what really arrives, after losses, headers and other users.
 :::
 ::: try How long does a file of 250 MB take on a 100 Mbps line, at best?
 250 × 8 = 2,000 megabits. Divided by 100, that's 20 seconds.

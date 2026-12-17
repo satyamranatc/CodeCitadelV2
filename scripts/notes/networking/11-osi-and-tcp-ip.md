@@ -80,6 +80,18 @@ A switch on layer 2, with MAC addresses. A router on layer 3, with IP addresses.
 ::: ask Where would you put TLS?
 Between transport and application. In OSI it's usually given to layer 6. It doesn't fit neatly, because the model is older than the thing.
 :::
+::: ask Put in order, from the outside to the inside: TCP header, frame, HTTP, IP header.
+Frame, IP header, TCP header, HTTP. Each layer packs the one above into its own envelope.
+:::
+::: ask What's the data called on layers 2, 3 and 4?
+Frame, packet, segment.
+:::
+::: ask The lamp at the network socket is off. Which layer?
+Layer 1, the physical one. No need to look at the code.
+:::
+::: ask Interview: why have layers at all?
+Each can be changed without touching the others. You switched from cable to Wi-Fi, and HTTP never noticed.
+:::
 ::: try A website doesn't open, but `ping 1.1.1.1` works. On which layers do you go on looking?
 Link and network are fine. So next: DNS (does the name work?), transport (is port 443 open?), application (what status comes back?).
 :::

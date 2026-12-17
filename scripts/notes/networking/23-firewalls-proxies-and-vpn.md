@@ -75,12 +75,37 @@ A tunnel: from outside you can see that there's one, but not what's driving thro
 
 **What a VPN doesn't do:** it doesn't make you invisible. Whoever runs the VPN now sees what your provider would otherwise see. You only move your trust to somebody else. And against viruses or a false website it doesn't help at all.
 
+### The first rule that fits wins
+A firewall reads its list from the top. The order of the lines decides.
+
+```run
+import ipaddress
+rules = [("allow", "203.0.113.7/32", 22), ("block", "0.0.0.0/0", 22), ("allow", "0.0.0.0/0", 443)]
+def ask(ip, port):
+    for what, net, p in rules:
+        if port == p and ipaddress.ip_address(ip) in ipaddress.ip_network(net): return what
+    return "block"                          # nothing fits: the door stays closed
+for ip, port, who in [("203.0.113.7", 22, "you, SSH"), ("198.51.100.9", 22, "stranger, SSH"), ("198.51.100.9", 443, "stranger, website"), ("198.51.100.9", 27017, "stranger, database")]:
+    print(f"{who:<19} {ask(ip, port)}")
+```
+
+Swap the first two rules and you've locked yourself out of your own server. That happens to everybody once.
+
 ## Check yourself
 ::: ask Is a load balancer a forward or a reverse proxy?
 A reverse proxy. It stands in front of the servers and shares out the requests.
 :::
 ::: ask Your app stands behind Nginx on the same machine. Should port 3000 be open to the outside?
 No. Only 80 and 443. Let your app listen on `127.0.0.1:3000`, and then only Nginx can reach it.
+:::
+::: ask What does stateful mean for a firewall?
+It remembers who started talking. If you asked, the answer may come in, without a rule of its own.
+:::
+::: ask Does a VPN make you anonymous?
+No. Your provider sees less, but the VPN company now sees it. And if you sign in somewhere, they know you anyway.
+:::
+::: ask Interview: forward proxy or reverse proxy?
+The forward one stands on the side of the users, like at school, and fetches for them. The reverse one stands in front of the servers, like Nginx, and receives for them.
 :::
 ::: try Which ports are open on your own laptop? Mac: `lsof -nP -iTCP -sTCP:LISTEN`. Windows: `netstat -ano | findstr LISTENING`.
 You'll probably be surprised at how many programs are waiting. Those with `127.0.0.1` can only be reached from your own machine.

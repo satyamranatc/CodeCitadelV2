@@ -84,12 +84,36 @@ export default { server: { proxy: { "/api": "http://localhost:3000" } } };
 `Access-Control-Allow-Origin: *`, because it makes the error go away. For really public data that's fine. But together with cookies the browser refuses it, and then many people simply send back whatever Origin they receive. With that, the cat page may read everything again. Write down a fixed list.
 :::
 
+### Same origin or not?
+Scheme, host and port, all three. One function settles every argument:
+
+```run
+from urllib.parse import urlsplit
+def origin(url):
+    u = urlsplit(url)
+    return u.scheme, u.hostname, u.port or {"http": 80, "https": 443}[u.scheme]
+home = "https://shop.in/cart"
+for other in ["https://shop.in/pay?x=1", "https://shop.in:443/", "http://shop.in/", "https://api.shop.in/", "https://shop.in:8443/"]:
+    print(f"{other:<26}", "same" if origin(other) == origin(home) else "other origin", origin(other))
+```
+
+The path and the question after it don't count. And port 443 is the same as no port, as it's the normal one for https.
+
 ## Check yourself
 ::: ask Does CORS protect your server from attackers?
 No. It protects your **users** in their browsers. An attacker with curl doesn't care about it. On the server you still need login and permissions.
 :::
 ::: ask Why can an `<img>` load from any website without CORS?
 It may be shown, but JavaScript can't read its content. Showing was always allowed. Reading isn't.
+:::
+::: ask Which requests need no preflight?
+Simple ones: GET, HEAD, or a POST of a simple form, without special headers. With JSON or an Authorization header the browser asks first.
+:::
+::: ask Why doesn't `Access-Control-Allow-Origin: *` work together with cookies?
+Otherwise any website could read data of people who are signed in. With cookies the server has to name the origin exactly.
+:::
+::: ask Interview: your frontend gets a CORS error. Do you change React or the server?
+The server. Only it can allow it. In development a proxy helps, as everything then comes from one origin.
 :::
 ::: try Open any page, and type into the console: `fetch("https://example.com").then(r => r.text()).then(console.log)`. What happens?
 Very likely a CORS error. Now do the same on `example.com` itself, and it works.

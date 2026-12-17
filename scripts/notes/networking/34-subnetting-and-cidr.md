@@ -70,12 +70,55 @@ Plenty of room between the numbers, so that a second zone (10.0.2.0, 10.0.12.0â€
 Using `10.0.0.0/16` for every project. As soon as you want to connect two of them, or with the office over a VPN, the addresses overlap, and a router can't tell them apart any more. Give each its own range from the start: 10.1, 10.2, 10.3.
 :::
 
+### Let Python do the slash
+First work it out in your head. Then check it:
+
+```run
+import ipaddress
+net = ipaddress.ip_network("192.168.10.0/24")
+for part in net.subnets(new_prefix=26):
+    hosts = list(part.hosts())
+    print(f"{str(part):<20} {hosts[0]} to {hosts[-1]}  broadcast {part.broadcast_address}")
+print(ipaddress.ip_interface("192.168.10.100/26").network)
+```
+
+### Parts of different sizes: VLSM
+Four equal rooms aren't always what you need. The lab has 100 computers, the office 50, accounts 20, and the line between two routers only 2. Equal parts would waste a lot.
+
+**VLSM**, variable length subnet mask, means: each part gets the size that fits. The rule is simple: **start with the largest**, and put one after the other.
+
+```run
+import ipaddress, math
+free = ipaddress.ip_network("192.168.10.0/24")
+start = int(free.network_address)
+for name, devices in sorted({"lab": 100, "office": 50, "accounts": 20, "router line": 2}.items(), key=lambda t: -t[1]):
+    bits = math.ceil(math.log2(devices + 2))                # plus the two reserved ones
+    part = ipaddress.ip_network((start, 32 - bits))
+    print(f"{name:<12} {devices:>3} devices -> {str(part):<19} room for {part.num_addresses - 2}")
+    start += part.num_addresses
+print("still free from", ipaddress.ip_address(start))
+```
+
+Everything fits into one /24, and there's still some left. This exact question is asked in many exams and interviews.
+
 ## Check yourself
 ::: ask How many devices fit into a /27?
 2 to the power of 5 is 32, minus 2 makes 30.
 :::
 ::: ask Are 10.0.1.20/28 and 10.0.1.40/28 in the same network?
 No. With /28 the steps are 16: 0, 16, 32, 48. The 20 is in the network .16, and the 40 in the network .32.
+:::
+::: ask How many /28 subnets fit into a /24, and how many devices in each?
+16 subnets, because 4 more bits. In each 16 addresses, so 14 devices.
+:::
+::: ask A device has 172.16.5.9/23. What's its network, and what's the broadcast address?
+A /23 is two /24 side by side, and it starts at an even number. So the network is 172.16.4.0, and the broadcast is 172.16.5.255.
+:::
+::: ask Is 10.1.1.64/26 a network address or a device?
+A network address. With /26 the steps are 0, 64, 128 and 192.
+:::
+::: ask Interview: why would you use /30 between two routers?
+It has room for exactly two devices. Anything larger wastes addresses.
 :::
 ::: try You need a network for 100 devices. What's the smallest that will do?
 /25: 128 addresses, so 126 devices. A /26 has only 62.

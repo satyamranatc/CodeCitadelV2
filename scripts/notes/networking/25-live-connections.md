@@ -68,12 +68,32 @@ The last one is between two **servers**. A customer pays at Razorpay. How does y
 WebSockets on a host that only runs short functions, such as many serverless plans. The function ends, and with it the line. For that you need a server that keeps running, or a service such as Pusher, Ably or Supabase Realtime.
 :::
 
+### What asking again and again costs
+1,000 people wait for a message that comes once a minute.
+
+```run
+people, minutes = 1000, 60
+polling = people * minutes * 60 // 2        # everyone asks every 2 seconds
+pushed = people * minutes                   # the server speaks up once a minute
+print(f"polling:   {polling:>9,} requests an hour, {1 - pushed / polling:.0%} of them for nothing")
+print(f"WebSocket: {pushed:>9,} small messages an hour, over {people:,} open lines")
+```
+
 ## Check yourself
 ::: ask ChatGPT writes its answer word by word. Which technique fits?
 SSE, or a streamed HTTP answer. The question is one ordinary request, and after that only the server talks.
 :::
 ::: ask How does a WebSocket get through the firewall?
 It uses the ordinary port 443 and begins as an HTTP request. From outside it looks like any website.
+:::
+::: ask A payment at Razorpay is done. How does your server learn about it?
+With a webhook. Razorpay calls an address of yours. Check the signature, since anyone could call it.
+:::
+::: ask Your webhook gets the same event twice. Is that a bug?
+No, that's normal: better twice than never. Store the number of the event, and ignore it the second time.
+:::
+::: ask Interview: what has to be different with WebSockets if you have several servers?
+Asha is connected to server 1 and Ravi to server 2. They need a channel between them, such as Redis Pub/Sub, so that messages reach both.
 :::
 ::: try In the Network tab, choose *WS* (or *Socket*) and open a chat on the web. What do you see?
 A single request with status 101, and under *Messages* every single message in both directions.

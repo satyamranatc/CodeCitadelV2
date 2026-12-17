@@ -72,6 +72,15 @@ No. Nginx has answered, so DNS, network and TLS are fine. Look at the app behind
 ::: ask The site works on mobile data, but not in the office Wi-Fi. What do you suspect?
 Something in the office: an old DNS answer, a firewall or a proxy. The server is all right.
 :::
+::: ask The site is slow only in the evening. What do you look at?
+Whether the load is higher then: processor, memory, database connections. And whether a backup runs at that time.
+:::
+::: ask After a deployment there are errors. Search for the cause or go back first?
+Go back first. Then everyone can work again, and you search in peace.
+:::
+::: ask Interview: tell me how you'd go about "the website is down".
+From outside to inside. Does it affect everyone? DNS, then ping, port and certificate, then the status code. Then logs on the server. And I ask what was changed last.
+:::
 ::: try Break your own project on purpose: stop Node while Nginx or your dev proxy is running. Which error comes? And then with a wrong host name?
 Collect these errors. Next time you'll recognise them at once.
 :::

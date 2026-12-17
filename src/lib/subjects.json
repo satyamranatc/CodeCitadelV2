@@ -2447,201 +2447,615 @@
   "chapters": [
    {
     "slug": "introduction-to-ai-ml-and-data-science",
-    "title": "Introduction to AI, ML & Data Science",
-    "about": "How Artificial Intelligence, Machine Learning, Deep Learning, and Generative AI fit together, the three learning paradigms, essential math, and the end-to-end project lifecycle.",
+    "title": "What Machine Learning Is",
+    "about": "What it means for a machine to learn, how AI, machine learning and deep learning fit together, the three ways of learning, and the path these notes take.",
     "covers": [
-     "AI vs ML vs Deep Learning vs GenAI",
-     "Supervised, Unsupervised & Reinforcement Learning",
-     "Mathematical Prerequisites",
-     "Data Science Project Lifecycle"
+     "Rules, or examples?",
+     "Boxes inside boxes",
+     "Three ways to learn",
+     "The words everybody uses",
+     "How a project really goes",
+     "When you should not use it",
+     "The road ahead",
+     "Check yourself"
     ],
+    "part": "Start here",
     "body": true
    },
    {
     "slug": "python-for-data-science",
-    "title": "Python for Data Science",
-    "about": "Mastering NumPy arrays and vectorization, Pandas DataFrames, cleaning missing values and outliers, and exploratory data visualization with Matplotlib and Seaborn.",
+    "title": "NumPy and pandas, Just What ML Needs",
+    "about": "A short warm-up with the few NumPy and pandas moves that machine learning uses every day: shapes, whole-column sums, axes, picking rows, missing values and a first look at data.",
     "covers": [
-     "NumPy N-Dimensional Arrays & Vectorization",
-     "Pandas DataFrames, Series & Indexing",
-     "Data Cleaning, Missing Values & Outliers",
-     "Data Visualization with Matplotlib & Seaborn"
+     "Why not plain lists?",
+     "Shape: the first thing to check",
+     "Down or across?",
+     "The dot product",
+     "The pandas moves you will use",
+     "Look before you train",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "your-first-model",
+    "title": "Your First Model",
+    "about": "Build a working model by hand in ten lines, then do the same with scikit-learn, and learn the two words that run every model: fit and predict.",
+    "covers": [
+     "A mango you have never seen",
+     "By hand, in plain Python",
+     "The same thing with scikit-learn",
+     "Was it any good?",
+     "Start with something silly",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "the-maths-you-need",
+    "title": "The Little Maths You Need",
+    "about": "Five small ideas that carry all of machine learning, explained with everyday things: the middle and the spread, a straight line, a slope, a list of numbers as a place, and chance.",
+    "covers": [
+     "You know most of it already",
+     "The middle and the spread",
+     "A straight line",
+     "Slope: which way is down?",
+     "A list of numbers is a place",
+     "Chance, and changing your mind",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "train-test-and-overfitting",
+    "title": "An Honest Exam for Your Model",
+    "about": "Why you must test on data the model has never seen, what overfitting and underfitting look like, and how to find the middle. The most important idea in machine learning.",
+    "covers": [
+     "Learning by heart",
+     "Put some data away",
+     "Too simple, just right, too clever",
+     "What to do about it",
+     "The third drawer",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "feature-engineering-and-data-preprocessing",
-    "title": "Feature Engineering & Data Preprocessing",
-    "about": "Turning raw columns into clean model-ready inputs: scaling numbers, encoding categories, selecting informative features, and compressing high-dimensional data with PCA.",
+    "title": "Getting Data Ready",
+    "about": "Filling gaps, turning words into numbers, bringing columns to one size, inventing better features, and doing all of it inside a pipeline so that nothing leaks.",
     "covers": [
-     "Numerical Feature Scaling (StandardScaler & MinMaxScaler)",
-     "Categorical Encoding (One-Hot & Label Encoding)",
-     "Feature Selection Techniques",
-     "Dimensionality Reduction with PCA"
+     "Wash and cut before you cook",
+     "Job 1: gaps",
+     "Job 2: words to numbers",
+     "Job 3: one size for all",
+     "Job 4: better features",
+     "The quiet killer: leakage",
+     "A pipeline does it right for you",
+     "Check yourself"
     ],
+    "part": "Prepare the data",
     "body": true
    },
    {
     "slug": "supervised-machine-learning",
-    "title": "Supervised Machine Learning",
-    "about": "Building, training, and choosing between core supervised models: Linear & Logistic Regression, Regularization, Decision Trees, Ensembles (Random Forest, XGBoost, LightGBM), SVM, KNN, and Naive Bayes.",
+    "title": "The Family of Supervised Models",
+    "about": "A map before the journey: what every supervised model has in common, how the main ones differ, and how to choose one for your problem.",
     "covers": [
-     "Linear Regression & Regularization (Ridge & Lasso)",
-     "Logistic Regression for Binary & Multiclass",
-     "Decision Trees & Ensemble Methods",
-     "Support Vector Machines (SVM)",
-     "K-Nearest Neighbors (KNN) & Naive Bayes"
+     "Same question, different people",
+     "What they all have in common",
+     "What each one draws",
+     "Which one first?",
+     "All of them in one loop",
+     "Numbers or labels",
+     "Check yourself"
+    ],
+    "part": "Learning from answers",
+    "body": true
+   },
+   {
+    "slug": "linear-regression",
+    "title": "Linear Regression",
+    "about": "Predict a number with a straight line. What best really means, how the line is found, how to read the weights, and when a line is the wrong shape.",
+    "covers": [
+     "The broker’s rule",
+     "What “best” means",
+     "Finding it",
+     "More than one feature",
+     "How good is it?",
+     "When a line is the wrong shape",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "gradient-descent",
+    "title": "Gradient Descent",
+    "about": "How a model improves itself one small step at a time. Built from zero in fifteen lines, with the learning rate, batches, and what to do when it goes wrong.",
+    "covers": [
+     "Down the hill in the fog",
+     "One step, by hand",
+     "Now with all the flats",
+     "How big is a step?",
+     "A spoonful is enough",
+     "Why scaling helps here too",
+     "Many valleys",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "ridge-and-lasso",
+    "title": "Ridge and Lasso",
+    "about": "How a small fine on big weights stops a model from learning by heart. Ridge, lasso, the penalty knob, and when to use which.",
+    "covers": [
+     "A shopkeeper with too many reasons",
+     "Two kinds of fine",
+     "Watch it work",
+     "Does it help on new rows?",
+     "Choosing alpha",
+     "A bit of both",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "logistic-regression",
+    "title": "Logistic Regression",
+    "about": "Answer yes or no, with a probability. Why a straight line fails here, how the S-curve fixes it, how the threshold changes the answer, and how to read the weights.",
+    "covers": [
+     "Pass or fail?",
+     "The bend",
+     "In code",
+     "How it learns: the cost of being sure and wrong",
+     "You choose the line between yes and no",
+     "Reading the weights",
+     "More than two labels",
+     "What it can and can’t do",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "k-nearest-neighbours",
+    "title": "K Nearest Neighbours",
+    "about": "Tell me who your neighbours are. How KNN works, how to choose K, why it needs scaling, and why it gets lost when there are too many features.",
+    "covers": [
+     "Ask the people next door",
+     "All of it in plain Python",
+     "How many neighbours?",
+     "Lost in space",
+     "When to use it",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "naive-bayes",
+    "title": "Naive Bayes",
+    "about": "How a spam filter thinks. Counting words, turning them into chances, the naive idea that makes it work, and the small trick that saves it from zero.",
+    "covers": [
+     "A letter arrives",
+     "Bayes, with counting only",
+     "The naive part",
+     "Why plus one?",
+     "With scikit-learn",
+     "Three kinds",
+     "When to use it",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "decision-trees",
+    "title": "Decision Trees",
+    "about": "A model that asks questions, like the game of twenty questions. How it finds the best question, when it should stop, and why it loves to overfit.",
+    "covers": [
+     "Twenty questions",
+     "What is a good question?",
+     "Boxes, always boxes",
+     "In scikit-learn",
+     "When to stop asking",
+     "For numbers too",
+     "Good and bad",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "random-forests",
+    "title": "Random Forests",
+    "about": "Why a crowd of average trees beats one clever tree. Bagging, random columns, the free exam inside every forest, and which features matter.",
+    "covers": [
+     "Guess the weight of the ox",
+     "But they must be different",
+     "One tree against a hundred",
+     "A free exam",
+     "Which features matter?",
+     "The knobs",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "gradient-boosting",
+    "title": "Gradient Boosting and XGBoost",
+    "about": "Trees that learn from each other’s mistakes, one after another. The idea by hand, the modern libraries, and the few knobs that matter.",
+    "covers": [
+     "Fixing what is left",
+     "By hand",
+     "The 0.3 is important",
+     "The libraries",
+     "Knobs, in the order to turn them",
+     "An older cousin",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "support-vector-machines",
+    "title": "Support Vector Machines",
+    "about": "Find the widest street between two groups. Margins, support vectors, the C knob, and the kernel trick explained with a sheet of paper.",
+    "covers": [
+     "The widest street",
+     "When nobody keeps to their side",
+     "A circle inside a circle",
+     "Scaling, always",
+     "Where does it stand today?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "measuring-a-classifier",
+    "title": "Judging a Yes or No Model",
+    "about": "Accuracy can lie. The confusion matrix, precision, recall, F1, the threshold, and ROC curves, all explained with a smoke alarm.",
+    "covers": [
+     "The smoke alarm that was 99% right",
+     "Four boxes",
+     "Two honest questions",
+     "In scikit-learn",
+     "Turn the knob",
+     "One number for all limits: ROC and AUC",
+     "Which one should I report?",
+     "Check yourself"
+    ],
+    "part": "Is it any good?",
+    "body": true
+   },
+   {
+    "slug": "model-evaluation-and-hyperparameter-tuning",
+    "title": "Cross-Validation and Tuning",
+    "about": "One exam can be luck. How to test five times with the same rows, how to turn a model’s knobs without fooling yourself, and how to read learning curves.",
+    "covers": [
+     "Lucky exams",
+     "Everybody sits the exam once",
+     "Knobs and weights",
+     "Three ways to search",
+     "Learning curves: what should I do next?",
+     "The right order",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "imbalance-and-leakage",
+    "title": "Rare Cases and Leaks",
+    "about": "Two traps that ruin real projects: when the interesting label is rare, and when the answer sneaks into the features. How to spot both, and what to do.",
+    "covers": [
+     "Trap one: the needle in the haystack",
+     "Trap two: the answer in disguise",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "unsupervised-machine-learning",
-    "title": "Unsupervised Machine Learning",
-    "about": "Finding hidden structure in unlabeled data with K-Means, Hierarchical Clustering, DBSCAN, and anomaly detection algorithms.",
+    "title": "Finding Groups: K-Means",
+    "about": "Learning without answers. How K-means sorts things into groups in two repeating steps, how to choose the number of groups, and how to turn groups into something useful.",
     "covers": [
-     "K-Means Clustering & Elbow Method",
-     "Hierarchical Clustering & Dendrograms",
-     "DBSCAN Density-Based Clustering",
-     "Anomaly Detection Algorithms"
+     "A box of buttons",
+     "Two steps, again and again",
+     "By hand",
+     "How many groups?",
+     "Customers into groups",
+     "What K-means can’t do",
+     "Check yourself"
+    ],
+    "part": "Learning without answers",
+    "body": true
+   },
+   {
+    "slug": "hierarchical-clustering-and-dbscan",
+    "title": "More Ways to Find Groups",
+    "about": "Family trees for your data, and groups of any shape. Hierarchical clustering and DBSCAN, and how to choose between them and K-means.",
+    "covers": [
+     "When stalls are not enough",
+     "A family tree",
+     "Follow the crowd",
+     "Which one?",
+     "Check yourself"
     ],
     "body": true
    },
    {
-    "slug": "model-evaluation-and-hyperparameter-tuning",
-    "title": "Model Evaluation & Hyperparameter Tuning",
-    "about": "Choosing the right classification and regression metrics, avoiding overfitting with K-Fold Cross-Validation, and tuning hyperparameters systematically.",
+    "slug": "pca",
+    "title": "Fewer Columns with PCA",
+    "about": "Take a photo of your data from the best side. What principal components are, how many to keep, and when squeezing helps or hurts.",
     "covers": [
-     "Classification Metrics (Accuracy, Precision, Recall, F1, ROC-AUC)",
-     "Regression Metrics (MSE, RMSE, MAE, R²)",
-     "Train/Test Split & K-Fold Cross-Validation",
-     "Hyperparameter Tuning (GridSearchCV, RandomizedSearchCV, Optuna)"
+     "The best side for the photo",
+     "Two columns that say the same",
+     "How many should I keep?",
+     "Why would you do it?",
+     "The price",
+     "Two cousins for drawing",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "anomalies-and-recommendations",
+    "title": "Odd Ones Out, and You May Also Like",
+    "about": "Two things you meet every day: how a bank spots a strange payment, and how an app knows which film you will like.",
+    "covers": [
+     "Part one: which one doesn’t belong?",
+     "Part two: you may also like",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "time-series",
+    "title": "Time Series",
+    "about": "Predict tomorrow from yesterday. Trend, season and noise, the guess you must beat, features from the past, and the only honest way to test.",
+    "covers": [
+     "The order is the information",
+     "Three things in one line",
+     "The guess you must beat",
+     "The past as features",
+     "Testing without a time machine",
+     "The classic models",
+     "Say how sure you are",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "machine-learning-project",
+    "title": "A Whole Project, Start to Finish",
+    "about": "One realistic project from the question to a saved model: look, clean, split, compare, tune, judge and explain. Use it as a template for your own.",
+    "covers": [
+     "The question",
+     "1. Get it and look at it",
+     "2. Split, then build the pipeline",
+     "3. Compare",
+     "4. Choose the limit with money",
+     "6. Tell it in plain words",
+     "7. Save it",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "deep-learning-and-neural-networks",
-    "title": "Deep Learning & Neural Networks",
-    "about": "Inside Artificial Neural Networks: Perceptrons, Multi-Layer Perceptrons, activation functions, forward pass, backpropagation, loss functions, and modern optimizers.",
+    "title": "Neural Networks from Zero",
+    "about": "One neuron is a sum and a bend. Put many together, and they can draw any shape. How a network answers, worked out by hand, with nothing hidden.",
     "covers": [
-     "Perceptron & Multi-Layer Perceptron (MLP)",
-     "Activation Functions (Sigmoid, Tanh, ReLU, Softmax)",
-     "Forward Pass & Backpropagation Mathematics",
-     "Optimizers (SGD, Adam, RMSprop) & Loss Functions"
+     "A vote in the family",
+     "What one neuron can’t do",
+     "Layers",
+     "The bend in the middle",
+     "From left to right, with real numbers",
+     "What to put at the end",
+     "When not to use one",
+     "Check yourself"
+    ],
+    "part": "Deep learning",
+    "body": true
+   },
+   {
+    "slug": "backpropagation",
+    "title": "How a Network Learns",
+    "about": "Backpropagation without fear. Who is to blame for the mistake, and by how much? Worked out with three numbers, then a whole network in plain NumPy.",
+    "covers": [
+     "Whose fault was it?",
+     "Gears in a row",
+     "A whole network in NumPy",
+     "Why not start with zeros?",
+     "When the message gets lost",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "training-neural-networks",
+    "title": "Training That Works",
+    "about": "The practical side: epochs and batches, Adam, dropout, early stopping, normalising, and how to read a loss curve like a doctor reads a pulse.",
+    "covers": [
+     "Knowing how a car works is not driving",
+     "The words on the dashboard",
+     "A ball instead of a walker",
+     "Feel the pulse",
+     "Five medicines against overfitting",
+     "Keep the numbers calm",
+     "A checklist for the first run",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "deep-learning-frameworks-pytorch-and-tensorflow",
-    "title": "Deep Learning Frameworks (PyTorch & TensorFlow)",
-    "about": "Building real neural networks with PyTorch tensors, GPU acceleration, `nn.Module`, `Dataset` and `DataLoader` pipelines, and clean training/validation loops.",
+    "title": "PyTorch, Step by Step",
+    "about": "Tensors, automatic slopes, and the five lines that train any network. Then the same network in Keras, and how to choose between the two.",
     "covers": [
-     "PyTorch Tensors & CUDA GPU Acceleration",
-     "PyTorch `nn.Module` Architecture",
-     "`Dataset` & `DataLoader` Pipelines",
-     "Training Loops & Validation Metrics"
+     "You have earned it",
+     "Tensors: NumPy with two extras",
+     "Automatic slopes",
+     "Build, then train",
+     "Saving",
+     "The same in Keras",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "computer-vision-and-convolutional-networks",
-    "title": "Computer Vision & Convolutional Networks",
-    "about": "How computers see images as pixel grids, how Conv2D and Pooling layers extract edges and objects, transfer learning with ResNet/EfficientNet, and real-time object detection with YOLO.",
+    "title": "Pictures: Convolutional Networks",
+    "about": "How a computer sees. Pixels, a small window that slides and looks for edges, pooling, and a network that reads handwriting.",
     "covers": [
-     "Computer Vision Basics & Image Representations",
-     "Convolutional Neural Network (CNN) Layers",
-     "Pretrained Architectures & Transfer Learning",
-     "Object Detection Overview (YOLO)"
+     "A picture is a table of numbers",
+     "Why not an ordinary network?",
+     "A small window that slides",
+     "Step back and look: pooling",
+     "From strokes to faces",
+     "Let it read",
+     "Famous ones",
+     "More than “it’s a cat”",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "transfer-learning",
+    "title": "Transfer Learning",
+    "about": "Don’t start from zero. Take a network that has already seen a million pictures, and teach it your own task with a hundred.",
+    "covers": [
+     "A tabla player learns the drums",
+     "Two ways",
+     "Try the idea small",
+     "With a real model",
+     "Where to find finished models",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "natural-language-processing-nlp",
-    "title": "Natural Language Processing (NLP)",
-    "about": "Turning raw human text into numbers: tokenization, text preprocessing, TF-IDF and Word2Vec embeddings, RNNs, LSTMs, and Sequence-to-Sequence architectures.",
+    "title": "Text: From Words to Numbers",
+    "about": "A computer can’t read. Tokens, bags of words, TF-IDF, and word vectors where king minus man plus woman lands near queen.",
     "covers": [
-     "Text Preprocessing (Tokenization, Stemming, Lemmatization)",
-     "Vector Representation (TF-IDF, Word2Vec, GloVe)",
-     "Recurrent Neural Networks (RNN) & LSTM Architectures",
-     "Sequence-to-Sequence Models"
+     "The problem with words",
+     "Cut it into pieces",
+     "Step 1: a bag of words",
+     "A useful model in ten lines",
+     "Step 2: a place for each word",
+     "What people do with it",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "recurrent-networks",
+    "title": "Memory: RNN and LSTM",
+    "about": "Reading word by word with a small memory. How recurrent networks work, why they forget, how the LSTM holds on, and why the world moved on.",
+    "covers": [
+     "You don’t start fresh at every word",
+     "Shapes of the job",
+     "Why it forgets",
+     "LSTM: a notebook with three rules",
+     "In PyTorch",
+     "Why the world moved on",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "transformers-and-generative-ai",
-    "title": "Transformers & Generative AI",
-    "about": "Understanding Self-Attention, Multi-Head Attention, Encoder vs Decoder Transformers (BERT vs GPT), and how Diffusion Models power modern Generative AI.",
+    "title": "Attention and Transformers",
+    "about": "The idea behind ChatGPT. Every word looks at every other word and decides who matters. Built by hand in NumPy, then put together into a transformer.",
     "covers": [
-     "Self-Attention & Multi-Head Attention",
-     "Transformer Architecture (Encoder & Decoder)",
-     "BERT for Understanding vs GPT for Generation",
-     "Generative AI Foundations & Diffusion Models"
+     "Who are you talking about?",
+     "A room full of people",
+     "By hand",
+     "Many eyes",
+     "Two repairs",
+     "One block, many times",
+     "A tiny one that really learns",
+     "Two families",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "large-language-models-and-rag-systems",
-    "title": "Large Language Models & RAG Systems",
-    "about": "Prompt engineering strategies, Retrieval-Augmented Generation (RAG) architecture, Vector Databases (FAISS, ChromaDB, Pinecone), and building reliable AI Agents with tools.",
+    "title": "Large Language Models, the Short Version",
+    "about": "What ChatGPT is made of, seen with the eyes of somebody who knows machine learning. Tokens, training, hallucination and RAG, and where to go deeper.",
     "covers": [
-     "Prompt Engineering & In-Context Learning",
-     "Retrieval-Augmented Generation (RAG) Architecture",
-     "Vector Databases (FAISS, ChromaDB, Pinecone)",
-     "Building AI Agents with Tools"
+     "You know all the parts",
+     "Raised in three steps",
+     "Turning up the heat",
+     "Why it makes things up",
+     "RAG: an open-book exam",
+     "Prompt, RAG or fine-tuning?",
+     "When a small model is better",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "fine-tuning-and-model-alignment",
-    "title": "Fine-tuning & Model Alignment",
-    "about": "Adapting pretrained LLMs efficiently with LoRA and QLoRA, aligning behavior with RLHF and DPO, shrinking models with quantization, and running real evaluation benchmarks.",
+    "title": "Fine-Tuning a Language Model",
+    "about": "When it’s worth training a ready-made model further, how LoRA makes that cheap, and how a model learns manners. A short guide for ML people.",
     "covers": [
-     "Parameter-Efficient Fine-Tuning (LoRA & QLoRA)",
-     "Reinforcement Learning from Human Feedback (RLHF) & DPO",
-     "Model Quantization (FP16, INT8, INT4, GGUF, AWQ)",
-     "Model Evaluation Benchmarking"
+     "Transfer learning again",
+     "First ask if you need it",
+     "LoRA: a note on a thick book",
+     "What the code looks like",
+     "The examples are the work",
+     "Teaching manners",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "mlops-and-model-deployment",
-    "title": "MLOps & Model Deployment",
-    "about": "Shipping AI models safely to real users: exporting artifacts (ONNX, Pickle, TorchScript), serving predictions with FastAPI, containerizing with Docker, and monitoring model drift.",
+    "title": "From Notebook to Real Life",
+    "about": "Save a model, give it a door on the web, pack it in a box, and keep an eye on it. What MLOps is, explained with a food truck.",
     "covers": [
-     "Exporting Models (Pickle, ONNX, TorchScript)",
-     "Serving Models via FastAPI",
-     "Containerizing ML Services with Docker",
-     "MLOps Pipelines & Model Drift Monitoring"
+     "The best dish nobody can order",
+     "1. Save everything, not just the model",
+     "2. Give it a door",
+     "3. Pack it in a box",
+     "4. Open carefully",
+     "5. Models grow old",
+     "6. Keep a lab book",
+     "Small start",
+     "Check yourself"
     ],
+    "part": "Out in the world",
     "body": true
    },
    {
     "slug": "ai-ethics-and-responsible-ai",
-    "title": "AI Ethics & Responsible AI",
-    "about": "Detecting and mitigating model bias, explaining black-box predictions with SHAP and LIME, protecting user privacy, and building practical safety guardrails.",
+    "title": "Fair, Safe and Honest AI",
+    "about": "A model copies the past, including what was wrong with it. How unfairness gets in, how to measure it, how to explain an answer, and what you owe the people behind the rows.",
     "covers": [
-     "Detecting & Mitigating AI Bias",
-     "Explainable AI (SHAP & LIME)",
-     "Data Privacy & Synthetic Data Generation",
-     "Responsible AI Guardrails"
+     "It learned it from us",
+     "Where unfairness gets in",
+     "Measure it",
+     "Can you explain it?",
+     "Whose data is it?",
+     "Keep a person in the loop",
+     "Before you put it online",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "interview-preparation-and-practice",
-    "title": "Interview Preparation & Practice",
-    "about": "Cracking AI and Machine Learning interviews: high-frequency conceptual questions, ML system design framework, coding ML algorithms from scratch, LLM/RAG project defense, and resume strategy.",
+    "title": "Projects, Interview and What Next",
+    "about": "Five projects that teach you more than any certificate, the questions that really come up with short honest answers, and a plan for the next three months.",
     "covers": [
-     "Core ML & Deep Learning Conceptual Questions",
-     "Machine Learning System Design Scenarios",
-     "Coding ML Algorithms from Scratch in Python",
-     "LLM & GenAI Project Discussion",
-     "Portfolio Project Defense & Resume Review",
-     "Technical & HR Mock Interviews"
+     "Understanding shows in what you build",
+     "Five projects, from easy to hard",
+     "The questions that really come",
+     "Three months, two hours a day",
+     "Check yourself"
     ],
     "body": true
    }
   ],
-  "minutes": 66
+  "minutes": 184
  },
  {
   "slug": "devops",
@@ -4105,6 +4519,50 @@
     "body": true
    },
    {
+    "slug": "switches-arp-and-vlans",
+    "title": "Switches, ARP and VLANs",
+    "about": "What happens inside your own building, before any router is asked. How a switch learns where everyone sits, how an IP address finds its MAC address, and how one switch becomes three.",
+    "covers": [
+     "How a switch learns",
+     "ARP: whose address is this?",
+     "VLANs: one switch, three networks",
+     "When switches run in circles",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "wifi-from-the-inside",
+    "title": "Wi-Fi From the Inside",
+    "about": "Full bars and still slow? Why the air is shared, what 2.4 and 5 GHz mean, how channels work, and how to set up a Wi-Fi that is quick and safe.",
+    "covers": [
+     "Everyone in one room",
+     "Three bands",
+     "Channels",
+     "Names you read on the box",
+     "Full bars, no speed",
+     "Safe in the air",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "email-and-file-transfer",
+    "title": "E-mail, SSH and File Transfer",
+    "about": "There’s more than HTTP. How a mail travels, why yours lands in spam and what SPF, DKIM and DMARC do about it, and how files get safely to a server.",
+    "covers": [
+     "The way of a mail",
+     "Anyone can write any sender",
+     "SSH: a safe line to another computer",
+     "FTP and its successors",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
     "slug": "project-and-interview",
     "title": "Project, Cheat Sheet and Interview Questions",
     "about": "Build a web server from nothing but TCP, get everything on one page, and answer what interviewers really ask.",
@@ -4118,7 +4576,7 @@
     "body": true
    }
   ],
-  "minutes": 112
+  "minutes": 157
  },
  {
   "slug": "operating-system",
