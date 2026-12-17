@@ -17,6 +17,7 @@ import { studentHome, teacherHome } from "@/server/dashboard";
 import { insightsFor, studentCards } from "@/server/home";
 import { readyPlans } from "@/server/plan";
 import { studentBoard, teacherNext } from "@/server/student-home";
+import { examsTaught } from "@/server/taught";
 
 export const metadata: Metadata = { title: "Home" };
 const more = (href: string, label: string) => <Link href={href} className="rounded-lg px-2 py-1.5 font-medium text-brand-strong hover:bg-brand-soft">{label}</Link>;
@@ -30,7 +31,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
   // The community part doesn't need the classes, so both halves are read side by side.
   const [[closed, first, member], [home, board, cards]] = await Promise.all([
     inExam(user).then((closed) => Promise.all([closed, closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)] as const)),
-    studentHome(user).then(async (home) => { const now = await today(home.classes); return Promise.all([home, studentBoard(user, home, now), studentCards(user, home)] as const); }),
+    studentHome(user).then((home) => Promise.all([home, today(home.classes).then((now) => studentBoard(user, home, now)), studentCards(user, home)] as const)),
   ]), { classes, marked } = home;
   const average = marked.length ? marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length : 0, side = "grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]";
   // Work and exams have their own place above, so the feed keeps to news, results and practice.
@@ -64,8 +65,8 @@ async function StudentHome({ user }: { user: ReadyUser }) {
 }
 
 async function StaffHome({ user }: { user: ReadyUser }) {
-  const [home, subjects] = await Promise.all([teacherHome(user), subjectOptions()]), { classes, review, running, liveCode, students, upcoming, week } = home;
-  const [n, now, away] = await Promise.all([insightsFor(user, home.exams), today(classes), missing(classes)]), timed = classes.some((c) => c.slots.length);
+  const [home, subjects, n] = await Promise.all([teacherHome(user), subjectOptions(), examsTaught(user).then((exams) => insightsFor(user, exams))]), { classes, review, running, liveCode, students, upcoming, week } = home;
+  const [now, away] = await Promise.all([today(classes), missing(classes)]), timed = classes.some((c) => c.slots.length);
   const waiting = review.reduce((t, r) => t + r.count, 0);
   // Someone can be both away and behind. They get one row for each reason, worst attendance first.
   const care = [...away.map((s) => ({ key: `a${s.classId}${s.student}`, href: `/classes/${s.classId}/attendance`, name: s.name, photo: s.photo, sub: s.className, why: `Missed ${s.missed} in a row` })), ...n.help.map((s) => ({ key: `h${s.id}`, href: `/attempts/${s.attemptId}`, name: s.name, photo: s.photo, sub: `${plural(s.count, "exam")} in 30 days`, why: `${s.average}% average` }))];

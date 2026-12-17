@@ -41,9 +41,9 @@ export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine
   return mine && theirs ? null : { mine: Boolean(mine), theirs: Boolean(theirs) };
 }
 /** The AI friend, offered to anyone who hasn't written to it or blocked it. */
-export async function aethriaFor(user: ReadyUser, rows: ChatRow[]): Promise<Person | null> {
-  const u = await User.findOne({ email: AETHRIA.email }).select(FIELDS).lean<UserDoc>(), id = u && String(u._id);
-  return u && id !== user.id && !rows.some((r) => r.person.id === id) && !(await apartFrom(user.id)).includes(id!) ? person(u) : null;
+export async function aethriaFor(user: ReadyUser, soon: ChatRow[] | Promise<ChatRow[]>): Promise<Person | null> {
+  const [u, rows, apart] = await Promise.all([User.findOne({ email: AETHRIA.email }).select(FIELDS).lean<UserDoc>(), soon, apartFrom(user.id)]), id = u && String(u._id);
+  return u && id !== user.id && !rows.some((r) => r.person.id === id) && !apart.includes(id!) ? person(u) : null;
 }
 
 const clearedAt = (c: ChatDoc, id: string) => +new Date(c.cleared?.[id] ?? 0);

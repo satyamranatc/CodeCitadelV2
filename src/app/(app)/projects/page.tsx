@@ -10,8 +10,6 @@ import { plural } from "@/lib/format";
 import { isStaff, requirePageUser } from "@/lib/session";
 import { ideas, subjectNames } from "@/server/projects";
 export const metadata: Metadata = { title: "Project ideas" };
-/** Drafting an idea with AI can take a while. */
-export const maxDuration = 60;
 const LEVEL = ["", "Beginner", "Medium", "Advanced"];
 
 export default async function Projects({ searchParams }: PageProps<"/projects">) {

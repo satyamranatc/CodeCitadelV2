@@ -138,6 +138,11 @@ export const List = ({ children, className }: { children: ReactNode; className?:
 export const Section = ({ title, end, children, className }: { title: ReactNode; end?: ReactNode; children: ReactNode; className?: string }) =>
   <section className={className}><div className="mb-4 flex min-h-9 items-center justify-between gap-4"><h2>{title}</h2>{end}</div>{children}</section>;
 
+/** Long lists of people begin with this many. All of them at once made a page of 800 KB that nobody reads to the end. */
+export const FIRST = 40;
+/** `href` is the page as it is now; this adds the rest to it. */
+export const ShowAll = ({ n, href }: { n: number; href: string }) => n > FIRST && <p className="mt-4 text-center"><Link href={`${href.replace(/\?$/, "")}${/\?./.test(href) ? "&" : "?"}all=1`} scroll={false} className={buttonClass("secondary")}>Show all {n} students</Link></p>;
+
 /** A few choices that change what a page shows. They are links, so a choice can be shared and Back undoes it. */
 export const Choices = ({ label, items }: { label: string; items: { href: string; label: ReactNode; on: boolean }[] }) => (
   <nav aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-sunken p-1 [scrollbar-width:none]">{items.map((i) => <Link key={i.href} href={i.href} scroll={false} aria-current={i.on ? "true" : undefined} className={cx("inline-flex min-h-10 shrink-0 items-center rounded-lg px-3.5 font-medium whitespace-nowrap transition-colors", i.on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{i.label}</Link>)}</nav>

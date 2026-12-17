@@ -173,9 +173,8 @@ export async function around(user: ReadyUser) {
 
 export async function unreadCount(userId: string): Promise<number> {
   await connectDb();
-  const me = await Member.findById(userId).select("seenAt").lean<MemberDoc>();
   // What a blocked person did earlier isn't shown, so it isn't counted either.
-  const apart = await apartFrom(userId);
+  const [me, apart] = await Promise.all([Member.findById(userId).select("seenAt").lean<MemberDoc>(), apartFrom(userId)]);
   return Notice.countDocuments({ to: userId, ...(me?.seenAt && { at: { $gt: me.seenAt } }), ...(apart.length && { from: { $nin: apart } }) });
 }
 

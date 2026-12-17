@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { isValidObjectId } from "mongoose";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
-import { Avatar, Badge, Choices, cx, Empty, LinkButton, List, PageHeader, Panel, Row, TableWrap, td, th } from "@/components/ui";
+import { Avatar, Badge, Choices, cx, Empty, FIRST, LinkButton, List, PageHeader, Panel, Row, ShowAll, TableWrap, td, th } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { dayKey, fmtDay, plural } from "@/lib/format";
 import { shiftDay, spent } from "@/lib/labs";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Student progress" };
 export default async function Students({ searchParams }: PageProps<"/students">) {
   const user = await requirePageUser("teacher", "admin"), sp = await searchParams, cls = typeof sp.class === "string" && isValidObjectId(sp.class) ? sp.class : "", quiet = sp.show === "quiet";
   await connectDb();
-  const { classes, rows: all } = await trackStudents(user, cls || undefined), rows = quiet ? all.filter((r) => r.quiet) : all, today = dayKey(new Date()), away = all.filter((r) => r.quiet).length;
+  const { classes, rows: all } = await trackStudents(user, cls || undefined), rows = quiet ? all.filter((r) => r.quiet) : all, today = dayKey(new Date()), away = all.filter((r) => r.quiet).length, shown = sp.all === "1" ? rows : rows.slice(0, FIRST);
   const when = (d: string | null) => (!d ? "Not yet" : d === today ? "Today" : d === shiftDay(today, -1) ? "Yesterday" : fmtDay(d)), url = (c: string, q: boolean) => `/students?${new URLSearchParams({ ...(c && { class: c }), ...(q && { show: "quiet" }) })}`;
   const facts: [string, string | number][] = [["Practised this week", `${all.length - away} of ${all.length}`], ["Questions solved this week", all.reduce((n, r) => n + r.week, 0)], ["Coding time in 30 days", spent(all.reduce((n, r) => n + r.seconds, 0))]];
   return (
@@ -26,10 +26,10 @@ export default async function Students({ searchParams }: PageProps<"/students">)
           <Choices label="Show" items={[{ href: url(cls, false), label: "Everyone", on: !quiet }, { href: url(cls, true), label: `Quiet this week (${away})`, on: quiet }]} />
         </div>
         {!rows.length ? <Empty title={quiet ? "Everyone practised this week" : "No students in this class yet"} /> : <>
-          <List className="sm:hidden">{rows.map((r) => <Row key={r.id} href={`/classes/${r.classId}/people/${r.id}`} lead={<Avatar name={r.name} photo={r.photo} />} title={r.name} sub={`${plural(r.solved, "question")} solved, ${r.seconds ? spent(r.seconds) : "no"} coding`} end={<span className={cx("text-sm", r.quiet ? "text-warn" : "text-muted")}>{when(r.last)}</span>} />)}</List>
-          <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Student", "Last practised", "Solved", "This week", "Reached", "Designs", "Coding time", "Days coded"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r.id}>
+          <List className="sm:hidden">{shown.map((r) => <Row key={r.id} href={`/classes/${r.classId}/people/${r.id}`} lead={<Avatar name={r.name} photo={r.photo} />} title={r.name} sub={`${plural(r.solved, "question")} solved, ${r.seconds ? spent(r.seconds) : "no"} coding`} end={<span className={cx("text-sm", r.quiet ? "text-warn" : "text-muted")}>{when(r.last)}</span>} />)}</List>
+          <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Student", "Last practised", "Solved", "This week", "Reached", "Designs", "Coding time", "Days coded"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{shown.map((r) => <tr key={r.id}>
             <th scope="row" className={`${td} text-left font-medium`}><Link href={`/classes/${r.classId}/people/${r.id}`} className="flex min-h-11 items-center gap-3 hover:text-brand-strong"><Avatar name={r.name} photo={r.photo} className="size-9 text-sm" /><span className="leading-tight">{r.name}{!cls && classes.length > 1 && <span className="block text-sm font-normal text-muted">{r.className}</span>}</span></Link></th>
-            <td className={`${td} whitespace-nowrap`}>{r.quiet ? <Badge tone="warn">{when(r.last)}</Badge> : when(r.last)}</td><td className={`${td} num font-semibold`}>{r.solved}</td><td className={`${td} num`}>{r.week}</td><td className={td}>{r.stage || <span className="text-muted">Not started</span>}</td><td className={`${td} num`}>{r.designs}</td><td className={`${td} num whitespace-nowrap`}>{r.seconds ? spent(r.seconds) : <span className="text-muted">None</span>}</td><td className={`${td} num whitespace-nowrap`}>{r.days} of 30</td></tr>)}</tbody></TableWrap></div></>}
+            <td className={`${td} whitespace-nowrap`}>{r.quiet ? <Badge tone="warn">{when(r.last)}</Badge> : when(r.last)}</td><td className={`${td} num font-semibold`}>{r.solved}</td><td className={`${td} num`}>{r.week}</td><td className={td}>{r.stage || <span className="text-muted">Not started</span>}</td><td className={`${td} num`}>{r.designs}</td><td className={`${td} num whitespace-nowrap`}>{r.seconds ? spent(r.seconds) : <span className="text-muted">None</span>}</td><td className={`${td} num whitespace-nowrap`}>{r.days} of 30</td></tr>)}</tbody></TableWrap></div>{shown.length < rows.length && <ShowAll n={rows.length} href={url(cls, quiet)} />}</>}
       </>}
     </>
   );

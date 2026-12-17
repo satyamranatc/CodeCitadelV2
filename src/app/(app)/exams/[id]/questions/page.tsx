@@ -9,8 +9,6 @@ import { aiConfigured } from "@/lib/ai";
 import { plain } from "@/lib/types";
 import { examForStaff, questionsOf } from "@/server/exams";
 export const metadata: Metadata = { title: "Questions" };
-/** Drafting with AI can take most of a minute. */
-export const maxDuration = 60;
 
 export default async function Questions({ params }: PageProps<"/exams/[id]/questions">) {
   const user = await requirePageUser("teacher", "admin");

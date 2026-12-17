@@ -11,8 +11,6 @@ import { HomeworkRoom } from "@/components/homework";
 import { homeworkStrip } from "@/server/homework";
 import { openLabs } from "@/server/labs";
 import { isLocked } from "@/server/unlock";
-/** Reading the code with AI can take a while. */
-export const maxDuration = 60;
 export async function generateMetadata({ params }: PageProps<"/design/[id]">): Promise<Metadata> { return { title: taskOf((await params).id)?.title ?? "Design practice" }; }
 
 export default async function Design({ params, searchParams }: PageProps<"/design/[id]">) {

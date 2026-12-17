@@ -5,8 +5,6 @@ import { Avatar, cx, Empty, Panel } from "@/components/ui";
 import { isStaff } from "@/lib/session";
 import { around, isRemovedFromCommunity, openCommunity } from "@/server/community";
 
-/** Aethria reads and answers after the page has had its reply, and needs longer than a page load. */
-export const maxDuration = 60;
 export default async function CommunityLayout({ children }: LayoutProps<"/community">) {
   const user = await openCommunity();
   if (!user) return <ClosedForExam />;

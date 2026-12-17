@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Arial, stretched to the size of our own fonts, so nothing moves when they arrive. */
+@font-face { font-family: "Anek stand-in"; src: local(Arial); ascent-override: 95.76%; descent-override: 21.28%; line-gap-override: 0%; size-adjust: 93.99%; }
+@font-face { font-family: "Code stand-in"; src: local(Arial); ascent-override: 71.59%; descent-override: 17.57%; line-gap-override: 0%; size-adjust: 134.59%; }
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -29,7 +33,7 @@
   --color-brand-pale: var(--brand-pale); --color-brand-soft: var(--brand-soft); --color-on-brand: var(--on-brand);
   --color-gold: var(--gold); --color-gold-soft: var(--gold-soft); --color-gold-mark: var(--gold-mark);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-warn: var(--warn); --color-warn-soft: var(--warn-soft);
-  --font-sans: var(--font-anek), system-ui, sans-serif; --font-mono: var(--font-code), ui-monospace, monospace;
+  --font-sans: var(--font-anek), var(--font-anek-rupee), "Anek stand-in", system-ui, sans-serif; --font-mono: var(--font-code), var(--font-code-rupee), "Code stand-in", ui-monospace, monospace;
 }
 
 @layer base {

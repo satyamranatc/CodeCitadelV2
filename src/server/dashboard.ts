@@ -6,6 +6,7 @@ import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveR
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
 import { listClasses } from "./classes";
+import { classesTaught, examsTaught } from "./taught";
 
 export async function examsForStudent(user: ReadyUser) {
   const [exams, attempts] = await Promise.all([
@@ -27,9 +28,8 @@ export const resultsForStudent = cache(async (userId: string) => {
 export interface WeekItem { at: Date | string; title: string; href: string; what: string }
 
 export async function studentHome(user: ReadyUser) {
-  // Exams and results don't need the class list, so they don't wait for it.
-  const [classes, exams, results, given] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id), Submission.find({ student: user.id, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()]);
-  const work = await Classwork.find({ batch: { $in: classes.map((c) => c.id) }, type: "assignment", status: "published" }).select("title batch dueAt allowLate").sort({ dueAt: 1 }).lean<ClassworkDoc[]>();
+  // Exams, results and work don't need the class list, so they don't wait for it.
+  const [classes, exams, results, work, given] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id), Batch.find({ students: user.id, archivedAt: null }).distinct("_id").then((mine) => Classwork.find({ batch: { $in: mine }, type: "assignment", status: "published" }).select("title batch dueAt allowLate").sort({ dueAt: 1 }).lean<ClassworkDoc[]>()), Submission.find({ student: user.id, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()]);
   const done = new Set(given.map((s) => String(s.classwork)));
   const nameOf = new Map(classes.map((c) => [c.id, c.name]));
   const todo = [
@@ -52,20 +52,23 @@ export async function studentHome(user: ReadyUser) {
 
 export async function teacherHome(user: ReadyUser) {
   const own = user.role === "admin" ? {} : { teacherId: user.id };
-  const [classes, exams] = await Promise.all([listClasses(user), Exam.find(own).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>()]);
-  const examIds = exams.map((e) => e._id), classIds = classes.map((c) => c.id);
+  // Each part waits only for the list it needs: marks for the exams, work for the classes.
+  const examIds = examsTaught(user).then((l) => l.map((e) => e._id)), classIds = classesTaught(user).then((l) => l.map((c) => c._id));
   const now = new Date(), soon = new Date(+now + 8 * 86_400_000);
-  const [toMark, working, turnedIn, liveCode, teachers, enquiries, students, dueSoon] = await Promise.all([
-    Attempt.find({ examId: { $in: examIds }, "answers.needsReview": true, status: { $ne: "in-progress" } }).select("examId").lean<AttemptDoc[]>(),
-    Attempt.find({ examId: { $in: examIds }, status: "in-progress" }).select("examId").lean<AttemptDoc[]>(),
-    Submission.find({ batch: { $in: classIds }, status: "turned_in" }).select("classwork batch").lean<SubmissionDoc[]>(),
-    LiveResponse.countDocuments({ batch: { $in: classIds }, pendingReview: true }),
+  const [classes, exams, toMark, working, [turnedIn, work], liveCode, teachers, enquiries, students, dueSoon] = await Promise.all([
+    listClasses(user), examsTaught(user),
+    examIds.then((ids) => Attempt.find({ examId: { $in: ids }, "answers.needsReview": true, status: { $ne: "in-progress" } }).select("examId").lean<AttemptDoc[]>()),
+    examIds.then((ids) => Attempt.find({ examId: { $in: ids }, status: "in-progress" }).select("examId").lean<AttemptDoc[]>()),
+    classIds.then(async (ids) => {
+      const turnedIn = await Submission.find({ batch: { $in: ids }, status: "turned_in" }).select("classwork batch").lean<SubmissionDoc[]>();
+      return [turnedIn, turnedIn.length ? await Classwork.find({ _id: { $in: turnedIn.map((s) => s.classwork) } }).select("title batch").lean<ClassworkDoc[]>() : []] as const;
+    }),
+    classIds.then((ids) => LiveResponse.countDocuments({ batch: { $in: ids }, pendingReview: true })),
     user.role === "admin" ? User.countDocuments({ role: "teacher", isApproved: false, email: { $nin: adminEmails() } }) : 0,
     user.role === "admin" ? CallbackRequest.countDocuments({ status: "pending" }) : 0,
     Batch.distinct("students", { ...own, archivedAt: null }).then((ids) => ids.length),
-    Classwork.find({ batch: { $in: classIds }, status: "published", dueAt: { $gte: now, $lt: soon } }).select("title batch dueAt").lean<ClassworkDoc[]>(),
+    classIds.then((ids) => Classwork.find({ batch: { $in: ids }, status: "published", dueAt: { $gte: now, $lt: soon } }).select("title batch dueAt").lean<ClassworkDoc[]>()),
   ]);
-  const work = await Classwork.find({ _id: { $in: turnedIn.map((s) => s.classwork) } }).select("title batch").lean<ClassworkDoc[]>();
   const count = (rows: { examId: unknown }[], id: unknown) => rows.filter((r) => String(r.examId) === String(id)).length;
   const review = [
     ...(teachers ? [{ href: "/admin/people", title: "Teachers waiting for approval", count: teachers }] : []),

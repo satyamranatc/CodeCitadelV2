@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Crown } from "@/components/icons";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
-import { Avatar, Choices, cx, Empty, PageHeader, Panel } from "@/components/ui";
+import { Avatar, Choices, cx, Empty, FIRST, PageHeader, Panel, ShowAll } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
@@ -42,6 +42,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
   await connectDb();
   const sp = await searchParams, classId = typeof sp.class === "string" && isValidObjectId(sp.class) ? sp.class : undefined, month = sp.period === "month";
   const { classes, rows } = await leaderboard(user, classId, month), url = (c: string | undefined, m: boolean) => `/leaderboard?${new URLSearchParams({ ...(c && { class: c }), ...(m && { period: "month" }) })}`;
+  const shown = sp.all === "1" ? rows : rows.filter((r, i) => i < FIRST || r.id === user.id);
   const top = rows.filter((r) => r.rank <= 3).slice(0, 3), max = rows[0]?.points || 1, at = rows.findIndex((r) => r.id === user.id), mine = rows[at], ahead = mine && rows.slice(0, at).findLast((r) => r.points > mine.points);
   return (
     <>
@@ -55,7 +56,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
         {/* The podium is the staircase from the logo, with heights drawn from real points. */}
         {top.length > 1 && <Panel className="mb-6 overflow-hidden px-4 pt-7 sm:px-8"><ol className="mx-auto flex max-w-2xl items-end gap-2 sm:gap-3" aria-label="Top three">{[...top].reverse().map((r) => <li key={r.id} className="min-w-0 flex-1 text-center">{r.rank === 1 && <Crown className="mx-auto mb-1 size-6 text-gold-mark" aria-hidden />}<Avatar name={r.name} photo={r.photo} className={cx("mx-auto", r.rank === 1 ? "size-16 text-xl" : "size-12")} /><p className="mt-2 truncate px-1 font-medium">{r.name}</p><div className={cx("grow-y num mt-3 flex flex-col justify-end rounded-t-xl pb-4", r.rank === 1 ? "bg-gold-mark text-[#2b1f00]" : "bg-brand-pale text-ink")} style={{ height: `${5 + 5 * (r.points / max)}rem`, animationDelay: `${(3 - r.rank) * 140}ms` }}><span className="text-3xl font-semibold">{r.rank}</span><span>{r.points} points</span></div></li>)}</ol></Panel>}
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted">{FROM.map(([name, tint]) => <span key={name} className="flex items-center gap-2"><Key tint={tint} />{name}</span>)}</div>
-        <Panel className="overflow-hidden"><ol>{rows.map((r) => <Line key={r.id} r={r} me={r.id === user.id} max={max} />)}</ol></Panel>
+        <Panel className="overflow-hidden"><ol>{shown.map((r) => <Line key={r.id} r={r} me={r.id === user.id} max={max} />)}</ol></Panel>{shown.length < rows.length && <ShowAll n={rows.length} href={url(classId, month)} />}
         <p className="mt-4 max-w-[75ch] text-sm text-muted">Points are the marks from the best attempt at each exam and quiz, plus marks from live class questions, plus one for every practice question or design solved.</p>
       </>}
     </>

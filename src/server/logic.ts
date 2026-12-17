@@ -4,9 +4,10 @@ import { testsKey, type LabTest } from "@/lib/checks";
 import { dayKey } from "@/lib/format";
 import book from "@/lib/logic/workbook.json";
 import { isLogicLang, needed, passes, starter, type LevelView, type LogicLang, type LogicSummary, type StageBrief } from "@/lib/logic";
-import { Batch, Solve, User } from "@/lib/models";
+import { Solve } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
-import type { BatchDoc, SolveDoc, UserDoc } from "@/lib/types";
+import type { SolveDoc } from "@/lib/types";
+import { studentIds, studentsTaught } from "./taught";
 
 /** The expected outputs are only read here, on the server. */
 interface Found { id: string; title: string; ask: string; tests: LabTest[]; stage: number; level: number; at: number }
@@ -84,9 +85,7 @@ export const logicSummary = async (user: string) => summarise(await solvesOf(use
 
 /** For teachers: where each of their students is in the workbook. */
 export async function logicStudents(user: ReadyUser) {
-  const classes = await Batch.find({ ...(user.role === "teacher" ? { teacherId: user.id } : {}), archivedAt: null }).select("students").lean<BatchDoc[]>();
-  const people = await User.find({ _id: { $in: [...new Set(classes.flatMap((c) => c.students.map(String)))].slice(0, 400) } }).select("name photo").lean<UserDoc[]>();
-  const rows = await Solve.find({ user: { $in: people.map((p) => p._id) } }).select("-code").lean<SolveDoc[]>(), by = Map.groupBy(rows, (r) => String(r.user));
+  const [people, rows] = await Promise.all([studentsTaught(user), studentIds(user).then((ids) => Solve.find({ user: { $in: ids } }).select("user problem lang tries solvedAt at").lean<SolveDoc[]>())]), by = Map.groupBy(rows, (r) => String(r.user));
   return people.map((p) => {
     const own = by.get(String(p._id)) ?? [], s = summarise(own), at = own.map((r) => +new Date(r.at)).sort((a, b) => b - a)[0], on = s.stages.findLastIndex((x) => x.done > 0);
     return { id: String(p._id), name: p.name, photo: p.photo, solved: s.solved, week: s.week, tries: s.tries, stage: on < 0 ? "" : s.stages[on]!.name, lang: s.langs[0]?.[0] ?? "", last: at ? new Date(at).toISOString() : null };

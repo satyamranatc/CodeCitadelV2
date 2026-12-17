@@ -12,6 +12,16 @@ const str = (d = "") => ({ type: String, default: d });
 const num = (d = 0) => ({ type: Number, default: d });
 const ref = (name: string, required = true) => ({ type: Ref, ref: name, required });
 
+/**
+ * MongoDB hands over only the first 101 rows unless asked for more, and the rest cost another trip. Every list here is read
+ * to its end anyway, so ask for it in one go. A report on 113 students used to make that second trip for each of its lists.
+ */
+const AT_ONCE = 5000;
+mongoose.plugin((s: Schema) => {
+  s.pre("find", function () { if (this.getOptions().batchSize === undefined) this.batchSize(AT_ONCE); });
+  s.pre("aggregate", function () { this.option({ batchSize: AT_ONCE }); });
+});
+
 function model<D>(name: string, schema: Schema, collection?: string): Model<D> {
   return (mongoose.models[name] ?? mongoose.model(name, schema, collection)) as unknown as Model<D>;
 }

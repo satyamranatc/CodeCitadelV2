@@ -14,12 +14,12 @@ export default async function Grades({ params }: PageProps<"/classes/[id]/grades
   const { id } = await params;
   const { batch, canTeach } = await classForPage(id, user);
   if (!canTeach) redirect(`/classes/${id}`);
-  const [students, work, exams] = await Promise.all([
+  const [students, work, [exams, attempts], subs] = await Promise.all([
     User.find({ _id: { $in: batch.students } }).select("name").sort({ name: 1 }).lean<UserDoc[]>(),
     Classwork.find({ batch: id, type: "assignment", status: "published", points: { $ne: null } }).sort({ createdAt: -1 }).lean<ClassworkDoc[]>(),
-    Exam.find({ batches: id, status: { $ne: "draft" }, startDate: { $lte: new Date() } }).sort({ startDate: -1 }).lean<ExamDoc[]>(),
+    Exam.find({ batches: id, status: { $ne: "draft" }, startDate: { $lte: new Date() } }).sort({ startDate: -1 }).lean<ExamDoc[]>().then(async (exams) => [exams, await Attempt.find({ examId: { $in: exams.map((e) => e._id) }, status: { $ne: "in-progress" } }).select("examId studentId score percentage answers.needsReview").lean<AttemptDoc[]>()] as const),
+    Submission.find({ batch: id }).select("classwork student status grade").lean<SubmissionDoc[]>(),
   ]);
-  const [subs, attempts] = await Promise.all([Submission.find({ batch: id }).lean<SubmissionDoc[]>(), Attempt.find({ examId: { $in: exams.map((e) => e._id) }, status: { $ne: "in-progress" } }).select("examId studentId score percentage answers.needsReview").lean<AttemptDoc[]>()]);
   if (!students.length || (!work.length && !exams.length)) return <Empty title="No grades yet">Marks from assignments and exams collect here, one row per student.</Empty>;
   const sub = new Map(subs.map((s) => [`${s.classwork}${s.student}`, s])), att = new Map(attempts.map((a) => [`${a.examId}${a.studentId}`, a]));
   return (

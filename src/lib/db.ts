@@ -31,3 +31,6 @@ export function connectDb() {
   }
   return globalForDb.dbPromise;
 }
+
+// A new server starts connecting while the rest of the page's code is still loading, so its first visitor waits for less.
+if (process.env.VERCEL && process.env.MONGODB_URI && process.env.NEXT_PHASE !== "phase-production-build") connectDb().catch(() => { /* asked again, and reported, by the page itself */ });

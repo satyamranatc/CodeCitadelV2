@@ -6,7 +6,7 @@ import { langOf, spent } from "@/lib/labs";
 import { manage, manageLabs, type Area } from "@/server/manage";
 import { ArrowRight, ChevronLeft } from "./icons";
 import Link from "./link";
-import { Avatar, Badge, Choices, cx, Empty, LinkButton, List, Meter, Panel, Row, Section, TableWrap, td, th } from "./ui";
+import { Avatar, Badge, Choices, cx, Empty, FIRST, LinkButton, List, Meter, Panel, Row, Section, ShowAll, TableWrap, td, th } from "./ui";
 
 type Query = Record<string, string | string[] | undefined>;
 /** Teachers manage these pages. They can still open the students' side, to try it or to show it in class. */
@@ -27,7 +27,7 @@ const Who = ({ r }: { r: { id: string; classId: string; name: string; photo?: st
 export async function ManageView({ user, area, path, sp, thing }: { user: ReadyUser; area: Area; path: string; sp: Query; /** What is counted: "question", "design". */ thing: string }) {
   await connectDb();
   const cls = classIn(sp), idle = sp.show === "idle", step = typeof sp.step === "string" && /^\d{1,3}$/.test(sp.step) ? Number(sp.step) - 1 : -1, m = await manage(user, area, cls, step), one = m.items && m.units[0]!;
-  const url = (c: string, q: boolean, s = one ? step : -1) => { const x = new URLSearchParams({ ...(c && { class: c }), ...(q && { show: "idle" }), ...(s >= 0 && { step: String(s + 1) }) }).toString(); return x ? `${path}?${x}` : path; }, all = m.rows.length, rows = idle ? m.rows.filter((r) => !r.began) : m.rows;
+  const url = (c: string, q: boolean, s = one ? step : -1) => { const x = new URLSearchParams({ ...(c && { class: c }), ...(q && { show: "idle" }), ...(s >= 0 && { step: String(s + 1) }) }).toString(); return x ? `${path}?${x}` : path; }, all = m.rows.length, rows = idle ? m.rows.filter((r) => !r.began) : m.rows, shown = sp.all === "1" ? rows : rows.slice(0, FIRST);
   if (!all && !cls) return <NoStudents />;
   const stuck = m.rows.filter((r) => r.stuck.length > 0).length, average = `${all ? Math.round(m.rows.reduce((n, r) => n + r.done, 0) / all) : 0} of ${m.total}`, word = area === "notes" ? "read" : "finished";
   const seen = (m.items ?? []).filter((x) => x.done + x.stuck > 0), fresh = (m.items ?? []).filter((x) => x.done + x.stuck === 0);
@@ -40,12 +40,12 @@ export async function ManageView({ user, area, path, sp, thing }: { user: ReadyU
       {!m.items && <Section title="How far the class is" className="mb-12"><Panel><ol>{m.units.map((u, i) => <Line key={u.name} href={url(cls, false, i)} name={u.name} about={u.about} part={all ? (u.finished / all) * 100 : 0} label={`${u.finished} of ${all} students finished ${u.name}`} say={`${u.finished} of ${all} finished${u.inside > 0 ? `, ${u.inside} working on it` : ""}`} />)}</ol></Panel></Section>}
       <Section title="Students" className="mb-12" end={<Choices label="Show" items={[{ href: url(cls, false), label: "Everyone", on: !idle }, { href: url(cls, true), label: `Not begun (${all - m.began})`, on: idle }]} />}>
         {!rows.length ? <Empty title={idle ? "Everyone has begun" : "No students in this class yet"} /> : <>
-          <List className="sm:hidden">{rows.map((r) => <Row key={r.id} href={`/classes/${r.classId}/people/${r.id}`} lead={<Avatar name={r.name} photo={r.photo} />} title={r.name} sub={r.began ? `${plural(r.done, thing)} ${word}${one ? "" : r.where && `, ${r.where}`}` : "Not begun"} end={r.at && <span className={cx("text-sm", r.week ? "text-muted" : "text-warn")}>{fmtAgo(r.at)}</span>} />)}</List>
-          <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Student", area === "notes" ? "Read" : "Finished", one ? (area === "notes" ? "Only opened" : "Not there yet") : "Has reached", "Last active"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r.id}>
+          <List className="sm:hidden">{shown.map((r) => <Row key={r.id} href={`/classes/${r.classId}/people/${r.id}`} lead={<Avatar name={r.name} photo={r.photo} />} title={r.name} sub={r.began ? `${plural(r.done, thing)} ${word}${one ? "" : r.where && `, ${r.where}`}` : "Not begun"} end={r.at && <span className={cx("text-sm", r.week ? "text-muted" : "text-warn")}>{fmtAgo(r.at)}</span>} />)}</List>
+          <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Student", area === "notes" ? "Read" : "Finished", one ? (area === "notes" ? "Only opened" : "Not there yet") : "Has reached", "Last active"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{shown.map((r) => <tr key={r.id}>
             <th scope="row" className={`${td} text-left font-medium`}><Who r={r} /></th>
             <td className={`${td} num`}><span className="font-semibold">{r.done}</span> <span className="text-muted">of {m.total}</span></td>
             <td className={td}>{!r.began ? <span className="text-muted">Not begun</span> : one ? (r.stuck.length ? <>{r.stuck.slice(0, 2).join(", ")}{r.stuck.length > 2 && <span className="text-muted"> and {r.stuck.length - 2} more</span>}</> : <span className="text-muted">Nothing</span>) : r.where || <span className="text-muted">Just begun</span>}</td>
-            <td className={`${td} whitespace-nowrap`}>{!r.at ? <span className="text-muted">Never</span> : r.week ? fmtAgo(r.at) : <Badge tone="warn">{fmtAgo(r.at)}</Badge>}</td></tr>)}</tbody></TableWrap></div></>}
+            <td className={`${td} whitespace-nowrap`}>{!r.at ? <span className="text-muted">Never</span> : r.week ? fmtAgo(r.at) : <Badge tone="warn">{fmtAgo(r.at)}</Badge>}</td></tr>)}</tbody></TableWrap></div>{shown.length < rows.length && <ShowAll n={rows.length} href={url(cls, idle)} />}</>}
         {one && stuck > 0 && area !== "notes" && <p className="mt-4 text-muted">{plural(stuck, "student")} tried something here and {stuck === 1 ? "hasn't" : "haven't"} got it right yet. A good place to begin the next class.</p>}
       </Section>
       {m.items ? <Section title={`Every ${thing} in it`}>
@@ -59,7 +59,7 @@ export async function ManageView({ user, area, path, sp, thing }: { user: ReadyU
 /** Labs for teachers: the last 30 days of coding, and the coding problems they gave. */
 export async function LabsReport({ user, sp }: { user: ReadyUser; sp: Query }) {
   await connectDb();
-  const cls = classIn(sp), idle = sp.show === "idle", m = await manageLabs(user, cls), all = m.rows.length, today = dayKey(new Date()), coded = m.rows.filter((r) => r.days > 0).length, rows = idle ? m.rows.filter((r) => !r.days) : m.rows, most = Math.max(1, ...m.langs.map((l) => l.seconds));
+  const cls = classIn(sp), idle = sp.show === "idle", m = await manageLabs(user, cls), all = m.rows.length, today = dayKey(new Date()), coded = m.rows.filter((r) => r.days > 0).length, rows = idle ? m.rows.filter((r) => !r.days) : m.rows, most = Math.max(1, ...m.langs.map((l) => l.seconds)), shown = sp.all === "1" ? rows : rows.slice(0, FIRST);
   const url = (c: string, q: boolean) => { const x = new URLSearchParams({ ...(c && { class: c }), ...(q && { show: "idle" }) }).toString(); return x ? `/labs?${x}` : "/labs"; }, when = (d: string | null) => (!d ? "Not in 30 days" : d === today ? "Today" : fmtDay(d));
   if (!all && !cls) return <NoStudents />;
   return (
@@ -71,9 +71,9 @@ export async function LabsReport({ user, sp }: { user: ReadyUser; sp: Query }) {
       {m.langs.length > 0 && <Section title="Languages they write" className="mb-12"><Panel className="p-5 sm:p-6"><ul className="grid gap-x-10 gap-y-5 sm:grid-cols-2">{m.langs.slice(0, 8).map((l) => <li key={l.key}><span className="mb-1.5 flex justify-between gap-3"><span className="font-medium">{langOf(l.key)?.name ?? l.key}</span><span className="num text-sm text-muted">{plural(l.people, "student")}, {spent(l.seconds)}</span></span><Meter value={(l.seconds / most) * 100} label={`${langOf(l.key)?.name ?? l.key}, ${spent(l.seconds)}`} /></li>)}</ul></Panel></Section>}
       <Section title="Students" end={<Choices label="Show" items={[{ href: url(cls, false), label: "Everyone", on: !idle }, { href: url(cls, true), label: `No code (${all - coded})`, on: idle }]} />}>
         {!rows.length ? <Empty title={idle ? "Everyone wrote code" : "No students in this class yet"} /> : <>
-          <List className="sm:hidden">{rows.map((r) => <Row key={r.id} href={`/classes/${r.classId}/people/${r.id}`} lead={<Avatar name={r.name} photo={r.photo} />} title={r.name} sub={r.seconds ? `${spent(r.seconds)} on ${plural(r.days, "day")}` : "No code yet"} end={<span className={cx("text-sm", r.last ? "text-muted" : "text-warn")}>{when(r.last)}</span>} />)}</List>
-          <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Student", "Coding time", "Days coded", "Programs run", "Mostly in", "Last coded"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r.id}>
-            <th scope="row" className={`${td} text-left font-medium`}><Who r={r} /></th><td className={`${td} num font-semibold whitespace-nowrap`}>{r.seconds ? spent(r.seconds) : <span className="font-normal text-muted">None</span>}</td><td className={`${td} num`}>{r.days}</td><td className={`${td} num`}>{r.runs}</td><td className={td}>{r.lang ? (langOf(r.lang)?.name ?? r.lang) : <span className="text-muted">Nothing yet</span>}</td><td className={`${td} whitespace-nowrap`}>{r.last ? when(r.last) : <Badge tone="warn">{when(null)}</Badge>}</td></tr>)}</tbody></TableWrap></div></>}
+          <List className="sm:hidden">{shown.map((r) => <Row key={r.id} href={`/classes/${r.classId}/people/${r.id}`} lead={<Avatar name={r.name} photo={r.photo} />} title={r.name} sub={r.seconds ? `${spent(r.seconds)} on ${plural(r.days, "day")}` : "No code yet"} end={<span className={cx("text-sm", r.last ? "text-muted" : "text-warn")}>{when(r.last)}</span>} />)}</List>
+          <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Student", "Coding time", "Days coded", "Programs run", "Mostly in", "Last coded"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{shown.map((r) => <tr key={r.id}>
+            <th scope="row" className={`${td} text-left font-medium`}><Who r={r} /></th><td className={`${td} num font-semibold whitespace-nowrap`}>{r.seconds ? spent(r.seconds) : <span className="font-normal text-muted">None</span>}</td><td className={`${td} num`}>{r.days}</td><td className={`${td} num`}>{r.runs}</td><td className={td}>{r.lang ? (langOf(r.lang)?.name ?? r.lang) : <span className="text-muted">Nothing yet</span>}</td><td className={`${td} whitespace-nowrap`}>{r.last ? when(r.last) : <Badge tone="warn">{when(null)}</Badge>}</td></tr>)}</tbody></TableWrap></div>{shown.length < rows.length && <ShowAll n={rows.length} href={url(cls, idle)} />}</>}
       </Section>
     </>
   );

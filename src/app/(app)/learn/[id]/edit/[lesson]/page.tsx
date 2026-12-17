@@ -7,8 +7,6 @@ import { connectDb } from "@/lib/db";
 import { requirePageUser } from "@/lib/session";
 import { lessonFor } from "@/server/courses";
 export const metadata: Metadata = { title: "Edit lesson" };
-/** Drafting notes with AI can take a while. */
-export const maxDuration = 60;
 
 export default async function EditLesson({ params }: PageProps<"/learn/[id]/edit/[lesson]">) {
   const user = await requirePageUser(), { id, lesson } = await params; await connectDb();

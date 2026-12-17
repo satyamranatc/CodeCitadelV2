@@ -7,8 +7,6 @@ import { dayKey } from "@/lib/format";
 import { langOf } from "@/lib/labs";
 import { isLocked } from "@/server/unlock";
 import { labDays, labTask, openLabs } from "@/server/labs";
-/** Checking a program waits for an AI. */
-export const maxDuration = 60;
 export const metadata: Metadata = { title: "New program" };
 
 export default async function NewLab({ searchParams }: PageProps<"/labs/new">) {

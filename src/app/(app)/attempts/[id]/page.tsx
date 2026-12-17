@@ -17,8 +17,6 @@ import { closeOverdue, feedbackFor } from "@/server/feedback";
 import { gradeLeftover } from "@/server/exams";
 import { attemptForPage } from "@/server/results";
 export const metadata: Metadata = { title: "Result" };
-/** Feedback is written after the reply is sent, and needs longer than a page load. */
-export const maxDuration = 60;
 const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
 
 export default async function AttemptPage({ params }: PageProps<"/attempts/[id]">) {

@@ -5,12 +5,13 @@ import { connectDb } from "@/lib/db";
 import { dayKey } from "@/lib/format";
 import { COUNTS, PLAN_LANG, shiftDay, type LabDay as Day } from "@/lib/labs";
 import { testsKey } from "@/lib/checks";
-import { Batch, ClassPlan, Classwork, Lab, LabDay, Submission, User } from "@/lib/models";
+import { Batch, ClassPlan, Classwork, Lab, LabDay, Submission } from "@/lib/models";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
-import type { BatchDoc, ClassPlanDoc, ClassworkDoc, LabDayDoc, LabDoc, SubmissionDoc, UserDoc } from "@/lib/types";
+import type { BatchDoc, ClassPlanDoc, ClassworkDoc, LabDayDoc, LabDoc, SubmissionDoc } from "@/lib/types";
 import { findClass } from "./classes";
 import { inExam } from "./community";
 import { dayState } from "./plan";
+import { studentIds, studentsTaught } from "./taught";
 
 /** Everything of one person's: ids start with theirs, and ";" is the character after ":". */
 const of = (user: string) => ({ $gte: `${user}:`, $lt: `${user};` });
@@ -77,10 +78,8 @@ export async function labTask(user: ReadyUser, classId: string, day: string) {
 
 /** For teachers: how each of their students has practised in the last 30 days. Their code stays private. */
 export async function labStudents(user: ReadyUser) {
-  const classes = await Batch.find({ ...(user.role === "teacher" ? { teacherId: user.id } : {}), archivedAt: null }).select("students").lean<BatchDoc[]>();
-  const people = await User.find({ _id: { $in: [...new Set(classes.flatMap((c) => c.students.map(String)))].slice(0, 400) } }).select("name photo").lean<UserDoc[]>();
-  const today = dayKey(new Date()), month = Array.from({ length: 30 }, (_, i) => shiftDay(today, -i));
-  const rows = await LabDay.find({ _id: { $in: people.flatMap((p) => month.map((d) => `${p._id}:${d}`)) } }).lean<LabDayDoc[]>();
+  const ids = await studentIds(user), today = dayKey(new Date()), month = Array.from({ length: 30 }, (_, i) => shiftDay(today, -i));
+  const [people, rows] = await Promise.all([studentsTaught(user), LabDay.find({ _id: { $in: ids.flatMap((id) => month.map((d) => `${id}:${d}`)) } }).lean<LabDayDoc[]>()]);
   const by = Map.groupBy(rows, (r) => r._id.slice(0, -11));
   return people.map((p) => {
     const own = (by.get(String(p._id)) ?? []).map(view), langs: Record<string, number> = {};

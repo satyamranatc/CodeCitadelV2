@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Form from "next/form";
-import QRCode from "qrcode";
 import { Button, Panel } from "@/components/ui";
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
@@ -32,7 +31,7 @@ export default async function Verify({ searchParams }: PageProps<"/verify">) {
   const { id } = await searchParams;
   const number = (typeof id === "string" ? id : "").replace(/\s+/g, "").toUpperCase().slice(0, 60);
   const { cert, error } = number ? await check(number) : { cert: null, error: "" };
-  const qr = cert ? await QRCode.toString(`${process.env.APP_BASE_URL ?? "http://localhost:3000"}/verify?id=${encodeURIComponent(number)}`, { type: "svg", margin: 0, color: { dark: "#312e81", light: "#ffffff" } }) : "";
+  const qr = cert ? await (await import("qrcode")).default.toString(`${process.env.APP_BASE_URL ?? "http://localhost:3000"}/verify?id=${encodeURIComponent(number)}`, { type: "svg", margin: 0, color: { dark: "#312e81", light: "#ffffff" } }) : "";
   return (
     <div className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="text-3xl">Verify a certificate</h1><p className="mt-2 text-muted">Type the number printed on the certificate, or scan its QR code with your phone.</p>

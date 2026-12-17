@@ -1,16 +1,15 @@
 import "server-only";
 import { shiftDay } from "@/lib/labs";
 import { dayKey } from "@/lib/format";
-import { Batch } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
-import type { BatchDoc } from "@/lib/types";
 import { designStudents } from "./design";
 import { labStudents } from "./labs";
 import { logicStudents } from "./logic";
+import { classesTaught } from "./taught";
 
 /** For teachers: what every student has practised, from Labs and the workbook together, with the quietest ones easy to find. */
 export async function trackStudents(user: ReadyUser, classId?: string) {
-  const classes = await Batch.find({ ...(user.role === "teacher" ? { teacherId: user.id } : {}), archivedAt: null }).select("name students").sort({ name: 1 }).lean<BatchDoc[]>();
+  const classes = await classesTaught(user);
   const [labs, logic, drawn] = await Promise.all([labStudents(user), logicStudents(user), designStudents(classes)]), solved = new Map(logic.map((l) => [l.id, l])), week = shiftDay(dayKey(new Date()), -6);
   const rows = labs.flatMap((p) => {
     const own = classes.filter((c) => c.students.some((s) => String(s) === p.id)), at = classId ? own.find((c) => String(c._id) === classId) : own[0];

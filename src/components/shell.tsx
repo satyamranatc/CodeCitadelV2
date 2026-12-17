@@ -5,7 +5,7 @@ import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
 import Link from "./link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { Suspense, use, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
@@ -30,17 +30,23 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
 const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/"));
 
+export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
+type News = Promise<MenuNews>;
+/** Shows something the server is still counting, once it arrives. The menu itself never waits for it. */
+const Late = ({ news, children }: { news: News; children: (n: MenuNews) => ReactNode }) => <Suspense fallback={null}><Arrived news={news}>{children}</Arrived></Suspense>;
+const Arrived = ({ news, children }: { news: News; children: (n: MenuNews) => ReactNode }) => children(use(news));
+
 type Tip = { label: string; top: number } | null;
 /** Folded, every icon stays in its row and only the words fade, so nothing jumps up or down. */
-function NavList({ role, unread, mail, folded = false, onGo, tip }: { role: Role; unread: number; mail: number; folded?: boolean; onGo?: () => void; tip?: (t: Tip) => void }) {
+function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: News; folded?: boolean; onGo?: () => void; tip?: (t: Tip) => void }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   const show = (e: { currentTarget: HTMLElement }, label: string) => { if (!folded) return; const r = e.currentTarget.getBoundingClientRect(); tip?.({ label, top: r.top + r.height / 2 }); };
   return (
     <LayoutGroup id={id}>{[...NAV[role], ["", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
       <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="relative mb-1 px-4 text-sm! font-medium! whitespace-nowrap text-muted [font-stretch:100%]"><span className={cx("transition-opacity duration-200", folded && "opacity-0")}>{title}</span><span aria-hidden className={cx("absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 bg-line-strong transition-opacity duration-200", !folded && "opacity-0")} /></h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
-        const on = active(path, href), count = href === "/community" ? unread : href === "/messages" ? mail : 0;
+        const on = active(path, href), kind = href === "/community" ? "unread" : href === "/messages" ? "mail" : null;
         return (
-          <li key={href}><Link href={href} onClick={() => { tip?.(null); onGo?.(); }} onMouseEnter={(e) => show(e, label)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) show(e, label); }} onMouseLeave={() => tip?.(null)} onBlur={() => tip?.(null)} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} className="size-[1.3rem] shrink-0" /><span className={cx("truncate transition-opacity duration-200", folded && "opacity-0")}>{label}</span>{count > 0 && <span aria-label={`${count} unread`} className={cx("num inline-flex", folded ? "absolute top-0.5 right-0.5 scale-90" : "ml-auto", " min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-semibold", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Link></li>
+          <li key={href}><Link href={href} onClick={() => { tip?.(null); onGo?.(); }} onMouseEnter={(e) => show(e, label)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) show(e, label); }} onMouseLeave={() => tip?.(null)} onBlur={() => tip?.(null)} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} className="size-[1.3rem] shrink-0" /><span className={cx("truncate transition-opacity duration-200", folded && "opacity-0")}>{label}</span>{kind && <Late news={news}>{({ [kind]: count }) => count > 0 && <span aria-label={`${count} unread`} className={cx("num inline-flex", folded ? "absolute top-0.5 right-0.5 scale-90" : "ml-auto", " min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-semibold", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Late>}</Link></li>
         );
       })}</ul></div>))}
     </LayoutGroup>
@@ -101,7 +107,7 @@ function AppBar({ role }: { role: Role }) {
   );
 }
 
-function TabBar({ role, unread, mail, name, photo }: { role: Role; unread: number; mail: number; name: string; photo?: string }) {
+function TabBar({ role, news, name, photo }: { role: Role; news: News; name: string; photo?: string }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   const tabs = TABS[role], inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
   const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
@@ -110,11 +116,11 @@ function TabBar({ role, unread, mail, name, photo }: { role: Role; unread: numbe
     <LayoutGroup id={id}>
       <m.nav data-shell layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden", "grid-cols-5")} aria-label="Main">
         {tabs.map(([href, label, Icon]) => {
-          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams"), count = href === "/community" ? unread : 0;
-          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</span>{label}</Link>;
+          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams");
+          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{href === "/community" && <Late news={news}>{({ unread: count }) => count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</Late>}</span>{label}</Link>;
         })}
-        <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<span className="relative"><Menu className="my-1 size-5.5" aria-hidden />{mail > 0 && <span role="img" aria-label="New messages" className="absolute top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-danger" />}</span>More</button>}>
-          {(close) => <><NavList role={role} unread={unread} mail={mail} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} photo={photo} role={role} /></div><SignOut /></div></>}
+        <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<span className="relative"><Menu className="my-1 size-5.5" aria-hidden /><Late news={news}>{({ mail }) => mail > 0 && <span role="img" aria-label="New messages" className="absolute top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-danger" />}</Late></span>More</button>}>
+          {(close) => <><NavList role={role} news={news} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} photo={photo} role={role} /></div><SignOut /></div></>}
         </Modal>
       </m.nav>
     </LayoutGroup>
@@ -122,7 +128,7 @@ function TabBar({ role, unread, mail, name, photo }: { role: Role; unread: numbe
 }
 
 /** The menu on a wide screen. It folds to icons by itself on pages that need the room, and the arrow on its edge overrules that. */
-function SideMenu({ folded, onFold, role, unread, mail, name, photo }: { folded: boolean; onFold: () => void; role: Role; unread: number; mail: number; name: string; photo?: string }) {
+function SideMenu({ folded, onFold, role, news, name, photo }: { folded: boolean; onFold: () => void; role: Role; news: News; name: string; photo?: string }) {
   const here = usePathname(), list = useRef<HTMLElement>(null), [tip, setTip] = useState<Tip>(null), words = cx("transition-opacity duration-200", folded && "pointer-events-none opacity-0");
   // A short window hides the end of the menu, so the page you are on is brought into view.
   useEffect(() => {
@@ -134,7 +140,7 @@ function SideMenu({ folded, onFold, role, unread, mail, name, photo }: { folded:
     <aside data-shell className={cx("sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface py-4 transition-[padding] duration-300 ease-out lg:flex print:hidden", folded ? "px-2.5" : "px-4")}>
       <button onClick={() => { setTip(null); onFold(); }} aria-expanded={!folded} aria-controls="side-menu" aria-label={folded ? "Open the menu" : "Fold the menu"} title={folded ? "Open the menu" : "Fold the menu"} className="absolute top-8 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-muted shadow-sm transition-colors before:absolute before:-inset-2 hover:border-brand hover:text-brand-strong"><ChevronLeft className={cx("size-4 transition-transform duration-300", folded && "rotate-180")} aria-hidden /></button>
       <Link href="/dashboard" aria-label="CodeCitadel home" className="relative mb-5 flex min-h-11 items-center overflow-hidden px-4 pt-2"><span className={words}><Wordmark /></span><Image src="/icon.svg" alt="" width={32} height={32} unoptimized className={cx("absolute left-1/2 size-8 -translate-x-1/2 transition-[opacity,scale] duration-300", !folded && "scale-75 opacity-0")} /></Link>
-      <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} unread={unread} mail={mail} folded={folded} tip={setTip} /></m.nav>
+      <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} news={news} folded={folded} tip={setTip} /></m.nav>
       {role !== "admin" && !folded && <GetApp />}
       <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
         {folded ? <Link href="/settings" aria-label={`${name}, settings`} className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div>}
@@ -147,25 +153,30 @@ function SideMenu({ folded, onFold, role, unread, mail, name, photo }: { folded:
 
 /** A teacher's coding problem opens in Labs by its id, and homework is never locked. */
 const isWork = (path: string) => /^\/labs\/[a-f\d]{24}$/.test(path);
-export function Shell({ name, photo, role, unlock, menu, unread = 0, mail = 0, children }: { /** How this person left the menu. */ menu: MenuChoice; unlock: Unlock | null; unread?: number; mail?: number; name: string; photo?: string; role: Role; children: React.ReactNode }) {
-  const [tool, setTool] = useState<string | null>(null), shut = unlock?.open === false;
+/** Whether the practice tools are open this week, kept where every press on a link can look. */
+function Lock({ unlock, shutRef, tool, close }: { unlock: Unlock | null; shutRef: RefObject<boolean>; tool: string | null; close: () => void }) {
+  useEffect(() => { shutRef.current = unlock?.open === false; }, [shutRef, unlock]);
+  return <><RememberUnlock unlock={unlock} />{unlock?.open === false && <UnlockPopup unlock={unlock} tool={tool} close={close} />}</>;
+}
+export function Shell({ name, photo, role, menu, news, children }: { /** How this person left the menu. */ menu: MenuChoice; news: News; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+  const [tool, setTool] = useState<string | null>(null), shutRef = useRef(false);
   const here = usePathname(), wide = isWide(useGoing() || here), [choice, setChoice] = useState(menu), folded = wide ? choice.wide : choice.rest;
   const fold = () => { const next = { ...choice, [wide ? "wide" : "rest"]: !folded }; setChoice(next); document.cookie = `${MENU_COOKIE}=${writeMenu(next)}; path=/; max-age=31536000; samesite=lax`; };
   // One listener for every link on every page, so nothing new has to remember to ask.
   const stopLocked = (e: MouseEvent) => {
-    const a = shut && (e.target as Element).closest?.("a"), to = a ? new URL(a.href, location.href) : null, name = to?.origin === location.origin && !isWork(to.pathname) ? lockedName(to.pathname) : null;
+    const a = shutRef.current && (e.target as Element).closest?.("a"), to = a ? new URL(a.href, location.href) : null, name = to?.origin === location.origin && !isWork(to.pathname) ? lockedName(to.pathname) : null;
     if (name) { e.preventDefault(); e.stopPropagation(); stay(); setTool(name); }
   };
   return (
     <div onClickCapture={stopLocked} className={cx("app min-h-dvh transition-[grid-template-columns] duration-300 ease-out lg:grid print:block!", folded ? "lg:grid-cols-[5.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]")}>
-      <Going /><RememberMe /><RememberUnlock unlock={unlock} />{shut && <UnlockPopup unlock={unlock} tool={tool} close={() => setTool(null)} />}
+      <Going /><RememberMe /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <SideMenu folded={folded} onFold={fold} role={role} unread={unread} mail={mail} name={name} photo={photo} />
+      <SideMenu folded={folded} onFold={fold} role={role} news={news} name={name} photo={photo} />
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />
         <main id="main" className={cx(isWide(here) ? "max-w-[86rem]" : "max-w-6xl", "mx-auto px-4 py-6 sm:px-8 sm:py-9 has-data-workspace:max-w-none has-data-workspace:py-4 lg:has-data-workspace:px-5")}>{children}</main>
       </div>
-      <TabBar role={role} unread={unread} mail={mail} name={name} photo={photo} />
+      <TabBar role={role} news={news} name={name} photo={photo} />
     </div>
   );
 }
