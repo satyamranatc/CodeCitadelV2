@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, ChevronLeft, Lock } from "@/components/icons";
+import { BackToManage } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { cx, PageHeader } from "@/components/ui";
 import { COURSES, isCourse, isOpen, keyOf, nextUp, percentOf } from "@/lib/speaking";
@@ -17,6 +18,7 @@ export default async function SpeakingCoursePage({ params }: Props) {
   const doc = await progressOf(user.id), passed = passedOf(doc), { title, about, levels } = COURSES[course], next = nextUp(course, passed), staff = user.role !== "student";
   return (
     <div className="mx-auto max-w-4xl">
+      {staff && <BackToManage href="/communication" />}
       <Link href="/communication" className="inline-flex min-h-11 items-center gap-1.5 text-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" />Communication</Link>
       <PageHeader title={title} lead={about} />
       <ol className="space-y-5">{levels.map((l, i) => {

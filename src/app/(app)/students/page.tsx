@@ -18,7 +18,7 @@ export default async function Students({ searchParams }: PageProps<"/students">)
   const facts: [string, string | number][] = [["Practised this week", `${all.length - away} of ${all.length}`], ["Questions solved this week", all.reduce((n, r) => n + r.week, 0)], ["Coding time in 30 days", spent(all.reduce((n, r) => n + r.seconds, 0))]];
   return (
     <>
-      <PageHeader title="Student progress" art={<RoadArt name="plant" />} lead="What each student has practised in Labs, the workbook and design practice. Open a name for their full report card."><LinkButton variant="secondary" href="/problems">See the workbook</LinkButton><LinkButton variant="secondary" href="/design">Designs</LinkButton><LinkButton variant="secondary" href="/certificates">Certificates</LinkButton><LinkButton variant="secondary" href="/labs">Open Labs</LinkButton></PageHeader>
+      <PageHeader title="Student progress" art={<RoadArt name="plant" />} lead="What each student has practised in Labs, the workbook and design practice. Open a name for their full report card."><LinkButton variant="secondary" href="/certificates">Certificates</LinkButton></PageHeader>
       {!all.length && !cls ? <Empty title="No students yet">Share a class code, and everyone who joins shows up here.</Empty> : <>
         <Panel className="mb-6 p-5 sm:p-6"><dl className="grid gap-5 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-muted">{k}</dt><dd className="num text-2xl font-semibold [font-stretch:112%]">{v}</dd></div>)}</dl></Panel>
         <div className="mb-4 flex flex-wrap items-center gap-3">

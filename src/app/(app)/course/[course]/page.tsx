@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BackToManage } from "@/components/manage-view";
 import { PathMapView } from "@/components/path/map";
 import { RoadArt } from "@/components/roadmap-art";
 import { Empty, PageHeader } from "@/components/ui";
@@ -12,5 +13,5 @@ export default async function CourseMap({ params }: PageProps<"/course/[course]"
   const user = await openLabs(), p = pathOf((await params).course);
   if (!p) notFound();
   if (!user) return <><PageHeader title={p.name} art={<RoadArt name={p.art} />} /><Empty title="Courses are closed during your exam">They open again as soon as you submit.</Empty></>;
-  return <PathMapView p={await mapOf(user, p)} />;
+  return <>{user.role !== "student" && <BackToManage href="/learn" />}<PathMapView p={await mapOf(user, p)} /></>;
 }

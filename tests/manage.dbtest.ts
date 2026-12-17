@@ -1,11 +1,12 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { Attempt, Batch, Exam, Question, Solve, User } from "@/lib/models";
+import { dayKey } from "@/lib/format";
+import { Attempt, Batch, Classwork, Exam, LabDay, Question, ReadDay, Solve, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { testFromOld } from "@/server/actions/exams";
 import { logicStages } from "@/server/logic";
-import { manage, type Area } from "@/server/manage";
+import { manage, manageLabs, type Area } from "@/server/manage";
 
 let me: ReadyUser;
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -26,13 +27,28 @@ beforeAll(async () => {
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
 test("a teacher sees only their own students, and the admin sees everyone", async () => {
-  const first = logicStages()[0]!.ids;
+  const first = logicStages()[0]!.items.map((x) => x.id);
   await Solve.create([{ _id: "s1", user: asha.id, problem: first[0], solvedAt: new Date(), at: new Date() }, { _id: "s2", user: asha.id, problem: first[1], at: new Date() }] as object[]);
   const m = await manage(teacher, "practice");
   expect(m.rows.map((r) => [r.name, r.done, r.began])).toEqual([["Asha", 1, true], ["Ravi", 0, false]]);
   expect(m).toMatchObject({ began: 1, week: 1 }); expect(m.units[0]).toMatchObject({ inside: 1, finished: 0 });
   expect((await manage(other, "practice")).rows).toHaveLength(0); expect((await manage(admin, "practice")).rows).toHaveLength(2);
-  for (const area of ["design", "data", "paths", "speaking"] as Area[]) { const x = await manage(teacher, area); expect(x.rows).toHaveLength(2); expect(x.total).toBeGreaterThan(0); expect(x.units.every((u) => u.items > 0)).toBe(true); }
+  const step = await manage(teacher, "practice", "", 0);
+  expect(step.items!.slice(0, 3).map((x) => [x.done, x.stuck])).toEqual([[1, 0], [0, 1], [0, 0]]); expect(step.rows.map((r) => [r.done, r.stuck.length])).toEqual([[1, 1], [0, 0]]);
+  expect((await manage(teacher, "practice", "", 1)).began).toBe(0);
+  for (const area of ["design", "data", "paths", "speaking", "notes"] as Area[]) { const x = await manage(teacher, area); expect(x.rows).toHaveLength(2); expect(x.total).toBeGreaterThan(0); expect(x.units.every((u) => u.items > 0)).toBe(true); }
+});
+
+test("reading and coding reports count only the teacher's students", async () => {
+  const day = dayKey(new Date());
+  await ReadDay.create([{ _id: `${asha.id}:${day}`, seconds: 70, pages: { "sql/group-by": 60, "sql/first-queries": 5 }, at: new Date() }, { _id: `${asha.id}:2026-01-02`, seconds: 28, pages: { "sql/first-queries": 28 }, at: new Date("2026-01-02") }] as object[]);
+  await LabDay.create({ _id: `${ravi.id}:${day}`, seconds: 300, runs: 4, ok: 3, lines: 20, langs: { python: 300 }, at: new Date() } as object);
+  const work = (await Classwork.create({ batch: (await Batch.findOne().lean())!._id, author: teacher.id, createdBy: teacher.id, type: "assignment", status: "published", title: "Sum", code: { lang: "python", starter: "", tests: [{ input: "1", output: "1" }] } } as object)) as unknown as { _id: Types.ObjectId };
+  await Submission.create({ classwork: work._id, batch: (await Batch.findOne().lean())!._id, student: ravi.id, status: "turned_in", check: { passed: 1, total: 1 } } as object);
+  expect((await manage(teacher, "notes")).rows[0]).toMatchObject({ name: "Asha", done: 2, where: "SQL" });
+  const labs = await manageLabs(teacher);
+  expect(labs.rows.find((r) => r.name === "Ravi")).toMatchObject({ seconds: 300, runs: 4, lang: "python" }); expect(labs.langs).toEqual([{ key: "python", seconds: 300, people: 1 }]); expect(labs.work).toMatchObject([{ title: "Sum", in: 1, of: 2, right: 1 }]);
+  expect(await manageLabs(other)).toMatchObject({ rows: [], work: [] });
 });
 
 test("a new test is made from old ones, without repeats and only from the teacher's own", async () => {

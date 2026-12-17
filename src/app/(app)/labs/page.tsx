@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight } from "@/components/icons";
 import { CodingDays, LangMark } from "@/components/lab-bits";
 import Link from "@/components/link";
+import { asStudent, BackToManage, LabsReport, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { Badge, cx, Empty, LinkButton, List, Meter, PageHeader, Panel, Row, Section } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
@@ -18,20 +19,23 @@ const Pick = ({ lang: l }: { lang: (typeof LANGS)[number] }) => (
 const GRID = "grid grid-cols-2 gap-3 xl:grid-cols-3";
 const about = (w: { lang: string; seconds: number; runs: number }) => [langOf(w.lang)?.name, w.seconds >= 60 && spent(w.seconds), w.runs > 0 && `run ${plural(w.runs, "time")}`].filter(Boolean).join(", ");
 
-export default async function Labs() {
+export default async function Labs({ searchParams }: PageProps<"/labs">) {
   const user = await openLabs();
   if (!user) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} /><Empty title="Labs is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  const sp = await searchParams, staff = user.role !== "student";
+  if (staff && !asStudent(sp)) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} lead="Who is writing code, in which language, and how the coding problems you gave are going."><SeeAsStudent href="/labs" /></PageHeader><LabsReport user={user} sp={sp} /></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) {
     const work = await labProblems(user);
     return <><PageHeader title="Labs" art={<RoadArt name="robot" />} />{work.length > 0 && <Section title="Problems from your teacher" className="mb-8"><List>{work.map((p) => <Row key={p.id} href={`/labs/${p.id}`} lead={<LangMark lang={p.lang} />} title={p.title} sub={[p.where, p.due && `due ${fmtDateTime(p.due)}`].filter(Boolean).join(", ")} />)}</List></Section>}<Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Labs" /></Panel></>;
   }
-  const staff = user.role !== "student", [days, work, tasks, problems, marked] = await Promise.all([labDays(user.id), labWork(user), labTasks(user), labProblems(user), labMarked(user)]);
+  const [days, work, tasks, problems, marked] = await Promise.all([labDays(user.id), labWork(user), labTasks(user), labProblems(user), labMarked(user)]);
   const today = dayKey(new Date()), s = labStats(days, today), top = s.langs.filter(([, v]) => v >= 60).slice(0, 4), last = work[0];
   const facts: [string, string | number][] = [["This week", spent(s.week)], ["Days in a row", s.streak], ["Lines written", s.lines.toLocaleString("en-IN")], ["Times run", s.runs.toLocaleString("en-IN")]];
   return (
     <>
-      <PageHeader title="Labs" art={<RoadArt name="robot" />} lead="Write code and run it right here. There's nothing to install.">{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
+      {staff && <BackToManage href="/labs" />}
+      <PageHeader title="Labs" art={<RoadArt name="robot" />} lead="Write code and run it right here. There's nothing to install."></PageHeader>
       <div className={cx("grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-10", !staff && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
         <div className="space-y-10">
           {last && <Panel className="flex flex-wrap items-center gap-4 p-5 sm:p-6"><LangMark lang={last.lang} className="size-14 text-xl" /><div className="min-w-0 flex-1 basis-44"><p className="text-sm text-muted">Carry on, {fmtAgo(last.at)}</p><h2 className="truncate text-2xl">{last.title}</h2><p className="text-muted">{about(last)}</p></div><LinkButton href={`/labs/${last.id}`} className="max-sm:w-full">Open<ArrowRight aria-hidden /></LinkButton></Panel>}

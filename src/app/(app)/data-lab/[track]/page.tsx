@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Buddy } from "@/components/exam-report";
 import { ArrowRight, Check, Lock, Play } from "@/components/icons";
 import Link from "@/components/link";
+import { BackToManage } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { Road, Trail } from "@/components/roadmap-view";
 import { Badge, Choices, cx, Empty, LinkButton, PageHeader, Panel } from "@/components/ui";
@@ -31,6 +32,7 @@ export default async function DataTrackPage({ params }: PageProps<"/data-lab/[tr
   const staff = user.role !== "student", p = pathOf(track, await dataLabRows(user.id), staff), current = p.next?.level ?? 1;
   return (
     <>
+      {staff && <BackToManage href="/data-lab" />}
       <header className="mb-8 overflow-hidden rounded-3xl bg-brand-soft p-5 sm:p-8">
         <div className="flex items-center gap-6"><div className="min-w-0 flex-1">
           <div className="flex"><Choices label="Path" items={[{ href: "/data-lab/sql", on: track === "sql", label: "SQL" }, { href: "/data-lab/python", on: track === "python", label: "Python Libraries" }]} /></div>

@@ -85,7 +85,7 @@ export async function labStudents(user: ReadyUser) {
   return people.map((p) => {
     const own = (by.get(String(p._id)) ?? []).map(view), langs: Record<string, number> = {};
     for (const d of own) for (const [k, v] of Object.entries(d.langs)) langs[k] = (langs[k] ?? 0) + v;
-    return { id: String(p._id), name: p.name, photo: p.photo, seconds: own.reduce((n, d) => n + d.seconds, 0), runs: own.reduce((n, d) => n + d.runs, 0), lines: own.reduce((n, d) => n + d.lines, 0), days: own.filter((d) => d.seconds >= COUNTS).length, last: own.map((d) => d.day).sort().at(-1) ?? null, lang: Object.entries(langs).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null };
+    return { id: String(p._id), name: p.name, photo: p.photo, langs, seconds: own.reduce((n, d) => n + d.seconds, 0), runs: own.reduce((n, d) => n + d.runs, 0), lines: own.reduce((n, d) => n + d.lines, 0), days: own.filter((d) => d.seconds >= COUNTS).length, last: own.map((d) => d.day).sort().at(-1) ?? null, lang: Object.entries(langs).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null };
   }).sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name));
 }
 
