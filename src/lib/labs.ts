@@ -26,6 +26,8 @@ export const LANGS: LabLang[] = [
   one("dart", "Dart", "Da", "#0369a1", "Flutter apps", "main.dart", `void main() {\n  print("Hello, world");\n}`),
   one("bash", "Bash", "$_", "#3f6212", "Terminal commands", "main.sh", `name="Asha"\necho "Hello, $name"`),
 ];
+/** Written in exams only. Nothing outside Power BI can run it, so it is never offered in Labs. */
+export const DAX = one("dax", "DAX", "DAX", "#8a6a00", "Formulas in Power BI", "measure.dax", "Total = ");
 export const langOf = (key: string) => LANGS.find((l) => l.key === key);
 /** The language to practise a ready syllabus in. */
 export const PLAN_LANG: Record<string, string> = { python: "python", java: "java", html: "html", css: "html", javascript: "html", web: "html" };

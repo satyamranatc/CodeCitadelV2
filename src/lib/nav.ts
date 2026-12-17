@@ -14,3 +14,22 @@ export interface MenuChoice { wide: boolean; rest: boolean }
 const FIRST: MenuChoice = { wide: true, rest: false };
 export const readMenu = (saved?: string): MenuChoice => (/^[01]{2}$/.test(saved ?? "") ? { wide: saved![0] === "1", rest: saved![1] === "1" } : FIRST);
 export const writeMenu = (c: MenuChoice) => `${Number(c.wide)}${Number(c.rest)}`;
+
+const AUTH_PREFIXES = ["/login", "/onboarding", "/name", "/verify-email", "/pending", "/auth"];
+
+/** Validates an internal redirect target so open-redirect and auth-loop paths are rejected. */
+export function safeReturnTo(raw?: string | null, fallback = "/dashboard"): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\") || /[\r\n]/.test(raw)) {
+    return fallback;
+  }
+  const path = raw.split("?")[0] ?? raw;
+  if (AUTH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return fallback;
+  return raw;
+}
+
+/** Appends a validated `returnTo` query parameter to an internal auth route. */
+export function withReturnTo(path: string, returnTo?: string | null): string {
+  const safe = safeReturnTo(returnTo, "");
+  if (!safe) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}returnTo=${encodeURIComponent(safe)}`;
+}

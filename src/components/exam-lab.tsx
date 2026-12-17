@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { canCheck, gradeRows, type CheckRow, type RunResult } from "@/lib/checks";
-import { langOf } from "@/lib/labs";
+import { DAX, langOf } from "@/lib/labs";
 import { runTests } from "./checks";
 import { CodeArea } from "./code-area";
 import { Check, Play, X } from "./icons";
@@ -28,7 +28,7 @@ type Shown = { kind: "run"; r: RunResult } | { kind: "tests"; rows: CheckRow[] }
  * pasting is noticed, and typing never looks like leaving the page. Only running needs the compiler.
  */
 export function ExamLab({ language, value, samples, onChange }: { language: string; value: string; samples: { input: string; output: string }[]; onChange: (code: string) => void }) {
-  const key = keyOf(language), lang = langOf(key), can = canCheck(key), file = key === "html" ? "index.html" : (lang?.files[0]!.name ?? "code.txt");
+  const key = keyOf(language), lang = key === DAX.key ? DAX : langOf(key), can = canCheck(key), file = key === "html" ? "index.html" : (lang?.files[0]!.name ?? "code.txt");
   const [input, setInput] = useState(samples[0]?.input ?? ""), [busy, setBusy] = useState<"" | "run" | "tests">(""), [slow, setSlow] = useState(false), [shown, setShown] = useState<Shown | null>(null), [line, setLine] = useState<number | null>(null), box = useRef<HTMLDivElement>(null), alive = useRef(true);
   useEffect(() => { alive.current = true; if (can) void import("@/lib/runner").then((m) => m.warm(key)); return () => { alive.current = false; }; }, [can, key]);
   const reads = /Scanner|BufferedReader|\binput\s*\(|scanf|cin\s*>>|gets|readline|stdin/.test(value) || Boolean(input);

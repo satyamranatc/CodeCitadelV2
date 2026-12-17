@@ -15,13 +15,16 @@ import { ownsSheet } from "@/lib/sheet-owner";
 import type { UserDoc } from "@/lib/types";
 import { checkFace, refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
+import { safeReturnTo } from "@/lib/nav";
 
 /** A role can be chosen once. Teachers then wait for an admin; nobody can pick "admin". */
 export async function chooseRole(formData: FormData) {
   const user = await getUser();
+  const raw = formData.get("returnTo");
+  const returnTo = safeReturnTo(typeof raw === "string" ? raw : null);
   if (!user) redirect("/login");
   await setRole(user.id, formData.get("role"));
-  redirect("/dashboard");
+  redirect(returnTo);
 }
 async function setRole(id: string, value: unknown) {
   const role = z.enum(["teacher", "student"]).parse(value);
@@ -110,7 +113,8 @@ export async function removeSheetKey() {
 export async function devSignIn(formData: FormData) {
   if (!devAuthEnabled) return;
   (await cookies()).set(DEV_COOKIE, String(formData.get("id")), { httpOnly: true, sameSite: "lax", path: "/" });
-  redirect("/dashboard");
+  const raw = formData.get("returnTo");
+  redirect(safeReturnTo(typeof raw === "string" ? raw : null));
 }
 export async function signOut() {
   if (devAuthEnabled && (await cookies()).has(DEV_COOKIE)) {

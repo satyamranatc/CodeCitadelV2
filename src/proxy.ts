@@ -3,7 +3,32 @@ import { auth0 } from "@/lib/auth0";
 
 /** Runs the Auth0 SDK: serves /auth/* and keeps the session fresh. Pages do their own role checks. */
 export async function proxy(request: NextRequest) {
-  return auth0 ? auth0.middleware(request) : NextResponse.next();
+  const currentPath = request.nextUrl.pathname + request.nextUrl.search;
+  if (!auth0) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-pathname", currentPath);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+  const res = await auth0.middleware(request);
+  if (!request.nextUrl.pathname.startsWith("/auth/") && res.headers.get("x-middleware-next") === "1") {
+    const existing = res.headers.get("x-middleware-override-headers");
+    if (existing) {
+      const keys = existing.split(",");
+      if (!keys.includes("x-pathname")) keys.push("x-pathname");
+      res.headers.set("x-middleware-override-headers", keys.join(","));
+      res.headers.set("x-middleware-request-x-pathname", currentPath);
+    } else {
+      const keys: string[] = [];
+      request.headers.forEach((value, key) => {
+        res.headers.set(`x-middleware-request-${key}`, value);
+        keys.push(key);
+      });
+      res.headers.set("x-middleware-request-x-pathname", currentPath);
+      if (!keys.includes("x-pathname")) keys.push("x-pathname");
+      res.headers.set("x-middleware-override-headers", keys.join(","));
+    }
+  }
+  return res;
 }
 
 /**

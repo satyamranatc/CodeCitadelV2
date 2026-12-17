@@ -7,6 +7,7 @@ import { connectDb } from "@/lib/db";
 import { devAuthEnabled } from "@/lib/dev-auth";
 import { User } from "@/lib/models";
 import { getUser } from "@/lib/session";
+import { safeReturnTo, withReturnTo } from "@/lib/nav";
 import type { UserDoc } from "@/lib/types";
 import { devSignIn } from "@/server/actions/account";
 
@@ -18,10 +19,13 @@ const COPY = {
 } as const;
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
-  if (await getUser()) redirect("/dashboard");
-  const as = (await searchParams).as === "teacher" ? "teacher" : "student";
+  const sp = await searchParams;
+  const returnTo = safeReturnTo(typeof sp.returnTo === "string" ? sp.returnTo : null, "");
+  if (await getUser()) redirect(returnTo || "/dashboard");
+  const as = sp.as === "teacher" ? "teacher" : "student";
   const [title, lead, other, otherLabel] = COPY[as];
-  const to = (signup: boolean) => `/auth/login?returnTo=${encodeURIComponent(`/onboarding?as=${as}`)}${signup ? "&screen_hint=signup" : ""}`;
+  const afterAuth = withReturnTo(`/onboarding?as=${as}`, returnTo);
+  const to = (signup: boolean) => `/auth/login?returnTo=${encodeURIComponent(afterAuth)}${signup ? "&screen_hint=signup" : ""}`;
   let people: UserDoc[] = [];
   if (devAuthEnabled) { await connectDb(); people = await User.find({ role: { $ne: null } }).sort({ role: -1, name: 1 }).limit(40).lean<UserDoc[]>(); }
   return (
@@ -33,10 +37,10 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <a className={buttonClass("primary")} href={to(false)}>Sign in</a><a className={buttonClass("secondary")} href={to(true)}>Create {as === "teacher" ? "a teacher" : "a student"} account</a>
         </div>
       ) : <p className="mt-8 rounded-lg bg-warn-soft p-4 text-warn">Sign-in isn&rsquo;t set up on this server yet. Add the Auth0 settings listed in the README.</p>}
-      <a className="mt-6 self-start font-medium text-brand-strong underline underline-offset-4" href={`/login?as=${other}`}>{otherLabel}</a>
+      <a className="mt-6 self-start font-medium text-brand-strong underline underline-offset-4" href={withReturnTo(`/login?as=${other}`, returnTo)}>{otherLabel}</a>
       {devAuthEnabled && (
         <section className="mt-10 border-t border-line pt-6"><h2>Local test accounts</h2><p className="mt-1 text-sm text-muted">Shown only in development, with DEV_AUTH=1.</p>
-          <form action={devSignIn} className="mt-3 grid gap-1">{people.map((p) => <button key={String(p._id)} name="id" value={String(p._id)} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-left hover:bg-sunken"><Avatar name={p.name} className="size-8 text-xs" /><span className="font-medium">{p.name}</span><span className="ml-auto text-sm text-muted">{p.role}</span></button>)}</form>
+          <form action={devSignIn} className="mt-3 grid gap-1">{returnTo && <input type="hidden" name="returnTo" value={returnTo} />}{people.map((p) => <button key={String(p._id)} name="id" value={String(p._id)} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-left hover:bg-sunken"><Avatar name={p.name} className="size-8 text-xs" /><span className="font-medium">{p.name}</span><span className="ml-auto text-sm text-muted">{p.role}</span></button>)}</form>
         </section>
       )}
     </Gate>

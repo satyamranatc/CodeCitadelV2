@@ -18,8 +18,8 @@ export interface ExamValues {
 }
 const Block = ({ title, children }: { title: string; children: React.ReactNode }) => <fieldset className="grid gap-5 border-t border-line pt-7 sm:grid-cols-2"><legend className="float-left mb-1 w-full text-xl font-semibold [font-stretch:114%] sm:col-span-2">{title}</legend>{children}</fieldset>;
 /** "Core Java" is a Java exam. Only said when the subject is clear, so a teacher's own choice stays. */
-const langIn = (s: string) => ([["javascript", /\b(java\s?script|js|react|node)\b/i], ["java", /\bjava\b/i], ["python", /\bpython\b/i], ["cpp", /c\+\+|\bcpp\b/i], ["sql", /\b(sql|dbms|database)\b/i], ["html", /\b(html|css)\b/i], ["c", /\bc (programming|language)\b/i]] as const).find(([, r]) => r.test(s))?.[0];
-const LANGS = ["python", "javascript", "java", "c", "cpp", "sql", "html"];
+const langIn = (s: string) => ([["dax", /\b(power\s?bi|dax)\b/i], ["javascript", /\b(java\s?script|js|react|node)\b/i], ["java", /\bjava\b/i], ["python", /\bpython\b/i], ["cpp", /c\+\+|\bcpp\b/i], ["sql", /\b(sql|dbms|database)\b/i], ["html", /\b(html|css)\b/i], ["c", /\bc (programming|language)\b/i]] as const).find(([, r]) => r.test(s))?.[0];
+const LANGS = ["python", "javascript", "java", "c", "cpp", "sql", "html", "dax"];
 
 export function ExamForm({ value, classes }: { value: ExamValues; classes: { id: string; name: string }[] }) {
   const { pending, run } = useAction(); const router = useRouter();

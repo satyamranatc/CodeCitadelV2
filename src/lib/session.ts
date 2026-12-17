@@ -10,6 +10,7 @@ import { connectDb } from "./db";
 import { DEV_COOKIE, devAuthEnabled } from "./dev-auth";
 import { User } from "./models";
 import { nameProblem, tidyName } from "./person-name";
+import { withReturnTo } from "./nav";
 import { googlePhoto } from "./photo";
 import type { Role, UserDoc } from "./types";
 
@@ -109,10 +110,11 @@ export type ReadyUser = SessionUser & { role: Role };
 /** For pages: sends the visitor to whichever step they still need to finish. */
 export async function requirePageUser(...roles: Role[]): Promise<ReadyUser> {
   const result = await lookup();
-  if (result.state === "anonymous") redirect("/login");
+  const back = (await headers()).get("x-pathname");
+  if (result.state === "anonymous") redirect(withReturnTo("/login", back));
   if (result.state !== "ok") redirect("/verify-email");
   const { user } = result;
-  if (!user.role) redirect("/onboarding");
+  if (!user.role) redirect(withReturnTo("/onboarding", back));
   if (!user.approved) redirect("/pending");
   if (roles.length && !roles.includes(user.role)) redirect("/dashboard");
   return user as ReadyUser;

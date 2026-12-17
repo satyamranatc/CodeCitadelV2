@@ -1,9 +1,9 @@
-import { COUNTS, labWeeks, langOf, shade, spent, type LabDay } from "@/lib/labs";
+import { COUNTS, DAX, labWeeks, langOf, shade, spent, type LabDay } from "@/lib/labs";
 import { fmtDay } from "@/lib/format";
 import { cx } from "./ui";
 
 export function LangMark({ lang, className = "size-11 text-base" }: { lang: string; className?: string }) {
-  const l = langOf(lang), tint = l?.tint ?? "#4f46e5";
+  const l = lang === DAX.key ? DAX : langOf(lang), tint = l?.tint ?? "#4f46e5";
   return <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-xl font-semibold", className)} style={{ background: `color-mix(in oklab, ${tint} 13%, var(--surface))`, color: `color-mix(in oklab, ${tint} 70%, var(--ink))` }}>{l?.short ?? "?"}</span>;
 }
 
