@@ -1,12 +1,15 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Certificate, Group, Member, User } from "@/lib/models";
+import SubjectPage from "@/app/(app)/admin/subjects/[id]/page";
+import Subjects from "@/app/(app)/admin/subjects/page";
+import { Certificate, Group, Member, Subject, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { pausePosting, removeMember } from "@/server/actions/community";
 import { pickRole } from "@/server/actions/account";
 import { removeFromGroup } from "@/server/actions/groups";
 import { addTeacher, removeTeacher, saveCertificate, setCertificateStatus } from "@/server/actions/office";
+import { subjectOf } from "@/server/classes";
 import { profile } from "@/server/community";
 import { reachable } from "@/server/messages";
 
@@ -97,4 +100,12 @@ test("nobody can make themselves a teacher", async () => {
   const u = await make("student"); await User.updateOne({ _id: u.id }, { role: null }); me = u;
   expect((await pickRole({ role: "teacher" })).ok).toBe(false); expect((await User.findById(u.id).lean())!.role).toBeNull();
   expect((await pickRole({ role: "student" })).ok).toBe(true); expect((await User.findById(u.id).lean())!.role).toBe("student");
+});
+
+test("subjects from the original site open even when whole lists are missing", async () => {
+  const ids = [new Types.ObjectId(), new Types.ObjectId()];
+  await Subject.collection.insertMany([{ _id: ids[0], name: "Old, no lists" }, { _id: ids[1], name: "Old, half a list", modules: [{ _id: new Types.ObjectId(), title: "One" }], assignments: [{ code: "A1", title: "First" }] }] as never[]);
+  await as(admin, () => Subjects());
+  for (const id of ids) { await as(admin, () => SubjectPage({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({}) })); expect(await subjectOf({ subjectId: id } as never)).toMatchObject({ name: expect.stringContaining("Old") }); }
+  expect((await subjectOf({ subjectId: ids[1] } as never))!.assignments[0]).toMatchObject({ parts: [], guidelines: [] });
 });

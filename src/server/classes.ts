@@ -6,6 +6,7 @@ import { UserError } from "@/lib/action";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Batch, LiveSession, Subject, User } from "@/lib/models";
+import { wholeSubject } from "@/lib/whole-subject";
 import type { ReadyUser } from "@/lib/session";
 import { planProgress } from "./plan";
 import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc, UserDoc } from "@/lib/types";
@@ -68,7 +69,8 @@ export async function listClasses(user: ReadyUser, archived = false) {
 export type ClassCard = Awaited<ReturnType<typeof listClasses>>[number];
 
 export async function subjectOf(batch: Pick<BatchDoc, "subjectId">) {
-  return batch.subjectId ? Subject.findById(batch.subjectId as Id).lean<SubjectDoc>() : null;
+  const s = batch.subjectId ? await Subject.findById(batch.subjectId as Id).lean<SubjectDoc>() : null;
+  return s && wholeSubject(s);
 }
 export const subjectOptions = async () => {
   await connectDb();
