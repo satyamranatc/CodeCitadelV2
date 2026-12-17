@@ -6,8 +6,8 @@ part: Advanced Networking Concepts
 `10.0.1.0/24` describes a whole **range**. The number after the slash says how many bits belong to the network. The rest is for the devices.
 
 @art subnet
-{"ip":"10.0.1.37","prefix":24}
-Pull the slider from /24 to /25, /26, /27. With each step to the right, the number of devices is cut in half.
+{"ip":"10.0.1.37","prefix":26}
+A /24 holds 254 devices. Each extra bit for the network cuts that in half, so a /26 holds 62.
 @end
 
 There's only one formula:
@@ -57,8 +57,6 @@ Cut `192.168.10.0/24` into **four** equal parts.
 
 ### "In which subnet is …?"
 Where does `192.168.10.100/26` belong? Go up in steps of 64: 0, **64**, 128. 100 lies between 64 and 128. So it's the network `.64`, with the devices .65 to .126 and the broadcast .127.
-
-Check it with the calculator at the top: type in the address, and set the slider to /26.
 
 ## In the cloud
 This is how a small VPC is usually planned:

@@ -89,7 +89,5 @@ export function CopyCode({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return <button type="button" aria-label={done ? "Copied" : "Copy the code"} title={done ? "Copied" : "Copy the code"} onClick={() => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }, () => {})} className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-line hover:text-ink">{done ? <Copied aria-hidden className="size-4.5 text-brand" /> : <Copy aria-hidden className="size-4.5" />}</button>;
 }
-/** The way back to Courses, for someone who is signed in. */
-export function ToCourses() { return useSyncExternalStore(never, readIn, none) ? <Link href="/learn" className="inline-flex min-h-11 items-center px-3 font-medium text-brand-strong">My courses</Link> : null; }
 /** These pages are the same for everyone, so this browser says whether someone is signed in. */
 export function WayIn() { return useSyncExternalStore(never, readIn, none) ? <LinkButton href="/dashboard">My home</LinkButton> : <LinkButton href="/login">Sign in</LinkButton>; }

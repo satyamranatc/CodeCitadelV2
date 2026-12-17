@@ -14,7 +14,7 @@ From bottom to top. If a stop is fine, you never have to look below it again.
 No water from the tap. You don't tear open the wall at once. Do the neighbours have water? Is the main tap open? The tank full? One stop after the other, and you find the valve.
 :::
 
-Try the plan once in your head:
+The plan, in the order you should follow:
 
 @art order
 {"items":["Ask: is it only me, or everyone?","Does the name give the right address?","Is port 443 open?","Is the certificate valid?","Which status code comes back?","What does the log of the app say?"]}

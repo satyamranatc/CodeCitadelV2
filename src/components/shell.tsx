@@ -28,7 +28,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
-const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/"));
 
 type Tip = { label: string; top: number } | null;
 /** Folded, every icon stays in its row and only the words fade, so nothing jumps up or down. */
@@ -75,7 +75,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "design" && parts[1]) return ["/design", "Design practice"];
   if (parts[0] === "projects" && parts[1]) return ["/projects", "Project ideas"];
   if (parts[0] === "learn" && parts[2]) return [`/learn/${parts[1]}`, "Course"];
-  if (parts[0] === "learn" && parts[1]) return ["/learn?tab=videos", "Courses"];
+  if ((parts[0] === "learn" || parts[0] === "course") && parts[1]) return ["/learn", "Courses"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];

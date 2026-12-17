@@ -44,7 +44,7 @@ So 192.168.1.14 and 192.168.1.80 are neighbours. 192.168.**2**.80 isn't.
 
 @art subnet
 {"ip":"192.168.1.14","prefix":24}
-Blue is the street, yellow is the house number. Move the slider: the more blue, the fewer devices fit in.
+Blue is the street, yellow is the house number. The more blue, the fewer devices fit in.
 @end
 
 The short form `/24` means "the first 24 bits are the network". We'll calculate with it properly in chapter 34.

@@ -12,7 +12,7 @@ A letter from the boss. The boss writes, the secretary puts it into an envelope,
 :::
 
 ## TCP/IP Model
-This is the model that's really used. Play it, and watch how a request is wrapped up.
+This is the model that's really used. Follow how a request is wrapped up.
 
 @art envelope
 {}

@@ -10,11 +10,11 @@ You type `https://codecitadel.in` and press Enter. Go through it once, step by s
 The address in step 3 is only an example. All this usually takes less than a second.
 @end
 
-Now try it from memory.
+The whole list, short enough to learn. Cover it and say it from memory.
 
 @art order
 {"items":["The browser takes the address apart","DNS finds the IP address","TCP opens a connection","TLS agrees on a secret","The browser sends GET /","The server answers with HTML","CSS, JavaScript and pictures are fetched","The page is drawn"]}
-If you can do this without a mistake, you've understood more than most people who use the web every day.
+If you can say it without a mistake, you've understood more than most people who use the web every day.
 @end
 
 ## Packets: cutting data into pieces

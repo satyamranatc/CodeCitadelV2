@@ -9,7 +9,7 @@ Behind it is one single number with 32 bits. We only write it in four parts beca
 
 @art subnet
 {"ip":"192.168.1.10","prefix":24}
-Each box is a switch, on or off. Type in your own address. What the colours mean comes in the next chapter.
+Each box is a switch, on or off. What the colours mean comes in the next chapter.
 @end
 
 An address has two parts, like a phone number with its area code: first **which network**, then **which device** in it. Routers only look at the first part. That's why they don't need a list of all computers in the world.

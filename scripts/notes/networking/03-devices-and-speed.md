@@ -31,14 +31,14 @@ This is the part of the chapter that makes you a better web developer.
 - **Latency:** how long one trip takes. The length of the road. Measured as a **round trip**, there and back.
 - **Throughput:** what really arrives in the end. The road with all its traffic.
 
-Play with it. Which slider helps for the film, and which one for the small files?
+Here are two downloads on three lines. Look at which change helps the film, and which one helps the small files.
 
 @art speed
 {}
 A wide road doesn't make the trip shorter.
 @end
 
-For many small files, the waiting counts, not the width. Set the latency to 200 ms and double the bandwidth: nearly nothing happens. That's why websites with sixty small files feel slow even on a fast line, and why later chapters (HTTP/2, CDN, caching) are all about **making fewer or shorter trips**.
+For many small files, the waiting counts, not the width. Make the road ten times wider and nearly nothing happens. Make it shorter and the wait almost disappears. That's why websites with sixty small files feel slow even on a fast line, and why later chapters (HTTP/2, CDN, caching) are all about **making fewer or shorter trips**.
 
 Even light needs time. Through a glass cable from India to the east coast of the USA and back it takes at least about 120 ms, and in practice about 200 ms. No tariff can change that. Only a server that's closer can.
 

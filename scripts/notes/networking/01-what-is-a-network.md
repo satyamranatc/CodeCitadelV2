@@ -9,7 +9,7 @@ A **network** is simply: computers that are connected, and that have agreed on h
 
 @art net
 {"nodes":[["you","You","laptop",34,90],["r","Router","router",108,90],["isp","Provider","office",182,90],["net","Internet","globe",256,90],["srv","Server","server",326,90]],"links":[["you","r"],["r","isp"],["isp","net"],["net","srv"]],"zones":[[8,36,134,124,"Your home"]],"routes":[{"name":"Ask","path":["you","r","isp","net","srv"],"say":"Your request travels through your router and your provider to a server somewhere in the world."},{"name":"Ask and answer","path":["you","r","isp","net","srv"],"back":true,"say":"The answer comes back in the same way: server, internet, provider, router, you."}]}
-Tap a button and watch the packet. You'll meet each of these stops again.
+The trips a packet can make. You'll meet each of these stops again.
 @end
 
 ::: class
