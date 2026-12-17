@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { ArrowRight, Play } from "@/components/icons";
 import { Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
@@ -11,14 +12,17 @@ import { unlockOf } from "@/server/unlock";
 const TITLE = "Data Analytics and Science";
 export const metadata: Metadata = { title: TITLE };
 
-export default async function DataLabHub() {
+export default async function DataLabHub({ searchParams }: PageProps<"/data-lab">) {
   const user = await openLabs();
   if (!user) return <><PageHeader title={TITLE} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title={TITLE} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
-  const staff = user.role !== "student", p = await dataPaths(user);
+  const staff = user.role !== "student", sp = await searchParams;
+  if (staff && !asStudent(sp)) return <><PageHeader title={TITLE} lead="SQL and Python questions for data students, level by level. Give them as homework inside a class."><SeeAsStudent href="/data-lab" /></PageHeader><ManageView user={user} area="data" path="/data-lab" sp={sp} thing="question" /></>;
+  const p = await dataPaths(user);
   return (
     <>
+      {staff && <BackToManage href="/data-lab" />}
       <PageHeader title={TITLE} lead="Two paths, level by level. Start with SQL to get data out of a database, then use pandas to open a file, clean it, study it and draw it." />
       <div className="grid gap-5 md:grid-cols-2">{([["sql", p.sql], ["python", p.python]] as const).map(([id, x]) => {
         const t = TRACKS[id];

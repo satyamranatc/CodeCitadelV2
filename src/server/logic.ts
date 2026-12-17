@@ -15,6 +15,8 @@ const BY = new Map(ALL.map((p) => [p.id, p])), LEVELS = book.flatMap((s, stage) 
 export const LOGIC_TOTAL = ALL.length;
 /** For the homework picker: every level with its questions, and nothing that gives an answer away. */
 export const logicLevels = () => book.flatMap((s) => s.levels.map((l) => ({ name: `${s.name}: ${l.name}`, items: l.problems.map(({ id, title, ask }) => ({ id, title, ask })) })));
+/** Each stage with the ids of its questions, for counting. */
+export const logicStages = () => book.map((s) => ({ name: s.name, goal: s.goal, ids: s.levels.flatMap((l) => l.problems.map((p) => p.id)) }));
 export const logicWhere = (p: Found) => `${book[p.stage]!.name}: ${book[p.stage]!.levels[p.level]!.name}`;
 export const problemOf = (id: string) => BY.get(id) ?? null;
 export const solveId = (user: string, problem: string, lang: string) => `${user}:${problem}:${lang}`;

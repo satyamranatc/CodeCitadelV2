@@ -32,7 +32,7 @@ export const User = model<T.UserDoc>("User", new Schema({
   auth0Id: String, externalId: String,
   username: String, password: { type: String, select: false },
   role: { type: String, enum: ["admin", "teacher", "student", null], default: null },
-  isApproved: { type: Boolean, default: false },
+  isApproved: { type: Boolean, default: false }, addedAsTeacher: Date,
   class: str(),
   rollNumber: { type: String, default: () => `STU-${Math.floor(100000 + Math.random() * 900000)}` },
   profileImage: str(), photo: String, photoHidden: Boolean, photoCustom: Boolean, enrolledSubjects: { type: [String], default: [] },

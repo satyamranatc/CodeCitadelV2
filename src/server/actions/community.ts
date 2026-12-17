@@ -6,6 +6,7 @@ import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
 import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
 import { rateLimit } from "@/lib/rate-limit";
+import { roleOf } from "@/lib/admins";
 import type { ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
@@ -139,8 +140,8 @@ export async function clearReports(input: unknown) {
   return run(["teacher", "admin"], z.object({ id: zId, what: z.enum(["post", "reply"]) }), input, async ({ id, what }, user) => {
     const row = what === "post" ? await Post.findById(id).select("author").lean<PostDoc>() : await Reply.findById(id).select("author").lean<ReplyDoc>();
     if (!row) return;
-    const author = await User.findById(row.author).select("role").lean<UserDoc>();
-    if (!canModerate(user, author?.role ?? "student")) throw new UserError("Only the office can review this one.");
+    const author = await User.findById(row.author).select("role email").lean<UserDoc>();
+    if (!canModerate(user, (author && roleOf(author)) ?? "student")) throw new UserError("Only the office can review this one.");
     await (what === "post" ? Post.updateOne({ _id: id }, { $set: { reports: [] } }) : Reply.updateOne({ _id: id }, { $set: { reports: [] } }));
     refresh();
     return { message: "Kept" };
@@ -192,8 +193,8 @@ export async function saveBio(input: unknown) {
 }
 export async function pausePosting(input: unknown) {
   return run(["teacher", "admin"], toggle, input, async ({ id, on }, user) => {
-    const target = await User.findById(id).select("role").lean<UserDoc>();
-    if (!target || id === user.id || !canModerate(user, target.role)) throw new UserError("You can't change this person's access.");
+    const target = await User.findById(id).select("role email").lean<UserDoc>();
+    if (!target || id === user.id || !canModerate(user, roleOf(target))) throw new UserError("You can't change this person's access.");
     await Member.updateOne({ _id: id }, { $set: { paused: on, strikes: [] } }, { upsert: true });
     refresh();
     return { message: on ? "Posting paused" : "Posting allowed again" };
@@ -203,9 +204,9 @@ export async function pausePosting(input: unknown) {
 export async function removeMember(input: unknown) {
   return run(["teacher", "admin"], toggle, input, async ({ id, on }, user) => {
     if (id === user.id) throw new UserError("You can't remove yourself.");
-    const target = await User.findById(id).select("role").lean<UserDoc>();
+    const target = await User.findById(id).select("role email").lean<UserDoc>();
     if (!target) throw new UserError("That person doesn't exist.");
-    if (target.role !== "student") throw new UserError("Only students can be removed from the community.");
+    if (roleOf(target) !== "student") throw new UserError("Only students can be removed from the community.");
     await Member.updateOne({ _id: id }, { $set: { removed: on } }, { upsert: true });
     refresh();
     return { message: on ? "Student removed from the community" : "Student restored to the community" };

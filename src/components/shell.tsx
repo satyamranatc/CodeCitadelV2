@@ -19,12 +19,12 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
-  student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL]], ["Learn", [COURSES, ROADMAP, ["/problems", "Practice", Dumbbell], COMM, ["/labs", "Labs", Code2], NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [COURSES, EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]]],
-  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [COURSES, EXAMS, BANK, NOTES, ROADMAP, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, ["/labs", "Labs", Code2], NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, COMM, IDEAS, NOTES, ROADMAP]]],
+  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, COMM, IDEAS, NOTES, ROADMAP]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
@@ -67,6 +67,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[2] === "labs") return parts[3] ? [`/classes/${parts[1]}/labs`, "Saved programs"] : [`/classes/${parts[1]}/live`, "Live class"];
   if (parts[0] === "classes" && parts[2] === "people" && parts[3]) return [`/classes/${parts[1]}/people`, "People"];
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
+  if (parts[0] === "question-bank" && parts[1]) return ["/question-bank", "Question bank"];
   if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
   if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
   if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "sql" ? "SQL" : "Python Libraries"];

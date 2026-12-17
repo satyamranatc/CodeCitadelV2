@@ -1,6 +1,7 @@
 import "server-only";
 import mongoose, { isValidObjectId } from "mongoose";
 import { Group, Member, User } from "@/lib/models";
+import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { GroupDoc, Id, MemberDoc, Role, UserDoc } from "@/lib/types";
 
@@ -16,12 +17,12 @@ export async function groupMembers(id: string, user: ReadyUser): Promise<GroupMe
   const g = await Group.findById(id).select("members").lean<GroupDoc>();
   if (!g?.members.length) return [];
   const [users, me] = await Promise.all([
-    User.find({ _id: { $in: g.members } }).select("name role photo").sort({ name: 1 }).lean<UserDoc[]>(),
+    User.find({ _id: { $in: g.members } }).select("name role email photo").sort({ name: 1 }).lean<UserDoc[]>(),
     Member.findById(user.id).select("following").lean<MemberDoc>(),
   ]);
   const followed = new Set((me?.following ?? []).map(String));
   return users.map((u) => {
-    const uid = String(u._id), role = u.role ?? "student";
+    const uid = String(u._id), role = roleOf(u) ?? "student";
     return { id: uid, name: u.name, role, photo: u.photo, isMe: uid === user.id, isFollowed: followed.has(uid), canRemove: isStaff(user) && role === "student" && uid !== user.id };
   });
 }

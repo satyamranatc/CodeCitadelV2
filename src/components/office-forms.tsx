@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { nameProblem } from "@/lib/person-name";
 import { updateProfile, uploadPhoto } from "@/server/actions/account";
-import { saveCertificate, updateCallback } from "@/server/actions/office";
+import { addTeacher, saveCertificate, updateCallback } from "@/server/actions/office";
 import { saveSubject } from "@/server/actions/syllabus";
 import { Modal, useAction } from "./client";
 import { ImagePlus } from "./icons";
@@ -19,6 +19,18 @@ export function CertificateEditor({ value, trigger }: { value: CertValues; trigg
       {!value.id && <Field label="Certificate number (optional)" hint="Leave empty to create one."><input className="field uppercase" name="certificateId" maxLength={40} /></Field>}
       <div className="grid gap-5 sm:grid-cols-3"><Field label="Issued on"><input className="field" type="date" name="issueDate" required defaultValue={value.issueDate} /></Field><Field label="Duration"><input className="field" name="duration" placeholder="3 months" maxLength={80} defaultValue={value.duration} /></Field><Field label="Grade"><input className="field" name="grade" maxLength={40} defaultValue={value.grade} /></Field></div>
       <Field label="Remarks (optional)"><input className="field" name="remarks" maxLength={300} defaultValue={value.remarks} /></Field><Button type="submit" disabled={pending}>{value.id ? "Save certificate" : "Issue certificate"}</Button></form>}</Modal>
+  );
+}
+/** Teachers can't sign themselves up, so this is the only door. */
+export function AddTeacher({ canEmail }: { canEmail: boolean }) {
+  const { pending, run } = useAction();
+  return (
+    <Modal title="Add a teacher" trigger={<Button>Add a teacher</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => addTeacher({ email: f.get("email"), name: f.get("name"), invite: f.get("invite") === "on" }), close); }}>
+      <p className="text-muted">If this person already has an account, it becomes a teacher account now. If not, it&rsquo;s ready the first time they sign in with this email.</p>
+      <Field label="Email they sign in with"><input className="field" type="email" name="email" required maxLength={200} autoComplete="off" placeholder="name@gmail.com" /></Field>
+      <Field label="Name (optional)" hint="Used only if they don't have an account yet."><input className="field" name="name" maxLength={100} autoComplete="off" /></Field>
+      {canEmail && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="invite" defaultChecked className="size-5 accent-brand" />Email them an invite</label>}
+      <Button type="submit" disabled={pending}>Add teacher</Button></form>}</Modal>
   );
 }
 /** The same rule the server checks, shown while typing is done instead of after a round trip. */

@@ -1,4 +1,5 @@
 import "server-only";
+import { adminEmails } from "@/lib/admins";
 import { cache } from "react";
 import { examPhase } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveResponse, Submission, User } from "@/lib/models";
@@ -59,7 +60,7 @@ export async function teacherHome(user: ReadyUser) {
     Attempt.find({ examId: { $in: examIds }, status: "in-progress" }).select("examId").lean<AttemptDoc[]>(),
     Submission.find({ batch: { $in: classIds }, status: "turned_in" }).select("classwork batch").lean<SubmissionDoc[]>(),
     LiveResponse.countDocuments({ batch: { $in: classIds }, pendingReview: true }),
-    user.role === "admin" ? User.countDocuments({ role: "teacher", isApproved: false }) : 0,
+    user.role === "admin" ? User.countDocuments({ role: "teacher", isApproved: false, email: { $nin: adminEmails() } }) : 0,
     user.role === "admin" ? CallbackRequest.countDocuments({ status: "pending" }) : 0,
     Batch.distinct("students", { ...own, archivedAt: null }).then((ids) => ids.length),
     Classwork.find({ batch: { $in: classIds }, status: "published", dueAt: { $gte: now, $lt: soon } }).select("title batch dueAt").lean<ClassworkDoc[]>(),

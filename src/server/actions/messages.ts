@@ -5,6 +5,7 @@ import { z } from "zod";
 import { run, UserError, zId, zText } from "@/lib/action";
 import { Block, Chat, ChatMessage, ChatReport, Member, Notice, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
+import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/types";
 import { aethriaAnswers } from "../aethria";
@@ -28,7 +29,7 @@ export async function sendMessage(input: unknown) {
     refuseBadWords(text);
     const [other, apart, them] = await Promise.all([reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>()]);
     // The same words whether they blocked you or left, so nobody learns from this that they were blocked.
-    if (!other || apart.includes(to) || them?.removed) throw new UserError("You can't message this person.");
+    if (!other || apart.includes(to) || (them?.removed && roleOf(other) === "student")) throw new UserError("You can't message this person.");
     if (await followGap(user, other)) throw new UserError(`You can chat once you and ${other.name.split(" ")[0]} follow each other.`);
     const id = chatOf(user.id, to);
     if (!(await Chat.exists({ _id: id }))) {
@@ -109,8 +110,8 @@ export async function closeReport(input: unknown) {
   return run(["teacher", "admin"], z.object({ id: z.string().regex(/^[a-f\d]{24}:[a-f\d]{24}$/) }), input, async ({ id }, user) => {
     const r = await ChatReport.findById(id).select("author").lean<ChatReportDoc>();
     if (!r) return;
-    const author = await User.findById(r.author).select("role").lean<UserDoc>();
-    if (String(r.author) === user.id || !canModerate(user, author?.role ?? "student")) throw new UserError("Only the office can review this one.");
+    const author = await User.findById(r.author).select("role email").lean<UserDoc>();
+    if (String(r.author) === user.id || !canModerate(user, (author && roleOf(author)) ?? "student")) throw new UserError("Only the office can review this one.");
     await ChatReport.deleteOne({ _id: id });
     revalidatePath("/community/reports");
     return { message: "Closed" };

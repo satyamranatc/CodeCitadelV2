@@ -2,11 +2,21 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { roleOf } from "@/lib/admins";
 import { run, UserError, zId, zOptional, zText, type Result } from "@/lib/action";
 import { connectDb } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
 import { CallbackRequest, Certificate, User } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import type { ReadyUser } from "@/lib/session";
+import type { UserDoc } from "@/lib/types";
+import { AETHRIA } from "@/lib/aethria";
 
+/** A teacher looks after the certificates they issued. The admin looks after all of them, and the old ones with no name on them. */
+async function changeCertificate(id: string, user: ReadyUser, change: object) {
+  const r = await Certificate.updateOne({ _id: id, ...(user.role !== "admin" && { issuedBy: user.id }) }, change);
+  if (!r.matchedCount) throw new UserError("Only the teacher who issued this certificate, or the office, can change it.");
+}
 export async function saveCertificate(input: unknown) {
   const schema = z.object({
     id: zId.optional(), certificateId: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{0,40}$/, "Use letters, numbers and hyphens only."), studentName: zText(120, "Student name"),
@@ -14,7 +24,7 @@ export async function saveCertificate(input: unknown) {
   });
   return run(["teacher", "admin"], schema, input, async ({ id, certificateId, issueDate, ...d }, user) => {
     const doc = { ...d, issueDate: new Date(issueDate) };
-    if (id) await Certificate.updateOne({ _id: id }, doc);
+    if (id) await changeCertificate(id, user, doc);
     else {
       const number = certificateId || `TPS-${new Date().getFullYear()}-${randomBytes(4).toString("hex").toUpperCase()}`;
       if (await Certificate.exists({ certificateId: number })) throw new UserError("That certificate number is already in use.");
@@ -26,13 +36,51 @@ export async function saveCertificate(input: unknown) {
 }
 /** Certificates are revoked, never deleted, so a check on an old number still gives an honest answer. */
 export async function setCertificateStatus(input: unknown) {
-  return run(["teacher", "admin"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }) => {
-    await Certificate.updateOne({ _id: id }, { status });
+  return run(["teacher", "admin"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }, user) => {
+    await changeCertificate(id, user, { status });
     revalidatePath("/certificates");
     return { message: status === "valid" ? "Certificate restored" : "Certificate revoked" };
   });
 }
 
+/**
+ * Gives an email address a teacher account. If the person already signs in with it, theirs becomes one now. If not, the account
+ * waits under that address and is theirs the first time they sign in with it.
+ */
+export async function addTeacher(input: unknown) {
+  const schema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email("Enter a full email address, like name@gmail.com.").max(200)), name: zOptional(100), invite: z.boolean().default(true) });
+  return run(["admin"], schema, input, async ({ email, name, invite }, user) => {
+    const known = await User.findOne({ email }).lean<UserDoc>();
+    if (email === AETHRIA.email) throw new UserError("That address belongs to Aethria.");
+    if (known && roleOf(known) === "admin") throw new UserError("That's an admin account. An admin can already do everything a teacher can.");
+    if (known?.role === "teacher" && known.isApproved) throw new UserError(`${known.name} is already a teacher.`);
+    const now = { role: "teacher" as const, isApproved: true, addedAsTeacher: new Date() };
+    if (known) await User.updateOne({ _id: known._id }, { $set: now });
+    else await User.create({ ...now, email, name: name || email.split("@")[0]! });
+    if (invite) await rateLimit("teacher-invite", user.id, 40, 86_400);
+    const sent = invite && (await sendEmail({
+      to: email, subject: "You're a teacher on CodeCitadel", heading: "Your teacher account is ready",
+      body: `${user.name} at The Prime Step has given you a teacher account. Sign in with this email address (${email}) and you can create classes, homework and exams.`,
+      ctaLabel: "Sign in", ctaPath: "/login",
+    }));
+    revalidatePath("/admin/people");
+    const who = known ? `${known.name} is a teacher now` : "Teacher added. The account opens when they sign in with this email";
+    return { message: `${who}.${sent ? " Invite sent." : invite ? " The invite email didn't go out, so tell them yourself." : ""}` };
+  });
+}
+/** Turns a teacher, or someone who asked to be one, into a student. An added email nobody has signed in with is simply forgotten. */
+export async function removeTeacher(input: unknown) {
+  return run(["admin"], z.object({ id: zId }), input, async ({ id }) => {
+    const u = await User.findOne({ _id: id, role: "teacher" }).lean<UserDoc>();
+    if (!u) throw new UserError("This person isn't a teacher any more. Reload the page.");
+    if (roleOf(u) === "admin") throw new UserError("That's an admin account.");
+    // Asked again in the delete itself, in case they sign in at this very moment.
+    const forgotten = u.addedAsTeacher && !u.auth0Id && !u.externalId && (await User.deleteOne({ _id: id, role: "teacher", auth0Id: null, externalId: null })).deletedCount;
+    if (!forgotten) await User.updateOne({ _id: id, role: "teacher" }, { $set: { role: "student", isApproved: true }, $unset: { addedAsTeacher: 1 } });
+    revalidatePath("/admin/people");
+    return { message: forgotten ? "Invite removed" : `${u.name} is a student now` };
+  });
+}
 export async function setTeacherApproval(input: unknown) {
   return run(["admin"], z.object({ id: zId, approved: z.boolean() }), input, async ({ id, approved }) => {
     await User.updateOne({ _id: id, role: "teacher" }, { isApproved: approved });

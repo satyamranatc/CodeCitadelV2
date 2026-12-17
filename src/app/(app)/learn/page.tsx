@@ -3,12 +3,13 @@ import { NewCourse } from "@/components/courses";
 import { ArrowRight, Check } from "@/components/icons";
 import Link from "@/components/link";
 import { WORLD } from "@/components/path/world";
+import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
-import { Badge, Button, Choices, cx, Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
+import { Badge, Button, Choices, cx, Empty, LinkButton, List, Meter, PageHeader, Panel, Row, Section, TableWrap, td, th } from "@/components/ui";
 import { COURSE_LEVELS, howLong, TOPICS } from "@/lib/courses";
 import { connectDb } from "@/lib/db";
 import { plural } from "@/lib/format";
-import { isStaff, requirePageUser } from "@/lib/session";
+import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import { courses, goOn, topicNames, type CourseCard } from "@/server/courses";
 import { journeys, type JourneyCard } from "@/server/path";
 export const metadata: Metadata = { title: "Courses" };
@@ -17,13 +18,31 @@ const TINT = ["bg-brand-soft", "bg-gold-soft", "bg-[#dcf5ea] dark:bg-[#0a2c20]"]
 /** Courses with levels come first, each a world of its own. Below them is what the teachers here have made. They have nothing to do with the notes. */
 export default async function Courses({ searchParams }: PageProps<"/learn">) {
   const user = await requirePageUser(); await connectDb();
-  const staff = isStaff(user), [all, worlds, topics, sp] = await Promise.all([courses(user), journeys(user), staff ? topicNames(TOPICS) : [], searchParams]), now = worlds.filter((w) => w.started && w.next).sort((a, b) => b.at - a.at)[0];
+  const staff = isStaff(user), sp = await searchParams;
+  if (staff && !asStudent(sp)) return <Manage user={user} sp={sp} />;
+  const [all, worlds] = await Promise.all([courses(user), journeys(user)]), now = worlds.filter((w) => w.started && w.next).sort((a, b) => b.at - a.at)[0];
   return (
     <>
+      {staff && <BackToManage href="/learn" />}
       <PageHeader title="Courses" lead="Pick a world and go through it level by level. You touch everything, a guide helps you, and a small test ends each chapter." />
       <ul className="grid gap-5 lg:grid-cols-3">{worlds.map((w) => <li key={w.id}><World w={w} on={w.id === now?.id} /></li>)}</ul>
-      <section id="teachers" className="mt-14 scroll-mt-6"><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl">From your teachers</h2><p className="mt-1 text-muted">Lessons to watch or read, recorded at your institute.</p></div>{staff && <NewCourse topics={topics}><Button>Make a course</Button></NewCourse>}</div>
+      <section id="teachers" className="mt-14 scroll-mt-6"><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl">From your teachers</h2><p className="mt-1 text-muted">Lessons to watch or read, recorded at your institute.</p></div></div>
         <Videos list={all} topic={typeof sp.topic === "string" ? sp.topic : ""} staff={staff} /></section>
+    </>
+  );
+}
+/** The teachers' side: the courses they make, with who is watching, and how far the class is in the ones with levels. */
+async function Manage({ user, sp }: { user: ReadyUser; sp: Awaited<PageProps<"/learn">["searchParams"]> }) {
+  const [all, topics] = await Promise.all([courses(user), topicNames(TOPICS)]), list = [...all].sort((a, b) => Number(b.canEdit) - Number(a.canEdit) || Number(a.published) - Number(b.published));
+  const state = (c: CourseCard) => (c.published ? <Badge tone="brand">Published</Badge> : <Badge tone="warn">Draft</Badge>), make = <NewCourse topics={topics}><Button>Make a course</Button></NewCourse>;
+  return (
+    <>
+      <PageHeader title="Courses" art={<RoadArt name="rocket" />} lead="Make lessons, publish them, and follow how far your students are.">{make}<SeeAsStudent href="/learn" /></PageHeader>
+      <Section title="Lessons made here" className="mb-12">{!list.length ? <Empty title="No lessons yet">Make the first one. Paste your YouTube links and write a few notes. It stays a draft until you publish it.</Empty> : <>
+        <List className="sm:hidden">{list.map((c) => <Row key={c.id} href={c.canEdit ? `/learn/${c.id}/edit` : `/learn/${c.id}`} title={c.title} sub={`${plural(c.count, "lesson")}, ${plural(c.students, "student")} watching`} end={state(c)} />)}</List>
+        <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Course", "Status", "Lessons", "Students watching", "By"].map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">Actions</span></th></tr></thead><tbody>{list.map((c) => <tr key={c.id}><th scope="row" className={`${td} text-left font-medium`}><Link href={`/learn/${c.id}`} className="hover:text-brand-strong">{c.title}<span className="block text-sm font-normal text-muted">{c.topic}, {COURSE_LEVELS[c.level]}</span></Link></th><td className={td}>{state(c)}</td><td className={`${td} num`}>{c.count}</td><td className={`${td} num`}>{c.students}</td><td className={td}>{c.by}</td><td className={`${td} text-right`}>{c.canEdit && <LinkButton size="sm" variant="quiet" href={`/learn/${c.id}/edit`}>Edit</LinkButton>}</td></tr>)}</tbody></TableWrap></div></>}</Section>
+      <h2 className="mb-5 text-2xl">Courses with levels</h2>
+      <ManageView user={user} area="paths" path="/learn" sp={sp} thing="stop" />
     </>
   );
 }

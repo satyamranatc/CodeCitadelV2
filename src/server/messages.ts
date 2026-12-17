@@ -2,6 +2,7 @@ import "server-only";
 import mongoose, { isValidObjectId } from "mongoose";
 import { AETHRIA } from "@/lib/aethria";
 import { Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models";
+import { adminEmails, roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { BlockDoc, ChatDoc, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom, canModerate, inExam, isRemovedFromCommunity, type Person } from "./community";
@@ -20,11 +21,11 @@ export interface ChatView {
 
 /** The pair's id is worked out from who is signed in, never taken from the browser, so nobody can ask for a chat they aren't in. */
 export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
-const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: u.role ?? "student", photo: u.photo });
+const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo });
 const FIELDS = "name role photo isApproved email";
 /** Someone who can be written to. */
-const canBeFound = { role: { $ne: null }, $nor: [{ role: "teacher" as const, isApproved: { $ne: true } }] };
-export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound }).select(FIELDS).lean<UserDoc>() : null);
+const canBeFound = () => ({ $or: [{ role: { $in: ["student", "admin"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
+export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound() }).select(FIELDS).lean<UserDoc>() : null);
 
 /** Messages follow the community's rules: shut while an exam runs, and for anyone a teacher removed. */
 export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" | null> {
@@ -35,7 +36,7 @@ export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" 
 export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
 /** Two students can write to each other once both follow. Teachers, the office and Aethria are open to everyone. Null means nothing is missing. */
 export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine: boolean; theirs: boolean } | null> {
-  if (isStaff(user) || other.role !== "student" || isAethria(other)) return null;
+  if (isStaff(user) || roleOf(other) !== "student" || isAethria(other)) return null;
   const [mine, theirs] = await Promise.all([Member.exists({ _id: user.id, following: other._id }), Member.exists({ _id: other._id, following: user.id })]);
   return mine && theirs ? null : { mine: Boolean(mine), theirs: Boolean(theirs) };
 }
@@ -69,7 +70,7 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
     Member.findById(otherId).select("removed").lean<MemberDoc>(), Member.findById(user.id).select("paused").lean<MemberDoc>(), followGap(user, other),
   ]);
   const name = other.name.split(" ")[0]!, waiting = chat && !chat.open && String(chat.startedBy) === user.id && chat.asks >= ASKS;
-  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || them?.removed ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : follow ? (follow.mine ? `You can chat as soon as ${name} follows you back.` : follow.theirs ? `${name} follows you. Follow back to chat.` : `You can chat once you and ${name} follow each other.`) : waiting ? `You can write more once ${name} answers.` : "";
+  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || (them?.removed && roleOf(other) === "student") ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : follow ? (follow.mine ? `You can chat as soon as ${name} follows you back.` : follow.theirs ? `${name} follows you. Follow back to chat.` : `You can chat once you and ${name} follow each other.`) : waiting ? `You can write more once ${name} answers.` : "";
   const since = chat ? clearedAt(chat, user.id) : 0, oid = (s: string) => new mongoose.Types.ObjectId(s);
   const range = { ...(at.after && { $gt: oid(at.after) }), ...(at.before && { $lt: oid(at.before) }) };
   const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), ...(since && { createdAt: { $gt: new Date(since) } }) }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
@@ -79,7 +80,7 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
 /** People to write to, by any part of their name. The same names the community already shows. */
 export async function findPeople(user: ReadyUser, words: string): Promise<Person[]> {
   const apart = await apartFrom(user.id), safe = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return (await User.find({ ...canBeFound, name: { $regex: safe, $options: "i" }, _id: { $nin: [user.id, ...apart] } }).sort({ name: 1 }).limit(12).select(FIELDS).lean<UserDoc[]>()).map(person);
+  return (await User.find({ ...canBeFound(), name: { $regex: safe, $options: "i" }, _id: { $nin: [user.id, ...apart] } }).sort({ name: 1 }).limit(12).select(FIELDS).lean<UserDoc[]>()).map(person);
 }
 export async function blockedPeople(user: ReadyUser): Promise<Person[]> {
   const ids = (await Block.find({ by: user.id }).sort({ createdAt: -1 }).limit(200).lean<BlockDoc[]>()).map((b) => b.who);

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { Group, Post, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
+import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { GroupDoc, UserDoc } from "@/lib/types";
 import { mayWrite } from "../community";
@@ -54,9 +55,9 @@ export async function joinGroup(input: unknown) {
 }
 export async function removeFromGroup(input: unknown) {
   return run(["teacher", "admin"], z.object({ groupId: zId, userId: zId }), input, async ({ groupId, userId }) => {
-    const target = await User.findById(userId).select("role").lean<UserDoc>();
+    const target = await User.findById(userId).select("role email").lean<UserDoc>();
     if (!target) throw new UserError("That person doesn't exist.");
-    if (target.role !== "student") throw new UserError("Teachers cannot be removed from a group.");
+    if (roleOf(target) !== "student") throw new UserError("Teachers cannot be removed from a group.");
     await Group.updateOne({ _id: groupId }, { $pull: { members: userId } });
     refresh();
     return { message: "Student removed from the group" };

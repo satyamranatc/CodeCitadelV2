@@ -6,6 +6,7 @@ import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Batch, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
+import { adminEmails, roleOf } from "@/lib/admins";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
 import { groupMeta } from "./groups";
@@ -28,8 +29,8 @@ export const mayDelete = (user: ReadyUser, authorId: string) => authorId === use
 export const canModerate = (user: ReadyUser, authorRole: Role | null) => user.role === "admin" || (user.role === "teacher" && authorRole === "student");
 
 async function peopleById(ids: Id[]) {
-  const rows = await User.find({ _id: { $in: ids } }).select("name role photo").lean<UserDoc[]>();
-  const map = new Map(rows.map((u) => [String(u._id), { id: String(u._id), name: u.name, role: u.role ?? "student", photo: u.photo } as Person]));
+  const rows = await User.find({ _id: { $in: ids } }).select("name role email photo").lean<UserDoc[]>();
+  const map = new Map(rows.map((u) => [String(u._id), { id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo } as Person]));
   return (id: Id): Person => map.get(String(id)) ?? { id: "", name: "Former member", role: "student" };
 }
 
@@ -109,7 +110,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.group) { if (!isValidObjectId(q.group)) return { posts: [], next: null }; match.group = oid(q.group); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
-  if (q.tab === "teachers") match.author = { $in: (await cached("community:teachers", 60_000, () => User.distinct("_id", { role: { $in: ["teacher", "admin"] } }))).filter((id) => !hidden.includes(String(id))) };
+  if (q.tab === "teachers") match.author = { $in: (await cached("community:teachers", 60_000, () => User.distinct("_id", { $or: [{ role: { $in: ["teacher", "admin"] } }, { email: { $in: adminEmails() } }] }))).filter((id) => !hidden.includes(String(id))) };
   if (q.tab === "photos") match.image = { $ne: null };
   if (q.tab === "saved") match.saves = oid(user.id);
   if (q.tab === "following") {
@@ -149,7 +150,8 @@ export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(a
 
 export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
-  const [blocked, person, member, me, followers, posts] = await Promise.all([Block.exists({ _id: `${user.id}:${id}` }), User.findById(id).select("name role photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
+  const [blocked, found, member, me, followers, posts] = await Promise.all([Block.exists({ _id: `${user.id}:${id}` }), User.findById(id).select("name role email photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
+  const person = found && { ...found, role: roleOf(found) };
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
   return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, blocked: Boolean(blocked), canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
 }

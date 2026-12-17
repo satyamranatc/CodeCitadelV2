@@ -17,26 +17,27 @@ import { checkFace, refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
 import { safeReturnTo } from "@/lib/nav";
 
-/** A role can be chosen once. Teachers then wait for an admin; nobody can pick "admin". */
-export async function chooseRole(formData: FormData) {
+/** Everyone who signs up is a student. Teacher accounts come only from the admin, in People. */
+export async function startAsStudent(formData: FormData) {
   const user = await getUser();
   const raw = formData.get("returnTo");
   const returnTo = safeReturnTo(typeof raw === "string" ? raw : null);
   if (!user) redirect("/login");
-  await setRole(user.id, formData.get("role"));
+  await setRole(user.id, "student");
   redirect(returnTo);
 }
 async function setRole(id: string, value: unknown) {
-  const role = z.enum(["teacher", "student"]).parse(value);
+  if (value !== "student") return false;
   await connectDb();
-  await User.updateOne({ _id: id, role: null }, { role, isApproved: role === "student" });
+  await User.updateOne({ _id: id, role: null }, { role: "student", isApproved: true });
+  return true;
 }
 /** The same choice, made in the phone app. */
 export async function pickRole(input: unknown) {
   const user = await getUser();
   if (!user) return { ok: false, message: "Sign in again." };
-  await setRole(user.id, (input as { role?: unknown } | null)?.role);
-  return { ok: true };
+  // Older copies of the app still offer "Teacher".
+  return (await setRole(user.id, (input as { role?: unknown } | null)?.role)) ? { ok: true } : { ok: false, message: "Teacher accounts are added by the institute. Ask the office to add your email, then open the app again." };
 }
 
 export async function updateProfile(input: unknown) {

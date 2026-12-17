@@ -7,12 +7,14 @@ import { generateQuestions } from "@/lib/ai";
 import { canCheck } from "@/lib/checks";
 import { fmtDateTime, fromLocalInput } from "@/lib/format";
 import { Attempt, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { onlyNew, pickFor, type Asked } from "@/lib/question-bank";
 import { parseRow } from "@/lib/question-import";
 import { rateLimit } from "@/lib/rate-limit";
 import type { AttemptDoc, BatchDoc, QuestionDoc } from "@/lib/types";
 import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
 import { beginFeedback } from "../feedback";
 import { push } from "../push";
+import { askedBefore, bankOf, withMisses } from "../question-bank";
 
 const STAFF = ["teacher", "admin"] as const;
 const refresh = (id: string) => revalidatePath(`/exams/${id}`, "layout");
@@ -132,10 +134,36 @@ export async function copyFromBank(input: unknown) {
   return run([...STAFF], z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.").max(1000, "Add at most 1000 questions at a time.") }), input, async ({ examId, questionIds }, user) => {
     await assertEditable(examId, user);
     const own = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).distinct("_id");
-    const qs = await Question.find({ _id: { $in: questionIds }, examId: { $in: own } }).lean<QuestionDoc[]>();
+    const [found, here] = await Promise.all([Question.find({ _id: { $in: questionIds }, examId: { $in: own } }).lean<QuestionDoc[]>(), questionsOf(examId)]), qs = onlyNew(found, here), left = found.length - qs.length;
+    if (!qs.length) throw new UserError("This exam already has those questions.");
     await Question.insertMany(qs.map(({ _id: _q, createdAt: _t, ...q }, i) => ({ ...q, examId, createdAt: new Date(Date.now() + i) })));
     await refreshExamTotals(examId); refresh(examId);
-    return { message: `${qs.length} ${qs.length === 1 ? "question" : "questions"} added` };
+    return { message: `${qs.length} ${qs.length === 1 ? "question" : "questions"} added${left ? `. ${left} left out, because the exam has ${left === 1 ? "it" : "them"} already` : ""}` };
+  });
+}
+/** Makes a draft out of earlier tests, or fills one up. A question that was in several of them, or is only worded differently, comes once. */
+export async function testFromOld(input: unknown) {
+  const schema = z.object({ from: z.array(zId).min(1, "Tick at least one test.").max(100), count: z.number("Enter how many questions.").int().min(1, "Ask for at least one question.").max(200, "A test can take at most 200 questions this way."), kind: z.enum(["all", "mcq", "coding"]), order: z.enum(["mix", "hard", "rest"]), title: zOptional(200), into: zId.optional() });
+  return run([...STAFF], schema, input, async ({ from, count, kind, order, title, into }, user) => {
+    if (into) await assertEditable(into, user); else if (!title) throw new UserError("Give the new test a name.");
+    const bank = await bankOf(user), newest = bank.exams.find((e) => from.includes(String(e._id)));
+    if (!newest || from.some((id) => !bank.exams.some((e) => String(e._id) === id))) throw new UserError("One of those tests was deleted. Reload the page.");
+    const here = into ? await questionsOf(into) : [], chosen = bank.list.filter((x) => x.exams.some((e) => from.includes(e)) && (kind === "all" || (x.q.questionType === "practical") === (kind === "coding")));
+    const fresh = new Set(onlyNew(chosen.map((x) => x.q), here)), pool = chosen.filter((x) => fresh.has(x.q)), picked = pickFor(order === "hard" ? await withMisses(pool) : pool.map((x) => ({ ...x, wrong: null })), from, count, order);
+    if (!picked.length) throw new UserError(into ? "This exam already has every question of that kind from those tests." : "Those tests have no questions of that kind.");
+    let id = into, pass = 0;
+    if (!id) {
+      const { _id: _o, createdAt: _c, ...like } = await examForStaff(String(newest._id), user);
+      pass = like.totalMarks ? like.passingMarks / like.totalMarks : 0.4;
+      id = String((await Exam.create({ ...like, title, teacherId: user.id, status: "draft", startDate: new Date(), endDate: null, expiresAt: null }))._id);
+    }
+    const full = new Map((await Question.find({ _id: { $in: picked.map((x) => x.q._id) } }).lean<QuestionDoc[]>()).map((q) => [String(q._id), q]));
+    await Question.insertMany(picked.flatMap((x) => full.get(String(x.q._id)) ?? []).map(({ _id: _q, createdAt: _t, ...q }, i) => ({ ...q, examId: id, createdAt: new Date(Date.now() + i) })));
+    await refreshExamTotals(id);
+    // The pass mark is kept as a share of the paper, because this paper has another size.
+    if (!into) await Exam.updateOne({ _id: id }, { passingMarks: Math.round(pass * picked.reduce((n, x) => n + x.q.marks, 0)) });
+    revalidatePath("/exams"); refresh(id);
+    return { message: `${picked.length} ${picked.length === 1 ? "question" : "questions"} added.${picked.length < count ? ` That is every different one there is.` : ""}${into ? "" : " Check the class and the time in Settings, then publish."}`, data: { id } };
   });
 }
 export async function generateWithAi(input: unknown) {
@@ -145,18 +173,21 @@ export async function generateWithAi(input: unknown) {
     await assertEditable(examId, user);
     await rateLimit("ai", user.id, 20, 3600);
     const exam = await examForStaff(examId, user);
-    const lang = exam.programmingLanguage || "python", made = await generateQuestions({ topic, mcqCount, codeCount, difficulty, subject: exam.subject, language: lang });
-    const docs = [
+    const lang = exam.programmingLanguage || "python", [before, here] = await Promise.all([askedBefore(user, exam.subject, topic), questionsOf(examId)]), made = await generateQuestions({ topic, mcqCount, codeCount, difficulty, subject: exam.subject, language: lang, avoid: before.near });
+    const all = [
       ...made.mcq.map((q) => ({ ...q, questionType: "text", marks: 1 })),
       ...made.coding.map(({ starterCode, solution, explanation, ...q }) => ({ ...q, explanation: [solution, explanation && `${/^(python|ruby)$/.test(lang) ? "#" : "//"} ${explanation.replace(/\s+/g, " ")}`].filter(Boolean).join("\n\n"), codeSnippet: starterCode, questionType: "practical", marks: 5, testCases: q.testCases.map((t, i) => ({ ...t, isSample: i === 0 })) })),
     ];
-    if (!docs.length) throw new UserError("The AI returned no questions. Try giving it more detail.");
+    if (!all.length) throw new UserError("The AI returned no questions. Try giving it more detail.");
+    // It is asked not to repeat itself, and it still does now and then.
+    const docs = onlyNew(all as (Asked & (typeof all)[number])[], [...before.rows, ...here]), again = all.length - docs.length;
+    if (!docs.length) throw new UserError("The AI only wrote questions you already have. Add more detail, or ask about a smaller part of the topic.");
     await Question.insertMany(docs.map((q, i) => ({ ...q, examId, difficulty, createdAt: new Date(Date.now() + i) })));
     await refreshExamTotals(examId); refresh(examId);
     // The teacher's browser runs each solution against its own tests, because nothing is ever run on our servers.
-    const toRun = canCheck(lang) ? made.coding.filter((q) => q.solution.trim()).map((q) => ({ text: q.question, solution: q.solution, tests: q.testCases })) : [];
-    const short = mcqCount + codeCount - docs.length;
-    return { message: `${docs.length} ${docs.length === 1 ? "question" : "questions"} added. ${short > 0 ? `There wasn’t time for the other ${short}, so draft again for more.` : "Read each one before you publish."}`, data: { lang, toRun } };
+    const toRun = canCheck(lang) ? made.coding.filter((q) => q.solution.trim() && docs.some((d) => d.question === q.question)).map((q) => ({ text: q.question, solution: q.solution, tests: q.testCases })) : [];
+    const short = mcqCount + codeCount - all.length;
+    return { message: `${docs.length} ${docs.length === 1 ? "question" : "questions"} added.${again ? ` ${again} left out, because you have asked ${again === 1 ? "it" : "them"} before.` : ""} ${short > 0 ? `There wasn’t time for the other ${short}, so draft again for more.` : "Read each one before you publish."}`, data: { lang, toRun } };
   });
 }
 

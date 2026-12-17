@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isValidObjectId } from "mongoose";
+import { roleOf } from "./admins";
 import { hashOf, readToken } from "./app-token";
 import { auth0 } from "./auth0";
 import { cached } from "./cached";
@@ -21,15 +22,12 @@ export interface SessionUser {
 
 export class AuthError extends Error {}
 
-const adminEmails = () =>
-  (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-
 export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
-  const isAdmin = user.role === "admin" || (emailVerified && adminEmails().includes(user.email));
-  const role = isAdmin ? "admin" : user.role;
+  const role = emailVerified ? roleOf(user) : user.role;
   return {
     id: String(user._id), name: user.name, email: user.email, photo: user.photo || "", photoHidden: Boolean(user.photoHidden),
-    role, approved: role !== "teacher" || user.isApproved, rollNumber: user.rollNumber || "",
+    // A teacher account was given to an email address, so it opens only for someone who has shown that the address is theirs.
+    role, approved: role !== "teacher" || (user.isApproved && (emailVerified || !user.addedAsTeacher)), rollNumber: user.rollNumber || "",
     className: user.class || "",
   };
 }
@@ -77,9 +75,12 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
   const email = profile.email?.trim().toLowerCase();
   if (!email || !verified) return { state: "unverified" };
 
+  // This is also how a teacher the admin added by email gets their account: it is already waiting here, without a sign-in.
   const byEmail = await User.findOneAndUpdate(
     { email }, { $set: { auth0Id: profile.sub } }, { returnDocument: "after" },
   ).lean<UserDoc>();
+  const ownName = tidyName(profile.name || "");
+  if (byEmail?.addedAsTeacher && ownName && byEmail.name === email.split("@")[0]) { await User.updateOne({ _id: byEmail._id }, { $set: { name: ownName } }); byEmail.name = ownName; }
   if (byEmail) return { state: "ok", user: toSession(byEmail, true), verified: true };
 
   try {

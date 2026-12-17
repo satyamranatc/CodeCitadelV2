@@ -289,14 +289,14 @@ const CODE_RULES = "Every coding question is one program that reads standard inp
 const AUTHOR = "You write clear, accurate computer science questions for Indian coding-institute students. Exactly one option is correct, distractors are plausible, and the correct letter varies. Reply with JSON only.";
 
 export async function generateQuestions(input: {
-  topic: string; subject: string; mcqCount: number; codeCount: number; difficulty: string; language: string;
+  topic: string; subject: string; mcqCount: number; codeCount: number; difficulty: string; language: string; /** Questions this teacher has asked before. */ avoid?: string[];
 }) {
   // A long list is written 20 at a time, so no answer is cut short. The whole page has a minute, so what is ready by then is kept.
   const BATCH = 20, end = Date.now() + 52_000, made: { mcq: z.output<typeof mcq>[]; coding: z.output<typeof practical>[] } = { mcq: [], coding: [] };
   for (let first = true; first || made.mcq.length < input.mcqCount; first = false) {
     const takeMcq = Math.min(input.mcqCount - made.mcq.length, BATCH), takeCode = first ? input.codeCount : 0, budgetMs = end - Date.now();
     if (!first && budgetMs < 12_000) break;
-    const seen = made.mcq.length ? `\nDo not repeat any of these already-written questions:\n${made.mcq.map((q) => `- ${q.question.slice(0, 120)}`).join("\n")}` : "";
+    const old = [...(input.avoid ?? []), ...made.mcq.map((q) => q.question.slice(0, 120))], seen = old.length ? `\nStudents have already had these questions. Don't repeat any of them, not even in other words or with other names. Test another idea, or the same idea in a new situation:\n${old.map((q) => `- ${q}`).join("\n")}` : "";
     const wanted = z.object({ mcq: good(mcq), coding: good(practical) }).refine((r) => r.mcq.length >= Math.ceil(takeMcq / 2) && r.coding.length >= Math.ceil(takeCode / 2), "too few usable questions");
     const ask = askJson(wanted, AUTHOR,
       `Subject: ${input.subject}. Difficulty: ${input.difficulty}. Coding language: ${input.language}.

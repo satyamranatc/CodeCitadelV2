@@ -1,0 +1,100 @@
+import mongoose, { Types } from "mongoose";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { Certificate, Group, Member, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
+import type { Role } from "@/lib/types";
+import { pausePosting, removeMember } from "@/server/actions/community";
+import { pickRole } from "@/server/actions/account";
+import { removeFromGroup } from "@/server/actions/groups";
+import { addTeacher, removeTeacher, saveCertificate, setCertificateStatus } from "@/server/actions/office";
+import { profile } from "@/server/community";
+import { reachable } from "@/server/messages";
+
+let me: ReadyUser;
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/session", () => {
+  class AuthError extends Error {}
+  return {
+    AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me,
+    requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; },
+  };
+});
+const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
+if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
+process.env.MONGODB_URI = uri;
+
+const make = async (role: Role, email = `${new Types.ObjectId()}@example.com`, isApproved = true) => {
+  const u = (await User.create({ name: role, email, role, isApproved } as object)) as unknown as { _id: Types.ObjectId };
+  return { id: String(u._id), name: role, role } as ReadyUser;
+};
+const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
+let asha: ReadyUser, teacher: ReadyUser, other: ReadyUser, admin: ReadyUser;
+beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
+beforeEach(async () => { [asha, teacher, other, admin] = await Promise.all([make("student"), make("teacher"), make("teacher"), make("admin")]); });
+afterEach(() => vi.unstubAllEnvs());
+afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
+
+test("a certificate is changed only by the teacher who issued it or the admin", async () => {
+  const form = { studentName: "Asha Rao", courseName: "Python", issueDate: "2026-12-01", certificateId: `T-${Date.now()}` };
+  expect((await as(teacher, () => saveCertificate(form))).ok).toBe(true);
+  const id = String((await Certificate.findOne({ certificateId: form.certificateId }).lean())!._id), now = async () => Certificate.findById(id).select("studentName status").lean();
+  for (const u of [other, asha]) {
+    expect((await as(u, () => saveCertificate({ ...form, id, studentName: "Someone Else" }))).ok).toBe(false);
+    expect((await as(u, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(false);
+  }
+  expect(await now()).toMatchObject({ studentName: "Asha Rao", status: "valid" });
+  expect((await as(teacher, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(true);
+  expect((await as(admin, () => setCertificateStatus({ id, status: "valid" }))).ok).toBe(true);
+  expect((await as(admin, () => saveCertificate({ ...form, id, studentName: "Asha R Rao" }))).ok).toBe(true);
+  expect(await now()).toMatchObject({ studentName: "Asha R Rao", status: "valid" });
+  await Certificate.updateOne({ _id: id }, { issuedBy: null }); // an old one nobody's name is on
+  expect((await as(teacher, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(false);
+  expect((await as(admin, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(true);
+});
+
+test("an admin from ADMIN_EMAILS is an admin to everyone, whatever role is saved", async () => {
+  const email = `${new Types.ObjectId()}@example.com`, boss = await make("student", email), waiting = await make("teacher", undefined, false), boss2mail = `${new Types.ObjectId()}@example.com`, boss2 = await make("teacher", boss2mail, false);
+  const group = String((await Group.create({ name: "Everyone", about: "", owner: asha.id, members: [boss.id, asha.id] } as object) as unknown as { _id: Types.ObjectId })._id);
+  expect(await profile(boss.id, teacher)).toMatchObject({ role: "student", canModerate: true, canRemove: true });
+  vi.stubEnv("ADMIN_EMAILS", ` ${email.toUpperCase()} ,${boss2mail}`);
+  const seen = await profile(boss.id, teacher);
+  expect(seen).toMatchObject({ role: "admin", canModerate: false, canRemove: false }); expect(JSON.stringify(seen)).not.toContain(email);
+  for (const f of [() => pausePosting({ id: boss.id, on: true }), () => removeMember({ id: boss.id, on: true }), () => removeFromGroup({ groupId: group, userId: boss.id })]) expect((await as(teacher, f)).ok).toBe(false);
+  expect(await Member.countDocuments({ _id: boss.id })).toBe(0); expect(await Group.countDocuments({ _id: group, members: boss.id })).toBe(1);
+  expect((await as(teacher, () => removeMember({ id: asha.id, on: true }))).ok).toBe(true); // a real student still can be
+  expect(await profile(boss2.id, asha)).toMatchObject({ role: "admin" }); expect(await reachable(boss2.id)).not.toBeNull();
+  expect(await profile(waiting.id, asha)).toBeNull(); expect(await reachable(waiting.id)).toBeNull();
+});
+
+test("only the admin gives and takes back a teacher account", async () => {
+  const find = (email: string) => User.findOne({ email }).lean(), email = `${new Types.ObjectId()}@example.com`, add = (e: string) => addTeacher({ email: e, invite: false });
+  for (const u of [asha, teacher]) { expect((await as(u, () => add(email))).ok).toBe(false); expect((await as(u, () => removeTeacher({ id: other.id }))).ok).toBe(false); }
+  expect(await find(email)).toBeNull();
+
+  // Nobody signs in with it yet: the account waits, and forgetting it leaves nothing behind.
+  expect((await as(admin, () => add(` ${email.toUpperCase()} `))).ok).toBe(true);
+  const waiting = (await find(email))!;
+  expect(waiting).toMatchObject({ role: "teacher", isApproved: true });
+  expect((await as(admin, () => add(email))).ok).toBe(false);
+  expect((await as(admin, () => removeTeacher({ id: String(waiting._id) }))).ok).toBe(true);
+  expect(await find(email)).toBeNull();
+
+  // A student who is already here changes, and changes back. Their account is never deleted.
+  await User.updateOne({ _id: asha.id }, { auth0Id: `t|${asha.id}` });
+  const mail = (await User.findById(asha.id).lean())!.email;
+  expect((await as(admin, () => add(mail))).ok).toBe(true);
+  expect(await User.findById(asha.id).lean()).toMatchObject({ role: "teacher", isApproved: true });
+  expect((await as(admin, () => removeTeacher({ id: asha.id }))).ok).toBe(true);
+  expect(await User.findById(asha.id).lean()).toMatchObject({ role: "student", isApproved: true });
+
+  // An admin is never touched, and an old request can be deleted.
+  const boss = `${new Types.ObjectId()}@example.com`; vi.stubEnv("ADMIN_EMAILS", boss);
+  const listed = await make("teacher", boss); expect((await as(admin, () => removeTeacher({ id: listed.id }))).ok).toBe(false); expect((await as(admin, () => add(boss))).ok).toBe(false);
+  const asked = await make("teacher", undefined, false); expect((await as(admin, () => removeTeacher({ id: asked.id }))).ok).toBe(true);
+  expect(await User.findById(asked.id).lean()).toMatchObject({ role: "student" });
+});
+test("nobody can make themselves a teacher", async () => {
+  const u = await make("student"); await User.updateOne({ _id: u.id }, { role: null }); me = u;
+  expect((await pickRole({ role: "teacher" })).ok).toBe(false); expect((await User.findById(u.id).lean())!.role).toBeNull();
+  expect((await pickRole({ role: "student" })).ok).toBe(true); expect((await User.findById(u.id).lean())!.role).toBe("student");
+});

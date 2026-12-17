@@ -12,7 +12,7 @@ export type Role = "admin" | "teacher" | "student";
 
 export interface UserDoc {
   _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
-  role: Role | null; isApproved: boolean; class: string; rollNumber: string;
+  role: Role | null; isApproved: boolean; /** When the admin gave this email a teacher account. */ addedAsTeacher?: Date; class: string; rollNumber: string;
   profileImage: string; photo?: string; photoHidden?: boolean; photoCustom?: boolean; enrolledSubjects: string[]; createdAt: Date;
 }
 

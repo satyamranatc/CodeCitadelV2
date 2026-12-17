@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight, Brush, Check, Database, Lock } from "@/components/icons";
 import { InView } from "@/components/in-view";
 import Link from "@/components/link";
+import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { Badge, cx, Empty, LinkButton, Meter, PageHeader, Panel, Ring } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
@@ -19,13 +20,15 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   if (!user) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
-  const { stage } = await searchParams, staff = user.role !== "student";
+  const sp = await searchParams, { stage } = sp, staff = user.role !== "student";
+  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="The workbook of small programs. Give questions from it as homework inside a class."><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
   const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user)]), now = b.stages[b.shown]!;
   // One level is open when the page arrives: the one being worked on.
   const current = Math.max(0, b.levels.findIndex((l) => l.open && l.done < l.problems.length));
   return (
     <>
-      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time. Web design and data have paths of their own.">{staff && <LinkButton variant="secondary" href="/students">Student progress</LinkButton>}</PageHeader>
+      {staff && <BackToManage href="/problems" />}
+      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time. Web design and data have paths of their own."></PageHeader>
       <nav aria-label="Other practice" className="mb-8 grid gap-4 md:grid-cols-2">{([
         ["/design", "Web design", "Copy a design with HTML and CSS, checked pixel by pixel.", Brush, staff ? `${DESIGN_TASKS.length} designs` : `${design.solved} of ${DESIGN_TASKS.length} solved`],
         ["/data-lab", "Data Analytics and Science", "SQL from the first table, then pandas and Matplotlib in a notebook.", Database, staff ? `${da.total} questions` : `${da.solved} of ${da.total} solved`],
@@ -42,7 +45,7 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
       </Panel>}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <InView on={b.shown} aria-label="Stages" className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:sticky lg:top-9 lg:overflow-visible"><ol className="flex gap-2 lg:block lg:space-y-1">{b.stages.map((x) => { const on = x.n === b.shown; return (
-          <li key={x.n} className="shrink-0"><Link href={`/problems?stage=${x.n}`} scroll={false} aria-current={on ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 transition-colors max-lg:border", on ? "bg-brand-soft text-brand-strong max-lg:border-transparent" : "max-lg:border-line max-lg:bg-surface hover:bg-sunken")}>
+          <li key={x.n} className="shrink-0"><Link href={`/problems?${staff ? "as=student&" : ""}stage=${x.n}`} scroll={false} aria-current={on ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 transition-colors max-lg:border", on ? "bg-brand-soft text-brand-strong max-lg:border-transparent" : "max-lg:border-line max-lg:bg-surface hover:bg-sunken")}>
             <span className={cx("num grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold", x.done === x.total ? "bg-brand text-on-brand" : on ? "bg-surface" : "bg-sunken text-muted")}>{x.done === x.total ? <Check className="size-4" aria-label="Finished" /> : x.open ? x.n + 1 : <Lock className="size-4" aria-label="Locked" />}</span>
             <span className="min-w-0 leading-tight"><span className="block font-medium whitespace-nowrap lg:whitespace-normal">{x.name}</span><span className="num block text-sm text-muted">{staff ? `${x.total} questions` : `${x.done} of ${x.total}`}</span></span>
           </Link></li>); })}</ol></InView>
