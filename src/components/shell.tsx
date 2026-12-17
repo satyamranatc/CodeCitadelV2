@@ -75,7 +75,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "design" && parts[1]) return ["/design", "Design practice"];
   if (parts[0] === "projects" && parts[1]) return ["/projects", "Project ideas"];
   if (parts[0] === "learn" && parts[2]) return [`/learn/${parts[1]}`, "Course"];
-  if (parts[0] === "learn" && parts[1]) return ["/learn", "Courses"];
+  if (parts[0] === "learn" && parts[1]) return ["/learn?tab=videos", "Courses"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];

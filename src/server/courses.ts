@@ -20,6 +20,8 @@ const card = (u: ReadyUser, c: CourseDoc, by: string, p: CourseProgressDoc | und
   const lessons = inOrder(c.lessons).map(part), done = p?.done ?? [], left = lessons.filter((l) => !done.includes(l.id));
   return {
     id: String(c._id), topic: c.topic, title: c.title, summary: c.summary, level: c.level, art: (c.art || "rocket") as ArtName, published: c.published, by, canEdit: mayEditCourse(u, c), students,
+    /** A course whose lessons are all to read goes with the self-learning ones. One without lessons yet is taken for a video course. */
+    reading: lessons.length > 0 && lessons.every((l) => !l.video),
     count: lessons.length, seconds: lessons.reduce((n, l) => n + l.seconds, 0), mine: p ? { done: lessons.length - left.length, percent: percentOf(done, lessons), next: (lessons.find((l) => l.id === p.last && !done.includes(l.id)) ?? left[0] ?? lessons[0])?.id ?? "", title: (lessons.find((l) => l.id === p.last && !done.includes(l.id)) ?? left[0])?.title ?? "", at: new Date(p.at).toISOString() } : null,
   };
 };

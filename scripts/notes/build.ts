@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Block, Body } from "../../src/lib/notes-types";
+import { minutesOf } from "../../src/lib/reading-time";
 import { readRun, withTables } from "../../src/lib/sql-result";
 import { runMysql, type Ran } from "./mysql";
 import { runJava } from "./java";
@@ -64,11 +65,11 @@ function parse(text: string, at: string): Block[] {
 }
 
 async function main() {
-  const files = readdirSync(dir).filter((f) => f.endsWith(".md")).sort(), chapters: Body["chapters"] = {}, list: { slug: string; title: string; about: string; covers: string[]; body: true }[] = [];
+  const files = readdirSync(dir).filter((f) => f.endsWith(".md")).sort(), chapters: Body["chapters"] = {}, list: { slug: string; title: string; about: string; covers: string[]; part?: string; body: true }[] = [];
   for (const f of files) {
-    const [head = "", ...rest] = readFileSync(`${dir}/${f}`, "utf8").split("\n---\n"), title = /^# (.+)/m.exec(head)![1]!, about = /^> (.+)/m.exec(head)![1]!, slug = f.replace(/^\d+-|\.md$/g, "");
+    const [head = "", ...rest] = readFileSync(`${dir}/${f}`, "utf8").split("\n---\n"), title = /^# (.+)/m.exec(head)![1]!, about = /^> (.+)/m.exec(head)![1]!, slug = f.replace(/^\d+-|\.md$/g, ""), part = /^part: (.+)/m.exec(head)?.[1];
     const blocks = parse(rest.join("\n---\n"), f);
-    chapters[slug] = blocks; list.push({ slug, title: curl(title), about: curl(about), covers: blocks.flatMap((b) => (b.t === "h2" ? [b.text] : [])), body: true });
+    chapters[slug] = blocks; list.push({ slug, title: curl(title), about: curl(about), covers: blocks.flatMap((b) => (b.t === "h2" ? [b.text] : [])), ...(part && { part }), body: true });
   }
   if (!isSql) return finish(chapters, list, await runHere());
   const todo = [...new Map(jobs.filter((j) => !saved[hash(j.program)]).map((j) => [hash(j.program), { at: j.at, sql: j.program }]))];
@@ -103,8 +104,8 @@ function finish(chapters: Body["chapters"], list: unknown[], bad: number) {
   if (bad) process.exit(1);
   const body: Body = { setup, updated: new Date().toISOString().slice(0, 10), chapters };
   writeFileSync(`src/lib/notes-body/${SUBJECT}.json`, JSON.stringify(body));
-  const all = JSON.parse(readFileSync("src/lib/subjects.json", "utf8")) as { slug: string; chapters: unknown[] }[];
-  all.find((s) => s.slug === SUBJECT)!.chapters = list;
+  const all = JSON.parse(readFileSync("src/lib/subjects.json", "utf8")) as { slug: string; minutes?: number; chapters: unknown[] }[], mine = all.find((s) => s.slug === SUBJECT)!;
+  mine.chapters = list; mine.minutes = Object.values(chapters).reduce((n, b) => n + minutesOf(b), 0);
   writeFileSync("src/lib/subjects.json", subjectsText(all));
   const words = JSON.stringify(chapters).split(/\s+/).length;
   console.log(`${list.length} chapters, ${jobs.length} examples run, about ${words} words.`);

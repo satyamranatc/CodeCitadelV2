@@ -10,10 +10,11 @@ import { Road, Trail } from "./roadmap-view";
 import { cx, LinkButton } from "./ui";
 
 /** Chapters someone has finished, as "subject/chapter". */
-const useRead = doneStore("codecitadel:notes:done"), LAST = "codecitadel:notes:last", IN = "cc-in";
-const never = () => () => {}, stored = (key: string) => () => { try { return localStorage.getItem(key); } catch { return null; } }, readLast = stored(LAST), readIn = stored(IN), none = () => null;
+export const useRead = doneStore("codecitadel:notes:done"), LAST = "codecitadel:notes:last", IN = "cc-in";
+const never = () => () => {}, stored = (key: string) => () => { try { return localStorage.getItem(key); } catch { return null; } }, readIn = stored(IN), none = () => null;
+export const readLast = stored(LAST);
 
-export interface Stop { slug: string; title: string; about: string; minutes: number; topics: number; guides: number }
+export interface Stop { slug: string; title: string; about: string; part?: string; minutes: number; topics: number; guides: number }
 
 /** The road through one subject. A written chapter is a stop that can be ticked, and the little citadel stands at the first one left. */
 export function NotesRoad({ subject, name, stops }: { subject: string; name: string; stops: Stop[] }) {
@@ -24,17 +25,18 @@ export function NotesRoad({ subject, name, stops }: { subject: string; name: str
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3"><LinkButton href={`/notes/${subject}/${(next ?? ready[0]!).slug}`}>{count === 0 ? "Start with chapter 1" : next ? `Go on: ${next.title}` : "Read it again"}<ArrowRight aria-hidden /></LinkButton>
           <p className="text-muted">{next ? <><span className="num">{count} of {ready.length}</span> read, about <span className="num">{left < 60 ? plural(left, "minute") : plural(Math.round(left / 60), "hour")}</span> left</> : `You have read all of ${name}. Well done!`}</p></div></div>}
       <ol className="mt-4">{stops.map((s, i) => {
-        const read = Boolean(done[key(s)]), now = s === next, open = s.minutes > 0 || s.guides > 0, before = i > 0 && Boolean(done[key(stops[i - 1]!)]), side = i % 2 ? 1 : -1;
+        const read = Boolean(done[key(s)]), now = s === next, open = s.minutes > 0 || s.guides > 0, before = i > 0 && Boolean(done[key(stops[i - 1]!)]), side = i % 2 ? 1 : -1, part = s.part !== stops[i - 1]?.part ? s.part : undefined, partNo = new Set(stops.slice(0, i + 1).map((x) => x.part)).size;
         return (
           <li key={s.slug} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-5">
             <div className="flex flex-col"><span className="relative min-h-5 flex-1">{i > 0 && <Road half="top" side={side} passed={before} />}</span>
               <span aria-hidden className={cx("num relative z-10 mx-auto grid size-11 shrink-0 place-items-center rounded-full border-4 font-semibold transition-colors sm:size-12", read ? "border-brand bg-brand text-on-brand" : now ? "border-brand bg-surface text-brand-strong ring-8 ring-brand-soft" : "border-line bg-surface text-muted")}>{read ? <Check className="size-5.5" /> : i + 1}</span>
               <span className="relative min-h-5 flex-1">{i < stops.length - 1 && <Road half="bottom" side={side === 1 ? -1 : 1} passed={read} />}</span></div>
+            <div className="self-center">{part && <p className={cx("flex items-baseline gap-3 pb-1", i > 0 && "pt-8")}><span className="num text-sm font-semibold text-brand-strong">Part {partNo}</span><span className="text-xl font-semibold sm:text-2xl">{part}</span></p>}
             <Link href={`/notes/${subject}/${s.slug}`} className={cx("group my-2 flex items-center gap-4 self-center rounded-2xl border bg-surface p-4 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-brand sm:p-5", now ? "border-brand/50 shadow-[0_10px_40px_-18px_var(--brand)]" : "border-line", !open && "border-dashed bg-transparent")}>
               <div className="min-w-0 flex-1">{now && <p className="text-sm font-semibold text-brand-strong">{count ? "You are here" : "Start here"}</p>}<h2 className="text-lg! group-hover:text-brand-strong sm:text-xl!"><span className="sr-only">Chapter {i + 1}: </span>{s.title}</h2>{s.about && <p className="mt-1 max-w-[68ch] text-muted">{s.about}</p>}
                 <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">{s.minutes > 0 ? <><span className="num flex items-center gap-1.5"><Clock aria-hidden className="size-4" />{s.minutes} min</span><span className="num flex items-center gap-1.5"><BookOpen aria-hidden className="size-4" />{plural(s.topics, "topic")}</span>{read && <span className="font-medium text-brand-strong">Read</span>}</> : s.guides ? `${plural(s.guides, "guide")} to read now` : "Coming soon"}</p></div>
               <ArrowRight aria-hidden className="size-5 shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-brand-strong max-sm:hidden" />
-            </Link>
+            </Link></div>
           </li>);
       })}</ol>
     </>
@@ -87,5 +89,7 @@ export function CopyCode({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return <button type="button" aria-label={done ? "Copied" : "Copy the code"} title={done ? "Copied" : "Copy the code"} onClick={() => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }, () => {})} className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-line hover:text-ink">{done ? <Copied aria-hidden className="size-4.5 text-brand" /> : <Copy aria-hidden className="size-4.5" />}</button>;
 }
+/** The way back to Courses, for someone who is signed in. */
+export function ToCourses() { return useSyncExternalStore(never, readIn, none) ? <Link href="/learn" className="inline-flex min-h-11 items-center px-3 font-medium text-brand-strong">My courses</Link> : null; }
 /** These pages are the same for everyone, so this browser says whether someone is signed in. */
 export function WayIn() { return useSyncExternalStore(never, readIn, none) ? <LinkButton href="/dashboard">My home</LinkButton> : <LinkButton href="/login">Sign in</LinkButton>; }

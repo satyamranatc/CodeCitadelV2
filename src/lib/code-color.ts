@@ -5,7 +5,7 @@ export type Piece = [kind: Kind, text: string];
 const WORDS = new Set("abstract and as async await bool boolean break case catch char class const continue def default del do done double echo elif else end enum except export extends false False final finally fi float fn for foreach from func function fun go if impl implements import in include int interface is lambda let long match mut namespace new nil None not null NULL or package pass private protected pub public raise return self static string struct switch then this throw True true try type typeof undefined using val var void while with yield byte short record sealed permits throws synchronized volatile instanceof transient".split(" "));
 const SQL = new Set("select from where and or not null insert into values create table update set delete drop alter add primary key foreign references join left right inner outer on as group by order having limit distinct union all count sum avg min max int varchar text date decimal auto_increment default like in between is desc asc case when then else end with recursive over partition rows preceding current row offset exists using view procedure function trigger before after each begin start transaction commit rollback savepoint to grant revoke call explain describe show column modify rename constraint check unique decimal char datetime boolean enum cast truncate full cross intersect except index analyze prepare execute delimiter returns return use database".split(" "));
 const DAX = new Set("var return evaluate define measure column table order by asc desc in not true false".split(" "));
-const HASH = new Set(["python", "ruby", "r", "bash"]);
+const HASH = new Set(["python", "ruby", "r", "bash", "nginx"]);
 const STRING = String.raw`"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?`, NUMBER = String.raw`\b\d[\d._]*\b`, NAME = String.raw`[A-Za-z_$][\w$]*`;
 const C_NOTE = String.raw`\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)`;
 
@@ -14,6 +14,8 @@ function rules(lang: string, file: string) {
   if (file.endsWith(".css")) return new RegExp(String.raw`(\/\*[\s\S]*?(?:\*\/|$))|(${STRING})|(-?\b\d[\w.%]*)|([\w-]+(?=\s*:))`, "g");
   // In DAX a column or a measure stands in square brackets, and they are what you look for first.
   if (lang.startsWith("dax")) return new RegExp(String.raw`(\/\/[^\n]*|--[^\n]*)|('[^'\n]*'(?:\[[^\]\n]*\])?|[A-Za-z_]\w*\[[^\]\n]*\]|\[[^\]\n]*\])|("[^"\n]*"|${NUMBER})|([A-Za-z_][\w.]*)`, "g");
+  // Output and plain text have no comments, and a // in them is part of an address.
+  if (lang === "text") return new RegExp(`($^)|("[^"\\n]*")|(${NUMBER})|($^)`, "g");
   const note = HASH.has(lang) ? String.raw`#[^\n]*` : lang === "mysql" ? String.raw`--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)` : lang === "php" ? `${C_NOTE}|#[^\\n]*` : C_NOTE;
   // An apostrophe in Rust is usually a lifetime, not the start of text.
   const text = lang === "python" ? String.raw`"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|${STRING}` : lang === "rust" ? String.raw`"(?:[^"\\]|\\.)*"?` : ["javascript", "typescript", "go", "html"].includes(lang) ? `\`(?:[^\`\\\\]|\\\\[\\s\\S])*\`?|${STRING}` : STRING;

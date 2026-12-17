@@ -3,12 +3,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ART } from "@/components/notes-art";
 import { NotesBody } from "@/components/notes-body";
-import { notesFor, SUBJECTS } from "@/lib/notes";
+import { FOUNDATIONS, GROUPS, LOOKS, notesFor, SUBJECTS } from "@/lib/notes";
+import { minutesOf } from "@/lib/reading-time";
 import { bodyFor } from "@/lib/notes-body";
 import type { Block } from "@/lib/notes-types";
 
 const flat = (l: Block[]): Block[] => l.flatMap((b) => ("blocks" in b ? [b, ...flat(b.blocks)] : [b]));
 const written = SUBJECTS.flatMap((s) => s.chapters.filter((c) => c.body).map((c) => ({ at: `${s.slug}/${c.slug}`, s, c })));
+describe("subjects", () => {
+  it("are each in one group, with a drawing and at least one chapter", () => {
+    expect(GROUPS.flatMap(([, l]) => l).sort()).toEqual(SUBJECTS.map((s) => s.slug).sort());
+    for (const s of SUBJECTS) { expect(LOOKS[s.slug], s.slug).toBeDefined(); expect(s.chapters.length).toBeGreaterThan(0); expect(new Set(s.chapters.map((c) => c.slug)).size).toBe(s.chapters.length); }
+    for (const f of FOUNDATIONS) expect(notesFor(f)!.chapters.every((c) => c.about && c.covers.length > 2), f).toBe(true);
+  });
+  it("know how long their written chapters take", () => { for (const s of SUBJECTS) expect(s.minutes ?? 0, s.slug).toBe(s.chapters.filter((c) => c.body).reduce((n, c) => n + minutesOf(bodyFor(s.slug, c.slug)!.blocks), 0)); });
+});
 describe("written notes", () => {
   it("have their text, and no text is left without a page", () => {
     expect(written.length).toBeGreaterThan(0);

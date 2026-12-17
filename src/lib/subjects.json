@@ -250,7 +250,8 @@
     ],
     "body": true
    }
-  ]
+  ],
+  "minutes": 89
  },
  {
   "slug": "java",
@@ -726,7 +727,8 @@
     ],
     "body": true
    }
-  ]
+  ],
+  "minutes": 140
  },
  {
   "slug": "c",
@@ -1984,7 +1986,8 @@
     ],
     "body": true
    }
-  ]
+  ],
+  "minutes": 86
  },
  {
   "slug": "power-bi",
@@ -2291,7 +2294,8 @@
     ],
     "body": true
    }
-  ]
+  ],
+  "minutes": 63
  },
  {
   "slug": "ai",
@@ -2492,7 +2496,8 @@
     ],
     "body": true
    }
-  ]
+  ],
+  "minutes": 66
  },
  {
   "slug": "devops",
@@ -2701,51 +2706,118 @@
  },
  {
   "slug": "git",
-  "name": "Git",
+  "name": "Git for Programmers",
   "chapters": [
    {
     "slug": "git-architecture-and-basics",
-    "title": "Git Architecture & Basics",
-    "about": "Understanding Git internal data structures, local repositories, working tree, staging index, and commit tree.",
+    "title": "What Git Is and How It Thinks",
+    "about": "Why “final_v2_really_final.zip” is no plan, and what a commit really is.",
     "covers": [
-     "Git Working Directory, Staging & HEAD",
-     "git init, git status, git add & git commit",
-     "git log & Commit Hash Inspection",
-     ".gitignore Patterns & Best Practices"
+     "A photo album of your project",
+     "Git and GitHub are not the same",
+     "Three places: folder, staging area, history",
+     "Installing and telling Git your name"
+    ]
+   },
+   {
+    "slug": "your-first-commits",
+    "title": "Your First Commits",
+    "about": "init, status, add, commit and log: the five commands of every day.",
+    "covers": [
+     "Starting a project",
+     "What has changed?",
+     "Choosing what goes in",
+     "Writing a message people understand",
+     "Files Git should not see: .gitignore"
+    ]
+   },
+   {
+    "slug": "undoing-things",
+    "title": "Undoing Things Without Fear",
+    "about": "Wrong file, wrong message, wrong commit: the calm way back for each of them.",
+    "covers": [
+     "Not added yet",
+     "Added, but not committed",
+     "Committed, but not pushed",
+     "Already pushed: revert",
+     "reset: soft, mixed and hard"
     ]
    },
    {
     "slug": "branching-and-merging",
-    "title": "Branching & Merging",
-    "about": "Creating, switching, and merging branches, resolving merge conflicts, and fast-forward vs 3-way merges.",
+    "title": "Branches and Merging",
+    "about": "Try an idea without breaking what works, then bring it back.",
     "covers": [
-     "Creating & Switching Branches (git checkout -b / git switch)",
-     "Fast-Forward vs 3-Way Merges",
-     "Resolving Merge Conflicts",
-     "Git Branching Strategies (GitFlow, GitHub Flow)"
+     "A branch is only a sticky note",
+     "Making and changing branches",
+     "Fast-forward and three-way merge",
+     "Cleaning up old branches"
+    ]
+   },
+   {
+    "slug": "merge-conflicts",
+    "title": "Merge Conflicts",
+    "about": "Two people changed the same line. What Git is asking you, and how to answer.",
+    "covers": [
+     "Why it happens",
+     "Reading the marks",
+     "Solving it in VS Code",
+     "How to have fewer of them"
     ]
    },
    {
     "slug": "remote-repositories-and-collaboration",
-    "title": "Remote Repositories & Collaboration",
-    "about": "Connecting local repos to GitHub/GitLab, pulling, pushing, tracking branches, and PR workflows.",
+    "title": "GitHub: Push, Pull and Clone",
+    "about": "Put your project online, and get it on any other computer.",
     "covers": [
-     "git remote add, git push & git pull",
-     "git fetch vs git pull",
-     "Tracking Remote Branches",
-     "Forking, Pull Requests & Code Reviews"
+     "remote, push and pull",
+     "fetch and pull",
+     "HTTPS, SSH and keys",
+     "When a push is rejected"
+    ]
+   },
+   {
+    "slug": "pull-requests-and-team-work",
+    "title": "Pull Requests and Working in a Team",
+    "about": "How real teams put their code together, from the first branch to the review.",
+    "covers": [
+     "Fork or branch?",
+     "A good pull request",
+     "Giving and taking a review",
+     "How teams name their branches"
+    ]
+   },
+   {
+    "slug": "rebase-stash-and-cherry-pick",
+    "title": "Rebase, Stash and Cherry-Pick",
+    "about": "Tidy history, put work aside for a moment, and take only one commit.",
+    "covers": [
+     "Merge or rebase?",
+     "The rule you never break",
+     "stash",
+     "cherry-pick",
+     "Joining small commits"
     ]
    },
    {
     "slug": "advanced-git-tools-and-recovery",
-    "title": "Advanced Git Tools & Recovery",
-    "about": "Interactive rebasing, stashing changes, cherry-picking commits, resetting, and reflog recovery.",
+    "title": "Rescue: Getting Lost Work Back",
+    "about": "You deleted a branch or used reset --hard. It is probably still there.",
     "covers": [
-     "git stash & git stash pop",
-     "Git Rebase vs Merge",
-     "git cherry-pick & Commit Isolation",
-     "git reset (soft, mixed, hard) & git revert",
-     "git reflog Emergency Commit Recovery"
+     "reflog",
+     "Who wrote this line, and why?",
+     "Finding the commit that broke it: bisect",
+     "A password in the history: what now?"
+    ]
+   },
+   {
+    "slug": "project-and-interview-questions",
+    "title": "Project, Cheat Sheet and Interview Questions",
+    "about": "A first contribution to a real project, all commands on one page, and interview questions.",
+    "covers": [
+     "Project: your first open source contribution",
+     "The cheat sheet",
+     "Interview questions"
     ]
    }
   ]
@@ -2797,50 +2869,119 @@
  },
  {
   "slug": "computer-architecture",
-  "name": "Computer Architecture",
+  "name": "COA for Programmers",
   "chapters": [
    {
-    "slug": "digital-logic-and-data-representation",
-    "title": "Digital Logic & Data Representation",
-    "about": "Binary arithmetic, 2's complement, floating point numbers, logic gates, and Boolean algebra.",
+    "slug": "why-programmers-need-coa",
+    "title": "Why Programmers Need COA",
+    "about": "The same loop, once in 1 second and once in 8. The reason sits in the hardware.",
     "covers": [
-     "Binary, Hexadecimal & Octal Number Systems",
-     "2's Complement & Signed Representation",
-     "IEEE 754 Floating Point Standard",
-     "Combinational & Sequential Circuits Overview"
+     "Organisation and architecture",
+     "From your code to electricity",
+     "The parts in the box",
+     "How this helps you write faster code"
+    ]
+   },
+   {
+    "slug": "digital-logic-and-data-representation",
+    "title": "Numbers, Text and 0.1 + 0.2",
+    "about": "How everything becomes 0 and 1, and why a computer gets 0.30000000000000004.",
+    "covers": [
+     "Binary and hexadecimal",
+     "Negative numbers",
+     "Why decimals are not exact",
+     "Text: ASCII and Unicode",
+     "Working with single bits"
+    ]
+   },
+   {
+    "slug": "logic-gates-and-adders",
+    "title": "Logic Gates: How a Chip Adds",
+    "about": "From one switch to a circuit that can calculate 2 + 3.",
+    "covers": [
+     "AND, OR, NOT and XOR",
+     "Truth tables",
+     "A half adder and a full adder",
+     "A circuit that remembers"
     ]
    },
    {
     "slug": "von-neumann-architecture-and-cpu-structure",
-    "title": "Von Neumann Architecture & CPU Structure",
-    "about": "Components of computer architecture: ALU, Control Unit, Registers, Bus interconnection, and Fetch-Execute cycle.",
+    "title": "Inside the CPU",
+    "about": "Control unit, ALU and registers, and the three steps they repeat billions of times.",
     "covers": [
-     "Von Neumann vs Harvard Architecture",
-     "CPU Registers (PC, MAR, MDR, IR, ACC)",
-     "Instruction Cycle (Fetch, Decode, Execute)",
-     "System Bus (Data Bus, Address Bus, Control Bus)"
+     "Von Neumann’s idea",
+     "Fetch, decode, execute",
+     "Registers",
+     "The buses",
+     "What GHz means"
+    ]
+   },
+   {
+    "slug": "instructions-and-assembly",
+    "title": "What Your Code Becomes",
+    "about": "One line of C, looked at as the instructions the CPU really gets.",
+    "covers": [
+     "From source code to machine code",
+     "Reading a little assembly",
+     "Addressing modes",
+     "RISC and CISC, ARM and x86"
     ]
    },
    {
     "slug": "memory-hierarchy-and-cache-memory",
-    "title": "Memory Hierarchy & Cache Memory",
-    "about": "Memory organization, RAM/ROM, Cache mapping techniques (Direct, Associative, Set-Associative), and Cache hit/miss rates.",
+    "title": "Memory and Cache",
+    "about": "Why the way you walk through an array can make it many times faster.",
     "covers": [
-     "Memory Hierarchy Pyramid (Registers to Secondary Storage)",
-     "SRAM vs DRAM Mechanics",
-     "Cache Memory Direct & Set-Associative Mapping",
-     "Cache Write Policies (Write-Through vs Write-Back)"
+     "The pyramid: registers, cache, RAM, SSD",
+     "Hit and miss",
+     "Neighbours come along for free",
+     "Mapping: where does a block go?",
+     "Writing back"
     ]
    },
    {
     "slug": "pipelining-and-instruction-set-architecture",
-    "title": "Pipelining & Instruction Set Architecture",
-    "about": "RISC vs CISC architectures, instruction formats, addressing modes, and CPU pipeline hazards.",
+    "title": "Pipelining and Guessing",
+    "about": "How a CPU works on many instructions at once, and what happens when it guesses wrong.",
     "covers": [
-     "RISC vs CISC Architecture Differences",
-     "Addressing Modes (Immediate, Direct, Indirect, Register)",
-     "Instruction Level Pipelining (5 Stages)",
-     "Pipeline Hazards (Structural, Data, Control)"
+     "The laundry example",
+     "Five stages",
+     "Hazards",
+     "Branch prediction"
+    ]
+   },
+   {
+    "slug": "input-output-and-interrupts",
+    "title": "Input, Output and Interrupts",
+    "about": "How a key press reaches the program, and why the CPU doesn’t wait for a disk.",
+    "covers": [
+     "Asking all the time, or being called",
+     "What an interrupt does",
+     "DMA",
+     "SSD and hard disk"
+    ]
+   },
+   {
+    "slug": "cores-threads-and-gpus",
+    "title": "Cores, Threads and GPUs",
+    "about": "More workers don’t always finish sooner. And why AI runs on graphics cards.",
+    "covers": [
+     "Why clock speed stopped growing",
+     "Cores and threads",
+     "Amdahl’s law",
+     "CPU and GPU"
+    ]
+   },
+   {
+    "slug": "exam-and-interview-questions",
+    "title": "Exam and Interview Questions",
+    "about": "The numericals of university exams, solved step by step, and questions from interviews.",
+    "covers": [
+     "Number conversions",
+     "Cache and average access time",
+     "Pipeline speed-up",
+     "Interview questions"
     ]
    }
   ]
@@ -3163,6 +3304,814 @@
      "Where you stand now"
     ],
     "body": true
+   }
+  ],
+  "minutes": 100
+ },
+ {
+  "slug": "command-line",
+  "name": "Command Prompt for Developers",
+  "chapters": [
+   {
+    "slug": "why-the-command-line",
+    "title": "Why Developers Type Instead of Click",
+    "about": "What that black window really is, and why every developer opens it ten times a day.",
+    "covers": [
+     "The window and the shell are two things",
+     "Command Prompt, PowerShell, Terminal and Git Bash",
+     "How to read one command",
+     "Where to get help"
+    ]
+   },
+   {
+    "slug": "moving-around",
+    "title": "Moving Around Your Folders",
+    "about": "Find out where you are, look around, and walk to any folder without a mouse.",
+    "covers": [
+     "Where am I?",
+     "Listing what is here",
+     "Going in, going up, going home",
+     "Full paths and short paths",
+     "Let Tab finish the name"
+    ]
+   },
+   {
+    "slug": "files-and-folders",
+    "title": "Making, Copying and Deleting Files",
+    "about": "Everything you do in the file window, typed in one line. And how not to delete the wrong thing.",
+    "covers": [
+     "Making files and folders",
+     "Copying, moving and renaming",
+     "Deleting, and why there is no recycle bin",
+     "Many files at once with *"
+    ]
+   },
+   {
+    "slug": "reading-and-searching",
+    "title": "Reading and Searching Files",
+    "about": "Look into a file without opening it, and find one line among thousands.",
+    "covers": [
+     "Showing a file",
+     "Only the first or last lines",
+     "Searching for a word",
+     "Finding a file by its name"
+    ]
+   },
+   {
+    "slug": "joining-commands",
+    "title": "Joining Commands Together",
+    "about": "Small commands become strong when the answer of one goes into the next.",
+    "covers": [
+     "Saving an answer in a file",
+     "The pipe",
+     "Run the second only if the first worked",
+     "Going back to old commands"
+    ]
+   },
+   {
+    "slug": "path-and-environment-variables",
+    "title": "PATH and Environment Variables",
+    "about": "Why the computer says “command not found”, and how to fix it yourself.",
+    "covers": [
+     "What PATH is",
+     "“Not recognized”: finding the reason",
+     "Setting a variable",
+     "Keeping secrets in a .env file"
+    ]
+   },
+   {
+    "slug": "programs-and-ports",
+    "title": "Running Programs and Freeing Ports",
+    "about": "Start a program, stop it, and find out who is sitting on port 3000.",
+    "covers": [
+     "Starting and stopping",
+     "What is running now?",
+     "Port already in use",
+     "Exit codes: did it work?"
+    ]
+   },
+   {
+    "slug": "tools-from-the-terminal",
+    "title": "Installing and Using Developer Tools",
+    "about": "Package managers, npm, pip, and talking to an API without a browser.",
+    "covers": [
+     "winget, brew and apt",
+     "npm and pip",
+     "Calling an API with curl",
+     "Opening VS Code from a folder"
+    ]
+   },
+   {
+    "slug": "your-first-scripts",
+    "title": "Your First Scripts",
+    "about": "Put the commands you type every day in a file, and run them with one word.",
+    "covers": [
+     "A script is a list of commands",
+     "Giving it a value",
+     "Repeating and deciding",
+     "Shortcuts with aliases"
+    ]
+   },
+   {
+    "slug": "remote-computers-and-project",
+    "title": "Another Computer, a Project and a Cheat Sheet",
+    "about": "Log in to a server with SSH, build a small backup script, and keep all the commands on one page.",
+    "covers": [
+     "SSH and keys",
+     "Copying files to a server",
+     "Project: a backup script",
+     "All commands for Windows, Mac and Linux"
+    ]
+   }
+  ]
+ },
+ {
+  "slug": "networking",
+  "name": "Networking for Web Developers",
+  "chapters": [
+   {
+    "slug": "what-is-a-network",
+    "title": "What Is a Computer Network?",
+    "about": "Two computers that can talk are a network. Four billion people are one too. What a network really is, how big it can get, and who brings it to your home.",
+    "covers": [
+     "Introduction to Computer Networks",
+     "LAN, MAN, WAN",
+     "Internet vs Intranet",
+     "ISP (Internet Service Provider)",
+     "Check yourself"
+    ],
+    "part": "Networking Fundamentals",
+    "body": true
+   },
+   {
+    "slug": "who-talks-to-whom",
+    "title": "Client, Server, Peer: Who Talks to Whom",
+    "about": "One asks and one answers, or everybody does both. And the shapes in which computers can be wired together.",
+    "covers": [
+     "Client-Server Architecture",
+     "Peer-to-Peer Networking",
+     "Network Topologies",
+     "Check yourself"
+    ],
+    "part": "Networking Fundamentals",
+    "body": true
+   },
+   {
+    "slug": "devices-and-speed",
+    "title": "The Boxes and the Speed",
+    "about": "Router, switch, modem and hub, finally kept apart. And why a “100 Mbps” line can still feel slow.",
+    "covers": [
+     "Network Devices: Router, Switch, Modem, Hub",
+     "Bandwidth, Latency and Throughput",
+     "Check yourself"
+    ],
+    "part": "Networking Fundamentals",
+    "body": true
+   },
+   {
+    "slug": "ip-addresses",
+    "title": "IP Addresses",
+    "about": "Every machine on the network needs an address. What the four numbers mean, why there’s a longer version, and which address your router keeps to itself.",
+    "covers": [
+     "What is an IP Address?",
+     "IPv4 and IPv6",
+     "Public vs Private IP",
+     "Static vs Dynamic IP",
+     "Check yourself"
+    ],
+    "part": "IP Addressing",
+    "body": true
+   },
+   {
+    "slug": "joining-a-network",
+    "title": "What Happens When You Join the Wi-Fi",
+    "about": "You type a password, and two seconds later everything works. In these two seconds your laptop learns five things about its new network.",
+    "covers": [
+     "DHCP",
+     "MAC Address",
+     "Subnet Mask",
+     "Default Gateway",
+     "DNS Server",
+     "Check yourself"
+    ],
+    "part": "IP Addressing",
+    "body": true
+   },
+   {
+    "slug": "nat-and-ports",
+    "title": "Ports and NAT",
+    "about": "How one house with a single address serves twenty devices, and how one computer keeps fifty conversations apart.",
+    "covers": [
+     "Ports and Port Numbers",
+     "Well-Known Ports",
+     "NAT (Network Address Translation)",
+     "Check yourself"
+    ],
+    "part": "IP Addressing",
+    "body": true
+   },
+   {
+    "slug": "how-the-internet-works",
+    "title": "How the Internet Works",
+    "about": "The whole journey in one chapter: what happens between pressing Enter and seeing the page. It’s also the most popular interview question of all.",
+    "covers": [
+     "How the Internet Works",
+     "Packets: cutting data into pieces",
+     "The cables are real",
+     "Check yourself"
+    ],
+    "part": "Internet and DNS",
+    "body": true
+   },
+   {
+    "slug": "dns",
+    "title": "DNS: From a Name to an Address",
+    "about": "Four machines are asked, one after the other, and all of it in the time of a blink. How the phone book of the internet really works.",
+    "covers": [
+     "Domain Names and IP Addresses",
+     "Domain Name System (DNS)",
+     "DNS Resolution Process",
+     "Recursive and Authoritative DNS Servers",
+     "Check yourself"
+    ],
+    "part": "Internet and DNS",
+    "body": true
+   },
+   {
+    "slug": "dns-records-and-domains",
+    "title": "DNS Records and Your Own Domain",
+    "about": "A, CNAME, MX and TXT, and what you type in when you connect a domain to your project. And why it sometimes takes hours until everybody sees it.",
+    "covers": [
+     "Domain Registration",
+     "DNS Records: A, AAAA, CNAME, MX, TXT, NS",
+     "DNS Propagation",
+     "Check yourself"
+    ],
+    "part": "Internet and DNS",
+    "body": true
+   },
+   {
+    "slug": "cdn",
+    "title": "CDN: A Copy Close to Everyone",
+    "about": "You can’t make light faster. But you can put the file nearer. How a CDN works, what belongs in it, and what must never be in it.",
+    "covers": [
+     "CDN (Content Delivery Network)",
+     "What belongs in the CDN?",
+     "It does more than copy",
+     "The old file problem",
+     "Check yourself"
+    ],
+    "part": "Internet and DNS",
+    "body": true
+   },
+   {
+    "slug": "osi-and-tcp-ip",
+    "title": "OSI and TCP/IP: The Layers",
+    "about": "Seven floors that everyone has to learn by heart, and hardly anyone has really seen. Here you watch a request going down through them, and up again on the other side.",
+    "covers": [
+     "Why layers?",
+     "TCP/IP Model",
+     "OSI Model",
+     "Packet, Segment and Frame",
+     "Finding mistakes floor by floor",
+     "Check yourself"
+    ],
+    "part": "Transport Layer",
+    "body": true
+   },
+   {
+    "slug": "tcp",
+    "title": "TCP: Everything Arrives",
+    "about": "The internet loses packets all the time, and you never notice. The reason is TCP. How two computers greet each other, count along, and say goodbye.",
+    "covers": [
+     "TCP (Transmission Control Protocol)",
+     "TCP Three-Way Handshake",
+     "TCP Connection Termination",
+     "What you see of it as a web developer",
+     "Check yourself"
+    ],
+    "part": "Transport Layer",
+    "body": true
+   },
+   {
+    "slug": "udp-and-traffic-control",
+    "title": "UDP, and How TCP Finds Its Speed",
+    "about": "Sometimes late is worse than never. Why video calls don’t want TCP, and how a million computers share the same cable without a policeman.",
+    "covers": [
+     "UDP (User Datagram Protocol)",
+     "TCP vs UDP",
+     "Flow Control",
+     "Congestion Control",
+     "Check yourself"
+    ],
+    "part": "Transport Layer",
+    "body": true
+   },
+   {
+    "slug": "http-request-and-response",
+    "title": "HTTP: Request and Response",
+    "about": "The language of the web is readable text. You’ll read a real conversation line by line, and even speak it yourself, without a browser.",
+    "covers": [
+     "Introduction to HTTP",
+     "HTTP Request and Response",
+     "HTTP Headers",
+     "Request Body and Response Body",
+     "Check yourself"
+    ],
+    "part": "HTTP and HTTPS",
+    "body": true
+   },
+   {
+    "slug": "methods-and-status-codes",
+    "title": "Methods and Status Codes",
+    "about": "What do you want to do, and how did it go? Five verbs and three-digit numbers that every web developer should be able to say in their sleep.",
+    "covers": [
+     "HTTP Methods: GET, POST, PUT, PATCH, DELETE",
+     "HTTP Status Codes",
+     "Check yourself"
+    ],
+    "part": "HTTP and HTTPS",
+    "body": true
+   },
+   {
+    "slug": "http-versions",
+    "title": "HTTP/1.1, HTTP/2 and HTTP/3",
+    "about": "The same words, but another way of carrying them. Why the web became faster three times, and what that changes in your code.",
+    "covers": [
+     "Persistent Connections",
+     "HTTP Versions: HTTP/1.1, HTTP/2, HTTP/3",
+     "What does that mean for my code?",
+     "Check yourself"
+    ],
+    "part": "HTTP and HTTPS",
+    "body": true
+   },
+   {
+    "slug": "https-and-tls",
+    "title": "HTTPS, TLS and Certificates",
+    "about": "Two strangers agree on a secret in front of everybody. How that’s possible, who vouches for whom, and what the warning in the browser really wants to tell you.",
+    "covers": [
+     "HTTPS",
+     "SSL vs TLS",
+     "TLS Handshake",
+     "Digital Certificates",
+     "Certificate Authorities",
+     "Check yourself"
+    ],
+    "part": "HTTP and HTTPS",
+    "body": true
+   },
+   {
+    "slug": "cookies-and-sessions",
+    "title": "Cookies and Sessions",
+    "about": "HTTP forgets you after every answer. So how does a shop know what’s in your cart? With a small note that the browser shows again each time.",
+    "covers": [
+     "Cookies",
+     "Sessions",
+     "Check yourself"
+    ],
+    "part": "HTTP and HTTPS",
+    "body": true
+   },
+   {
+    "slug": "http-caching",
+    "title": "HTTP Caching",
+    "about": "The fastest request is the one that’s never sent. Two questions decide everything: may I keep it, and is it still good?",
+    "covers": [
+     "HTTP Caching",
+     "Cache-Control",
+     "Which setting for what?",
+     "Check yourself"
+    ],
+    "part": "HTTP and HTTPS",
+    "body": true
+   },
+   {
+    "slug": "same-origin-and-cors",
+    "title": "Same Origin, CORS and Preflight",
+    "about": "The most famous red error of web development. After this chapter you’ll know who is really blocking you, and why it’s the right thing to do.",
+    "covers": [
+     "Same-Origin Policy",
+     "Cross-Origin Resource Sharing (CORS)",
+     "Preflight Requests",
+     "Check yourself"
+    ],
+    "part": "Browser Networking and Security",
+    "body": true
+   },
+   {
+    "slug": "attacks-on-the-browser",
+    "title": "CSRF, XSS, and How to Stop Them",
+    "about": "Two attacks that every web developer must be able to explain, and the few lines that stop them. Seen through the eyes of a defender.",
+    "covers": [
+     "XSS",
+     "CSRF",
+     "Secure Cookies",
+     "Content Security Policy (CSP)",
+     "Mixed Content",
+     "Check yourself"
+    ],
+    "part": "Browser Networking and Security",
+    "body": true
+   },
+   {
+    "slug": "authentication-and-jwt",
+    "title": "Who Are You, and What May You Do?",
+    "about": "Two words that sound alike and mean quite different things. And what a JWT really is, opened up and read.",
+    "covers": [
+     "Authentication vs Authorization",
+     "JWT",
+     "Check yourself"
+    ],
+    "part": "Browser Networking and Security",
+    "body": true
+   },
+   {
+    "slug": "firewalls-proxies-and-vpn",
+    "title": "Firewall, Proxy and VPN",
+    "about": "Three things that stand between two computers. One says no, one speaks for somebody else, and one digs a tunnel.",
+    "covers": [
+     "Firewall",
+     "Proxy and Reverse Proxy",
+     "VPN",
+     "Check yourself"
+    ],
+    "part": "Browser Networking and Security",
+    "body": true
+   },
+   {
+    "slug": "apis-rest-and-graphql",
+    "title": "Frontend and Backend: REST and GraphQL",
+    "about": "Your React app and your server are two programs that have never met. Two ways to agree on how they talk, and everything that can go wrong in between.",
+    "covers": [
+     "Frontend-Backend Communication",
+     "REST APIs",
+     "GraphQL",
+     "Check yourself"
+    ],
+    "part": "Web Application Networking",
+    "body": true
+   },
+   {
+    "slug": "live-connections",
+    "title": "WebSockets, SSE and Webhooks",
+    "about": "HTTP only answers when asked. So how does a new message show up without reloading the page? Three ways, and when to take which.",
+    "covers": [
+     "The problem: the server can’t call you",
+     "WebSockets",
+     "Server-Sent Events (SSE)",
+     "Webhooks",
+     "Which one when?",
+     "Check yourself"
+    ],
+    "part": "Web Application Networking",
+    "body": true
+   },
+   {
+    "slug": "inside-a-big-app",
+    "title": "Inside a Big App",
+    "about": "One server is enough for a start. And then ten thousand people come. Load balancers, gateways and microservices, in the order in which you’ll need them.",
+    "covers": [
+     "Web Servers and Application Servers",
+     "Load Balancing",
+     "API Gateway",
+     "Microservices Communication",
+     "Check yourself"
+    ],
+    "part": "Web Application Networking",
+    "body": true
+   },
+   {
+    "slug": "is-it-reachable",
+    "title": "ping, traceroute and dig: Is It Reachable?",
+    "about": "“It doesn’t work” isn’t an answer. With five small commands you find out where the way breaks off, in under a minute.",
+    "covers": [
+     "ping",
+     "traceroute / tracert",
+     "ipconfig / ifconfig",
+     "nslookup",
+     "dig",
+     "Put together: the one-minute test",
+     "Check yourself"
+    ],
+    "part": "Networking Commands and Tools",
+    "body": true
+   },
+   {
+    "slug": "talk-to-the-server",
+    "title": "curl, lsof and nc: Talking to Servers",
+    "about": "The machine is there. But is the program running, and what does it say? The commands that professional developers use every day.",
+    "covers": [
+     "curl",
+     "wget",
+     "netstat",
+     "lsof",
+     "telnet",
+     "netcat (nc)",
+     "SSH",
+     "The errors of curl, translated",
+     "Check yourself"
+    ],
+    "part": "Networking Commands and Tools",
+    "body": true
+   },
+   {
+    "slug": "devtools-postman-wireshark",
+    "title": "The Network Tab, Postman and Wireshark",
+    "about": "Three magnifying glasses. One sees what the browser does, one lets you build requests, and one sees every single packet.",
+    "covers": [
+     "Browser Developer Tools: Network Tab",
+     "Postman",
+     "Wireshark",
+     "Which tool for which question?",
+     "Check yourself"
+    ],
+    "part": "Networking Commands and Tools",
+    "body": true
+   },
+   {
+    "slug": "a-server-of-your-own",
+    "title": "Your Own Server: VPS and SSH",
+    "about": "From “works on my laptop” to an address that the whole world can open. You rent a computer, enter it through the wire, and lock the door behind you.",
+    "covers": [
+     "Hosting and VPS",
+     "Public IP Configuration",
+     "SSH Remote Access",
+     "Port Forwarding",
+     "Check yourself"
+    ],
+    "part": "Production and Deployment Networking",
+    "body": true
+   },
+   {
+    "slug": "nginx-domain-and-https",
+    "title": "Domain, Nginx and HTTPS: Going Live",
+    "about": "Your app runs on port 3000. At the end of this chapter it runs at https://shop.in. Four steps, and each one is something you already know.",
+    "covers": [
+     "The plan",
+     "Domain and DNS Configuration",
+     "Nginx Configuration",
+     "Reverse Proxy with Nginx",
+     "SSL Certificate Installation",
+     "CDN Configuration",
+     "502 Bad Gateway",
+     "Check yourself"
+    ],
+    "part": "Production and Deployment Networking",
+    "body": true
+   },
+   {
+    "slug": "cloud-networking",
+    "title": "Cloud Networking Basics",
+    "about": "AWS has forty words for things you already know. VPC, subnet, security group: translated, and put into one picture.",
+    "covers": [
+     "Cloud Networking Basics",
+     "Public and private subnet",
+     "Security groups: who may talk to whom?",
+     "Regions and zones",
+     "What costs money",
+     "And with Vercel?",
+     "Check yourself"
+    ],
+    "part": "Production and Deployment Networking",
+    "body": true
+   },
+   {
+    "slug": "troubleshooting-in-production",
+    "title": "Troubleshooting: The Website Is Down",
+    "about": "It’s 9 in the evening, the phone rings, nothing works. A calm plan from bottom to top, and the ten faults that are behind almost everything.",
+    "covers": [
+     "Production Network Troubleshooting",
+     "What does the status tell you?",
+     "On the server",
+     "Three stories from real life",
+     "When the fire is out",
+     "Check yourself"
+    ],
+    "part": "Production and Deployment Networking",
+    "body": true
+   },
+   {
+    "slug": "subnetting-and-cidr",
+    "title": "Subnetting and CIDR",
+    "about": "/24, /26, /16: the numbers after the slash, once and for all. With a calculator you can play with, and a trick for doing it in your head.",
+    "covers": [
+     "CIDR Notation",
+     "Subnetting",
+     "In the cloud",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "routing-and-packets",
+    "title": "Routing, Packets and Their Size",
+    "about": "No router knows the whole way. Each only knows the next step. And still it arrives. How that works, and why a packet may be at most 1,500 bytes long.",
+    "covers": [
+     "Packet Switching",
+     "Routing and Routing Tables",
+     "Static vs Dynamic Routing",
+     "MTU and MSS",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "quic-and-http3",
+    "title": "QUIC and HTTP/3 From the Inside",
+    "about": "After forty years someone dared to replace TCP on the web. What QUIC does differently, and why you keep your video call when you leave the house.",
+    "covers": [
+     "QUIC Protocol",
+     "Quicker hello",
+     "HTTP/3 Internals",
+     "What do I have to do?",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "anycast-edge-and-zero-trust",
+    "title": "Anycast, Edge and Zero Trust",
+    "about": "One address in three hundred cities, code that runs next door to the user, and a new answer to the question of whom you can trust.",
+    "covers": [
+     "Anycast Networking",
+     "Edge Computing",
+     "Zero Trust Networking",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "monitoring-and-observability",
+    "title": "Monitoring: Know Before Your Users Do",
+    "about": "The worst way to hear about a failure is a phone call from a customer. Logs, metrics and traces, and a small set-up that costs nothing.",
+    "covers": [
+     "Network Monitoring and Observability",
+     "The four numbers that matter",
+     "Following one request",
+     "A health check",
+     "Your set-up for this evening",
+     "Check yourself"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   },
+   {
+    "slug": "project-and-interview",
+    "title": "Project, Cheat Sheet and Interview Questions",
+    "about": "Build a web server from nothing but TCP, get everything on one page, and answer what interviewers really ask.",
+    "covers": [
+     "Project: a web server without Express",
+     "The cheat sheet",
+     "Interview questions",
+     "Where to go from here"
+    ],
+    "part": "Advanced Networking Concepts",
+    "body": true
+   }
+  ],
+  "minutes": 112
+ },
+ {
+  "slug": "operating-system",
+  "name": "OS for Programmers",
+  "chapters": [
+   {
+    "slug": "what-an-operating-system-does",
+    "title": "What an Operating System Does",
+    "about": "The manager between your program and the machine, and what would happen without one.",
+    "covers": [
+     "The manager of the building",
+     "Kernel and user mode",
+     "System calls: asking the manager",
+     "Windows, Linux, macOS and Android"
+    ]
+   },
+   {
+    "slug": "processes",
+    "title": "Processes: A Program That Is Running",
+    "about": "What happens when you double-click, and how ten programs run on one CPU.",
+    "covers": [
+     "Program and process",
+     "What belongs to a process",
+     "New, ready, running, waiting",
+     "Parents and children",
+     "Changing from one to the next"
+    ]
+   },
+   {
+    "slug": "threads",
+    "title": "Threads: Many Hands in One Program",
+    "about": "Why one browser tab can load, scroll and play music at the same time.",
+    "covers": [
+     "Process and thread",
+     "What they share",
+     "User threads and kernel threads",
+     "When threads make things slower"
+    ]
+   },
+   {
+    "slug": "cpu-scheduling",
+    "title": "Scheduling: Whose Turn Is It?",
+    "about": "FCFS, SJF, Round Robin and priority, drawn as a timeline and worked out by hand.",
+    "covers": [
+     "Waiting time and turnaround time",
+     "First come, first served",
+     "Shortest job first",
+     "Round Robin",
+     "Priority and starvation"
+    ]
+   },
+   {
+    "slug": "synchronization",
+    "title": "When Two Threads Want the Same Thing",
+    "about": "Why a counter can lose numbers, and how locks stop that.",
+    "covers": [
+     "A race",
+     "The critical section",
+     "Mutex and semaphore",
+     "Producer and consumer"
+    ]
+   },
+   {
+    "slug": "deadlock",
+    "title": "Deadlock",
+    "about": "Everybody waits for somebody, for ever. How it starts, and how to prevent it.",
+    "covers": [
+     "Two people on a narrow bridge",
+     "The four conditions",
+     "Preventing it in your code",
+     "Banker’s algorithm"
+    ]
+   },
+   {
+    "slug": "memory-management",
+    "title": "Memory: Stack, Heap and Paging",
+    "about": "Where your variables live, and how each program thinks it has all the memory.",
+    "covers": [
+     "Stack and heap",
+     "Real and virtual addresses",
+     "Pages and frames",
+     "Memory leaks and segmentation faults"
+    ]
+   },
+   {
+    "slug": "virtual-memory",
+    "title": "Virtual Memory: More Than There Is",
+    "about": "How a computer with 8 GB runs programs that need 12, and why it gets slow then.",
+    "covers": [
+     "Pages on demand",
+     "A page fault, step by step",
+     "FIFO, LRU and Optimal",
+     "Thrashing"
+    ]
+   },
+   {
+    "slug": "files-and-disks",
+    "title": "Files, Folders and Disks",
+    "about": "What a file is when you look behind the icon, and who may open it.",
+    "covers": [
+     "Names, inodes and blocks",
+     "Permissions: what 755 means",
+     "Links",
+     "Disk scheduling"
+    ]
+   },
+   {
+    "slug": "processes-talking-to-each-other",
+    "title": "Programs That Talk to Each Other",
+    "about": "Pipes, signals, shared memory and sockets, with commands you already use.",
+    "covers": [
+     "Pipes",
+     "Signals: what Ctrl + C does",
+     "Shared memory",
+     "Sockets"
+    ]
+   },
+   {
+    "slug": "containers-and-virtual-machines",
+    "title": "Virtual Machines and Containers",
+    "about": "What Docker really is, once you know what an operating system does.",
+    "covers": [
+     "A computer inside a computer",
+     "Sharing one kernel",
+     "What a container can’t see",
+     "Which one when?"
+    ]
+   },
+   {
+    "slug": "exam-and-interview-questions",
+    "title": "Exam and Interview Questions",
+    "about": "Scheduling and paging numericals, solved step by step, and the questions interviewers love.",
+    "covers": [
+     "Scheduling numericals",
+     "Page replacement numericals",
+     "Interview questions"
+    ]
    }
   ]
  }

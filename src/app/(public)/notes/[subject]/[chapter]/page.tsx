@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/components/link";
+import { FocusButton } from "@/components/focus";
 import { ReadingTime } from "@/components/reading";
 import { FinishChapter, RememberChapter } from "@/components/notes-progress";
 import { RoadArt } from "@/components/roadmap-art";
@@ -16,6 +17,12 @@ import { bodyFor } from "@/lib/notes-body";
 import { crumbs, JsonLd, PERSON, seo } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
+/** What was really run to make a subject's results, said at the foot of its chapters. Only what is true. */
+const RAN: Record<string, string> = {
+  sql: "Every query here was run on MySQL 8, and its result is shown as it came.", python: "Every example that shows a result was run on Python 3.12, and its output is shown as it came.",
+  "java-advanced": "Every example that shows a result was really run, and its output is shown as it came.", "power-bi-dax": "The numbers were worked out from the sample orders, not inside Power BI.",
+  networking: "The output of ping, dig, nslookup, curl, nc and lsof was recorded on a Mac in December 2026 and shortened. Yours will differ. Addresses such as 203.0.113.7 and shop.in are examples.",
+};
 export const dynamicParams = false;
 export const generateStaticParams = () => SUBJECTS.flatMap((s) => s.chapters.map((c) => ({ subject: s.slug, chapter: c.slug })));
 const find = async (params: PageProps<"/notes/[subject]/[chapter]">["params"]) => {
@@ -33,14 +40,14 @@ export default async function ChapterNotes({ params }: PageProps<"/notes/[subjec
   if (!f) notFound();
   const { s, c, at } = f, path = `/notes/${s.slug}/${c.slug}`, before = s.chapters[at - 1], after = s.chapters[at + 1], body = bodyFor(s.slug, c.slug), talk = openerOf(s.slug, c.slug);
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-8 lg:grid lg:grid-cols-[19rem_1fr]">
+    <div data-workspace={c.body && "read"} className="mx-auto max-w-7xl px-4 sm:px-8 lg:grid lg:grid-cols-[19rem_1fr]">
       {c.body && <><span aria-hidden className="read-line fixed inset-x-0 top-0 z-40 h-1 origin-left bg-brand" /><ReadingTime page={`${s.slug}/${c.slug}`} /><RememberChapter at={`${s.slug}/${c.slug}`} /></>}<NotesSide subject={s} at={c.slug} />
       <article className="min-w-0 pt-8 pb-20 lg:pt-6 lg:pb-16 lg:pl-10">
-        <header className="flex items-center gap-8 rounded-3xl bg-brand-soft p-5 sm:p-9"><div className="min-w-0 flex-1">
-          <p className="num flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">Chapter {at + 1} of {s.chapters.length}{body && <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-4.5" />{body.minutes} minutes</span>}</p>
+        <header className="relative flex items-center gap-8 rounded-3xl bg-brand-soft p-5 sm:p-9"><div className="min-w-0 flex-1">
+          <p className="num flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 pr-12 text-muted">Chapter {at + 1} of {s.chapters.length}{body && <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-4.5" />{body.minutes} minutes</span>}{c.part && <span className="max-sm:hidden">{c.part}</span>}</p>
           <h1 className="mt-2 max-w-[22ch] text-3xl leading-[1.1] tracking-[-0.02em] text-balance sm:text-[2.75rem]">{c.title}</h1>
           {c.about && <p className="mt-4 max-w-[56ch] text-lg text-muted">{c.about}</p>}
-        </div><RoadArt name={LOOKS[s.slug]![0]} className="size-36 shrink-0 max-md:hidden" /></header>
+        </div><RoadArt name={LOOKS[s.slug]![0]} className="size-36 shrink-0 max-md:hidden" />{body && <FocusButton className="absolute top-3 right-3 sm:top-4 sm:right-4" />}</header>
         {body && talk && <Opening you={talk[0]} reply={talk[1]} art={LOOKS[s.slug]![0]} name={s.name} />}
         {body ? <PracticeTables sql={body.setup}><NotesBody blocks={body.blocks} art={LOOKS[s.slug]![0]} /></PracticeTables> : (
           <div className="mt-6 rounded-3xl border-2 border-dashed border-line-strong px-6 py-10 sm:px-10 sm:py-12">
@@ -51,7 +58,7 @@ export default async function ChapterNotes({ params }: PageProps<"/notes/[subjec
         )}
         {!c.body && c.covers.length > 0 && <section className="mt-12"><h2 className="text-xl">What it will cover</h2><ul className="mt-4 grid gap-x-12 sm:grid-cols-2">{c.covers.map((t, n) => <li key={t} id={`topic-${n + 1}`} className="scroll-mt-20 border-t border-line py-3 target:font-medium target:text-brand-strong">{t}</li>)}</ul></section>}
         {body && <FinishChapter subject={s.slug} name={s.name} at={c.slug} all={s.chapters.filter((x) => x.body).map((x) => x.slug)} next={after && { slug: after.slug, title: after.title }} />}
-        {body && <div className="mt-10 max-w-[66ch] text-base"><Byline updated={body.updated} note={s.slug === "sql" ? "Every query here was run on MySQL 8, and its result is shown as it came." : `Every example that shows a result was run on ${s.name} 3.12, and its output is shown as it came.`} /></div>}
+        {body && <div className="mt-10 max-w-[66ch] text-base"><Byline updated={body.updated} note={RAN[s.slug] ?? ""} /></div>}
         <nav aria-label="Other chapters" className="mt-10 grid max-w-[52rem] gap-3 sm:grid-cols-2">
           {before ? <Link href={`/notes/${s.slug}/${before.slug}`} className="group flex items-center gap-4 rounded-2xl border border-line p-4 transition-colors hover:border-brand sm:p-5"><ArrowLeft aria-hidden className="size-5 shrink-0 text-muted transition-transform group-hover:-translate-x-1" /><span><span className="text-sm text-muted">Previous</span><span className="block font-semibold group-hover:text-brand-strong">{before.title}</span></span></Link> : <span className="max-sm:hidden" />}
           {after && <Link href={`/notes/${s.slug}/${after.slug}`} className="group flex items-center justify-end gap-4 rounded-2xl border border-line p-4 text-right transition-colors hover:border-brand sm:p-5"><span><span className="text-sm text-muted">Next</span><span className="block font-semibold group-hover:text-brand-strong">{after.title}</span></span><ArrowRight aria-hidden className="size-5 shrink-0 text-muted transition-transform group-hover:translate-x-1" /></Link>}

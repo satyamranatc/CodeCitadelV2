@@ -1,0 +1,70 @@
+# The Boxes and the Speed
+part: Networking Fundamentals
+> Router, switch, modem and hub, finally kept apart. And why a "100 Mbps" line can still feel slow.
+---
+## Network Devices: Router, Switch, Modem, Hub
+At home all of this sits in **one** box, which is why people mix them up. In an office they're separate.
+
+@art net
+{"nodes":[["a","Asha","laptop",34,44],["b","Ravi","laptop",34,104],["c","Meera","laptop",34,164],["s","Switch","switch",122,104],["r","Router","router",206,104],["m","Modem","modem",280,104],["i","Internet","globe",334,104]],"links":[["a","s"],["b","s"],["c","s"],["s","r"],["r","m"],["m","i"]],"zones":[[6,6,150,198,"One network"]],"routes":[{"name":"Asha to Meera","path":["a","s","c"],"say":"The switch knows on which plug Meera sits, and sends it only there. The router isn't even asked."},{"name":"Asha to the internet","path":["a","s","r","m","i"],"say":"The address is outside, so it goes to the router. The modem turns it into light or radio for the provider's line."}]}
+The switch connects machines. The router connects networks.
+@end
+
+| Device | What it does | Knows |
+|---|---|---|
+| **Hub** | shouts everything to everyone | nothing |
+| **Switch** | hands it to the right machine | MAC addresses |
+| **Router** | finds the way into other networks | IP addresses |
+| **Modem** | translates between your cables and the provider's line | signals |
+| **Access point** | makes Wi-Fi out of a cable | who is in the air |
+
+::: class
+An office building. The **hub** is someone who shouts every letter through the corridor. The **switch** is the peon who knows everyone's desk. The **router** is the post room, which decides what goes outside. The **modem** is the truck at the gate.
+:::
+
+Hubs are nearly extinct, and that's good: everyone heard everything, and if two talked at once, neither was understood.
+
+## Bandwidth, Latency and Throughput
+This is the part of the chapter that makes you a better web developer.
+
+- **Bandwidth:** how much fits through per second. The width of the road.
+- **Latency:** how long one trip takes. The length of the road. Measured as a **round trip**, there and back.
+- **Throughput:** what really arrives in the end. The road with all its traffic.
+
+Play with it. Which slider helps for the film, and which one for the small files?
+
+@art speed
+{}
+A wide road doesn't make the trip shorter.
+@end
+
+For many small files, the waiting counts, not the width. Set the latency to 200 ms and double the bandwidth: nearly nothing happens. That's why websites with sixty small files feel slow even on a fast line, and why later chapters (HTTP/2, CDN, caching) are all about **making fewer or shorter trips**.
+
+Even light needs time. Through a glass cable from India to the east coast of the USA and back it takes at least about 120 ms, and in practice about 200 ms. No tariff can change that. Only a server that's closer can.
+
+@art timeline
+{"max":200,"unit":"ms","lanes":[{"name":"Server in Mumbai","note":"about 25 ms","blocks":[["",0,25,4]]},{"name":"Server in Singapore","note":"about 70 ms","blocks":[["there and back",0,70,0]]},{"name":"Server in the USA","note":"about 200 ms","blocks":[["there and back",0,200,1]]}]}
+One round trip each, from central India. These are typical values, and yours will differ.
+@end
+
+### Bits and bytes
+Providers count in mega**bits**, your files are measured in mega**bytes**. One byte is 8 bits. So with 100 Mbps, you get at most 12.5 MB in a second. Nobody is cheating you, it's only a small b.
+
+::: mistake
+Testing your website only on your own laptop. From `localhost` the latency is below 1 ms, so even a hundred requests fly. In the browser's Network tab, choose **Slow 4G** for a moment. That's how your user in a train sees it.
+:::
+
+## Check yourself
+::: ask A page loads 40 pictures. You move from a 50 to a 500 Mbps line, and it's hardly quicker. Why?
+The waiting time for each request is the same as before. A wider road doesn't shorten the trip. It needs a closer server, fewer requests, or several at the same time.
+:::
+::: ask Which device connects two different networks?
+The router. A switch only knows the machines of its own network.
+:::
+::: try How long does a file of 250 MB take on a 100 Mbps line, at best?
+250 × 8 = 2,000 megabits. Divided by 100, that's 20 seconds.
+:::
+
+::: remember
+Switch inside, router outside. Bandwidth is width, latency is distance, throughput is what arrives. For websites, distance usually wins.
+:::
