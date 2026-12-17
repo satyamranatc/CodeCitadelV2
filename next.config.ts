@@ -49,7 +49,9 @@ const nextConfig: NextConfig = {
   },
   // Courses belong to the institute's own website. These addresses were public here for a short while.
   async redirects() {
-    return [{ source: "/get-app", destination: ANDROID_APP, permanent: false }, { source: "/courses/:path*", destination: "https://www.theprimestep.com/", permanent: true }];
+    // These outlines stood under Java until Java Advanced was written.
+    const moved = { "java-collections-framework": "lists-and-how-they-work", "exception-handling-and-java-i-o": "exceptions", "concurrency-and-multithreading": "threads", "modern-java-features-java-8-to-21": "modern-java", "jvm-memory-management-and-tuning": "jvm-memory-and-garbage-collection", "testing-and-build-management": "maven-logging-and-testing", "java-deep-internals-and-reflection": "annotations-and-reflection", "interview-preparation-and-practice": "project-and-interview-questions" };
+    return [...Object.entries(moved).map(([from, to]) => ({ source: `/notes/java/${from}`, destination: `/notes/java-advanced/${to}`, permanent: true })), { source: "/get-app", destination: ANDROID_APP, permanent: false }, { source: "/courses/:path*", destination: "https://www.theprimestep.com/", permanent: true }];
   },
   async headers() {
     return [

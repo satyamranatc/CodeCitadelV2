@@ -13,7 +13,7 @@ const HOW: Record<string, { start: string; build?: string; run: string; wrap: [s
   python: { start: "main.py", // Beginners write input("Enter a number: "). The words in it aren't part of their answer.
     run: `python3 -c "import builtins, runpy; ask = input; builtins.input = lambda *a: ask(); runpy.run_path('main.py', run_name='__main__')"`, wrap: ["main.py", `import subprocess\nsubprocess.run(["sh", "check.txt"])`] },
   javascript: { start: "index.js", run: "node index.js", wrap: ["index.js", `require("child_process").spawnSync("sh", ["check.txt"], { stdio: "inherit" });`] },
-  java: { start: "Main.java", build: "java -m jdk.compiler/com.sun.tools.javac.Main *.java", run: "java -Xshare:auto -XX:TieredStopAtLevel=1 Main", wrap: ["Main.java", `public class Main { public static void main(String[] a) throws Exception { new ProcessBuilder("sh", "check.txt").inheritIO().start().waitFor(); } }`] },
+  java: { start: "Main.java", build: "java -m jdk.compiler/com.sun.tools.javac.Main -g *.java", run: "java -Xshare:auto -XX:TieredStopAtLevel=1 Main", wrap: ["Main.java", `public class Main { public static void main(String[] a) throws Exception { new ProcessBuilder("sh", "check.txt").inheritIO().start().waitFor(); } }`] },
   c: { start: "main.c", build: "gcc -w *.c -o program -lm", run: "./program", wrap: ["main.c", `#include <stdlib.h>\nint main() { return system("sh check.txt") ? 1 : 0; }`] },
   cpp: { start: "main.cpp", build: "g++ -w *.cpp -o program 2>&1 || gcc -w *.cpp -o program -lstdc++ -lm", run: "./program", wrap: ["main.cpp", `#include <cstdlib>\nint main() { return system("sh check.txt") ? 1 : 0; }`] },
 };

@@ -383,7 +383,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Two pointers, sliding window, recursion, and trees", plain: "Clever ways to solve puzzles without checking everything, like opening a dictionary near the right letter instead of at page one." },
         ],
         outcome: "finish the Practice workbook in Java, with answers that also run fast.",
-        links: [{ label: "Practice Workbook", href: "/problems" }],
+        links: [{ label: "Java Advanced Notes", href: "/notes/java-advanced" }, { label: "Practice Workbook", href: "/problems" }],
       },
       {
         id: "jv-3",

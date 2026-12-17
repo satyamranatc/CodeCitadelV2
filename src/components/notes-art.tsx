@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { Down, Head, type Items, Svg, TONE, Txt } from "./art-kit";
 import { GENAI_ART } from "./genai-art";
 import { GraphArt } from "./graph-art";
+import { JAVA_ART } from "./java-art";
 import { cx } from "./ui";
 
 /** The drawings in the notes. Those with lines are drawn 360 wide, the size of a phone, so their words stay readable there. The rest are ordinary boxes that fold. */
@@ -216,6 +217,6 @@ function AgentLoop() {
 }
 
 // Each drawing knows the shape of its own data, and the notes' test draws every one of them.
-const ALL = { flow: Flow, anatomy: Anatomy, schema: Schema, family: Family, match: Match, grids: Grids, nest: Nest, tree: Tree, transaction: Transaction, window: Running, venn: Venn, bars: Bars, compare: Compare, attention: Attention, rag: RagDiagram, agentloop: AgentLoop, graph: GraphArt, ...GENAI_ART } as unknown as Record<string, (p: object) => ReactNode>;
+const ALL = { flow: Flow, anatomy: Anatomy, schema: Schema, family: Family, match: Match, grids: Grids, nest: Nest, tree: Tree, transaction: Transaction, window: Running, venn: Venn, bars: Bars, compare: Compare, attention: Attention, rag: RagDiagram, agentloop: AgentLoop, graph: GraphArt, ...GENAI_ART, ...JAVA_ART } as unknown as Record<string, (p: object) => ReactNode>;
 export const ART = Object.keys(ALL);
 export function Art({ name, data }: { name: string; data: unknown }) { const Draw = ALL[name]; if (!Draw) throw new Error(`There is no drawing called ${name}`); return <Draw {...(data as object)} />; }

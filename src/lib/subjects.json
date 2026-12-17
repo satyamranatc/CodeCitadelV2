@@ -344,104 +344,387 @@
      "Abstract Classes vs Interface Contracts",
      "Default & Static Interface Methods"
     ]
+   }
+  ]
+ },
+ {
+  "slug": "java-advanced",
+  "name": "Java Advanced",
+  "chapters": [
+   {
+    "slug": "from-oop-to-spring-boot",
+    "title": "From OOP to Spring Boot",
+    "about": "What you need between your first classes and your first web backend, which Java version to use, and the one OOP idea that all of Spring is built on.",
+    "covers": [
+     "Where you stand",
+     "What each part is for",
+     "Which Java?",
+     "How to use these pages",
+     "The one OOP idea to repeat",
+     "Quick check of your OOP"
+    ],
+    "body": true
    },
    {
-    "slug": "java-collections-framework",
-    "title": "Java Collections Framework",
-    "about": "Mastering Lists, Sets, Maps, Queues, Iterators, and sorting with Comparable & Comparator.",
+    "slug": "strings-in-depth",
+    "title": "Strings in Depth",
+    "about": "Why a String never changes, what the string pool is, the truth about == and equals, and the methods you will use every day in a web app.",
     "covers": [
-     "List Interface: ArrayList, LinkedList, Vector",
-     "Set Interface: HashSet, LinkedHashSet, TreeSet",
-     "Map Interface: HashMap, LinkedHashMap, TreeMap",
-     "Queue & PriorityQueue",
-     "Iterators & ListIterators",
-     "Comparable vs Comparator Interfaces"
-    ]
+     "A web app is mostly text",
+     "A String never changes",
+     "The string pool",
+     "The methods of every day",
+     "Empty, blank and null",
+     "Letters are not bytes",
+     "Passwords and strings",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "exception-handling-and-java-i-o",
-    "title": "Exception Handling & Java I/O",
-    "about": "Checked vs unchecked exceptions, custom exception classes, try-with-resources, and File NIO2.",
+    "slug": "stringbuilder-and-text-tools",
+    "title": "StringBuilder, Formatting and Regex",
+    "about": "Building long text quickly, filling values into a sentence, text blocks for JSON and SQL, and patterns that check an email or find a number.",
     "covers": [
-     "Checked vs Unchecked Exception Hierarchy",
-     "try-catch-finally Exception Handling",
-     "Try-With-Resources & AutoCloseable",
-     "Custom Exceptions Creation",
-     "Java File I/O & NIO2 (Path, Files, Streams)"
-    ]
+     "The slow loop",
+     "StringBuilder: text you can change",
+     "Joining",
+     "Filling in values",
+     "Text blocks",
+     "Regex: describe what you are looking for",
+     "A real one: a web address from a title",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "concurrency-and-multithreading",
-    "title": "Concurrency & Multithreading",
-    "about": "Thread creation, synchronization, volatile keyword, explicit locks, ExecutorService, and thread pools.",
+    "slug": "equals-hashcode-and-records",
+    "title": "equals, hashCode, Wrappers and Records",
+    "about": "When two objects are the same, why equals and hashCode belong together, the Integer trap at 128, and how a record writes it all for you.",
     "covers": [
-     "Thread Class & Runnable Interface",
-     "Thread Lifecycle & State Transitions",
-     "Synchronization & Deadlock Scenarios",
-     "volatile & Atomic Variables (AtomicInteger)",
-     "Explicit Locks (ReentrantLock)",
-     "Executor Framework & Thread Pools"
-    ]
+     "Two students, one Asha?",
+     "What every object has",
+     "The promise between equals and hashCode",
+     "Records: all of it in one line",
+     "int and Integer",
+     "Copies: shallow and deep",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "modern-java-features-java-8-to-21",
-    "title": "Modern Java Features (Java 8 to 21)",
-    "about": "Lambda expressions, functional interfaces, Streams API, Optional, Records, Sealed Classes, and Virtual Threads.",
+    "slug": "exceptions",
+    "title": "Exceptions",
+    "about": "What happens when something goes wrong, the family of errors, when to catch and when to let go, your own exceptions, and how Spring turns them into answers for the browser.",
     "covers": [
-     "Functional Interfaces (Function, Predicate, Consumer, Supplier)",
-     "Lambda Expressions Syntax",
-     "Streams API (map, filter, reduce, collect)",
-     "Optional Class for Null Safety",
-     "Record Classes & Sealed Classes",
-     "Virtual Threads (Project Loom - Java 21)"
-    ]
+     "When a step can’t be done",
+     "Reading a stack trace",
+     "The family",
+     "try, catch, finally",
+     "Your own exceptions",
+     "The worst line in Java",
+     "What Spring does with it",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "jvm-memory-management-and-tuning",
-    "title": "JVM Memory Management & Tuning",
-    "about": "JVM memory structure (Heap, Metaspace, Stack), Garbage Collectors (G1, ZGC), and profiling.",
+    "slug": "generics",
+    "title": "Generics",
+    "about": "What the angle brackets mean, how to write your own generic class and method, what extends and super do inside them, and how to read Spring’s long types.",
     "covers": [
-     "JVM Memory Structure (Young Gen, Old Gen, Metaspace)",
-     "Garbage Collection Algorithms (G1, Parallel, ZGC)",
-     "Detecting Memory Leaks & Heap Dumps",
-     "JVM Tuning Flags (-Xms, -Xmx)"
-    ]
+     "Life before generics",
+     "Your own generic class",
+     "A generic method",
+     "A generic interface, exactly like Spring Data",
+     "Not every type: bounds",
+     "The surprise: List<Integer> is not a List<Number>",
+     "Erasure: the labels fall off",
+     "Reading long types",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "testing-and-build-management",
-    "title": "Testing & Build Management",
-    "about": "Unit testing Java applications with JUnit 5, Mockito framework, and Maven build lifecycles.",
+    "slug": "lists-and-how-they-work",
+    "title": "Lists and How They Work",
+    "about": "The collections family, ArrayList from the inside, why LinkedList is rarely the answer, safe removing, and lists that can’t be changed.",
     "covers": [
-     "JUnit 5 Annotations & Assertions",
-     "Mockito Mocking & Verification",
-     "Maven Build Lifecycle (pom.xml, plugins)",
-     "Gradle Build Automation"
-    ]
+     "Why not just an array?",
+     "Everyday work with a list",
+     "ArrayList from the inside",
+     "LinkedList: the theory and the truth",
+     "Going through a list",
+     "Lists that can’t be changed",
+     "In Spring Boot",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "java-deep-internals-and-reflection",
-    "title": "Java Deep Internals & Reflection",
-    "about": "ClassLoader hierarchy, Java Reflection API, bytecode analysis, and annotation processing.",
+    "slug": "sets-and-maps",
+    "title": "Sets and Maps",
+    "about": "How a HashMap finds one thing among a million at once, buckets and collisions, the methods that replace ten lines, and which Map or Set to choose.",
     "covers": [
-     "ClassLoader Hierarchy & Dynamic Loading",
-     "Java Reflection API (java.lang.reflect)",
-     "Custom Annotations Creation & Processing"
-    ]
+     "The question a list can’t answer quickly",
+     "HashMap from the inside",
+     "Everyday work with a map",
+     "The trick that makes pages fast",
+     "Sets: is it there, yes or no?",
+     "Which one?",
+     "A cache in five lines",
+     "Check yourself"
+    ],
+    "body": true
    },
    {
-    "slug": "interview-preparation-and-practice",
-    "title": "Interview Preparation & Practice",
-    "about": "Comprehensive Java interview preparation, coding rounds, multithreading scenarios, and mock interviews.",
+    "slug": "sorting-queues-and-choosing",
+    "title": "Sorting, Queues and Choosing Well",
+    "about": "Comparable and Comparator, sorting by several things, queues, stacks and priority queues, and a simple way to choose the right collection.",
     "covers": [
-     "Core Java Technical Interview Questions",
-     "Tricky Java Output & Concurrency Questions",
-     "Data Structures & Algorithms Implementation in Java",
-     "Machine Coding Round Practice",
-     "Java Design Patterns (Singleton, Builder, Factory, Observer)",
-     "Performance Optimization & Memory Profiling",
-     "Project Discussion & Resume Preparation",
-     "Technical & HR Mock Interviews"
-    ]
+     "How does Java know what comes first?",
+     "Queue: first come, first served",
+     "Stack: last in, first out",
+     "PriorityQueue: the most urgent first",
+     "Choosing",
+     "In Spring Boot",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "lambdas-and-functional-interfaces",
+    "title": "Lambdas and Functional Interfaces",
+    "about": "Handing over a piece of behaviour like a value: lambdas, method references, the four interfaces to know, and where Spring uses them.",
+    "covers": [
+     "Passing a *what to do*",
+     "Functional interfaces",
+     "Method references: `::`",
+     "What a lambda may see",
+     "Behaviour in a map",
+     "Doing it later",
+     "Where you’ll meet them in Spring",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "streams",
+    "title": "Streams",
+    "about": "Filter, change, sort and group data in a few readable lines, what lazy means, collecting into maps, and when a plain loop is better.",
+    "covers": [
+     "The conveyor belt",
+     "Lazy: nothing happens until the end",
+     "map and flatMap",
+     "Numbers",
+     "Collecting into maps",
+     "From an entity to a DTO",
+     "When a loop is better",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "modern-java",
+    "title": "Modern Java: Optional, Enums and Patterns",
+    "about": "Saying “perhaps nothing” honestly with Optional, enums that can do things, sealed types, switch with patterns, and small things that make code shorter.",
+    "covers": [
+     "Optional: perhaps there is something",
+     "Enums: a fixed list with brains",
+     "switch, grown up",
+     "Sealed types and patterns",
+     "The small helpers",
+     "What came when",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "dates-money-and-files",
+    "title": "Dates, Money and Files",
+    "about": "Three things every web app handles and many get wrong: which date type to use, why 0.1 + 0.2 isn’t 0.3, and reading and writing files safely.",
+    "covers": [
+     "Dates: first ask what you mean",
+     "Money: never double",
+     "Files: text in two lines",
+     "Uploads: trust nobody",
+     "Settings don’t belong in code",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "threads",
+    "title": "Threads",
+    "about": "Doing several things at once: what a thread is, start, join and sleep, the life of a thread, how to stop one politely, and why every web server needs them.",
+    "covers": [
+     "One waiter, forty tables",
+     "Program, process, thread",
+     "Starting a thread",
+     "Nobody promises an order",
+     "The life of a thread",
+     "Stopping politely",
+     "Daemon threads",
+     "Do more threads always help?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "sharing-data-between-threads",
+    "title": "Sharing Data Between Threads",
+    "about": "Race conditions and why they only happen on busy days, synchronized, volatile, atomics and locks, deadlocks, safe collections, and the rule that keeps Spring apps out of trouble.",
+    "covers": [
+     "The last seat",
+     "synchronized: one at a time",
+     "volatile: look at the real thing",
+     "Atomic: one step in hardware",
+     "ReentrantLock: a lock with more buttons",
+     "Deadlock: after you. No, after you!",
+     "Collections for many threads",
+     "The best way: don’t share",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "thread-pools-and-futures",
+    "title": "Thread Pools, Futures and Virtual Threads",
+    "about": "Hiring a fixed team instead of one person per job, getting results back, joining several slow calls, and the new light threads of Java 21.",
+    "covers": [
+     "Don’t hire a new person for each parcel",
+     "Getting a result back",
+     "CompletableFuture: a plan for later",
+     "Virtual threads: very light ones",
+     "Jobs by the clock",
+     "The same in Spring",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "jvm-memory-and-garbage-collection",
+    "title": "Memory and Garbage Collection",
+    "about": "Where objects live, who throws them away, how a program with a garbage collector can still run out of memory, and the few settings worth knowing.",
+    "covers": [
+     "Stack and heap once more",
+     "The garbage collector",
+     "A memory leak, in spite of the cleaner",
+     "From source code to a running program",
+     "The settings you need",
+     "Soft hands",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "annotations-and-reflection",
+    "title": "Annotations and Reflection",
+    "about": "What an @ really does (nothing by itself), how a program can look at its own classes, and how to write your own @NotBlank.",
+    "covers": [
+     "Spring is full of @",
+     "Annotations you know already",
+     "Reflection: a class looks in the mirror",
+     "Your own annotation",
+     "A tiny router",
+     "The price",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "dependency-injection-and-proxies",
+    "title": "Build Your Own Little Spring",
+    "about": "Inversion of control, a working container in thirty lines, what a bean is, and how a proxy adds transactions and logging around your methods.",
+    "covers": [
+     "Who makes the objects?",
+     "A container in thirty lines",
+     "The same in Spring",
+     "Proxies: a wrapper around your object",
+     "The famous trap",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "design-patterns-in-spring",
+    "title": "Design Patterns You Will Meet in Spring",
+    "about": "Eight patterns that Spring uses all day, each with a small example, and how an app is divided into layers.",
+    "covers": [
+     "A name for a good idea",
+     "Singleton: only one",
+     "Factory: one place that decides",
+     "Builder: many parts, most of them optional",
+     "Strategy: change the behaviour",
+     "Template: the steps are fixed",
+     "Observer: tell those who care",
+     "Layers: everyone has one job",
+     "SOLID, in one line each",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "maven-logging-and-testing",
+    "title": "Maven, Logging and Testing",
+    "about": "How a real project is laid out, what pom.xml says, logs instead of println, and tests with JUnit and Mockito.",
+    "covers": [
+     "From one file to a project",
+     "pom.xml",
+     "Logging",
+     "Testing",
+     "In Spring Boot later",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "jdbc-and-transactions",
+    "title": "Databases: JDBC and Transactions",
+    "about": "How Java talks to MySQL, the safe way to ask, why connections live in a pool, what a transaction promises, and how Spring Data builds on all of it.",
+    "covers": [
+     "The cable between Java and SQL",
+     "Asking a question",
+     "The question marks save your job",
+     "A pool of connections",
+     "Transactions: all or nothing",
+     "Two people save at once",
+     "What JPA adds",
+     "Changing tables later",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "http-json-and-rest",
+    "title": "HTTP, JSON and REST",
+    "about": "What travels between a browser and your server, methods and status codes, your own web server in plain Java, and what Spring Boot will take off your hands.",
+    "covers": [
+     "What happens when you press Enter",
+     "Methods: what do you want?",
+     "Status codes: how did it go?",
+     "REST: paths are things",
+     "JSON",
+     "Your own web server",
+     "The same in Spring Boot",
+     "Who are you? Cookies and tokens",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "project-and-interview-questions",
+    "title": "Project and Interview Questions",
+    "about": "One small backend in plain Java that uses almost everything, the questions interviewers ask, and your first week with Spring Boot.",
+    "covers": [
+     "Put it all together",
+     "Interview: strings and objects",
+     "Interview: collections",
+     "Interview: threads",
+     "Interview: modern Java and the JVM",
+     "Your first week with Spring Boot"
+    ],
+    "body": true
    }
   ]
  },
