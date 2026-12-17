@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { ArtName } from "@/lib/roadmaps";
 
-/** Two eyes and a smile, for things that don't usually have them. */
+/** Two eyes and a smile, for things that don't usually have them. The landing page moves `face` and `eye` (landing.css). */
 const Face = ({ x, y, dark }: { x: number; y: number; dark?: boolean }) => (
-  <g className={dark ? "fill-[#1e1b4b] stroke-[#1e1b4b]" : "fill-white stroke-white"}><circle cx={x - 7} cy={y} r="2.4" stroke="none" /><circle cx={x + 7} cy={y} r="2.4" stroke="none" /><path d={`M${x - 4} ${y + 5}q4 4 8 0`} fill="none" strokeWidth="2.2" strokeLinecap="round" /></g>
+  <g className={dark ? "face fill-[#1e1b4b] stroke-[#1e1b4b]" : "face fill-white stroke-white"}><circle cx={x - 7} cy={y} r="2.4" stroke="none" className="eye" /><circle cx={x + 7} cy={y} r="2.4" stroke="none" className="eye" /><path d={`M${x - 4} ${y + 5}q4 4 8 0`} fill="none" strokeWidth="2.2" strokeLinecap="round" /></g>
 );
 const B = "fill-brand", S = "fill-brand-strong", M = "fill-brand-mid", P = "fill-brand-pale", G = "fill-gold-mark", W = "fill-white";
 const line = (c: string) => `fill-none ${c}`;
