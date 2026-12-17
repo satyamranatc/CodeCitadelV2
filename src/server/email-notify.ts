@@ -2,6 +2,7 @@ import "server-only";
 import { emailConfigured, sendEmail, sendEmailBatch } from "@/lib/email";
 import { Member, User } from "@/lib/models";
 import type { Id, MemberDoc, UserDoc } from "@/lib/types";
+import { apartFrom } from "./community";
 
 const clip = (s: string, n = 180) => {
   const t = s.replace(/\s+/g, " ").trim();
@@ -64,22 +65,28 @@ export async function notifyFollow(toId: Id | string, actorId: string, actorName
   });
 }
 
-/** Emails all followers (who haven't muted emails) when someone they follow publishes a new post. */
-export async function notifyFollowersOfPost(authorId: string, authorName: string, postId: string, postText: string) {
+/**
+ * Emails the followers of whoever posts. With `everyStudent`, for a teacher's post, every student gets it as well, following or not.
+ * People who turned emails off, were removed from the community, or are blocked by the author (or block them) are left out.
+ */
+export async function notifyOfPost(author: { id: string; name: string }, postId: string, postText: string, everyStudent = false) {
   if (!emailConfigured()) return;
-  const followerMembers = await Member.find({ following: authorId, emailMuted: { $ne: true } }).select("_id").limit(200).lean<MemberDoc[]>();
-  const followerIds = followerMembers.map((m) => m._id).filter((id) => String(id) !== authorId);
-  if (!followerIds.length) return;
-  const users = await User.find({ _id: { $in: followerIds } }).select("email").lean<UserDoc[]>();
+  const [followers, silent, apart] = await Promise.all([
+    Member.find({ following: author.id }).select("_id").lean<MemberDoc[]>(),
+    Member.find({ $or: [{ emailMuted: true }, { removed: true }] }).select("_id").lean<MemberDoc[]>(),
+    apartFrom(author.id),
+  ]);
+  const follows = { _id: { $in: followers.map((m) => m._id) } }, skip = [...silent.map((m) => String(m._id)), ...apart, author.id];
+  const users = await User.find({ $and: [{ _id: { $nin: skip } }, everyStudent ? { $or: [follows, { role: "student" }] } : follows] }).select("email").lean<UserDoc[]>();
   const quote = postText ? clip(postText, 220) : "Shared a new photo or code snippet.";
   await sendEmailBatch(
     users
       .filter((u) => Boolean(u.email))
       .map((u) => ({
         to: u.email,
-        subject: `${authorName} posted on CodeCitadel`,
-        heading: `New post from ${authorName}`,
-        body: `${authorName}, who you follow on CodeCitadel, just shared something new.`,
+        subject: `${author.name} posted on CodeCitadel`,
+        heading: `New post from ${author.name}`,
+        body: everyStudent ? `${author.name}, a teacher at The Prime Step, just shared something new.` : `${author.name}, who you follow on CodeCitadel, just shared something new.`,
         quote,
         ctaLabel: "Read post",
         ctaPath: `/community/${postId}`,

@@ -7,11 +7,11 @@ import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/mo
 import { KINDS } from "@/lib/post-kinds";
 import { rateLimit } from "@/lib/rate-limit";
 import { roleOf } from "@/lib/admins";
-import type { ReadyUser } from "@/lib/session";
+import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
-import { notifyFollow, notifyFollowersOfPost, notifyLike, notifyReply } from "../email-notify";
+import { notifyFollow, notifyLike, notifyOfPost, notifyReply } from "../email-notify";
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
@@ -61,7 +61,8 @@ export async function createPost(input: unknown) {
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
     const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags, image: saved });
     after(async () => {
-      await notifyFollowersOfPost(user.id, user.name, String(post._id), text);
+      // A teacher's post goes to every student, unless it was meant for one group.
+      await notifyOfPost(user, String(post._id), text, isStaff(user) && !group);
       await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags });
       await aethriaPosts();
     });

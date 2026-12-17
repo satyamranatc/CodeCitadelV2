@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Attempt, Batch, Exam, Member, MonitorEvent, Notice, Post, PostImage, Reply, Subject, User } from "@/lib/models";
+import { Attempt, Batch, Block, Exam, Member, MonitorEvent, Notice, Post, PostImage, Reply, Subject, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/community";
@@ -13,7 +13,9 @@ import * as groups from "@/server/actions/groups";
 import { pulse } from "@/server/exams";
 
 let me: ReadyUser;
-vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
+/** Work for after the answer is only done when a test asks for it. */
+let later = false;
+vi.mock("next/server", () => ({ after: (f: () => unknown) => void (later && f()) }));
 /** Stands in for the AI that looks at posts and photos: no test ever calls the real one. */
 let verdict: { ok: boolean; why: string } | null = { ok: true, why: "" };
 vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async () => verdict, screenPhoto: async () => verdict }));
@@ -261,4 +263,18 @@ test("photos go to Cloudinary when it is set up, and stay in the database when i
     expect(kept.image!.url).toBeUndefined();
     expect((await PostImage.findById(kept.image!.id).lean<{ data?: Buffer }>())!.data).toBeDefined();
   } finally { delete process.env.CLOUDINARY_URL; vi.unstubAllGlobals(); }
+});
+
+test("a teacher's post is emailed to every student, anyone else's only to their followers", async () => {
+  later = true; const sent: { to: string; subject: string }[] = [], mail = async (u: ReadyUser) => (await User.findById(u.id).lean<{ email: string }>())!.email;
+  vi.stubEnv("RESEND_API_KEY", "test"); vi.stubGlobal("fetch", async (_: string, o: { body: string }) => { sent.push(...[JSON.parse(o.body)].flat().map((m: { to: string[]; subject: string }) => ({ to: m.to[0]!, subject: m.subject }))); return new Response("{}"); });
+  try {
+    const [muted, blocked, A, R, O] = [await make("student"), await make("student"), await mail(asha), await mail(ravi), await mail(other)];
+    await Member.updateOne({ _id: muted.id }, { $set: { emailMuted: true } }, { upsert: true }); await Block.create({ _id: `${blocked.id}:${teacher.id}`, by: blocked.id, who: teacher.id } as object);
+    await Member.updateOne({ _id: other.id }, { $set: { following: [teacher.id, asha.id] } }, { upsert: true });
+    await postAs(teacher); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(2)); let to = sent.map((m) => m.to);
+    expect(to).toEqual(expect.arrayContaining([A, R, O])); expect(new Set(to).size).toBe(to.length);
+    for (const u of [muted, blocked, teacher, admin]) expect(to).not.toContain(await mail(u));
+    sent.length = 0; await postAs(asha); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0)); to = sent.filter((m) => m.subject.includes("posted")).map((m) => m.to); expect(to).toEqual([O]);
+  } finally { later = false; vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
 });
