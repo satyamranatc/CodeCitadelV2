@@ -53,7 +53,7 @@ function parse(text: string, at: string): Block[] {
       try { out.push({ t: "art", name: l.slice(5).trim(), data: json ? JSON.parse(json) : null, caption }); } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); }
       continue;
     }
-    if (l.startsWith("|")) { const rows: string[][] = []; while (L[i]?.startsWith("|")) rows.push(L[i++]!.slice(1, -1).split("|").map((c) => c.trim())); out.push({ t: "table", head: rows[0]!, rows: rows.slice(2) }); continue; }
+    if (l.startsWith("|")) { const rows: string[][] = []; while (L[i]?.startsWith("|")) rows.push(L[i++]!.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.replaceAll("\\|", "|").trim())); out.push({ t: "table", head: rows[0]!, rows: rows.slice(2) }); continue; }
     const item = /^(- |\d+\. )/.exec(l);
     if (item) { const ul = item[1] === "- ", items: string[] = []; while (L[i] && (ul ? /^- / : /^\d+\. /).test(L[i]!)) items.push(L[i++]!.replace(/^(- |\d+\. )/, "")); out.push({ t: ul ? "ul" : "ol", items }); continue; }
     const from = i; while (i < L.length && !special(L[i]!)) i++;

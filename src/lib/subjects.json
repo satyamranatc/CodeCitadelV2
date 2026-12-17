@@ -2015,18 +2015,6 @@
     "covers": []
    },
    {
-    "slug": "dax-basics",
-    "title": "DAX Basics",
-    "about": "Calculated columns vs measures, basic aggregation functions, and context transitions.",
-    "covers": []
-   },
-   {
-    "slug": "advanced-dax",
-    "title": "Advanced DAX",
-    "about": "CALCULATE modifiers, time intelligence functions (YTD, QTD), and variables.",
-    "covers": []
-   },
-   {
     "slug": "visualizations",
     "title": "Visualizations",
     "about": "Bar charts, line charts, matrix tables, map features, and customizing design formatting.",
@@ -2043,6 +2031,265 @@
     "title": "RLS & Sharing",
     "about": "Configuring Row-Level Security roles, generating embed links, and sharing reports.",
     "covers": []
+   }
+  ]
+ },
+ {
+  "slug": "power-bi-dax",
+  "name": "Power BI DAX",
+  "chapters": [
+   {
+    "slug": "what-is-dax",
+    "title": "What Is DAX?",
+    "about": "The formula language of Power BI in plain words, how it differs from Excel, your first measure, and the tiny tea shop you will work with in every chapter.",
+    "covers": [
+     "A question your chart can’t answer yet",
+     "Your first measure",
+     "DAX isn’t Excel",
+     "The tea shop",
+     "Writing it so that people can read it",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "the-data-model",
+    "title": "The Data Model",
+    "about": "Why good DAX starts before the first formula: facts and dimensions, the star, one-to-many lines, and filters that run downhill.",
+    "covers": [
+     "One giant sheet, or four small tables?",
+     "The star",
+     "Filters run downhill",
+     "The line you didn’t expect: blank",
+     "A few rules that save hours",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "columns-measures-and-tables",
+    "title": "Columns, Measures and Tables",
+    "about": "The three places where you can write DAX, what each is for, and the one question that tells you which to take.",
+    "covers": [
+     "Three buttons, three meanings",
+     "A calculated column",
+     "A measure",
+     "The question that decides",
+     "Percentages belong in measures",
+     "A calculated table",
+     "Where do measures live?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "sums-counts-and-divide",
+    "title": "Sums, Counts and Safe Division",
+    "about": "The functions you use every day: SUM, AVERAGE, MIN, MAX, four ways to count, and DIVIDE, which never breaks your report.",
+    "covers": [
+     "The everyday family",
+     "Four ways to count",
+     "DIVIDE: a division with a seat belt",
+     "Build measures from measures",
+     "Blank isn’t zero",
+     "Give it a format",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "row-context-and-sumx",
+    "title": "Row Context and SUMX",
+    "about": "Walking through a table row by row, why SUM times SUM is wrong, the X functions, and fetching a value from another table with RELATED.",
+    "covers": [
+     "The bill",
+     "SUMX: an adding machine that walks",
+     "Where is there a row context?",
+     "RELATED: ask the other table",
+     "Profit",
+     "The X family",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "filter-context",
+    "title": "Filter Context",
+    "about": "The heart of DAX: why one formula gives a hundred different answers, where the filters come from, and how to read any number in any visual.",
+    "covers": [
+     "The same formula, four answers",
+     "Where do the filters come from?",
+     "Read the total row",
+     "Filters travel through the model",
+     "Filter context and row context",
+     "How to find out why a number is strange",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "calculate",
+    "title": "CALCULATE",
+    "about": "The most important function in DAX: change the filters, then calculate. Adding, replacing, several conditions, and the surprise with KEEPFILTERS.",
+    "covers": [
+     "“Show me only the drinks, please”",
+     "Add or replace?",
+     "Several conditions",
+     "What you may not write",
+     "In which order does it work?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "all-and-percent-of-total",
+    "title": "ALL and Percent of Total",
+    "about": "Taking filters away: what share does each product have, REMOVEFILTERS, ALL, ALLSELECTED and ALLEXCEPT, and which of them you need.",
+    "covers": [
+     "What share is that?",
+     "ALL and REMOVEFILTERS",
+     "The slicer trap",
+     "ALLSELECTED: what the visitor sees",
+     "The share inside a group",
+     "Which one do I take?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "filter-and-table-functions",
+    "title": "FILTER and Other Table Functions",
+    "about": "Functions that give back a table instead of a number: FILTER, VALUES, TOPN, ADDCOLUMNS, and how to look inside them with DAX query view.",
+    "covers": [
+     "Conditions that need thinking",
+     "Don’t use it when you don’t need it",
+     "Functions that make a table",
+     "Look inside: DAX query view",
+     "SELECTEDVALUE: what did they choose?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "context-transition",
+    "title": "Context Transition",
+    "about": "How a finger turns into a sieve: why a measure in a row behaves differently, averages of averages done right, and the trap with whole tables.",
+    "covers": [
+     "A strange experiment",
+     "The finger becomes a sieve",
+     "Every measure brings its own CALCULATE",
+     "What it’s good for: an average of totals",
+     "It repairs the total row",
+     "Where it hurts",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "variables-if-and-switch",
+    "title": "Variables, IF and SWITCH",
+    "about": "Formulas that people can read: VAR and RETURN, decisions, good or bad in colour, and why a variable isn’t as variable as it sounds.",
+    "covers": [
+     "Who is supposed to read this?",
+     "A variable is fixed",
+     "IF",
+     "SWITCH: more than two ways",
+     "Colours that follow the numbers",
+     "The trap with FORMAT",
+     "Find mistakes with variables",
+     "Comments",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "dates-and-time-intelligence",
+    "title": "The Date Table and Time Intelligence",
+    "about": "Why you need a table of days, how to build one in two minutes, and running totals for the year, the quarter and the Indian financial year.",
+    "covers": [
+     "Days without sales are days too",
+     "Build it once, use it for ever",
+     "Since the start of the year",
+     "The Indian financial year",
+     "The future shows up",
+     "When it doesn’t work",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "last-year-and-growth",
+    "title": "Last Year, Growth and Moving Averages",
+    "about": "Is that good? Comparing with the same time last year, growth in percent, the month before, and smoothing a nervous line.",
+    "covers": [
+     "A number alone says nothing",
+     "Growth",
+     "Any step you like: DATEADD",
+     "This year so far, last year so far",
+     "A fair comparison",
+     "The moving average",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "ranking-and-running-totals",
+    "title": "Ranking, Top Lists and Running Totals",
+    "about": "First, second, third: RANKX and its traps, the best three plus “others”, and totals that grow from row to row.",
+    "covers": [
+     "Who is first?",
+     "Why ALL has to be there",
+     "The best three",
+     "Running totals",
+     "Who makes 80% of the sales?",
+     "Window functions, in short",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "more-relationships",
+    "title": "When One Line Isn’t Enough",
+    "about": "Two dates in one table, lines that sleep, filters that should go up, tables without a line, and goals by month.",
+    "covers": [
+     "Ordered in January, delivered in February",
+     "Uphill, for one measure only",
+     "Goals: a table that knows only months",
+     "No line at all: TREATAS",
+     "A slicer that changes nothing but a number",
+     "Many to many",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "slow-and-wrong-measures",
+    "title": "Slow Measures and Wrong Numbers",
+    "about": "A calm way to find mistakes, what makes a report slow, and ten habits that keep it quick.",
+    "covers": [
+     "First: is it really wrong?",
+     "The usual suspects",
+     "Error messages in plain words",
+     "What happens when you click?",
+     "Measure before you repair",
+     "Ten habits for quick reports",
+     "A clean measure, from top to bottom",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "recipes-project-and-interview",
+    "title": "Recipes, Project and Interview Questions",
+    "about": "The twenty formulas you’ll use again and again, one complete report to build, and the questions interviewers ask.",
+    "covers": [
+     "The recipe book",
+     "How to turn a question into DAX",
+     "Project: the tea shop report",
+     "Interview questions",
+     "Your next four weeks"
+    ],
+    "body": true
    }
   ]
  },

@@ -91,7 +91,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Clean layout, labels, and avoiding misleading charts", plain: "A chart can tell the truth and still mislead, for example when its scale doesn't start at zero. You learn to be clear and fair." },
         ],
         outcome: "build two dashboards people can click around: one for sales, one for student marks.",
-        links: [{ label: "Power BI Notes", href: "/notes/power-bi" }, { label: "Project Ideas", href: "/projects" }],
+        links: [{ label: "Power BI DAX Notes", href: "/notes/power-bi-dax" }, { label: "Power BI Notes", href: "/notes/power-bi" }, { label: "Project Ideas", href: "/projects" }],
       },
       {
         id: "da-5",
