@@ -22,4 +22,4 @@ export const Trophy = icon(P.TrophyIcon, P.TrophySolidIcon), Users = icon(P.User
 export const Briefcase = icon(P.BriefcaseJobIcon, P.BriefcaseJobSolidIcon), Mic = icon(P.MicOnIcon, P.MicOnSolidIcon), Video = icon(P.VideoCallIcon, P.VideoCallSolidIcon), Volume = icon(P.VolumeTwoIcon, P.VolumeTwoSolidIcon), Upload = icon(P.UploadUpIcon);
 export const Brush = icon(P.PaintBrushIcon, P.PaintBrushSolidIcon), Bulb = icon(P.BulbOnIcon, P.BulbOnSolidIcon);
 export const Dumbbell = icon(P.DumbbellIcon, P.DumbbellSolidIcon), Lock = icon(P.LockCloseIcon, P.LockCloseSolidIcon), Flame = icon(P.FireIcon, P.FireSolidIcon);
-export const Database = icon(P.DatabaseIcon);
+export const Database = icon(P.DatabaseIcon), Share = icon(P.Share01Icon, P.Share01SolidIcon);

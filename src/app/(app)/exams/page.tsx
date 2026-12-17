@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RoadArt } from "@/components/roadmap-art";
+import { ShareExamButton } from "@/components/share-exam";
 import { Badge, buttonClass, DateTile, Empty, LinkButton, List, PageHeader, Row, Section, type Tone } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { examPhase, type ExamPhase } from "@/lib/exam-core";
@@ -14,7 +15,7 @@ const when = (e: ExamDoc, p: ExamPhase) => p === "upcoming" ? `Opens ${fmtDateTi
 type Line = { exam: ExamDoc; phase: ExamPhase; end: React.ReactNode };
 const GROUPS: [ExamPhase, string][] = [["open", "Open now"], ["upcoming", "Coming up"], ["draft", "Drafts"], ["closed", "Closed"]];
 function Grouped({ rows }: { rows: Line[] }) {
-  return <div className="space-y-7 sm:space-y-10">{GROUPS.map(([phase, title]) => { const own = rows.filter((r) => r.phase === phase); return own.length ? <Section key={phase} title={title}><List>{own.map(({ exam: e, end }) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={phase === "open" || phase === "closed" ? e.endDate ?? null : e.startDate} tone={phase === "open" ? "brand" : "plain"} />} title={<span className="leading-snug sm:text-lg">{e.title}</span>} sub={<><span className="block">{e.subject}, {plural(e.questionCount, "question")}, {e.duration} min</span><span className="block">{when(e, phase)}</span></>} end={end} />)}</List></Section> : null; })}</div>;
+  return <div className="space-y-7 sm:space-y-10">{GROUPS.map(([phase, title]) => { const own = rows.filter((r) => r.phase === phase); return own.length ? <Section key={phase} title={title}><List>{own.map(({ exam: e, end }) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={phase === "open" || phase === "closed" ? e.endDate ?? null : e.startDate} tone={phase === "open" ? "brand" : "plain"} />} title={<span className="leading-snug sm:text-lg">{e.title}</span>} sub={<><span className="block">{e.subject}, {plural(e.questionCount, "question")}, {e.duration} min</span><span className="block">{when(e, phase)}</span></>} end={end} aside={<ShareExamButton examId={String(e._id)} title={e.title} variant="ghost" />} />)}</List></Section> : null; })}</div>;
 }
 /** Looks like a button, but the whole row is the link. */
 const go = (text: string) => <span className={buttonClass("primary", "sm")}>{text}</span>;

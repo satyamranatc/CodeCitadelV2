@@ -128,10 +128,11 @@ export function DateTile({ date, tone = "plain" }: { date: Date | string | null;
 }
 
 /** One line in a list of things to open. */
-export function Row({ href, lead, title, sub, end }: { href?: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode }) {
+export function Row({ href, lead, title, sub, end, aside }: { href?: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; aside?: ReactNode }) {
   const inner = <>{lead}<span className="min-w-0 flex-1"><span className="block font-medium break-words">{title}</span>{sub && <span className="block text-sm text-muted">{sub}</span>}</span>{end && <span className="shrink-0 text-right">{end}</span>}</>;
   const cls = "flex min-h-18 items-center gap-4 px-4 py-3 sm:px-5";
-  return <li className="border-t border-line first:border-0">{href ? <Link href={href} className={cx(cls, "group transition-colors hover:bg-sunken")}>{inner}<ChevronRight aria-hidden className="size-4.5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand max-sm:hidden" /></Link> : <div className={cls}>{inner}</div>}</li>;
+  const body = href ? <Link href={href} className={cx(cls, "group min-w-0 flex-1 transition-colors hover:bg-sunken")}>{inner}<ChevronRight aria-hidden className="size-4.5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand max-sm:hidden" /></Link> : <div className={cx(cls, "min-w-0 flex-1")}>{inner}</div>;
+  return <li className={cx("border-t border-line first:border-0", aside && "flex items-center")}>{body}{aside && <div className="shrink-0 pr-2.5 sm:pr-3.5">{aside}</div>}</li>;
 }
 export const List = ({ children, className }: { children: ReactNode; className?: string }) => <Panel className={cx("overflow-hidden", className)}><ul>{children}</ul></Panel>;
 export const Section = ({ title, end, children, className }: { title: ReactNode; end?: ReactNode; children: ReactNode; className?: string }) =>
