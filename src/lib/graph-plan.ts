@@ -32,8 +32,11 @@ export function planOfGraph({ nodes, links }: Graph): GraphPlan {
       d = `M${x1} ${y1}C${x1} ${y1 + (y2 - y1) * 0.5} ${x2} ${y2 - (y2 - y1) * 0.5} ${x2} ${y2}`; tip = `M${x2 - 4} ${y2 - 5}L${x2} ${y2}L${x2 + 4} ${y2 - 5}`; lx = (x1 + x2) / 2; ly = skip ? y1 + STEP / 2 : (y1 + y2) / 2;
       if (skip) lx = x1 + (x2 - x1) * 0.15;
     } else {
-      const right = i % 2 === 0, x1 = right ? p.x + p.w : p.x, x2 = right ? q.x + q.w + 3 : q.x - 3, out = right ? W - 6 : 6, y1 = p.y + p.h / 2, y2 = q.y + q.h / 2;
+      // From a box beside another, it leaves on the outer side, so it never crosses its neighbour.
+      const right = rows[p.row]!.length > 1 ? p.x + p.w / 2 > W / 2 : i % 2 === 0, x1 = right ? p.x + p.w : p.x, x2 = right ? q.x + q.w + 3 : q.x - 3, out = right ? W - 6 : 6, y1 = p.y + p.h / 2, y2 = q.y + q.h / 2;
       d = `M${x1} ${y1}C${out} ${y1} ${out} ${y2} ${x2} ${y2}`; const s = right ? 5 : -5; tip = `M${x2 + s} ${y2 - 4}L${x2} ${y2}L${x2 + s} ${y2 + 4}`; lx = right ? W - 4 : 4; ly = (y1 + y2) / 2;
+      // Its words stand in the space between two rows, where they cover no box.
+      const gaps = rows.slice(q.row, p.row).map((r) => { const b0 = at.get(r[0]!)!; return b0.y + b0.h + STEP / 2; }); if (gaps.length) ly = gaps.reduce((m, g) => (Math.abs(g - ly) < Math.abs(m - ly) ? g : m));
     }
     if (label) { const text = label.slice(0, 26), w = text.length * 5.7 + 12; labels.push({ x: Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, lx)), y: ly, w, text }); }
     return { d, tip, back: !down };

@@ -19,7 +19,7 @@ const jobs: Job[] = [];
 
 /** Curly quotes in the words, never inside code. */
 const curl = (s: string) => s.replace(/`[^`]*`|"|'/g, (m, at: number) => (m.length > 1 ? m : /[\s(*]|^$/.test(s.slice(Math.max(0, at - 1), at)) && s[at + 1] !== undefined && /[^\s,.]/.test(s[at + 1]!) ? (m === '"' ? "“" : "‘") : m === '"' ? "”" : "’"));
-const curlAll = (b: Block): Block => b.t === "code" ? b : b.t === "ul" || b.t === "ol" ? { ...b, items: b.items.map(curl) } : b.t === "table" ? { ...b, head: b.head.map(curl), rows: b.rows.map((r) => r.map(curl)) } : b.t === "art" ? { ...b, caption: curl(b.caption) } : b.t === "ask" || b.t === "try" ? { ...b, q: curl(b.q) } : "text" in b ? { ...b, text: curl(b.text) } : b;
+const curlAll = (b: Block): Block => b.t === "code" ? b : b.t === "ul" || b.t === "ol" ? { ...b, items: b.items.map(curl) } : b.t === "table" ? { ...b, head: b.head.map(curl), rows: b.rows.map((r) => r.map(curl)) } : b.t === "art" ? { ...b, caption: curl(b.caption), data: JSON.parse(JSON.stringify(b.data).replace(/(\p{L})'(?=\p{L})/gu, "$1’")) } : b.t === "ask" || b.t === "try" ? { ...b, q: curl(b.q) } : "text" in b ? { ...b, text: curl(b.text) } : b;
 
 function parse(text: string, at: string): Block[] {
   const L = text.split("\n"), out: Block[] = []; let i = 0;

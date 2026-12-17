@@ -2321,153 +2321,316 @@
   "chapters": [
    {
     "slug": "understanding-generative-ai",
-    "title": "Understanding Generative AI — The Complete Story",
-    "about": "From rigid rules and sequential RNNs to Transformers and modern Generative AI: a story-first tour with working diagrams, RNN vs LSTM vs Transformer comparisons, and every family of generative models explained from the ground up.",
+    "title": "What Generative AI Is",
+    "about": "What generative AI does, how it differs from the AI before it, how it came about, and the main kinds of model behind text, pictures and sound.",
     "covers": [
-     "The Big Picture: How Generative AI Works (Working Diagram)",
-     "The Story: Why Earlier AI Hit a Wall (RNN -> LSTM -> Transformer)",
-     "Traditional AI vs Discriminative AI vs Generative AI",
-     "Every Type of Generative AI Model (Complete Map)"
+     "A machine that makes things",
+     "Judging and making",
+     "Where it sits in the AI family",
+     "How we got here",
+     "How a chatbot answers, in one picture",
+     "The main kinds of generative model",
+     "What it is good and bad at",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "tokens-and-embeddings",
+    "title": "Words Become Numbers",
+    "about": "How a model cuts text into tokens, why Hindi can cost more than English, and how embeddings turn a word into a place on a map of meaning.",
+    "covers": [
+     "Why numbers at all?",
+     "Tokens: the pieces a model reads",
+     "How the parts are chosen",
+     "Things tokens explain",
+     "Embeddings: meaning as a place",
+     "Measuring how close two meanings are",
+     "Word order",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "understanding-llms",
-    "title": "Deep Inside LLMs — Every Core Term Explained",
-    "about": "Follow one sentence all the way through a Large Language Model: Tokenization & BPE, Embeddings & Latent Space, Positional Encoding (RoPE), Q/K/V Self-Attention, Multi-Head Attention, Residuals & LayerNorm, KV Cache, Logits/Temperature/Top-P, and the full Pre-training -> SFT -> RLHF lifecycle.",
+    "title": "Inside the Transformer",
+    "about": "Attention explained with one sentence, then queries, keys and values, many heads, the layers of a transformer, and where its knowledge is kept.",
     "covers": [
-     "Follow One Sentence Through an LLM",
-     "1. Tokenization, Vocabulary & BPE",
-     "2. Embeddings & Latent Space",
-     "3. Positional Encoding & RoPE",
-     "4. Self-Attention (`Q`, `K`, `V`) & Multi-Head Attention",
-     "5. Residual Connections, LayerNorm, MLP & KV Cache",
-     "6. Logits, Softmax, Temperature, Top-K & Top-P",
-     "7. How an LLM Grows Up (From Raw Reader to Helpful Assistant)",
-     "8. Deep-Down Training Terms Glossary"
+     "The problem attention solves",
+     "Query, key and value",
+     "No looking ahead",
+     "Many heads",
+     "One block, repeated many times",
+     "Where the knowledge is kept",
+     "Why long texts cost so much",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "choosing-the-next-word",
+    "title": "Choosing the Next Word",
+    "about": "Scores, softmax, temperature, top-k and top-p, the context window, the KV cache, and the real reason a model makes things up.",
+    "covers": [
+     "The last step of the machine",
+     "A real look inside",
+     "Always take the best?",
+     "Temperature",
+     "Top-k and top-p",
+     "One token at a time",
+     "The context window",
+     "Why it makes things up",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "how-llms-are-trained",
+    "title": "How a Model Is Trained",
+    "about": "From random numbers to a helpful assistant: reading the internet, learning from mistakes, following instructions, human feedback and reasoning.",
+    "covers": [
+     "Three stages of growing up",
+     "Stage 1: pre-training",
+     "Stage 2: learning to follow",
+     "Stage 3: learning what people like",
+     "Stage 4: learning to think first",
+     "What it takes",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "working-with-popular-llms",
-    "title": "Working with Popular LLMs",
-    "about": "Comparing OpenAI GPT, Google Gemini, Anthropic Claude, Meta Llama, DeepSeek, and Mistral, choosing between closed-source APIs and open-weight models, and running local LLMs with Ollama.",
+    "title": "Choosing and Running a Model",
+    "about": "Open and closed models, small and large ones, how to test them on your own work, and how to run one on your laptop with Ollama.",
     "covers": [
-     "Major LLM Families Compared",
-     "Open-Source (Open-Weight) vs Closed-Source LLMs",
-     "Local LLMs Using Ollama",
-     "Model Selection & API-Based LLM Access"
+     "There is no best model",
+     "The big families",
+     "Closed, or open weights?",
+     "How big a model can your computer hold?",
+     "Run one on your own laptop",
+     "Reading the scoreboards",
+     "Test on your own work",
+     "Which one first?",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "prompt-engineering",
     "title": "Prompt Engineering",
-    "about": "Writing reliable prompts: zero-shot, one-shot, few-shot, role prompting, Chain-of-Thought, structured JSON outputs, system vs user prompts, templates, context management, and common mistakes.",
+    "about": "How to ask so that you get a useful answer: clear instructions, examples, step by step, fixed formats, long conversations, and how to improve a prompt by testing it.",
     "covers": [
-     "Core Prompting Techniques",
-     "System Prompts vs User Prompts",
-     "Structured Output (JSON) & Prompt Templates",
-     "Context Management, Optimization & Common Mistakes"
+     "A prompt is a brief, not a spell",
+     "The parts of a good prompt",
+     "Show, don’t tell: examples",
+     "Give it room to think",
+     "System and user messages",
+     "Answers your code can use",
+     "Long talks go stale",
+     "Improve it like code",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "building-genai-applications-using-python",
-    "title": "Building GenAI Applications Using Python",
-    "about": "Calling OpenAI and Gemini APIs from Python, managing API keys safely, maintaining conversation history, streaming responses, handling rate limits, and working with Multimodal AI (vision & audio).",
+    "title": "Calling a Model from Python",
+    "about": "Keys, your first request, conversations, streaming, answers as data, tools, errors and cost, with code that was run against a real model.",
     "covers": [
-     "LLM APIs, Environment Variables & API Keys",
-     "Building Chat Applications & Conversation History",
-     "Streaming Responses, Error Handling & Rate Limits",
-     "Multimodal AI (Vision, Audio, STT & TTS)"
+     "What an API call is",
+     "The key is a secret",
+     "Your first call",
+     "It has no memory",
+     "Streaming: show it while it grows",
+     "Answers as data",
+     "Tools: let it ask your code",
+     "When it goes wrong",
+     "What does it cost?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "images-sound-and-video",
+    "title": "Pictures, Sound and Video",
+    "about": "How diffusion turns noise into pictures, how a prompt steers it, how models see photos and hear speech, and how to use these tools with care.",
+    "covers": [
+     "From noise to a picture",
+     "How your words steer it",
+     "Prompts for pictures",
+     "How a model sees a photo",
+     "Hearing and speaking",
+     "Video",
+     "With care",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "vector-databases-and-embeddings",
-    "title": "Vector Databases and Embeddings",
-    "about": "Turning text into semantic vectors, running similarity search with Cosine Similarity, how vector indexing works, comparing FAISS, ChromaDB, Pinecone, and Qdrant, and filtering by metadata.",
+    "title": "Searching by Meaning",
+    "about": "Why keyword search misses good answers, how embeddings fix it, how a vector database finds neighbours fast, and how to build one with Chroma.",
     "covers": [
-     "What is a Vector Database?",
-     "Generating Embeddings & Semantic Search",
-     "Vector Indexing (Brute Force vs HNSW / IVF)",
-     "FAISS vs ChromaDB vs Pinecone vs Qdrant",
-     "Metadata Filtering & Storing Documents"
+     "When the words don’t match",
+     "Sentences, not only words",
+     "Finding the nearest",
+     "Faster: ask fewer",
+     "What a vector database adds",
+     "Build one",
+     "Which database?",
+     "Where meaning fails",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "rag-retrieval-augmented-generation",
-    "title": "RAG – Retrieval-Augmented Generation",
-    "about": "Building knowledge-based AI systems: why RAG matters, RAG vs fine-tuning, document loading and chunking, retrieval, Advanced RAG (hybrid search, re-ranking, multi-query), and RAG evaluation.",
+    "title": "RAG: Let It Look Things Up",
+    "about": "Give a model your own documents: cutting them up, finding the right pages, writing the prompt, showing the source, and the mistakes everyone makes first.",
     "covers": [
-     "What is RAG & Why Do We Need It?",
-     "RAG Architecture: Indexing & Querying",
-     "Document Loading, Text Splitting & Chunking",
-     "Advanced RAG Techniques",
-     "RAG Evaluation (The RAG Triad)"
+     "The open-book exam",
+     "Two halves",
+     "Half one: prepare the pages",
+     "Half two: answer a question",
+     "The journey of one question",
+     "Which half failed?",
+     "RAG, a long prompt, or fine-tuning?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "advanced-rag",
+    "title": "Making RAG Good",
+    "about": "Search with words and meaning together, sort the results again, rewrite the question, let the model search by itself, and measure whether it helped.",
+    "covers": [
+     "A demo is easy, trust is hard",
+     "Search with both",
+     "Sort again, carefully",
+     "Rewrite the question",
+     "Small to find, large to read",
+     "Let the model search by itself",
+     "Does it work? Measure",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "langchain-and-llm-frameworks",
-    "title": "LangChain and LLM Frameworks",
-    "about": "Understanding LangChain architecture (models, prompt templates, output parsers, LCEL runnables, loaders, splitters, retrievers, memory, and tools), LangGraph, LlamaIndex, and when to use a framework vs plain APIs.",
+    "title": "LangChain and Other Frameworks",
+    "about": "What a framework does for you and what it hides: chains, text splitters, agents and graphs, the same task with and without it, and how to decide.",
     "covers": [
-     "Introduction to LangChain & Architecture",
-     "Models, Prompts, Output Parsers & Runnables",
-     "Loaders, Splitters, Retrievers, Memory & Tools",
-     "LangGraph, LlamaIndex & Framework Selection"
+     "What is in the box?",
+     "A chain: output becomes input",
+     "Useful parts on their own",
+     "An agent in a few lines",
+     "LangGraph: when the order matters",
+     "Do you need one?",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "ai-agents-and-agentic-ai",
-    "title": "AI Agents and Agentic AI",
-    "about": "Moving from chatbots to autonomous tool-using agents: ReAct reasoning loops, function calling, short-term and long-term memory, Multi-Agent Systems, Agentic RAG, LangGraph, MCP (Model Context Protocol), and safety guardrails.",
+    "title": "AI Agents",
+    "about": "From a chatbot to something that acts: the loop, good tools, planning, memory, limits, and how to know whether you need an agent at all.",
     "covers": [
-     "Chatbot vs AI Agent vs Agentic System",
-     "Agent Architecture, Tool Calling & ReAct Loop",
-     "Memory, Agentic RAG & Multi-Agent Collaboration",
-     "MCP (Model Context Protocol)",
-     "Agent Safety & Guardrails"
+     "Talking and doing",
+     "Workflow or agent?",
+     "The loop",
+     "Good tools make good agents",
+     "Planning",
+     "Memory",
+     "Limits",
+     "Where agents go wrong",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "mcp-and-many-agents",
+    "title": "MCP and Teams of Agents",
+    "about": "One common plug for tools, your own MCP server in fifteen lines, when several agents beat one, and how they work together.",
+    "covers": [
+     "The plug problem",
+     "Who is who",
+     "Build a server",
+     "More than one agent",
+     "What can go wrong in a team",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "fine-tuning-and-model-customization",
-    "title": "Fine-Tuning and Model Customization",
-    "about": "Deciding between Prompt Engineering, RAG, and Fine-Tuning, preparing clean instruction datasets, running SFT with PEFT (LoRA & QLoRA) on Hugging Face, quantizing models, and evaluating custom weights.",
+    "title": "Fine-Tuning",
+    "about": "When training a model yourself is worth it, how LoRA makes it cheap, what your examples should look like, and a real run on a laptop with its surprising result.",
     "covers": [
-     "Prompt Engineering vs RAG vs Fine-Tuning",
-     "Dataset Preparation & Supervised Fine-Tuning (SFT)",
-     "PEFT: LoRA & QLoRA with Hugging Face",
-     "Quantization, Evaluation & Deployment"
+     "Do you really need it?",
+     "What changes inside",
+     "The examples are the real work",
+     "A real run on a laptop",
+     "Too little, too much",
+     "Teaching taste: DPO",
+     "Was it worth it?",
+     "Check yourself"
+    ],
+    "body": true
+   },
+   {
+    "slug": "testing-and-safety",
+    "title": "Testing and Safety",
+    "about": "How to test something that answers differently each time, models as judges, prompt injection and how to limit it, private data, and fairness.",
+    "covers": [
+     "Normal tests are not enough",
+     "Hard checks first",
+     "A model as the judge",
+     "Prompt injection",
+     "Private data",
+     "Fairness",
+     "Before it goes live",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "deployment-and-production",
-    "title": "Deployment and Production",
-    "about": "Taking GenAI from notebook to live users: FastAPI/Django backends, React streaming UIs, auth and API security, Redis caching, Docker & cloud deployment, LLM evaluation, hallucination checks, cost/latency optimization, and Responsible AI.",
+    "title": "Going Live",
+    "about": "From a script to a real service: the parts, a streaming backend, caching, limits, speed, cost, watching it run, and changing it safely.",
     "covers": [
-     "Building GenAI Backends (FastAPI / Django) & React Frontend",
-     "Security, Caching & Docker Deployment",
-     "Cost, Latency & Hallucination Optimization",
-     "Responsible AI & Data Privacy"
+     "Your kitchen and a restaurant",
+     "The backend",
+     "Limits",
+     "Don’t ask twice: caching",
+     "Fast, and fast in feeling",
+     "Cost",
+     "When the model is down",
+     "Watch it",
+     "Changing it safely",
+     "The packing",
+     "Check yourself"
     ],
     "body": true
    },
    {
     "slug": "major-practical-projects-and-roadmap",
-    "title": "Major Practical Projects & Course Roadmap",
-    "about": "Five portfolio-grade GenAI projects to build throughout the course, the recommended technology stack, the 12-week three-track learning plan, and how to master concepts before frameworks.",
+    "title": "Projects and Interview Questions",
+    "about": "Six projects from a weekend to a month, what each must be able to do, a twelve-week plan, and the questions interviewers really ask.",
     "covers": [
-     "Five Major Practical Projects",
-     "Recommended Technology Stack",
-     "12-Week Course Structure (Three Tracks)",
-     "Core Teaching Philosophy: Concepts Before Frameworks"
+     "Build, don’t collect certificates",
+     "Project 1: a tutor in the terminal",
+     "Project 2: bills into a table",
+     "Project 3: ask your notes",
+     "Project 4: a study planner that acts",
+     "Project 5: a voice partner",
+     "Project 6: a small specialist",
+     "How to show a project",
+     "Twelve weeks",
+     "Interview: the basics",
+     "Interview: building",
+     "Interview: going live",
+     "Where you stand now"
     ],
     "body": true
    }

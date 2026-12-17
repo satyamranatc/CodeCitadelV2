@@ -1,13 +1,10 @@
 import { Fragment, type ReactNode } from "react";
+import { Down, Head, type Items, Svg, TONE, Txt } from "./art-kit";
+import { GENAI_ART } from "./genai-art";
+import { GraphArt } from "./graph-art";
 import { cx } from "./ui";
 
 /** The drawings in the notes. Those with lines are drawn 360 wide, the size of a phone, so their words stay readable there. The rest are ordinary boxes that fold. */
-type Items<T> = { items: T };
-const TONE = ["bg-brand-soft", "bg-gold-soft", "bg-[#dcf5ea] dark:bg-[#0a2c20]", "bg-danger-soft"];
-const Svg = ({ h, label, children, className = "max-w-[34rem]" }: { h: number; label: string; children: ReactNode; className?: string }) => <svg viewBox={`0 0 360 ${h}`} role="img" aria-label={label} className={cx("mx-auto block w-full", className)}>{children}</svg>;
-const Head = () => <defs><marker id="to" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 7 4 1 7" fill="none" className="stroke-brand" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>;
-const Txt = ({ x, y, children, className = "fill-ink", size = 12.5, bold, middle }: { x: number; y: number; children: ReactNode; className?: string; size?: number; bold?: boolean; middle?: boolean }) => <text x={x} y={y} fontSize={size} fontWeight={bold ? 600 : 400} textAnchor={middle ? "middle" : undefined} className={className} xmlSpace="preserve">{children}</text>;
-const Down = ({ text }: { text?: string }) => <div className="flex flex-col items-center gap-1 py-1 text-center text-base text-muted">{text && <span className="max-w-[18ch] font-medium text-brand-strong">{text}</span>}<svg aria-hidden viewBox="0 0 16 28" className="h-7 w-4"><path d="M8 1v24M2.5 19.5 8 25l5.5-5.5" fill="none" className="stroke-brand" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg></div>;
 
 /** Steps, one under the other. */
 function Flow({ items, back, plain }: Items<[string, string][]> & { back?: string; plain?: boolean }) {
@@ -171,11 +168,11 @@ function RagDiagram() {
       <path d="M272 51 H 284" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
       {step(286, 28, 68, "Vector DB", "Saved", true)}
 
-      <Txt x={10} y={108} bold size={11} className="fill-brand-strong">PART 2 · ANSWER A LIVE QUESTION</Txt>
+      <Txt x={10} y={108} bold size={11} className="fill-brand-strong">PART 2 · ANSWER</Txt>
       {step(8, 118, 76, "Question", "User asks")}
       <path d="M84 141 H 99" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
       {step(102, 118, 78, "Search DB", "Top 3 chunks", true)}
-      <path d="M320 74 C 320 98, 141 92, 141 116" fill="none" className="stroke-brand" strokeWidth={1.4} strokeDasharray="4 3" markerEnd="url(#to)" />
+      <path d="M320 74 C 320 100, 141 88, 141 115" fill="none" className="stroke-brand" strokeWidth={1.4} strokeDasharray="4 3" markerEnd="url(#to)" />
       <path d="M180 141 H 195" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
       {step(198, 118, 74, "LLM Reads", "Facts + Q")}
       <path d="M272 141 H 284" className="stroke-brand" strokeWidth={1.6} markerEnd="url(#to)" />
@@ -213,12 +210,12 @@ function AgentLoop() {
       <path d="M120 156 C 64 156, 64 128, 64 122" fill="none" className="stroke-brand" strokeWidth={1.7} markerEnd="url(#to)" />
       {box(10, 78, 112, "4. Decide", "Done, or loop again?", "brand")}
       <path d="M64 78 C 64 42, 92 30, 118 30" fill="none" className="stroke-brand" strokeWidth={1.7} strokeDasharray="4 3" markerEnd="url(#to)" />
-      <Txt x={180} y={198} middle size={10.5} className="fill-muted">Repeats until solved — then replies to the user with a verified answer.</Txt>
+      <Txt x={180} y={198} middle size={10.5} className="fill-muted">Round and round, until the goal is reached or a limit stops it.</Txt>
     </Svg>
   );
 }
 
 // Each drawing knows the shape of its own data, and the notes' test draws every one of them.
-const ALL = { flow: Flow, anatomy: Anatomy, schema: Schema, family: Family, match: Match, grids: Grids, nest: Nest, tree: Tree, transaction: Transaction, window: Running, venn: Venn, bars: Bars, compare: Compare, attention: Attention, rag: RagDiagram, agentloop: AgentLoop } as unknown as Record<string, (p: object) => ReactNode>;
+const ALL = { flow: Flow, anatomy: Anatomy, schema: Schema, family: Family, match: Match, grids: Grids, nest: Nest, tree: Tree, transaction: Transaction, window: Running, venn: Venn, bars: Bars, compare: Compare, attention: Attention, rag: RagDiagram, agentloop: AgentLoop, graph: GraphArt, ...GENAI_ART } as unknown as Record<string, (p: object) => ReactNode>;
 export const ART = Object.keys(ALL);
 export function Art({ name, data }: { name: string; data: unknown }) { const Draw = ALL[name]; if (!Draw) throw new Error(`There is no drawing called ${name}`); return <Draw {...(data as object)} />; }
