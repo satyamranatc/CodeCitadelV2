@@ -1,78 +1,82 @@
-CREATE TABLE teachers (
-  id   INT PRIMARY KEY,
-  name VARCHAR(50) NOT NULL
+CREATE TABLE items (
+  id       INT PRIMARY KEY,
+  name     VARCHAR(50) NOT NULL,
+  category VARCHAR(20),
+  price    INT,
+  cost     INT
 );
-CREATE TABLE students (
-  id          INT PRIMARY KEY,
-  name        VARCHAR(50) NOT NULL,
-  city        VARCHAR(50),
-  age         INT,
-  joined      DATE,
-  referred_by INT,
-  FOREIGN KEY (referred_by) REFERENCES students(id)
-);
-CREATE TABLE courses (
+CREATE TABLE customers (
   id         INT PRIMARY KEY,
   name       VARCHAR(50) NOT NULL,
-  fee        INT,
-  teacher_id INT,
-  FOREIGN KEY (teacher_id) REFERENCES teachers(id)
+  area       VARCHAR(50),
+  age        INT,
+  joined     DATE,
+  invited_by INT,
+  FOREIGN KEY (invited_by) REFERENCES customers(id)
 );
-CREATE TABLE enrollments (
+CREATE TABLE orders (
   id          INT PRIMARY KEY,
-  student_id  INT NOT NULL,
-  course_id   INT NOT NULL,
-  enrolled_on DATE,
-  marks       INT,
-  FOREIGN KEY (student_id) REFERENCES students(id),
-  FOREIGN KEY (course_id)  REFERENCES courses(id)
+  ordered_on  DATE,
+  customer_id INT,
+  item_id     INT NOT NULL,
+  quantity    INT NOT NULL,
+  pay_by      VARCHAR(10),
+  rating      INT,
+  FOREIGN KEY (customer_id) REFERENCES customers(id),
+  FOREIGN KEY (item_id)     REFERENCES items(id)
 );
-CREATE TABLE payments (
-  id         INT PRIMARY KEY,
-  student_id INT NOT NULL,
-  amount     INT NOT NULL,
-  paid_on    DATE,
-  method     VARCHAR(10),
-  FOREIGN KEY (student_id) REFERENCES students(id)
+CREATE TABLE sales (
+  id       INT PRIMARY KEY,
+  sold_on  DATE,
+  customer VARCHAR(50),
+  item     VARCHAR(50),
+  category VARCHAR(20),
+  quantity INT,
+  price    INT,
+  pay_by   VARCHAR(10),
+  rating   INT
 );
 
-INSERT INTO teachers VALUES (1, 'Anita'), (2, 'Farhan'), (3, 'Joseph');
-INSERT INTO students VALUES
-  (1, 'Asha',  'Indore', 20, '2026-01-10', NULL),
-  (2, 'Ravi',  'Bhopal', 22, '2026-01-15', 1),
-  (3, 'Meera', 'Indore', 19, '2026-02-01', 1),
-  (4, 'Kabir', 'Ujjain', 24, '2026-02-20', 2),
-  (5, 'Neha',  NULL,     21, '2026-03-05', NULL),
-  (6, 'Arjun', 'Indore', 23, '2026-03-18', 3),
-  (7, 'Sana',  'Bhopal', 20, '2026-04-02', NULL),
-  (8, 'Dev',   'Dewas',  22, '2026-04-10', 4);
-INSERT INTO courses VALUES
-  (1, 'Python',     8000, 1),
-  (2, 'SQL',        5000, 2),
-  (3, 'Java',       9000, 1),
-  (4, 'Web Design', 6000, 3),
-  (5, 'Tally',      4000, NULL);
-INSERT INTO enrollments VALUES
-  (1,  1, 1, '2026-01-12', 82),
-  (2,  1, 2, '2026-02-05', 91),
-  (3,  2, 1, '2026-01-16', 67),
-  (4,  2, 3, '2026-03-01', 55),
-  (5,  3, 2, '2026-02-03', 78),
-  (6,  3, 4, '2026-02-10', 88),
-  (7,  4, 1, '2026-02-22', 45),
-  (8,  4, 2, '2026-03-10', NULL),
-  (9,  5, 3, '2026-03-06', 73),
-  (10, 6, 2, '2026-03-20', 78),
-  (11, 6, 1, '2026-04-01', NULL),
-  (12, 7, 4, '2026-04-03', 64);
-INSERT INTO payments VALUES
-  (1,  1, 8000, '2026-01-12', 'UPI'),
-  (2,  1, 5000, '2026-02-05', 'UPI'),
-  (3,  2, 4000, '2026-01-16', 'Cash'),
-  (4,  2, 4000, '2026-02-16', 'UPI'),
-  (5,  3, 5000, '2026-02-03', 'Card'),
-  (6,  3, 6000, '2026-02-10', 'UPI'),
-  (7,  4, 8000, '2026-02-22', 'Cash'),
-  (8,  5, 5000, '2026-03-06', 'UPI'),
-  (9,  6, 5000, '2026-03-20', 'Card'),
-  (10, 7, 6000, '2026-04-03', 'UPI');
+INSERT INTO items VALUES
+  (1, 'Masala Chai',   'Drink', 20, 8),
+  (2, 'Filter Coffee', 'Drink', 40, 15),
+  (3, 'Cold Coffee',   'Drink', 80, 35),
+  (4, 'Samosa',        'Snack', 15, 6),
+  (5, 'Poha',          'Snack', 30, 12),
+  (6, 'Cookie',        'Snack', 25, 10),
+  (7, 'Green Tea',     'Drink', 35, 14);
+INSERT INTO customers VALUES
+  (1, 'Asha',  'Palasia',     20, '2026-01-03', NULL),
+  (2, 'Ravi',  'Rajwada',     34, '2026-01-05', 1),
+  (3, 'Meera', 'Palasia',     27, '2026-01-12', 1),
+  (4, 'Kabir', 'Bhawarkua',   22, '2026-02-02', 2),
+  (5, 'Neha',  NULL,          29, '2026-02-14', NULL),
+  (6, 'Arjun', 'Palasia',     41, '2026-02-20', 3),
+  (7, 'Sana',  'Rajwada',     20, '2026-03-08', NULL),
+  (8, 'Dev',   'Vijay Nagar', 25, '2026-03-25', 4);
+INSERT INTO orders VALUES
+  (1,  '2026-01-05', 1,    1, 2, 'UPI',  5),
+  (2,  '2026-01-05', 2,    4, 4, 'Cash', 4),
+  (3,  '2026-01-12', 3,    2, 1, 'UPI',  5),
+  (4,  '2026-01-18', 1,    6, 2, 'UPI',  4),
+  (5,  '2026-01-18', NULL, 1, 1, 'Cash', NULL),
+  (6,  '2026-01-26', 2,    1, 3, 'UPI',  4),
+  (7,  '2026-02-02', 4,    3, 1, 'Card', 3),
+  (8,  '2026-02-07', 3,    5, 2, 'UPI',  5),
+  (9,  '2026-02-09', 1,    1, 2, 'UPI',  5),
+  (10, '2026-02-14', 5,    3, 2, 'Card', 4),
+  (11, '2026-02-14', 5,    6, 2, 'Card', NULL),
+  (12, '2026-02-20', NULL, 4, 6, 'Cash', NULL),
+  (13, '2026-02-21', 6,    2, 2, 'UPI',  2),
+  (14, '2026-03-02', 2,    1, 2, 'UPI',  4),
+  (15, '2026-03-07', 3,    3, 1, 'UPI',  5),
+  (16, '2026-03-08', 7,    1, 1, 'Cash', 4),
+  (17, '2026-03-08', 7,    4, 2, 'Cash', 3),
+  (18, '2026-03-14', 4,    5, 1, 'UPI',  NULL),
+  (19, '2026-03-15', 1,    2, 2, 'UPI',  5),
+  (20, '2026-03-21', 6,    1, 4, 'Card', 4);
+INSERT INTO sales
+SELECT o.id, o.ordered_on, c.name, i.name, i.category, o.quantity, i.price, o.pay_by, o.rating
+FROM orders o
+JOIN items i ON i.id = o.item_id
+LEFT JOIN customers c ON c.id = o.customer_id;

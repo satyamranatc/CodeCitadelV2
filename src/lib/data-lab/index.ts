@@ -24,12 +24,12 @@ export const TRACKS: Record<TrackId, Track> = {
   sql: {
     id: "sql", name: "SQL", tools: "MySQL 8", about: "Make a database from nothing, then add, read, change and delete rows one command at a time. After that come the questions an analyst is asked.",
     levels: [
-      { level: 1, art: "table", name: "Create a database and tables", goal: "Build the place your data lives in: the database, its tables, the right types and the rules.", points: 10, read: note("Building Tables", "/notes/sql/ddl-structure-commands") },
-      { level: 2, art: "blocks", name: "CRUD, one by one", goal: "Create, read, update and delete rows. One small command in each question.", points: 10, read: note("Adding, Changing and Deleting Data", "/notes/sql/dml-transaction-commands") },
-      { level: 3, art: "bubble", name: "Ask better questions", goal: "Filter, sort, limit and calculate with SELECT on the institute's tables.", points: 15, read: note("Asking Questions with SELECT", "/notes/sql/dql-data-retrieval") },
-      { level: 4, art: "chart", name: "Count and group", goal: "Turn many rows into totals, averages and monthly numbers.", points: 15, read: note("Counting and Grouping", "/notes/sql/aggregations") },
-      { level: 5, art: "network", name: "Join tables", goal: "Connect tables with keys and bring their rows together.", points: 20, read: note("Joins", "/notes/sql/relational-joins") },
-      { level: 6, art: "trophy", name: "Work like an analyst", goal: "Subqueries, CTEs and window functions, on questions a manager would ask.", points: 25, read: note("Subqueries and Set Operations", "/notes/sql/subqueries-and-sets") },
+      { level: 1, art: "table", name: "Create a database and tables", goal: "Build the place your data lives in: the database, its tables, the right types and the rules.", points: 10, read: note("Making Your Own Tables", "/notes/sql/ddl-structure-commands") },
+      { level: 2, art: "blocks", name: "CRUD, one by one", goal: "Create, read, update and delete rows. One small command in each question.", points: 10, read: note("Changing Data Safely", "/notes/sql/dml-transaction-commands") },
+      { level: 3, art: "bubble", name: "Ask better questions", goal: "Filter, sort, limit and calculate with SELECT on the institute's tables.", points: 15, read: note("Finding the Rows You Want", "/notes/sql/dql-data-retrieval") },
+      { level: 4, art: "chart", name: "Count and group", goal: "Turn many rows into totals, averages and monthly numbers.", points: 15, read: note("Counting and Adding Up", "/notes/sql/aggregations") },
+      { level: 5, art: "network", name: "Join tables", goal: "Connect tables with keys and bring their rows together.", points: 20, read: note("Joining Two Tables", "/notes/sql/relational-joins") },
+      { level: 6, art: "trophy", name: "Work like an analyst", goal: "Subqueries, CTEs and window functions, on questions a manager would ask.", points: 25, read: note("Questions Inside Questions", "/notes/sql/subqueries-and-sets") },
     ],
   },
   python: {

@@ -35,7 +35,7 @@ export default function Notes() {
           <div key={name}><h3 className="text-base! text-muted">{name}</h3>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.map((s) => <li key={s.slug}><Link href={`/notes/${s.slug}`} className="group flex h-full items-center gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-brand"><RoadArt name={LOOKS[s.slug]![0]} className="size-16 shrink-0" /><span className="min-w-0"><span className="block text-lg font-semibold group-hover:text-brand-strong">{s.name}</span><span className="mt-0.5 block text-sm text-muted">{s.slug === "devops" ? "Guides to read now" : LOOKS[s.slug]![1]}</span></span></Link></li>)}</ul></div>))}</div></section>
 
-      <ReadNext title="Try it after you read it" items={[{ href: "/practice", title: "Practice problems", about: "52 solved problems in Python, Java, JavaScript, SQL and DSA." }, { href: "/notes/sql/relational-joins", title: "A chapter to begin with", about: "Joins, with a drawing for every kind and queries you can change and run." }]} />
+      <ReadNext title="Try it after you read it" items={[{ href: "/practice", title: "Practice problems", about: "52 solved problems in Python, Java, JavaScript, SQL and DSA." }, { href: "/notes/sql/relational-dbms-basics", title: "A chapter to begin with", about: "SQL from zero, in a small café. No coding needed, and you can run every query." }]} />
       <JsonLd graph={[crumbs([["Home", "/"], ["Notes", "/notes"]]), { "@type": "CollectionPage", "@id": `${SITE_URL}/notes#page`, url: `${SITE_URL}/notes`, name: "Programming notes", inLanguage: "en-IN", publisher: ORG }]} />
     </div>
   );

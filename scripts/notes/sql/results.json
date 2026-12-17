@@ -1,590 +1,686 @@
 {
- "pP2WL475caXpXd2Z": {
+ "Kp2BnqGRTGei_bde": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+---------------+----------+-------+------+\n| id | name          | category | price | cost |\n+----+---------------+----------+-------+------+\n|  1 | Masala Chai   | Drink    |    20 |    8 |\n|  2 | Filter Coffee | Drink    |    40 |   15 |\n|  3 | Cold Coffee   | Drink    |    80 |   35 |\n|  4 | Samosa        | Snack    |    15 |    6 |\n|  5 | Poha          | Snack    |    30 |   12 |\n|  6 | Cookie        | Snack    |    25 |   10 |\n|  7 | Green Tea     | Drink    |    35 |   14 |\n+----+---------------+----------+-------+------+\n",
+  "stderr": ""
+ },
+ "66KKjxji8H293ZMS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+-------------+------+------------+------------+\n| id | name  | area        | age  | joined     | invited_by |\n+----+-------+-------------+------+------------+------------+\n|  1 | Asha  | Palasia     |   20 | 2026-01-03 |       NULL |\n|  2 | Ravi  | Rajwada     |   34 | 2026-01-05 |          1 |\n|  3 | Meera | Palasia     |   27 | 2026-01-12 |          1 |\n|  4 | Kabir | Bhawarkua   |   22 | 2026-02-02 |          2 |\n|  5 | Neha  | NULL        |   29 | 2026-02-14 |       NULL |\n|  6 | Arjun | Palasia     |   41 | 2026-02-20 |          3 |\n|  7 | Sana  | Rajwada     |   20 | 2026-03-08 |       NULL |\n|  8 | Dev   | Vijay Nagar |   25 | 2026-03-25 |          4 |\n+----+-------+-------------+------+------------+------------+\n",
+  "stderr": ""
+ },
+ "s3S1BsTy7dKqI9da": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| name          | price |\n+---------------+-------+\n| Masala Chai   |    20 |\n| Filter Coffee |    40 |\n| Cold Coffee   |    80 |\n| Samosa        |    15 |\n| Poha          |    30 |\n| Cookie        |    25 |\n| Green Tea     |    35 |\n+---------------+-------+\n",
+  "stderr": ""
+ },
+ "zXIYPVxz7IptROiy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+\n| name          |\n+---------------+\n| Masala Chai   |\n| Filter Coffee |\n| Cold Coffee   |\n| Samosa        |\n| Poha          |\n| Cookie        |\n| Green Tea     |\n+---------------+\n",
+  "stderr": ""
+ },
+ "ZBJQi8RMXR_wUNcv": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+------+--------------+\n| name          | price | cost | price - cost |\n+---------------+-------+------+--------------+\n| Masala Chai   |    20 |    8 |           12 |\n| Filter Coffee |    40 |   15 |           25 |\n| Cold Coffee   |    80 |   35 |           45 |\n| Samosa        |    15 |    6 |            9 |\n| Poha          |    30 |   12 |           18 |\n| Cookie        |    25 |   10 |           15 |\n| Green Tea     |    35 |   14 |           21 |\n+---------------+-------+------+--------------+\n",
+  "stderr": ""
+ },
+ "JzxNQHVFMnrSXecS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+--------+\n| name          | profit |\n+---------------+--------+\n| Masala Chai   |     12 |\n| Filter Coffee |     25 |\n| Cold Coffee   |     45 |\n| Samosa        |      9 |\n| Poha          |     18 |\n| Cookie        |     15 |\n| Green Tea     |     21 |\n+---------------+--------+\n",
+  "stderr": ""
+ },
+ "bbtwB0_siMdE9BBu": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+----------+-------+------+\n| item          | quantity | price | bill |\n+---------------+----------+-------+------+\n| Masala Chai   |        2 |    20 |   40 |\n| Samosa        |        4 |    15 |   60 |\n| Filter Coffee |        1 |    40 |   40 |\n| Cookie        |        2 |    25 |   50 |\n| Masala Chai   |        1 |    20 |   20 |\n| Masala Chai   |        3 |    20 |   60 |\n| Cold Coffee   |        1 |    80 |   80 |\n| Poha          |        2 |    30 |   60 |\n| Masala Chai   |        2 |    20 |   40 |\n| Cold Coffee   |        2 |    80 |  160 |\n| Cookie        |        2 |    25 |   50 |\n| Samosa        |        6 |    15 |   90 |\n| Filter Coffee |        2 |    40 |   80 |\n| Masala Chai   |        2 |    20 |   40 |\n| Cold Coffee   |        1 |    80 |   80 |\n| Masala Chai   |        1 |    20 |   20 |\n| Samosa        |        2 |    15 |   30 |\n| Poha          |        1 |    30 |   30 |\n| Filter Coffee |        2 |    40 |   80 |\n| Masala Chai   |        4 |    20 |   80 |\n+---------------+----------+-------+------+\n",
+  "stderr": ""
+ },
+ "XX544zlDBmYWtRdz": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| pay_by |\n+--------+\n| UPI    |\n| Cash   |\n| Card   |\n+--------+\n",
+  "stderr": ""
+ },
+ "idubIpD8MohySDXJ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+----------+---------------+----------+----------+-------+--------+--------+\n| id | sold_on    | customer | item          | category | quantity | price | pay_by | rating |\n+----+------------+----------+---------------+----------+----------+-------+--------+--------+\n|  1 | 2026-01-05 | Asha     | Masala Chai   | Drink    |        2 |    20 | UPI    |      5 |\n|  2 | 2026-01-05 | Ravi     | Samosa        | Snack    |        4 |    15 | Cash   |      4 |\n|  3 | 2026-01-12 | Meera    | Filter Coffee | Drink    |        1 |    40 | UPI    |      5 |\n+----+------------+----------+---------------+----------+----------+-------+--------+--------+\n",
+  "stderr": ""
+ },
+ "Jmq0KM51ZzvaeSN3": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1062 (23000) at line 80: Duplicate entry '1' for key 'students.PRIMARY'\n"
+  "stderr": "ERROR 1054 (42S22) at line 84: Unknown column 'prise' in 'field list'\n"
  },
- "sMuuIzRIqKaqMSP4": {
+ "y16-PjkXKFdgfDzN": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1452 (23000) at line 80: Cannot add or update a child row: a foreign key constraint fails (`sandbox_db`.`payments`, CONSTRAINT `payments_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`))\n"
+  "stderr": "ERROR 1064 (42000) at line 84: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FROM items' at line 1\n"
  },
- "pq06YPpEYRp2OsLx": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+--------+------+------------+-------------+\n| id | name  | city   | age  | joined     | referred_by |\n+----+-------+--------+------+------------+-------------+\n|  1 | Asha  | Indore |   20 | 2026-01-10 |        NULL |\n|  2 | Ravi  | Bhopal |   22 | 2026-01-15 |           1 |\n|  3 | Meera | Indore |   19 | 2026-02-01 |           1 |\n|  4 | Kabir | Ujjain |   24 | 2026-02-20 |           2 |\n|  5 | Neha  | NULL   |   21 | 2026-03-05 |        NULL |\n|  6 | Arjun | Indore |   23 | 2026-03-18 |           3 |\n|  7 | Sana  | Bhopal |   20 | 2026-04-02 |        NULL |\n|  8 | Dev   | Dewas  |   22 | 2026-04-10 |           4 |\n+----+-------+--------+------+------------+-------------+\n+----+------------+------+------------+\n| id | name       | fee  | teacher_id |\n+----+------------+------+------------+\n|  1 | Python     | 8000 |          1 |\n|  2 | SQL        | 5000 |          2 |\n|  3 | Java       | 9000 |          1 |\n|  4 | Web Design | 6000 |          3 |\n|  5 | Tally      | 4000 |       NULL |\n+----+------------+------+------------+\n",
+ "ABGYsuVi2v_F8GIE": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------------+\n| name  | area        |\n+-------+-------------+\n| Asha  | Palasia     |\n| Ravi  | Rajwada     |\n| Meera | Palasia     |\n| Kabir | Bhawarkua   |\n| Neha  | NULL        |\n| Arjun | Palasia     |\n| Sana  | Rajwada     |\n| Dev   | Vijay Nagar |\n+-------+-------------+\n",
   "stderr": ""
  },
- "_nsBJhFH8to3qsE3": {
-  "stdout": "+--------+-------------+------+-----+---------+-------+\n| Field  | Type        | Null | Key | Default | Extra |\n+--------+-------------+------+-----+---------+-------+\n| id     | int         | YES  |     | NULL    |       |\n| name   | varchar(50) | YES  |     | NULL    |       |\n| age    | int         | YES  |     | NULL    |       |\n| joined | date        | YES  |     | NULL    |       |\n+--------+-------------+------+-----+---------+-------+\n",
+ "ErcShOeUf1Ob-I9s": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+-----------+\n| name          | price | new_price |\n+---------------+-------+-----------+\n| Masala Chai   |    20 |        25 |\n| Filter Coffee |    40 |        45 |\n| Cold Coffee   |    80 |        85 |\n| Samosa        |    15 |        20 |\n| Poha          |    30 |        35 |\n| Cookie        |    25 |        30 |\n| Green Tea     |    35 |        40 |\n+---------------+-------+-----------+\n",
   "stderr": ""
  },
- "1aNWqvjWG42C_efV": {
-  "stdout": "+---------+\n| as_text |\n+---------+\n| 100     |\n| 20      |\n| 9       |\n+---------+\n+-----------+\n| as_number |\n+-----------+\n|         9 |\n|        20 |\n|       100 |\n+-----------+\n",
+ "ha_iVLjWPZwSbERY": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+\n| item          |\n+---------------+\n| Masala Chai   |\n| Samosa        |\n| Filter Coffee |\n| Cookie        |\n| Cold Coffee   |\n| Poha          |\n+---------------+\n",
   "stderr": ""
  },
- "cnPQXKNvOrtM31tO": {
-  "stdout": "+---------------------+--------------+\n| with_float          | with_decimal |\n+---------------------+--------------+\n| 0.30000000447034836 |         0.30 |\n+---------------------+--------------+\n",
+ "VFSmKnsQ6YLTmOoS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+-------------+\n| id | customer | item        |\n+----+----------+-------------+\n|  2 | Ravi     | Samosa      |\n|  5 | NULL     | Masala Chai |\n| 12 | NULL     | Samosa      |\n| 16 | Sana     | Masala Chai |\n| 17 | Sana     | Samosa      |\n+----+----------+-------------+\n",
   "stderr": ""
  },
- "rJCYhY9phKZOro9O": {
-  "stdout": "+----+------+------------------+------+--------+------------+\n| id | name | email            | age  | city   | joined     |\n+----+------+------------------+------+--------+------------+\n|  1 | Asha | asha@example.com |   20 | Indore | 2026-01-10 |\n+----+------+------------------+------+--------+------------+\n",
+ "xWUbRs8qY04Y--xa": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+----------+-------+\n| item        | quantity | price |\n+-------------+----------+-------+\n| Cold Coffee |        1 |    80 |\n| Cold Coffee |        2 |    80 |\n| Cold Coffee |        1 |    80 |\n+-------------+----------+-------+\n",
   "stderr": ""
  },
- "zOpAfMYOxWHbK1Bz": {
-  "stdout": "",
-  "stderr": "ERROR 3819 (HY000) at line 2: Check constraint 'students_chk_1' is violated.\n"
- },
- "Md1-p2b56TPu3iaZ": {
-  "stdout": "",
-  "stderr": "ERROR 1048 (23000) at line 2: Column 'name' cannot be null\n"
- },
- "Xl0qd-SbIFCngfbq": {
-  "stdout": "",
-  "stderr": "ERROR 1062 (23000) at line 3: Duplicate entry 'asha@example.com' for key 'students.email'\n"
- },
- "83rGwsQYQBZMQ4GB": {
-  "stdout": "+------------+-------------+------+-----+---------+-------+\n| Field      | Type        | Null | Key | Default | Extra |\n+------------+-------------+------+-----+---------+-------+\n| id         | int         | NO   | PRI | NULL    |       |\n| name       | varchar(50) | NO   |     | NULL    |       |\n| teacher_id | int         | YES  | MUL | NULL    |       |\n+------------+-------------+------+-----+---------+-------+\n",
-  "stderr": ""
- },
- "cGjpcJeXj37zibAQ": {
-  "stdout": "+----+--------+------------+\n| id | name   | teacher_id |\n+----+--------+------------+\n|  1 | Python |       NULL |\n|  2 | SQL    |          2 |\n+----+--------+------------+\n",
-  "stderr": ""
- },
- "WhcisP3ZC0ubMjMV": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+-------------+------+-----+---------+-------+\n| Field       | Type        | Null | Key | Default | Extra |\n+-------------+-------------+------+-----+---------+-------+\n| id          | int         | NO   | PRI | NULL    |       |\n| name        | varchar(50) | NO   |     | NULL    |       |\n| city        | varchar(80) | YES  |     | NULL    |       |\n| joined_on   | date        | YES  |     | NULL    |       |\n| referred_by | int         | YES  | MUL | NULL    |       |\n| phone       | varchar(15) | YES  |     | NULL    |       |\n+-------------+-------------+------+-----+---------+-------+\n",
-  "stderr": ""
- },
- "ZsVCUyOf95zZAnI3": {
-  "stdout": "+----------------+----+-------+\n| how            | id | name  |\n+----------------+----+-------+\n| after DELETE   |  3 | Meera |\n| after TRUNCATE |  1 | Meera |\n+----------------+----+-------+\n",
-  "stderr": ""
- },
- "XoZancDLK3ncvwuL": {
-  "stdout": "+----+----------+--------+--------+\n| id | title    | price  | copies |\n+----+----------+--------+--------+\n|  1 | Let Us C | 399.00 |      1 |\n+----+----------+--------+--------+\n",
-  "stderr": ""
- },
- "9AfVpwbg2g9FqcnH": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+--------+------+------------+-------------+\n| id | name  | city   | age  | joined     | referred_by |\n+----+-------+--------+------+------------+-------------+\n|  9 | Priya | Indore |   21 | 2026-04-15 |        NULL |\n+----+-------+--------+------+------------+-------------+\n",
-  "stderr": ""
- },
- "YB-tjTvPbxqcfw1Q": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+\n| id | name   |\n+----+--------+\n|  1 | Anita  |\n|  2 | Farhan |\n|  3 | Joseph |\n|  4 | Kavita |\n|  5 | Imran  |\n|  6 | Deepa  |\n+----+--------+\n",
-  "stderr": ""
- },
- "fZCwBQPB0Kc2llP7": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+\n| id | name  |\n+----+-------+\n|  1 | Asha  |\n|  3 | Meera |\n|  6 | Arjun |\n+----+-------+\n",
-  "stderr": ""
- },
- "6_l0SoZC0xDDAcOY": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+-------+\n| id | name  | city  |\n+----+-------+-------+\n|  4 | Kabir | Dewas |\n+----+-------+-------+\n",
-  "stderr": ""
- },
- "j4m5djkdIN6la0HH": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+\n| name       | fee  |\n+------------+------+\n| Python     | 8800 |\n| SQL        | 5500 |\n| Java       | 9900 |\n| Web Design | 6600 |\n| Tally      | 4400 |\n+------------+------+\n",
-  "stderr": ""
- },
- "AlMd_bgSiCYZJfUL": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+------------+--------+\n| id | student_id | amount | paid_on    | method |\n+----+------------+--------+------------+--------+\n|  7 |          4 |   8000 | 2026-02-22 | Cash   |\n+----+------------+--------+------------+--------+\n+---------------+\n| payments_left |\n+---------------+\n|             9 |\n+---------------+\n",
-  "stderr": ""
- },
- "tiwcVPu6fOlgDMJB": {
+ "l2jNCcE1pa8991Fk": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1451 (23000) at line 80: Cannot delete or update a parent row: a foreign key constraint fails (`sandbox_db`.`enrollments`, CONSTRAINT `enrollments_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`))\n"
+  "stderr": "ERROR 1054 (42S22) at line 84: Unknown column 'Cash' in 'where clause'\n"
  },
- "6A_FG5oqMfizgAvp": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+\n| id | name     |\n+----+----------+\n|  1 | Anita    |\n|  2 | Farhan   |\n|  3 | Joseph D |\n+----+----------+\n",
+ "gn7rrAEokGlatstB": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+--------+\n| customer | item          | rating |\n+----------+---------------+--------+\n| Kabir    | Cold Coffee   |      3 |\n| Arjun    | Filter Coffee |      2 |\n| Sana     | Samosa        |      3 |\n+----------+---------------+--------+\n",
   "stderr": ""
  },
- "qGHV4coC9_SYdzAg": {
-  "stdout": "+-------+---------+\n| name  | balance |\n+-------+---------+\n| Meera |     800 |\n| Ravi  |    1500 |\n+-------+---------+\n",
+ "7qlgjguzRHMhW3Ye": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+------+\n| customer | item          | bill |\n+----------+---------------+------+\n| Kabir    | Cold Coffee   |   80 |\n| Neha     | Cold Coffee   |  160 |\n| NULL     | Samosa        |   90 |\n| Arjun    | Filter Coffee |   80 |\n| Meera    | Cold Coffee   |   80 |\n| Asha     | Filter Coffee |   80 |\n| Arjun    | Masala Chai   |   80 |\n+----------+---------------+------+\n",
   "stderr": ""
  },
- "zIGQvsC6yoUto7VN": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| during |\n+--------+\n|      0 |\n+--------+\n+----------------+\n| after_rollback |\n+----------------+\n|             10 |\n+----------------+\n",
+ "_x7TACKcPXWj69uk": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------+----------+--------+\n| customer | item   | category | pay_by |\n+----------+--------+----------+--------+\n| Ravi     | Samosa | Snack    | Cash   |\n| NULL     | Samosa | Snack    | Cash   |\n| Sana     | Samosa | Snack    | Cash   |\n+----------+--------+----------+--------+\n",
   "stderr": ""
  },
- "FzuyeWi9DAfVPE6-": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+\n| id | name   |\n+----+--------+\n|  1 | Anita  |\n|  2 | Farhan |\n|  3 | Joseph |\n|  4 | Kavita |\n+----+--------+\n",
+ "dDpNCwRcTtUsncWa": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+\n| customer | item          |\n+----------+---------------+\n| Asha     | Masala Chai   |\n| Meera    | Filter Coffee |\n| Asha     | Cookie        |\n| Meera    | Poha          |\n| Asha     | Masala Chai   |\n| Meera    | Cold Coffee   |\n| Asha     | Filter Coffee |\n+----------+---------------+\n",
   "stderr": ""
  },
- "1YHJAQVl4HnTqG58": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+------------+--------+\n| id | student_id | amount | paid_on    | method |\n+----+------------+--------+------------+--------+\n| 10 |          7 |   6000 | 2026-04-03 | UPI    |\n| 11 |          7 |   2000 | 2026-04-12 | Cash   |\n+----+------------+--------+------------+--------+\n",
+ "c4oVmaGhGdGwoNAD": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------------+--------+\n| customer | item        | pay_by |\n+----------+-------------+--------+\n| Kabir    | Cold Coffee | Card   |\n| Neha     | Cold Coffee | Card   |\n| Arjun    | Masala Chai | Card   |\n+----------+-------------+--------+\n",
   "stderr": ""
  },
- "hpoVrqEsXz4OC8Nq": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+-----------+-------------+-------+\n| id | student_id | course_id | enrolled_on | marks |\n+----+------------+-----------+-------------+-------+\n|  7 |          4 |         1 | 2026-02-22  |    45 |\n|  8 |          4 |         2 | 2026-03-10  |    61 |\n+----+------------+-----------+-------------+-------+\n",
+ "hFG8MDjfWjlNfqdT": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------+\n| customer | item   |\n+----------+--------+\n| Ravi     | Samosa |\n| Meera    | Poha   |\n| NULL     | Samosa |\n| Sana     | Samosa |\n| Kabir    | Poha   |\n+----------+--------+\n",
   "stderr": ""
  },
- "H4sVGazVMHylqtN3": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+\n| id | name   |\n+----+--------+\n|  1 | Anita  |\n|  2 | Farhan |\n|  3 | Joseph |\n+----+--------+\n",
+ "kuIleRpD5oP02j2s": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+---------------+\n| id | sold_on    | item          |\n+----+------------+---------------+\n|  7 | 2026-02-02 | Cold Coffee   |\n|  8 | 2026-02-07 | Poha          |\n|  9 | 2026-02-09 | Masala Chai   |\n| 10 | 2026-02-14 | Cold Coffee   |\n| 11 | 2026-02-14 | Cookie        |\n| 12 | 2026-02-20 | Samosa        |\n| 13 | 2026-02-21 | Filter Coffee |\n+----+------------+---------------+\n",
   "stderr": ""
  },
- "9cvUkt7bZLiC-4BB": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Asha  | Indore |\n| Ravi  | Bhopal |\n| Meera | Indore |\n| Kabir | Ujjain |\n| Neha  | NULL   |\n| Arjun | Indore |\n| Sana  | Bhopal |\n| Dev   | Dewas  |\n+-------+--------+\n",
+ "Oaq6QU50mB5OwaHd": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+\n| item          |\n+---------------+\n| Filter Coffee |\n| Cold Coffee   |\n+---------------+\n",
   "stderr": ""
  },
- "s4rLXrA08Rss4IIL": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+---------+----------+\n| name       | fee  | gst     | total    |\n+------------+------+---------+----------+\n| Python     | 8000 | 1440.00 |  9440.00 |\n| SQL        | 5000 |  900.00 |  5900.00 |\n| Java       | 9000 | 1620.00 | 10620.00 |\n| Web Design | 6000 | 1080.00 |  7080.00 |\n| Tally      | 4000 |  720.00 |  4720.00 |\n+------------+------+---------+----------+\n",
+ "kmOPR5-7hw0808x8": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------------+----------+\n| customer | item        | quantity |\n+----------+-------------+----------+\n| Ravi     | Samosa      |        4 |\n| Ravi     | Masala Chai |        3 |\n| NULL     | Samosa      |        6 |\n| Arjun    | Masala Chai |        4 |\n+----------+-------------+----------+\n",
   "stderr": ""
  },
- "Heinsjvf3EZ4CtJZ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| city   |\n+--------+\n| Indore |\n| Bhopal |\n| Ujjain |\n| NULL   |\n| Dewas  |\n+--------+\n",
+ "ZI8FG22OyNEws9l2": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| name          | price |\n+---------------+-------+\n| Masala Chai   |    20 |\n| Filter Coffee |    40 |\n| Poha          |    30 |\n| Cookie        |    25 |\n| Green Tea     |    35 |\n+---------------+-------+\n",
   "stderr": ""
  },
- "qyODVMtgcu2Oic7v": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Asha  | Indore |   20 |\n| Meera | Indore |   19 |\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+ "IxMYM027H17iDGDc": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+-------------+--------+\n| sold_on    | customer | item        | pay_by |\n+------------+----------+-------------+--------+\n| 2026-03-08 | Sana     | Masala Chai | Cash   |\n| 2026-03-21 | Arjun    | Masala Chai | Card   |\n+------------+----------+-------------+--------+\n",
   "stderr": ""
  },
- "x8H0ZUZMsoITwcp3": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+ "vby7zrXGKYicmsEt": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| name          | price |\n+---------------+-------+\n| Cold Coffee   |    80 |\n| Filter Coffee |    40 |\n| Green Tea     |    35 |\n| Poha          |    30 |\n| Cookie        |    25 |\n| Masala Chai   |    20 |\n| Samosa        |    15 |\n+---------------+-------+\n",
   "stderr": ""
  },
- "X6bOooscYLlIwO5s": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Asha  | Indore |   20 |\n| Ravi  | Bhopal |   22 |\n| Meera | Indore |   19 |\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+ "9Sul0MUnFqxqptv7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+------+\n| pay_by | customer | bill |\n+--------+----------+------+\n| Card   | Neha     |  160 |\n| Card   | Neha     |   50 |\n| Cash   | Sana     |   30 |\n| Cash   | Sana     |   20 |\n| UPI    | Asha     |   80 |\n| UPI    | Asha     |   50 |\n| UPI    | Asha     |   40 |\n| UPI    | Asha     |   40 |\n+--------+----------+------+\n",
   "stderr": ""
  },
- "QhoQoBCnsAU9Eb-Q": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Ravi  | Bhopal |   22 |\n| Arjun | Indore |   23 |\n+-------+--------+------+\n",
+ "JS9D50rL_HWv4sOK": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+-------------+------+\n| id | customer | item        | bill |\n+----+----------+-------------+------+\n| 10 | Neha     | Cold Coffee |  160 |\n| 12 | NULL     | Samosa      |   90 |\n|  7 | Kabir    | Cold Coffee |   80 |\n+----+----------+-------------+------+\n",
   "stderr": ""
  },
- "xAFgXwpEHcMgJcUJ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Ravi  | Bhopal |\n| Kabir | Ujjain |\n| Sana  | Bhopal |\n+-------+--------+\n",
-  "stderr": ""
- },
- "r0X5m2EFUZhe7oHl": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+\n| name  | joined     |\n+-------+------------+\n| Meera | 2026-02-01 |\n| Kabir | 2026-02-20 |\n| Neha  | 2026-03-05 |\n+-------+------------+\n",
-  "stderr": ""
- },
- "YgXF2QfGp0AiQsaA": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Asha  |\n| Arjun |\n+-------+\n+-------+\n| name  |\n+-------+\n| Meera |\n| Neha  |\n| Dev   |\n+-------+\n",
-  "stderr": ""
- },
- "VfAQHeqBC7jxcv_2": {
+ "pYnBNenE3BDgd46i": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
   "stderr": ""
  },
- "WKZ3d2xGRi5fhoje": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Neha |\n+------+\n",
+ "Ut5TMQDC9BLH9LPC": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------------+----------+\n| id | item        | customer |\n+----+-------------+----------+\n|  5 | Masala Chai | NULL     |\n| 12 | Samosa      | NULL     |\n+----+-------------+----------+\n",
   "stderr": ""
  },
- "9ckf0NIWPBhxV8Qi": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Ravi  | Bhopal |\n| Kabir | Ujjain |\n| Sana  | Bhopal |\n| Dev   | Dewas  |\n+-------+--------+\n",
+ "eRHwtXBQ3Krkuzes": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------------+\n| name  | area        |\n+-------+-------------+\n| Ravi  | Rajwada     |\n| Kabir | Bhawarkua   |\n| Sana  | Rajwada     |\n| Dev   | Vijay Nagar |\n+-------+-------------+\n",
   "stderr": ""
  },
- "cTlTDU_-kbmmPKkI": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+\n| name  | city   |\n+-------+--------+\n| Ravi  | Bhopal |\n| Kabir | Ujjain |\n| Neha  | NULL   |\n| Sana  | Bhopal |\n| Dev   | Dewas  |\n+-------+--------+\n",
+ "8CeuBFUFB-xNlT1k": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------------+\n| name  | area        |\n+-------+-------------+\n| Ravi  | Rajwada     |\n| Kabir | Bhawarkua   |\n| Neha  | NULL        |\n| Sana  | Rajwada     |\n| Dev   | Vijay Nagar |\n+-------+-------------+\n",
   "stderr": ""
  },
- "1EZ-QBSddSPhT3Uc": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+\n| name       | fee  |\n+------------+------+\n| Java       | 9000 |\n| Python     | 8000 |\n| Web Design | 6000 |\n| SQL        | 5000 |\n| Tally      | 4000 |\n+------------+------+\n",
+ "s2_GomNk2B9WvsHg": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------------+\n| name  | area        |\n+-------+-------------+\n| Asha  | Palasia     |\n| Ravi  | Rajwada     |\n| Meera | Palasia     |\n| Kabir | Bhawarkua   |\n| Neha  | Not told    |\n| Arjun | Palasia     |\n| Sana  | Rajwada     |\n| Dev   | Vijay Nagar |\n+-------+-------------+\n",
   "stderr": ""
  },
- "wznmS9aVKdEiclgA": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+--------+------+\n| name  | city   | age  |\n+-------+--------+------+\n| Ravi  | Bhopal |   22 |\n| Sana  | Bhopal |   20 |\n| Dev   | Dewas  |   22 |\n| Arjun | Indore |   23 |\n| Asha  | Indore |   20 |\n| Meera | Indore |   19 |\n| Kabir | Ujjain |   24 |\n+-------+--------+------+\n",
-  "stderr": ""
- },
- "Sl-bX_ViWrRGC21M": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+\n| name       | fee  |\n+------------+------+\n| Java       | 9000 |\n| Python     | 8000 |\n| Web Design | 6000 |\n+------------+------+\n",
-  "stderr": ""
- },
- "RN3OIFmUnPsLFU0V": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+\n| id | name  |\n+----+-------+\n|  4 | Kabir |\n|  5 | Neha  |\n|  6 | Arjun |\n+----+-------+\n",
-  "stderr": ""
- },
- "6MZ3TIaUmgPIUC7f": {
+ "XToQ7vRbxMa9wfEz": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1054 (42S22) at line 80: Unknown column 'total' in 'where clause'\n"
+  "stderr": "ERROR 1054 (42S22) at line 84: Unknown column 'bill' in 'where clause'\n"
  },
- "V-2eMSxzVK6k8Ohk": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+\n| name       | total    |\n+------------+----------+\n| Java       | 10620.00 |\n| Python     |  9440.00 |\n| Web Design |  7080.00 |\n+------------+----------+\n",
+ "A4sL4Z-Dcnotip3R": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+------+\n| name | age  |\n+------+------+\n| Asha |   20 |\n| Sana |   20 |\n+------+------+\n",
   "stderr": ""
  },
- "DUYWz0by806d-oS4": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+\n| name  | age  |\n+-------+------+\n| Meera |   19 |\n| Asha  |   20 |\n+-------+------+\n",
+ "YjEVGcCnHGrll4fN": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+-------------+\n| id | sold_on    | item        |\n+----+------------+-------------+\n| 18 | 2026-03-14 | Poha        |\n| 12 | 2026-02-20 | Samosa      |\n| 11 | 2026-02-14 | Cookie      |\n|  5 | 2026-01-18 | Masala Chai |\n+----+------------+-------------+\n",
   "stderr": ""
  },
- "u5cJa_i5HrDri3Vd": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+--------+\n| id | student_id | amount | method |\n+----+------------+--------+--------+\n|  1 |          1 |   8000 | UPI    |\n|  2 |          1 |   5000 | UPI    |\n|  5 |          3 |   5000 | Card   |\n|  6 |          3 |   6000 | UPI    |\n|  8 |          5 |   5000 | UPI    |\n|  9 |          6 |   5000 | Card   |\n| 10 |          7 |   6000 | UPI    |\n+----+------------+--------+--------+\n",
+ "C5ofjoznGsAKNfnN": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+--------+\n| name        | profit |\n+-------------+--------+\n| Cold Coffee |     45 |\n+-------------+--------+\n",
   "stderr": ""
  },
- "alE-REnm43bUMgKh": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+-----------+-------------+-------+\n| id | student_id | course_id | enrolled_on | marks |\n+----+------------+-----------+-------------+-------+\n|  8 |          4 |         2 | 2026-03-10  |  NULL |\n| 11 |          6 |         1 | 2026-04-01  |  NULL |\n+----+------------+-----------+-------------+-------+\n",
+ "jQF3qmIIrRnIqgj1": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| money |\n+-------+\n|  1190 |\n+-------+\n",
   "stderr": ""
  },
- "TbUO_Qnqk8El2ZzN": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+---------+\n| name  | loud  | letters |\n+-------+-------+---------+\n| Asha  | ASHA  |       4 |\n| Ravi  | RAVI  |       4 |\n| Meera | MEERA |       5 |\n+-------+-------+---------+\n",
+ "9QXdmrtu9eV6TRek": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+--------------+----------+---------+\n| bills | money | average_bill | smallest | biggest |\n+-------+-------+--------------+----------+---------+\n|    20 |  1190 |      59.5000 |       20 |     160 |\n+-------+-------+--------------+----------+---------+\n",
   "stderr": ""
  },
- "6iPsomZK9vjeFpU5": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+\n| name  | code |\n+-------+------+\n| Asha  | AS-1 |\n| Meera | ME-3 |\n| Arjun | AR-6 |\n+-------+------+\n",
+ "gR_r-AWgsLr8pIWi": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+\n| first_day  | last_day   |\n+------------+------------+\n| 2026-01-05 | 2026-03-21 |\n+------------+------------+\n",
   "stderr": ""
  },
- "VbLVLj8E7L_NOwIp": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+----------------+\n| with_concat   | with_concat_ws |\n+---------------+----------------+\n| Kabir, Ujjain | Kabir, Ujjain  |\n| NULL          | Neha           |\n+---------------+----------------+\n",
+ "rSMNW8_pNtZ0iJi3": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------------+\n| cold_coffee_money |\n+-------------------+\n|               320 |\n+-------------------+\n",
   "stderr": ""
  },
- "32F4B-SgI6Au07Zg": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+----+------+-----------+----------+\n| rounded | up | down | remainder | distance |\n+---------+----+------+-----------+----------+\n|    82.6 | 83 |   82 |         2 |       40 |\n+---------+----+------+-----------+----------+\n",
+ "UMJzO66ubTwylsQ8": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-------------------+---------------------+\n| all_sales | sales_with_a_name | different_customers |\n+-----------+-------------------+---------------------+\n|        20 |                18 |                   7 |\n+-----------+-------------------+---------------------+\n",
   "stderr": ""
  },
- "XiCLOFXUeewT3bJ4": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+------------+\n| divided | whole_part |\n+---------+------------+\n|  3.5000 |          3 |\n+---------+------------+\n",
+ "mcdQf2fvvmFxdIiL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------+------------------+-----------+\n| average_rating | people_who_rated | all_sales |\n+----------------+------------------+-----------+\n|         4.1250 |               16 |        20 |\n+----------------+------------------+-----------+\n",
   "stderr": ""
  },
- "p9iOnPCmOeyGq_gQ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+------+----------+-------------+\n| name  | joined     | yr   | mon      | pretty      |\n+-------+------------+------+----------+-------------+\n| Asha  | 2026-01-10 | 2026 | January  | 10 Jan 2026 |\n| Ravi  | 2026-01-15 | 2026 | January  | 15 Jan 2026 |\n| Meera | 2026-02-01 | 2026 | February | 01 Feb 2026 |\n+-------+------------+------+----------+-------------+\n",
+ "brX9i3XR5SDkSbnh": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| stars |\n+-------+\n|   4.1 |\n+-------+\n",
   "stderr": ""
  },
- "5t0ItLBrlIRuzF4_": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+---------------+--------------+\n| name  | joined     | second_fee_on | days_with_us |\n+-------+------------+---------------+--------------+\n| Asha  | 2026-01-10 | 2026-02-09    |          110 |\n| Ravi  | 2026-01-15 | 2026-02-14    |          105 |\n| Meera | 2026-02-01 | 2026-03-03    |           88 |\n+-------+------------+---------------+--------------+\n",
+ "Kts5JH8roSsuIk1V": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+\n| samosas |\n+---------+\n|      12 |\n+---------+\n",
   "stderr": ""
  },
- "b9oTKpVCSDfOUBjl": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-----------+\n| name  | city      |\n+-------+-----------+\n| Kabir | Ujjain    |\n| Neha  | Not given |\n+-------+-----------+\n",
+ "sFUBD7D7r-KPp2g7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+\n| february |\n+----------+\n|      560 |\n+----------+\n",
   "stderr": ""
  },
- "a0Qa3Unpkm8J_UPx": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+\n| safe_division |\n+---------------+\n|          NULL |\n+---------------+\n",
+ "4nx-NNq79StNK9Ih": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| days |\n+------+\n|   16 |\n+------+\n",
   "stderr": ""
  },
- "gZay3qZ598nI2X9a": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+---------+\n| student_id | marks | grade   |\n+------------+-------+---------+\n|          1 |    91 | A       |\n|          3 |    88 | A       |\n|          1 |    82 | A       |\n|          3 |    78 | B       |\n|          6 |    78 | B       |\n|          5 |    73 | B       |\n|          2 |    67 | B       |\n|          7 |    64 | B       |\n|          2 |    55 | C       |\n|          4 |    45 | C       |\n|          4 |  NULL | Waiting |\n|          6 |  NULL | Waiting |\n+------------+-------+---------+\n",
+ "n5uMDPsLzEcWhPy3": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-------+-------+\n| pay_by | bills | money |\n+--------+-------+-------+\n| UPI    |    11 |   600 |\n| Card   |     4 |   370 |\n| Cash   |     5 |   220 |\n+--------+-------+-------+\n",
   "stderr": ""
  },
- "OwsZ3Tt-xsivUeOy": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+--------+--------+\n| id | method | amount |\n+----+--------+--------+\n|  3 | Cash   |   4000 |\n|  1 | UPI    |   8000 |\n|  2 | UPI    |   5000 |\n|  4 | UPI    |   4000 |\n|  5 | Card   |   5000 |\n+----+--------+--------+\n",
+ "MuRSuxb0-MWUBztS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+--------+-------+\n| item          | pieces | money |\n+---------------+--------+-------+\n| Cold Coffee   |      4 |   320 |\n| Masala Chai   |     15 |   300 |\n| Filter Coffee |      5 |   200 |\n| Samosa        |     12 |   180 |\n| Cookie        |      4 |   100 |\n| Poha          |      3 |    90 |\n+---------------+--------+-------+\n",
   "stderr": ""
  },
- "XUVMyEoqhICwBmZZ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+\n| number_now | date_now   |\n+------------+------------+\n|        500 | 2026-04-10 |\n+------------+------------+\n",
-  "stderr": ""
- },
- "kywki6vkHbZGiYj3": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------------------------+\n| line                     |\n+--------------------------+\n| Python costs Rs 8000     |\n| SQL costs Rs 5000        |\n| Java costs Rs 9000       |\n| Web Design costs Rs 6000 |\n| Tally costs Rs 4000      |\n+--------------------------+\n",
-  "stderr": ""
- },
- "EZjSti9wgfBKucaj": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+-----------+\n| name  | age  | age_group |\n+-------+------+-----------+\n| Meera |   19 | Teen      |\n| Asha  |   20 | Young     |\n| Sana  |   20 | Young     |\n| Neha  |   21 | Young     |\n| Dev   |   22 | Young     |\n| Ravi  |   22 | Young     |\n| Arjun |   23 | Senior    |\n| Kabir |   24 | Senior    |\n+-------+------+-----------+\n",
-  "stderr": ""
- },
- "5oi411BZd6ONEcKn": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+\n| name  | joined     |\n+-------+------------+\n| Neha  | 2026-03-05 |\n| Arjun | 2026-03-18 |\n+-------+------------+\n",
-  "stderr": ""
- },
- "13vvrjqWeNRHwy5z": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-----------+-----------+----------+---------+\n| payments | collected | average   | smallest | biggest |\n+----------+-----------+-----------+----------+---------+\n|       10 |     56000 | 5600.0000 |     4000 |    8000 |\n+----------+-----------+-----------+----------+---------+\n",
-  "stderr": ""
- },
- "z_XZpiqiNXBW3N2W": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------------+------------------+\n| all_rows | with_a_city | different_cities |\n+----------+-------------+------------------+\n|        8 |           7 |                4 |\n+----------+-------------+------------------+\n",
-  "stderr": ""
- },
- "jGi8W_jP4HwJfKJ0": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+--------+---------+\n| total | enrolments | marked | average |\n+-------+------------+--------+---------+\n|   721 |         12 |     10 | 72.1000 |\n+-------+------------+--------+---------+\n",
-  "stderr": ""
- },
- "nhZ2CntLU4ajGF7Z": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+-----------+\n| method | payments | collected |\n+--------+----------+-----------+\n| UPI    |        6 |     34000 |\n| Cash   |        2 |     12000 |\n| Card   |        2 |     10000 |\n+--------+----------+-----------+\n",
-  "stderr": ""
- },
- "9nRJi9wd-kksGROu": {
+ "f_x2G6OtiHHJ38SV": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1055 (42000) at line 80: Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sandbox_db.payments.student_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by\n"
+  "stderr": "ERROR 1055 (42000) at line 84: Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sandbox_db.sales.customer' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by\n"
  },
- "0WeFw4CwAfly8ocy": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------+-----------+\n| mon      | method | collected |\n+----------+--------+-----------+\n| January  | Cash   |      4000 |\n| January  | UPI    |      8000 |\n| February | Card   |      5000 |\n| February | Cash   |      8000 |\n| February | UPI    |     15000 |\n| March    | Card   |      5000 |\n| March    | UPI    |      5000 |\n| April    | UPI    |      6000 |\n+----------+--------+-----------+\n",
+ "zLldHieS68YSmPzZ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------+-------+\n| category | pay_by | money |\n+----------+--------+-------+\n| Drink    | UPI    |   460 |\n| Drink    | Card   |   320 |\n| Drink    | Cash   |    40 |\n| Snack    | Cash   |   180 |\n| Snack    | UPI    |   140 |\n| Snack    | Card   |    50 |\n+----------+--------+-------+\n",
   "stderr": ""
  },
- "Psf9bVXKgC3rO4j3": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+\n| city   | students |\n+--------+----------+\n| Indore |        3 |\n| Bhopal |        2 |\n| NULL   |        1 |\n| Dewas  |        1 |\n| Ujjain |        1 |\n+--------+----------+\n",
+ "kG6bksIVI6C_dUQ2": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| item          | money |\n+---------------+-------+\n| Cold Coffee   |   320 |\n| Masala Chai   |   300 |\n| Filter Coffee |   200 |\n+---------------+-------+\n",
   "stderr": ""
  },
- "hfxDcZJd6aRt3-R1": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1111 (HY000) at line 80: Invalid use of group function\n"
- },
- "x_GmWrn609lDyAKO": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+\n| city   | students |\n+--------+----------+\n| Indore |        3 |\n| Bhopal |        2 |\n+--------+----------+\n",
+ "yDCxherPK2vsHIST": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+------------+\n| item          | times_sold |\n+---------------+------------+\n| Masala Chai   |          7 |\n| Filter Coffee |          3 |\n| Cold Coffee   |          3 |\n+---------------+------------+\n",
   "stderr": ""
  },
- "4554SmkbCvYdwFzv": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+----------+------------+-------------+---------+\n| course_id | students | sixty_plus | below_sixty | waiting |\n+-----------+----------+------------+-------------+---------+\n|         1 |        4 |          2 |           1 |       1 |\n|         2 |        4 |          3 |           0 |       1 |\n|         3 |        2 |          1 |           1 |       0 |\n|         4 |        2 |          2 |           0 |       0 |\n+-----------+----------+------------+-------------+---------+\n",
+ "nIECBcfJJ81lw_6i": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-------+\n| rating | sales |\n+--------+-------+\n|      5 |     6 |\n|      4 |     7 |\n|      3 |     2 |\n|      2 |     1 |\n|   NULL |     4 |\n+--------+-------+\n",
   "stderr": ""
  },
- "lrWCMjByxwhsk8Z7": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+--------------------+\n| city   | names              |\n+--------+--------------------+\n| Bhopal | Ravi, Sana         |\n| Dewas  | Dev                |\n| Indore | Arjun, Asha, Meera |\n| Ujjain | Kabir              |\n+--------+--------------------+\n",
+ "vyCDpcE6S9PPmrb0": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------+\n| customer | spent |\n+----------+-------+\n| Asha     |   210 |\n| Neha     |   210 |\n| Meera    |   180 |\n| Arjun    |   160 |\n| Ravi     |   160 |\n| Kabir    |   110 |\n| Sana     |    50 |\n+----------+-------+\n",
   "stderr": ""
  },
- "ObZaWr7QRWLSp0Dy": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-----------+\n| method | collected |\n+--------+-----------+\n| Card   |     10000 |\n| Cash   |     12000 |\n| UPI    |     34000 |\n| NULL   |     56000 |\n+--------+-----------+\n",
+ "PZe6EAvZMJPm71LN": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+------+\n| customer | days |\n+----------+------+\n| Asha     |    4 |\n| Meera    |    3 |\n| Ravi     |    3 |\n+----------+------+\n",
   "stderr": ""
  },
- "HiBQt5JtAqgheesl": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+\n| student_id | total |\n+------------+-------+\n|          1 | 13000 |\n|          3 | 11000 |\n|          2 |  8000 |\n|          4 |  8000 |\n+------------+-------+\n",
+ "3yTEEuceDKnB0HcL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+---------+\n| item          | stars | ratings |\n+---------------+-------+---------+\n| Poha          |   5.0 |       1 |\n| Masala Chai   |   4.3 |       6 |\n| Cold Coffee   |   4.0 |       3 |\n| Cookie        |   4.0 |       1 |\n| Filter Coffee |   4.0 |       3 |\n| Samosa        |   3.5 |       2 |\n+---------------+-------+---------+\n",
   "stderr": ""
  },
- "ghDbsvua71sq9Vx-": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+----------+\n| mon      | students |\n+----------+----------+\n| January  |        2 |\n| February |        2 |\n| March    |        2 |\n| April    |        2 |\n+----------+----------+\n",
+ "r3RF9TjuB0Lt1LXh": {
+  "stdout": "+--------+-------+\n| name   | times |\n+--------+-------+\n| asha   |     1 |\n|  Asha  |     1 |\n| RAVI   |     1 |\n| Meera  |     1 |\n+--------+-------+\n",
   "stderr": ""
  },
- "xJLiZf9EXPxeQSBA": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+------+--------+---------+\n| course_id | best | lowest | average |\n+-----------+------+--------+---------+\n|         1 |   82 |     45 |    64.7 |\n|         2 |   91 |     78 |    82.3 |\n|         3 |   73 |     55 |    64.0 |\n|         4 |   88 |     64 |    76.0 |\n+-----------+------+--------+---------+\n",
+ "A5AxJN5hQ8zo4wpd": {
+  "stdout": "+-----------+-----------------+-------------+-------------+\n| no_spaces | small_and_clean | only_digits | greeting    |\n+-----------+-----------------+-------------+-------------+\n| Asha      | asha            | 9826011111  | Hello Asha! |\n+-----------+-----------------+-------------+-------------+\n",
   "stderr": ""
  },
- "jh-lqMnMDFCdpi6f": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+------+--------+\n| id | student_id | name | amount |\n+----+------------+------+--------+\n|  1 |          1 | Asha |   8000 |\n|  2 |          1 | Asha |   5000 |\n|  3 |          2 | Ravi |   4000 |\n|  4 |          2 | Ravi |   4000 |\n+----+------------+------+--------+\n",
+ "9NwkPVyWnB3HiR6P": {
+  "stdout": "+------------+-------+\n| clean_name | times |\n+------------+-------+\n| Asha       |     2 |\n| Ravi       |     1 |\n| Meera      |     1 |\n+------------+-------+\n",
   "stderr": ""
  },
- "4nYi9WkNGruGNJHF": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+\n| course     | teacher |\n+------------+---------+\n| Python     | Anita   |\n| SQL        | Farhan  |\n| Java       | Anita   |\n| Web Design | Joseph  |\n+------------+---------+\n",
+ "mZ_X1RcAczVG9Qem": {
+  "stdout": "+------+\n| bill |\n+------+\n| 100  |\n| 20   |\n| 9    |\n+------+\n+------+\n| bill |\n+------+\n| 9    |\n| 20   |\n| 100  |\n+------+\n",
   "stderr": ""
  },
- "-N-xCwzwaVx2s1Mw": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+\n| course     | teacher |\n+------------+---------+\n| Python     | Anita   |\n| SQL        | Farhan  |\n| Java       | Anita   |\n| Web Design | Joseph  |\n| Tally      | NULL    |\n+------------+---------+\n",
+ "C-2R74ILiW7khF63": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+---------------+\n| id | customer | item          |\n+----+----------+---------------+\n|  3 | Meera    | Filter Coffee |\n|  4 | Asha     | Cookie        |\n|  5 | Walk-in  | Masala Chai   |\n|  6 | Ravi     | Masala Chai   |\n+----+----------+---------------+\n",
   "stderr": ""
  },
- "2Gq5KUycQdFguvj-": {
+ "e6JDUaC-H-j8stJm": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------+--------+\n| id | bill | size   |\n+----+------+--------+\n|  1 |   40 | Small  |\n|  2 |   60 | Medium |\n|  3 |   40 | Small  |\n|  4 |   50 | Medium |\n|  5 |   20 | Small  |\n|  6 |   60 | Medium |\n|  7 |   80 | Big    |\n|  8 |   60 | Medium |\n+----+------+--------+\n",
+  "stderr": ""
+ },
+ "pwdBgGq5d4mTNJfs": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-------+-------+\n| size   | bills | money |\n+--------+-------+-------+\n| Big    |     7 |   650 |\n| Medium |     5 |   280 |\n| Small  |     8 |   260 |\n+--------+-------+-------+\n",
+  "stderr": ""
+ },
+ "6zdDgpP9kVlihsPy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+------+------+------+\n| item          | upi  | cash | card |\n+---------------+------+------+------+\n| Cold Coffee   |   80 |    0 |  240 |\n| Cookie        |   50 |    0 |   50 |\n| Filter Coffee |  200 |    0 |    0 |\n| Masala Chai   |  180 |   40 |   80 |\n| Poha          |   90 |    0 |    0 |\n| Samosa        |    0 |  180 |    0 |\n+---------------+------+------+------+\n",
+  "stderr": ""
+ },
+ "0stZxofAMr6RHRxi": {
+  "stdout": "+---------+--------+\n| bill_no | copies |\n+---------+--------+\n|     102 |      2 |\n+---------+--------+\n",
+  "stderr": ""
+ },
+ "yJWi95y6D2BqKYjx": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------------------+\n| menu_line                 |\n+---------------------------+\n| Masala Chai costs Rs 20   |\n| Filter Coffee costs Rs 40 |\n| Cold Coffee costs Rs 80   |\n| Samosa costs Rs 15        |\n| Poha costs Rs 30          |\n| Cookie costs Rs 25        |\n| Green Tea costs Rs 35     |\n+---------------------------+\n",
+  "stderr": ""
+ },
+ "jQUZE4na7k0IDe0q": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+--------+\n| kind    | people |\n+---------+--------+\n| Young   |      4 |\n| Student |      3 |\n| Family  |      1 |\n+---------+--------+\n",
+  "stderr": ""
+ },
+ "f-zbgYDGInVr0Ahc": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+----------+------------+----------+\n| sold_on    | year_no | month_no | month_name | day_name |\n+------------+---------+----------+------------+----------+\n| 2026-01-05 |    2026 |        1 | January    | Monday   |\n| 2026-02-07 |    2026 |        2 | February   | Saturday |\n| 2026-03-15 |    2026 |        3 | March      | Sunday   |\n+------------+---------+----------+------------+----------+\n",
+  "stderr": ""
+ },
+ "pTIIq_xORHHt-hOy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+-------+\n| month   | bills | money |\n+---------+-------+-------+\n| 2026-01 |     6 |   270 |\n| 2026-02 |     7 |   560 |\n| 2026-03 |     7 |   360 |\n+---------+-------+-------+\n",
+  "stderr": ""
+ },
+ "BNNoWXCN6QTqa8Ea": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+-------------+------+\n| sold_on    | customer | item        | bill |\n+------------+----------+-------------+------+\n| 2026-02-14 | Neha     | Cold Coffee |  160 |\n| 2026-02-20 | NULL     | Samosa      |   90 |\n| 2026-02-02 | Kabir    | Cold Coffee |   80 |\n+------------+----------+-------------+------+\n",
+  "stderr": ""
+ },
+ "UwlYPy3EAjLE_z-a": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------+-------+\n| day_name | bills | money |\n+----------+-------+-------+\n| Monday   |     7 |   360 |\n| Friday   |     1 |    90 |\n| Saturday |     7 |   540 |\n| Sunday   |     5 |   200 |\n+----------+-------+-------+\n",
+  "stderr": ""
+ },
+ "xomTlJtvJFTW1kmf": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+------------+----------+\n| customer | last_visit | days_ago |\n+----------+------------+----------+\n| Neha     | 2026-02-14 |       45 |\n| Ravi     | 2026-03-02 |       29 |\n| Meera    | 2026-03-07 |       24 |\n| Sana     | 2026-03-08 |       23 |\n| Kabir    | 2026-03-14 |       17 |\n| Asha     | 2026-03-15 |       16 |\n| Arjun    | 2026-03-21 |       10 |\n+----------+------------+----------+\n",
+  "stderr": ""
+ },
+ "h0v8pfIdmA4vZryb": {
+  "stdout": "+--------------+---------------+-------------+\n| a_week_later | a_month_later | pretty      |\n+--------------+---------------+-------------+\n| 2026-02-07   | 2026-02-28    | 14 Feb 2026 |\n+--------------+---------------+-------------+\n",
+  "stderr": ""
+ },
+ "e-3m8Qbuc84-DcPK": {
+  "stdout": "+------------+--------------+\n| indian_way | american_way |\n+------------+--------------+\n| 2026-02-05 | 2026-05-02   |\n+------------+--------------+\n",
+  "stderr": ""
+ },
+ "XHbhBqhACrFt7loB": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+---------------+\n| month   | new_customers |\n+---------+---------------+\n| 2026-01 |             3 |\n| 2026-02 |             3 |\n| 2026-03 |             2 |\n+---------+---------------+\n",
+  "stderr": ""
+ },
+ "PGxU6uizJnhb_o6r": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+\n| kind    | money |\n+---------+-------+\n| Weekday |   450 |\n| Weekend |   740 |\n+---------+-------+\n",
+  "stderr": ""
+ },
+ "klZBz7m8uRI6glIK": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+-------------+---------+----------+--------+--------+\n| id | ordered_on | customer_id | item_id | quantity | pay_by | rating |\n+----+------------+-------------+---------+----------+--------+--------+\n|  1 | 2026-01-05 |           1 |       1 |        2 | UPI    |      5 |\n|  2 | 2026-01-05 |           2 |       4 |        4 | Cash   |      4 |\n|  3 | 2026-01-12 |           3 |       2 |        1 | UPI    |      5 |\n|  4 | 2026-01-18 |           1 |       6 |        2 | UPI    |      4 |\n+----+------------+-------------+---------+----------+--------+--------+\n",
+  "stderr": ""
+ },
+ "5WR5PHlH6I6hmACn": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+------------+\n| id | name  | ordered_on |\n+----+-------+------------+\n|  1 | Asha  | 2026-01-05 |\n|  2 | Ravi  | 2026-01-05 |\n|  3 | Meera | 2026-01-12 |\n|  4 | Asha  | 2026-01-18 |\n+----+-------+------------+\n",
+  "stderr": ""
+ },
+ "CbSsl_ifMJSaXRuQ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------+------------+\n| id | name  | ordered_on |\n+----+-------+------------+\n|  1 | Asha  | 2026-01-05 |\n|  2 | Ravi  | 2026-01-05 |\n|  3 | Meera | 2026-01-12 |\n|  4 | Asha  | 2026-01-18 |\n+----+-------+------------+\n",
+  "stderr": ""
+ },
+ "jST43pWhV_2-yatD": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+---------------+------+\n| id | customer | item          | bill |\n+----+----------+---------------+------+\n|  1 | Asha     | Masala Chai   |   40 |\n|  2 | Ravi     | Samosa        |   60 |\n|  3 | Meera    | Filter Coffee |   40 |\n|  4 | Asha     | Cookie        |   50 |\n|  6 | Ravi     | Masala Chai   |   60 |\n+----+----------+---------------+------+\n",
+  "stderr": ""
+ },
+ "iD7xCIaXyBF4TmF7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-------------+-------+\n| area      | orders_made | money |\n+-----------+-------------+-------+\n| Palasia   |           9 |   550 |\n| Rajwada   |           5 |   210 |\n| NULL      |           2 |   210 |\n| Bhawarkua |           2 |   110 |\n+-----------+-------------+-------+\n",
+  "stderr": ""
+ },
+ "gVuE8M4cYIgjpZMk": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+--------+\n| name          | money | profit |\n+---------------+-------+--------+\n| Masala Chai   |   300 |    180 |\n| Cold Coffee   |   320 |    180 |\n| Filter Coffee |   200 |    125 |\n| Samosa        |   180 |    108 |\n| Cookie        |   100 |     60 |\n| Poha          |    90 |     54 |\n+---------------+-------+--------+\n",
+  "stderr": ""
+ },
+ "Hwk_4YFszX3vx5wK": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+---------------+----------+\n| id | name          | category |\n+----+---------------+----------+\n|  1 | Masala Chai   | Drink    |\n|  2 | Samosa        | Snack    |\n|  3 | Filter Coffee | Drink    |\n|  4 | Cookie        | Snack    |\n|  5 | Masala Chai   | Drink    |\n|  6 | Masala Chai   | Drink    |\n+----+---------------+----------+\n",
+  "stderr": ""
+ },
+ "CgGb7O2MHZSF16LT": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------------+----------+\n| ordered_on | item          | quantity |\n+------------+---------------+----------+\n| 2026-01-12 | Filter Coffee |        1 |\n| 2026-02-07 | Poha          |        2 |\n| 2026-03-07 | Cold Coffee   |        1 |\n+------------+---------------+----------+\n",
+  "stderr": ""
+ },
+ "KJRvNPVagDdjIr-f": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| all_orders |\n+------------+\n|         20 |\n+------------+\n+------------+\n| after_join |\n+------------+\n|         18 |\n+------------+\n",
+  "stderr": ""
+ },
+ "CpkBKNLucUoxHAOy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------+\n| id | name |\n+----+------+\n|  4 | Asha |\n|  5 | NULL |\n|  6 | Ravi |\n+----+------+\n",
+  "stderr": ""
+ },
+ "5Yb1vVfEpjxCxtU4": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+------------+\n| name | joined     |\n+------+------------+\n| Dev  | 2026-03-25 |\n+------+------------+\n",
+  "stderr": ""
+ },
+ "U7z8JHYbE51bMJK-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-------+\n| name      | price |\n+-----------+-------+\n| Green Tea |    35 |\n+-----------+-------+\n",
+  "stderr": ""
+ },
+ "u6ooBXdpTad8SO2V": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------------+\n| name  | orders_made |\n+-------+-------------+\n| Asha  |           4 |\n| Meera |           3 |\n| Ravi  |           3 |\n| Arjun |           2 |\n| Kabir |           2 |\n| Neha  |           2 |\n| Sana  |           2 |\n| Dev   |           0 |\n+-------+-------------+\n",
+  "stderr": ""
+ },
+ "781q9xYFlbuJjMuz": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+\n| name  | card_order |\n+-------+------------+\n| Arjun |         20 |\n| Asha  |       NULL |\n| Dev   |       NULL |\n| Kabir |          7 |\n| Meera |       NULL |\n| Neha  |         10 |\n| Neha  |         11 |\n| Ravi  |       NULL |\n| Sana  |       NULL |\n+-------+------------+\n",
+  "stderr": ""
+ },
+ "rps0DLQsBm0fDpH2": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-----------+\n| area      | customers |\n+-----------+-----------+\n| Palasia   |         9 |\n| Rajwada   |         5 |\n| Bhawarkua |         2 |\n| NULL      |         2 |\n+-----------+-----------+\n",
+  "stderr": ""
+ },
+ "RGapsyiUqXITkld0": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-------------+-----------+\n| area      | orders_made | customers |\n+-----------+-------------+-----------+\n| Palasia   |           9 |         3 |\n| Rajwada   |           5 |         2 |\n| NULL      |           2 |         1 |\n| Bhawarkua |           2 |         1 |\n+-----------+-------------+-----------+\n",
+  "stderr": ""
+ },
+ "X4QAnB-0lEv3Jq_H": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+------------+\n| customer | invited_by |\n+----------+------------+\n| Ravi     | Asha       |\n| Meera    | Asha       |\n| Kabir    | Ravi       |\n| Arjun    | Meera      |\n| Dev      | Kabir      |\n+----------+------------+\n",
+  "stderr": ""
+ },
+ "NZNLrkm96_fPmpFa": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+\n| kind     | name          |\n+----------+---------------+\n| Customer | Asha          |\n| Customer | Ravi          |\n| Item     | Masala Chai   |\n| Item     | Filter Coffee |\n+----------+---------------+\n",
+  "stderr": ""
+ },
+ "cGLSXoja63sX740s": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+--------+\n| name          | pieces |\n+---------------+--------+\n| Masala Chai   |     15 |\n| Samosa        |     12 |\n| Filter Coffee |      5 |\n| Cold Coffee   |      4 |\n| Cookie        |      4 |\n| Poha          |      3 |\n| Green Tea     |      0 |\n+---------------+--------+\n",
+  "stderr": ""
+ },
+ "ydo4erRhmDZvnlUD": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-----------------+\n| name  | friends_invited |\n+-------+-----------------+\n| Asha  |               2 |\n| Kabir |               1 |\n| Meera |               1 |\n| Ravi  |               1 |\n+-------+-----------------+\n",
+  "stderr": ""
+ },
+ "CAMuu7Y3XMgZrNjs": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+------+\n| id | customer | bill |\n+----+----------+------+\n| 10 | Neha     |  160 |\n| 12 | NULL     |   90 |\n|  7 | Kabir    |   80 |\n| 13 | Arjun    |   80 |\n| 15 | Meera    |   80 |\n| 19 | Asha     |   80 |\n| 20 | Arjun    |   80 |\n|  2 | Ravi     |   60 |\n|  6 | Ravi     |   60 |\n|  8 | Meera    |   60 |\n+----+----------+------+\n",
+  "stderr": ""
+ },
+ "ywcEA-JmXBbR6JMC": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-----------+\n| name  | area      |\n+-------+-----------+\n| Kabir | Bhawarkua |\n| Meera | Palasia   |\n| Neha  | NULL      |\n+-------+-----------+\n",
+  "stderr": ""
+ },
+ "zK9KmBLiGeSh4vot": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n",
   "stderr": ""
  },
- "GB4kRXEAJYDOaz3A": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+\n| course     | students |\n+------------+----------+\n| Python     |        4 |\n| SQL        |        4 |\n| Java       |        2 |\n| Web Design |        2 |\n| Tally      |        0 |\n+------------+----------+\n",
-  "stderr": ""
- },
- "GHmwQ9UlEXZPYKaQ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+\n| course     | teacher |\n+------------+---------+\n| Python     | Anita   |\n| SQL        | Farhan  |\n| Java       | Anita   |\n| Web Design | Joseph  |\n| Tally      | NULL    |\n+------------+---------+\n",
-  "stderr": ""
- },
- "ld1Qfn_xLh4_2uJn": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+------------+---------+-------+\n| student | course     | teacher | marks |\n+---------+------------+---------+-------+\n| Asha    | SQL        | Farhan  |    91 |\n| Meera   | Web Design | Joseph  |    88 |\n| Asha    | Python     | Anita   |    82 |\n| Meera   | SQL        | Farhan  |    78 |\n| Arjun   | SQL        | Farhan  |    78 |\n+---------+------------+---------+-------+\n",
-  "stderr": ""
- },
- "NolN-w-P-QmNG8ey": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+---------------+\n| student | brought_by    |\n+---------+---------------+\n| Asha    | Came directly |\n| Ravi    | Asha          |\n| Meera   | Asha          |\n| Kabir   | Ravi          |\n| Neha    | Came directly |\n| Arjun   | Meera         |\n| Sana    | Came directly |\n| Dev     | Kabir         |\n+---------+---------------+\n",
-  "stderr": ""
- },
- "k7Kck0jDPk94k6Nl": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+----------+\n| teacher | day_name |\n+---------+----------+\n| Anita   | Mon      |\n| Anita   | Tue      |\n| Farhan  | Mon      |\n| Farhan  | Tue      |\n| Joseph  | Mon      |\n| Joseph  | Tue      |\n+---------+----------+\n",
-  "stderr": ""
- },
- "v0_vfFT9FwKjF-2d": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+-------+\n| name       | student_id | marks |\n+------------+------------+-------+\n| Python     |          1 |    82 |\n| SQL        |          1 |    91 |\n| Web Design |          3 |    88 |\n+------------+------------+-------+\n",
-  "stderr": ""
- },
- "04Xr-hmoN1THpYFq": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+-------+\n| name       | student_id | marks |\n+------------+------------+-------+\n| Python     |          1 |    82 |\n| SQL        |          1 |    91 |\n| Java       |       NULL |  NULL |\n| Web Design |          3 |    88 |\n| Tally      |       NULL |  NULL |\n+------------+------------+-------+\n",
-  "stderr": ""
- },
- "wexX2gUoKvi3DfA4": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-------+\n| name | paid  |\n+------+-------+\n| Asha | 26000 |\n+------+-------+\n",
-  "stderr": ""
- },
- "LlLuvmpkKcGSKsk7": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+\n| name  | paid  |\n+-------+-------+\n| Asha  | 13000 |\n| Meera | 11000 |\n| Kabir |  8000 |\n| Ravi  |  8000 |\n| Sana  |  6000 |\n| Arjun |  5000 |\n| Neha  |  5000 |\n| Dev   |     0 |\n+-------+-------+\n",
-  "stderr": ""
- },
- "FP0S67i_6jjgJQdA": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+---------+\n| name  | courses |\n+-------+---------+\n| Anita |       2 |\n+-------+---------+\n",
-  "stderr": ""
- },
- "oZ7kjiEPW-UUsQX5": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+---------+\n| name | brought |\n+------+---------+\n| Asha |       2 |\n+------+---------+\n",
-  "stderr": ""
- },
- "T9v5QDxKsi3C1m9v": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+\n| name  | age  |\n+-------+------+\n| Ravi  |   22 |\n| Kabir |   24 |\n| Arjun |   23 |\n| Dev   |   22 |\n+-------+------+\n",
-  "stderr": ""
- },
- "AqtuE5qNQ45SBXyc": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Asha  |\n| Ravi  |\n| Kabir |\n| Arjun |\n| Neha  |\n+-------+\n",
-  "stderr": ""
- },
- "n-O_d_M4CCF7hQrq": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
-  "stderr": "ERROR 1242 (21000) at line 80: Subquery returns more than 1 row\n"
- },
- "AGxihN_bQHumXG9o": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+-------+\n| name  | paid | fees  |\n+-------+------+-------+\n| Ravi  | 8000 | 17000 |\n| Kabir | 8000 | 13000 |\n| Arjun | 5000 | 13000 |\n| Neha  | 5000 |  9000 |\n+-------+------+-------+\n",
-  "stderr": ""
- },
- "8wUrz4wfVcQO0n2k": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------+---------------------+\n| name       | fee  | compared_to_average |\n+------------+------+---------------------+\n| Python     | 8000 |           1600.0000 |\n| SQL        | 5000 |          -1400.0000 |\n| Java       | 9000 |           2600.0000 |\n| Web Design | 6000 |           -400.0000 |\n| Tally      | 4000 |          -2400.0000 |\n+------------+------+---------------------+\n",
-  "stderr": ""
- },
- "wMSpG36esBxpu1q-": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-----------+-------+\n| student_id | course_id | marks |\n+------------+-----------+-------+\n|          1 |         1 |    82 |\n|          1 |         2 |    91 |\n|          2 |         1 |    67 |\n|          3 |         4 |    88 |\n|          5 |         3 |    73 |\n+------------+-----------+-------+\n",
-  "stderr": ""
- },
- "PI9JfWtotviYOmsW": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| name       |\n+------------+\n| Python     |\n| SQL        |\n| Java       |\n| Web Design |\n+------------+\n",
-  "stderr": ""
- },
- "hEFHF_bNVJer_wsu": {
+ "GJMwMB_AtOLY4Ano": {
   "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n",
   "stderr": ""
  },
- "oOsRrr_oba_P1s6M": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Neha  |\n| Arjun |\n| Sana  |\n| Dev   |\n+-------+\n",
+ "xeq8M7gj5MwtuOFf": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------------+\n| average_per_customer |\n+----------------------+\n|               154.29 |\n+----------------------+\n",
   "stderr": ""
  },
- "zymNtTo79xfY3jKn": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+---------+\n| name   | role    |\n+--------+---------+\n| Arjun  | Student |\n| Asha   | Student |\n| Meera  | Student |\n| Anita  | Teacher |\n| Farhan | Teacher |\n| Joseph | Teacher |\n+--------+---------+\n",
+ "xlYtcLjqJlrHDJ6T": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------------+\n| average_per_customer |\n+----------------------+\n|               154.29 |\n+----------------------+\n",
   "stderr": ""
  },
- "J95G6WNA_MMN_kxL": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| student_id |\n+------------+\n|          1 |\n|          4 |\n|          6 |\n+------------+\n",
+ "3ZrAeYqPrfbrcJMS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------+---------+\n| customer | spent | average |\n+----------+-------+---------+\n| Asha     |   210 |     154 |\n| Neha     |   210 |     154 |\n| Meera    |   180 |     154 |\n| Arjun    |   160 |     154 |\n| Ravi     |   160 |     154 |\n+----------+-------+---------+\n",
   "stderr": ""
  },
- "3zbECq2rKsQ6jNBa": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+\n| student_id |\n+------------+\n|          2 |\n+------------+\n",
+ "s9F3ZHtaLYgzVmjh": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| name          | price |\n+---------------+-------+\n| Cold Coffee   |    80 |\n| Filter Coffee |    40 |\n+---------------+-------+\n",
   "stderr": ""
  },
- "mHVs3sPuL2RqWC5_": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------+\n| second_highest |\n+----------------+\n|           8000 |\n+----------------+\n",
+ "khgT89_jSOWSnLsa": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------+---------+\n| category | money | percent |\n+----------+-------+---------+\n| Drink    |   820 |    68.9 |\n| Snack    |   370 |    31.1 |\n+----------+-------+---------+\n",
   "stderr": ""
  },
- "2Qq3mvgyVel9fV4-": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Ravi |\n+------+\n",
+ "G5toft46cFMPsZQz": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+\n| month   | money |\n+---------+-------+\n| 2026-02 |   560 |\n+---------+-------+\n",
   "stderr": ""
  },
- "RFeLskZN_lZnKXsm": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+---------+\n| name | average |\n+------+---------+\n| SQL  | 82.3333 |\n+------+---------+\n",
+ "AwzHGIG9MsMD09Aq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+------+------------+\n| item   | customer | bill | item_total |\n+--------+----------+------+------------+\n| Cookie | Asha     |   50 |        100 |\n| Cookie | Neha     |   50 |        100 |\n| Poha   | Meera    |   60 |         90 |\n| Poha   | Kabir    |   30 |         90 |\n+--------+----------+------+------------+\n",
   "stderr": ""
  },
- "JmUVaJ1-TUzIAj3R": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+\n| name  | total |\n+-------+-------+\n| Asha  | 13000 |\n| Meera | 11000 |\n| Kabir |  8000 |\n| Ravi  |  8000 |\n+-------+-------+\n",
+ "1a2_cvrZ82Z5plTP": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------+--------+---------+----------+\n| customer | spent | row_no | rank_no | dense_no |\n+----------+-------+--------+---------+----------+\n| Asha     |   210 |      1 |       1 |        1 |\n| Neha     |   210 |      2 |       1 |        1 |\n| Meera    |   180 |      3 |       3 |        2 |\n| Arjun    |   160 |      4 |       4 |        3 |\n| Ravi     |   160 |      5 |       4 |        3 |\n| Kabir    |   110 |      6 |       6 |        4 |\n| Sana     |    50 |      7 |       7 |        5 |\n+----------+-------+--------+---------+----------+\n",
   "stderr": ""
  },
- "73jCr473iEl6qQo1": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+------+------+\n| name  | fees  | paid | due  |\n+-------+-------+------+------+\n| Ravi  | 17000 | 8000 | 9000 |\n| Arjun | 13000 | 5000 | 8000 |\n| Kabir | 13000 | 8000 | 5000 |\n| Neha  |  9000 | 5000 | 4000 |\n+-------+-------+------+------+\n",
+ "H76Z9a0eTYFwLnL5": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------------+-------+\n| month   | item        | money |\n+---------+-------------+-------+\n| 2026-01 | Masala Chai |   120 |\n| 2026-02 | Cold Coffee |   240 |\n| 2026-03 | Masala Chai |   140 |\n+---------+-------------+-------+\n",
   "stderr": ""
  },
- "Edb_rqXs9xY1WPbJ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+-------+----------------+\n| course     | student | marks | course_average |\n+------------+---------+-------+----------------+\n| Python     | Asha    |    82 |           64.7 |\n| Python     | Ravi    |    67 |           64.7 |\n| Python     | Kabir   |    45 |           64.7 |\n| SQL        | Asha    |    91 |           82.3 |\n| SQL        | Meera   |    78 |           82.3 |\n| SQL        | Arjun   |    78 |           82.3 |\n| Java       | Neha    |    73 |           64.0 |\n| Java       | Ravi    |    55 |           64.0 |\n| Web Design | Meera   |    88 |           76.0 |\n| Web Design | Sana    |    64 |           76.0 |\n+------------+---------+-------+----------------+\n",
+ "rC8IxyA1KwOjtM-A": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+------+--------------+\n| id | sold_on    | bill | money_so_far |\n+----+------------+------+--------------+\n|  1 | 2026-01-05 |   40 |           40 |\n|  2 | 2026-01-05 |   60 |          100 |\n|  3 | 2026-01-12 |   40 |          140 |\n|  4 | 2026-01-18 |   50 |          190 |\n|  5 | 2026-01-18 |   20 |          210 |\n|  6 | 2026-01-26 |   60 |          270 |\n+----+------------+------+--------------+\n",
   "stderr": ""
  },
- "xLx0QHUb7BdGAirK": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+-------+---------+-----+-------+\n| name  | marks | row_num | rnk | dense |\n+-------+-------+---------+-----+-------+\n| Asha  |    91 |       1 |   1 |     1 |\n| Meera |    88 |       2 |   2 |     2 |\n| Asha  |    82 |       3 |   3 |     3 |\n| Meera |    78 |       4 |   4 |     4 |\n| Arjun |    78 |       5 |   4 |     4 |\n| Neha  |    73 |       6 |   6 |     5 |\n| Ravi  |    67 |       7 |   7 |     6 |\n+-------+-------+---------+-----+-------+\n",
+ "-B9a7uYuKaU5uwOC": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------------+--------------+\n| sold_on    | visit_before | days_between |\n+------------+--------------+--------------+\n| 2026-01-05 | NULL         |         NULL |\n| 2026-01-18 | 2026-01-05   |           13 |\n| 2026-02-09 | 2026-01-18   |           22 |\n| 2026-03-15 | 2026-02-09   |           34 |\n+------------+--------------+--------------+\n",
   "stderr": ""
  },
- "ADoBlAhGNT48AIy1": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------+-------+\n| course     | topper | marks |\n+------------+--------+-------+\n| Python     | Asha   |    82 |\n| SQL        | Asha   |    91 |\n| Java       | Neha   |    73 |\n| Web Design | Meera  |    88 |\n+------------+--------+-------+\n",
+ "ziifDuImQXNnaS93": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+------------+\n| sold_on    | money | last_three |\n+------------+-------+------------+\n| 2026-03-02 |    40 |       40.0 |\n| 2026-03-07 |    80 |       60.0 |\n| 2026-03-08 |    50 |       56.7 |\n| 2026-03-14 |    30 |       53.3 |\n| 2026-03-15 |    80 |       53.3 |\n| 2026-03-21 |    80 |       63.3 |\n+------------+-------+------------+\n",
   "stderr": ""
  },
- "HFN9AqAiEe_pwzNu": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------+--------+\n| paid_on    | amount | so_far |\n+------------+--------+--------+\n| 2026-01-12 |   8000 |   8000 |\n| 2026-01-16 |   4000 |  12000 |\n| 2026-02-03 |   5000 |  17000 |\n| 2026-02-05 |   5000 |  22000 |\n| 2026-02-10 |   6000 |  28000 |\n| 2026-02-16 |   4000 |  32000 |\n| 2026-02-22 |   8000 |  40000 |\n| 2026-03-06 |   5000 |  45000 |\n| 2026-03-20 |   5000 |  50000 |\n| 2026-04-03 |   6000 |  56000 |\n+------------+--------+--------+\n",
+ "WMIKAfefWaLJhlR1": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+-------+-------+\n| category | name          | price | place |\n+----------+---------------+-------+-------+\n| Drink    | Cold Coffee   |    80 |     1 |\n| Drink    | Filter Coffee |    40 |     2 |\n| Drink    | Green Tea     |    35 |     3 |\n| Drink    | Masala Chai   |    20 |     4 |\n| Snack    | Poha          |    30 |     1 |\n| Snack    | Cookie        |    25 |     2 |\n| Snack    | Samosa        |    15 |     3 |\n+----------+---------------+-------+-------+\n",
   "stderr": ""
  },
- "3Xz6TvM1qCRhd39V": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+--------+------------+\n| paid_on    | amount | last_three |\n+------------+--------+------------+\n| 2026-01-12 |   8000 |       8000 |\n| 2026-01-16 |   4000 |       6000 |\n| 2026-02-03 |   5000 |       5667 |\n| 2026-02-05 |   5000 |       4667 |\n| 2026-02-10 |   6000 |       5333 |\n+------------+--------+------------+\n",
+ "-ihXJfyK7anrAPcX": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| name          | price |\n+---------------+-------+\n| Filter Coffee |    40 |\n+---------------+-------+\n",
   "stderr": ""
  },
- "ROc8dUBZE7HQFTae": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-----------+------------+--------------+\n| m    | collected | last_month | change_in_rs |\n+------+-----------+------------+--------------+\n|    1 |     12000 |       NULL |         NULL |\n|    2 |     28000 |      12000 |        16000 |\n|    3 |     10000 |      28000 |       -18000 |\n|    4 |      6000 |      10000 |        -4000 |\n+------+-----------+------------+--------------+\n",
+ "2ubyHnihiwxnLQzS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+------------+---------------+\n| customer | sold_on    | item          |\n+----------+------------+---------------+\n| Asha     | 2026-01-05 | Masala Chai   |\n| Ravi     | 2026-01-05 | Samosa        |\n| Meera    | 2026-01-12 | Filter Coffee |\n| Kabir    | 2026-02-02 | Cold Coffee   |\n| Neha     | 2026-02-14 | Cold Coffee   |\n| Arjun    | 2026-02-21 | Filter Coffee |\n| Sana     | 2026-03-08 | Masala Chai   |\n+----------+------------+---------------+\n",
   "stderr": ""
  },
- "rSCXRR0KhoC_gbj9": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-------+\n| step | name  |\n+------+-------+\n|    0 | Asha  |\n|    1 | Meera |\n|    1 | Ravi  |\n|    2 | Arjun |\n|    2 | Kabir |\n|    3 | Dev   |\n+------+-------+\n",
+ "-2LIRTa6HdFk1gPq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+--------------+----------------+\n| month   | money | month_before | growth_percent |\n+---------+-------+--------------+----------------+\n| 2026-01 |   270 |         NULL |           NULL |\n| 2026-02 |   560 |          270 |          107.4 |\n| 2026-03 |   360 |          560 |          -35.7 |\n+---------+-------+--------------+----------------+\n",
   "stderr": ""
  },
- "b_oLOwcdAhdTjeSW": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+------------+--------+------------+\n| student_id | paid_on    | amount | payment_no |\n+------------+------------+--------+------------+\n|          1 | 2026-01-12 |   8000 |          1 |\n|          1 | 2026-02-05 |   5000 |          2 |\n|          2 | 2026-01-16 |   4000 |          1 |\n|          2 | 2026-02-16 |   4000 |          2 |\n|          3 | 2026-02-03 |   5000 |          1 |\n|          3 | 2026-02-10 |   6000 |          2 |\n|          4 | 2026-02-22 |   8000 |          1 |\n|          5 | 2026-03-06 |   5000 |          1 |\n|          6 | 2026-03-20 |   5000 |          1 |\n|          7 | 2026-04-03 |   6000 |          1 |\n+------------+------------+--------+------------+\n",
+ "SdSA-XKS3YvF9e8r": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+-------+-----------+\n| item          | money | share | adding_up |\n+---------------+-------+-------+-----------+\n| Cold Coffee   |   320 |  26.9 |      26.9 |\n| Masala Chai   |   300 |  25.2 |      52.1 |\n| Filter Coffee |   200 |  16.8 |      68.9 |\n| Samosa        |   180 |  15.1 |      84.0 |\n| Cookie        |   100 |   8.4 |      92.4 |\n| Poha          |    90 |   7.6 |     100.0 |\n+---------------+-------+-------+-----------+\n",
   "stderr": ""
  },
- "PtsvuS9ivsOuhIM0": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+-------+\n| course_id | marks |\n+-----------+-------+\n|         1 |    67 |\n|         2 |    78 |\n|         3 |    55 |\n|         4 |    64 |\n+-----------+-------+\n",
+ "YakijQziKSEuqAOJ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+----------+--------+-------+\n| customer | days_ago | visits | spent |\n+----------+----------+--------+-------+\n| Asha     |       16 |      4 |   210 |\n| Neha     |       45 |      1 |   210 |\n| Meera    |       24 |      3 |   180 |\n| Ravi     |       29 |      3 |   160 |\n| Arjun    |       10 |      2 |   160 |\n| Kabir    |       17 |      2 |   110 |\n| Sana     |       23 |      1 |    50 |\n+----------+----------+--------+-------+\n",
   "stderr": ""
  },
- "ByBOlsoj6eqvH_mJ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-----------+---------+\n| method | collected | percent |\n+--------+-----------+---------+\n| UPI    |     34000 |    60.7 |\n| Cash   |     12000 |    21.4 |\n| Card   |     10000 |    17.9 |\n+--------+-----------+---------+\n",
+ "15XkQiji7ACn7SLl": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+----------+--------+---------------+\n| customer | days_ago | visits | kind          |\n+----------+----------+--------+---------------+\n| Asha     |       16 |      4 | Regular       |\n| Meera    |       24 |      3 | Regular       |\n| Ravi     |       29 |      3 | Regular       |\n| Arjun    |       10 |      2 | Growing       |\n| Kabir    |       17 |      2 | Growing       |\n| Sana     |       23 |      1 | New           |\n| Neha     |       45 |      1 | Slipping away |\n+----------+----------+--------+---------------+\n",
   "stderr": ""
  },
- "CMQB9akZx8UI-eR_": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+------------+-------------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+\n| Table    | Non_unique | Key_name          | Seq_in_index | Column_name | Collation | Cardinality | Sub_part | Packed | Null | Index_type | Comment | Index_comment | Visible | Expression |\n+----------+------------+-------------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+\n| students |          0 | PRIMARY           |            1 | id          | A         |           7 |     NULL |   NULL |      | BTREE      |         |               | YES     | NULL       |\n| students |          1 | referred_by       |            1 | referred_by | A         |           4 |     NULL |   NULL | YES  | BTREE      |         |               | YES     | NULL       |\n| students |          1 | idx_students_city |            1 | city        | A         |           5 |     NULL |   NULL | YES  | BTREE      |         |               | YES     | NULL       |\n+----------+------------+-------------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+\n",
+ "_tUoB2C5nfF5_OYs": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+--------+-----+-----+-----+\n| batch   | people | jan | feb | mar |\n+---------+--------+-----+-----+-----+\n| 2026-01 |      3 |   3 |   2 |   3 |\n| 2026-02 |      3 |   0 |   3 |   2 |\n| 2026-03 |      1 |   0 |   0 |   1 |\n+---------+--------+-----+-----+-----+\n",
   "stderr": ""
  },
- "lZjCZKJhbJXkTFq2": {
-  "stdout": "+-------------------------------+---------+----------+----------+\n| Table                         | Op      | Msg_type | Msg_text |\n+-------------------------------+---------+----------+----------+\n| sandbox_db.visits | analyze | status   | OK       |\n+-------------------------------+---------+----------+----------+\n+----+-------------+--------+------------+------+---------------+------+---------+------+-------+----------+-------------+\n| id | select_type | table  | partitions | type | possible_keys | key  | key_len | ref  | rows  | filtered | Extra       |\n+----+-------------+--------+------------+------+---------------+------+---------+------+-------+----------+-------------+\n|  1 | SIMPLE      | visits | NULL       | ALL  | NULL          | NULL | NULL    | NULL | 10157 |    10.00 | Using where |\n+----+-------------+--------+------------+------+---------------+------+---------+------+-------+----------+-------------+\n",
+ "F99sUgQyPXKACGch": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+-----------+-------+\n| one_item    | with_this | times |\n+-------------+-----------+-------+\n| Cold Coffee | Cookie    |     1 |\n| Masala Chai | Samosa    |     1 |\n+-------------+-----------+-------+\n",
   "stderr": ""
  },
- "5Ozi6zfwn8ICysAl": {
-  "stdout": "+-------------------------------+---------+----------+----------+\n| Table                         | Op      | Msg_type | Msg_text |\n+-------------------------------+---------+----------+----------+\n| sandbox_db.visits | analyze | status   | OK       |\n+-------------------------------+---------+----------+----------+\n+----+-------------+--------+------------+------+--------------------+--------------------+---------+-------+------+----------+-------+\n| id | select_type | table  | partitions | type | possible_keys      | key                | key_len | ref   | rows | filtered | Extra |\n+----+-------------+--------+------------+------+--------------------+--------------------+---------+-------+------+----------+-------+\n|  1 | SIMPLE      | visits | NULL       | ref  | idx_visits_student | idx_visits_student | 5       | const |   20 |   100.00 | NULL  |\n+----+-------------+--------+------------+------+--------------------+--------------------+---------+-------+------+----------+-------+\n",
+ "vmsNFWmoc9o9o5Fq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-----------+------------+\n| month   | customers | money_each |\n+---------+-----------+------------+\n| 2026-01 |         3 |       83.3 |\n| 2026-02 |         5 |       94.0 |\n| 2026-03 |         6 |       60.0 |\n+---------+-----------+------------+\n",
   "stderr": ""
  },
- "eqHvGBfyOKkd-2VJ": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+\n| id | paid_on    | amount |\n+----+------------+--------+\n|  8 | 2026-03-06 |   5000 |\n|  9 | 2026-03-20 |   5000 |\n+----+------------+--------+\n",
+ "ifxKRpUcuNAdzAmg": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------+\n| repeat_percent |\n+----------------+\n|           71.4 |\n+----------------+\n",
   "stderr": ""
  },
- "EAow4bac-MAjgWLk": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+--------+-------+\n| student | course | marks |\n+---------+--------+-------+\n| Asha    | SQL    |    91 |\n| Meera   | SQL    |    78 |\n| Arjun   | SQL    |    78 |\n| Kabir   | SQL    |  NULL |\n+---------+--------+-------+\n",
+ "nn6mcy3utxWziVLH": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+\n| median  |\n+---------+\n| 55.0000 |\n+---------+\n",
   "stderr": ""
  },
- "gp7Tsgl2czJ272C5": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+------------+--------+--------+\n| name | paid_on    | amount | method |\n+------+------------+--------+--------+\n| Ravi | 2026-01-16 |   4000 | Cash   |\n| Ravi | 2026-02-16 |   4000 | UPI    |\n+------+------------+--------+--------+\n",
+ "IYnPfZVrj0O5FEsv": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------------+--------+\n| category | average_bill | spread |\n+----------+--------------+--------+\n| Drink    |         63.1 |   35.8 |\n| Snack    |         52.9 |   19.1 |\n+----------+--------------+--------+\n",
   "stderr": ""
  },
- "BlPlVqpOXVs6wstb": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------+---------+\n| student_id | marks | grade   |\n+------------+-------+---------+\n|          1 |    82 | A       |\n|          2 |    67 | B       |\n|          4 |    45 | C       |\n|          6 |  NULL | Waiting |\n+------------+-------+---------+\n",
+ "yGD-VbM1i1B3fx8A": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+-----------+\n| from_rs | bills | picture   |\n+---------+-------+-----------+\n|       0 |     4 | ####      |\n|      40 |     9 | ######### |\n|      80 |     6 | ######    |\n|     160 |     1 | #         |\n+---------+-------+-----------+\n",
   "stderr": ""
  },
- "4wOfuI6XmH9DAEmM": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-----------+-----------+\n| enrollment_id | old_marks | new_marks |\n+---------------+-----------+-----------+\n|             7 |        45 |        50 |\n+---------------+-----------+-----------+\n",
+ "Sod0v6Ndnm0Stz9y": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+----------+-------------+------+\n| id | customer | item        | bill |\n+----+----------+-------------+------+\n| 10 | Neha     | Cold Coffee |  160 |\n+----+----------+-------------+------+\n",
   "stderr": ""
  },
- "uGQsqc0-F5nr5xqd": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+\n| name  |\n+-------+\n| Asha  |\n| Ravi  |\n| Meera |\n| Kabir |\n| Neha  |\n| Arjun |\n| Sana  |\n| Dev   |\n+-------+\n",
+ "X-giKHbI6-uhPqR_": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+\n| correlation |\n+-------------+\n|       -0.41 |\n+-------------+\n",
   "stderr": ""
  },
- "TmrL5p8eqtFlrS6I": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+--------+\n| name | city   |\n+------+--------+\n| Asha | Indore |\n+------+--------+\n+-------------------------+\n| result                  |\n+-------------------------+\n| The attack found nobody |\n+-------------------------+\n",
+ "nM3PehlYmGjyLzS7": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------+-------------+-------+------------+-------------+\n| id | age  | orders_made | spent | avg_rating | was_invited |\n+----+------+-------------+-------+------------+-------------+\n|  1 |   20 |           4 |   210 | 4.8        |           0 |\n|  2 |   34 |           3 |   160 | 4.0        |           1 |\n|  3 |   27 |           3 |   180 | 5.0        |           1 |\n|  4 |   22 |           2 |   110 | 3.0        |           1 |\n|  5 |   29 |           2 |   210 | 4.0        |           0 |\n|  6 |   41 |           2 |   160 | 3.0        |           1 |\n|  7 |   20 |           2 |    50 | 3.5        |           0 |\n|  8 |   25 |           0 |     0 | none       |           1 |\n+----+------+-------------+-------+------------+-------------+\n",
   "stderr": ""
  },
- "FGPBhzfBfXjvLv60": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+----------+---------+\n| course     | students | average |\n+------------+----------+---------+\n| Python     |        4 |    64.7 |\n| SQL        |        4 |    82.3 |\n| Java       |        2 |    64.0 |\n| Web Design |        2 |    76.0 |\n| Tally      |        0 |    NULL |\n+------------+----------+---------+\n",
+ "6z47sweY5IOO81mc": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------+--------+--------+\n| youngest | average | oldest | spread |\n+----------+---------+--------+--------+\n|       20 |    27.3 |     41 |    6.9 |\n+----------+---------+--------+--------+\n",
   "stderr": ""
  },
- "AxfRZmCcEJJFditb": {
-  "stdout": "+----------+---------+-------+------------+\n| title    | copy_id | name  | due_on     |\n+----------+---------+-------+------------+\n| Godan    |       3 | Asha  | 2026-04-24 |\n| Let Us C |       1 | Meera | 2026-04-28 |\n+----------+---------+-------+------------+\n+------+------+\n| name | fine |\n+------+------+\n| Ravi |   10 |\n+------+------+\n+-----------+-------------+\n| title     | times_taken |\n+-----------+-------------+\n| Let Us C  |           3 |\n| Godan     |           1 |\n| Gitanjali |           0 |\n+-----------+-------------+\n",
+ "55QkUz8HS3Ysgs6j": {
+  "stdout": "+------+----------+-------+------------+\n| id   | name     | price | added_on   |\n+------+----------+-------+------------+\n|    1 | Vada Pav |    25 | 2026-04-01 |\n|    2 | Kachori  |    20 | 2026-04-02 |\n+------+----------+-------+------------+\n",
   "stderr": ""
  },
- "3hWrOYs0BOLlwVkG": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| fee  |\n+------+\n| 8000 |\n+------+\n",
+ "uExbyYY4dXFlhSuk": {
+  "stdout": "+----+----------+-------+----------+\n| id | name     | price | category |\n+----+----------+-------+----------+\n|  1 | Vada Pav |    25 | Snack    |\n|  2 | Kachori  |    20 | Snack    |\n+----+----------+-------+----------+\n",
   "stderr": ""
  },
- "LnkGtaxm9DSHQ5o9": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+----------+\n| age  | how_many |\n+------+----------+\n|   20 |        2 |\n|   22 |        2 |\n+------+----------+\n",
+ "Oq-VPwFlHYXpWsSK": {
+  "stdout": "",
+  "stderr": "ERROR 3819 (HY000) at line 2: Check constraint 'snacks_chk_1' is violated.\n"
+ },
+ "Q6zwy9rvZUNm8Ux0": {
+  "stdout": "",
+  "stderr": "ERROR 1452 (23000) at line 8: Cannot add or update a child row: a foreign key constraint fails (`sandbox_db`.`orders`, CONSTRAINT `orders_ibfk_1` FOREIGN KEY (`item_id`) REFERENCES `items` (`id`))\n"
+ },
+ "WvZ_nTmC3Y93748v": {
+  "stdout": "+------------+-------------+------+-----+---------+-------+\n| Field      | Type        | Null | Key | Default | Extra |\n+------------+-------------+------+-----+---------+-------+\n| id         | int         | YES  |     | NULL    |       |\n| snack_name | varchar(50) | YES  |     | NULL    |       |\n| price      | int         | YES  |     | NULL    |       |\n+------------+-------------+------+-----+---------+-------+\n",
   "stderr": ""
  },
- "2ri-TW4e76pajr0h": {
-  "stdout": "+----+-------+\n| id | phone |\n+----+-------+\n|  1 | 98260 |\n|  2 | 98261 |\n+----+-------+\n",
+ "0siBefrrGd2MNCqO": {
+  "stdout": "+--------+\n| total  |\n+--------+\n| 630.00 |\n+--------+\n",
   "stderr": ""
  },
- "MYmUMxoCllGjZgli": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n",
+ "dxKdOb9JDjFj1eTU": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------+---------+------------+\n| id | name | area    | invited_by |\n+----+------+---------+------------+\n|  9 | Isha | Palasia |       NULL |\n+----+------+---------+------------+\n",
   "stderr": ""
  },
- "FMgiMWa9kJMwn6wD": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+---------+-------+\n| course     | student | marks |\n+------------+---------+-------+\n| Python     | Asha    |    82 |\n| SQL        | Asha    |    91 |\n| Java       | Neha    |    73 |\n| Web Design | Meera   |    88 |\n+------------+---------+-------+\n",
+ "WAw9xIXzcnjTWvqL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-------------+\n| name | area        |\n+------+-------------+\n| Neha | Vijay Nagar |\n+------+-------------+\n",
   "stderr": ""
  },
- "MJSI9Z5ZwwEHlUXI": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Ravi |\n+------+\n",
+ "Cy1O-6VJ8pwjTx5o": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------+\n| customers_left |\n+----------------+\n|              7 |\n+----------------+\n",
   "stderr": ""
  },
- "L65rI_7JHgf-lWw9": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+----------+\n| method | payments |\n+--------+----------+\n| Card   |        6 |\n| Cash   |        2 |\n| UPI    |        2 |\n+--------+----------+\n",
+ "njjUAHmX4m7ih0nn": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------------+-------+\n| name          | price |\n+---------------+-------+\n| Masala Chai   |    10 |\n| Filter Coffee |    10 |\n| Cold Coffee   |    10 |\n| Samosa        |    10 |\n| Poha          |    10 |\n| Cookie        |    10 |\n| Green Tea     |    10 |\n+---------------+-------+\n",
   "stderr": ""
  },
- "yT068i6x9tQIXxXI": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+-----------+--------+\n| m    | collected | so_far |\n+------+-----------+--------+\n|    1 |     12000 |  12000 |\n|    2 |     28000 |  40000 |\n|    3 |     10000 |  50000 |\n|    4 |      6000 |  56000 |\n+------+-----------+--------+\n",
+ "Itrdw9sjkj7V0C2x": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| during |\n+--------+\n|      0 |\n+--------+\n+------------+\n| after_undo |\n+------------+\n|         20 |\n+------------+\n",
   "stderr": ""
  },
- "kyQTZV5c1lMQbtbU": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Sana |\n+------+\n",
+ "BeKn_TyHlc2kBpE_": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+----------+-------------+------+\n| id | sold_on    | customer | item        | bill |\n+----+------------+----------+-------------+------+\n|  4 | 2026-01-18 | Asha     | Cookie      |   50 |\n|  5 | 2026-01-18 | Walk-in  | Masala Chai |   20 |\n+----+------------+----------+-------------+------+\n",
   "stderr": ""
  },
- "KIdZFmBih8Z5DY53": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------------+-------------+\n| name  | joined     | next_person |\n+-------+------------+-------------+\n| Asha  | 2026-01-10 | Ravi        |\n| Ravi  | 2026-01-15 | Meera       |\n| Meera | 2026-02-01 | Kabir       |\n| Kabir | 2026-02-20 | Neha        |\n| Neha  | 2026-03-05 | Arjun       |\n| Arjun | 2026-03-18 | Sana        |\n| Sana  | 2026-04-02 | Dev         |\n| Dev   | 2026-04-10 | NULL        |\n+-------+------------+-------------+\n",
+ "MjOE3cj5L6jEboQ6": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+-------+\n| name   | price |\n+--------+-------+\n| Samosa |    20 |\n| Poha   |    35 |\n| Cookie |    30 |\n+--------+-------+\n",
   "stderr": ""
  },
- "x70IzlrYoRxcdB_W": {
-  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+--------+------------+--------+\n| id | student_id | amount | paid_on    | method |\n+----+------------+--------+------------+--------+\n| 10 |          7 |   6000 | 2026-04-03 | UPI    |\n| 11 |          7 |   1500 | 2026-04-20 | UPI    |\n+----+------------+--------+------------+--------+\n",
+ "iAM1ZYp3aEN9Wtx-": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+\n| during |\n+--------+\n|     19 |\n+--------+\n+------------+\n| after_undo |\n+------------+\n|         20 |\n+------------+\n",
+  "stderr": ""
+ },
+ "XRpcbOJtBYORkLnj": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+----------+---------+---------------+------+\n| id | ordered_on | customer | area    | item          | bill |\n+----+------------+----------+---------+---------------+------+\n|  1 | 2026-01-05 | Asha     | Palasia | Masala Chai   |   40 |\n|  2 | 2026-01-05 | Ravi     | Rajwada | Samosa        |   60 |\n|  3 | 2026-01-12 | Meera    | Palasia | Filter Coffee |   40 |\n|  4 | 2026-01-18 | Asha     | Palasia | Cookie        |   50 |\n|  5 | 2026-01-18 | NULL     | NULL    | Masala Chai   |   20 |\n+----+------------+----------+---------+---------------+------+\n",
+  "stderr": ""
+ },
+ "LxU6TJ3dUDwobXuS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------------+\n| february_orders |\n+-----------------+\n|               7 |\n+-----------------+\n",
+  "stderr": ""
+ },
+ "TVKqZtlzKCm8LDAS": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------------+-------------+-------+\n| day        | orders_made | money |\n+------------+-------------+-------+\n| 2026-02-14 |           2 |   210 |\n| 2026-01-05 |           2 |   100 |\n| 2026-02-20 |           1 |    90 |\n+------------+-------------+-------+\n",
+  "stderr": ""
+ },
+ "i7GGQp4Ll1-XDMCf": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------------+-------+\n| customer | orders_made | spent |\n+----------+-------------+-------+\n| Asha     |           4 |   210 |\n| Neha     |           2 |   210 |\n+----------+-------------+-------+\n",
+  "stderr": ""
+ },
+ "kHV3REwi_5yEgT9q": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+----------+-------+-------+\n| month   | category | bills | money |\n+---------+----------+-------+-------+\n| 2026-01 | Drink    |     4 |   160 |\n| 2026-01 | Snack    |     2 |   110 |\n| 2026-02 | Drink    |     4 |   360 |\n| 2026-02 | Snack    |     3 |   200 |\n| 2026-03 | Drink    |     5 |   300 |\n| 2026-03 | Snack    |     2 |    60 |\n+---------+----------+-------+-------+\n",
+  "stderr": ""
+ },
+ "VJCMWMVEusK-DCfw": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+--------+--------+\n| day_name | drinks | snacks |\n+----------+--------+--------+\n| Monday   |    300 |     60 |\n| Friday   |      0 |     90 |\n| Saturday |    400 |    140 |\n| Sunday   |    120 |     80 |\n+----------+--------+--------+\n",
+  "stderr": ""
+ },
+ "81yE94WstaGiECUB": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+------------+------------+---------+-----------+\n| all_rows | different_ids | first_day  | last_day   | no_name | no_rating |\n+----------+---------------+------------+------------+---------+-----------+\n|       20 |            20 | 2026-01-05 | 2026-03-21 |       2 |         4 |\n+----------+---------------+------------+------------+---------+-----------+\n",
+  "stderr": ""
+ },
+ "OmF1WD2SqDKg1p3o": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+-------+-----------------+--------------+\n| month   | money | bills | named_customers | average_bill |\n+---------+-------+-------+-----------------+--------------+\n| 2026-01 |   270 |     6 |               3 |         45.0 |\n| 2026-02 |   560 |     7 |               5 |         80.0 |\n| 2026-03 |   360 |     7 |               6 |         51.4 |\n+---------+-------+-------+-----------------+--------------+\n",
+  "stderr": ""
+ },
+ "SH9lvVWxu9dtpnsV": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+---------------+--------+--------+---------------+\n| category | name          | pieces | profit | kept_from_100 |\n+----------+---------------+--------+--------+---------------+\n| Drink    | Masala Chai   |     15 |    180 |          60.0 |\n| Drink    | Cold Coffee   |      4 |    180 |          56.3 |\n| Drink    | Filter Coffee |      5 |    125 |          62.5 |\n| Snack    | Samosa        |     12 |    108 |          60.0 |\n| Snack    | Cookie        |      4 |     60 |          60.0 |\n| Snack    | Poha          |      3 |     54 |          60.0 |\n| Drink    | Green Tea     |   NULL |   NULL |          60.0 |\n+----------+---------------+--------+--------+---------------+\n",
+  "stderr": ""
+ },
+ "5EYrUJI9ghkC1HHx": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-----------+--------+------------+\n| kind      | people | money_each |\n+-----------+--------+------------+\n| Came back |      5 |      164.0 |\n| Came once |      2 |      130.0 |\n+-----------+--------+------------+\n",
+  "stderr": ""
+ },
+ "WhNuxaCp1TP10zta": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------------+\n| second_highest |\n+----------------+\n|             40 |\n+----------------+\n",
+  "stderr": ""
+ },
+ "mzP4JkeezWYykgoy": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+\n| name |\n+------+\n| Dev  |\n+------+\n",
+  "stderr": ""
+ },
+ "h6CMHoikkAZNT5Nv": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+------+--------+\n| age  | people |\n+------+--------+\n|   20 |      2 |\n+------+--------+\n",
+  "stderr": ""
+ },
+ "itwCHyxPqRrNDSyL": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+-------------+--------+\n| category | item        | pieces |\n+----------+-------------+--------+\n| Drink    | Masala Chai |     15 |\n| Snack    | Samosa      |     12 |\n+----------+-------------+--------+\n",
+  "stderr": ""
+ },
+ "-yiVKBAg7eUcBLeq": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+---------+-------+--------+\n| month   | money | so_far |\n+---------+-------+--------+\n| 2026-01 |   270 |    270 |\n| 2026-02 |   560 |    830 |\n| 2026-03 |   360 |   1190 |\n+---------+-------+--------+\n",
+  "stderr": ""
+ },
+ "g-Ntmf-6st-ZIJ3g": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----------+\n| customer |\n+----------+\n| Ravi     |\n+----------+\n",
+  "stderr": ""
+ },
+ "XbKHwCHuFBDSut4N": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------+------+------------+-----------+\n| name  | age  | invited_by | their_age |\n+-------+------+------------+-----------+\n| Ravi  |   34 | Asha       |        20 |\n| Meera |   27 | Asha       |        20 |\n| Arjun |   41 | Meera      |        27 |\n| Dev   |   25 | Kabir      |        22 |\n+-------+------+------------+-----------+\n",
+  "stderr": ""
+ },
+ "e9vogvEhVtZT1xtQ": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+-------------+\n| upi_percent |\n+-------------+\n|        55.0 |\n+-------------+\n",
+  "stderr": ""
+ },
+ "Q0mXCWHkbb-LGqBf": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+------------+\n| id | ordered_on |\n+----+------------+\n| 10 | 2026-02-14 |\n| 11 | 2026-02-14 |\n+----+------------+\n",
+  "stderr": ""
+ },
+ "zIcsPv7a8WqrMm45": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------------+--------+------------+-------+---------------+---------+---------+-------+------+----------+-------+\n| id | select_type | table  | partitions | type  | possible_keys | key     | key_len | ref   | rows | filtered | Extra |\n+----+-------------+--------+------------+-------+---------------+---------+---------+-------+------+----------+-------+\n|  1 | SIMPLE      | orders | NULL       | const | PRIMARY       | PRIMARY | 4       | const |    1 |   100.00 | NULL  |\n+----+-------------+--------+------------+-------+---------------+---------+---------+-------+------+----------+-------+\n",
+  "stderr": ""
+ },
+ "pG14PUJl1jZs8p3y": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+----+-------------+--------+------------+------+---------------+------+---------+------+------+----------+-------------+\n| id | select_type | table  | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+--------+------------+------+---------------+------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | orders | NULL       | ALL  | NULL          | NULL | NULL    | NULL |   20 |    10.00 | Using where |\n+----+-------------+--------+------------+------+---------------+------+---------+------+------+----------+-------------+\n",
+  "stderr": ""
+ },
+ "5JYnWLO4yG-D9ZUj": {
+  "stdout": "+------------+\n| mark       |\n+------------+\n| START HERE |\n+------------+\n+--------+---------+\n| rating | picture |\n+--------+---------+\n|      5 | ######  |\n|      4 | ####### |\n|      3 | ##      |\n|      2 | #       |\n+--------+---------+\n",
+  "stderr": ""
+ },
+ "qdJSuDOvfar9oK5m": {
+  "stdout": "+--------------+\n| hidden_phone |\n+--------------+\n| XXXXXX1111   |\n+--------------+\n",
   "stderr": ""
  }
 }

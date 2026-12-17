@@ -1,7 +1,7 @@
-import notes from "../notes-body/sql.json";
 import type { KitId, KitTable } from ".";
+import { INSTITUTE } from "./institute";
 
-/** The tables a SQL question starts with. The institute is the same one the SQL notes use, so what was read there can be tried here. */
+/** The tables a SQL question starts with. */
 const CLUB = `CREATE TABLE students (
   id   INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(50) NOT NULL,
@@ -20,7 +20,7 @@ INSERT INTO students VALUES
   (5, 'Dev', 'Dewas', 5000);
 INSERT INTO old_notes VALUES
   (1, 'from last year');`;
-export const KITS: Record<KitId, string> = { server: "", empty: "", club: CLUB, institute: notes.setup };
+export const KITS: Record<KitId, string> = { server: "", empty: "", club: CLUB, institute: INSTITUTE };
 
 /** The tables as a reader sees them, read from the same SQL that makes them, so the two can't disagree. */
 export function tablesOf(kit: KitId): KitTable[] {
