@@ -199,7 +199,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
 
   const step = (by: number) => { const t = level.tasks[at + by]; return t ? <Link href={`/data-lab/${track}/${t.id}`} aria-label={`${by < 0 ? "Previous" : "Next"} question: ${t.title}`} title={t.title} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink">{by < 0 ? <ArrowLeft aria-hidden className="size-5" /> : <ArrowRight aria-hidden className="size-5" />}</Link> : <span aria-hidden className="size-11" />; };
   return (
-    <div data-workspace="fit" className="flex h-[calc(100dvh-10.5rem)] min-h-[30rem] flex-col lg:h-[calc(100dvh-2rem)]">
+    <div data-workspace="fit" className="flex h-[calc(100dvh-10.5rem-var(--strip,0rem))] min-h-[30rem] flex-col lg:h-[calc(100dvh-2rem-var(--strip,0rem))]">
       <header className="mb-3 flex items-center gap-2 sm:gap-3">
         <Link href={`/data-lab/${track}`} aria-label="All levels" title="All levels" className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink max-lg:hidden"><ArrowLeft className="size-5" aria-hidden /></Link>
         <div className="min-w-0 flex-1">

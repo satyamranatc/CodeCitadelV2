@@ -74,6 +74,8 @@ export interface Work {
   canTeach: boolean; canComment: boolean; comments: Comment[];
   /** A coding problem is solved in Labs, where the tests mark it. */
   coding: { lang: string; tests: number } | null;
+  /** Homework made of Practice questions. It hands itself in, so there is nothing to send. `done` is the student's own. */
+  homework: { done: number; total: number; items: { key: string; title: string; about: string; href: string; state: "done" | "late" | "closed" | "tried" | "none" | "" }[]; solved: Record<string, number> } | null;
   mine: Submission | null; privateComments: Comment[];
   students: { id: string; name: string; photo?: string; submission: Submission | null; comments: Comment[] }[];
 }

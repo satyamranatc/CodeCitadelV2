@@ -127,7 +127,7 @@ export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved
     </section>
   );
   return (
-    <div data-workspace className="flex flex-col lg:h-[calc(100dvh-2rem)] lg:min-h-[34rem]" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) { e.preventDefault(); void check(); } }}>
+    <div data-workspace className="flex flex-col lg:h-[calc(100dvh-2rem-var(--strip,0rem))] lg:min-h-[34rem]" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) { e.preventDefault(); void check(); } }}>
       <div className="mb-3 flex items-center gap-3">
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl">{t.title}</h1><p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite"><span>{LEVEL[t.level]}</span><span aria-hidden>·</span>{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : "Saves by itself"}</p></div>
         {match !== null && <p className="flex items-center gap-2"><Ring key="live" value={match} className="size-12"><span className="num text-sm font-semibold">{match}</span></Ring><span className="text-sm text-muted max-sm:sr-only">% match</span></p>}

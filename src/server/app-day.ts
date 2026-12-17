@@ -100,7 +100,7 @@ export async function reminders(user: ReadyUser): Promise<A.Reminders> {
   const home = await studentHome(user), since = new Date(+now - 3 * DAY), ids = home.classes.map((c) => c.id), nameOf = new Map(home.classes.map((c) => [c.id, c.name]));
   const [results, back, posts] = await Promise.all([
     resultsForStudent(user.id),
-    Submission.find({ student: user.id, status: "returned", returnedAt: { $gt: since } }).select("classwork batch grade returnedAt").sort({ returnedAt: -1 }).limit(10).lean<SubmissionDoc[]>(),
+    Submission.find({ student: user.id, status: "returned", auto: { $ne: true }, returnedAt: { $gt: since } }).select("classwork batch grade returnedAt").sort({ returnedAt: -1 }).limit(10).lean<SubmissionDoc[]>(),
     Announcement.find({ batchId: { $in: ids }, createdAt: { $gt: since } }).select("title message batchId").sort({ createdAt: -1 }).limit(10).lean<AnnouncementDoc[]>(),
   ]);
   const titles = new Map((await Classwork.find({ _id: { $in: back.map((b) => b.classwork) } }).select("title").lean<ClassworkDoc[]>()).map((w) => [String(w._id), w.title]));

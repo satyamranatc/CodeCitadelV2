@@ -5,10 +5,12 @@ import { notFound } from "next/navigation";
 import { RunAgain } from "@/components/checks";
 import { TestResults } from "@/components/test-results";
 import { ClassworkEditor, DeleteClasswork, GradeForm, YourWork } from "@/components/classwork-forms";
+import { HomeworkAnswers, HomeworkBoard, HomeworkList, HomeworkMeter } from "@/components/homework";
+import { MarkBySolved } from "@/components/homework-picker";
 import { Comments } from "@/components/stream";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Facts, Panel } from "@/components/ui";
 import { forStudent, testsKey } from "@/lib/checks";
-import { fmtDateTime, isPast, toLocalInput } from "@/lib/format";
+import { fmtDateTime, isPast, plural, toLocalInput } from "@/lib/format";
 import { langOf } from "@/lib/labs";
 import { connectDb } from "@/lib/db";
 import { Classwork, Submission, User } from "@/lib/models";
@@ -16,6 +18,7 @@ import { requirePageUser } from "@/lib/session";
 import { plain, type ClassworkDoc, type LinkItem, type SubmissionDoc, type UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
 import { commentsFor } from "@/server/comments";
+import { answersOf, progressOf } from "@/server/homework";
 export const metadata: Metadata = { title: "Classwork" };
 
 const LinkList = ({ links }: { links: LinkItem[] }) => links.length ? <ul className="mt-4 space-y-1">{links.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" className="break-all font-medium text-brand-strong underline underline-offset-4">{l.label || l.url}</a></li>)}</ul> : null;
@@ -34,20 +37,22 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   ]), pub = comments.get(workId) ?? [];
   const head = (
     <Panel className="p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><h2 className="text-2xl">{work.title}</h2>
-      {canTeach && <div className="flex gap-2"><ClassworkEditor classId={id} topics={[]} trigger={<Button variant="secondary" size="sm">Edit</Button>} value={{ classworkId: workId, type: work.type, title: work.title, instructions: work.instructions, topic: work.topic, links: plain(work.links), points: work.points, dueAt: toLocalInput(work.dueAt), allowLate: work.allowLate, status: work.status, code: work.code ? plain(work.code) : null }} /><DeleteClasswork classId={id} id={workId} /></div>}</div>
-      <p className="mt-1 text-muted">{[work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      {canTeach && <div className="flex gap-2"><ClassworkEditor classId={id} topics={[]} trigger={<Button variant="secondary" size="sm">Edit</Button>} value={{ classworkId: workId, type: work.type, title: work.title, instructions: work.instructions, topic: work.topic, links: plain(work.links), points: work.points, dueAt: toLocalInput(work.dueAt), allowLate: work.allowLate, status: work.status, code: work.code ? plain(work.code) : null, practice: work.practice?.length ? [...work.practice] : null }} /><DeleteClasswork classId={id} id={workId} /></div>}</div>
+      <p className="mt-1 text-muted">{[work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
       {work.instructions && <p className="prose-text mt-5">{work.instructions}</p>}<LinkList links={work.links} /></Panel>
   );
   const classComments = <Panel className="mt-5 p-5 sm:p-7"><h3 className="mb-4">Class comments</h3><Comments classId={id} parent={workId} items={pub} canComment={canTeach || batch.studentsCanComment !== false} /></Panel>;
   if (work.type === "material") return <div className="max-w-3xl">{head}{classComments}</div>;
 
+  const homework = work.practice?.length ? await progressOf(work, canTeach ? students.map((s) => String(s._id)) : [user.id]) : null;
+
   if (!canTeach) {
-    const late = isPast(work.dueAt);
+    const late = isPast(work.dueAt), hw = homework?.of(user.id);
     return (
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]"><div>{head}{classComments}</div>
-        <div className="space-y-6"><Panel className="p-5"><div className="mb-4 flex items-center justify-between"><h3>Your work</h3>{sub?.status === "returned" ? <Badge tone="brand">Returned</Badge> : sub?.status === "turned_in" ? <Badge tone="brand">{sub.late ? "Turned in late" : "Turned in"}</Badge> : late ? <Badge tone="danger">Missing</Badge> : <Badge tone="warn">To do</Badge>}</div>
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]"><div>{head}{homework && <div className="mt-5"><HomeworkList items={homework.items} mine={hw} /></div>}{classComments}</div>
+        <div className="space-y-6"><Panel className="p-5"><div className="mb-4 flex items-center justify-between"><h3>Your work</h3>{hw?.all ? <Badge tone="brand">{hw.late ? "Finished late" : "Finished"}</Badge> : sub?.status === "returned" ? <Badge tone="brand">Returned</Badge> : sub?.status === "turned_in" ? <Badge tone="brand">{sub.late ? "Turned in late" : "Turned in"}</Badge> : late ? <Badge tone="danger">{hw?.done ? "Not finished" : "Missing"}</Badge> : <Badge tone="warn">To do</Badge>}</div>
           {sub?.status === "returned" && <div className="mb-5 rounded-xl bg-brand-soft p-4">{sub.grade !== null && <p className="num text-2xl font-semibold">{sub.grade}<span className="text-base font-normal text-muted"> out of {work.points}</span></p>}{sub.feedback && <p className="prose-text mt-1">{sub.feedback}</p>}</div>}
-          {work.code ? <div className="space-y-5">{sub?.check && <div><p className="mb-3 font-medium">{sub.check.passed} of {sub.check.total} tests passed</p><TestResults rows={forStudent(plain(sub.check.rows))} /></div>}{late && !work.allowLate ? <p className="text-muted">The due date has passed and late work isn&rsquo;t accepted.</p> : <><Link href={`/labs/${workId}`} className={buttonClass("primary")}>{sub?.check ? "Open in Labs again" : "Solve it in Labs"}</Link>{!sub?.check && <p className="text-sm text-muted">Your code is run against {work.code.tests.length} tests. You see your marks straight away and can try again.</p>}</>}</div>
+          {hw ? <div className="space-y-4"><HomeworkMeter done={hw.done} total={hw.total} /><p className="text-muted">{hw.all ? "Every question is solved. There is nothing to turn in." : late && !work.allowLate ? "The due date has passed. What you solve now doesn’t count here, but it is still good practice." : "Open a question and solve it. It is ticked here by itself, and there is nothing to turn in."}</p></div> : work.code ? <div className="space-y-5">{sub?.check && <div><p className="mb-3 font-medium">{sub.check.passed} of {sub.check.total} tests passed</p><TestResults rows={forStudent(plain(sub.check.rows))} /></div>}{late && !work.allowLate ? <p className="text-muted">The due date has passed and late work isn&rsquo;t accepted.</p> : <><Link href={`/labs/${workId}`} className={buttonClass("primary")}>{sub?.check ? "Open in Labs again" : "Solve it in Labs"}</Link>{!sub?.check && <p className="text-sm text-muted">Your code is run against {work.code.tests.length} tests. You see your marks straight away and can try again.</p>}</>}</div>
             : <YourWork key={sub?.status} classId={id} workId={workId} status={sub?.status ?? "draft"} text={sub?.text ?? ""} links={plain(sub?.links ?? [])} locked={late && !work.allowLate} />}</Panel>
           <Panel className="p-5"><h3 className="mb-4">Private comments</h3><Comments classId={id} parent={workId} items={mine?.get(workId) ?? []} canComment privateFor={user.id} label="Ask your teacher" /></Panel></div></div>
     );
@@ -59,7 +64,21 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   const chosenId = (await searchParams).student, chosen = students.find((s) => String(s._id) === chosenId) ?? students[0];
   const code = work.code ? { classId: id, workId, lang: work.code.lang, inputs: work.code.tests.map((t) => t.input), testsKey: testsKey(work.code.tests) } : null;
   const runnable = subs.filter((s) => s.status !== "draft" && s.text).map((s) => ({ studentId: String(s.student), code: s.text }));
+  const pickedOne = !homework || chosenId !== undefined, answers = homework && chosen && pickedOne ? await answersOf(work, String(chosen._id)) : null, theirProgress = chosen && homework?.of(String(chosen._id));
   const theirs = chosen && byStudent.get(String(chosen._id)), priv = chosen ? (await commentsFor([work._id], viewer, String(chosen._id))).get(workId) ?? [] : [];
+  if (homework) {
+    const all = students.map((s) => homework.of(String(s._id))), waiting = students.filter((s) => (byStudent.get(String(s._id))?.status ?? "draft") === "draft").length;
+    return (
+      <>{head}
+        <div className="mt-7 flex flex-wrap items-end justify-between gap-5"><Facts items={[["Finished", all.filter((p) => p.all).length], ["Part done", all.filter((p) => !p.all && p.done > 0).length], ["Nothing solved yet", all.filter((p) => !p.done).length], ["In the class", students.length]]} />{isPast(work.dueAt) && work.points !== null && waiting > 0 && work.status === "published" && <MarkBySolved classId={id} workId={workId} left={waiting} />}</div>
+        <div className="mt-6">{students.length ? <HomeworkBoard items={homework.items} of={homework.of} chosen={pickedOne ? String(chosen?._id) : undefined} people={students.map((s) => { const x = byStudent.get(String(s._id)); return { id: String(s._id), name: s.name, photo: s.photo, grade: x?.status === "returned" ? (x.grade === null ? "Done" : `${x.grade}${work.points === null ? "" : ` of ${work.points}`}`) : "" }; })} /> : <Empty title="No students in this class yet">Share the class code from the Stream page.</Empty>}</div>
+        {chosen && answers && theirProgress && <Panel className="mt-6 scroll-mt-20 p-5 sm:p-7"><div id="answers" className="scroll-mt-24"><h3 className="text-xl">{chosen.name}</h3><p className="mb-3 text-muted">{theirProgress.done} of {theirProgress.total} solved{theirProgress.late ? ", some after the due date" : ""}</p></div>
+          <HomeworkAnswers items={homework.items} mine={theirProgress} code={answers} student={String(chosen._id)} />
+          <div className="mt-6 grid gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${theirs?.returnedAt}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={theirs?.status === "returned" ? theirs.grade : theirProgress.marks} feedback={theirs?.feedback ?? ""} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>}
+        <details className="mt-6 rounded-2xl border border-line bg-surface"><summary className="flex min-h-14 items-center px-5 font-medium">The {plural(homework.items.length, "question")}</summary><div className="p-3 pt-0"><HomeworkList items={homework.items} /></div></details>
+        {classComments}</>
+    );
+  }
   return (
     <>{head}
       <div className="mt-7"><Facts items={[["Turned in", subs.filter((s) => s.status === "turned_in").length], ["Returned", subs.filter((s) => s.status === "returned").length], ["In the class", students.length]]} /></div>

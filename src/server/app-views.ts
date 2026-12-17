@@ -36,6 +36,7 @@ import { performanceOf } from "./performance";
 import { planChoices, planView } from "./plan";
 import { reportFor } from "./report";
 import { attemptForPage, examResults } from "./results";
+import { doneIn, progressOf } from "./homework";
 import { refuseLocked, unlockOf } from "./unlock";
 
 /**
@@ -150,10 +151,11 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
   }
   if (part === "classwork" && !sub) {
     const [work, exams, subs] = await Promise.all([
-      Classwork.find({ batch: id, ...(canTeach ? {} : { status: "published" }) }).select("type title topic dueAt createdAt status points").sort({ createdAt: -1 }).lean<ClassworkDoc[]>(),
+      Classwork.find({ batch: id, ...(canTeach ? {} : { status: "published" }) }).select("type title topic dueAt createdAt status points allowLate practice").sort({ createdAt: -1 }).lean<ClassworkDoc[]>(),
       Exam.find({ batches: id, ...(canTeach ? {} : { status: { $ne: "draft" } }) }).sort({ startDate: -1 }).lean<ExamDoc[]>(),
       Submission.find({ batch: id, ...(canTeach ? { status: { $ne: "draft" } } : { student: user.id }) }).select("classwork status grade").lean<SubmissionDoc[]>(),
     ]);
+    const homework = canTeach ? [] : work.filter((w) => w.practice?.length), solved = homework.length ? await doneIn(homework, user.id) : null;
     const status = (w: ClassworkDoc): [string, A.Tone] => {
       if (w.status === "draft") return ["Draft", "neutral"];
       if (w.type === "material") return ["", "neutral"];
@@ -161,6 +163,8 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
       if (canTeach) return [`${own.length} of ${batch.students.length} in`, "neutral"];
       if (s?.status === "returned") return [s.grade !== null ? `${s.grade}/${w.points}` : "Returned", "brand"];
       if (s?.status === "turned_in") return ["Turned in", "brand"];
+      const mine = solved?.get(String(w._id));
+      if (mine) return [`${mine.done} of ${mine.total} solved`, isPast(w.dueAt) ? "danger" : "warn"];
       return isPast(w.dueAt) ? ["Missing", "danger"] : ["To do", "warn"];
     };
     return {
@@ -181,11 +185,12 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
     // Only the students who wrote something privately, so a big class doesn't mean a query each.
     const asked = teach ? (await Comment.distinct("privateFor", { parent: sub, privateFor: { $ne: null } })).map(String) : [];
     const asides = new Map(await Promise.all(asked.map(async (s) => [s, (await commentsFor([w._id], viewer, s)).get(sub) ?? []] as const)));
-    const byStudent = new Map(subs.map((s) => [String(s.student), s]));
+    const byStudent = new Map(subs.map((s) => [String(s.student), s])), hw = w.practice?.length ? await progressOf(w, canTeach ? people.map((p) => String(p._id)) : [user.id]) : null, own = hw && !canTeach ? hw.of(user.id) : null;
     return {
       id: sub, classId: id, type: w.type, title: w.title, instructions: w.instructions ?? "", links: links(w.links), points: w.points ?? null, due: iso(w.dueAt), allowLate: Boolean(w.allowLate), draft: w.status === "draft", posted: at(w.createdAt),
       canTeach, canComment: canTeach || batch.studentsCanComment !== false, comments: pub.get(sub) ?? [], privateComments: priv?.get(sub) ?? [],
       coding: w.code ? { lang: langOf(w.code.lang)?.name ?? w.code.lang, tests: w.code.tests.length } : null,
+      homework: hw && { done: own?.done ?? 0, total: hw.items.length, items: hw.items.map((i, n) => ({ key: i.key, title: i.title, about: `${i.kind}, ${i.where}`, href: i.href, state: own?.cells[n]!.state ?? "" as const })), solved: canTeach ? Object.fromEntries(people.map((p) => [String(p._id), hw.of(String(p._id)).done])) : {} },
       mine: !canTeach && subs[0] ? shape(subs[0]) : null,
       // A student's unfinished draft stays private until they turn it in, as on the website.
       students: people.map((p) => { const s = byStudent.get(String(p._id)); return { id: String(p._id), name: p.name, photo: p.photo, submission: s && s.status !== "draft" ? shape(s) : null, comments: asides.get(String(p._id)) ?? [] }; }),

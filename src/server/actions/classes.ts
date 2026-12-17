@@ -8,7 +8,9 @@ import { canCheck } from "@/lib/checks";
 import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
+import { MOST } from "@/lib/homework";
 import { classForAction } from "../classes";
+import { joinedHomework, syncHomework, tidy } from "../homework";
 
 import { refuseBadWords } from "../moderate";
 import { push } from "../push";
@@ -66,6 +68,7 @@ async function enrol(batch: Pick<BatchDoc, "_id" | "subjectId">, studentId: stri
   await Batch.updateOne({ _id: batch._id }, { $addToSet: { students: studentId } });
   const subject = batch.subjectId && (await Subject.findById(batch.subjectId).select("name").lean());
   if (subject) await User.updateOne({ _id: studentId }, { $addToSet: { enrolledSubjects: subject.name } });
+  await joinedHomework(batch._id, studentId);
 }
 export async function joinClass(input: unknown) {
   return run(["student"], z.object({ code: zText(12, "Class code") }), input, async ({ code }, user) => {
@@ -159,15 +162,19 @@ export async function saveClasswork(input: unknown) {
     points: z.number().min(1).max(1000).nullable().default(null), status: z.enum(["draft", "published"]),
     // Left out by the phone app, which then keeps the problem as it is.
     code: zCode.nullable().optional(),
+    /** Homework picked from Practice. */
+    practice: z.array(z.string().max(90)).max(MOST, `Pick at most ${MOST} questions.`).optional(),
   });
-  return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, ...d }, user) => {
-    const { batch } = await classForAction(id, user, true), old = classworkId ? await Classwork.findOne({ _id: classworkId, batch: id }).select("status").lean<ClassworkDoc>() : null;
-    const isAssignment = d.type === "assignment";
-    const doc = { ...d, ...(isAssignment ? {} : { code: null }), dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
+  return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, practice: picked, ...d }, user) => {
+    const { batch } = await classForAction(id, user, true), old = classworkId ? await Classwork.findOne({ _id: classworkId, batch: id }).select("status practice").lean<ClassworkDoc>() : null;
+    const isAssignment = d.type === "assignment", practice = isAssignment ? picked && tidy(picked) : [];
+    if (picked?.length && !practice?.length) throw new UserError("Those questions aren't in Practice any more. Pick again.");
+    const doc = { ...d, ...(practice && { practice }), ...(isAssignment && !practice?.length ? {} : { code: null }), dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
     if (classworkId) await Classwork.updateOne({ _id: classworkId, batch: id }, doc);
     else classworkId = String((await Classwork.create({ ...doc, batch: id, createdBy: user.id }))._id);
+    if (practice?.length || old?.practice?.length) { const now = await Classwork.findById(classworkId).lean<ClassworkDoc>(); if (now) await syncHomework(now, batch.students.map(String)); }
     // Only the first time it is published. Fixing a spelling mistake is no news.
-    if (d.status === "published" && old?.status !== "published") push(batch.students, { title: isAssignment ? "New assignment" : "New notes in class", body: `${d.title}, ${batch.name}`, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders" });
+    if (d.status === "published" && old?.status !== "published") push(batch.students, { title: practice?.length ? "New homework" : isAssignment ? "New assignment" : "New notes in class", body: `${d.title}, ${batch.name}`, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders" });
     refresh(id);
     return { message: d.status === "draft" ? "Draft saved" : "Published to the class", data: { id: classworkId } };
   });
@@ -192,6 +199,7 @@ export async function saveWork(input: unknown) {
     await classForAction(id, user);
     const work = await Classwork.findOne({ _id: classworkId, batch: id, type: "assignment", status: "published" }).lean<ClassworkDoc>();
     if (!work) throw new UserError("This assignment is no longer available.");
+    if (work.practice?.length) throw new UserError("Solve the questions in Practice. This homework hands itself in.");
     const late = Boolean(work.dueAt && Date.now() > +new Date(work.dueAt));
     if (turnIn && late && !work.allowLate) throw new UserError("The due date has passed and late work isn't accepted.");
     if (turnIn && !text.trim() && !links.length) throw new UserError("Add your answer or a link before turning in.");
@@ -222,7 +230,7 @@ export async function returnWork(input: unknown) {
     if (!work || !batch.students.some((s) => String(s) === studentId)) throw new UserError("That student is no longer in this class.");
     if (grade !== null && work.points !== null && grade > work.points) throw new UserError(`The most this assignment can score is ${work.points}.`);
     await Submission.updateOne({ classwork: classworkId, student: studentId }, {
-      $set: { grade, feedback, status: "returned", returnedAt: new Date() }, $setOnInsert: { batch: id },
+      $set: { grade, feedback, status: "returned", returnedAt: new Date(), auto: false }, $setOnInsert: { batch: id },
     }, { upsert: true });
     push([studentId], { title: "Your work was returned", body: work.title, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders", tag: `work:${classworkId}` });
     refresh(id);

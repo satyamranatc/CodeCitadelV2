@@ -193,6 +193,8 @@ export interface ClassworkDoc {
   dueAt: Date | null; allowLate: boolean; status: "draft" | "published"; createdAt: Date;
   /** Set for a coding problem that marks itself. */
   code?: CodeTask | null;
+  /** Set for homework picked from Practice: what to solve, such as `logic:ID`, `data:ID` or `design:ID`. */
+  practice?: string[];
 }
 export interface SubmissionDoc {
   _id: Id; classwork: Id; batch: Id; student: Id; text: string; links: LinkItem[];
@@ -200,6 +202,8 @@ export interface SubmissionDoc {
   grade: number | null; feedback: string; returnedAt: Date | null; updatedAt: Date;
   /** The last time this work was run against the tests. `marks` is what the tests alone gave. */
   check?: { rows: CheckRow[]; passed: number; total: number; marks: number | null; at: Date } | null;
+  /** Homework from Practice that was finished and marked by itself. Marks a teacher gives clear it. */
+  auto?: boolean;
 }
 export interface CommentDoc {
   _id: Id; batch: Id; parent: Id; author: Id; text: string;

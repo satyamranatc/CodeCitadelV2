@@ -9,17 +9,20 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { SolveDoc } from "@/lib/types";
 import { inExam } from "../community";
+import { isHomework, solvedHomework } from "../homework";
 import { isOpen, leftIn, nextAfter, problemOf, solveId, solvesOf } from "../logic";
-import { refuseLocked } from "../unlock";
+import { isLocked, refuseLocked } from "../unlock";
 
 const base = { id: z.string().max(80), lang: z.enum(LOGIC_LANGS), code: z.string().max(50_000) };
 async function ready(user: ReadyUser, id: string) {
   const p = problemOf(id);
   if (!p) throw new UserError("This question isn't in the workbook any more.");
   if (await inExam(user)) throw new UserError("Practice is closed to you until your exam ends.");
+  const rows = await solvesOf(user.id), closed = !isOpen(p, rows, user.role !== "student");
+  // What a teacher set as homework is open whatever the level, and without a post.
+  if ((closed || (await isLocked(user))) && (await isHomework(user, `logic:${id}`))) return { p, rows };
   await refuseLocked(user);
-  const rows = await solvesOf(user.id);
-  if (!isOpen(p, rows, user.role !== "student")) throw new UserError("Solve the level before this one first.");
+  if (closed) throw new UserError("Solve the level before this one first.");
   return { p, rows };
 }
 
@@ -42,7 +45,7 @@ export async function judge(input: unknown) {
     // Tries stop counting once it is solved, so trying a better way later doesn't look like a struggle.
     await Solve.updateOne({ _id }, { $set: { code: d.code, at: now, total, ...(solved && !before?.solvedAt ? { solvedAt: now } : {}) }, $max: { best: passed }, $setOnInsert: { user: user.id, problem: d.id, lang: d.lang, ...(solved ? {} : { solvedAt: null }) }, $inc: { tries: before?.solvedAt ? 0 : 1 } }, { upsert: true });
     const after = solved && !before?.solvedAt ? [...rows.filter((r) => r._id !== _id), { ...(before ?? { _id, user: user.id as unknown as SolveDoc["user"], problem: d.id, lang: d.lang, code: "", tries: 1, best: passed, total }), solvedAt: now, at: now }] : rows;
-    if (isNew) { revalidatePath("/problems"); revalidatePath("/results"); }
+    if (isNew) { revalidatePath("/problems"); revalidatePath("/results"); for (const c of await solvedHomework(user, `logic:${d.id}`)) revalidatePath(`/classes/${c}`, "layout"); }
     return { data: { rows: forStudent(marked), passed, total, isNew, left: leftIn(p, after), next: nextAfter(p, after, user.role !== "student") } };
   });
 }

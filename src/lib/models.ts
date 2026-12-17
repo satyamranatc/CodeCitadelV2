@@ -242,6 +242,7 @@ export const Classwork = model<T.ClassworkDoc>("Classwork", new Schema({
   allowLate: { type: Boolean, default: true },
   status: { type: String, enum: ["draft", "published"], default: "published" },
   code: { type: new Schema({ lang: String, starter: str(), solution: str(), tests: [new Schema({ input: str(), output: str(), hidden: Boolean }, { _id: false })] }, { _id: false }) },
+  practice: { type: [String], default: undefined },
 }, timestamps), "classwork");
 
 export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
@@ -250,6 +251,7 @@ export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
   turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
   grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
   check: { type: new Schema({ rows: [new Schema({ pass: Boolean, hidden: Boolean, input: str(), expected: str(), got: str(), err: str(), ended: String, worth: Number }, { _id: false })], passed: Number, total: Number, marks: { type: Number, default: null }, at: Date }, { _id: false }) },
+  auto: Boolean,
 }, timestamps), "classworksubmissions");
 
 export const Comment = model<T.CommentDoc>("Comment", new Schema({

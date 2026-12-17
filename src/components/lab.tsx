@@ -157,7 +157,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
   };
   const src = `${HOST}/embed/${key}?${new URLSearchParams({ hideLanguageSelection: "true", hideNew: "true", hideTitle: "true", hideRun: "true", hideEditorOptions: "true", listenToEvents: "true", codeChangeEvent: "true", fontSize: "15", ...(problem || judge ? { hideNewFileOption: "true" } : {}), ...(dark ? { theme: "dark" } : {}) })}`;
   return (
-    <div data-workspace={live ? undefined : "fit"} className={cx("flex flex-col", live ? "h-full min-h-0" : "h-[calc(100dvh-11.5rem)] min-h-[34rem] lg:h-[calc(100dvh-2rem)]")}>
+    <div data-workspace={live ? undefined : "fit"} className={cx("flex flex-col", live ? "h-full min-h-0" : "h-[calc(100dvh-11.5rem-var(--strip,0rem))] min-h-[34rem] lg:h-[calc(100dvh-2rem-var(--strip,0rem))]")}>
       <div className="mb-3 flex items-center gap-3">
         <LangMark lang={key} className={cx("size-11 text-base max-sm:hidden", live && "hidden")} />
         <div className="min-w-0 flex-1">

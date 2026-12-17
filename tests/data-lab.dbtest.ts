@@ -11,7 +11,7 @@ import { SQL_ANSWERS } from "./lab-answers";
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
-vi.mock("@/server/unlock", () => ({ refuseLocked: async () => {} }));
+vi.mock("@/server/unlock", () => ({ refuseLocked: async () => {}, isLocked: async () => false }));
 // React keeps one answer for the length of a page. A test is many pages.
 vi.mock("react", async (real) => ({ ...(await real<typeof import("react")>()), cache: (f: unknown) => f }));
 vi.mock("@/lib/session", () => {

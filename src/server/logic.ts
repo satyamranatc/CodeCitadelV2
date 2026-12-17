@@ -13,6 +13,9 @@ interface Found { id: string; title: string; ask: string; tests: LabTest[]; stag
 const ALL: Found[] = book.flatMap((s, stage) => s.levels.flatMap((l, level) => l.problems.map((p) => ({ ...p, stage, level }))).map((p, at) => ({ ...p, at })));
 const BY = new Map(ALL.map((p) => [p.id, p])), LEVELS = book.flatMap((s, stage) => s.levels.map((l, level) => ({ stage, level, ids: l.problems.map((p) => p.id) })));
 export const LOGIC_TOTAL = ALL.length;
+/** For the homework picker: every level with its questions, and nothing that gives an answer away. */
+export const logicLevels = () => book.flatMap((s) => s.levels.map((l) => ({ name: `${s.name}: ${l.name}`, items: l.problems.map(({ id, title, ask }) => ({ id, title, ask })) })));
+export const logicWhere = (p: Found) => `${book[p.stage]!.name}: ${book[p.stage]!.levels[p.level]!.name}`;
 export const problemOf = (id: string) => BY.get(id) ?? null;
 export const solveId = (user: string, problem: string, lang: string) => `${user}:${problem}:${lang}`;
 
@@ -39,11 +42,11 @@ export async function workbook(user: ReadyUser, stage?: number) {
 }
 
 /** One question with nothing that gives a hidden answer away. Null if there is none, "closed" if its level hasn't opened. */
-export async function openProblem(user: ReadyUser, id: string, want?: string) {
+export async function openProblem(user: ReadyUser, id: string, want?: string, homework = false) {
   const p = problemOf(id);
   if (!p) return null;
   const rows = await solvesOf(user.id);
-  if (!isOpen(p, rows, user.role !== "student")) return "closed" as const;
+  if (!homework && !isOpen(p, rows, user.role !== "student")) return "closed" as const;
   const own = rows.filter((r) => r.problem === id), lang: LogicLang = isLogicLang(want) ? want : isLogicLang(own[0]?.lang) ? own[0].lang : isLogicLang(rows[0]?.lang) ? rows[0].lang : "python";
   const saved = await Solve.findById(solveId(user.id, id, lang)).select("code").lean<SolveDoc>(), inputs = p.tests.map((t) => t.input), level = book[p.stage]!.levels[p.level]!;
   return {
