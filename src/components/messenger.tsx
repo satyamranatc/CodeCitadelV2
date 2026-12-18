@@ -7,7 +7,7 @@ import type { Person } from "@/server/community";
 import type { ChatRow, ChatView, MessageView } from "@/server/messages";
 import { follow } from "@/server/actions/community";
 import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack } from "@/server/actions/messages";
-import { ActionButton, Modal, useAction } from "./client";
+import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
 import { Flag, MoreHorizontal, Plus, Send, ShieldCheck, Trash2 } from "./icons";
 import Link from "./link";
@@ -104,7 +104,7 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
   async function send() {
     const text = draft.trim(); if (!text) return;
     const mine = { key: ++key.current, text }; away.current = false; active.current = Date.now(); setDraft(""); setSending((s) => [...s, mine]);
-    const r = await sendMessage({ id: person.id, text, after: latest.current }).catch(() => ({ ok: false as const, message: "Couldn’t send that. Check your connection and try again." }));
+    const r = await sendMessage({ id: person.id, text, after: latest.current }).catch((e: unknown) => (isOldPage(e) ? failed(e) : { ok: false as const, message: "Couldn’t send that. Check your connection and try again." }));
     setSending((s) => s.filter((x) => x.key !== mine.key));
     if (r.ok) { if (r.data) take(r.data); } else { toast.error(r.message); setDraft((d) => d || text); }
   }

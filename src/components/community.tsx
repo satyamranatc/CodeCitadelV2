@@ -14,7 +14,7 @@ import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follo
 import { joinGroup } from "@/server/actions/groups";
 import { closeReport } from "@/server/actions/messages";
 import { colorOf, Rampart } from "./cover";
-import { ActionButton, CodeInput, Modal, useAction, useInstant } from "./client";
+import { ActionButton, CodeInput, isOldPage, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
 
@@ -75,12 +75,28 @@ function Picture({ image, alt, sizes, first, className }: { image: NonNullable<P
 
 /* ---- Writing a post ---- */
 
+/** A post that couldn't be sent because the site was updated while this page was open. It waits here while the page refreshes. */
+const UNSENT = "unsent-post";
+interface Draft { text: string; code: string | null; photo: Photo | null; tags: string[]; kind: PostKind; group?: string }
+
 function Compose({ name, face, group, start, onPosted }: { name: string; face?: string; group?: string; start?: PostKind; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();
   const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start)), [kind, setKind] = useState<PostKind>(start ?? "talk");
   const picker = useRef<HTMLInputElement>(null);
   const reset = () => { setText(""); setCode(null); setPhoto(null); setTags([]); setOpen(false); setKind(start ?? "talk"); };
   const toggleTag = (t: string) => setTags((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : prev.length < 10 ? [...prev, t] : prev);
+  useEffect(() => {
+    let d: Draft | null = null;
+    try { d = JSON.parse(sessionStorage.getItem(UNSENT) ?? "null"); if (d && d.group === group) sessionStorage.removeItem(UNSENT); else d = null; } catch { /* private window */ }
+    if (!d) return;
+    const { text, code, photo, tags, kind } = d;
+    queueMicrotask(() => { setText(text); setCode(code); setPhoto(photo); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
+  }, [group]);
+  /** The page is too old for the server. It keeps what was written, refreshes by itself, and puts the words back. */
+  function keep(e: unknown): never {
+    if (isOldPage(e)) { try { sessionStorage.setItem(UNSENT, JSON.stringify({ text, code, photo, tags, kind, group } satisfies Draft)); location.reload(); } catch { /* No room to keep it, so the person is asked to refresh. */ } }
+    throw e;
+  }
   async function pick(file?: File) {
     if (!file) return;
     setBusy(true); setOpen(true);
@@ -89,7 +105,7 @@ function Compose({ name, face, group, start, onPosted }: { name: string; face?: 
   }
   return (
     <Panel className="p-4 sm:p-5">
-      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height } }), (p) => { if (p) onPosted(p); reset(); }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height } }).catch(keep), (p) => { if (p) onPosted(p); reset(); }); }}>
         <div className="flex gap-3">
           <Avatar name={name} photo={face} className="size-10 text-sm" />
           <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? KIND[kind].ask : "Share what you're learning"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />

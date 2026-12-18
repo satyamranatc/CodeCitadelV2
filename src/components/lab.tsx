@@ -10,7 +10,7 @@ import { checkWork } from "@/server/actions/checks";
 import { judge as mark, saveSolve } from "@/server/actions/logic";
 import { deleteLab, reviewLab, saveLab } from "@/server/actions/labs";
 import { runnerFailed, runTests } from "./checks";
-import { ActionButton, CopyButton } from "./client";
+import { ActionButton, CopyButton, failed } from "./client";
 import { FocusButton } from "./focus";
 import { CloudOff, Check, Play, Sparkle, Trash2 } from "./icons";
 import { LangMark } from "./lab-bits";
@@ -124,7 +124,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
     setSide("task"); setChecking(turnIn ? "turn in" : "check"); n.last = Date.now(); count.current.runs++;
     const results = await runTests(key, [{ name: lang.files[0]!.name, content: code }], p.inputs).catch(() => null);
     if (!results) { setChecking(""); return runnerFailed(); }
-    const r = await checkWork({ id: p.classId, classworkId: p.workId, code, key: p.key, results, turnIn }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    const r = await checkWork({ id: p.classId, classworkId: p.workId, code, key: p.key, results, turnIn }).catch(failed);
     setChecking("");
     if (!r.ok) return void toast.error(r.message);
     setFound({ ...r.data!, given: turnIn }); if (turnIn) { setGrade(r.data!.marks); toast.success(r.message); }
@@ -140,7 +140,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
     });
     // With an empty input box a program that asks for something stops there. That isn't a mistake in it.
     if (ran === "failed" && /EOFError|NoSuchElementException|EOF when reading/.test(out)) { ran = "unknown"; out = "The input box was empty, so it stopped while waiting for input."; }
-    const r = await reviewLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files, ran, out }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    const r = await reviewLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files, ran, out }).catch(failed);
     setChecking("");
     if (!r.ok) { if (!task && !review) setSide("code"); return void toast.error(r.message); }
     setReview(r.data!);
@@ -150,7 +150,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
     setSide("task"); setChecking("check"); n.last = Date.now(); count.current.runs++;
     const results = await runTests(key, [{ name: lang.files[0]!.name, content: code }], p.inputs).catch(() => null);
     if (!results) { setChecking(""); return runnerFailed(); }
-    const r = await mark({ id: p.id, lang: key, code, key: p.key, results }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    const r = await mark({ id: p.id, lang: key, code, key: p.key, results }).catch(failed);
     setChecking("");
     if (!r.ok) return void toast.error(r.message);
     setVerdict(r.data!);
