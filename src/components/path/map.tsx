@@ -5,7 +5,7 @@ import { RoadArt } from "../roadmap-art";
 import { cx, LinkButton, Ring } from "../ui";
 import { WORLD } from "./world";
 
-/** The map of a course: four levels on one winding way. Each row runs the other way round, so the way never breaks. */
+/** The map of a course: its levels on one winding way. Each row runs the other way round, so the way never breaks. */
 export function PathMapView({ p }: { p: PathMap }) {
   const w = WORLD[p.id];
   return (

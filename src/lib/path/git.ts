@@ -5,6 +5,8 @@ export interface Repo {
   ready: boolean; files: Tree; index: Tree; commits: Record<string, Commit>; branches: Record<string, string>; head: { on: string } | { at: string }; tags: Record<string, string>;
   /** What the other computer, "origin", has. Null until one is connected. `seen` is what we last heard of it. */
   remote: Record<string, string> | null; seen: Record<string, string>; merging: string | null; stash: Tree[]; moves: string[]; n: number;
+  /** A search for the commit that broke something. `first` is the answer, and it stays after `git bisect reset`. */
+  bisect?: { on: string | null; from: string; bad?: string; good: string[]; over?: boolean }; first?: string;
 }
 export const empty = (): Repo => ({ ready: false, files: {}, index: {}, commits: {}, branches: {}, head: { on: "main" }, tags: {}, remote: null, seen: {}, merging: null, stash: [], moves: [], n: 0 });
 
@@ -74,7 +76,7 @@ function undoOf(r: Repo, c: Commit) {
   return tree;
 }
 const words = (s: string) => [...s.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
-export const COMMANDS = "init, status, add, commit, log, diff, restore, branch, switch, merge, rebase, cherry-pick, reset, revert, stash, tag, reflog, remote, push, fetch, pull";
+export const COMMANDS = "init, status, add, commit, log, diff, show, blame, restore, branch, switch, merge, rebase, cherry-pick, reset, revert, stash, tag, reflog, bisect, remote, push, fetch, pull";
 
 /** Runs one line. The repository given is never changed; the new one comes back with what Git would print. */
 export function type(repo: Repo, line: string): { repo: Repo; out: string; bad?: boolean } {
@@ -127,6 +129,13 @@ function run(r: Repo, line: string): string {
       return byAge(r, past(r, here)).map((c) => has("--oneline") ? `${c.id}${names(c.id)} ${c.msg}` : `commit ${c.id}${names(c.id)}\n    ${c.msg}`).join("\n");
     }
     case "diff": { const st = has("--staged", "--cached"), from = st ? treeOf(r, here) : r.index, to = st ? r.index : r.files; return Object.keys({ ...from, ...(st ? to : {}) }).filter((f) => from[f] !== to[f]).map((f) => `--- ${f}\n${[...(from[f]?.split("\n").filter((l) => !to[f]?.split("\n").includes(l)).map((l) => `- ${l}`) ?? []), ...(to[f]?.split("\n").filter((l) => !from[f]?.split("\n").includes(l)).map((l) => `+ ${l}`) ?? [])].join("\n")}`).join("\n"); }
+    case "show": { const c = r.commits[find(r, rest[0])]!, was = treeOf(r, c.parents[0]); return [`commit ${c.id}`, `    ${c.msg}`, ...Object.keys({ ...was, ...c.tree }).filter((f) => was[f] !== c.tree[f]).sort().map((f) => { const a = was[f]?.split("\n") ?? [], b = c.tree[f]?.split("\n") ?? []; return [`--- ${f}`, ...a.filter((l) => !b.includes(l)).map((l) => `- ${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `+ ${l}`)].join("\n"); })].join("\n"); }
+    case "blame": {
+      const f = rest[0] ?? no("Which file? git blame <file>"), text = treeOf(r, here)[f] ?? no(`fatal: no such path '${f}' in HEAD`);
+      // A line belongs to the oldest commit from which it has been there without a break.
+      return text.split("\n").map((l, i) => { let id = here!; for (let p = r.commits[id]!.parents.find((x) => treeOf(r, x)[f]?.split("\n").includes(l)); p; p = r.commits[id]!.parents.find((x) => treeOf(r, x)[f]?.split("\n").includes(l))) id = p; return `${id} (${r.commits[id]!.msg}) ${i + 1}) ${l}`; }).join("\n");
+    }
+    case "bisect": return bisect(r, rest[0], rest.slice(1));
     case "restore": { if (!rest.length) no("fatal: you must specify path(s) to restore"); const h = treeOf(r, here); for (const f of rest[0] === "." ? Object.keys(r.index) : rest) { if (has("--staged")) { if (f in h) r.index[f] = h[f]!; else delete r.index[f]; } else if (f in r.index) r.files[f] = r.index[f]!; else no(`error: pathspec '${f}' did not match any file(s) known to git`); } return ""; }
     case "branch": {
       const kill = a.find((x) => /^-d$/i.test(x));
@@ -136,7 +145,7 @@ function run(r: Repo, line: string): string {
     }
     case "switch": case "checkout": {
       const make = has("-c", "-b"), b = rest[0] ?? no("fatal: missing branch name");
-      if (make) { if (r.branches[b]) no(`fatal: a branch named '${b}' already exists`); if (here) r.branches[b] = rest[1] ? find(r, rest[1]) : here; r.head = { on: b }; return `Switched to a new branch '${b}'`; }
+      if (make) { if (r.branches[b]) no(`fatal: a branch named '${b}' already exists`); if (rest[1]) { if (dirty(r)) no("error: Your local changes would be overwritten. Commit or stash them first."); const to = find(r, rest[1]); show(r, to); r.branches[b] = to; } else if (here) r.branches[b] = here; r.head = { on: b }; return `Switched to a new branch '${b}'`; }
       if (b === on) return `Already on '${b}'`;
       if (!r.branches[b] && r.seen[b]) r.branches[b] = r.seen[b]!;
       if (!r.branches[b] && sub === "switch" && !has("--detach")) no(`fatal: invalid reference: ${b}`);
@@ -174,6 +183,21 @@ function run(r: Repo, line: string): string {
     default: return no(`git: '${sub}' is not known here. This small Git knows: ${COMMANDS}.`);
   }
 }
+/** Always looks at the one in the middle, so half of what is left falls away each time. */
+function bisect(r: Repo, what = "", refs: string[] = []): string {
+  const go = (id: string) => { show(r, id); r.head = { at: id }; };
+  if (what === "start") { if (dirty(r)) no("error: Commit or stash your changes first."); r.bisect = { on: branchOf(r), from: headId(r) ?? no("fatal: no commits yet"), good: [] }; return "status: waiting for both good and bad commits"; }
+  const b = r.bisect ?? no("Start with git bisect start");
+  if (what === "reset") { go(b.from); if (b.on) r.head = { on: b.on }; delete r.bisect; return b.on ? `Switched to branch '${b.on}'` : ""; }
+  if (what !== "good" && what !== "bad") no("Say git bisect good, git bisect bad, or git bisect reset");
+  if (b.over) return "Found already. Go back with git bisect reset";
+  const id = find(r, refs[0]); if (what === "bad") b.bad = id; else b.good.push(id);
+  if (!b.bad || !b.good.length) return `status: waiting for ${b.bad ? "a good" : "a bad"} commit`;
+  const fine = new Set(b.good.flatMap((g) => [...past(r, g)])), left = byAge(r, [...past(r, b.bad)].filter((c) => !fine.has(c))).reverse();
+  if (!left.length) no("That can't be: the bad commit is older than the good one. Begin again with git bisect reset");
+  if (left.length === 1) { b.over = true; r.first = left[0]!.id; return `${left[0]!.id} is the first bad commit\n    ${left[0]!.msg}`; }
+  const next = left[Math.floor((left.length - 1) / 2)]!; go(next.id); return `Bisecting: ${left.length - 1} commit${left.length > 2 ? "s" : ""} left to look at\n[${next.id}] ${next.msg}`;
+}
 function teammate(r: Repo, file: string, text: string) {
   if (!r.remote) no("Connect origin first."); const at = r.remote!.main ?? no("Push main first."), id = save(r, `Update ${file}`, [at], { ...r.commits[at]!.tree, [file]: text }); r.remote!.main = id; return "";
 }
@@ -187,7 +211,7 @@ export const reached = (r: Repo, goal: string[]) => goal.every((g) => {
     case "clean": return r.ready && !r.merging && s.every((f) => !f.staged && !f.work); case "on": return branchOf(r) === val; case "branch": return val in r.branches; case "gone": return !(val in r.branches);
     case "has": return mine.some((c) => c.msg.includes(val)); case "hasnt": return !mine.some((c) => c.msg.includes(val)); case "joined": return Boolean(here && mine[0]!.parents.length === 2); case "straight": return mine.every((c) => c.parents.length < 2);
     case "file": return val in treeOf(r, here); case "nofile": return !(val in treeOf(r, here)); case "ignored": return val in r.files && ignored(r, val) && !(val in treeOf(r, here));
-    case "pushed": return Boolean(r.remote && here && r.remote[val] === r.branches[val]); case "tag": return val in r.tags; case "stashed": return r.stash.length > 0; case "unstashed": return r.stash.length === 0; case "merging": return Boolean(r.merging); case "remote": return Boolean(r.remote);
+    case "pushed": return Boolean(r.remote && here && r.remote[val] === r.branches[val]); case "tag": return val in r.tags; case "tagged": { const [t = "", m] = val.split("="); return t in r.tags && r.commits[r.tags[t]!]!.msg === m; } case "found": return Boolean(r.first && r.commits[r.first]!.msg === val); case "searching": return Boolean(r.bisect); case "stashed": return r.stash.length > 0; case "unstashed": return r.stash.length === 0; case "merging": return Boolean(r.merging); case "remote": return Boolean(r.remote);
     default: throw new Error(`Unknown goal ${g}`);
   }
 });

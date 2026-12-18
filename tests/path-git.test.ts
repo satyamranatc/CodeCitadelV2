@@ -32,3 +32,13 @@ test("stash, ignore, amend, cherry-pick, tag", () => {
   r = go(['echo "secret" > .env', 'echo ".env" > .gitignore', "git add .", 'git commit -m "Ignore"'], r); expect(reached(r, ["ignored:.env", "file:.gitignore"])).toBe(true); expect(type(r, "git add .env").bad).toBe(true);
   r = go(['git commit --amend -m "Better"', "git tag v1"], r); expect(reached(r, ["has:Better", "hasnt:Ignore", "exactly:2", "tag:v1"])).toBe(true);
 });
+test("show, blame and bisect find who changed what, and a branch can start at an older commit", () => {
+  const say = (n: number, text: string, msg: string) => [`echo "${text}" > pay.js`, `echo "${n}" > step.txt`, "git add .", `git commit -m "${msg}"`];
+  const r = go(["git init", ...say(1, "a = 1\\nb = 1", "One"), "git tag v1", ...say(2, "a = 1\\nb = 2", "Two"), ...say(3, "a = 1\\nb = 2", "Three"), ...say(4, "a = 9\\nb = 2", "Four"), ...say(5, "a = 9\\nb = 2", "Five")]);
+  expect(type(r, "git blame pay.js").out.split("\n").map((l) => l.match(/\((\w+)\)/)![1])).toEqual(["Four", "Two"]); expect(type(r, "git show HEAD~1").out).toContain("- a = 1\n+ a = 9"); expect(type(r, "git blame no.js").bad).toBe(true);
+  let b = go(["git bisect start", "git bisect bad", "git bisect good v1"], r); expect([reached(b, ["searching"]), b.files["step.txt"]]).toEqual([true, "3"]);
+  for (let i = 0; i < 5 && !b.first; i++) b = go([b.files["pay.js"]!.startsWith("a = 9") ? "git bisect bad" : "git bisect good"], b);
+  expect(reached(b, ["found:Four"])).toBe(true); b = go(["git bisect reset"], b); expect([reached(b, ["on:main", "exactly:5", "clean", "found:Four"]), reached(b, ["searching"])]).toEqual([true, false]);
+  expect(type(r, "git bisect good").bad).toBe(true); expect(type(go(["git bisect start", "git bisect bad v1"], r), "git bisect good HEAD").bad).toBe(true);
+  expect(reached(go(["git switch -c fix v1"], r), ["on:fix", "exactly:1", "clean"])).toBe(true); expect(reached(go(["git tag here HEAD~1"], r), ["tagged:here=Four"])).toBe(true);
+});
