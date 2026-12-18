@@ -104,9 +104,22 @@ src/lib          sign-in, server calls, exam saving, colours and dates
 - **Push** (`src/server/push.ts` on the website) is for what just happened. Titles and short texts travel through Expo and Google, so a message only says who wrote, never what. Students writing an exam get none. Both can be turned off under More. They only work in a built app, not in the browser preview.
 - The `com.codecitadel.app` ids in `app.json` can't be changed after the first store release.
 
-## Needed before the app stores
+## The Play Store version
 
-- A privacy policy page
-- Account deletion that starts in the app
+Google allows an app from its store to be updated only by the store, so that copy has its own build profile, `play`. It never shows **Update the app**.
+
+```bash
+npx eas-cli@latest build -p android --profile play
+```
+
+The texts, pictures and form answers for the store page are in [`store/`](store/PLAY.md). Screen updates for this version go out separately, because it listens on its own channel:
+
+```bash
+npx eas-cli@latest update --channel play --environment production --message "What changed"
+```
+
+## Needed before the App Store
+
+
 - Sign in with Apple, if Google sign-in is offered on iPhone
-- Apple Developer and Google Play Console memberships
+- An Apple Developer membership

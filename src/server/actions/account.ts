@@ -2,17 +2,21 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { dropAll, dropSheetKey, makeSheetKey } from "@/lib/app-token";
 import { run, UserError, zOptional, zText, zUrl } from "@/lib/action";
 import { cloudPhotos, dropPhoto, photoUrl, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
 import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
-import { Member, PostImage, User } from "@/lib/models";
+import { DeletionRequest, Member, PostImage, User } from "@/lib/models";
+import { adminEmails } from "@/lib/admins";
+import { sendEmail } from "@/lib/email";
 import { nameProblem, properName } from "@/lib/person-name";
 import { rateLimit } from "@/lib/rate-limit";
 import { ownsSheet } from "@/lib/sheet-owner";
 import type { UserDoc } from "@/lib/types";
+import { DELETE_WITHIN } from "../erase";
 import { checkFace, refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
 import { safeReturnTo } from "@/lib/nav";
@@ -95,6 +99,25 @@ export async function toggleEmailNotifications(input: unknown) {
     await Member.updateOne({ _id: user.id }, { $set: { emailMuted: muted } }, { upsert: true });
     revalidatePath("/settings");
     return { message: muted ? "Community emails turned off" : "Community emails turned on" };
+  });
+}
+
+/** Asks the office to delete this account. Nothing is lost yet, so a mistake, or someone else holding the phone, can be undone. */
+export async function askDeletion() {
+  return run([], z.object({}), {}, async (_d, user) => {
+    if (user.role === "admin") throw new UserError("An admin account can't be deleted from here.");
+    await rateLimit("ask-deletion", user.id, 5, 86_400);
+    const first = (await DeletionRequest.updateOne({ _id: user.id }, { $setOnInsert: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
+    if (first) after(async () => { for (const to of adminEmails()) await sendEmail({ to, subject: "Someone asked to delete their account", heading: "An account is waiting to be deleted", body: `${user.name} asked for their CodeCitadel account to be deleted. Please finish it within ${DELETE_WITHIN} days.`, ctaLabel: "Open People", ctaPath: "/admin/people" }); });
+    revalidatePath("/settings"); revalidatePath("/admin/people");
+    return { message: `We'll delete your account within ${DELETE_WITHIN} days` };
+  });
+}
+export async function keepAccount() {
+  return run([], z.object({}), {}, async (_d, user) => {
+    await DeletionRequest.deleteOne({ _id: user.id });
+    revalidatePath("/settings"); revalidatePath("/admin/people");
+    return { message: "Your account stays" };
   });
 }
 

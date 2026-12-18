@@ -1,5 +1,6 @@
 import type { NewestApp } from "@api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Updates from "expo-updates";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, Linking, Platform } from "react-native";
 import { BASE, call, VERSION } from "./api";
@@ -8,6 +9,8 @@ import { BASE, call, VERSION } from "./api";
  * Screens and fixes arrive by themselves (see "Send a change to every phone" in the README). A new phone feature needs a
  * new app file, which a person has to install, so the app asks the website whether there is one.
  */
+/** The copy from the Play Store. Google allows only itself to replace that one, so it never offers our own file. The channel is fixed when the app is built, so a screen update can't change it. */
+const FROM_PLAY = Updates.channel === "play";
 const LATER = "newest:later", HOUR = 3_600_000;
 
 let newest: NewestApp | null = null, hidden = "", readAt = 0;
@@ -15,7 +18,7 @@ const hear = new Set<() => void>(), tell = () => hear.forEach((f) => f());
 const subscribe = (f: () => void) => { hear.add(f); return () => { hear.delete(f); }; };
 async function look() {
   // Only Android is given out as a file. iPhones get theirs from Apple.
-  if (Platform.OS !== "android" || Date.now() - readAt < HOUR) return;
+  if (Platform.OS !== "android" || FROM_PLAY || Date.now() - readAt < HOUR) return;
   readAt = Date.now();
   try {
     const [found, later] = await Promise.all([call<NewestApp>(`/api/app/version?have=${VERSION}`), AsyncStorage.getItem(LATER)]), [version, until] = (later ?? "").split("|");

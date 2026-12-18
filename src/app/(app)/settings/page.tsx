@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import { PhotoPicker, ProfileForm } from "@/components/office-forms";
-import { hidePhoto, signOutApps, toggleEmailNotifications } from "@/server/actions/account";
+import { askDeletion, hidePhoto, keepAccount, signOutApps, toggleEmailNotifications } from "@/server/actions/account";
 import { ActionButton } from "@/components/client";
 import { SheetKey } from "@/components/sheet-key";
 import { RoadArt } from "@/components/roadmap-art";
 import { buttonClass, Facts, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
-import { Member } from "@/lib/models";
+import { fmtDate } from "@/lib/format";
+import { DeletionRequest, Member } from "@/lib/models";
+import { DELETE_WITHIN } from "@/server/erase";
+import Link from "@/components/link";
 import { ownsSheet } from "@/lib/sheet-owner";
 import { ANDROID_APP, WINDOWS_APP } from "@/lib/site";
 import { requirePageUser } from "@/lib/session";
-import type { MemberDoc } from "@/lib/types";
+import type { DeletionRequestDoc, MemberDoc } from "@/lib/types";
 export const metadata: Metadata = { title: "Settings" };
 export default async function Settings() {
   const u = await requirePageUser();
   await connectDb();
-  const member = await Member.findById(u.id).select("bio link emailMuted").lean<MemberDoc>();
+  const [member, leaving] = await Promise.all([Member.findById(u.id).select("bio link emailMuted").lean<MemberDoc>(), DeletionRequest.findById(u.id).lean<DeletionRequestDoc>()]);
   return (
     <div className="max-w-2xl"><PageHeader title="Settings" art={<RoadArt name="gear" />} />
       <Panel className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-5 border-b border-line p-5 sm:p-7"><PhotoPicker name={u.name} photo={u.photo} /><div className="min-w-0 flex-1"><h2 className="truncate">{u.name}</h2><p className="truncate text-muted">{u.email}</p></div></div><div className="p-5 sm:p-7"><ProfileForm name={u.name} className={u.className} bio={member?.bio ?? ""} link={member?.link ?? ""} student={u.role === "student"} /></div></Panel>
@@ -24,6 +27,8 @@ export default async function Settings() {
       <Panel className="mt-5 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div className="max-w-[46ch]"><h2 className="text-lg!">Community email alerts</h2><p className="mt-1 text-muted">{member?.emailMuted ? "Turned off. You won't get emails for likes, comments, follows, or new posts." : "On. You get an email when someone likes or comments on your post, follows you, or when a teacher or someone you follow posts."}</p></div><ActionButton variant="secondary" action={toggleEmailNotifications.bind(null, { muted: !member?.emailMuted })}>{member?.emailMuted ? "Turn emails on" : "Turn emails off"}</ActionButton></Panel>
       <Panel className="mt-5 p-5 sm:p-7"><h2 className="text-lg!">CodeCitadel app</h2><p className="mt-1 mb-4 text-muted">Classes, exams and Community on your phone or PC. Download it, open the file, and sign in with this account. If Windows says it doesn&rsquo;t know the app, choose More info, then Run anyway.</p><div className="flex flex-wrap gap-3"><a href={ANDROID_APP} className={buttonClass("primary")}>Download for Android</a><a href={WINDOWS_APP} className={buttonClass("secondary")}>Download for Windows</a></div><p className="mt-6 mb-4 border-t border-line pt-5 text-muted">Lost your phone, or signed in on someone else&rsquo;s? This signs you out of the app everywhere.</p><ActionButton variant="secondary" action={signOutApps}>Sign out of the app</ActionButton></Panel>
       {ownsSheet(u) && <Panel className="mt-5 p-5 sm:p-7"><h2 className="text-lg!">Attendance Sheet</h2><p className="mt-1 mb-4 text-muted">A key lets your own attendance app import the classes you teach and the names in them. It can&rsquo;t change anything here. Making a new key ends the old one.</p><SheetKey /></Panel>}
+      {u.role !== "admin" && <Panel id="delete" className="mt-5 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div className="max-w-[46ch]"><h2 className="text-lg!">{leaving ? "Your account is being deleted" : "Delete your account"}</h2><p className="mt-1 text-muted">{leaving ? `You asked on ${fmtDate(leaving.at)}. It will be gone within ${DELETE_WITHIN} days of that. Until then you can still change your mind.` : "Your classes, answers, marks, posts and messages are deleted for good."} <Link href="/delete-account" className="font-medium text-brand-strong underline underline-offset-4">What is deleted</Link></p></div>
+        {leaving ? <ActionButton variant="secondary" action={keepAccount.bind(null)}>Keep my account</ActionButton> : <ActionButton variant="danger" action={askDeletion.bind(null)} confirm={{ title: "Delete your account?", cta: "Delete my account", body: `The office deletes it within ${DELETE_WITHIN} days, and after that nobody can bring it back. Save anything you want to keep first.` }}>Delete account</ActionButton>}</Panel>}
     </div>
   );
 }

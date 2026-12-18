@@ -54,5 +54,5 @@ After this, changes to screens and words reach phones with `npm run update`, wit
 ## Later
 
 - [ ] Add the site to Google Search Console and Bing Webmaster Tools, and submit `/sitemap.xml` in both. ChatGPT's search uses Bing. This needs your own accounts.
-- [ ] Before the Play Store or App Store: a privacy policy page, and account deletion that starts in the app
+- [ ] Put the app on the Play Store: the steps are in `mobile/store/PLAY.md`
 - [ ] iPhone app: needs an Apple Developer membership

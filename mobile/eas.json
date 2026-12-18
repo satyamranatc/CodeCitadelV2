@@ -19,6 +19,13 @@
     "production": {
       "autoIncrement": true,
       "channel": "production"
+    },
+    "play": {
+      "autoIncrement": true,
+      "channel": "play",
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {

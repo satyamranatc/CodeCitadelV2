@@ -3,7 +3,7 @@ import { api } from "@/lib/action";
 import { hashOf } from "@/lib/app-token";
 import { Device } from "@/lib/models";
 import { getUser, AuthError, needsName, requirePollingUser } from "@/lib/session";
-import { hidePhoto, pickRole, updateProfile } from "@/server/actions/account";
+import { askDeletion, hidePhoto, pickRole, updateProfile } from "@/server/actions/account";
 import { clearAttendance, markNoClass, saveAttendance } from "@/server/actions/attendance";
 import * as classes from "@/server/actions/classes";
 import * as community from "@/server/actions/community";
@@ -25,7 +25,7 @@ const { startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, ma
 const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen } = community;
 const { sendMessage, readChat, takeBack, clearChat, searchPeople, setBlock, reportMessage } = messages;
 const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
-  updateProfile, hidePhoto, saveAttendance, markNoClass, clearAttendance, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
+  updateProfile, hidePhoto, askDeletion, saveAttendance, markNoClass, clearAttendance, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
   startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment, answerDay, markDay, startPlan,
   beginAttempt, markAnswer, superviseAttempt, startFeedback, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
   keepPlace, markLesson, setLength, sendMessage, readChat, takeBack, clearChat, searchPeople, setBlock, reportMessage,

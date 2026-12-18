@@ -6,11 +6,12 @@ import { roleOf } from "@/lib/admins";
 import { run, UserError, zId, zOptional, zText, type Result } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { CallbackRequest, Certificate, User } from "@/lib/models";
+import { CallbackRequest, Certificate, DeletionRequest, User } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { UserDoc } from "@/lib/types";
 import { AETHRIA } from "@/lib/aethria";
+import { eraseStudent } from "../erase";
 
 /** A teacher looks after the certificates they issued. The admin looks after all of them, and the old ones with no name on them. */
 async function changeCertificate(id: string, user: ReadyUser, change: object) {
@@ -86,6 +87,17 @@ export async function setTeacherApproval(input: unknown) {
     await User.updateOne({ _id: id, role: "teacher" }, { isApproved: approved });
     revalidatePath("/admin/people");
     return { message: approved ? "Teacher approved" : "Teacher access paused" };
+  });
+}
+/** Finishes what a person asked for in Settings or in the app. Only someone who asked can be deleted, so no account goes by a wrong click. */
+export async function finishDeletion(input: unknown) {
+  return run(["admin"], z.object({ id: zId }), input, async ({ id }, user) => {
+    const [asked, u] = await Promise.all([DeletionRequest.exists({ _id: id }), User.findById(id).lean<UserDoc>()]);
+    if (!asked) throw new UserError("They changed their mind, or this is already done. Reload the page.");
+    if (u && roleOf(u) !== "student" && u.role !== null) throw new UserError("Make this teacher a student first, then delete the account.");
+    await eraseStudent(id, user.id);
+    revalidatePath("/", "layout");
+    return { message: "Account deleted" };
   });
 }
 export async function updateCallback(input: unknown) {

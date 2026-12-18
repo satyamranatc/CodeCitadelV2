@@ -1,3 +1,4 @@
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Gate } from "@/components/gate";
@@ -31,6 +32,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
         </div>
       ) : <p className="mt-8 rounded-lg bg-warn-soft p-4 text-warn">Sign-in isn&rsquo;t set up on this server yet. Add the Auth0 settings listed in the README.</p>}
       <p className="mt-6 text-muted">Teachers sign in here too, with the email the institute added.</p>
+      <p className="mt-3 text-sm text-muted">By signing in, you agree to the <Link href="/terms" className="font-medium text-brand-strong underline underline-offset-4">terms and community rules</Link> and the <Link href="/privacy" className="font-medium text-brand-strong underline underline-offset-4">privacy policy</Link>.</p>
       {devAuthEnabled && (
         <section className="mt-10 border-t border-line pt-6"><h2>Local test accounts</h2><p className="mt-1 text-sm text-muted">Shown only in development, with DEV_AUTH=1.</p>
           <form action={devSignIn} className="mt-3 grid gap-1">{returnTo && <input type="hidden" name="returnTo" value={returnTo} />}{people.map((p) => <button key={String(p._id)} name="id" value={String(p._id)} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-left hover:bg-sunken"><Avatar name={p.name} className="size-8 text-xs" /><span className="font-medium">{p.name}</span><span className="ml-auto text-sm text-muted">{p.role}</span></button>)}</form>
