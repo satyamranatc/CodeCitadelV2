@@ -4,11 +4,16 @@ import { Check as CheckIcon, Copy, X } from "./icons";
 import { LayoutGroup, useDragControls } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "./link";
-import { usePathname, useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError as isOldPage, usePathname, useRouter } from "next/navigation";
 import { useId, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Result } from "@/lib/action";
 import { Button, buttonClass, cx } from "./ui";
+
+const LOST = "Couldn't reach the server. Check your connection and try again.", OLD = "CodeCitadel was just updated. Refresh this page, then try again.";
+/** What to say when a server action never ran. A page left open while the site is updated asks for something the new version doesn't know, and no connection can fix that. */
+export const failed = (e: unknown) => ({ ok: false as const, message: isOldPage(e) ? OLD : LOST });
+export { isOldPage };
 
 /**
  * Runs a server action, reports the outcome, and says whether it worked. This is plain state on purpose:
@@ -23,7 +28,7 @@ export function useAction() {
       if (!r.ok) { toast.error(r.message); return; }
       if (r.message) toast.success(r.message);
       onDone?.(r.data);
-    } catch { toast.error("Couldn't reach the server. Check your connection and try again."); }
+    } catch (e) { toast.error(failed(e).message, isOldPage(e) ? { duration: Infinity, action: { label: "Refresh", onClick: () => location.reload() } } : undefined); }
     finally { setPending(false); }
   }
   return { pending, run: <T,>(call: () => Promise<Result<T>>, onDone?: (data: T | undefined) => void) => void run(call, onDone) };
@@ -33,7 +38,7 @@ export function useInstant<T>(server: T, save: (next: T) => Promise<{ ok: boolea
   const [mine, setMine] = useState<{ value: T } | null>(null), now = mine ? mine.value : server;
   const change = async (next: T) => {
     setMine({ value: next });
-    const r = await save(next).catch(() => ({ ok: false, message: "Couldn't reach the server. Check your connection and try again." }));
+    const r = await save(next).catch(failed);
     if (!r.ok) { setMine({ value: now }); toast.error(r.message ?? "That didn't save."); }
   };
   return [now, (next: T) => void change(next)] as const;

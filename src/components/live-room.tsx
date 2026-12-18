@@ -8,7 +8,7 @@ import { newer, type Signal } from "@/lib/live-sync";
 import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, sayLive, startLive, unsayLive } from "@/server/actions/live";
 import type { LiveRoom as Room, LiveState } from "@/server/live";
 import type { LiveCode, LiveCodes } from "@/server/live-lab";
-import { ActionButton, CodeInput, useAction } from "./client";
+import { ActionButton, CodeInput, failed, useAction } from "./client";
 import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, X } from "./icons";
 import Link from "./link";
@@ -225,7 +225,7 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
     // It shows straight away, faded until the server has it.
     const id = Date.now() + Math.random();
     setText(""); setWaiting((w) => [...w, { id, text: said }]); end.current = true;
-    const r = await sayLive({ id: classId, text: said }).catch(() => ({ ok: false as const, message: "Couldn't reach the server. Check your connection and try again." }));
+    const r = await sayLive({ id: classId, text: said }).catch(failed);
     if (r.ok) await refresh().catch(() => {}); else { toast.error(r.message); setText((t) => t || said); }
     setWaiting((w) => w.filter((x) => x.id !== id));
   };

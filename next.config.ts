@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
 import { ANDROID_APP } from "./src/lib/site";
+
+/**
+ * The address of every server action is made with this key. Left alone, Next.js makes a new key whenever the build cache is
+ * lost, and then every page that was already open gets a 409 for each post, like and save. One made from a secret we
+ * already have is the same in every build, so an open page keeps working after the site is updated.
+ */
+if (process.env.AUTH0_SECRET) process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY ??= createHash("sha256").update(`server-actions:${process.env.AUTH0_SECRET}`).digest("base64");
 
 const isProd = process.env.NODE_ENV === "production";
 // Scripts need 'unsafe-inline' for Next's inline bootstrap and the theme script; a nonce would force every
