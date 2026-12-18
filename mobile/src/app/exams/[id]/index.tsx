@@ -22,7 +22,7 @@ function Lobby({ e }: { e: ExamLobby }) {
     `Your ${e.minutes} minutes start when you press Start, and keep running if you leave.`,
     "Answers save by themselves. If your internet drops, they stay on this phone until it's back.",
     e.negative > 0 && `A wrong answer takes away ${plural(e.negative, "mark")}.`,
-    e.monitoring !== "off" && "Leaving the app during the exam is recorded for your teacher. Turn on Do Not Disturb before you start.",
+    e.monitoring !== "off" && "Leaving the app during the exam is recorded for your teacher. You get a warning each time, and leaving more than 4 times ends the exam. Turn on Do Not Disturb before you start.",
     e.monitoring === "strict" && "Copying and screenshots are turned off.",
     e.monitoring === "strict" && e.violationLimit > 0 && `The exam is submitted after ${plural(e.violationLimit, "alert")}.`,
   ].filter(Boolean) as string[];

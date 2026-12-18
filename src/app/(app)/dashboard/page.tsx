@@ -11,7 +11,7 @@ import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Pa
 import { ClosedPage } from "@/components/wrong-link";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
-import { subjectOptions } from "@/server/classes";
+import { subjectOptions, teacherOptions } from "@/server/classes";
 import { missing, today } from "@/server/attendance";
 import { around, feed, inExam } from "@/server/community";
 import { studentHome, teacherHome } from "@/server/dashboard";
@@ -66,16 +66,17 @@ async function StudentHome({ user }: { user: ReadyUser }) {
 }
 
 async function StaffHome({ user }: { user: ReadyUser }) {
-  const [home, subjects, n] = await Promise.all([teacherHome(user), subjectOptions(), examsTaught(user).then((exams) => insightsFor(user, exams))]), { classes, review, running, liveCode, students, upcoming, week } = home;
+  const admin = user.role === "admin", [home, subjects, teachers, n] = await Promise.all([teacherHome(user), admin ? subjectOptions() : [], admin ? teacherOptions() : [], examsTaught(user).then((exams) => insightsFor(user, exams))]), { classes, review, running, liveCode, students, upcoming, week } = home;
   const [now, away] = await Promise.all([today(classes), missing(classes)]), timed = classes.some((c) => c.slots.length);
   const waiting = review.reduce((t, r) => t + r.count, 0);
   // Someone can be both away and behind. They get one row for each reason, worst attendance first.
   const care = [...away.map((s) => ({ key: `a${s.classId}${s.student}`, href: `/classes/${s.classId}/attendance`, name: s.name, photo: s.photo, sub: s.className, why: `Missed ${s.missed} in a row` })), ...n.help.map((s) => ({ key: `h${s.id}`, href: `/attempts/${s.attemptId}`, name: s.name, photo: s.photo, sub: `${plural(s.count, "exam")} in 30 days`, why: `${s.average}% average` }))];
   const stats: [string, string | number, string][] = [["Students", students, "/classes"], ["Waiting for you", waiting, "#waiting"], ["Exams taken, 30 days", n.taken, "/exams"], ["Average score", n.average === null ? "None yet" : `${n.average}%`, "/exams"]];
+  const add = admin && <NewClass subjects={subjects} teachers={teachers} me={user.id} plans={readyPlans} />;
   const none = (text: string) => <p className="text-muted">{text}</p>;
   return (
     <>
-      <PageHeader title={greeting(user.name)} lead={waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you."}><LinkButton href="/exams/new" variant="secondary">New exam</LinkButton><NewClass subjects={subjects} plans={readyPlans} /></PageHeader>
+      <PageHeader title={greeting(user.name)} lead={waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you."}><LinkButton href="/exams/new" variant="secondary">New exam</LinkButton>{add}</PageHeader>
       <div className="mb-10 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-8">
           {classes.length > 0 && <Hero next={teacherNext(home, now)}><TodayCount items={now} students={students} /></Hero>}
@@ -85,7 +86,7 @@ async function StaffHome({ user }: { user: ReadyUser }) {
       </div>
       {care.length > 0 && <Section title="Students who need you" className="mb-10"><List>{care.map((s) => <Row key={s.key} href={s.href} lead={<Avatar name={s.name} photo={s.photo} className="size-11 text-sm" />} title={s.name} sub={s.sub} end={<Badge tone="danger">{s.why}</Badge>} />)}</List></Section>}
       <Section title="This week"><Week items={week} /></Section>
-      <Section title={user.role === "admin" ? "All classes" : "Your classes"} className="mt-10" end={classes.length > 6 && more("/classes", "All classes")}>{classes.length ? <ClassList classes={classes.slice(0, 6)} showTeacher={user.role === "admin"} /> : <Empty title="Create your first class" action={<NewClass subjects={subjects} plans={readyPlans} />}>You&rsquo;ll get a code to share. Students join with it.</Empty>}</Section>
+      <Section title={user.role === "admin" ? "All classes" : "Your classes"} className="mt-10" end={classes.length > 6 && more("/classes", "All classes")}>{classes.length ? <ClassList classes={classes.slice(0, 6)} showTeacher={user.role === "admin"} /> : <Empty title={admin ? "Create your first class" : "No classes yet"} action={add}>{admin ? "You’ll get a code to share. Students join with it." : "The admin makes a class and gives it to you. It shows up here."}</Empty>}</Section>
       <Section title="How it’s going" className="mt-10"><div className="space-y-5">
       <Panel className="grid grid-cols-2 overflow-hidden md:grid-cols-4">{stats.map(([label, value, href], i) => <Link key={label} href={href} className={`border-line p-5 transition-colors hover:bg-sunken ${i % 2 ? "border-l" : ""} ${i > 1 ? "max-md:border-t" : ""} ${i === 2 ? "md:border-l" : ""}`}><span className="num block text-3xl font-semibold [font-stretch:112%]">{value}</span><span className="text-muted">{label}</span></Link>)}</Panel>
       <div className="grid items-start gap-5 lg:grid-cols-12">

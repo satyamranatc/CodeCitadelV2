@@ -5,12 +5,12 @@ import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, Id, ProjectBuildDoc, ProjectIdeaDoc, UserDoc } from "@/lib/types";
 
 export const buildId = (idea: string, user: string) => `${idea}:${user}`;
-/** Students see what is published. A teacher also sees their own drafts, and the admin sees every draft. */
-const seen = (u: ReadyUser) => (u.role === "admin" ? {} : u.role === "teacher" ? { $or: [{ published: true }, { author: u.id }] } : { published: true });
-export const mayEdit = (u: ReadyUser, idea: { author: Id }) => u.role === "admin" || (u.role === "teacher" && String(idea.author) === u.id);
+/** Everyone sees what is published. Drafts are the admin's, who is the only one to make or change an idea. */
+const seen = (u: ReadyUser) => (u.role === "admin" ? {} : { published: true });
+export const mayEdit = (u: ReadyUser) => u.role === "admin";
 
 export interface IdeaView { id: string; subject: string; title: string; summary: string; level: 1 | 2 | 3; days: number; steps: string[]; skills: string[]; links: { label: string; url: string }[]; published: boolean; by: string; canEdit: boolean }
-const view = (u: ReadyUser, i: ProjectIdeaDoc, by: string): IdeaView => ({ id: String(i._id), subject: i.subject, title: i.title, summary: i.summary, level: i.level, days: i.days, steps: i.steps, skills: i.skills, links: i.links.map((l) => ({ label: l.label, url: l.url })), published: i.published, by, canEdit: mayEdit(u, i) });
+const view = (u: ReadyUser, i: ProjectIdeaDoc, by: string): IdeaView => ({ id: String(i._id), subject: i.subject, title: i.title, summary: i.summary, level: i.level, days: i.days, steps: i.steps, skills: i.skills, links: i.links.map((l) => ({ label: l.label, url: l.url })), published: i.published, by, canEdit: mayEdit(u) });
 
 /** Every idea this person may see, with how many are building it and how far this student is. */
 export async function ideas(user: ReadyUser) {

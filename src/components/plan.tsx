@@ -68,7 +68,7 @@ export function PlanBoard({ classId, first }: { classId: string; first: PlanView
                 <summary className="flex min-h-17 items-center gap-4 px-5 py-3 [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1"><span className="block text-lg leading-snug font-semibold">{part || "Classes"}</span><span className="num block text-sm text-muted">{full ? `All ${plural(n, "class", "classes")} done` : n ? `${n} of ${list.length} done` : plural(list.length, "class", "classes")}</span></span>{full ? <Check filled className="size-7 text-brand" aria-label="Done" /> : n > 0 && <span className="w-20"><Meter value={(n / list.length) * 100} label={`${n} of ${list.length} done`} /></span>}</summary>
                 <ol className="border-t border-line">{list.map((d) => <Day key={d.id} day={d} no={days.indexOf(d) + 1} next={d === focus} {...tools} />)}</ol>
               </details></Panel>); })}</div>
-            {canTeach && <div className="mt-5 flex flex-wrap gap-2"><DayEditor {...tools} trigger={<Button variant="secondary"><Plus />Add a class at the end</Button>} part={days.at(-1)?.part ?? ""} /><ActionButton variant="quiet" action={removePlan.bind(null, { id: classId })} confirm={{ title: "Remove this syllabus?", body: "The plan, what is marked as done, and every student's answers on it are deleted. This can't be undone.", cta: "Remove syllabus" }}>Remove syllabus</ActionButton></div>}
+            {plan.canEdit && <div className="mt-5 flex flex-wrap gap-2"><DayEditor {...tools} trigger={<Button variant="secondary"><Plus />Add a class at the end</Button>} part={days.at(-1)?.part ?? ""} /><ActionButton variant="quiet" action={removePlan.bind(null, { id: classId })} confirm={{ title: "Remove this syllabus?", body: "The plan, what is marked as done, and every student's answers on it are deleted. This can't be undone.", cta: "Remove syllabus" }}>Remove syllabus</ActionButton></div>}
           </section>
         </div>
         {canTeach ? <Studio plan={plan} taught={taught.length} /> : isStudent && taught.length > 0 && <Panel className="p-5"><h2 className="text-base!">Classes to look at again</h2>{taught.some((d) => d.mark === "stuck") ? <ul className="mt-3 space-y-1">{taught.filter((d) => d.mark === "stuck").map((d) => <li key={d.id}><button type="button" onClick={() => go(d.id)} className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left hover:bg-sunken"><span className="num w-6 shrink-0 text-muted">{days.indexOf(d) + 1}</span>{d.title}</button></li>)}</ul> : <p className="mt-1.5 text-muted">When you tap &ldquo;I need help&rdquo; on a class, it is kept here until you understand it.</p>}</Panel>}
@@ -134,11 +134,13 @@ function Day({ day: d, no, next, ...t }: Tools & { day: PlanDayView; no: number;
         {plan.canTeach && <div className="-ml-3 flex flex-wrap items-center gap-1">
           {d.state !== "now" && <Button size="sm" variant="quiet" disabled={pending} onClick={() => set("now")}>{taught ? "Teach again" : "Start"}</Button>}
           {taught ? <Button size="sm" variant="quiet" disabled={pending} onClick={() => set("todo")}>Mark as not done</Button> : <Button size="sm" variant="quiet" disabled={pending} onClick={() => set("done")}>Mark as done</Button>}
+          {plan.canEdit && <>
           <DayEditor {...t} day={d} trigger={<Button size="sm" variant="quiet">Edit</Button>} part={d.part} />
           <DayEditor {...t} after={d.id} trigger={<Button size="sm" variant="quiet">Add after this</Button>} part={d.part} />
           <Button size="sm" variant="quiet" disabled={pending || no === 1} onClick={() => change(() => moveDay({ id: classId, day: d.id, by: -1 }))}>Move up</Button>
           <Button size="sm" variant="quiet" disabled={pending || no === plan.days.length} onClick={() => change(() => moveDay({ id: classId, day: d.id, by: 1 }))}>Move down</Button>
           <Modal title="Remove this class?" trigger={<Button size="sm" variant="quiet">Remove</Button>}>{(close) => <><p className="text-muted">&ldquo;{d.title}&rdquo; and students&apos; answers on it are deleted from this syllabus.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Cancel</Button><Button disabled={pending} onClick={() => change(() => removeDay({ id: classId, day: d.id }), close)}>Remove class</Button></div></>}</Modal>
+          </>}
         </div>}
       </div>
     </details></li>

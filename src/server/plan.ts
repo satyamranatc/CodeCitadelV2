@@ -30,7 +30,7 @@ export async function planView(classId: Id | string, students: Id[], user: Ready
   const people = canTeach ? await User.find({ _id: { $in: students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [];
   const nameOf = new Map(people.map((p) => [String(p._id), p.name])), days = inOrder(plan), taught = days.filter((d) => dayState(d) !== "todo");
   return {
-    name: plan.name, canTeach, isStudent: user.role === "student", classSize: students.length,
+    name: plan.name, canTeach, canEdit: user.role === "admin", isStudent: user.role === "student", classSize: students.length,
     finish: finishDate(taught.flatMap((d) => (d.startedAt ?? d.doneAt ? [+new Date((d.startedAt ?? d.doneAt)!)] : [])), days.length - taught.length),
     days: days.map((d) => ({
       id: String(d._id), part: d.part, title: d.title, goal: d.goal, points: d.points, practice: d.practice, note: d.note, link: d.link, state: dayState(d),

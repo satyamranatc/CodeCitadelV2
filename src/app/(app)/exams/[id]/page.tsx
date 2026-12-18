@@ -4,7 +4,7 @@ import { Check } from "@/components/icons";
 import { Cover } from "@/components/cover";
 import { ShareExamButton } from "@/components/share-exam";
 import { cx, LinkButton, Panel } from "@/components/ui";
-import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
+import { attemptsAllowed, defaultMonitoring, examPhase, MAX_LEAVES } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
 import { Attempt } from "@/lib/models";
 import { isStaff, requirePageUser } from "@/lib/session";
@@ -26,7 +26,7 @@ export default async function Lobby({ params }: PageProps<"/exams/[id]">) {
     `You have ${exam.duration} minutes. The timer runs on the server and keeps going if you close the page.`,
     "Answers save as you go. If you lose your connection, keep working and they send when you're back.",
     exam.negativeMarking ? `Each wrong answer loses ${exam.negativeMarking} marks. Skipped questions lose nothing.` : "There is no negative marking.",
-    ...(level === "off" ? [] : ["Your teacher can see, as it happens, when you leave this tab, leave full screen, copy or paste. Your camera and microphone are not used."]),
+    ...(level === "off" ? [] : ["Your teacher can see, as it happens, when you leave this tab, leave full screen, copy or paste. Your camera and microphone are not used.", `Stay in the ${word} until you submit. You get a warning each time you leave, and leaving more than ${MAX_LEAVES} times ends it.`]),
     ...(level === "strict" ? ["Copy and paste are blocked, and the questions are hidden outside full screen."] : []),
     ...(level === "strict" && exam.violationLimit ? [`The exam is submitted automatically after ${exam.violationLimit} alerts.`] : []),
   ];

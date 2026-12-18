@@ -135,6 +135,18 @@ export const isSignal = (s: string): s is Signal => s in SIGNALS;
 /** Copy and shortcuts matter less, and a dropped connection is nobody's fault. */
 export const countsAsViolation = (s: Signal) => SIGNALS[s].weight >= 6;
 
+/**
+ * Leaving the exam. The student is warned each time, and the one after the last warning ends the exam with the answers saved so far.
+ * Switching tab in full screen reports two things at once, so whatever comes within a few seconds is the same leaving.
+ */
+export const MAX_LEAVES = 4, SAME_LEAVE_MS = 4000;
+export const isLeaving = (s: string) => s === "tab_hidden" || s === "window_blur" || s === "fullscreen_exit";
+export function countLeaves(events: { type: string; at: Date | string | number }[]) {
+  let n = 0, last = -Infinity;
+  for (const at of events.filter((e) => isLeaving(e.type)).map((e) => +new Date(e.at)).sort((a, b) => a - b)) if (at - last > SAME_LEAVE_MS) { n++; last = at; }
+  return n;
+}
+
 export interface RiskEvent { type: string; durationMs?: number }
 /** 0–100. Repeats add less each time, and long absences add more than brief ones. */
 export function riskScore(events: RiskEvent[]) {

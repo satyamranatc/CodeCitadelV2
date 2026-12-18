@@ -82,7 +82,8 @@ test("phones without the app any more are forgotten", async () => {
 });
 test("a course is announced the first time only, and reaches the app with its diagram", async () => {
   const made = (await Course.create({ author: teacher.id, topic: "Git", title: "Git from zero", lessons: [{ id: "aaaa1111", title: "One", section: "", video: "M7lc1UVf-VE", seconds: 9, notes: "## Hi\n```diagram\nA -> B: go\n```\n? Why\n= So", links: [] }] } as object)) as unknown as { _id: Types.ObjectId }, id = String(made._id);
-  for (const on of [true, false, true]) await as(teacher, () => publishCourse({ id, on })); await settle();
+  const admin = { ...teacher, role: "admin" as const };
+  for (const on of [true, false, true]) await as(admin, () => publishCourse({ id, on })); await settle();
   expect(sent.filter((s) => s.to === phone("asha")).map((s) => s.title)).toEqual(["New course: Git from zero"]);
   const l = (await as(asha, () => view(["courses", id, "aaaa1111"], new URLSearchParams()))) as A.Lesson;
   expect(l.notes.map((n) => n.t)).toEqual(["h2", "graph", "ask"]); expect(l.notes[1]).toMatchObject({ plan: { says: "A to B, go" } }); expect(l.video).toBe("M7lc1UVf-VE");

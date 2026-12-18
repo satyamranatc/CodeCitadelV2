@@ -6,7 +6,7 @@ import { draftIdea as askForIdea } from "@/lib/ai";
 import { ProjectBuild, ProjectIdea } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ProjectIdeaDoc } from "@/lib/types";
-import { buildId, mayEdit, subjectNames } from "../projects";
+import { buildId, subjectNames } from "../projects";
 
 const refresh = () => revalidatePath("/projects", "layout");
 const lines = (max: number, long: number, what: string) => z.array(z.string().trim().max(long, `${what} can be at most ${long} characters each.`)).transform((l) => l.filter(Boolean)).pipe(z.array(z.string()).max(max, `Use at most ${max} ${what.toLowerCase()}.`));
@@ -15,14 +15,13 @@ const ideaSchema = z.object({
   steps: lines(12, 200, "Steps"), skills: lines(8, 30, "Skills"), links: zLinks, published: z.boolean(),
 });
 export async function saveIdea(input: unknown) {
-  return run(["teacher", "admin"], ideaSchema, input, async ({ id, ...d }, user) => {
+  return run(["admin"], ideaSchema, input, async ({ id, ...d }, user) => {
     if (d.published && !d.steps.length) throw new UserError("Add at least one step before you publish it.");
     // "python" and "Python" are one subject, spelt the way it was first written.
     d.subject = (await subjectNames()).find((n) => n.toLowerCase() === d.subject.toLowerCase()) ?? d.subject;
     if (id) {
       const old = await ProjectIdea.findById(id).lean<ProjectIdeaDoc>();
       if (!old) throw new UserError("That idea has been deleted.");
-      if (!mayEdit(user, old)) throw new UserError("Only the teacher who added this can change it.");
       // Ticks are kept by position, so they move with a step that moved and go when its step goes.
       if (old.steps.join("\n") !== d.steps.join("\n")) {
         const to = old.steps.map((s, i) => { const same = d.steps.indexOf(s); return same >= 0 ? same : d.steps.length === old.steps.length && !old.steps.includes(d.steps[i]!) ? i : -1; });
@@ -39,17 +38,16 @@ export async function saveIdea(input: unknown) {
   });
 }
 export async function deleteIdea(input: unknown) {
-  return run(["teacher", "admin"], z.object({ id: zId }), input, async ({ id }, user) => {
+  return run(["admin"], z.object({ id: zId }), input, async ({ id }) => {
     const old = await ProjectIdea.findById(id).lean<ProjectIdeaDoc>();
     if (!old) return;
-    if (!mayEdit(user, old)) throw new UserError("Only the teacher who added this can delete it.");
     await ProjectIdea.deleteOne({ _id: id }); await ProjectBuild.deleteMany({ idea: id });
     refresh();
     return { message: "Idea deleted" };
   });
 }
 export async function draftIdea(input: unknown) {
-  return run(["teacher", "admin"], z.object({ subject: zText(60, "The subject"), about: zOptional(300), level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }), input, async (d, user) => {
+  return run(["admin"], z.object({ subject: zText(60, "The subject"), about: zOptional(300), level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }), input, async (d, user) => {
     await rateLimit("idea-ai", user.id, 20, 3600);
     return { data: await askForIdea({ ...d, level: ["", "beginner", "intermediate", "advanced"][d.level]! }) };
   });

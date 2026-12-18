@@ -84,7 +84,7 @@ export type DayMark = "clear" | "stuck" | "";
 /** One class of the syllabus. Students get their own answer; only the teacher gets the numbers and names. */
 export interface PlanDayView { id: string; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string; state: DayState; at: At; mark: DayMark; clear: number; stuck: string[] }
 export interface PlanView {
-  name: string; canTeach: boolean; isStudent: boolean; classSize: number; days: PlanDayView[]; finish: At;
+  name: string; canTeach: boolean; /** Only the admin writes the syllabus. */ canEdit: boolean; isStudent: boolean; classSize: number; days: PlanDayView[]; finish: At;
   students: { id: string; name: string; photo?: string; clear: number; stuck: number }[];
 }
 export interface PlanChoice { key: string; name: string; about: string; days: number; parts: { name: string; titles: string[] }[] }
@@ -144,10 +144,10 @@ export interface Board { classes: { id: string; name: string }[]; rows: Standing
 
 /** The exam itself: same shape the website's exam room uses. */
 export interface Paper {
-  attemptId: string; title: string; subject: string; language: string; monitoring: "off" | "standard" | "strict"; violationLimit: number; violations: number; deadline: number; serverNow: number;
-  questions: { id: string; text: string; practical: boolean; imageUrl: string; code: string; marks: number; options: { id: string; text: string }[]; samples: { input: string; output: string }[]; selected: string | null; answerCode: string | null; marked: boolean }[];
+  attemptId: string; title: string; subject: string; language: string; monitoring: "off" | "standard" | "strict"; violationLimit: number; violations: number; /** Newer servers only. */ leaves?: number; deadline: number; serverNow: number;
+  questions: { id: string; text: string; practical: boolean; imageUrl: string; code: string; marks: number; options: { id: string; text: string }[]; samples: { input: string; output: string }[]; hidden?: number; selected: string | null; answerCode: string | null; marked: boolean }[];
 }
-export type PulseReply = { state: "ok"; deadline: number; serverNow: number; violations: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
+export type PulseReply = { state: "ok"; deadline: number; serverNow: number; violations: number; leaves?: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
 
 export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface Post { id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null; likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number }

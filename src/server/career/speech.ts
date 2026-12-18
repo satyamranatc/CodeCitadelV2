@@ -66,7 +66,8 @@ export async function speak(text: string, voice: Voice, lang: Lang): Promise<Uin
     spoken.set(said, audio);
     return audio;
   }
-  console.warn("[speak]", res?.status ?? "no answer");
+  // 402 with quota_exceeded means the Cartesia account has no credits left.
+  console.warn("[speak]", res?.status ?? "no answer", res && !res.ok ? (await res.text().catch(() => "")).slice(0, 200) : "");
   // Out of credit or a wrong key won't fix itself in seconds, so nobody waits for it again for a few minutes.
   if (res && [401, 402, 403].includes(res.status)) quietUntil = Date.now() + 300_000;
   return null;

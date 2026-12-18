@@ -8,9 +8,9 @@ import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, CourseDoc, CourseProgressDoc, Id, LessonDoc, UserDoc } from "@/lib/types";
 
 export const progressId = (course: string, user: string) => `${course}:${user}`;
-/** Every student sees what is published, whichever class they are in. A teacher also sees their own drafts, and the admin sees every draft. */
-const seen = (u: ReadyUser) => (u.role === "admin" ? {} : u.role === "teacher" ? { $or: [{ published: true }, { author: u.id }] } : { published: true });
-export const mayEditCourse = (u: ReadyUser, c: { author: Id }) => u.role === "admin" || (u.role === "teacher" && String(c.author) === u.id);
+/** Everyone sees what is published, whichever class they are in. Drafts are the admin's, who is the only one to make or change a course. */
+const seen = (u: ReadyUser) => (u.role === "admin" ? {} : { published: true });
+export const mayEditCourse = (u: ReadyUser) => u.role === "admin";
 
 const names = async (ids: Id[]) => new Map((await User.find({ _id: { $in: ids } }).select("name photo").lean<UserDoc[]>()).map((u) => [String(u._id), u]));
 const part = (l: LessonDoc) => ({ id: l.id, section: l.section, title: l.title, video: Boolean(l.video), seconds: l.seconds ?? 0, reads: Boolean(l.notes?.trim()) });
@@ -19,7 +19,7 @@ export type LessonRow = ReturnType<typeof part>;
 const card = (u: ReadyUser, c: CourseDoc, by: string, p: CourseProgressDoc | undefined, students: number) => {
   const lessons = inOrder(c.lessons).map(part), done = p?.done ?? [], left = lessons.filter((l) => !done.includes(l.id));
   return {
-    id: String(c._id), topic: c.topic, title: c.title, summary: c.summary, level: c.level, art: (c.art || "rocket") as ArtName, published: c.published, by, canEdit: mayEditCourse(u, c), students,
+    id: String(c._id), topic: c.topic, title: c.title, summary: c.summary, level: c.level, art: (c.art || "rocket") as ArtName, published: c.published, by, canEdit: mayEditCourse(u), students,
     /** A course whose lessons are all to read goes with the self-learning ones. One without lessons yet is taken for a video course. */
     reading: lessons.length > 0 && lessons.every((l) => !l.video),
     count: lessons.length, seconds: lessons.reduce((n, l) => n + l.seconds, 0), mine: p ? { done: lessons.length - left.length, percent: percentOf(done, lessons), next: (lessons.find((l) => l.id === p.last && !done.includes(l.id)) ?? left[0] ?? lessons[0])?.id ?? "", title: (lessons.find((l) => l.id === p.last && !done.includes(l.id)) ?? left[0])?.title ?? "", at: new Date(p.at).toISOString() } : null,
@@ -59,7 +59,7 @@ export async function lessonFor(user: ReadyUser, id: string, lesson: string) {
   const f = await find(user, id); if (!f) return null;
   const { c, p } = f, list = inOrder(c.lessons), i = list.findIndex((l) => l.id === lesson), l = list[i]; if (!l) return null;
   const near = (x?: LessonDoc) => (x ? { id: x.id, title: x.title } : null);
-  return { course: { id, title: c.title, art: (c.art || "rocket") as ArtName, canEdit: mayEditCourse(user, c), published: c.published, sections: bySection(list.map(part)), count: list.length }, lesson: { id: l.id, section: l.section, title: l.title, video: l.video, seconds: l.seconds ?? 0, notes: l.notes ?? "", links: (l.links ?? []).map((x) => ({ label: x.label, url: x.url })) }, n: i + 1, done: p?.done ?? [], start: p?.last === l.id ? p.place : 0, before: near(list[i - 1]), after: near(list[i + 1]) };
+  return { course: { id, title: c.title, art: (c.art || "rocket") as ArtName, canEdit: mayEditCourse(user), published: c.published, sections: bySection(list.map(part)), count: list.length }, lesson: { id: l.id, section: l.section, title: l.title, video: l.video, seconds: l.seconds ?? 0, notes: l.notes ?? "", links: (l.links ?? []).map((x) => ({ label: x.label, url: x.url })) }, n: i + 1, done: p?.done ?? [], start: p?.last === l.id ? p.place : 0, before: near(list[i - 1]), after: near(list[i + 1]) };
 }
 export type LessonView = NonNullable<Awaited<ReturnType<typeof lessonFor>>>;
 

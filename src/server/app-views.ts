@@ -202,7 +202,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
     const mine = progress.find((p) => String(p.studentId) === user.id), steps = new Set(mine?.completedSteps), seen = new Set(mine?.completedLectures.map(String)), tasks = new Set(mine?.completedAssignmentTasks);
     const ordered = <T extends { order: number }>(l: T[] | undefined) => [...(l ?? [])].sort((a, b) => a.order - b.order);
     return {
-      plan, choices: plan || !canTeach ? [] : planChoices(), student, subject: subject?.name ?? null, classSize: batch.students.length,
+      plan, choices: plan || user.role !== "admin" ? [] : planChoices(), student, subject: subject?.name ?? null, classSize: batch.students.length,
       lectures: [...batch.lectures].sort((a, b) => +new Date(b.date) - +new Date(a.date)).map((l) => ({ id: String(l._id), title: l.title, description: l.description ?? "", at: at(l.date), video: youtubeId(l.youtubeUrl ?? "") ? `https://youtu.be/${youtubeId(l.youtubeUrl)}` : l.youtubeUrl ?? "", notes: l.notesUrl ?? "", done: seen.has(String(l._id)) })),
       modules: ordered(subject?.modules).map((m) => ({ id: String(m._id), title: m.title, description: m.description ?? "", steps: m.roadmapSteps.map((s) => ({ text: s, done: steps.has(s), classDone: canTeach ? progress.filter((p) => p.completedSteps.includes(s)).length : 0 })) })),
       practice: ordered(subject?.assignments).map((a) => {

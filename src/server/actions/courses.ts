@@ -13,7 +13,8 @@ import type { CourseDoc, Id, LessonDoc } from "@/lib/types";
 import { push } from "../push";
 import { mayEditCourse, progressId, topicNames } from "../courses";
 
-const STAFF = ["teacher", "admin"] as const;
+/** Courses are the institute's own material, so only the admin makes or changes them. */
+const MAKERS = ["admin"] as const;
 const refresh = () => revalidatePath("/learn", "layout");
 const zLesson = z.string().regex(/^[\w-]{4,20}$/, "That lesson isn't here any more.");
 const zVideo = z.string().trim().max(300).transform((v, ctx) => { if (!v) return ""; const id = videoOf(v); if (!id) { ctx.addIssue({ code: "custom", message: "That isn't a YouTube link. Copy it from the Share button on YouTube." }); return z.NEVER; } return id; });
@@ -21,7 +22,7 @@ const zVideo = z.string().trim().max(300).transform((v, ctx) => { if (!v) return
 async function own(id: string, user: ReadyUser) {
   const c = await Course.findById(id).lean<CourseDoc>();
   if (!c) throw new UserError("That course has been deleted.");
-  if (!mayEditCourse(user, c)) throw new UserError("Only the teacher who made this course can change it.");
+  if (!mayEditCourse(user)) throw new UserError("Only the admin can change courses.");
   return c;
 }
 /** Writes the lessons back only if nobody changed the course meanwhile, so two open tabs can't undo each other. */
@@ -32,7 +33,7 @@ async function keep(c: CourseDoc, lessons: LessonDoc[]) {
 
 const details = z.object({ topic: zText(60, "The topic"), title: zText(100, "The title"), summary: zOptional(600), level: z.union([z.literal(1), z.literal(2), z.literal(3)]), art: z.enum(COURSE_ART as [ArtName, ...ArtName[]]).default("rocket"), learn: z.array(z.string().trim().max(160, "Each point can be at most 160 characters.")).transform((l) => l.filter(Boolean)).pipe(z.array(z.string()).max(10, "Use at most 10 points.")).default([]) });
 export async function saveCourse(input: unknown) {
-  return run([...STAFF], details.extend({ id: zId.optional() }), input, async ({ id, ...d }, user) => {
+  return run([...MAKERS], details.extend({ id: zId.optional() }), input, async ({ id, ...d }, user) => {
     // "git" and "Git" are one topic, spelt the way it was first written.
     d.topic = (await topicNames(TOPICS)).find((n) => n.toLowerCase() === d.topic.toLowerCase()) ?? d.topic;
     if (id) { await own(id, user); await Course.updateOne({ _id: id }, { $set: d }); }
@@ -42,7 +43,7 @@ export async function saveCourse(input: unknown) {
   });
 }
 export async function publishCourse(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, on: z.boolean() }), input, async ({ id, on }, user) => {
+  return run([...MAKERS], z.object({ id: zId, on: z.boolean() }), input, async ({ id, on }, user) => {
     const c = await own(id, user);
     if (on && !c.lessons.some((l) => l.video || l.notes.trim())) throw new UserError("Add at least one lesson with a video or notes before you publish.");
     await Course.updateOne({ _id: id }, { $set: { published: on, ...(on && { told: true }) } }); refresh();
@@ -54,7 +55,7 @@ async function dropPictures(ids: string[], owner: Id) {
   for (const id of ids) { const gone = await PostImage.findOneAndDelete({ _id: id, owner }).lean<{ cloud?: boolean }>(); if (gone?.cloud) await dropPhoto(id).catch(() => {}); }
 }
 export async function deleteCourse(input: unknown) {
-  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+  return run([...MAKERS], z.object({ id: zId }), input, async ({ id }, user) => {
     const c = await own(id, user);
     await Course.deleteOne({ _id: id }); await CourseProgress.deleteMany({ course: id }); await dropPictures(c.lessons.flatMap((l) => picturesIn(l.notes)), c.author); refresh();
     return { message: "Course deleted" };
@@ -71,7 +72,7 @@ async function nameOf(video: string) {
 }
 /** Many links at once, one on each line. A line may start with a name of its own: "Why Git? https://youtu.be/…" */
 export async function addLessons(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, section: zOptional(80), lines: z.string().trim().min(1, "Paste at least one YouTube link.").max(12_000) }), input, async ({ id, section, lines }, user) => {
+  return run([...MAKERS], z.object({ id: zId, section: zOptional(80), lines: z.string().trim().min(1, "Paste at least one YouTube link.").max(12_000) }), input, async ({ id, section, lines }, user) => {
     const c = await own(id, user), rows = lines.split("\n").map((l) => l.trim()).filter(Boolean);
     if (rows.length > 40) throw new UserError("Add at most 40 lessons at a time.");
     if (c.lessons.length + rows.length > MAX_LESSONS) throw new UserError(`A course can have at most ${MAX_LESSONS} lessons.`);
@@ -85,7 +86,7 @@ export async function addLessons(input: unknown) {
   });
 }
 export async function saveLesson(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, lesson: zLesson, title: zText(120, "The name"), section: zOptional(80), video: zVideo, notes: z.string().max(NOTES_MAX, `Notes can be at most ${NOTES_MAX} characters.`), links: zLinks }), input, async ({ id, lesson, ...d }, user) => {
+  return run([...MAKERS], z.object({ id: zId, lesson: zLesson, title: zText(120, "The name"), section: zOptional(80), video: zVideo, notes: z.string().max(NOTES_MAX, `Notes can be at most ${NOTES_MAX} characters.`), links: zLinks }), input, async ({ id, lesson, ...d }, user) => {
     const c = await own(id, user), old = c.lessons.find((l) => l.id === lesson);
     if (!old) throw new UserError("That lesson has been deleted.");
     await keep(c, inOrder(c.lessons.map((l) => (l.id === lesson ? { ...l, ...d, seconds: l.video === d.video ? l.seconds : 0 } : l))));
@@ -94,10 +95,10 @@ export async function saveLesson(input: unknown) {
   });
 }
 export async function moveLesson(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, lesson: zLesson, by: z.union([z.literal(1), z.literal(-1)]) }), input, async ({ id, lesson, by }, user) => { const c = await own(id, user); await keep(c, moved(c.lessons, lesson, by)); refresh(); });
+  return run([...MAKERS], z.object({ id: zId, lesson: zLesson, by: z.union([z.literal(1), z.literal(-1)]) }), input, async ({ id, lesson, by }, user) => { const c = await own(id, user); await keep(c, moved(c.lessons, lesson, by)); refresh(); });
 }
 export async function deleteLesson(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, lesson: zLesson }), input, async ({ id, lesson }, user) => {
+  return run([...MAKERS], z.object({ id: zId, lesson: zLesson }), input, async ({ id, lesson }, user) => {
     const c = await own(id, user), old = c.lessons.find((l) => l.id === lesson); if (!old) return;
     if (c.published && c.lessons.length === 1) throw new UserError("A published course needs a lesson. Hide the course first.");
     await keep(c, c.lessons.filter((l) => l.id !== lesson)); await dropPictures(picturesIn(old.notes), c.author); refresh();
@@ -106,14 +107,14 @@ export async function deleteLesson(input: unknown) {
 }
 /** How long a video is, told by the player the first time its teacher opens it. */
 export async function setLength(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, lesson: zLesson, seconds: z.number().min(1).max(86_400) }), input, async ({ id, lesson, seconds }, user) => {
+  return run([...MAKERS], z.object({ id: zId, lesson: zLesson, seconds: z.number().min(1).max(86_400) }), input, async ({ id, lesson, seconds }, user) => {
     await own(id, user); await Course.updateOne({ _id: id, lessons: { $elemMatch: { id: lesson, seconds: 0 } } }, { $set: { "lessons.$.seconds": Math.round(seconds) } }, { timestamps: false }); refresh();
   });
 }
 const MAX_PICTURE = 200_000;
 /** A diagram or screenshot for the notes. It was made small in the browser already. */
 export async function addPicture(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, data: z.string().max(280_000, "That picture is too large.") }), input, async ({ id, data }, user) => {
+  return run([...MAKERS], z.object({ id: zId, data: z.string().max(280_000, "That picture is too large.") }), input, async ({ id, data }, user) => {
     const c = await own(id, user), jpg = Buffer.from(data, "base64");
     if (jpg.length > MAX_PICTURE || jpg.length < 100 || jpg[0] !== 0xff || jpg[1] !== 0xd8 || jpg[2] !== 0xff) throw new UserError("That picture couldn't be read. Try another one.");
     await rateLimit("course-picture", user.id, 100, 86_400);
@@ -123,7 +124,7 @@ export async function addPicture(input: unknown) {
   });
 }
 export async function draftNotes(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, title: zText(120, "The name"), about: zOptional(3000) }), input, async ({ id, title, about }, user) => {
+  return run([...MAKERS], z.object({ id: zId, title: zText(120, "The name"), about: zOptional(3000) }), input, async ({ id, title, about }, user) => {
     const c = await own(id, user); await rateLimit("course-ai", user.id, 30, 3600);
     return { data: await askForNotes({ course: c.title, topic: c.topic, title, about }) };
   });
