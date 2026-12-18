@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "708154436405",
+    "firebase_url": "https://web-search-ff1fc.firebaseio.com",
+    "project_id": "web-search-ff1fc",
+    "storage_bucket": "web-search-ff1fc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:708154436405:android:1baf9eb6ba179a94cc7a7c",
+        "android_client_info": {
+          "package_name": "com.codecitadel.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4xVEqW0hQuPeycjdJOCs8RQInGrdgXFQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
