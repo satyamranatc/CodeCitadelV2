@@ -79,3 +79,9 @@ test("two posts a day at most, even when asked together, and every teacher is fo
   await aethriaRound(); await aethriaRound(); expect((await Member.findById(bot).lean())!.following.map(String)).toContain(teacher.id); expect(await Notice.countDocuments({ to: teacher.id, from: bot, kind: "follow" })).toBe(1);
   vi.unstubAllGlobals();
 });
+
+test("posts another app saved under the same name don't stop Aethria from writing", async () => {
+  ai.said = { text: "A variable is a box with a name on it, like the steel dabba in your kitchen. You write rice on the lid, and everyone finds it. Try naming three boxes in your next program.", card: null, tags: [] };
+  await Post.collection.insertMany([0, 1, 2].map(() => ({ author: new Types.ObjectId(bot), content: "from the other app", createdAt: new Date(), updatedAt: new Date() })));
+  expect(await aethriaPosts({ gapHours: 4 })).toBeTruthy();
+});

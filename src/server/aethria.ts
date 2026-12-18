@@ -165,7 +165,7 @@ async function stories(): Promise<Story[]> {
 }
 
 const draft = z.object({ text: z.coerce.string().trim().min(80), pick: z.coerce.number().int().nullish().catch(null), card: z.object({ title: z.coerce.string().trim().min(4).max(60), points: z.array(z.coerce.string().trim().min(4).max(90)).length(3) }).nullish().catch(null), tags: z.array(z.coerce.string()).nullish().catch(null) });
-const HOW = `Write one post for the community: 350 to 650 characters, 2 or 3 short paragraphs with an empty line between them. Start with something from everyday life that a 15 year old in India knows, then the idea, then why it's worth knowing. End with one small thing to try or one real question. Never invent a fact, a number or a quote. No hashtags and no links: the link is added after your words.`;
+const HOW = `Write one post for the community: 350 to 650 characters, 2 or 3 short paragraphs with an empty line between them. Start with something from everyday life that a 15 year old in India knows, then the idea, then why it's worth knowing. The everyday thing has to work the same way as the idea, so that someone could explain the idea with it. If it only sounds similar, take another one. Say one idea and say it exactly right. End with one small thing to try or one real question. Never invent a fact, a number or a quote. No hashtags and no links: the link is added after your words.`;
 const START = ["python", "javascript", "java", "react", "html", "css", "sql", "ai", "devops", "git", "dsa", "webdev", "powerbi", "research", "selflearning", "life"];
 
 async function keepPicture(owner: string, png: Buffer): Promise<PostDoc["image"]> {
@@ -205,7 +205,7 @@ const DAILY = 2;
 export async function aethriaPosts({ gapHours = 6 } = {}) {
   try {
     if (!groqConfigured()) return null;
-    const me = await ensureAethria(), day = dayKey(new Date()), before = await Post.find({ author: me }).sort({ _id: -1 }).limit(90).select("text createdAt").lean<PostDoc[]>();
+    const me = await ensureAethria(), day = dayKey(new Date()), before = await Post.find({ author: me, ...OUR_POST }).sort({ _id: -1 }).limit(90).select("text createdAt").lean<PostDoc[]>();
     const today = before.filter((p) => dayKey(new Date(p.createdAt)) === day).length;
     if (today >= DAILY || (before[0] && Date.now() - +new Date(before[0].createdAt) < gapHours * 3600_000) || !(await within("aethria-post", `${day}:${today}`, 1, 600))) return null;
     return today === 0 ? await postLesson(me, before) : ((await postStory(me, before).catch(warn("story"))) ?? (await postLesson(me, before)));
