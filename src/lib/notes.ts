@@ -2,8 +2,7 @@ import type { ArtName } from "./roadmaps";
 import data from "./subjects.json";
 
 /**
- * Notes anyone can read, by subject and chapter. The chapter lists are each subject's own roadmap; the DevOps one follows
- * Satyam Rana's Deploybook. To publish a chapter, give it a `body`: "Coming soon" goes away and Google may list the page.
+ * Notes anyone can read, by subject and chapter. The chapter lists are each subject's own roadmap. To publish a chapter, give it a `body`: "Coming soon" goes away and Google may list the page.
  */
 export interface Chapter { slug: string; title: string; about: string; covers: string[]; guides?: [name: string, url: string][]; /** A long subject is split into parts. The name stands above the first chapter of each. */ part?: string; body?: true }
 export interface NotesSubject { slug: string; name: string; chapters: Chapter[]; /** Reading time of all that is written. `npm run notes` fills it in. */ minutes?: number }
@@ -27,4 +26,3 @@ export const LOOKS: Record<string, [art: ArtName, plain: string]> = {
 };
 export const notesFor = (slug: string) => SUBJECTS.find((s) => s.slug === slug);
 export const isReady = (s: NotesSubject) => s.chapters.some((c) => c.body);
-export const DEPLOYBOOK = "https://satyamranatc.github.io/DevOpsGuide/";

@@ -3231,204 +3231,428 @@
   "chapters": [
    {
     "slug": "foundations",
-    "title": "Foundations",
-    "about": "The basics everything else sits on.",
+    "title": "What DevOps Is",
+    "about": "Why “it works on my machine” isn’t enough, and the whole road from your laptop to the world.",
     "covers": [
-     "What is DevOps?",
-     "Linux for beginners",
-     "Networking basics",
-     "Git and GitHub",
-     "Shell scripting",
-     "YAML and JSON"
+     "“It works on my machine”",
+     "The road of your code",
+     "Four habits matter more than tools",
+     "How do you know you’re good at it?",
+     "What you should know first",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "Git and GitHub",
-      "https://satyamranatc.github.io/DevOpsGuide/github.html"
-     ],
-     [
-      "Shell scripting",
-      "https://satyamranatc.github.io/DevOpsGuide/shell.html"
-     ]
-    ]
+    "part": "Foundations",
+    "body": true
+   },
+   {
+    "slug": "linux-on-a-server",
+    "title": "Linux on a Server",
+    "about": "No mouse, no windows, only a blinking cursor. The commands you really need.",
+    "covers": [
+     "Why a server has no mouse",
+     "Where am I?",
+     "Finding the needle",
+     "Who may do what: permissions",
+     "Installing and looking after programs",
+     "Five questions for a sick server",
+     "Check yourself"
+    ],
+    "part": "Foundations",
+    "body": true
+   },
+   {
+    "slug": "shell-scripting",
+    "title": "Shell Scripting",
+    "about": "Ten commands you type every morning become one. Every example here was really run.",
+    "covers": [
+     "Your commands in a file",
+     "Giving it something: arguments",
+     "Did it work? Exit codes",
+     "Again and again: loops",
+     "Where the output goes",
+     "The safety belt",
+     "A real one: backup with cleaning up",
+     "Every night at two: cron",
+     "Check yourself"
+    ],
+    "part": "Foundations",
+    "body": true
+   },
+   {
+    "slug": "yaml-and-json",
+    "title": "YAML and JSON",
+    "about": "Two ways to write down settings. Every tool that follows speaks one of them.",
+    "covers": [
+     "Why settings have their own language",
+     "Only three things exist",
+     "Reading JSON in the terminal: jq",
+     "Where YAML bites",
+     "Long texts",
+     "Is it right? Check before you send",
+     "Check yourself"
+    ],
+    "part": "Foundations",
+    "body": true
    },
    {
     "slug": "cloud-with-aws",
-    "title": "Cloud with AWS",
-    "about": "Rent computers, storage and networks by the hour.",
+    "title": "Cloud and AWS Essentials",
+    "about": "Rent a computer for an hour, know who may touch it, and never get a shocking bill.",
     "covers": [
-     "AWS essentials",
-     "IAM: who can do what",
-     "EC2 servers",
-     "Nginx web server",
-     "S3 storage",
-     "VPC networking",
-     "Load balancers",
-     "Auto Scaling",
-     "Route 53 and DNS"
+     "Why rent?",
+     "The city of AWS",
+     "Regions and availability zones",
+     "Who may do what: IAM",
+     "Before anything else: a budget",
+     "The command line",
+     "Who looks after what?",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "AWS essentials",
-      "https://satyamranatc.github.io/DevOpsGuide/aws.html"
-     ],
-     [
-      "EC2 servers",
-      "https://satyamranatc.github.io/DevOpsGuide/ec2.html"
-     ],
-     [
-      "Nginx web server",
-      "https://satyamranatc.github.io/DevOpsGuide/nginx.html"
-     ]
-    ]
+    "part": "Cloud with AWS",
+    "body": true
+   },
+   {
+    "slug": "ec2-servers",
+    "title": "EC2: Your First Server",
+    "about": "Start a computer in Mumbai, sign in from your laptop, and give it back when you’re done.",
+    "covers": [
+     "A room in a hotel",
+     "Reading t3.micro",
+     "Starting one",
+     "Signing in",
+     "Stop, reboot, terminate",
+     "What does it cost?",
+     "When it doesn’t connect",
+     "The same as commands",
+     "Check yourself"
+    ],
+    "part": "Cloud with AWS",
+    "body": true
+   },
+   {
+    "slug": "nginx-web-server",
+    "title": "Nginx: the Person at the Door",
+    "about": "Serve pages, pass requests on to your app, and get the little lock in the browser.",
+    "covers": [
+     "Why put something in front?",
+     "Where things are",
+     "A site made of files",
+     "Passing on to your app",
+     "Several kitchens: load balancing",
+     "The lock: HTTPS in two minutes",
+     "Smaller and faster",
+     "The numbers on the red page",
+     "Check yourself"
+    ],
+    "part": "Cloud with AWS",
+    "body": true
+   },
+   {
+    "slug": "growing-on-aws",
+    "title": "Growing on AWS: Network, Storage, Load Balancer",
+    "about": "From one lonely server to an app that survives a broken one.",
+    "covers": [
+     "What’s wrong with one server?",
+     "VPC: your own land",
+     "S3: the storage hall",
+     "RDS: a database without night shifts",
+     "The load balancer and the manager",
+     "Route 53: the name",
+     "You don’t need all of this",
+     "Check yourself"
+    ],
+    "part": "Cloud with AWS",
+    "body": true
    },
    {
     "slug": "containers",
-    "title": "Containers",
-    "about": "Pack your app so it runs the same everywhere.",
+    "title": "Docker: an App in a Lunch Box",
+    "about": "Pack your app with everything it needs, so it runs the same everywhere.",
     "covers": [
-     "Docker",
-     "Docker Compose",
-     "Container registries and ECR",
-     "Building small, safe images"
+     "The end of “works on my machine”",
+     "Container or virtual machine?",
+     "Four words, then it’s easy",
+     "Your own box",
+     "Why package.json first?",
+     "Things that must stay: volumes",
+     "Every day",
+     "When it goes wrong",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "Docker",
-      "https://satyamranatc.github.io/DevOpsGuide/docker.html"
-     ]
-    ]
+    "part": "Containers",
+    "body": true
+   },
+   {
+    "slug": "small-safe-images-and-registries",
+    "title": "Small, Safe Images and Registries",
+    "about": "From 1.5 GB to 150 MB, without secrets inside, and into a shop for images.",
+    "covers": [
+     "Why small?",
+     "Two rooms: multi-stage builds",
+     "Which base?",
+     "Five rules for a safe image",
+     "Ask the box how it feels",
+     "Tags: names for versions",
+     "Into the shop: Docker Hub and ECR",
+     "Check yourself"
+    ],
+    "part": "Containers",
+    "body": true
+   },
+   {
+    "slug": "docker-compose",
+    "title": "Docker Compose: Several Boxes Together",
+    "about": "App, database and cache with one command, for you and everyone in your team.",
+    "covers": [
+     "Three boxes, nine commands?",
+     "The file",
+     "The name is the address",
+     "Started isn’t ready",
+     "Two files: for you and for live",
+     "Every day",
+     "Check yourself"
+    ],
+    "part": "Containers",
+    "body": true
    },
    {
     "slug": "kubernetes",
-    "title": "Kubernetes",
-    "about": "From core architecture and YAML to Amazon EKS, storage and projects.",
+    "title": "Kubernetes: the Idea and the Parts",
+    "about": "Who looks after two hundred containers at night? The words, the parts, and your first pod.",
     "covers": [
-     "Basics and architecture",
-     "Deployments and rollouts",
-     "Services, Ingress and CoreDNS",
-     "Storage with PV, PVC and EBS",
-     "ConfigMaps, Secrets and probes",
-     "Troubleshooting pods",
-     "Amazon EKS, HPA and Helm",
-     "EKS and ECR commands"
+     "When Compose isn’t enough",
+     "The restaurant",
+     "Head office and kitchens",
+     "A cluster on your laptop",
+     "Your first pod",
+     "Do you need it?",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "Basics and architecture",
-      "https://satyamranatc.github.io/DevOpsGuide/kubernetes.html"
-     ],
-     [
-      "Deployments and rollouts",
-      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
-     ],
-     [
-      "Services, Ingress and CoreDNS",
-      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
-     ],
-     [
-      "Storage with PV, PVC and EBS",
-      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
-     ],
-     [
-      "ConfigMaps, Secrets and probes",
-      "https://satyamranatc.github.io/DevOpsGuide/k8s-workloads.html"
-     ],
-     [
-      "Troubleshooting pods",
-      "https://satyamranatc.github.io/DevOpsGuide/eks.html"
-     ],
-     [
-      "Amazon EKS, HPA and Helm",
-      "https://satyamranatc.github.io/DevOpsGuide/eks.html"
-     ],
-     [
-      "EKS and ECR commands",
-      "https://satyamranatc.github.io/DevOpsGuide/eks-commands.html"
-     ]
-    ]
+    "part": "Kubernetes",
+    "body": true
+   },
+   {
+    "slug": "deployments-services-and-ingress",
+    "title": "Deployments, Services and Ingress",
+    "about": "Three copies that stay alive, one address that never changes, and a new version without a break.",
+    "covers": [
+     "Deployment: the standing order",
+     "Labels are the glue",
+     "A new version without a break",
+     "Service: one number for all",
+     "One front door for many apps: Ingress",
+     "Everything in one go",
+     "Check yourself"
+    ],
+    "part": "Kubernetes",
+    "body": true
+   },
+   {
+    "slug": "storage-settings-and-health",
+    "title": "Storage, Settings and Health Checks",
+    "about": "Data that survives, passwords outside the image, and three questions every pod should answer.",
+    "covers": [
+     "Settings don’t belong in the box",
+     "Storage: a cupboard that stays",
+     "Three questions: probes",
+     "How much may it eat?",
+     "Tidy rooms: namespaces",
+     "Check yourself"
+    ],
+    "part": "Kubernetes",
+    "body": true
+   },
+   {
+    "slug": "kubernetes-troubleshooting",
+    "title": "When a Pod Won’t Run",
+    "about": "Four commands, six famous errors, and how you find the reason in two minutes.",
+    "covers": [
+     "Always the same four steps",
+     "Where is it stuck?",
+     "ImagePullBackOff",
+     "CrashLoopBackOff",
+     "It runs, but I can’t reach it",
+     "No shell in the box?",
+     "What happened in the last hour?",
+     "Check yourself"
+    ],
+    "part": "Kubernetes",
+    "body": true
+   },
+   {
+    "slug": "amazon-eks-and-helm",
+    "title": "Amazon EKS, Autoscaling and Helm",
+    "about": "Let AWS run the head office, let the cluster grow by itself, and install big things in one line.",
+    "covers": [
+     "Why pay for a head office?",
+     "Making a cluster",
+     "Your app from ECR to the internet",
+     "Growing by itself",
+     "Helm: the app store",
+     "Tidying up, in the right order",
+     "Eight small projects, in this order",
+     "Check yourself"
+    ],
+    "part": "Kubernetes",
+    "body": true
    },
    {
     "slug": "ci-cd",
-    "title": "CI/CD",
-    "about": "Test and ship your code automatically.",
+    "title": "CI/CD and GitHub Actions",
+    "about": "A robot that tests and ships after every push, and the file that tells it how.",
     "covers": [
-     "What is CI/CD?",
-     "GitHub Actions: React and Express to EC2",
-     "Jenkins",
-     "GitLab CI",
-     "ArgoCD and GitOps",
-     "AWS CodePipeline"
+     "What people do by hand, they forget",
+     "The robot at GitHub",
+     "When should it start?",
+     "Secrets",
+     "Fast and cheap",
+     "It’s green here and red there",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "GitHub Actions: React and Express to EC2",
-      "https://satyamranatc.github.io/DevOpsGuide/cicd.html"
-     ]
-    ]
+    "part": "Ship it automatically",
+    "body": true
+   },
+   {
+    "slug": "react-and-express-to-ec2",
+    "title": "Project: React and Express to EC2",
+    "about": "Push, and three minutes later it’s live. And if it’s broken, it goes back by itself.",
+    "covers": [
+     "What we’re building",
+     "Step 1: the API, with a test",
+     "Step 2: two boxes",
+     "Step 3: the server",
+     "Step 4: a key only for the robot",
+     "Step 5: the pipeline",
+     "Going back",
+     "When it doesn’t work",
+     "Check yourself"
+    ],
+    "part": "Ship it automatically",
+    "body": true
+   },
+   {
+    "slug": "jenkins-gitlab-and-gitops",
+    "title": "Jenkins, GitLab, CodePipeline and ArgoCD",
+    "about": "The other names in the job ads. The idea is always the same, only the spelling changes.",
+    "covers": [
+     "One idea, many names",
+     "Jenkins: the old workhorse",
+     "GitLab CI: everything in one house",
+     "AWS CodePipeline",
+     "GitOps: the cluster fetches it itself",
+     "Which one should you learn?",
+     "Check yourself"
+    ],
+    "part": "Ship it automatically",
+    "body": true
    },
    {
     "slug": "infrastructure-as-code",
-    "title": "Infrastructure as code",
-    "about": "Build whole servers and networks from a text file.",
+    "title": "Terraform: Servers from a Text File",
+    "about": "Write down what you want, press Enter, and AWS builds it. And tears it down again just as easily.",
     "covers": [
-     "Terraform",
-     "Terraform modules and state",
-     "Ansible",
-     "AWS CloudFormation"
+     "Who remembers what was clicked?",
+     "Five words",
+     "A server that can really be reached",
+     "Four commands",
+     "Not twice the same: variables",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "Terraform",
-      "https://satyamranatc.github.io/DevOpsGuide/terraform.html"
-     ]
-    ]
+    "part": "Infrastructure as code",
+    "body": true
+   },
+   {
+    "slug": "terraform-state-modules-and-ansible",
+    "title": "State, Modules, Ansible and CloudFormation",
+    "about": "Terraform in a team, building blocks you use again, and the tool that furnishes the server.",
+    "covers": [
+     "The notebook: state",
+     "Building blocks: modules",
+     "In a pipeline",
+     "Ansible: furnishing the house",
+     "CloudFormation: Amazon’s own",
+     "Check yourself"
+    ],
+    "part": "Infrastructure as code",
+    "body": true
    },
    {
     "slug": "monitoring",
-    "title": "Monitoring",
-    "about": "See what your apps are doing, and know when they break.",
+    "title": "Prometheus and Grafana",
+    "about": "Know that something is wrong before your users write to you.",
     "covers": [
-     "Prometheus",
-     "Grafana dashboards",
-     "Logging with ELK",
-     "Alerts and on-call",
-     "Tracing with OpenTelemetry"
+     "Flying without instruments",
+     "Two programs, two jobs",
+     "Start it on your laptop",
+     "Asking questions: PromQL",
+     "What should you look at?",
+     "Wake me up, but only if it matters",
+     "Check yourself"
     ],
-    "guides": [
-     [
-      "Grafana dashboards",
-      "https://satyamranatc.github.io/DevOpsGuide/grafana.html"
-     ]
-    ]
+    "part": "Monitoring",
+    "body": true
+   },
+   {
+    "slug": "logs-alerts-and-tracing",
+    "title": "Logs, Alerts and Tracing",
+    "about": "The diary of your app, a request followed on its way, and a phone that rings only for a reason.",
+    "covers": [
+     "A good diary",
+     "Collecting all the diaries",
+     "Tracing: following one request",
+     "Alerts that people don’t mute",
+     "On-call: when it rings",
+     "Check yourself"
+    ],
+    "part": "Monitoring",
+    "body": true
    },
    {
     "slug": "security",
-    "title": "Security",
-    "about": "Keep your code, secrets and servers safe.",
+    "title": "Security: Secrets, Trivy and SonarQube",
+    "about": "Build the checks into the road, so that nobody has to remember them.",
     "covers": [
-     "DevSecOps basics",
-     "Secrets with Vault",
-     "Image scanning with Trivy",
-     "Code quality with SonarQube"
+     "Not at the end",
+     "Secrets: where do they live?",
+     "Foreign code: packages",
+     "The image: Trivy",
+     "The code: SonarQube",
+     "The little list for every server",
+     "Check yourself"
     ],
-    "guides": []
+    "part": "Safe and sound",
+    "body": true
    },
    {
     "slug": "reliability",
-    "title": "Reliability",
-    "about": "Keep things running, and ship without fear.",
+    "title": "Reliability: SRE, Safe Releases and Costs",
+    "about": "How reliable is reliable enough? Ship without fear, survive a fire, and pay less for it.",
     "covers": [
-     "SRE basics",
-     "Deployment strategies",
-     "Microservices architecture",
+     "100 percent is the wrong goal",
+     "Going live without fear",
+     "One big app or many small ones?",
+     "The fire: disaster recovery",
      "Saving money on AWS",
-     "Disaster recovery",
-     "Capstone: ship a full app"
+     "Check yourself"
     ],
-    "guides": []
+    "part": "Safe and sound",
+    "body": true
+   },
+   {
+    "slug": "project-cheat-sheet-and-interview",
+    "title": "Project, Cheat Sheet and Interview Questions",
+    "about": "One project that shows everything, all commands on one page, and the questions you’ll be asked.",
+    "covers": [
+     "The big project: your app, all the way",
+     "Cheat sheet",
+     "Interview questions",
+     "In which order should you learn?"
+    ],
+    "part": "Safe and sound",
+    "body": true
    }
-  ]
+  ],
+  "minutes": 121
  },
  {
   "slug": "git",
@@ -3442,8 +3666,12 @@
      "A photo album of your project",
      "Git and GitHub are not the same",
      "Three places: folder, staging area, history",
-     "Installing and telling Git your name"
-    ]
+     "Installing and telling Git your name",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Save your work",
+    "body": true
    },
    {
     "slug": "your-first-commits",
@@ -3451,23 +3679,34 @@
     "about": "init, status, add, commit and log: the five commands of every day.",
     "covers": [
      "Starting a project",
+     "The loop of every day",
      "What has changed?",
      "Choosing what goes in",
      "Writing a message people understand",
-     "Files Git should not see: .gitignore"
-    ]
+     "Files Git should not see: .gitignore",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Save your work",
+    "body": true
    },
    {
     "slug": "undoing-things",
     "title": "Undoing Things Without Fear",
     "about": "Wrong file, wrong message, wrong commit: the calm way back for each of them.",
     "covers": [
+     "First ask: how far did it get?",
      "Not added yet",
      "Added, but not committed",
      "Committed, but not pushed",
+     "reset: soft, mixed and hard",
      "Already pushed: revert",
-     "reset: soft, mixed and hard"
-    ]
+     "Help, I used --hard",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Save your work",
+    "body": true
    },
    {
     "slug": "branching-and-merging",
@@ -3477,8 +3716,12 @@
      "A branch is only a sticky note",
      "Making and changing branches",
      "Fast-forward and three-way merge",
-     "Cleaning up old branches"
-    ]
+     "Cleaning up old branches",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work side by side",
+    "body": true
    },
    {
     "slug": "merge-conflicts",
@@ -3487,31 +3730,48 @@
     "covers": [
      "Why it happens",
      "Reading the marks",
-     "Solving it in VS Code",
-     "How to have fewer of them"
-    ]
+     "Solving it, step by step",
+     "No conflict, and still broken",
+     "How to have fewer of them",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work side by side",
+    "body": true
    },
    {
     "slug": "remote-repositories-and-collaboration",
     "title": "GitHub: Push, Pull and Clone",
     "about": "Put your project online, and get it on any other computer.",
     "covers": [
+     "A second home for your work",
      "remote, push and pull",
      "fetch and pull",
      "HTTPS, SSH and keys",
-     "When a push is rejected"
-    ]
+     "When a push is rejected",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with others",
+    "body": true
    },
    {
     "slug": "pull-requests-and-team-work",
     "title": "Pull Requests and Working in a Team",
     "about": "How real teams put their code together, from the first branch to the review.",
     "covers": [
+     "Nobody pushes to main",
      "Fork or branch?",
      "A good pull request",
      "Giving and taking a review",
-     "How teams name their branches"
-    ]
+     "Three buttons for merging",
+     "Let a machine check first",
+     "How teams name their branches",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with others",
+    "body": true
    },
    {
     "slug": "rebase-stash-and-cherry-pick",
@@ -3522,19 +3782,29 @@
      "The rule you never break",
      "stash",
      "cherry-pick",
-     "Joining small commits"
-    ]
+     "Joining small commits",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Power tools",
+    "body": true
    },
    {
     "slug": "advanced-git-tools-and-recovery",
     "title": "Rescue: Getting Lost Work Back",
     "about": "You deleted a branch or used reset --hard. It is probably still there.",
     "covers": [
-     "reflog",
+     "Nothing is gone yet",
+     "reflog: the diary",
      "Who wrote this line, and why?",
      "Finding the commit that broke it: bisect",
-     "A password in the history: what now?"
-    ]
+     "A password in the history: what now?",
+     "Small helpers",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Power tools",
+    "body": true
    },
    {
     "slug": "project-and-interview-questions",
@@ -3544,9 +3814,12 @@
      "Project: your first open source contribution",
      "The cheat sheet",
      "Interview questions"
-    ]
+    ],
+    "part": "Power tools",
+    "body": true
    }
-  ]
+  ],
+  "minutes": 47
  },
  {
   "slug": "api-testing",

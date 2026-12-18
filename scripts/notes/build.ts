@@ -1,7 +1,7 @@
 /**
  * Turns the chapters in scripts/notes/<subject>/ into what the site shows: `npm run notes`. Write there, never in the JSON.
  * Every ```run block is really run. SQL goes through MySQL and its result is kept in results.json, so only new or changed ones run again.
- * Python and Java run on this computer. `in=Asha|20` after ```run is what the reader types. One subject only: `npm run notes python`.
+ * Python, Java and the terminal of the Git and DevOps notes run on this computer. There, `file=name` after ``` also puts the block into the folder of every example below it. `in=Asha|20` after ```run is what the reader types. One subject only: `npm run notes python`.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,19 +11,20 @@ import { readRun, withTables } from "../../src/lib/sql-result";
 import { runMysql, type Ran } from "./mysql";
 import { runJava } from "./java";
 import { runPython } from "./python";
+import { runShell, splitSetup } from "./shell";
 
-const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : "", keep = `${dir}/results.json`;
+const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : "", keep = `${dir}/results.json`;
 const saved: Record<string, Ran> = existsSync(keep) ? JSON.parse(readFileSync(keep, "utf8")) : {};
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url").slice(0, 16);
 type Code = Extract<Block, { t: "code" }>;
-interface Job { at: string; code: Code; program: string; fails: boolean }
+interface Job { at: string; code: Code; program: string; fails: boolean; files: Record<string, string> }
 const jobs: Job[] = [];
 
 /** Curly quotes in the words, never inside code. */
 const curl = (s: string) => s.replace(/`[^`]*`|"|'/g, (m, at: number) => (m.length > 1 ? m : /[\s(*]|^$/.test(s.slice(Math.max(0, at - 1), at)) && s[at + 1] !== undefined && /[^\s,.]/.test(s[at + 1]!) ? (m === '"' ? "“" : "‘") : m === '"' ? "”" : "’"));
 const curlAll = (b: Block): Block => b.t === "code" ? b : b.t === "ul" || b.t === "ol" ? { ...b, items: b.items.map(curl) } : b.t === "table" ? { ...b, head: b.head.map(curl), rows: b.rows.map((r) => r.map(curl)) } : b.t === "art" ? { ...b, caption: curl(b.caption), data: JSON.parse(JSON.stringify(b.data).replace(/(\p{L})'(?=\p{L})/gu, "$1’")) } : b.t === "ask" || b.t === "try" ? { ...b, q: curl(b.q) } : "text" in b ? { ...b, text: curl(b.text) } : b;
 
-function parse(text: string, at: string): Block[] {
+function parse(text: string, at: string, files: Record<string, string> = {}): Block[] {
   const L = text.split("\n"), out: Block[] = []; let i = 0;
   const special = (l: string) => /^(#|```|:::|@art|\||- |\d+\. )/.test(l) || !l.trim();
   while (i < L.length) {
@@ -34,15 +35,16 @@ function parse(text: string, at: string): Block[] {
     if (l.startsWith("```")) {
       const [head = "", typed] = l.slice(3).split(" in="), [kind = "", ...flags] = head.trim().split(" "), from = ++i;
       while (i < L.length && L[i] !== "```") i++;
-      const sql = L.slice(from, i++).join("\n"), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(flags.includes("away") && { away: true }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: isJava ? "java" : "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
-      if (kind === "run") jobs.push({ at: where, code, program: lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails") });
+      const typedIn = L.slice(from, i++).join("\n"), sql = isShell ? splitSetup(typedIn)[1] : typedIn, named = flags.find((f) => f.startsWith("file="))?.slice(5), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(flags.includes("away") && { away: true }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: isShell ? "bash" : isJava ? "java" : "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
+      if (kind === "run") jobs.push({ at: where, code, program: isShell ? typedIn : lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails"), files: { ...files } });
+      if (named) files[named] = `${sql}\n`;
       out.push(code); continue;
     }
     if (l.startsWith("::: ")) {
       const [, kind = "", q = ""] = /^::: (\w+) ?(.*)/.exec(l)!, from = ++i;
       while (i < L.length && L[i] !== ":::") i++;
       if (i >= L.length) throw new Error(`${where}: this ::: is never closed`);
-      const blocks = parse(L.slice(from, i++).join("\n"), where);
+      const blocks = parse(L.slice(from, i++).join("\n"), where, files);
       if (kind === "ask" || kind === "try") out.push({ t: kind, q, blocks });
       else if (kind === "class" || kind === "mistake" || kind === "remember") out.push({ t: "note", kind, blocks });
       else throw new Error(`${where}: what is "${kind}"?`);
@@ -92,7 +94,7 @@ async function main() {
 async function runHere() {
   let bad = 0; const java = isJava ? await runJava(jobs.map((j) => ({ program: j.program, input: j.code.input ?? "" }))) : [];
   for (const [i, j] of jobs.entries()) {
-    const { out, error } = java[i] ?? runPython(j.program, j.code.input ?? "", SUBJECT === "ai");
+    const { out, error } = java[i] ?? (isShell ? runShell(j.program, j.files) : undefined) ?? runPython(j.program, j.code.input ?? "", SUBJECT === "ai");
     if (Boolean(error) !== j.fails) { bad++; console.error(`${j.at}: ${j.fails ? "should have failed but didn't" : error}`); }
     if (!out && !error) { bad++; console.error(`${j.at}: prints nothing`); }
     if (out) j.code.print = out;
