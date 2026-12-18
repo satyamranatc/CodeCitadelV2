@@ -6,7 +6,7 @@ import type { AttemptDoc } from "@/lib/types";
 import { finalize, openAttempt, pulse, submit, sweepOverdue } from "@/server/exams";
 import { leaderboard } from "@/server/leaderboard";
 import { monitorSnapshot } from "@/server/monitor";
-import { attemptForPage } from "@/server/results";
+import { attemptForPage, examResults } from "@/server/results";
 import { vi } from "vitest";
 
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
@@ -65,6 +65,24 @@ test("strict exams submit at the alert limit", async () => {
   const p = await openAttempt(examId, student, A), s = { type: "tab_hidden", agoMs: 0, durationMs: 0, detail: "" };
   expect((await pulse(p.attemptId, student, { ...idle, deviceId: A, signals: [s] })).state).toBe("ok");
   expect(await pulse(p.attemptId, student, { ...idle, deviceId: A, signals: [s, { ...s, type: "made_up" }] })).toEqual({ state: "submitted", reason: "violations" });
+});
+test("leaving is counted by the server, and the fifth time ends the exam with the saved answers", async () => {
+  await Exam.updateOne({ _id: examId }, { monitoring: "standard" });
+  const p = await openAttempt(examId, student, A), left = (secondsAgo: number) => [{ type: "fullscreen_exit", agoMs: secondsAgo * 1000, durationMs: 0, detail: "" }, { type: "tab_hidden", agoMs: secondsAgo * 1000 - 300, durationMs: 0, detail: "" }];
+  expect(p.leaves).toBe(0);
+  await pulse(p.attemptId, student, { ...idle, deviceId: A, answers: [{ questionId: qid[0]!, selected: "B" }] });
+  for (const [i, ago] of [50, 40, 30, 20].entries()) expect(await pulse(p.attemptId, student, { ...idle, deviceId: A, signals: left(ago) })).toMatchObject({ state: "ok", leaves: i + 1 });
+  expect((await openAttempt(examId, student, A)).leaves).toBe(4);
+  expect(await pulse(p.attemptId, student, { ...idle, deviceId: A, signals: left(10) })).toEqual({ state: "submitted", reason: "left" });
+  const a = (await read(p.attemptId))!;
+  expect([a.status, a.submitReason, a.score]).toEqual(["auto-submitted", "left", 2]);
+  const { rows, stats } = await examResults((await Exam.findById(examId).lean())!);
+  expect([rows[0]!.leaves, rows[0]!.reason, stats[0]!.wrong]).toEqual([5, "left", 0]);
+});
+test("nobody is sent out of an exam that isn't monitored", async () => {
+  await Exam.updateOne({ _id: examId }, { monitoring: "off" });
+  const p = await openAttempt(examId, student, A);
+  for (const ago of [60, 50, 40, 30, 20, 10]) expect((await pulse(p.attemptId, student, { ...idle, deviceId: A, signals: [{ type: "tab_hidden", agoMs: ago * 1000, durationMs: 0, detail: "" }] })).state).toBe("ok");
 });
 test("time is enforced by the server, and abandoned attempts are closed", async () => {
   const p = await openAttempt(examId, student, A);

@@ -5,8 +5,8 @@ import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import {
-  allDone, attemptsAllowed, countsAsViolation, deadlineOf, defaultMonitoring, examPhase, gradeAnswers, isOverdue, isSignal,
-  seededShuffle, tally,
+  allDone, attemptsAllowed, countLeaves, countsAsViolation, deadlineOf, defaultMonitoring, examPhase, gradeAnswers, isLeaving, isOverdue, isSignal,
+  MAX_LEAVES, seededShuffle, tally,
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
@@ -47,11 +47,11 @@ export async function refreshExamTotals(examId: AnyId) {
 }
 
 /** Everything the exam screen needs, with the answer key and hidden test cases left out. */
-function paper(exam: ExamDoc, attempt: AttemptDoc, questions: QuestionDoc[]) {
+function paper(exam: ExamDoc, attempt: AttemptDoc, questions: QuestionDoc[], leaves = 0) {
   const byId = new Map(questions.map((q) => [String(q._id), q]));
   return {
     attemptId: String(attempt._id), title: exam.title, subject: exam.subject, language: exam.programmingLanguage || "python",
-    monitoring: defaultMonitoring(exam), violationLimit: exam.violationLimit ?? 0, violations: attempt.violations,
+    monitoring: defaultMonitoring(exam), violationLimit: exam.violationLimit ?? 0, violations: attempt.violations, leaves,
     deadline: deadlineOf(attempt, exam.duration), serverNow: Date.now(),
     questions: attempt.answers.flatMap((a) => {
       const q = byId.get(String(a.questionId));
@@ -61,6 +61,7 @@ function paper(exam: ExamDoc, attempt: AttemptDoc, questions: QuestionDoc[]) {
         code: q.codeSnippet, marks: q.marks,
         options: exam.shuffleOptions ? seededShuffle(q.options, `${attempt._id}${q._id}`) : q.options,
         samples: q.testCases.filter((t) => t.isSample).map(({ input, output }) => ({ input, output })),
+        hidden: q.testCases.filter((t) => !t.isSample).length,
         selected: a.selectedAnswer, answerCode: a.submittedCode, marked: a.markedForReview,
       }];
     }),
@@ -83,7 +84,7 @@ export async function openAttempt(examId: string, user: ReadyUser, deviceId: str
     }
     if (current.deviceId && current.deviceId !== deviceId) await recordSignals(current, [{ type: "second_device", agoMs: 0, durationMs: 0, detail: "" }]);
     await Attempt.updateOne({ _id: current._id }, { deviceId, lastSeenAt: new Date() });
-    return paper(exam, current, questions);
+    return paper(exam, current, questions, await leavesOf(current._id));
   }
 
   const phase = examPhase(exam);
@@ -110,6 +111,9 @@ export async function openAttempt(examId: string, user: ReadyUser, deviceId: str
     throw err;
   }
 }
+
+/** How many times a student has left this attempt. */
+const leavesOf = async (attemptId: AnyId) => countLeaves(await MonitorEvent.find({ attemptId, type: { $in: ["tab_hidden", "window_blur", "fullscreen_exit"] } }).select("type at").lean<{ type: string; at: Date }[]>());
 
 const MAX_EVENTS = 1500;
 export interface SignalIn { type: string; agoMs: number; durationMs: number; detail: string }
@@ -166,12 +170,18 @@ export async function pulse(attemptId: string, user: ReadyUser, input: { deviceI
   );
 
   const violations = attempt.violations + added;
+  // Only counted when someone has just left, so an ordinary save stays one read and one write.
+  const leaves = added && input.signals.some((s) => isLeaving(s.type)) ? await leavesOf(attempt._id) : undefined;
+  if (leaves !== undefined && leaves > MAX_LEAVES) {
+    await finalize(attemptId, "left");
+    return { state: "submitted" as const, reason: "left" };
+  }
   if (defaultMonitoring(exam) === "strict" && exam.violationLimit && violations >= exam.violationLimit) {
     await finalize(attemptId, "violations");
     return { state: "submitted" as const, reason: "violations" };
   }
   return {
-    state: "ok" as const, deadline, serverNow: Date.now(), violations,
+    state: "ok" as const, deadline, serverNow: Date.now(), violations, ...(leaves !== undefined && { leaves }),
     notices: (attempt.notices ?? []).map((n) => ({ id: String(n._id), text: n.text })),
   };
 }
@@ -180,7 +190,7 @@ export async function pulse(attemptId: string, user: ReadyUser, input: { deviceI
  * Ends an attempt exactly once. The write only lands if nothing changed since the answers were
  * read, so an autosave arriving at the same moment is included rather than lost.
  */
-export async function finalize(attemptId: string, reason: "student" | "time" | "violations" | "teacher") {
+export async function finalize(attemptId: string, reason: "student" | "time" | "violations" | "left" | "teacher") {
   for (let i = 0; i < 5; i++) {
     const attempt = await Attempt.findById(attemptId).lean<AttemptDoc & { updatedAt: Date }>();
     if (!attempt || attempt.status !== "in-progress") return false;

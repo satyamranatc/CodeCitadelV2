@@ -8,24 +8,23 @@ import { connectDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { CallbackRequest, Certificate, DeletionRequest, User } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import type { ReadyUser } from "@/lib/session";
 import type { UserDoc } from "@/lib/types";
 import { AETHRIA } from "@/lib/aethria";
 import { eraseStudent } from "../erase";
 
-/** A teacher looks after the certificates they issued. The admin looks after all of them, and the old ones with no name on them. */
-async function changeCertificate(id: string, user: ReadyUser, change: object) {
-  const r = await Certificate.updateOne({ _id: id, ...(user.role !== "admin" && { issuedBy: user.id }) }, change);
-  if (!r.matchedCount) throw new UserError("Only the teacher who issued this certificate, or the office, can change it.");
+/** Certificates are the institute's own paper, so only the admin issues, changes or withdraws them. */
+async function changeCertificate(id: string, change: object) {
+  const r = await Certificate.updateOne({ _id: id }, change);
+  if (!r.matchedCount) throw new UserError("That certificate isn't here any more.");
 }
 export async function saveCertificate(input: unknown) {
   const schema = z.object({
     id: zId.optional(), certificateId: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{0,40}$/, "Use letters, numbers and hyphens only."), studentName: zText(120, "Student name"),
     courseName: zText(160, "Course"), issueDate: z.iso.date("Enter the issue date."), duration: zOptional(80), grade: zOptional(40), remarks: zOptional(300),
   });
-  return run(["teacher", "admin"], schema, input, async ({ id, certificateId, issueDate, ...d }, user) => {
+  return run(["admin"], schema, input, async ({ id, certificateId, issueDate, ...d }, user) => {
     const doc = { ...d, issueDate: new Date(issueDate) };
-    if (id) await changeCertificate(id, user, doc);
+    if (id) await changeCertificate(id, doc);
     else {
       const number = certificateId || `TPS-${new Date().getFullYear()}-${randomBytes(4).toString("hex").toUpperCase()}`;
       if (await Certificate.exists({ certificateId: number })) throw new UserError("That certificate number is already in use.");
@@ -37,8 +36,8 @@ export async function saveCertificate(input: unknown) {
 }
 /** Certificates are revoked, never deleted, so a check on an old number still gives an honest answer. */
 export async function setCertificateStatus(input: unknown) {
-  return run(["teacher", "admin"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }, user) => {
-    await changeCertificate(id, user, { status });
+  return run(["admin"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }) => {
+    await changeCertificate(id, { status });
     revalidatePath("/certificates");
     return { message: status === "valid" ? "Certificate restored" : "Certificate revoked" };
   });

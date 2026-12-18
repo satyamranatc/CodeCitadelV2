@@ -5,7 +5,7 @@ import { Batch, ClassPlan, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { ExamDoc, Role } from "@/lib/types";
 import { createClass } from "@/server/actions/classes";
-import { answerDay, markDay, moveDay, removeDay, saveDay, startPlan } from "@/server/actions/plan";
+import { answerDay, markDay, moveDay, removeDay, removePlan, saveDay, startPlan } from "@/server/actions/plan";
 import { teacherFor } from "@/server/feedback";
 import { planView } from "@/server/plan";
 
@@ -24,14 +24,15 @@ const ok = <T,>(r: { ok: boolean; data?: T }) => { expect(r).toMatchObject({ ok:
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
-test("a syllabus is added later, taught live, answered by students and edited by its teacher only", async () => {
-  const [teacher, other, asha, ravi] = await Promise.all([make("teacher", "Kavita"), make("teacher", "Other"), make("student", "Asha"), make("student", "Ravi")]);
-  me = teacher;
-  const { id } = ok(await createClass({ name: "Py" }));
+test("a syllabus is added later, taught live, answered by students and edited by the admin only", async () => {
+  const [admin, teacher, other, asha, ravi] = await Promise.all([make("admin", "Office"), make("teacher", "Kavita"), make("teacher", "Other"), make("student", "Asha"), make("student", "Ravi")]);
+  me = admin;
+  const { id } = ok(await createClass({ name: "Py", teacherId: teacher.id }));
   await Batch.updateOne({ _id: id }, { students: [asha.id, ravi.id] });
   me = other; expect((await startPlan({ id, key: "python" })).ok).toBe(false);
   me = asha; expect((await startPlan({ id, key: "python" })).ok).toBe(false);
-  me = teacher;
+  me = teacher; expect((await startPlan({ id, key: "python" })).ok).toBe(false); // only the admin writes it
+  me = admin;
   let v = ok(await startPlan({ id, key: "python" })) as PlanView;
   expect(v.days.length).toBeGreaterThan(50);
   expect((await startPlan({ id, key: "java" })).ok).toBe(false);
@@ -42,7 +43,9 @@ test("a syllabus is added later, taught live, answered by students and edited by
   me = asha; ok(await answerDay({ id, day: a, mark: "clear" })); const mine = ok(await answerDay({ id, day: a, mark: "stuck" })) as PlanView;
   expect(mine.days[0]).toMatchObject({ mark: "stuck", stuck: [], clear: 0 }); expect(mine.students).toEqual([]);
   me = ravi; expect(JSON.stringify(ok(await answerDay({ id, day: b, mark: "clear" })))).not.toContain("Asha");
-  me = teacher; v = ok(await moveDay({ id, day: a, by: 1 })) as PlanView;
+  me = teacher; expect((await planView(id, [], admin, true))!.canEdit).toBe(true); expect((await planView(id, [], teacher, true))!.canEdit).toBe(false);
+  for (const r of [moveDay({ id, day: a, by: 1 }), saveDay({ id, after: a, title: "Extra" }), removeDay({ id, day: a }), removePlan({ id })]) expect((await r).ok).toBe(false);
+  me = admin; v = ok(await moveDay({ id, day: a, by: 1 })) as PlanView;
   expect(v.days.slice(0, 2).map((d) => d.id)).toEqual([b, a]); expect(v.days[1]!.stuck).toEqual(["Asha"]);
   v = ok(await saveDay({ id, after: a, title: "Extra practice", points: ["One", ""] })) as PlanView;
   expect(v.days[2]).toMatchObject({ title: "Extra practice", points: ["One"] }); expect(v.days[3]!.id).toBe(c);
@@ -52,9 +55,9 @@ test("a syllabus is added later, taught live, answered by students and edited by
 });
 
 test("a class can start with a syllabus, and feedback names the right teacher", async () => {
-  const [kavita, maker, asha, alone] = await Promise.all([make("teacher", "Kavita"), make("teacher", "Maker"), make("student", "Asha"), make("student", "Alone")]);
-  me = kavita;
-  const { id } = ok(await createClass({ name: "Web", subjectId: "plan:web" }));
+  const [admin, kavita, maker, asha, alone] = await Promise.all([make("admin", "Office"), make("teacher", "Kavita"), make("teacher", "Maker"), make("student", "Asha"), make("student", "Alone")]);
+  me = admin;
+  const { id } = ok(await createClass({ name: "Web", teacherId: kavita.id, subjectId: "plan:web" }));
   expect((await planView(id, [], kavita, true))!.name).toBe("Web development");
   await Batch.updateOne({ _id: id }, { students: [asha.id] });
   const exam = { teacherId: new Types.ObjectId(maker.id), batches: [], subject: "x" } as unknown as ExamDoc;

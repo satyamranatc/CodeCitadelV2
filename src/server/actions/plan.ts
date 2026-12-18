@@ -10,7 +10,8 @@ import type { ClassPlanDoc } from "@/lib/types";
 import { classForAction } from "../classes";
 import { planView } from "../plan";
 
-const STAFF = ["teacher", "admin"] as const, MOST = 250;
+/** The admin writes the syllabus. The class's teacher teaches from it and marks each day. */
+const STAFF = ["teacher", "admin"] as const, WRITER = ["admin"] as const, MOST = 250;
 const GONE = "That class is no longer in the syllabus. Reload the page.";
 const refresh = (id: string) => { revalidatePath(`/classes/${id}`, "layout"); revalidatePath("/classes"); };
 const teach = async (id: string, user: ReadyUser) => (await classForAction(id, user, true)).batch;
@@ -19,7 +20,7 @@ const ordered = async (id: string) => [...((await ClassPlan.findById(id).select(
 /** Adds a ready syllabus, or one typed in as a list of topics. */
 export async function startPlan(input: unknown) {
   const schema = z.object({ id: zId, key: zOptional(30), name: zOptional(100), topics: z.string().max(20_000).default("") });
-  return run([...STAFF], schema, input, async ({ id, key, name, topics }, user) => {
+  return run([...WRITER], schema, input, async ({ id, key, name, topics }, user) => {
     const batch = await teach(id, user), ready = PLANS.find((p) => p.key === key);
     const typed = topics.split("\n").map((t) => t.trim()).filter(Boolean);
     if (!ready && (!name || !typed.length)) throw new UserError("Give the syllabus a name, and write at least one topic.");
@@ -36,7 +37,7 @@ export async function startPlan(input: unknown) {
   });
 }
 export async function removePlan(input: unknown) {
-  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+  return run([...WRITER], z.object({ id: zId }), input, async ({ id }, user) => {
     await teach(id, user);
     await ClassPlan.deleteOne({ _id: id });
     refresh(id);
@@ -62,7 +63,7 @@ export async function saveDay(input: unknown) {
     id: zId, day: zId.optional(), after: zId.optional(), part: zOptional(120), title: zText(160, "Topic"), goal: zOptional(300), points: z.array(z.string().trim().max(300)).max(20).default([]),
     practice: zOptional(1000), note: zOptional(2000), link: z.union([z.literal(""), z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://")]).default(""),
   });
-  return run([...STAFF], schema, input, async ({ id, day, after, ...d }, user) => {
+  return run([...WRITER], schema, input, async ({ id, day, after, ...d }, user) => {
     const batch = await teach(id, user), values = { ...d, points: d.points.filter(Boolean) };
     if (day) {
       const done = await ClassPlan.updateOne({ _id: id, "days._id": day }, { $set: Object.fromEntries(Object.entries(values).map(([k, v]) => [`days.$.${k}`, v])) });
@@ -80,7 +81,7 @@ export async function saveDay(input: unknown) {
 }
 /** Only the two order numbers change places, so students' answers on any class are never touched. */
 export async function moveDay(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, day: zId, by: z.union([z.literal(1), z.literal(-1)]) }), input, async ({ id, day, by }, user) => {
+  return run([...WRITER], z.object({ id: zId, day: zId, by: z.union([z.literal(1), z.literal(-1)]) }), input, async ({ id, day, by }, user) => {
     const batch = await teach(id, user), days = await ordered(id), i = days.findIndex((d) => String(d._id) === day), a = days[i], b = days[i + by];
     if (!a) throw new UserError(GONE);
     if (b) await ClassPlan.updateOne({ _id: id }, { $set: { "days.$[a].order": b.order, "days.$[b].order": a.order } }, { arrayFilters: [{ "a._id": a._id }, { "b._id": b._id }] });
@@ -88,7 +89,7 @@ export async function moveDay(input: unknown) {
   });
 }
 export async function removeDay(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, day: zId }), input, async ({ id, day }, user) => {
+  return run([...WRITER], z.object({ id: zId, day: zId }), input, async ({ id, day }, user) => {
     const batch = await teach(id, user);
     await ClassPlan.updateOne({ _id: id }, { $pull: { days: { _id: day } } } as object);
     refresh(id);

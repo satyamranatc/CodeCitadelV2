@@ -9,7 +9,7 @@ import { useView } from "@/lib/api";
 import { dateTime, duration } from "@/lib/format";
 import { useColors } from "@/lib/theme";
 
-const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
+const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", left: "You left the exam more than 4 times, so it was ended with the answers you had saved. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
 export default function Attempt() {
   const { id } = useLocalSearchParams<{ id: string }>(), view = useView<AttemptView>(`attempts/${id}`, 30_000), c = useColors(), { load } = view, writing = view.data?.aiFeedback?.state === "working";
   useEffect(() => { if (!writing) return; const t = setInterval(() => void load(), 3000); return () => clearInterval(t); }, [writing, load]);

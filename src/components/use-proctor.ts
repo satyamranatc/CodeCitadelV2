@@ -41,17 +41,17 @@ export function useProctor({ on, strict, report, ownText }: { on: boolean; stric
       wasFull = now;
     };
     const copy = (e: ClipboardEvent) => {
-      if (strict) e.preventDefault();
+      if (strict) { e.preventDefault(); e.stopPropagation(); }
       // Moving your own code around is normal editing; copying the question is not.
       if (!isEditor(e.target) || strict) send("copy", 0, String(getSelection() ?? "").slice(0, 80));
     };
     const paste = (e: ClipboardEvent) => {
       const text = e.clipboardData?.getData("text") ?? "";
-      if (strict) e.preventDefault();
+      if (strict) { e.preventDefault(); e.stopPropagation(); }
       else if (!text.trim() || live.current.ownText(text)) return;
       send("paste", 0, `${text.length} characters: ${text.slice(0, 120)}`);
     };
-    const drop = (e: DragEvent) => { if (strict) e.preventDefault(); };
+    const drop = (e: DragEvent) => { if (strict) { e.preventDefault(); e.stopPropagation(); } };
     const menu = (e: Event) => { if (strict) e.preventDefault(); };
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
@@ -63,10 +63,11 @@ export function useProctor({ on, strict, report, ownText }: { on: boolean; stric
     const offline = () => { offlineSince = Date.now(); };
     const online = () => { if (offlineSince) send("offline", Date.now() - offlineSince); offlineSince = 0; };
 
+    // Asked first, before an editor gets to handle a paste by itself.
     const doc: [string, EventListener][] = [["visibilitychange", visibility], ["fullscreenchange", full], ["copy", copy as EventListener], ["cut", copy as EventListener], ["paste", paste as EventListener], ["drop", drop as EventListener], ["contextmenu", menu], ["keydown", key as EventListener]];
     const win: [string, EventListener][] = [["blur", blur], ["focus", back], ["offline", offline], ["online", online]];
-    doc.forEach(([n, f]) => document.addEventListener(n, f)); win.forEach(([n, f]) => window.addEventListener(n, f));
-    return () => { clearTimeout(blurTimer); clearTimeout(initial); doc.forEach(([n, f]) => document.removeEventListener(n, f)); win.forEach(([n, f]) => window.removeEventListener(n, f)); };
+    doc.forEach(([n, f]) => document.addEventListener(n, f, true)); win.forEach(([n, f]) => window.addEventListener(n, f));
+    return () => { clearTimeout(blurTimer); clearTimeout(initial); doc.forEach(([n, f]) => document.removeEventListener(n, f, true)); win.forEach(([n, f]) => window.removeEventListener(n, f)); };
   }, [on, strict]);
   return fullscreen;
 }

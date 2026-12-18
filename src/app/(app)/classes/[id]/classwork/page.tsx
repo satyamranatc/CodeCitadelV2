@@ -36,7 +36,7 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
   };
   return (
     <div className="space-y-7 sm:space-y-10">
-      {canTeach && <div className="flex justify-end gap-2 *:max-sm:flex-1"><ClassworkEditor homework classId={id} topics={topics} trigger={<Button variant="secondary"><Dumbbell aria-hidden />Give homework</Button>} /><ClassworkEditor classId={id} topics={topics} trigger={<Button>Add classwork</Button>} /></div>}
+      {canTeach && <div className="flex justify-end gap-2 *:max-sm:flex-1"><ClassworkEditor homework classId={id} topics={topics} trigger={<Button variant="secondary"><Dumbbell aria-hidden />Give homework</Button>} /><ClassworkEditor notes={user.role === "admin"} classId={id} topics={topics} trigger={<Button>Add classwork</Button>} /></div>}
       {groups.filter(([, g]) => g.length).map(([topic, items]) => (
         <Section key={topic} title={topic || "Classwork"}><List>{items.map((w) => (
           <Row key={String(w._id)} href={`/classes/${id}/classwork/${w._id}`} title={w.title} end={status(w)} sub={w.dueAt ? `Due ${fmtDateTime(w.dueAt)}` : `Posted ${fmtDateTime(w.createdAt)}`}
@@ -44,7 +44,7 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
         ))}</List></Section>
       ))}
       {exams.length > 0 && <Section title="Exams and quizzes"><List>{exams.map((e) => <Row key={String(e._id)} href={`/exams/${e._id}`} lead={<DateTile date={e.startDate} />} title={e.title} sub={`${fmtDateTime(e.startDate)}, ${e.duration} minutes`} end={e.status === "draft" && <Badge>Draft</Badge>} />)}</List></Section>}
-      {!work.length && !exams.length && <Empty title="No classwork yet">{canTeach ? "Give homework from Practice, add an assignment with a due date, or share study material." : "Assignments and study material will appear here."}</Empty>}
+      {!work.length && !exams.length && <Empty title="No classwork yet">{canTeach ? "Give homework from Practice, or add an assignment with a due date." : "Assignments and study material will appear here."}</Empty>}
     </div>
   );
 }

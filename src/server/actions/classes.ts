@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
 import { fromLocalInput } from "@/lib/format";
+import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
 import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
-import type { BatchDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
+import type { BatchDoc, ClassworkDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
 import { classForAction } from "../classes";
 import { joinedHomework, syncHomework, tidy } from "../homework";
@@ -30,19 +31,30 @@ async function newCode() {
 
 const classFields = { name: zText(100, "Class name"), section: zOptional(60), room: zOptional(60), description: zOptional(500), subjectId: z.union([zId, z.literal("")]).default("") };
 const PLAN = /^plan:/;
+/** The admin makes classes and gives each one its teacher. */
+async function teacherNamed(id: string) {
+  const u = await User.findById(id).select("role isApproved email").lean<UserDoc>(), role = u && roleOf(u);
+  if (!u || !(role === "admin" || (role === "teacher" && u.isApproved))) throw new UserError("Pick a teacher from the list.");
+  return id;
+}
+const tell = (teacher: string, admin: string, id: string, name: string) => { if (teacher !== admin) push([teacher], { title: "You have a new class", body: name, href: `/classes/${id}`, channel: "reminders" }); };
 export async function createClass(input: unknown) {
-  return run([...STAFF], z.object({ ...classFields, subjectId: z.union([zId, z.literal(""), z.string().max(40).regex(PLAN)]).default("") }), input, async ({ subjectId: chosen, ...d }, user) => {
+  return run(["admin"], z.object({ ...classFields, teacherId: zId.optional(), subjectId: z.union([zId, z.literal(""), z.string().max(40).regex(PLAN)]).default("") }), input, async ({ subjectId: chosen, teacherId, ...d }, user) => {
+    const teacher = teacherId ? await teacherNamed(teacherId) : user.id;
     const key = PLAN.test(chosen) ? chosen.slice(5) : "", subjectId = key ? "" : chosen;
-    const batch = await Batch.create({ ...d, code: await newCode(), teacherId: user.id, subjectId: subjectId || undefined, studentsCanComment: true });
+    const batch = await Batch.create({ ...d, code: await newCode(), teacherId: teacher, subjectId: subjectId || undefined, studentsCanComment: true });
+    tell(teacher, user.id, String(batch._id), batch.name);
     if (key) { const added = await startPlan({ id: String(batch._id), key }); if (!added.ok) return { message: "Class created. Add its syllabus from the Syllabus tab.", data: { id: String(batch._id) } }; }
     revalidatePath("/classes");
     return { message: "Class created", data: { id: String(batch._id) } };
   });
 }
 export async function updateClass(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, ...classFields, studentsCanComment: z.boolean() }), input, async ({ id, subjectId, ...d }, user) => {
-    await classForAction(id, user, true);
-    await Batch.updateOne({ _id: id }, { $set: { ...d, ...(subjectId && { subjectId }) }, ...(!subjectId && { $unset: { subjectId: 1 } }) });
+  return run([...STAFF], z.object({ id: zId, ...classFields, teacherId: zId.optional(), studentsCanComment: z.boolean() }), input, async ({ id, subjectId, teacherId, ...d }, user) => {
+    const { batch } = await classForAction(id, user, true), admin = user.role === "admin", moved = admin && teacherId && teacherId !== String(batch.teacherId) ? await teacherNamed(teacherId) : null;
+    // What is taught and who teaches it are the admin's to choose. From a teacher both are left as they were.
+    await Batch.updateOne({ _id: id }, { $set: { ...d, ...(moved && { teacherId: moved }), ...(admin && subjectId && { subjectId }) }, ...(admin && !subjectId && { $unset: { subjectId: 1 } }) });
+    if (moved) tell(moved, user.id, id, d.name);
     refresh(id);
     return { message: "Class saved" };
   });
@@ -150,6 +162,7 @@ export async function deleteComment(input: unknown) {
 }
 
 /* ---- Classwork ---- */
+const NOTES_ARE_ADMINS = "Only the admin adds or changes study material.";
 const zCode = z.object({
   lang: z.string().refine(canCheck, "Pick a language from the list."), starter: z.string().max(20_000).default(""), solution: z.string().max(20_000).default(""),
   tests: z.array(z.object({ input: z.string().max(2000).default(""), output: z.string().max(3000, "An expected output can be at most 3,000 characters."), hidden: z.boolean().default(false) })).min(1, "Add at least one test.").max(12)
@@ -166,7 +179,8 @@ export async function saveClasswork(input: unknown) {
     practice: z.array(z.string().max(90)).max(MOST, `Pick at most ${MOST} questions.`).optional(),
   });
   return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, practice: picked, ...d }, user) => {
-    const { batch } = await classForAction(id, user, true), old = classworkId ? await Classwork.findOne({ _id: classworkId, batch: id }).select("status practice").lean<ClassworkDoc>() : null;
+    const { batch } = await classForAction(id, user, true), old = classworkId ? await Classwork.findOne({ _id: classworkId, batch: id }).select("type status practice").lean<ClassworkDoc>() : null;
+    if (user.role !== "admin" && (d.type === "material" || old?.type === "material")) throw new UserError(NOTES_ARE_ADMINS);
     const isAssignment = d.type === "assignment", practice = isAssignment ? picked && tidy(picked) : [];
     if (picked?.length && !practice?.length) throw new UserError("Those questions aren't in Practice any more. Pick again.");
     const doc = { ...d, ...(practice && { practice }), ...(isAssignment && !practice?.length ? {} : { code: null }), dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
@@ -182,6 +196,7 @@ export async function saveClasswork(input: unknown) {
 export async function deleteClasswork(input: unknown) {
   return run([...STAFF], z.object({ id: zId, classworkId: zId }), input, async ({ id, classworkId }, user) => {
     await classForAction(id, user, true);
+    if (user.role !== "admin" && (await Classwork.exists({ _id: classworkId, batch: id, type: "material" }))) throw new UserError(NOTES_ARE_ADMINS);
     if (await Submission.exists({ classwork: classworkId, batch: id, status: { $ne: "draft" } }))
       throw new UserError("Students have already turned in work here. Switch it to draft to hide it instead.");
     await Promise.all([
@@ -242,7 +257,7 @@ export async function returnWork(input: unknown) {
 export async function saveLecture(input: unknown) {
   const url = z.union([z.literal(""), z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://")]).default("");
   const schema = z.object({ id: zId, lectureId: zId.optional(), title: zText(200, "Title"), description: zOptional(4000), moduleTitle: zOptional(120), youtubeUrl: url, notesUrl: url });
-  return run([...STAFF], schema, input, async ({ id, lectureId, ...d }, user) => {
+  return run(["admin"], schema, input, async ({ id, lectureId, ...d }, user) => {
     await classForAction(id, user, true);
     if (lectureId) await Batch.updateOne({ _id: id, "lectures._id": lectureId }, { $set: Object.fromEntries(Object.entries(d).map(([k, v]) => [`lectures.$.${k}`, v])) });
     else await Batch.updateOne({ _id: id }, { $push: { lectures: { ...d, date: new Date() } } });
@@ -251,7 +266,7 @@ export async function saveLecture(input: unknown) {
   });
 }
 export async function deleteLecture(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, lectureId: zId }), input, async ({ id, lectureId }, user) => {
+  return run(["admin"], z.object({ id: zId, lectureId: zId }), input, async ({ id, lectureId }, user) => {
     await classForAction(id, user, true);
     await Batch.updateOne({ _id: id }, { $pull: { lectures: { _id: lectureId } } });
     refresh(id);

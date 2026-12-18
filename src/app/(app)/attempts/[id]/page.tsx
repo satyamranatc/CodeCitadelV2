@@ -17,7 +17,7 @@ import { closeOverdue, feedbackFor } from "@/server/feedback";
 import { gradeLeftover } from "@/server/exams";
 import { attemptForPage } from "@/server/results";
 export const metadata: Metadata = { title: "Result" };
-const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
+const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", left: "You left the exam more than 4 times, so it was ended with the answers you had saved. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
 
 export default async function AttemptPage({ params }: PageProps<"/attempts/[id]">) {
   const user = await requirePageUser();

@@ -2,18 +2,20 @@ import mongoose, { Types } from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import SubjectPage from "@/app/(app)/admin/subjects/[id]/page";
 import Subjects from "@/app/(app)/admin/subjects/page";
-import { Certificate, Group, Member, Subject, User } from "@/lib/models";
+import { Batch, Certificate, Group, Member, Subject, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { pausePosting, removeMember } from "@/server/actions/community";
 import { pickRole } from "@/server/actions/account";
 import { removeFromGroup } from "@/server/actions/groups";
+import { createClass, deleteClasswork, deleteLecture, postAnnouncement, saveClasswork, saveLecture, updateClass } from "@/server/actions/classes";
 import { addTeacher, removeTeacher, saveCertificate, setCertificateStatus } from "@/server/actions/office";
 import { subjectOf } from "@/server/classes";
 import { profile } from "@/server/community";
 import { reachable } from "@/server/messages";
 
 let me: ReadyUser;
+vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
@@ -37,22 +39,45 @@ beforeEach(async () => { [asha, teacher, other, admin] = await Promise.all([make
 afterEach(() => vi.unstubAllEnvs());
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
-test("a certificate is changed only by the teacher who issued it or the admin", async () => {
+test("a certificate is issued and changed only by the admin", async () => {
   const form = { studentName: "Asha Rao", courseName: "Python", issueDate: "2026-12-01", certificateId: `T-${Date.now()}` };
-  expect((await as(teacher, () => saveCertificate(form))).ok).toBe(true);
+  expect((await as(teacher, () => saveCertificate(form))).ok).toBe(false);
+  expect((await as(admin, () => saveCertificate(form))).ok).toBe(true);
   const id = String((await Certificate.findOne({ certificateId: form.certificateId }).lean())!._id), now = async () => Certificate.findById(id).select("studentName status").lean();
-  for (const u of [other, asha]) {
+  for (const u of [teacher, asha]) {
     expect((await as(u, () => saveCertificate({ ...form, id, studentName: "Someone Else" }))).ok).toBe(false);
     expect((await as(u, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(false);
   }
   expect(await now()).toMatchObject({ studentName: "Asha Rao", status: "valid" });
-  expect((await as(teacher, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(true);
+  expect((await as(admin, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(true);
   expect((await as(admin, () => setCertificateStatus({ id, status: "valid" }))).ok).toBe(true);
   expect((await as(admin, () => saveCertificate({ ...form, id, studentName: "Asha R Rao" }))).ok).toBe(true);
   expect(await now()).toMatchObject({ studentName: "Asha R Rao", status: "valid" });
   await Certificate.updateOne({ _id: id }, { issuedBy: null }); // an old one nobody's name is on
   expect((await as(teacher, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(false);
   expect((await as(admin, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(true);
+});
+
+test("the admin makes a class for a teacher, who runs it but can't add notes, lectures or a syllabus", async () => {
+  expect((await as(teacher, () => createClass({ name: "Mine" }))).ok).toBe(false);
+  expect((await as(admin, () => createClass({ name: "Py", teacherId: asha.id }))).ok).toBe(false); // a student can't be given a class
+  const waiting = await make("teacher", undefined, false); expect((await as(admin, () => createClass({ name: "Py", teacherId: waiting.id }))).ok).toBe(false);
+  const made = await as(admin, () => createClass({ name: "Py", teacherId: teacher.id })), id = made.ok ? made.data!.id : "", saved = async () => (await Batch.findById(id).lean())!;
+  expect(String((await saved()).teacherId)).toBe(teacher.id);
+  const work = { id, title: "T", links: [], status: "published" };
+  expect(await as(teacher, () => saveClasswork({ ...work, type: "assignment" }))).toMatchObject({ ok: true });
+  expect(await as(teacher, () => saveClasswork({ ...work, type: "material" }))).toMatchObject({ ok: false, message: expect.stringContaining("Only the admin") });
+  const notes = await as(admin, () => saveClasswork({ ...work, type: "material" })), classworkId = notes.ok ? notes.data!.id : "";
+  expect((await as(teacher, () => saveClasswork({ ...work, classworkId, type: "assignment" }))).ok).toBe(false); expect((await as(teacher, () => deleteClasswork({ id, classworkId }))).ok).toBe(false);
+  expect((await as(teacher, () => saveLecture({ id, title: "L" }))).ok).toBe(false); expect((await as(admin, () => saveLecture({ id, title: "L" }))).ok).toBe(true);
+  const lectureId = String((await saved()).lectures[0]!._id); expect((await as(teacher, () => deleteLecture({ id, lectureId }))).ok).toBe(false);
+  expect((await as(teacher, () => postAnnouncement({ id, message: "Hi" }))).ok).toBe(true);
+  // A teacher's form can rename the class, but never hand it over or change its subject.
+  const subject = new Types.ObjectId(); await Batch.updateOne({ _id: id }, { subjectId: subject });
+  expect((await as(teacher, () => updateClass({ id, name: "Python", teacherId: other.id, studentsCanComment: true }))).ok).toBe(true);
+  expect(await saved()).toMatchObject({ name: "Python" }); expect(String((await saved()).teacherId)).toBe(teacher.id); expect(String((await saved()).subjectId)).toBe(String(subject));
+  expect((await as(admin, () => updateClass({ id, name: "Python", teacherId: other.id, studentsCanComment: true }))).ok).toBe(true);
+  expect(String((await saved()).teacherId)).toBe(other.id); expect((await as(teacher, () => postAnnouncement({ id, message: "Hi" }))).ok).toBe(false);
 });
 
 test("an admin from ADMIN_EMAILS is an admin to everyone, whatever role is saved", async () => {

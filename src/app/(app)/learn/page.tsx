@@ -31,14 +31,14 @@ export default async function Courses({ searchParams }: PageProps<"/learn">) {
     </>
   );
 }
-/** The teachers' side: the courses they make, with who is watching, and how far the class is in the ones with levels. */
+/** The staff side: the courses made here, which only the admin changes, with who is watching, and how far the class is in the ones with levels. */
 async function Manage({ user, sp }: { user: ReadyUser; sp: Awaited<PageProps<"/learn">["searchParams"]> }) {
-  const [all, topics] = await Promise.all([courses(user), topicNames(TOPICS)]), list = [...all].sort((a, b) => Number(b.canEdit) - Number(a.canEdit) || Number(a.published) - Number(b.published));
-  const state = (c: CourseCard) => (c.published ? <Badge tone="brand">Published</Badge> : <Badge tone="warn">Draft</Badge>), make = <NewCourse topics={topics}><Button>Make a course</Button></NewCourse>;
+  const admin = user.role === "admin", [all, topics] = await Promise.all([courses(user), admin ? topicNames(TOPICS) : []]), list = [...all].sort((a, b) => Number(b.canEdit) - Number(a.canEdit) || Number(a.published) - Number(b.published));
+  const state = (c: CourseCard) => (c.published ? <Badge tone="brand">Published</Badge> : <Badge tone="warn">Draft</Badge>), make = admin && <NewCourse topics={topics}><Button>Make a course</Button></NewCourse>;
   return (
     <>
-      <PageHeader title="Courses" art={<RoadArt name="rocket" />} lead="Make lessons, publish them, and follow how far your students are.">{make}<LinkButton variant="secondary" href="/roadmap">Roadmap</LinkButton><SeeAsStudent href="/learn" /></PageHeader>
-      <Section title="Lessons made here" className="mb-12">{!list.length ? <Empty title="No lessons yet">Make the first one. Paste your YouTube links and write a few notes. It stays a draft until you publish it.</Empty> : <>
+      <PageHeader title="Courses" art={<RoadArt name="rocket" />} lead={admin ? "Make lessons, publish them, and follow how far students are." : "See what your students can learn here, and how far they are."}>{make}<LinkButton variant="secondary" href="/roadmap">Roadmap</LinkButton><SeeAsStudent href="/learn" /></PageHeader>
+      <Section title="Lessons made here" className="mb-12">{!list.length ? <Empty title="No lessons yet">{admin ? "Make the first one. Paste your YouTube links and write a few notes. It stays a draft until you publish it." : "The admin adds lessons here."}</Empty> : <>
         <List className="sm:hidden">{list.map((c) => <Row key={c.id} href={c.canEdit ? `/learn/${c.id}/edit` : `/learn/${c.id}`} title={c.title} sub={`${plural(c.count, "lesson")}, ${plural(c.students, "student")} watching`} end={state(c)} />)}</List>
         <div className="max-sm:hidden"><TableWrap pin><thead><tr>{["Course", "Status", "Lessons", "Students watching", "By"].map((h) => <th key={h} className={th}>{h}</th>)}<th className={th}><span className="sr-only">Actions</span></th></tr></thead><tbody>{list.map((c) => <tr key={c.id}><th scope="row" className={`${td} text-left font-medium`}><Link href={`/learn/${c.id}`} className="hover:text-brand-strong">{c.title}<span className="block text-sm font-normal text-muted">{c.topic}, {COURSE_LEVELS[c.level]}</span></Link></th><td className={td}>{state(c)}</td><td className={`${td} num`}>{c.count}</td><td className={`${td} num`}>{c.students}</td><td className={td}>{c.by}</td><td className={`${td} text-right`}>{c.canEdit && <LinkButton size="sm" variant="quiet" href={`/learn/${c.id}/edit`}>Edit</LinkButton>}</td></tr>)}</tbody></TableWrap></div></>}</Section>
       <h2 className="mb-5 text-2xl">Courses with levels</h2>
@@ -59,7 +59,7 @@ function World({ w, on }: { w: JourneyCard; on: boolean }) {
 }
 function Videos({ list: all, topic, staff }: { list: CourseCard[]; topic: string; staff: boolean }) {
   const by = [...Map.groupBy(all, (c) => c.topic)].sort(([a], [b]) => a.localeCompare(b)), on = by.find(([t]) => t === topic)?.[0] ?? "", now = goOn(all), mine = all.filter((c) => c.mine), list = on ? all.filter((c) => c.topic === on) : all;
-  if (!all.length) return <Empty title="No lessons yet">{staff ? "Make the first one. Paste your YouTube links and write a few notes. It stays a draft until you publish it." : "Your teachers are recording them. Until then, pick one of the worlds above."}</Empty>;
+  if (!all.length) return <Empty title="No lessons yet">They are being recorded. Until then, pick one of the worlds above.</Empty>;
   return (
     <>
       {now?.mine && <Panel className="mb-9 overflow-hidden"><div className="flex items-center gap-5 p-5 sm:gap-8 sm:p-7"><RoadArt name={now.art} className="size-24 shrink-0 max-sm:hidden sm:size-28" /><div className="min-w-0 flex-1"><p className="text-muted">{now.mine.done ? "Go on with" : "You started"} {now.title}</p><h2 className="mt-0.5 text-2xl break-words">{now.mine.title}</h2><p className="num mt-1 text-muted">{now.mine.done} of {now.count} lessons done</p><LinkButton href={`/learn/${now.id}/${now.mine.next}`} className="mt-4 max-sm:w-full">Continue</LinkButton></div></div><Meter value={now.mine.percent} label={`${now.mine.done} of ${now.count} lessons done`} /></Panel>}

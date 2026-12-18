@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { canCheck, gradeRows, type CheckRow, type RunResult } from "@/lib/checks";
+import { plural } from "@/lib/format";
 import { DAX, langOf } from "@/lib/labs";
 import { runTests } from "./checks";
-import { CodeArea } from "./code-area";
-import { Check, Play, X } from "./icons";
+import { Modal } from "./client";
+import { CodeEditor } from "./code-editor";
+import { Check, Play, RefreshCw } from "./icons";
 import { LangMark } from "./lab-bits";
+import { TestResults } from "./test-results";
 import { Button, cx } from "./ui";
 
 /** What a student starts from when the teacher gave no starter code. */
@@ -21,64 +24,62 @@ export function errorLine(lang: string, err: string) {
   const all = [...err.matchAll(lang === "python" ? /main\.py", line (\d+)/g : lang === "java" ? /\w+\.java:(\d+)/g : /(?:main\.(?:c|cpp)|index\.js):(\d+)/g)];
   return Number((lang === "python" ? all.at(-1) : all[0])?.[1]) || null;
 }
-type Shown = { kind: "run"; r: RunResult } | { kind: "tests"; rows: CheckRow[] } | { kind: "lost" };
+type Shown = { r: RunResult } | "lost" | null;
+type Tab = "check" | "run";
 
 /**
- * The coding lab inside an exam. The editor is ours, not the compiler's, so every change is saved with the exam,
- * pasting is noticed, and typing never looks like leaving the page. Only running needs the compiler.
+ * The coding lab inside an exam. Every change is saved with the exam, pasting is noticed, and typing never looks like leaving the page.
+ * Check compares the program with the examples in the question. Run tries it with any input. Hidden tests stay on the server.
  */
-export function ExamLab({ language, value, samples, onChange }: { language: string; value: string; samples: { input: string; output: string }[]; onChange: (code: string) => void }) {
-  const key = keyOf(language), lang = key === DAX.key ? DAX : langOf(key), can = canCheck(key), file = key === "html" ? "index.html" : (lang?.files[0]!.name ?? "code.txt");
-  const [input, setInput] = useState(samples[0]?.input ?? ""), [busy, setBusy] = useState<"" | "run" | "tests">(""), [slow, setSlow] = useState(false), [shown, setShown] = useState<Shown | null>(null), [line, setLine] = useState<number | null>(null), box = useRef<HTMLDivElement>(null), alive = useRef(true);
+export function ExamLab({ language, value, starter, samples, hidden, onChange }: { language: string; value: string; starter: string; samples: { input: string; output: string }[]; hidden: number; onChange: (code: string) => void }) {
+  const key = keyOf(language), lang = key === DAX.key ? DAX : langOf(key), can = canCheck(key), file = key === "html" ? "index.html" : (lang?.files[0]!.name ?? "code.txt"), tests = samples.length > 0;
+  const [input, setInput] = useState(samples[0]?.input ?? ""), [busy, setBusy] = useState<"" | Tab>(""), [slow, setSlow] = useState(false), [tab, setTab] = useState<Tab>(tests ? "check" : "run"), [ran, setRan] = useState<Shown>(null), [rows, setRows] = useState<CheckRow[] | "lost" | null>(null), [old, setOld] = useState(false), [line, setLine] = useState<number | null>(null), [fresh, setFresh] = useState(0), box = useRef<HTMLDivElement>(null), alive = useRef(true);
   useEffect(() => { alive.current = true; if (can) void import("@/lib/runner").then((m) => m.warm(key)); return () => { alive.current = false; }; }, [can, key]);
-  const reads = /Scanner|BufferedReader|\binput\s*\(|scanf|cin\s*>>|gets|readline|stdin/.test(value) || Boolean(input);
-  async function go(kind: "run" | "tests") {
+  async function go(kind: Tab) {
     if (busy || !can) return;
-    setBusy(kind); setSlow(false); setLine(null);
+    setBusy(kind); setTab(kind); setSlow(false); setLine(null); setOld(false);
+    box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     const wait = setTimeout(() => setSlow(true), 12_000);
     const r = await runTests(key, [{ name: file, content: value }], kind === "run" ? [input] : samples.map((s) => s.input)).catch(() => null);
     clearTimeout(wait);
     if (!alive.current) return;
     setBusy(""); setSlow(false);
-    if (!r) setShown({ kind: "lost" });
-    else {
-      setShown(kind === "run" ? { kind: "run", r: r[0]! } : { kind: "tests", rows: gradeRows(samples.map((s) => ({ ...s, hidden: false })), r) });
-      setLine(errorLine(key, r.find((x) => x.ended === "failed")?.err ?? ""));
-    }
-    box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (kind === "run") setRan(r ? { r: r[0]! } : "lost"); else setRows(r ? gradeRows(samples.map((s) => ({ ...s, hidden: false })), r) : "lost");
+    setLine(errorLine(key, r?.find((x) => x.ended === "failed")?.err ?? ""));
   }
-  const label = "text-sm font-medium text-muted", mono = "font-mono text-[0.875rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]";
+  const passed = Array.isArray(rows) ? rows.filter((x) => x.pass).length : 0, all = Array.isArray(rows) && passed === rows.length;
+  const tabs: [Tab, string][] = [...(tests ? [["check", "Check result"] as [Tab, string]] : []), ["run", "Try your own input"]];
+  const lost = <p className="rounded-xl bg-warn-soft px-4 py-3 text-warn">The compiler didn&rsquo;t answer. Your code is saved and will still be marked. Try again in a moment.</p>;
+  const waiting = <p className="text-muted">{slow ? "This is taking longer than usual. Your code is saved, so you can keep writing." : busy === "run" ? "Running your program" : `Checking your program with ${plural(samples.length, "example")}`}</p>;
   return (
-    <section aria-label="Coding lab" className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:h-full">
-      <div className="flex items-center gap-2 border-b border-line bg-sunken pr-2 sm:pr-2.5">
-        <p className="flex min-h-12 items-center gap-2 border-r border-line bg-surface px-3 font-mono text-sm font-medium sm:px-4"><LangMark lang={key} className="size-6 rounded-md text-[0.6875rem]" />{file}</p>
+    <section aria-label="Your code" className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:h-full">
+      <div className="flex items-center gap-2 border-b border-line py-1.5 pr-2 pl-3 sm:pl-4">
+        <p className="flex min-w-0 items-center gap-2 text-sm font-medium"><LangMark lang={key} className="size-6 shrink-0 rounded-md text-[0.6875rem]" /><span className="truncate max-sm:sr-only">{lang?.name ?? language}</span></p>
         <span className="flex-1" />
-        {can && <>{samples.length > 0 && <Button size="sm" variant="secondary" disabled={busy !== ""} onClick={() => void go("tests")}>{busy === "tests" ? "Testing" : <><span className="sm:hidden">Test</span><span className="max-sm:hidden">Test examples</span></>}</Button>}
-          <Button size="sm" disabled={busy !== ""} onClick={() => void go("run")}><Play filled aria-hidden className={cx(busy === "run" && "animate-pulse")} />{busy === "run" ? "Running" : "Run"}</Button></>}
+        {value !== starter && <Modal title="Start this answer again?" trigger={<button type="button" aria-label="Start again" title="Start again" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><RefreshCw className="size-4.5" aria-hidden /></button>}>{(close) => <><p>Your code for this question is replaced with what was there at the beginning.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Keep my code</Button><Button onClick={() => { close(); setLine(null); onChange(starter); setFresh((n) => n + 1); }}>Start again</Button></div></>}</Modal>}
+        {can && <><Button size="sm" variant={tests ? "secondary" : "primary"} disabled={busy !== ""} onClick={() => void go("run")}><Play filled aria-hidden className={cx(busy === "run" && "animate-pulse")} />{busy === "run" ? "Running" : "Run"}</Button>
+          {tests && <Button size="sm" disabled={busy !== ""} onClick={() => void go("check")}><Check aria-hidden />{busy === "check" ? "Checking" : "Check code"}</Button>}</>}
       </div>
-      <div className="h-[24rem] min-h-0 sm:h-[28rem] lg:h-auto lg:flex-[3]"><CodeArea lang={key} file={file} label={`Your ${lang?.name ?? language} code`} value={value} maxLength={50_000} line={line} onRun={() => void go("run")} onChange={(v) => { setLine(null); onChange(v); }} /></div>
-      {can ? <div ref={box} className="grid min-h-0 border-t border-line sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] lg:flex-[2]">
-        <label className={cx("flex min-h-0 flex-col p-3 max-sm:border-b sm:border-r border-line sm:p-4", !reads && "opacity-60")}><span className={label}>Input, one value on each line</span><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} maxLength={2000} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="field mt-2 min-h-16 flex-1 resize-none font-mono text-base sm:text-sm" /></label>
-        <div className="min-h-40 overflow-y-auto p-3 sm:p-4" aria-live="polite">
-          {busy ? <p className="text-muted">{slow ? "This is taking longer than usual. Your code is saved, so you can keep writing." : busy === "run" ? "Running your code" : "Trying every example"}</p>
-            : !shown ? <><p className={label}>Output</p><p className="mt-2 text-muted">Press Run to see what your program prints.{samples.length > 0 && " Test examples compares it with the examples in the question."}</p></>
-            : shown.kind === "lost" ? <p className="rounded-xl bg-warn-soft px-4 py-3 text-warn">The compiler didn&rsquo;t answer. Your code is saved and will still be marked. Try Run again in a moment.</p>
-            : shown.kind === "run" ? <Output r={shown.r} mono={mono} label={label} />
-            : <><p className="font-semibold">{shown.rows.filter((x) => x.pass).length} of {shown.rows.length} {shown.rows.length === 1 ? "example" : "examples"} right</p>
-              <ul className="mt-3 space-y-3">{shown.rows.map((x, i) => <li key={i} className="rounded-xl bg-sunken p-3"><p className={cx("flex items-center gap-2 font-medium", x.pass ? "text-brand-strong" : "text-danger")}>{x.pass ? <Check className="size-4.5" aria-hidden /> : <X className="size-4.5" aria-hidden />}Example {i + 1} {x.pass ? "is right" : x.ended === "slow" ? "took too long" : "is different"}</p>
-                {!x.pass && <div className="mt-2 grid gap-3 sm:grid-cols-2"><div><p className={label}>It should print</p><pre className={mono}>{x.expected}</pre></div><div><p className={label}>Yours printed</p><pre className={mono}>{x.got.trimEnd() || "(nothing)"}</pre></div>{x.err.trim() && <pre className={cx(mono, "text-danger sm:col-span-2")}>{x.err.trim()}</pre>}</div>}</li>)}</ul>
-              {shown.rows.some((x) => !x.pass && x.got.trim()) && <p className="mt-3 text-sm text-muted">Messages such as &ldquo;Enter a number&rdquo; also count as output here. They don&rsquo;t cost marks.</p>}</>}
+      <div className="h-[24rem] min-h-0 sm:h-[28rem] lg:h-auto lg:flex-[3]"><CodeEditor lang={key} file={file} label={`Your ${lang?.name ?? language} code`} value={value} maxLength={50_000} line={line} fresh={fresh} onRun={() => void go(tests ? "check" : "run")} onChange={(v) => { setLine(null); setOld(true); onChange(v); }} /></div>
+      {can ? <div ref={box} className="flex min-h-0 flex-col border-t border-line lg:flex-[2]">
+        <div role="tablist" aria-label="Output" className="flex gap-1 border-b border-line px-2 sm:px-3">{tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx("-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-2 text-sm font-medium transition-colors", tab === k ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>{name}{k === "check" && Array.isArray(rows) && <span className={cx("num rounded-full px-2 py-0.5 text-xs", all ? "bg-brand-soft text-brand-strong" : "bg-danger-soft text-danger")}>{passed} of {rows.length}</span>}</button>)}</div>
+        <div role="tabpanel" aria-live="polite" className="min-h-44 flex-1 overflow-y-auto p-3 sm:p-4">
+          {tab === "check" ? (busy === "check" ? waiting : rows === "lost" ? lost : !rows ? <p className="text-muted">Press Check code to compare your program with {samples.length === 1 ? "the example" : `the ${samples.length} examples`} in the question. You can check as often as you like.</p>
+            : <div className="space-y-4"><div><p className={cx("text-lg font-semibold", old ? "text-muted" : all ? "text-brand-strong" : "text-danger")}>{all ? (rows.length === 1 ? "The example is right" : `All ${rows.length} examples are right`) : `${passed} of ${rows.length} ${rows.length === 1 ? "example" : "examples"} right`}</p>
+                <p className="text-sm text-muted">{old ? "You changed the code after this check. Check it again." : all ? (hidden ? `${plural(hidden, "more test")} you can’t see ${hidden === 1 ? "is" : "are"} used when your code is marked.` : "Your code is marked after you submit.") : "Open the one marked with a cross to see what is different."}</p></div><TestResults rows={rows} /></div>)
+            : <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="text-sm font-medium text-muted">Input, one value on each line</span><textarea value={input} onChange={(e) => setInput(e.target.value)} rows={4} maxLength={2000} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="field mt-2 resize-none font-mono text-base sm:text-sm" /></label>
+                <div className="min-w-0">{busy === "run" ? waiting : ran === "lost" ? lost : ran ? <Output r={ran.r} /> : <><p className="text-sm font-medium text-muted">Output</p><p className="mt-2 text-muted">Press Run to see what your program prints.</p></>}</div></div>}
         </div>
       </div> : <p className="border-t border-line p-4 text-sm text-muted">Your code is read and marked after you submit. {lang?.name ?? language} can&rsquo;t be run here.</p>}
     </section>
   );
 }
-function Output({ r, mono, label }: { r: RunResult; mono: string; label: string }) {
-  const empty = /NoSuchElementException|EOFError/.test(r.err);
-  return <><p className={label}>Output</p>
-    {r.out.trimEnd() && <pre className={cx(mono, "mt-2")}>{r.out.trimEnd()}</pre>}
+function Output({ r }: { r: RunResult }) {
+  const empty = /NoSuchElementException|EOFError/.test(r.err), mono = "mt-2 overflow-x-auto rounded-lg bg-sunken px-3 py-2 font-mono text-sm leading-relaxed";
+  return <><p className="text-sm font-medium text-muted">Output</p>
+    {r.out.trimEnd() && <pre className={mono}>{r.out.trimEnd()}</pre>}
     {r.ended === "ok" && !r.out.trim() && <p className="mt-2 text-muted">It ran, and printed nothing.</p>}
     {r.ended === "slow" && <p className="mt-2 rounded-xl bg-warn-soft px-4 py-3 text-warn">It ran for too long, so it was stopped. Is there a loop that never ends?</p>}
-    {r.ended !== "slow" && r.err.trim() && <pre className={cx(mono, "mt-2 text-danger")}>{r.err.trim()}</pre>}
+    {r.ended !== "slow" && r.err.trim() && <pre className={cx(mono, "text-danger")}>{r.err.trim()}</pre>}
     {empty && <p className="mt-2 rounded-xl bg-warn-soft px-4 py-3 text-warn">Your program asked for more input than it was given. Type it in the Input box, one value on each line.</p>}</>;
 }

@@ -30,25 +30,25 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
-const start = async (lines = `${A}\nBranches: ${B}`) => { const r = await as(teacher, () => saveCourse({ topic: "git", title: "Git from zero", summary: "", level: 1, learn: ["", "Save work"] })), id = r.ok ? r.data!.id : ""; const l = await as(teacher, () => addLessons({ id, section: "Start", lines })); return { id, l, ids: l.ok ? l.data!.ids : [] }; };
+const start = async (lines = `${A}\nBranches: ${B}`) => { const r = await as(admin, () => saveCourse({ topic: "git", title: "Git from zero", summary: "", level: 1, learn: ["", "Save work"] })), id = r.ok ? r.data!.id : ""; const l = await as(admin, () => addLessons({ id, section: "Start", lines })); return { id, l, ids: l.ok ? l.data!.ids : [] }; };
 
 test("links become lessons with YouTube's names, and a private video is pointed out", async () => {
-  const { id, l } = await start(), c = await courseFor(teacher, id);
+  const { id, l } = await start(), c = await courseFor(admin, id);
   expect(c).toMatchObject({ topic: "Git", published: false, learn: ["Save work"], count: 2 }); expect(c!.sections[0]!.items.map((x) => x.title)).toEqual(["What is Git?", "Branches"]);
   expect(l).toMatchObject({ ok: true }); expect(l.ok && l.message).toContain("Unlisted, not Private"); expect(asked.every((u) => u.startsWith("https://www.youtube.com/oembed?"))).toBe(true);
-  expect(await as(teacher, () => addLessons({ id, section: "", lines: "https://vimeo.com/1234" }))).toMatchObject({ ok: false });
+  expect(await as(admin, () => addLessons({ id, section: "", lines: "https://vimeo.com/1234" }))).toMatchObject({ ok: false });
 });
-test("a draft is only its teacher's, and publishing opens it to every student", async () => {
+test("a draft is only the admin's, and publishing opens it to everyone", async () => {
   const { id, ids } = await start();
-  expect(await courseFor(asha, id)).toBeNull(); expect(await courseFor(other, id)).toBeNull(); expect(await lessonFor(ravi, id, ids[0]!)).toBeNull(); expect(await courseFor(admin, id)).not.toBeNull();
+  expect(await courseFor(asha, id)).toBeNull(); expect(await courseFor(teacher, id)).toBeNull(); expect(await lessonFor(ravi, id, ids[0]!)).toBeNull(); expect(await courseFor(admin, id)).not.toBeNull();
   expect(await as(asha, () => keepPlace({ id, lesson: ids[0], place: 5 }))).toMatchObject({ ok: false });
-  for (const u of [other, asha]) expect(await as(u, () => publishCourse({ id, on: true }))).toMatchObject({ ok: false });
-  expect(await as(teacher, () => publishCourse({ id, on: true }))).toMatchObject({ ok: true });
-  for (const u of [asha, ravi, other]) expect((await courseFor(u, id))!.canEdit).toBe(false);
-  const empty = await as(teacher, () => saveCourse({ topic: "COA", title: "Empty", level: 1 })); expect(await as(teacher, () => publishCourse({ id: empty.ok ? empty.data!.id : "", on: true }))).toMatchObject({ ok: false });
+  for (const u of [teacher, asha]) expect(await as(u, () => publishCourse({ id, on: true }))).toMatchObject({ ok: false });
+  expect(await as(admin, () => publishCourse({ id, on: true }))).toMatchObject({ ok: true });
+  for (const u of [asha, ravi, teacher]) expect((await courseFor(u, id))!.canEdit).toBe(false);
+  const empty = await as(admin, () => saveCourse({ topic: "COA", title: "Empty", level: 1 })); expect(await as(admin, () => publishCourse({ id: empty.ok ? empty.data!.id : "", on: true }))).toMatchObject({ ok: false });
 });
 test("a student goes on where they stopped, and finishes the course", async () => {
-  const { id, ids } = await start(); await as(teacher, () => publishCourse({ id, on: true }));
+  const { id, ids } = await start(); await as(admin, () => publishCourse({ id, on: true }));
   await as(asha, () => keepPlace({ id, lesson: ids[0], place: 83.7 })); expect(await lessonFor(asha, id, ids[0]!)).toMatchObject({ start: 83, n: 1, after: { id: ids[1] } }); expect((await lessonFor(asha, id, ids[1]!))!.start).toBe(0);
   expect(await as(asha, () => markLesson({ id, lesson: ids[0], on: true }))).toMatchObject({ ok: true, data: { percent: 50 } }); await as(asha, () => markLesson({ id, lesson: ids[0], on: true }));
   expect(goOn(await courses(asha))).toMatchObject({ id, mine: { done: 1, percent: 50, next: ids[1], title: "Branches" } });
@@ -57,26 +57,26 @@ test("a student goes on where they stopped, and finishes the course", async () =
   expect(await as(asha, () => markLesson({ id, lesson: "nothere1", on: true }))).toMatchObject({ ok: false }); expect(await as(teacher, () => markLesson({ id, lesson: ids[0], on: true }))).toMatchObject({ ok: false });
 });
 test("a teacher sees their own students, the admin sees everyone", async () => {
-  const { id, ids } = await start(); await as(teacher, () => publishCourse({ id, on: true })); for (const u of [asha, ravi]) await as(u, () => markLesson({ id, lesson: ids[0], on: true }));
+  const { id, ids } = await start(); await as(admin, () => publishCourse({ id, on: true })); for (const u of [asha, ravi]) await as(u, () => markLesson({ id, lesson: ids[0], on: true }));
   expect((await learnersOf(teacher, id)).map((p) => p.id)).toEqual([asha.id]); expect((await learnersOf(admin, id)).map((p) => p.id).sort()).toEqual([asha.id, ravi.id].sort()); expect(await learnersOf(other, id)).toEqual([]);
   expect((await courseFor(ravi, id))!.students).toBe(2);
 });
-test("lessons can be changed, moved and deleted, only by their teacher", async () => {
+test("lessons can be changed, moved and deleted, only by the admin", async () => {
   const { id, ids } = await start(), edit = (lesson: string, d: object) => saveLesson({ id, lesson, title: "T", section: "Start", video: A, notes: "", links: [], ...d });
-  expect(await as(other, () => edit(ids[0]!, {}))).toMatchObject({ ok: false }); expect(await as(teacher, () => edit(ids[0]!, { video: "https://example.com" }))).toMatchObject({ ok: false });
-  await as(teacher, () => setLength({ id, lesson: ids[0], seconds: 90.4 })); await as(teacher, () => setLength({ id, lesson: ids[0], seconds: 5 })); expect((await courseFor(teacher, id))!.seconds).toBe(90);
-  await as(teacher, () => edit(ids[0]!, { notes: "## Hi", section: "End" })); expect((await courseFor(teacher, id))!.sections.map((s) => s.name)).toEqual(["End", "Start"]); expect((await lessonFor(teacher, id, ids[0]!))!.lesson).toMatchObject({ notes: "## Hi", seconds: 90 });
-  await as(teacher, () => edit(ids[0]!, { video: B })); expect((await courseFor(teacher, id))!.seconds).toBe(0);
-  await as(teacher, () => moveLesson({ id, lesson: ids[1], by: -1 })); expect((await courseFor(teacher, id))!.sections).toHaveLength(1);
-  await as(teacher, () => deleteLesson({ id, lesson: ids[1] })); expect((await courseFor(teacher, id))!.count).toBe(1);
-  await as(teacher, () => publishCourse({ id, on: true })); expect(await as(teacher, () => deleteLesson({ id, lesson: ids[0] }))).toMatchObject({ ok: false });
+  expect(await as(teacher, () => edit(ids[0]!, {}))).toMatchObject({ ok: false }); expect(await as(admin, () => edit(ids[0]!, { video: "https://example.com" }))).toMatchObject({ ok: false });
+  await as(admin, () => setLength({ id, lesson: ids[0], seconds: 90.4 })); await as(admin, () => setLength({ id, lesson: ids[0], seconds: 5 })); expect((await courseFor(admin, id))!.seconds).toBe(90);
+  await as(admin, () => edit(ids[0]!, { notes: "## Hi", section: "End" })); expect((await courseFor(admin, id))!.sections.map((s) => s.name)).toEqual(["End", "Start"]); expect((await lessonFor(admin, id, ids[0]!))!.lesson).toMatchObject({ notes: "## Hi", seconds: 90 });
+  await as(admin, () => edit(ids[0]!, { video: B })); expect((await courseFor(admin, id))!.seconds).toBe(0);
+  await as(admin, () => moveLesson({ id, lesson: ids[1], by: -1 })); expect((await courseFor(admin, id))!.sections).toHaveLength(1);
+  await as(admin, () => deleteLesson({ id, lesson: ids[1] })); expect((await courseFor(admin, id))!.count).toBe(1);
+  await as(admin, () => publishCourse({ id, on: true })); expect(await as(admin, () => deleteLesson({ id, lesson: ids[0] }))).toMatchObject({ ok: false });
 });
 test("pictures go when nothing shows them any more, and a deleted course leaves nothing behind", async () => {
   const { id, ids } = await start(), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64");
-  expect(await as(other, () => addPicture({ id, data: jpg }))).toMatchObject({ ok: false }); expect(await as(teacher, () => addPicture({ id, data: Buffer.alloc(300).toString("base64") }))).toMatchObject({ ok: false });
-  const put = async () => { const r = await as(teacher, () => addPicture({ id, data: jpg })); return r.ok ? r.data!.id : ""; }, one = await put(), two = await put(), save = (notes: string) => as(teacher, () => saveLesson({ id, lesson: ids[0], title: "T", section: "", video: A, notes, links: [] }));
+  expect(await as(teacher, () => addPicture({ id, data: jpg }))).toMatchObject({ ok: false }); expect(await as(admin, () => addPicture({ id, data: Buffer.alloc(300).toString("base64") }))).toMatchObject({ ok: false });
+  const put = async () => { const r = await as(admin, () => addPicture({ id, data: jpg })); return r.ok ? r.data!.id : ""; }, one = await put(), two = await put(), save = (notes: string) => as(admin, () => saveLesson({ id, lesson: ids[0], title: "T", section: "", video: A, notes, links: [] }));
   await save(`![a](picture:${one})\n![b](picture:${two})`); await save(`![b](picture:${two})`); expect(await PostImage.exists({ _id: one })).toBeNull(); expect(await PostImage.exists({ _id: two })).toBeTruthy();
-  await as(teacher, () => publishCourse({ id, on: true })); await as(asha, () => markLesson({ id, lesson: ids[0], on: true }));
-  expect(await as(other, () => deleteCourse({ id }))).toMatchObject({ ok: false }); expect(await as(teacher, () => deleteCourse({ id }))).toMatchObject({ ok: true });
+  await as(admin, () => publishCourse({ id, on: true })); await as(asha, () => markLesson({ id, lesson: ids[0], on: true }));
+  expect(await as(teacher, () => deleteCourse({ id }))).toMatchObject({ ok: false }); expect(await as(admin, () => deleteCourse({ id }))).toMatchObject({ ok: true });
   expect(await PostImage.exists({ _id: two })).toBeNull(); expect(await CourseProgress.countDocuments({ course: id })).toBe(0);
 });

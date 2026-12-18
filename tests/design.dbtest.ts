@@ -53,39 +53,40 @@ test("a teacher sees only their own students' designs", async () => {
 
 const idea = (extra: object = {}) => ({ subject: "Python", title: "Quiz game", summary: "Asks five questions.", level: 1, days: 2, steps: ["Ask", "Score", "Save"], skills: ["Lists", ""], links: [], published: true, ...extra });
 const add = async (u: ReadyUser, extra: object = {}) => { const r = await as(u, () => saveIdea(idea(extra))); if (!r.ok) throw new Error(r.message); return r.data!.id!; };
-test("students see published ideas only, and only the writer or the admin changes one", async () => {
-  const id = await add(teacher, { published: false });
-  expect(await ideaFor(asha, id)).toBeNull(); expect(await ideaFor(other, id)).toBeNull(); expect(await ideaFor(teacher, id)).toMatchObject({ canEdit: true });
+test("students see published ideas only, and only the admin makes or changes one", async () => {
+  const id = await add(admin, { published: false });
+  expect(await ideaFor(asha, id)).toBeNull(); expect(await ideaFor(teacher, id)).toBeNull(); expect(await ideaFor(admin, id)).toMatchObject({ canEdit: true });
   expect((await as(asha, () => startBuild({ id }))).ok).toBe(false); expect((await as(asha, () => saveIdea(idea()))).ok).toBe(false);
-  expect((await as(other, () => saveIdea(idea({ id })))).ok).toBe(false); expect((await as(other, () => deleteIdea({ id }))).ok).toBe(false);
+  expect((await as(teacher, () => saveIdea(idea({ id })))).ok).toBe(false); expect((await as(teacher, () => deleteIdea({ id }))).ok).toBe(false);
   expect((await as(admin, () => saveIdea(idea({ id })))).ok).toBe(true);
   expect((await ideas(asha)).find((i) => i.id === id)).toMatchObject({ title: "Quiz game", skills: ["Lists"], mine: null });
-  expect((await ProjectIdea.findById(id).lean())!.author.toString()).toBe(teacher.id);
-  expect((await as(teacher, () => saveIdea(idea({ steps: [""] })))).ok).toBe(false);
-  expect((await as(teacher, () => saveIdea(idea({ links: [{ label: "x", url: "javascript:alert(1)" }] })))).ok).toBe(false);
+  expect((await ProjectIdea.findById(id).lean())!.author.toString()).toBe(admin.id);
+  expect((await as(teacher, () => saveIdea(idea()))).ok).toBe(false); expect(await ideaFor(teacher, id)).toMatchObject({ canEdit: false });
+  expect((await as(admin, () => saveIdea(idea({ steps: [""] })))).ok).toBe(false);
+  expect((await as(admin, () => saveIdea(idea({ links: [{ label: "x", url: "javascript:alert(1)" }] })))).ok).toBe(false);
 });
 test("subjects that differ only in capitals are one subject", async () => {
-  await add(teacher, { subject: "Web Design" });
-  expect((await ideaFor(teacher, await add(teacher, { subject: "web design" })))!.subject).toBe("Web Design");
+  await add(admin, { subject: "Web Design" });
+  expect((await ideaFor(admin, await add(admin, { subject: "web design" })))!.subject).toBe("Web Design");
 });
-test("ticks stay with their step when the teacher changes the list", async () => {
-  const id = await add(teacher);
+test("ticks stay with their step when the admin changes the list", async () => {
+  const id = await add(admin);
   expect((await as(asha, () => tickStep({ id, step: 0, on: true }))).ok).toBe(false);
   await as(asha, () => startBuild({ id })); await as(asha, () => startBuild({ id }));
   for (const step of [0, 2]) await as(asha, () => tickStep({ id, step, on: true }));
   expect((await as(asha, () => tickStep({ id, step: 3, on: true }))).ok).toBe(false);
-  await as(teacher, () => saveIdea(idea({ id, steps: ["Plan", "Ask", "Score", "Save"] })));
+  await as(admin, () => saveIdea(idea({ id, steps: ["Plan", "Ask", "Score", "Save"] })));
   expect((await ideaFor(asha, id))!.mine!.done.toSorted()).toEqual([1, 3]);
-  await as(teacher, () => saveIdea(idea({ id, steps: ["Ask politely", "Score"] })));
+  await as(admin, () => saveIdea(idea({ id, steps: ["Ask politely", "Score"] })));
   expect((await ideaFor(asha, id))!.mine!.done).toEqual([]);
 });
 test("teachers see their own students building, and deleting takes the progress too", async () => {
-  const id = await add(teacher);
+  const id = await add(admin);
   for (const s of [asha, ravi]) await as(s, () => startBuild({ id }));
   expect((await as(asha, () => finishBuild({ id, link: "javascript:alert(1)", finished: true }))).ok).toBe(false);
   await as(asha, () => finishBuild({ id, link: "https://github.com/asha/quiz", finished: true }));
   expect((await buildersOf(teacher, id)).map((b) => [b.id, b.finished])).toEqual([[asha.id, true]]);
   expect(await buildersOf(admin, id)).toHaveLength(2); expect(await buildersOf(other, id)).toEqual([]);
   await as(ravi, () => dropBuild({ id })); expect((await ideaFor(asha, id))!.builders).toBe(1);
-  await as(teacher, () => deleteIdea({ id })); expect(await ProjectBuild.countDocuments({ idea: id })).toBe(0);
+  await as(admin, () => deleteIdea({ id })); expect(await ProjectBuild.countDocuments({ idea: id })).toBe(0);
 });

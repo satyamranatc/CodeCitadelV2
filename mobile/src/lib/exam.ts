@@ -7,6 +7,8 @@ import { call } from "./api";
 
 export type Patch = { selected?: string | null; code?: string; marked?: boolean };
 type Signal = "tab_hidden" | "returned" | "large_insert";
+/** The same rule as the website: a warning each time, and the fifth leaving ends the exam. The server keeps the count. */
+export const MAX_LEAVES = 4;
 export type End = null | "submitting" | "moved" | { reason: string };
 const key = (id: string) => `unsaved:${id}`;
 export const unsaved = {
@@ -26,7 +28,7 @@ export async function deviceId() {
  */
 export function useExam(paper: Paper, device: string, kept: Record<string, Patch>, offset: number) {
   const [questions, setQuestions] = useState(paper.questions), [index, setIndex] = useState(0), [save, setSave] = useState<"saved" | "saving" | "offline">("saved"), [end, setEnd] = useState<End>(null), [problem, setProblem] = useState("");
-  const [violations, setViolations] = useState(paper.violations), [notice, setNotice] = useState<{ id: string; text: string } | null>(null), [left, setLeft] = useState(paper.deadline - paper.serverNow);
+  const [violations, setViolations] = useState(paper.violations), [warned, setWarned] = useState(0), leaves = useRef(paper.leaves ?? 0), [notice, setNotice] = useState<{ id: string; text: string } | null>(null), [left, setLeft] = useState(paper.deadline - paper.serverNow);
   const clock = useRef({ deadline: paper.deadline, offset });
   const net = useRef({ dirty: { ...kept } as Record<string, Patch>, signals: [] as { type: Signal; at: number; durationMs: number; detail: string }[], sending: false, again: false, failed: false, sentAt: 0, index: 0, ended: false, seen: new Set<string>(), timer: undefined as ReturnType<typeof setTimeout> | undefined });
 
@@ -51,6 +53,7 @@ export function useExam(paper: Paper, device: string, kept: Record<string, Patch
         else {
           clock.current = { deadline: r.deadline, offset: r.serverNow - Date.now() };
           setViolations(r.violations);
+          if (r.leaves !== undefined) { leaves.current = r.leaves; setWarned((w) => (w ? r.leaves! : w)); }
           const fresh = r.notices.filter((x) => !n.seen.has(x.id)); r.notices.forEach((x) => n.seen.add(x.id));
           if (fresh.length) setNotice(fresh[fresh.length - 1]!);
         }
@@ -103,7 +106,7 @@ export function useExam(paper: Paper, device: string, kept: Record<string, Patch
     const sub = AppState.addEventListener("change", (s) => {
       const n = net.current;
       if (n.ended) return;
-      if (s === "background" && !away) { away = Date.now(); if (watched) n.signals.push({ type: "tab_hidden", at: away, durationMs: 0, detail: "" }); void send("pulse"); }
+      if (s === "background" && !away) { away = Date.now(); if (watched) { n.signals.push({ type: "tab_hidden", at: away, durationMs: 0, detail: "" }); leaves.current++; setWarned(leaves.current); } void send("pulse"); }
       else if (s === "active") { if (away && watched) n.signals.push({ type: "returned", at: Date.now(), durationMs: Date.now() - away, detail: "" }); away = 0; soon(300); }
     });
     return () => sub.remove();
@@ -119,5 +122,5 @@ export function useExam(paper: Paper, device: string, kept: Record<string, Patch
     soon(patch.code !== undefined ? 3000 : 1200);
   };
   const go = (i: number) => { net.current.index = i; setIndex(i); };
-  return { questions, index, go, change, save, end, submit, left, notice, dismiss: () => setNotice(null), violations, problem };
+  return { questions, index, go, change, save, end, submit, left, notice, dismiss: () => setNotice(null), warned, heard: () => setWarned(0), violations, problem };
 }

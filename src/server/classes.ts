@@ -3,14 +3,15 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { isValidObjectId } from "mongoose";
 import { UserError } from "@/lib/action";
+import { adminEmails } from "@/lib/admins";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Batch, LiveSession, Subject } from "@/lib/models";
+import { Batch, LiveSession, Subject, User } from "@/lib/models";
 import { wholeSubject } from "@/lib/whole-subject";
 import type { ReadyUser } from "@/lib/session";
 import { classesOf, facesOf } from "./once";
 import { planProgress } from "./plan";
-import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc } from "@/lib/types";
+import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc, UserDoc } from "@/lib/types";
 
 export const IDLE_LIMIT_MS = 90 * 60_000;
 
@@ -78,6 +79,12 @@ export async function subjectOf(batch: Pick<BatchDoc, "subjectId">) {
   const s = batch.subjectId ? await Subject.findById(batch.subjectId as Id).lean<SubjectDoc>() : null;
   return s && wholeSubject(s);
 }
+/** Who a class can be given to. */
+export const teacherOptions = async () => {
+  await connectDb();
+  const all = await User.find({ $or: [{ role: "teacher", isApproved: true }, { role: "admin" }, { email: { $in: adminEmails() } }] }).select("name email").sort({ name: 1 }).lean<UserDoc[]>();
+  return all.map((u) => ({ id: String(u._id), name: `${u.name || u.email} (${u.email})` }));
+};
 export const subjectOptions = async () => {
   await connectDb();
   return (await Subject.find().select("name class").sort({ name: 1 }).lean()).map((s) => ({ id: String(s._id), name: s.name }));

@@ -59,7 +59,7 @@ function ClassworkTab({ id, canTeach }: { id: string; canTeach: boolean }) {
         {canTeach && <Button onPress={() => setAdd(true)}>Add assignment</Button>}
         {topics.map((t) => <Section key={t} title={t || "Classwork"}><List>{work.filter((w) => w.topic === t).map((w) => <Row key={w.id} lead={<View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: c.brandSoft, alignItems: "center", justifyContent: "center" }}>{w.type === "material" ? <BookOpen size={20} color={c.brandStrong} /> : <ClipboardList size={20} color={c.brandStrong} />}</View>} title={w.title} sub={w.due ? `Due ${dateTime(w.due)}` : `Posted ${date(w.posted)}`} end={w.status ? <Badge tone={w.tone}>{w.status}</Badge> : null} chevron={!w.status} onPress={() => router.push(`/classes/${id}/classwork/${w.id}`)} />)}</List></Section>)}
         {exams.length > 0 && <Section title="Exams and quizzes"><List>{exams.map((e) => <Row key={e.id} lead={<DateTile at={e.starts} />} title={e.title} sub={`${dateTime(e.starts)}, ${e.minutes} minutes`} end={e.draft ? <Badge>Draft</Badge> : null} onPress={() => router.push(`/exams/${e.id}`)} />)}</List></Section>}
-        {!work.length && !exams.length && <Empty title="No classwork yet">{canTeach ? "Add an assignment with a due date. Study material can be added on the website." : "Assignments and study material will appear here."}</Empty>}
+        {!work.length && !exams.length && <Empty title="No classwork yet">{canTeach ? "Add an assignment with a due date." : "Assignments and study material will appear here."}</Empty>}
       </>;
     }}</Ready>
     <AddWork id={id} open={add} onClose={() => setAdd(false)} onDone={() => void view.load()} />
