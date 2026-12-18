@@ -3,17 +3,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vi
 import { POST as act } from "@/app/api/app/do/route";
 import type * as A from "@/lib/app-api";
 import { dropToken, hashOf } from "@/lib/app-token";
-import { AppSession, Attempt, Batch, Course, Device, Exam, User } from "@/lib/models";
+import { AppSession, Attempt, Batch, Block, Course, Device, Exam, Member, Post, Reply, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { postAnnouncement, returnWork, saveClasswork } from "@/server/actions/classes";
+import { deleteReply, replyTo } from "@/server/actions/community";
 import { publishCourse } from "@/server/actions/courses";
 import { sendMessage } from "@/server/actions/messages";
 import { view } from "@/server/app-views";
+import { activity, newsSince } from "@/server/community";
 import { sendPush } from "@/server/push";
 
 let me: ReadyUser, jobs: Promise<unknown>[] = [];
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void jobs.push(Promise.resolve(f())) }));
+vi.mock("@/lib/ai", async (real) => ({ ...(await real<object>()), aiConfigured: () => false }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
 vi.mock("@/lib/session", () => {
@@ -87,3 +90,30 @@ test("a course is announced the first time only, and reaches the app with its di
   expect(await as(asha, () => view(["courses"], new URLSearchParams()))).toMatchObject([{ title: "Git from zero", mine: { percent: 100 } }]);
 });
 type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
+test("a reply reaches the person whose post it is, and nobody else: page, phone and email", async () => {
+  vi.stubEnv("RESEND_API_KEY", "test"); const expo = globalThis.fetch, mails: { to: string[]; subject: string; html: string; text: string }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => (String(url).includes("resend") ? (mails.push(JSON.parse(init.body)), Response.json({})) : expo(url, init)));
+  try {
+    const follower = await make("student"); await Member.create({ _id: ravi.id, following: [] } as object); await Member.create({ _id: follower.id, following: [asha.id] } as object);
+    const post = String(((await Post.create({ author: asha.id, text: "My <b>first</b> page is live" } as object)) as unknown as { _id: Types.ObjectId })._id), before = new Date(Date.now() - 1000);
+    const said = await as(ravi, () => replyTo({ id: post, text: "So good! How did you <i>centre</i> it?" })); expect(said.ok).toBe(true); await settle();
+    const owner = (await User.findById(asha.id).lean<{ email: string }>())!.email;
+    expect(mails.map((m) => m.to)).toEqual([[owner]]); expect(mails[0]!.subject).toBe(`${ravi.name} replied to your post`);
+    expect(mails[0]!.html).toContain("&lt;i&gt;centre&lt;/i&gt;"); expect(mails[0]!.html).not.toContain("<i>"); expect(mails[0]!.text).toContain(`/community/${post}`);
+    expect(sent.map((s) => [s.to, s.title, s.data.href, s.channelId])).toEqual([[phone("asha"), `${ravi.name} replied to your post`, `/community/${post}`, "community"]]);
+    expect(await newsSince(asha, before)).toMatchObject({ unread: 1, news: [{ kind: "reply", mine: true, post, text: "So good! How did you <i>centre</i> it?", from: { id: ravi.id } }] });
+    for (const u of [ravi, follower, teacher]) expect((await newsSince(u, before)).news).toEqual([]);
+    expect((await newsSince(asha, new Date())).unread).toBe(null);
+    // Answering your own post tells nobody.
+    mails.length = 0; sent = []; await as(asha, () => replyTo({ id: post, text: "With flexbox, it is easy" })); await settle(); expect([mails.length, sent.length]).toEqual([0, 0]);
+    // Emails turned off: the page and the phone still say it.
+    await Member.updateOne({ _id: asha.id }, { $set: { emailMuted: true } }, { upsert: true }); await as(ravi, () => replyTo({ id: post, text: "Thanks a lot" })); await settle();
+    expect([mails.length, sent.length]).toEqual([0, 1]); expect((await activity(asha))[0]).toMatchObject({ text: "Thanks a lot", mine: true });
+    // A deleted reply takes its words with it, first back to the older one, then away.
+    const ids = (await Reply.find({ post, author: ravi.id }).sort({ _id: -1 }).lean()).map((r) => String(r._id));
+    await as(ravi, () => deleteReply({ id: ids[0] })); expect((await activity(asha))[0]!.text).toMatch(/^So good/); await as(ravi, () => deleteReply({ id: ids[1] })); expect(await activity(asha)).toEqual([]);
+    // Two who keep apart hear nothing of each other.
+    await Block.create({ _id: `${asha.id}:${teacher.id}`, by: asha.id, who: teacher.id } as object); sent = []; await as(teacher, () => replyTo({ id: post, text: "Well done, keep going" })); await settle(); expect(sent).toHaveLength(0); expect((await newsSince(asha, before)).news).toEqual([]);
+  } finally { vi.unstubAllEnvs(); }
+});

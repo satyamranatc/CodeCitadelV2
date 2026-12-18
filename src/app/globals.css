@@ -81,6 +81,8 @@
 /* The interviewer's steps, while a question is read. */
 @keyframes talk { 50% { transform: scaleY(0.45); } }
 .talk { animation: talk 900ms ease-in-out infinite; }
+/* Notification cards wait their turn behind the first one. Their words would shine through while it comes and goes. */
+.news-card[data-front="false"][data-expanded="false"] > * { opacity: 0; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
 @keyframes light { from { fill: var(--wl); } }

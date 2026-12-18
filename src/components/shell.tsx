@@ -5,13 +5,14 @@ import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
 import Link from "./link";
 import { usePathname } from "next/navigation";
-import { Suspense, use, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { startTransition, Suspense, use, useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
 import { Modal } from "./client";
+import { NewsCards } from "./news-cards";
 import { ThemeToggle } from "./theme-toggle";
 import { lockedName, type Unlock } from "@/lib/unlock";
 import { forgetMe, RememberMe } from "./reading";
@@ -158,10 +159,14 @@ function Lock({ unlock, shutRef, tool, close }: { unlock: Unlock | null; shutRef
   useEffect(() => { shutRef.current = unlock?.open === false; }, [shutRef, unlock]);
   return <><RememberUnlock unlock={unlock} />{unlock?.open === false && <UnlockPopup unlock={unlock} tool={tool} close={close} />}</>;
 }
-export function Shell({ name, photo, role, menu, news, children }: { /** How this person left the menu. */ menu: MenuChoice; news: News; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+export function Shell({ name, photo, role, menu, news: counted, children }: { /** How this person left the menu. */ menu: MenuChoice; news: News; name: string; photo?: string; role: Role; children: React.ReactNode }) {
   const [tool, setTool] = useState<string | null>(null), shutRef = useRef(false);
   const here = usePathname(), wide = isWide(useGoing() || here), [choice, setChoice] = useState(menu), folded = wide ? choice.wide : choice.rest;
   const fold = () => { const next = { ...choice, [wide ? "wide" : "rest"]: !folded }; setChoice(next); document.cookie = `${MENU_COOKIE}=${writeMenu(next)}; path=/; max-age=31536000; samesite=lax`; };
+  // A card that arrives also moves the number in the menu, until the server counts again.
+  const [newer, setNewer] = useState<{ of: News; news: News } | null>(null), news = newer?.of === counted ? newer.news : counted;
+  // What the server sends isn't a whole promise: its own then() gives nothing back, so it is wrapped first.
+  const arrived = useCallback((unread: number) => startTransition(() => setNewer({ of: counted, news: Promise.resolve(counted).then((n) => ({ ...n, unread })) })), [counted]);
   // One listener for every link on every page, so nothing new has to remember to ask.
   const stopLocked = (e: MouseEvent) => {
     const a = shutRef.current && (e.target as Element).closest?.("a"), to = a ? new URL(a.href, location.href) : null, name = to?.origin === location.origin && !isWork(to.pathname) ? lockedName(to.pathname) : null;
@@ -169,7 +174,7 @@ export function Shell({ name, photo, role, menu, news, children }: { /** How thi
   };
   return (
     <div onClickCapture={stopLocked} className={cx("app min-h-dvh transition-[grid-template-columns] duration-300 ease-out lg:grid print:block!", folded ? "lg:grid-cols-[5.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]")}>
-      <Going /><RememberMe /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
+      <Going /><RememberMe /><NewsCards onNews={arrived} /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <SideMenu folded={folded} onFold={fold} role={role} news={news} name={name} photo={photo} />
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">

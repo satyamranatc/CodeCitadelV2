@@ -11,7 +11,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ChatDoc, ChatMessageDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, UserDoc } from "@/lib/types";
 import { CARD, drawCard } from "./aethria-card";
 import { apartFrom } from "./community";
-import { notifyOfPost, notifyReply } from "./email-notify";
+import { notifyOfPost } from "./email-notify";
+import { noteReply, sendReplyNews } from "./reply-news";
 import { push } from "./push";
 import { chatOf } from "./messages";
 import { checkAgain } from "./moderate";
@@ -46,12 +47,12 @@ async function followTeachers(me: string) {
   await Promise.all(fresh.map((to) => Notice.updateOne({ to, from: me, kind: "follow", post: null } as object, { $set: { at: new Date() } }, { upsert: true })));
 }
 
-async function addReply(me: string, post: Pick<PostDoc, "_id" | "author">, text: string, to = String(post.author)) {
+async function addReply(me: string, post: Pick<PostDoc, "_id" | "author" | "text">, text: string, to = String(post.author)) {
   const id = String(post._id);
   if (!(await Post.updateOne({ _id: id }, { $inc: { replies: 1 } })).matchedCount) return;
   await Reply.create({ post: id, author: me, text });
-  await Notice.updateOne({ to, from: me, kind: "reply", post: id } as object, { $set: { at: new Date() } }, { upsert: true });
-  await notifyReply(to, AETHRIA.name, id, text);
+  const news = { to, from: { id: me, name: AETHRIA.name }, post: id, postText: post.text, answer: to !== String(post.author), text };
+  if (await noteReply(news)) await sendReplyNews(news);
 }
 /** Anything said in public goes past the same two checks as a student's words. Unsure counts as no. */
 const fit = async (text: string) => text.length >= 8 && !badWord(text) && Boolean(await checkAgain(text).catch(() => false));
@@ -84,7 +85,7 @@ Reply with JSON only: {"good": boolean, "mood": string, "reply": string}`, `Kind
       if (said.mood === "tease" && !(await within("aethria-tease", author, 1, 3 * 86_400))) return;
       if (!(await within("aethria-reply", author, 4, 86_400)) || !(await within("aethria-replies", "all", 20, 3600))) return;
     }
-    await addReply(me, { _id: id, author } as unknown as PostDoc, text);
+    await addReply(me, { _id: id, author, text: body } as unknown as PostDoc, text);
   } catch (err) { warn("read")(err); }
 }
 

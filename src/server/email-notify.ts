@@ -3,6 +3,7 @@ import { emailConfigured, sendEmail, sendEmailBatch } from "@/lib/email";
 import { Member, User } from "@/lib/models";
 import type { Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom } from "./community";
+import type { ReplyNews } from "./reply-news";
 
 const clip = (s: string, n = 180) => {
   const t = s.replace(/\s+/g, " ").trim();
@@ -34,19 +35,21 @@ export async function notifyLike(toId: Id | string, actorName: string, postId: s
   });
 }
 
-/** Emails the post author when someone comments on their post. */
-export async function notifyReply(toId: Id | string, actorName: string, postId: string, replyText: string) {
+/** Emails the person whose post it is, and nobody else, what someone wrote under it. */
+export async function notifyReply({ to, from, post, postText, text, answer }: ReplyNews, says: string) {
   if (!emailConfigured()) return;
-  const to = await recipientEmail(String(toId));
-  if (!to) return;
+  const email = await recipientEmail(String(to));
+  if (!email) return;
   await sendEmail({
-    to,
-    subject: `${actorName} commented on your post`,
-    heading: `${actorName} replied to your post`,
-    body: "Join the conversation and reply back on CodeCitadel.",
-    quote: clip(replyText, 240),
-    ctaLabel: "Reply now",
-    ctaPath: `/community/${postId}`,
+    to: email,
+    subject: says,
+    heading: says,
+    from: from.name,
+    body: "",
+    quote: clip(text, 600),
+    about: postText.trim() ? { label: answer ? "The post" : "Your post", text: clip(postText, 140) } : undefined,
+    ctaLabel: `Reply to ${from.name.split(" ")[0]}`,
+    ctaPath: `/community/${post}`,
   });
 }
 

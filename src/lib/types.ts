@@ -247,7 +247,7 @@ export interface ChatMessageDoc { _id: Id; chat: string; from: Id; text: string;
 export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }
 /** A copy of what was reported and the few messages before it. Taking a message back doesn't take it out of a report. */
 export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; before: { mine: boolean; text: string }[]; sentAt: Date; createdAt: Date }
-export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date }
+export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date; /** The words of a reply. */ text?: string }
 
 /* ---- Exam feedback ---- */
 export interface FeedbackContent {

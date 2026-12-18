@@ -300,7 +300,7 @@ export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
   _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
-  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true },
+  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
 }), "communitynotices");
 
 /* Private messages. Only the two people in a chat are ever sent its messages. Teachers see a message only when one of the two reports it. */

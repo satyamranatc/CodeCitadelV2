@@ -11,7 +11,8 @@ import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { counts } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
-import { notifyFollow, notifyLike, notifyOfPost, notifyReply } from "../email-notify";
+import { notifyFollow, notifyLike, notifyOfPost } from "../email-notify";
+import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
@@ -26,7 +27,7 @@ const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}
 const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
 
 /** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. Says whether it is the first, because only that one is worth an email. */
-async function tell(to: Id | string, user: ReadyUser, kind: "like" | "reply" | "follow", post: string | null = null) {
+async function tell(to: Id | string, user: ReadyUser, kind: "like" | "follow", post: string | null = null) {
   if (String(to) === user.id || (await apartFrom(user.id)).includes(String(to))) return false;
   return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
 }
@@ -92,14 +93,11 @@ export async function replyTo(input: unknown) {
     await rateLimit("reply", user.id, 40, 3600);
     await checkPost(user, { texts: [text], kind: "reply" });
     const found = await Post.findById(id).select("author").lean<PostDoc>(), apart = found && user.role === "student" && (await apartFrom(user.id)).includes(String(found.author));
-    const post = !apart && (await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author").lean<PostDoc>());
+    const post = !apart && (await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author text").lean<PostDoc>());
     if (!post) throw new UserError("That post has been removed.");
     await Reply.create({ post: id, author: user.id, text });
-    await tell(post.author, user, "reply", id);
-    if (String(post.author) !== user.id && !(await apartFrom(user.id)).includes(String(post.author))) {
-      after(() => notifyReply(post.author, user.name, id, text));
-      push([post.author], { title: `${user.name} replied to your post`, body: text, href: `/community/${id}`, channel: "community", tag: `reply:${id}` });
-    }
+    const news = { to: post.author, from: user, post: id, postText: post.text, text };
+    if (await noteReply(news)) after(() => sendReplyNews(news));
     after(() => aethriaAnswersReply(id, { id: user.id, name: user.name }, text));
     refresh();
     return { data: await repliesTo(id, user) };
@@ -125,7 +123,7 @@ export async function deleteReply(input: unknown) {
     const reply = await Reply.findById(id).select("author post").lean<ReplyDoc>();
     if (!reply) return;
     refuseOthers(reply.author, user);
-    if ((await Reply.deleteOne({ _id: id })).deletedCount) await Post.updateOne({ _id: reply.post }, { $inc: { replies: -1 } });
+    if ((await Reply.deleteOne({ _id: id })).deletedCount) await Promise.all([Post.updateOne({ _id: reply.post }, { $inc: { replies: -1 } }), forgetReply(reply)]);
     refresh();
   });
 }
