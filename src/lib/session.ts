@@ -21,6 +21,8 @@ export interface SessionUser {
 }
 
 export class AuthError extends Error {}
+/** Signed in, but this isn't theirs to do. Signing in again won't help, so it answers 403 and not 401. */
+export class ForbiddenError extends AuthError {}
 
 export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   const role = emailVerified ? roleOf(user) : user.role;
@@ -116,8 +118,8 @@ export async function requirePageUser(...roles: Role[]): Promise<ReadyUser> {
   if (result.state !== "ok") redirect("/verify-email");
   const { user } = result;
   if (!user.role) redirect(withReturnTo("/onboarding", back));
-  if (!user.approved) redirect("/pending");
-  if (roles.length && !roles.includes(user.role)) redirect("/dashboard");
+  if (!user.approved) redirect(withReturnTo("/pending", back));
+  if (roles.length && !roles.includes(user.role)) redirect(`/dashboard?closed=${roles.includes("teacher") ? "teacher" : roles[0]}`);
   return user as ReadyUser;
 }
 
@@ -136,8 +138,8 @@ async function checkUser(roles: Role[], recent: boolean): Promise<ReadyUser> {
   const result = await lookup(recent);
   const user = result.state === "ok" ? result.user : null;
   if (!user) throw new AuthError("Your session has ended. Sign in again.");
-  if (!user.role || !user.approved) throw new AuthError("Your account is not active yet.");
-  if (roles.length && !roles.includes(user.role)) throw new AuthError("You don't have access to do that.");
+  if (!user.role || !user.approved) throw new ForbiddenError("Your account is not active yet.");
+  if (roles.length && !roles.includes(user.role)) throw new ForbiddenError("You don't have access to do that.");
   return user as ReadyUser;
 }
 export const isStaff = (u: { role: Role | null }) => u.role === "teacher" || u.role === "admin";

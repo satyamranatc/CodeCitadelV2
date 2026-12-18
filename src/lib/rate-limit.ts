@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { UserError } from "./action";
+import { SlowDown } from "./action";
 import { RateLimit } from "./models";
 
 /** Fixed-window limiter stored in Mongo, because serverless instances don't share memory. */
@@ -11,7 +11,7 @@ export async function rateLimit(name: string, key: string, max: number, windowSe
     { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date((slot + 2) * windowSec * 1000) } },
     { upsert: true, returnDocument: "after" },
   ).lean();
-  if ((row?.count ?? 0) > max) throw new UserError("Too many tries in a short time. Wait a few minutes and try again.");
+  if ((row?.count ?? 0) > max) throw new SlowDown("Too many tries in a short time. Wait a few minutes and try again.", Math.ceil((slot + 1) * windowSec - Date.now() / 1000));
 }
 
 export async function clientIp() {

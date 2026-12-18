@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api } from "@/lib/action";
+import { api, refuseOtherSites } from "@/lib/action";
 import { notesFor } from "@/lib/notes";
 import { rateLimit } from "@/lib/rate-limit";
 import { requirePollingUser } from "@/lib/session";
@@ -10,6 +10,7 @@ const real = (p: string) => { const [a, b] = p.split("/"); return a === "class" 
 const schema = z.object({ page: z.string().max(120).regex(/^[\w-]+\/[\w-]+$/).refine(real), seconds: z.number().int().min(1).max(120) });
 export async function POST(req: Request) {
   return api(async () => {
+    refuseOtherSites(req);
     const user = await requirePollingUser(), t = schema.parse(await req.json());
     await rateLimit("readtime", user.id, 120, 600);
     await addReading(user.id, t.page, t.seconds);

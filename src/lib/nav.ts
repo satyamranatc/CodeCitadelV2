@@ -19,10 +19,10 @@ const AUTH_PREFIXES = ["/login", "/onboarding", "/name", "/verify-email", "/pend
 
 /** Validates an internal redirect target so open-redirect and auth-loop paths are rejected. */
 export function safeReturnTo(raw?: string | null, fallback = "/dashboard"): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\") || /[\r\n]/.test(raw)) {
-    return fallback;
-  }
-  const path = raw.split("?")[0] ?? raw;
+  // A browser drops tabs and reads "\" as "/", so "/<tab>/evil.com" would leave this website. None of these belong in an address of ours.
+  if (!raw || !raw.startsWith("/") || /[\u0000-\u0020\u007f\\]/.test(raw)) return fallback;
+  const path = raw.split(/[?#]/)[0]!;
+  if (path.includes("//") || new URL(raw, "https://here.invalid").pathname !== path) return fallback;
   if (AUTH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return fallback;
   return raw;
 }

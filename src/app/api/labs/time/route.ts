@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, UserError, zId } from "@/lib/action";
+import { api, refuseOtherSites, UserError, zId } from "@/lib/action";
 import { langOf } from "@/lib/labs";
 import { rateLimit } from "@/lib/rate-limit";
 import { requirePollingUser } from "@/lib/session";
@@ -12,6 +12,7 @@ const schema = z.object({ lang: z.string().refine((k) => Boolean(langOf(k))), se
 /** A plain request instead of a server action, because the browser still finishes it when the page is closed. */
 export async function POST(req: Request) {
   return api(async () => {
+    refuseOtherSites(req);
     const user = await requirePollingUser(), t = schema.parse(await req.json());
     await rateLimit("labtime", user.id, 120, 600);
     if (await inExam(user)) throw new UserError("Labs is closed to you until your exam ends.");

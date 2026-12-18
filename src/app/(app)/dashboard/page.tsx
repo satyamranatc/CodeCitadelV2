@@ -8,6 +8,7 @@ import Link from "@/components/link";
 import { CodingWeek, ComingUp, Courses, Hero, Month, NextStep } from "@/components/student-home";
 import { Today } from "@/components/timetable";
 import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Ring, Row, Section } from "@/components/ui";
+import { ClosedPage } from "@/components/wrong-link";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
 import { subjectOptions } from "@/server/classes";
@@ -22,9 +23,9 @@ import { examsTaught } from "@/server/taught";
 export const metadata: Metadata = { title: "Home" };
 const more = (href: string, label: string) => <Link href={href} className="rounded-lg px-2 py-1.5 font-medium text-brand-strong hover:bg-brand-soft">{label}</Link>;
 
-export default async function Dashboard() {
-  const user = await requirePageUser();
-  return user.role === "student" ? <StudentHome user={user} /> : <StaffHome user={user} />;
+export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
+  const user = await requirePageUser(), { closed } = await searchParams;
+  return <><ClosedPage who={closed} />{user.role === "student" ? <StudentHome user={user} /> : <StaffHome user={user} />}</>;
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {

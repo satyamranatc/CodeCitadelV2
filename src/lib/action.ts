@@ -1,11 +1,13 @@
 import "server-only";
 import { z } from "zod";
 import { connectDb } from "./db";
-import { AuthError, requireUser, type ReadyUser } from "./session";
+import { AuthError, ForbiddenError, requireUser, type ReadyUser } from "./session";
 import type { Role } from "./types";
 
 /** An error whose message is safe and useful to show to the person using the app. */
 export class UserError extends Error {}
+/** Asked too often. `wait` is how many seconds until it works again. */
+export class SlowDown extends UserError { constructor(message: string, public wait: number) { super(message); } }
 
 export type Result<T = undefined> = { ok: true; message?: string; data?: T } | { ok: false; message: string };
 
@@ -43,7 +45,7 @@ const isRedirect = (e: unknown) =>
  */
 export function refuseOtherSites(req: Request) {
   const from = req.headers.get("sec-fetch-site");
-  if (!req.headers.get("authorization") && from && from !== "same-origin") throw new AuthError("Open this from CodeCitadel.");
+  if (!req.headers.get("authorization") && from && from !== "same-origin") throw new ForbiddenError("Open this from CodeCitadel.");
 }
 
 /** Same idea for JSON route handlers. */
@@ -53,7 +55,8 @@ export async function api(handler: () => Promise<unknown>) {
     await connectDb();
     return Response.json(await handler(), { headers });
   } catch (err) {
-    if (err instanceof AuthError) return Response.json({ message: err.message }, { status: 401, headers });
+    if (err instanceof AuthError) return Response.json({ message: err.message }, { status: err instanceof ForbiddenError ? 403 : 401, headers });
+    if (err instanceof SlowDown) return Response.json({ message: err.message }, { status: 429, headers: { ...headers, "Retry-After": String(err.wait) } });
     if (err instanceof UserError) return Response.json({ message: err.message }, { status: 400, headers });
     if (err instanceof z.ZodError || err instanceof SyntaxError) return Response.json({ message: "Invalid request." }, { status: 400, headers });
     console.error("[api]", err);

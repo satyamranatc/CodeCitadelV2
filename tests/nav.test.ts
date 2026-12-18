@@ -12,9 +12,10 @@ test("a choice is remembered, and a broken one is ignored", () => {
 test("returnTo only allows safe internal non-auth paths", () => {
   expect(safeReturnTo("/exams/6b23a885ba3279ce598c300f")).toBe("/exams/6b23a885ba3279ce598c300f");
   expect(safeReturnTo("/exams/123?tab=info")).toBe("/exams/123?tab=info");
-  for (const bad of ["", null, undefined, "https://evil.com", "//evil.com", "/\\evil.com", "/login", "/login?as=student", "/onboarding", "/name", "/verify-email", "/pending", "/auth/login", "/exams/1\r\nSet-Cookie: a=b"]) {
+  for (const bad of ["", null, undefined, "https://evil.com", "//evil.com", "/\\evil.com", "/login", "/login?as=student", "/onboarding", "/name", "/verify-email", "/pending", "/auth/login", "/exams/1\r\nSet-Cookie: a=b", "/\t/evil.com", "/\t\\evil.com", "/a/..//evil.com", "/./\\evil.com", "/a/../login", "/login#x", " /x"]) {
     expect(safeReturnTo(bad), String(bad)).toBe("/dashboard");
   }
+  for (const fine of ["/live/abc?tab=lab", "/community?tag=%E0%A4%86", "/problems/5-average-of-a-list#top", "/verify?id=A//B"]) expect(safeReturnTo(fine)).toBe(fine);
   expect(withReturnTo("/login", "/exams/abc")).toBe("/login?returnTo=%2Fexams%2Fabc");
   expect(withReturnTo("/onboarding?as=student", "/exams/abc")).toBe("/onboarding?as=student&returnTo=%2Fexams%2Fabc");
   expect(withReturnTo("/login", "/login")).toBe("/login");
