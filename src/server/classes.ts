@@ -5,11 +5,12 @@ import { isValidObjectId } from "mongoose";
 import { UserError } from "@/lib/action";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Batch, LiveSession, Subject, User } from "@/lib/models";
+import { Batch, LiveSession, Subject } from "@/lib/models";
 import { wholeSubject } from "@/lib/whole-subject";
 import type { ReadyUser } from "@/lib/session";
+import { classesOf, facesOf } from "./once";
 import { planProgress } from "./plan";
-import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc, UserDoc } from "@/lib/types";
+import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc } from "@/lib/types";
 
 export const IDLE_LIMIT_MS = 90 * 60_000;
 
@@ -47,16 +48,21 @@ export async function classForAction(id: string, user: ReadyUser, teach = false)
 
 export async function listClasses(user: ReadyUser, archived = false) {
   await connectDb();
-  const who = user.role === "student" ? { students: user.id } : user.role === "teacher" ? { teacherId: user.id } : {};
+  const student = user.role === "student", who = user.role === "teacher" ? { teacherId: user.id } : {};
   // Matching null also finds classes from the original site, which have no archivedAt field.
-  const batches = await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
+  const batches = student ? (await classesOf(user.id)).filter((b) => Boolean(b.archivedAt) === archived) : await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
     .select("name code teacherId subjectId students section room slots archivedAt createdAt")
     .sort({ createdAt: -1 }).lean<BatchDoc[]>();
   // Everything that only needs the classes is asked for at once, so a home page waits for two trips instead of three.
-  const [teachers, subjects, plans, live] = await Promise.all([User.find({ _id: { $in: batches.map((b) => b.teacherId) } }).select("name photo").lean<UserDoc[]>(), Subject.find({ _id: { $in: batches.flatMap((b) => b.subjectId ?? []) } }).select("name").lean<SubjectDoc[]>(), planProgress(batches.map((b) => b._id)), LiveSession.find({
-    batch: { $in: batches.map((b) => b._id) }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) },
-  }).select("batch").lean<LiveSessionDoc[]>()]);
-  const teacherOf = new Map(teachers.map((t) => [String(t._id), t])), subjectName = new Map(subjects.map((s) => [String(s._id), s.name])), liveIds = new Set(live.map((s) => String(s.batch)));
+  // Classmates share the parts that are the same for all of them. Staff always read afresh, because they may have just changed them.
+  const ids = batches.map((b) => b._id), key = ids.join(), share = <T,>(name: string, ms: number, load: () => Promise<T>) => (student ? cached(`${name}:${key}`, ms, load) : load());
+  const [teacherOf, subjects, plans, live] = await Promise.all([
+    facesOf(batches.map((b) => b.teacherId)),
+    share("subjects", 60_000, () => Subject.find({ _id: { $in: batches.flatMap((b) => b.subjectId ?? []) } }).select("name").lean<SubjectDoc[]>().exec()),
+    share("plans", 10_000, () => planProgress(ids)),
+    share("live", 5000, () => LiveSession.find({ batch: { $in: ids }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) } }).select("batch").lean<LiveSessionDoc[]>().exec()),
+  ]);
+  const subjectName = new Map(subjects.map((s) => [String(s._id), s.name])), liveIds = new Set(live.map((s) => String(s.batch)));
   return batches.map((b) => {
     const teacher = teacherOf.get(String(b.teacherId));
     return {

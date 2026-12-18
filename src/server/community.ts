@@ -4,12 +4,13 @@ import { UserError } from "@/lib/action";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Batch, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
+import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
 import { adminEmails, roleOf } from "@/lib/admins";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
 import { groupMeta } from "./groups";
+import { classesOf, facesOf, memberOf } from "./once";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string }
@@ -29,8 +30,7 @@ export const mayDelete = (user: ReadyUser, authorId: string) => authorId === use
 export const canModerate = (user: ReadyUser, authorRole: Role | null) => user.role === "admin" || (user.role === "teacher" && authorRole === "student");
 
 async function peopleById(ids: Id[]) {
-  const rows = await User.find({ _id: { $in: ids } }).select("name role email photo").lean<UserDoc[]>();
-  const map = new Map(rows.map((u) => [String(u._id), { id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo } as Person]));
+  const map = new Map([...(await facesOf(ids)).values()].map((u) => [String(u._id), { id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo } as Person]));
   return (id: Id): Person => map.get(String(id)) ?? { id: "", name: "Former member", role: "student" };
 }
 
@@ -59,7 +59,7 @@ export async function refuseInExam(user: ReadyUser) {
 /** True when a student was removed from the community by a teacher. Teachers can never be removed. */
 export const isRemovedFromCommunity = async (user: ReadyUser) => {
   if (user.role !== "student") return false;
-  const me = await Member.findById(user.id).select("removed").lean<MemberDoc>();
+  const me = await memberOf(user.id);
   return Boolean(me?.removed);
 };
 
@@ -86,7 +86,7 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
   const [who, groups, me] = await Promise.all([
     peopleById(rows.map((r) => r.author)),
     groupMeta(rows.flatMap((r) => r.group ?? []), user.id),
-    Member.findById(user.id).select("following").lean<MemberDoc>(),
+    memberOf(user.id),
   ]);
   const followed = new Set((me?.following ?? []).map(String));
   return rows.map((r) => {
@@ -114,7 +114,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.tab === "photos") match.image = { $ne: null };
   if (q.tab === "saved") match.saves = oid(user.id);
   if (q.tab === "following") {
-    const [me, myGroups] = await Promise.all([Member.findById(user.id).select("following").lean<MemberDoc>(), Group.find({ members: user.id }).distinct("_id")]);
+    const [me, myGroups] = await Promise.all([memberOf(user.id), Group.find({ members: user.id }).distinct("_id")]);
     const people = [oid(user.id), ...(me?.following ?? [])];
     match.$and = [...((match.$and as object[]) ?? []), { $or: [{ author: { $in: people } }, ...(myGroups.length ? [{ group: { $in: myGroups } }] : [])] }];
   }
@@ -124,7 +124,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
 }
 /** People this user follows, for the circle DP filter bar at the top of Community. */
 export async function followingPeople(userId: string): Promise<(Person & { recent: boolean })[]> {
-  const me = await Member.findById(userId).select("following").lean<MemberDoc>();
+  const me = await memberOf(userId);
   const ids = me?.following ?? [];
   if (!ids.length) return [];
   const since = mongoose.Types.ObjectId.createFromTime(Math.floor(Date.now() / 1000) - 86_400);
@@ -160,23 +160,24 @@ export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 const recent = (days: number) => ({ $match: { _id: { $gt: mongoose.Types.ObjectId.createFromTime(Math.floor(Date.now() / 1000) - days * 86_400) } } });
 /** What the side column shows: popular topics, people worth following, and whether anything new has happened. */
 export async function around(user: ReadyUser) {
-  const [tags, active, me, newest, teachers] = await Promise.all([
+  const [tags, active, me, unread, classes] = await Promise.all([
     cached("community:tags", 60_000, () => Post.aggregate<{ _id: string; n: number }>([recent(30), { $unwind: "$tags" }, { $group: { _id: "$tags", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 8 }])),
     cached("community:active", 60_000, () => Post.aggregate<{ _id: Id }>([recent(60), { $match: OUR_POST }, { $group: { _id: "$author", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 30 }])),
-    Member.findById(user.id).lean<MemberDoc>(), Notice.findOne({ to: user.id }).sort({ at: -1 }).select("at").lean<NoticeDoc>(),
-    user.role === "student" ? Batch.distinct("teacherId", { students: user.id }) : [],
+    memberOf(user.id), unreadCount(user.id),
+    user.role === "student" ? classesOf(user.id) : [],
   ]);
   const known = new Set([user.id, ...(await apartFrom(user.id)), ...(me?.following ?? []).map(String)]);
-  const ids = [...new Set([...teachers, ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
-  return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: Boolean(newest && (!me?.seenAt || newest.at > me.seenAt)) };
+  const ids = [...new Set([...classes.map((c) => c.teacherId), ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
+  return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: unread > 0 };
 }
 
-export async function unreadCount(userId: string): Promise<number> {
+/** The menu and the side column both ask. */
+export const unreadCount = cache(async (userId: string): Promise<number> => {
   await connectDb();
   // What a blocked person did earlier isn't shown, so it isn't counted either.
-  const [me, apart] = await Promise.all([Member.findById(userId).select("seenAt").lean<MemberDoc>(), apartFrom(userId)]);
+  const [me, apart] = await Promise.all([memberOf(userId), apartFrom(userId)]);
   return Notice.countDocuments({ to: userId, ...(me?.seenAt && { at: { $gt: me.seenAt } }), ...(apart.length && { from: { $nin: apart } }) });
-}
+});
 
 export async function activity(user: ReadyUser) {
   const [rows, me] = await Promise.all([Notice.find({ to: user.id }).sort({ at: -1 }).limit(60).lean<NoticeDoc[]>(), Member.findById(user.id).select("seenAt").lean<MemberDoc>()]);

@@ -1,16 +1,21 @@
 import "server-only";
 import { adminEmails } from "@/lib/admins";
 import { cache } from "react";
+import { cached } from "@/lib/cached";
 import { examPhase } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveResponse, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
 import { listClasses } from "./classes";
+import { classesOf } from "./once";
 import { classesTaught, examsTaught } from "./taught";
+
+/** How long classmates share the lists that are the same for all of them. A new exam or assignment is on their home within this time. */
+export const SHARED_MS = 10_000;
 
 export async function examsForStudent(user: ReadyUser) {
   const [exams, attempts] = await Promise.all([
-    Batch.find({ students: user.id }).distinct("_id").then((mine) => Exam.find({ status: { $in: ["published", "expired"] }, $or: [{ examType: "open" }, { batches: { $in: mine } }] }).sort({ startDate: -1 }).limit(200).lean<ExamDoc[]>()),
+    classesOf(user.id).then((mine) => { const ids = mine.map((b) => b._id); return cached(`exams:${ids.join()}`, SHARED_MS, () => Exam.find({ status: { $in: ["published", "expired"] }, $or: [{ examType: "open" }, { batches: { $in: ids } }] }).sort({ startDate: -1 }).limit(200).lean<ExamDoc[]>().exec()); }),
     Attempt.find({ studentId: user.id }).select("-answers").lean<AttemptDoc[]>(),
   ]);
   const byExam = new Map(attempts.map((a) => [String(a.examId), a]));
@@ -29,7 +34,7 @@ export interface WeekItem { at: Date | string; title: string; href: string; what
 
 export async function studentHome(user: ReadyUser) {
   // Exams, results and work don't need the class list, so they don't wait for it.
-  const [classes, exams, results, work, given] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id), Batch.find({ students: user.id, archivedAt: null }).distinct("_id").then((mine) => Classwork.find({ batch: { $in: mine }, type: "assignment", status: "published" }).select("title batch dueAt allowLate").sort({ dueAt: 1 }).lean<ClassworkDoc[]>()), Submission.find({ student: user.id, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()]);
+  const [classes, exams, results, work, given] = await Promise.all([listClasses(user), examsForStudent(user), resultsForStudent(user.id), classesOf(user.id).then((mine) => { const ids = mine.filter((b) => !b.archivedAt).map((b) => b._id); return cached(`work:${ids.join()}`, SHARED_MS, () => Classwork.find({ batch: { $in: ids }, type: "assignment", status: "published" }).select("title batch dueAt allowLate").sort({ dueAt: 1 }).lean<ClassworkDoc[]>().exec()); }), Submission.find({ student: user.id, status: { $in: ["turned_in", "returned"] } }).select("classwork").lean<SubmissionDoc[]>()]);
   const done = new Set(given.map((s) => String(s.classwork)));
   const nameOf = new Map(classes.map((c) => [c.id, c.name]));
   const todo = [

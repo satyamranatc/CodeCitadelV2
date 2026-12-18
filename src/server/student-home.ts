@@ -3,7 +3,7 @@ import { addDays, atNoon, clock, slotsOn, weekdayOf, WEEKDAYS, type Slot } from 
 import { dayKey, dayParts, plural } from "@/lib/format";
 import { COUNTS } from "@/lib/labs";
 import type { ReadyUser } from "@/lib/session";
-import { myAttendance, type TodayClass } from "./attendance";
+import { myAttendanceIn, type TodayClass } from "./attendance";
 import type { studentHome } from "./dashboard";
 import { labDays } from "./labs";
 
@@ -63,7 +63,7 @@ export function monthOf(today: string, marks: { day: string; came: boolean }[], 
 
 export async function studentBoard(user: ReadyUser, home: Home, now: TodayClass[]) {
   const { classes, todo, upcoming, week, finished } = home, today = dayKey(new Date()), time = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(11, 16);
-  const [days, came] = await Promise.all([labDays(user.id), Promise.all(classes.slice(0, 12).map((c) => myAttendance(c.id, user.id)))]);
+  const [days, came] = await Promise.all([labDays(user.id), myAttendanceIn(classes.slice(0, 12).map((c) => c.id), user.id)]);
   const seconds = new Map(days.map((d) => [d.day, d.seconds])), sum = (from: number) => Array.from({ length: 7 }, (_, i) => seconds.get(addDays(today, i - from)) ?? 0).reduce((a, b) => a + b, 0);
   const held = came.reduce((n, a) => n + a.held, 0), attended = came.reduce((n, a) => n + a.attended, 0), p = dayParts(new Date());
   const next = nextUp(home, now);

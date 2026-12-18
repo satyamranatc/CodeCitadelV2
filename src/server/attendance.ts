@@ -40,7 +40,15 @@ export async function classAttendance(batch: Pick<BatchDoc, "_id" | "students">)
 
 /** One student's own days in a class, newest first. Nobody else's marks are read. */
 export async function myAttendance(classId: string, studentId: string) {
-  const rows = await Register.find(ofClass(classId)).select({ held: 1, note: 1, marks: { $elemMatch: { student: studentId } } }).sort({ _id: 1 }).lean<RegisterDoc[]>();
+  return (await myAttendanceIn([classId], studentId))[0]!;
+}
+/** The same for several classes, in one read however many there are. */
+export async function myAttendanceIn(classIds: string[], studentId: string) {
+  if (!classIds.length) return [];
+  const all = await Register.find({ $or: classIds.map(ofClass) }).select({ held: 1, note: 1, marks: { $elemMatch: { student: studentId } } }).sort({ _id: 1 }).lean<RegisterDoc[]>(), byClass = Map.groupBy(all, (r) => r._id.slice(0, -11));
+  return classIds.map((id) => mine(byClass.get(id.toLowerCase()) ?? []));
+}
+function mine(rows: RegisterDoc[]) {
   const days = rows.map((r) => ({ day: dayOf(r), held: r.held, note: r.note, mark: r.held ? r.marks?.[0]?.mark ?? null : null })).filter((d) => !d.held || d.mark);
   return { days: days.reverse(), ...tally(rows.flatMap((r) => (r.held && r.marks?.[0] ? r.marks[0].mark : []))) };
 }
