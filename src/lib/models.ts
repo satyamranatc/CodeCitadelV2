@@ -313,6 +313,8 @@ export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ c
 export const Block = model<T.BlockDoc>("Block", new Schema({ _id: String, by: ref("User"), who: ref("User") }, timestamps), "communityblocks");
 export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id: String, by: ref("User"), author: ref("User"), text: str(), before: [new Schema({ mine: Boolean, text: String }, noId)], sentAt: Date }, timestamps), "communitychatreports");
 
+/** Someone asked for their account to be deleted. _id is the person. The office finishes it, and this goes with everything else. */
+export const DeletionRequest = model<T.DeletionRequestDoc>("DeletionRequest", new Schema({ _id: Ref, at: { type: Date, default: Date.now } }), "deletionrequests");
 /** Phones signed in to the app. Only a hash is stored, so a copy of the database can't sign in as anyone. */
 export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token" | "sheet"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
   _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,

@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "@/components/link";
+import { PRIME_STEP } from "@/lib/site";
+import { seo } from "@/lib/seo";
+
+export const metadata: Metadata = seo({ path: "/privacy", title: "Privacy Policy", description: "What CodeCitadel by The Prime Step keeps about you, why, who helps us run it, and how to have it deleted." });
+
+const a = "font-medium text-brand-strong underline underline-offset-4";
+const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="mt-10"><h2>{title}</h2><div className="mt-3 space-y-3">{children}</div></section>;
+const Points = ({ of }: { of: [string, ReactNode][] }) => <ul className="space-y-2.5">{of.map(([name, text]) => <li key={name}><strong className="font-medium">{name}.</strong> <span className="text-muted">{text}</span></li>)}</ul>;
+
+/** Says only what the code really does. Change it together with anything that collects, shares or deletes something. */
+export default function Privacy() {
+  return (
+    <article className="mx-auto max-w-2xl px-4 py-12">
+      <h1 className="text-3xl">Privacy policy</h1>
+      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 18 December 2026.</p>
+      <p className="mt-6">CodeCitadel is the online classroom of <a href={PRIME_STEP} className={a}>The Prime Step</a> Computer Classes, Indore, India. We keep what a classroom needs. We don&rsquo;t sell your information, and there are no ads.</p>
+
+      <Part title="What we keep">
+        <Points of={[
+          ["Your account", "Name, email address, roll number, class, and a profile photo if you have one. If you sign in with Google, the photo comes from there. You can change or hide it in Settings."],
+          ["Your class work", "Classes you join, attendance, homework, exam answers, marks, certificates and feedback."],
+          ["How an exam was written", "In a watched exam we note things like leaving the exam screen, so a teacher can check it was fair."],
+          ["Your practice", "Code you write, questions you solve, lessons and notes you read, and the time you spend learning."],
+          ["Interviews, resumes and speaking", "The text of a resume you upload, your interview answers as text, and the reports made from them. Voice recordings are turned into text and not kept. If you turn the camera on in a practice interview, the video is looked at only inside your browser and is never sent to us."],
+          ["What you share", "Community posts, photos, replies, likes, your bio and who you follow. Other signed-in people can see these."],
+          ["Private messages", "Only you and the other person can read them. If one of you reports a message, our teachers see that message and a few before it. Messages are deleted after a year."],
+          ["If you ask for a call", "Your name, phone number, and class or college, so we can call you back."],
+          ["Technical details", "An address for your phone if you turn on notifications, and your internet address for a short time to stop misuse. We also measure how fast pages load."],
+        ]} />
+      </Part>
+
+      <Part title="Why we keep it">
+        <p>To teach your classes, run and mark exams, show you and your teachers your progress, tell you about class news, and keep the Community safe. We don&rsquo;t use it for anything else.</p>
+      </Part>
+
+      <Part title="Who can see it">
+        <p>Your teachers and the office see your class work, exams and practice. Classmates see your name, photo, Community activity and your place on the leaderboard. Anyone who has a certificate number can check that certificate.</p>
+      </Part>
+
+      <Part title="Companies that help us run it">
+        <p>They get only what their part of the job needs.</p>
+        <Points of={[
+          ["Auth0 and Google", "signing you in."],
+          ["Vercel and MongoDB", "running the website and storing its data."],
+          ["Cloudinary", "storing photos."],
+          ["Groq and Google Gemini", "AI that gives feedback, answers questions, turns speech into text, and checks Community posts and photos before they go up."],
+          ["Cartesia", "turning the AI interviewer’s words into a voice."],
+          ["Resend", "sending emails."],
+          ["Expo and Google Firebase", "carrying notifications to your phone."],
+          ["OneCompiler and YouTube", "the code editor and videos shown on some pages. Their own privacy policies apply there."],
+        ]} />
+        <p>Some of them work outside India. We may also share information if the law requires it.</p>
+      </Part>
+
+      <Part title="How long we keep it">
+        <p>For as long as you have an account. You can delete your account whenever you like, and we finish it within 30 days. <Link href="/delete-account" className={a}>See how, and what is deleted</Link>.</p>
+      </Part>
+
+      <Part title="How we protect it">
+        <p>Everything travels over an encrypted connection. You sign in through Auth0, so we never see your password. What each person can open depends on their role. No system is perfectly safe, so tell us at once if something looks wrong with your account.</p>
+      </Part>
+
+      <Part title="Students under 18">
+        <p>If you are under 18, ask a parent or guardian before you join. A parent can ask us to see, correct or delete their child&rsquo;s information.</p>
+      </Part>
+
+      <Part title="Your choices">
+        <p>You can correct your profile, hide your photo, turn off emails and notifications, and delete your posts yourself. For anything else, including a question or a complaint about your information, <Link href="/callback" className={a}>write to us here</Link> or speak to the office at The Prime Step.</p>
+        <p>If this policy changes in an important way, we will say so on CodeCitadel and change the date at the top.</p>
+      </Part>
+    </article>
+  );
+}

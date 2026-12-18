@@ -7,6 +7,7 @@ import { Button, T, Wordmark } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { openWeb } from "@/lib/go";
 
+const LINK = { textDecorationLine: "underline" } as const;
 const TOWERS = [18, 26, 22, 38, 46, 42, 58, 70, 88];
 export default function SignIn() {
   const { signIn } = useAuth(), inset = useSafeAreaInsets(), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -20,7 +21,7 @@ export default function SignIn() {
         <T size="lead" color="#e0e7ff">For students and teachers of The Prime Step.</T>
         {Boolean(error) && <View accessibilityRole="alert" style={{ backgroundColor: "#fff1f2", borderRadius: 14, padding: 14 }}><T color="#be123c">{error}</T></View>}
         <Button kind="light" busy={busy} onPress={() => void start()} style={{ marginTop: 14, minHeight: 54 }}>Sign in or create account</Button>
-        <T center size="small" color="#e0e7ff" onPress={() => void openWeb("/")}>codecitadel.in</T>
+        <T center size="small" color="#e0e7ff">By signing in, you agree to the <T size="small" color="#fff" style={LINK} accessibilityRole="link" onPress={() => void openWeb("/terms")}>terms and community rules</T> and the <T size="small" color="#fff" style={LINK} accessibilityRole="link" onPress={() => void openWeb("/privacy")}>privacy policy</T>.</T>
       </Animated.View>
     </View>
   );

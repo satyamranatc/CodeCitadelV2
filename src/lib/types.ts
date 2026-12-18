@@ -260,3 +260,4 @@ export interface FeedbackDoc {
   _id: Id; student: Id; exam: Id; subject: string; status: "working" | "ready" | "failed" | "busy";
   startedAt: Date; tries: number; content?: FeedbackContent | null; withAnswers: boolean; basis: string; readyAt?: Date | null;
 }
+export interface DeletionRequestDoc { _id: Id; at: Date }

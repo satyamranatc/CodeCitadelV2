@@ -154,7 +154,7 @@ export interface Post { id: string; author: Person; text: string; code: string; 
 export interface Reply { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: Post[]; next: string | null }
 export interface Around { tags: { tag: string; count: number }[]; people: Person[]; paused: boolean; news: boolean; /** Chats with something new. Newer servers only. */ unread?: number }
-export interface Profile { id: string; name: string; photo?: string; role: Role; since: string; bio: string; paused: boolean; followers: number; following: number; posts: number; isFollowed: boolean; isMe: boolean; canModerate: boolean }
+export interface Profile { id: string; name: string; photo?: string; role: Role; since: string; bio: string; paused: boolean; followers: number; following: number; posts: number; isFollowed: boolean; isMe: boolean; blocked: boolean; canModerate: boolean }
 export interface Activity { id: string; kind: "like" | "reply" | "follow"; from: Person; at: string; isNew: boolean; post: string; text: string }
 
 /* ---- Courses: a teacher's videos with notes ---- */
