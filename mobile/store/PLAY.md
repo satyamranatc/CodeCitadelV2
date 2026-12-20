@@ -5,7 +5,7 @@ Everything the store page asks for. Pictures are in this folder. All names in th
 ## Steps
 
 1. **Create the app** in Play Console: name CodeCitadel, English (India), App, Free. Google's declarations there are yours to accept.
-2. **Use the key we already have.** In Test and release > App integrity > App signing, choose to use your own key before the first upload. Download the keystore with `npx eas-cli@latest credentials -p android` (profile `play`), and follow Google's steps to encrypt and upload it. If Google makes a new key instead, students who have our own file must uninstall it before they can install from the store.
+2. **Use the key we already have.** Done on 19 December 2026: Play signs the app with our own key (Protected with Play > App signing). Every build must use the `C9jga9YDDs` keystore in EAS, never the second one.
 3. **Fill in the page** with the text and answers below.
 4. **Build**: `npx eas-cli@latest build -p android --profile play`, then download the `.aab`.
 5. **Closed testing**: upload the `.aab`, add at least 12 testers by Gmail address, and send them the opt-in link. They must stay opted in for 14 days in a row.

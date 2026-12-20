@@ -2,7 +2,7 @@
  * Plain-English learning journeys for students. Every idea is told with something from everyday life first, in words a
  * 15 year old knows. The real name of each topic stays, so students can look it up and say it in an interview.
  */
-export type ArtName = "table" | "database" | "snake" | "panda" | "chart" | "trophy" | "dice" | "tree" | "target" | "plant" | "network" | "bubble" | "books" | "robot" | "browser" | "bolt" | "server" | "rocket" | "cup" | "blocks" | "palette" | "chip" | "gear";
+export type ArtName = "table" | "database" | "snake" | "panda" | "chart" | "trophy" | "dice" | "tree" | "target" | "plant" | "network" | "bubble" | "books" | "robot" | "browser" | "bolt" | "server" | "rocket" | "cup" | "blocks" | "palette" | "chip" | "gear" | "keyboard" | "editor";
 export interface RoadmapStep {
   id: string;
   title: string;

@@ -6,7 +6,7 @@ import { SuggestBox, type Offer } from "./suggest-box";
 import { cx } from "./ui";
 
 const TINT: Record<Kind, string> = { word: "text-brand-strong", text: "text-[#0f766e] dark:text-[#5eead4]", number: "text-[#b45309] dark:text-[#fcd34d]", note: "text-muted italic", call: "text-[#0369a1] dark:text-[#7dd3fc]", "": "" };
-const FONT = "font-mono text-[0.875rem] leading-[1.6] [tab-size:4] whitespace-pre", SOLO = /^(area|base|br|col|hr|img|input|link|meta|source|wbr)$/i;
+const FONT = "font-mono text-[length:var(--code-size,0.875rem)] leading-[1.6] [tab-size:4] whitespace-pre", SOLO = /^(area|base|br|col|hr|img|input|link|meta|source|wbr)$/i;
 
 const PAIR: Record<string, string> = { "{": "}", "(": ")", "[": "]", '"': '"', "'": "'" }, CLOSE = new Set(Object.values(PAIR));
 

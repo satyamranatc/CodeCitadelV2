@@ -9,6 +9,7 @@ import { fmtClock, plural } from "@/lib/format";
 import { beginAttempt } from "@/server/actions/exams";
 import type { Paper } from "@/server/exams";
 import { Ask } from "./ask";
+import { CodeView } from "./code-view";
 import { Modal } from "./client";
 import { ExamLab, startOf } from "./exam-lab";
 import { Gate } from "./gate";
@@ -234,12 +235,12 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
             {notice && <div role="alert" className="mb-6 flex animate-[pop_240ms_ease-out] items-start justify-between gap-4 rounded-xl bg-gold-soft p-4 text-gold"><p><strong className="font-semibold">Your teacher:</strong> {notice.text}</p><button className="font-medium underline" onClick={() => setNotice(null)}>Dismiss</button></div>}
             <div key={q.id} className={cx("question", q.practical && "lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(22rem,5fr)_minmax(0,8fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5")} style={{ "--way": way } as CSSProperties}>
               <div className={cx("max-sm:rounded-2xl max-sm:border max-sm:border-line max-sm:bg-surface max-sm:p-4 max-sm:pt-2", q.practical && "rounded-2xl border border-line bg-surface p-5 pt-3 lg:overflow-y-auto lg:p-6 lg:pt-4")}><div className="flex items-center justify-between gap-3"><p className="text-muted"><span className="font-semibold text-ink">Question {nth + 1}</span><span className="max-sm:hidden"> of {group.at.length}</span><span className="max-sm:ml-2">{<span className="max-sm:hidden">, </span>}{plural(q.marks, "mark")}</span></p><button aria-pressed={q.marked} onClick={() => change({ marked: !q.marked })} className={cx("flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-medium transition-[background-color,color,scale] active:scale-95 max-sm:-mr-2 max-sm:text-sm", q.marked ? "bg-gold-soft text-gold" : "text-muted hover:bg-surface hover:text-ink")}><Bookmark key={String(q.marked)} filled={q.marked} className={cx("size-5", q.marked && "animate-[burst_320ms_ease-out]")} />{q.marked ? "Marked to check" : "Check later"}</button></div>
-              {q.practical ? <Ask text={q.text} className="mt-2 text-[1.0625rem] leading-relaxed" /> : <div className="prose-text mt-1.5 text-lg leading-snug font-semibold break-words sm:mt-3 sm:text-2xl">{q.text}</div>}
+              {q.practical ? <Ask text={q.text} className="mt-2 text-lg leading-relaxed" /> : <div className="prose-text mt-1.5 text-lg leading-snug font-semibold break-words sm:mt-3 sm:text-2xl">{q.text}</div>}
               {/* eslint-disable-next-line @next/next/no-img-element -- teachers link images from any host */}
               {q.imageUrl && <img src={q.imageUrl} alt="Shown with the question" className="mt-4 max-h-96 max-w-full rounded-xl sm:mt-5" />}
-              {q.code && !q.practical && <pre className="code-block mt-4 border border-line max-sm:text-[0.8125rem] sm:mt-5 sm:bg-surface!">{q.code}</pre>}
-              {q.practical && q.samples.length > 0 && <div className="mt-6 space-y-5">{q.samples.map((s, i) => <section key={i}><h3 className="mb-2 text-base">{q.samples.length > 1 ? `Example ${i + 1}` : "Example"}</h3><dl className="overflow-hidden rounded-xl border border-line">{([["Input", s.input || "(none)"], ["Output", s.output]] as const).map(([k, v]) => <div key={k} className="border-line p-3 first:border-b sm:px-4"><dt className="text-sm font-medium text-muted">{k}</dt><dd><pre className="mt-1 overflow-x-auto font-mono text-sm leading-relaxed whitespace-pre">{v}</pre></dd></div>)}</dl></section>)}</div>}
-              {q.practical && <p className="mt-5 text-sm text-muted">Read the input and print only the answer.{q.hidden > 0 && ` Your code is also tried with ${plural(q.hidden, "hidden test")} when it is marked.`}</p>}</div>
+              {q.code && !q.practical && <CodeView code={q.code} lang={paper.language} className="mt-4 max-sm:text-[0.9375rem] sm:mt-5" />}
+              {q.practical && q.samples.length > 0 && <div className="mt-6 space-y-5">{q.samples.map((s, i) => <section key={i}><h3 className="mb-2 text-lg">{q.samples.length > 1 ? `Example ${i + 1}` : "Example"}</h3><dl className="space-y-3">{([["Input", s.input || "(none)"], ["Output", s.output]] as const).map(([k, v]) => <div key={k}><dt className="mb-1 font-medium">{k}</dt><dd><CodeView code={v} /></dd></div>)}</dl></section>)}</div>}
+              {q.practical && <p className="mt-5 text-muted">Read the input and print only the answer.{q.hidden > 0 && ` Your code is also tried with ${plural(q.hidden, "hidden test")} when it is marked.`}</p>}</div>
               {q.practical ? (
                 <div className="mt-4 min-h-0 lg:mt-0"><ExamLab language={paper.language} value={q.answerCode ?? startOf(paper.language, q.code ?? "")} starter={startOf(paper.language, q.code ?? "")} samples={q.samples} hidden={q.hidden} onChange={(code) => change({ code })} /></div>
               ) : (

@@ -16,7 +16,7 @@ interface Tools { classId: string; pending: boolean; plan: PlanView; change: (ca
  * YouTube's player in our own frame. It says by message where it is, and only the parts that really played are sent on, so
  * jumping to the end doesn't count. No script of YouTube's runs on our page.
  */
-function Player({ classId, recording: v, title, track }: { classId: string; recording: RecordingView; title: string; track: boolean }) {
+export function Player({ classId, recording: v, title, track }: { classId: string; recording: RecordingView; title: string; track: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null), [from] = useState(v.percent >= WATCHED ? 0 : v.place);
   const at = useRef({ time: 0, length: 0, playing: false, pieces: new Set<number>() });
   const send = useEffectEvent(() => {

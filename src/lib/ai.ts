@@ -274,19 +274,33 @@ const mcq = z.object({
   question: z.string().min(3), options: z.array(z.object({ id: letter, text: z.coerce.string().min(1) })).length(4),
   correctAnswer: letter, explanation: text,
 });
+/** Some models write the two signs \\n where a new line belongs, and then a right program fails its test. */
+const newLines = (s: string) => (s.includes("\n") ? s : s.replace(/\\n/g, "\n"));
 const practical = z.object({
   question: z.string().min(3), starterCode: text, explanation: text,
   /** A whole program that solves it. It is run before a teacher relies on the tests. */
   solution: text,
   // A test that prints nothing can't be checked. Losing it is better than losing the whole question.
-  testCases: z.array(z.object({ input: text, output: text })).transform((l) => l.map((t) => ({ input: t.input.trimEnd(), output: t.output.trimEnd() })).filter((t) => t.output).slice(0, 5)).refine((l) => l.length > 0),
+  testCases: z.array(z.object({ input: text, output: text })).transform((l) => l.map((t) => ({ input: newLines(t.input).trimEnd(), output: newLines(t.output).trimEnd() })).filter((t) => t.output).slice(0, 5)).refine((l) => l.length > 0),
 });
 /** Keeps the good questions when one of them came back broken. */
 const good = <S extends z.ZodType>(s: S) => z.array(z.unknown()).default([]).transform((l) => l.flatMap((x) => { const r = s.safeParse(x); return r.success ? [r.data] : []; }));
 const MCQ_SHAPE = `{"question": string, "options": [{"id":"A","text":string}, {"id":"B",...}, {"id":"C",...}, {"id":"D",...}], "correctAnswer": "A"|"B"|"C"|"D", "explanation": string}`;
-const CODE_SHAPE = `{"question": string (full problem statement with input and output format), "starterCode": string (reads the input and leaves the thinking to the student), "solution": string (a complete program that solves it), "testCases": [{"input": string, "output": string}] (3 to 5, each with some output), "explanation": string (how the solution works, in 2 or 3 sentences)}`;
-const CODE_RULES = "Every coding question is one program that reads standard input and prints only the answer, with no prompts. In Java the class is called Main. Work every expected output out from the solution, step by step.";
-const AUTHOR = "You write clear, accurate computer science questions for Indian coding-institute students. Exactly one option is correct, distractors are plausible, and the correct letter varies. Reply with JSON only.";
+const CODE_SHAPE = `{"question": string (laid out as described below), "starterCode": string (reads the input and leaves the thinking to the student), "solution": string (a complete program that solves it), "testCases": [{"input": string, "output": string}] (3 to 5, each with some output), "explanation": string (how the solution works, in 2 or 3 sentences)}`;
+const CODE_RULES = "Lay out the text of each coding question with real line breaks, in this order: first 1 to 3 short sentences saying what the program must do. Then a blank line, a line with only Input: and under it what comes in, one line for each thing, in order. Then a blank line, a line with only Output: and under it exactly what to print. If there are limits or special cases, then a blank line, a line with only Rules: and one short line for each. Put names, values and exact words to print in `backticks`. Don't write examples in the text: students see the first test cases beside it. Every coding question is one program that reads standard input and prints only the answer, with no prompts. In Java the class is called Main. Work every expected output out from the solution, step by step.";
+/**
+ * How hard the English is, not how hard the question is. On a scale where 10 is a textbook, this asks for about 6.5:
+ * most students here learned English as a second language, and a question should test the subject, never the reading.
+ */
+export const EASY_WORDS = `How to write, for every question, option and explanation:
+- Easy everyday English that a class 8 student in India, with English as a second language, understands in one reading. Not baby talk.
+- Short sentences, about 15 words at most, with one idea in each. Say who does what: "The program reads a number."
+- Use the common word: "use" not "utilize", "find" not "determine", "gives" not "yields", "show" not "demonstrate", "below" not "the following". No idioms, no long stories, and no double negatives. If a question needs NOT, write it in capitals.
+- Keep the real technical words students must learn, such as loop, array, primary key or inheritance. Never swap them for vague ones.
+- Only the words get simpler. The difficulty asked for, the thinking needed and the close wrong options stay the same, and the wording never gives the answer away.`;
+const AUTHOR = `You write clear, accurate questions on the subject given, for students of a computer institute in India. Exactly one option is correct, distractors are plausible, and the correct letter varies. Reply with JSON only.
+
+${EASY_WORDS}`;
 
 export async function generateQuestions(input: {
   topic: string; subject: string; mcqCount: number; codeCount: number; difficulty: string; language: string; /** Questions this teacher has asked before. */ avoid?: string[];

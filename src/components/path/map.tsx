@@ -6,12 +6,13 @@ import { cx, LinkButton, Ring } from "../ui";
 import { WORLD } from "./world";
 
 /** The map of a course: its levels on one winding way. Each row runs the other way round, so the way never breaks. */
-export function PathMapView({ p }: { p: PathMap }) {
+export function PathMapView({ p, children }: { p: PathMap; /** Something of its own, between the top and the levels. */ children?: React.ReactNode }) {
   const w = WORLD[p.id];
   return (
     <>
       <section className={cx("overflow-hidden rounded-3xl", w.ground)}><div className="flex items-center gap-8 px-5 py-8 sm:px-10 sm:py-10"><div className="min-w-0 flex-1"><h1 className="text-3xl sm:text-5xl">{p.name}</h1><p className={cx("mt-2 text-xl font-medium sm:text-2xl", w.text)}>{p.line}</p><p className="mt-3 max-w-[56ch] text-lg">{p.about}</p>
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">{p.next ? <LinkButton href={`/course/${p.id}/${p.next.key}`} className="min-h-13! px-6! text-lg!">{p.got ? "Go on" : "Begin"}: {p.next.title}<ArrowRight aria-hidden /></LinkButton> : <p className="flex items-center gap-2 text-lg font-semibold"><Trophy filled aria-hidden className="size-6 text-gold-mark" />You’ve finished this course.</p>}<span className="flex items-center gap-3"><Ring value={p.percent} className="size-14 text-sm" /><span className="num text-base">{p.got} of {p.total} stops</span></span></div></div><RoadArt name={p.art} className="size-56 shrink-0 animate-[drift_7s_ease-in-out_infinite] motion-reduce:animate-none max-md:hidden lg:size-72" /></div></section>
+      {children}
       <ol className="mt-8 space-y-10 lg:mt-12 lg:space-y-16">{p.levels.map((l, i) => {
         const back = i % 2 === 1, line = l.passed ? w.way : "border-line-strong border-dashed", stops = [...l.chapters.map((c) => ({ key: c.slug, name: c.title, about: c.hook, open: c.open, done: c.done || l.passed, best: c.best, test: false })), { key: `level-${i + 1}`, name: `Test of level ${i + 1}`, about: l.open ? `${l.questions} mixed questions. Know this level already? Take the test at once.` : `Opens with level ${i + 1}.`, open: l.open, done: l.passed, best: l.best, test: true }];
         return <li key={l.name} className="relative">

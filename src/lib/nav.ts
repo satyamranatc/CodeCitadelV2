@@ -33,3 +33,6 @@ export function withReturnTo(path: string, returnTo?: string | null): string {
   if (!safe) return path;
   return `${path}${path.includes("?") ? "&" : "?"}returnTo=${encodeURIComponent(safe)}`;
 }
+
+/** The two halves of the Exams page. */
+export const EXAM_TABS = [{ href: "/exams", label: "Exams" }, { href: "/exams/lectures", label: "Lectures" }];
