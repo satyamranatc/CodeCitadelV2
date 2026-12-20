@@ -135,6 +135,12 @@ export async function followingPeople(userId: string): Promise<(Person & { recen
   const active = new Set(activeIds.map(String));
   return ids.map((id) => who(id)).filter((p) => p.id).map((p) => ({ ...p, recent: active.has(p.id) })).sort((a, b) => Number(b.recent) - Number(a.recent));
 }
+/** Everyone who teaches here, whether they have posted or not. An invited teacher who never signed in, or one without access, is left out, and so is anyone apart from this person. */
+export async function allTeachers(user: ReadyUser): Promise<(Person & { bio: string; followed: boolean })[]> {
+  const [rows, apart, me] = await Promise.all([User.find({ $or: [{ role: "teacher", isApproved: true }, { role: "admin" }, { email: { $in: adminEmails() } }] }).select("name email role photo addedAsTeacher auth0Id externalId").lean<UserDoc[]>(), apartFrom(user.id), memberOf(user.id)]);
+  const list = rows.filter((u) => u.name && !apart.includes(String(u._id)) && (!u.addedAsTeacher || u.auth0Id || u.externalId)), bios = new Map((await Member.find({ _id: { $in: list.map((u) => u._id) } }).select("bio").lean<MemberDoc[]>()).map((m) => [String(m._id), m.bio]));
+  return list.map((u) => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "teacher", photo: u.photo, bio: bios.get(String(u._id)) ?? "", followed: Boolean(me?.following.some((f) => String(f) === String(u._id))) })).sort((a, b) => Number(a.role === "admin") - Number(b.role === "admin") || a.name.localeCompare(b.name));
+}
 /** Who has posted in the last day, newest first. */
 export const recentAuthors = (page: FeedPage) => { const since = new Date(Date.now() - 86_400_000).toISOString(); return [...new Map(page.posts.filter((p) => p.at > since && p.author.id).map((p) => [p.author.id, p.author])).values()]; };
 export async function onePost(id: string, user: ReadyUser) {

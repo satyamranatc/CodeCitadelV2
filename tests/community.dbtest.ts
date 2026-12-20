@@ -5,7 +5,7 @@ import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/community";
 import { setProgress } from "@/server/actions/syllabus";
-import { around, feed, onePost, PAGE, profile, reported } from "@/server/community";
+import { allTeachers, around, feed, onePost, PAGE, profile, reported } from "@/server/community";
 import { groupFor, groupsFor } from "@/server/groups";
 import { insightsFor } from "@/server/home";
 import { unlockOf } from "@/server/unlock";
@@ -277,4 +277,12 @@ test("a teacher's post is emailed to every student, anyone else's only to their 
     for (const u of [muted, blocked, teacher, admin]) expect(to).not.toContain(await mail(u));
     sent.length = 0; await postAs(asha); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0)); to = sent.filter((m) => m.subject.includes("posted")).map((m) => m.to); expect(to).toEqual([O]);
   } finally { later = false; vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+});
+
+test("the Teachers tab lists every teacher with access, also those who never posted, and no email", async () => {
+  const add = async (d: object) => String(((await User.create({ name: "New Teacher", email: `${new Types.ObjectId()}@example.com`, role: "teacher", ...d } as object)) as unknown as { _id: Types.ObjectId })._id);
+  const [closed, invited, joined] = await Promise.all([add({ isApproved: false }), add({ isApproved: true, addedAsTeacher: new Date() }), add({ isApproved: true, addedAsTeacher: new Date(), auth0Id: `auth0|${new Types.ObjectId()}` })]);
+  await as(asha, () => act.follow({ id: teacher.id, on: true }));
+  const list = await allTeachers(asha), ids = list.map((p) => p.id); for (const id of [teacher.id, other.id, admin.id, joined]) expect(ids).toContain(id); for (const id of [closed, invited, asha.id, ravi.id]) expect(ids).not.toContain(id);
+  expect(list.find((p) => p.id === teacher.id)!.followed).toBe(true); expect(list.find((p) => p.id === other.id)!.followed).toBe(false); expect(JSON.stringify(list)).not.toContain("@example.com");
 });

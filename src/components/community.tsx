@@ -351,6 +351,11 @@ export function RemoveMemberButton({ p }: { p: Profile }) {
     ? <ActionButton variant="secondary" size="sm" action={removeMember.bind(null, { id: p.id, on: false })}>Restore to community</ActionButton>
     : <ActionButton variant="danger" size="sm" action={removeMember.bind(null, { id: p.id, on: true })} confirm={{ title: `Remove ${p.name} from Community?`, body: "They won't be able to view or post in the community until a teacher restores them. Their classes and exams aren't affected.", cta: "Remove student" }}>Remove from community</ActionButton>;
 }
+/** Every teacher by name, above what they have posted. */
+export const TeacherList = ({ list, me }: { list: (Person & { bio: string; followed: boolean })[]; me: string }) => (
+  <section aria-label="All teachers" className="mb-6"><h2 className="mb-3 text-xl">All teachers <span className="num text-base font-normal text-muted">{list.length}</span></h2>
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{list.map((p) => <li key={p.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3"><Link href={`/community/people/${p.id}`} className="group flex min-w-0 flex-1 items-center gap-3"><Avatar name={p.name} photo={p.photo} /><span className="min-w-0"><span className="block font-medium break-words group-hover:text-brand-strong">{p.name}</span><span className="block truncate text-sm text-muted">{p.bio || (p.role === "admin" ? "Office" : "Teacher")}</span></span></Link>{p.id !== me && <FollowButton id={p.id} on={p.followed} quiet />}</li>)}</ul></section>
+);
 export function FollowButton({ id, on, size, quiet }: { id: string; on: boolean; size?: "sm" | "md"; quiet?: boolean }) {
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
   return <button type="button" aria-pressed={now} className={quiet ? quietly(now) : buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && !quiet && <Check />}{now ? "Following" : "Follow"}</button>;
