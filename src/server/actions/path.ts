@@ -9,7 +9,7 @@ import type { ReadyUser } from "@/lib/session";
 import { inExam } from "../community";
 import { GuideAnswer, Journey, journeyId, journeyOf, pathOf } from "../path";
 
-const EVERYONE = ["student", "teacher", "admin"] as const, where = { path: z.enum(["networking", "git", "coa"]), key: z.string().max(60) };
+const EVERYONE = ["student", "teacher", "admin"] as const, where = { path: z.enum(["networking", "git", "coa", "vscode", "shortcuts"]), key: z.string().max(60) };
 async function open(user: ReadyUser, path: string, key: string) {
   if (await inExam(user)) throw new UserError("Courses are closed to you until your exam ends.");
   const p = pathOf(path)!, j = await journeyOf(user.id, p.id), staff = user.role !== "student", found = chaptersOf(p).find((x) => x.c.slug === key), lv = found ? found.level : p.levels.findIndex((_, i) => levelKey(i) === key);

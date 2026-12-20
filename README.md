@@ -42,7 +42,7 @@ Open http://localhost:3000/login and pick anyone. `db:seed` wipes the database f
 4. **Indexes.** Once, with the production `MONGODB_URI`, run `npm run db:indexes`. It only adds indexes to this app's own collections.
 5. **Check it.** Sign in as an address in `ADMIN_EMAILS`, approve a teacher, and run one short quiz with two students before a real exam.
 
-Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark code. Without them, code waits for the teacher. Career needs `GROQ_API_KEY`, and `CARTESIA_API_KEY` gives its interviewer a natural voice.
+Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark code. Without them, code waits for the teacher. Career needs `GROQ_API_KEY`, and `CARTESIA_API_KEY` gives its interviewer a natural voice. When that one runs out of credit, `CARTESIA_API_KEY_BACKUP` takes over.
 
 ## Sharing a database with the original site
 

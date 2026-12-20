@@ -1,7 +1,8 @@
 import type { ArtName } from "@/lib/roadmaps";
+import type { Pic } from "./pics";
 
 /** Courses: worlds with levels, levels with chapters, and chapters made of scenes, one idea on each. They have nothing to do with the notes. */
-export type PathId = "networking" | "git" | "coa";
+export type PathId = "networking" | "git" | "coa" | "vscode" | "shortcuts";
 type Step = [from: number, to: number, label: string, say: string, how?: "lost" | "lock"];
 /** The part of a scene you can touch. */
 export type Stage =
@@ -20,6 +21,10 @@ export type Stage =
   | { v: "gates"; only?: ("AND" | "OR" | "XOR" | "NAND" | "NOR" | "NOT")[] } | { v: "adder" } | { v: "float"; from?: number }
   | { v: "cpu"; program: (string | number)[]; names?: Record<number, string> }
   | { v: "cache" }
+  /** Pictures of a screen, one for each thing to do, on Windows and on a Mac. */
+  | { v: "pics"; win: Pic[]; mac: Pic[] }
+  /** A keyboard that lights up the shortcuts with these names. */
+  | { v: "keys"; ids: string[] }
   | { v: "pipe"; ways: { name: string; say: string; rows: [name: string, start: number, stages: string[]][] }[] }
   /** How long things take, stretched so that the shortest lasts one second. */
   | { v: "times"; items: [name: string, real: string, felt: string, seconds: number][] };

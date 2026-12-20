@@ -17,9 +17,10 @@ test("the calendar is whole weeks from Monday and leaves the future empty", () =
   expect(labWeeks([], "2026-12-14", 2)[1]!.slice(1)).toEqual([null, null, null, null, null, null]);
   expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
 });
-test("times read simply, blank lines don't count, and every syllabus has a language", () => {
+test("times read simply, blank lines don't count, and every coding syllabus has a language", () => {
   expect([0, 30, 119, 3600, 3900].map(spent)).toEqual(["0 min", "Under 1 min", "1 min", "1 h", "1 h 5 min"]);
   expect(countLines([{ name: "a", content: "x\n\n  \ny" }])).toBe(2);
   expect(new Set(LANGS.map((l) => l.key)).size).toBe(LANGS.length);
-  for (const p of PLANS) expect(langOf(PLAN_LANG[p.key]!)).toBeTruthy();
+  const office = ["excel", "tally", "photoshop", "spoken-english"]; // nothing to run, so Labs leaves them alone
+  for (const p of PLANS) if (office.includes(p.key)) expect(PLAN_LANG[p.key]).toBeUndefined(); else expect(langOf(PLAN_LANG[p.key]!)).toBeTruthy();
 });

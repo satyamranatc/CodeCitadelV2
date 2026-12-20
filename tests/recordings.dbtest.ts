@@ -8,6 +8,7 @@ import { createClass } from "@/server/actions/classes";
 import { addRecording, markDay, recordingReport, removeDay, removeRecording, startPlan } from "@/server/actions/plan";
 import { registerId } from "@/server/attendance";
 import { planView } from "@/server/plan";
+import { lecturesFor } from "@/server/lectures";
 import { addWatch } from "@/server/recordings";
 import { dayKey } from "@/lib/format";
 
@@ -73,4 +74,15 @@ test("watching counts what played, stays private, and the teacher sees who was a
 test("a syllabus saved before recordings existed still opens", async () => {
   const { id, teacher, asha, students } = await taught(); expect((await ClassPlan.findById(id).lean())!.days[0]!.videos).toBeUndefined();
   for (const [p, staff] of [[teacher, true], [asha, false]] as const) expect((await planView(id, students, p, staff))!.days.every((d) => d.videos.length === 0 && !d.missed)).toBe(true);
+});
+
+test("the Lectures tab shows recordings and lectures of somebody's own classes only, with their own progress", async () => {
+  const { id, admin, teacher, other, asha, ravi, a } = await taught(), out = await make("student", "Outsider");
+  me = teacher; ok(await markDay({ id, day: a, state: "done" })); const rec = (ok(await addRecording({ id, day: a, link: LINK })) as PlanView).days[0]!.videos[0]!.id;
+  await Batch.updateOne({ _id: id }, { $push: { lectures: { title: "Welcome", description: "", moduleTitle: "", date: new Date("2026-01-01"), youtubeUrl: "https://example.com/film", notesUrl: "" } } });
+  await Register.create({ _id: registerId(id, dayKey(new Date())), held: true, by: teacher.id, marks: [{ student: asha.id, mark: "absent" }] } as object);
+  await addWatch(id, rec, asha.id, { pieces: [0, 1], length: 40, place: 20 });
+  const a1 = await lecturesFor(asha); expect(a1.classes).toMatchObject([{ id, count: 2 }]); expect(a1.list).toMatchObject([{ missed: true, recording: { percent: 50 } }, { title: "Welcome", recording: null, video: "", link: "https://example.com/film" }]);
+  expect((await lecturesFor(ravi)).list[0]).toMatchObject({ missed: false, recording: { percent: 0, opened: 0 } }); expect((await lecturesFor(teacher)).list[0]).toMatchObject({ size: 2, recording: { opened: 1, watched: 0 } });
+  for (const who of [out, other]) expect((await lecturesFor(who)).list).toEqual([]); expect((await lecturesFor(admin)).list.filter((l) => l.classId === id).length).toBe(2);
 });

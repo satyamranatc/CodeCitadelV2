@@ -37,7 +37,9 @@ export async function hear(audio: File, hint: string, lang: Lang) {
   throw new (busy ? AiBusy : UserError)(busy ? "Too many people are speaking at once. Try again in a minute, or type your answer." : "Your answer couldn't be turned into text. Try again, or type it.");
 }
 
-let quietUntil = 0;
+/** The main Cartesia key, then the backup. Each one rests on its own after it runs out of credit, so the other goes on speaking. */
+const voiceKeys = () => [...new Set([process.env.CARTESIA_API_KEY, process.env.CARTESIA_API_KEY_BACKUP].flatMap((v) => (v ?? "").split(",")).map((k) => k.trim()).filter(Boolean))];
+const restUntil = new Map<string, number>();
 /** The last few things said. Safari asks for one recording in several pieces, and each would otherwise be paid for again. */
 const spoken = new Map<string, Uint8Array<ArrayBuffer>>();
 /** Safari and iPhones only play sound that has a length and can be sent in pieces, so this answers the piece that was asked for. */
@@ -51,24 +53,27 @@ export function sound(req: Request, audio: Uint8Array<ArrayBuffer>, keepSeconds:
 }
 /** The interviewer's voice, from Cartesia. Null when it can't be had, and the browser's own voice reads the question instead. */
 export async function speak(text: string, voice: Voice, lang: Lang): Promise<Uint8Array<ArrayBuffer> | null> {
-  const key = process.env.CARTESIA_API_KEY, { id, ...v } = VOICES[voice], language = lang === "hinglish" ? "hi" : v.language;
-  if (!key) { console.warn("[speak] CARTESIA_API_KEY is not set, so browsers read the questions"); return null; }
-  if (Date.now() < quietUntil) return null;
+  const keys = voiceKeys(), { id, ...v } = VOICES[voice], language = lang === "hinglish" ? "hi" : v.language;
+  if (!keys.length) { console.warn("[speak] CARTESIA_API_KEY is not set, so browsers read the questions"); return null; }
   const said = `${voice}:${lang}:${text}`, kept = spoken.get(said);
   if (kept) return kept;
-  const res = await fetch("https://api.cartesia.ai/tts/bytes", {
-    method: "POST", signal: AbortSignal.timeout(20_000), headers: { Authorization: `Bearer ${key}`, "Cartesia-Version": "2026-08-14", "Content-Type": "application/json" },
-    body: JSON.stringify({ model_id: "sonic-3.6", transcript: text, voice: id, language, normalization: "en-IN", output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 } }),
-  }).catch(() => null);
-  const audio = res?.ok ? await res.arrayBuffer().then((b) => new Uint8Array(b), () => null) : null;
-  if (audio?.length) {
-    if (spoken.size >= 30) spoken.delete(spoken.keys().next().value!);
-    spoken.set(said, audio);
-    return audio;
+  for (const [i, key] of keys.entries()) {
+    if (Date.now() < (restUntil.get(key) ?? 0)) continue;
+    const res = await fetch("https://api.cartesia.ai/tts/bytes", {
+      method: "POST", signal: AbortSignal.timeout(20_000), headers: { Authorization: `Bearer ${key}`, "Cartesia-Version": "2026-08-14", "Content-Type": "application/json" },
+      body: JSON.stringify({ model_id: "sonic-3.6", transcript: text, voice: id, language, normalization: "en-IN", output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 } }),
+    }).catch(() => null);
+    const audio = res?.ok ? await res.arrayBuffer().then((b) => new Uint8Array(b), () => null) : null;
+    if (audio?.length) {
+      if (spoken.size >= 30) spoken.delete(spoken.keys().next().value!);
+      spoken.set(said, audio);
+      return audio;
+    }
+    // 402 with quota_exceeded means this account has no credits left. The key itself is never written to the log.
+    console.warn(`[speak] key ${i + 1}:`, res?.status ?? "no answer", res && !res.ok ? (await res.text().catch(() => "")).slice(0, 200) : "");
+    // Out of credit or a wrong key won't fix itself in seconds, so it rests for a few minutes. At 429 it is only busy right now.
+    if (res && [401, 402, 403].includes(res.status)) restUntil.set(key, Date.now() + 300_000);
+    else if (res?.status !== 429) return null; // Cartesia itself is down or refuses the text, and another key wouldn't help.
   }
-  // 402 with quota_exceeded means the Cartesia account has no credits left.
-  console.warn("[speak]", res?.status ?? "no answer", res && !res.ok ? (await res.text().catch(() => "")).slice(0, 200) : "");
-  // Out of credit or a wrong key won't fix itself in seconds, so nobody waits for it again for a few minutes.
-  if (res && [401, 402, 403].includes(res.status)) quietUntil = Date.now() + 300_000;
   return null;
 }

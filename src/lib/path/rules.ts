@@ -1,4 +1,5 @@
-import type { Chapter, Check, Level, Path } from "./types";
+import { SHORTCUT } from "./keys";
+import type { Chapter, Check, Level, Path, Stage } from "./types";
 
 /** What somebody has done in one course. A key is a chapter's address, or `level-2` for the test that ends a level. The value is their best share of right answers. */
 export type Done = Record<string, number>;
@@ -40,5 +41,6 @@ export function shuffle<T>(list: T[], seed: string): T[] {
 export const mixed = (c: Check, seed: string) => { const a = shuffle(c.a, seed + c.q); return { q: c.q, a, right: a.indexOf(c.a[0]!) }; };
 /** The questions of a test, in order. A level's test takes a few from each of its chapters. */
 export function testOf(part: Chapter | Level, seed: string): Check[] { return "test" in part ? part.test : shuffle(part.chapters.flatMap((c) => shuffle(c.test, seed + c.slug).slice(0, EACH)), seed); }
+const shown = (s?: Stage): string[] => (s?.v === "pics" ? [`On Windows: ${s.win.map((p) => p.say).join(" ")}`, `On a Mac: ${s.mac.map((p) => p.say).join(" ")}`] : s?.v === "keys" ? s.ids.map((id) => { const k = SHORTCUT[id]!; return `${k.name}: Windows ${k.win?.join(" + ") ?? "has none"}, Mac ${k.mac?.join(" + ") ?? "has none"}`; }) : []);
 /** Words a scene is made of, for the guide to read. */
-export const textOf = (c: Chapter, at: number) => { const s = c.steps[at]; return !s ? c.hook : s.kind === "check" ? `Question: ${s.q}\nRight answer: ${s.a[0]}. ${s.why}` : [s.title, ...s.say, s.keep ?? "", s.stage?.v === "git" ? `Task: ${s.stage.task}` : ""].filter(Boolean).join("\n"); };
+export const textOf = (c: Chapter, at: number) => { const s = c.steps[at]; return !s ? c.hook : s.kind === "check" ? `Question: ${s.q}\nRight answer: ${s.a[0]}. ${s.why}` : [s.title, ...s.say, s.keep ?? "", s.stage?.v === "git" ? `Task: ${s.stage.task}` : "", ...shown(s.stage)].filter(Boolean).join("\n"); };

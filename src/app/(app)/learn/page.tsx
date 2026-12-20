@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { NewCourse } from "@/components/courses";
 import { ArrowRight, Check } from "@/components/icons";
 import Link from "@/components/link";
+import { ShelfCard } from "@/components/path/shelf";
 import { WORLD } from "@/components/path/world";
 import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
@@ -9,6 +10,7 @@ import { Badge, Button, Choices, cx, Empty, LinkButton, List, Meter, PageHeader,
 import { COURSE_LEVELS, howLong, TOPICS } from "@/lib/courses";
 import { connectDb } from "@/lib/db";
 import { plural } from "@/lib/format";
+import { EDITORS } from "@/lib/path/shelf";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import { courses, goOn, topicNames, type CourseCard } from "@/server/courses";
 import { journeys, type JourneyCard } from "@/server/path";
@@ -25,7 +27,7 @@ export default async function Courses({ searchParams }: PageProps<"/learn">) {
     <>
       {staff && <BackToManage href="/learn" />}
       <PageHeader title="Courses" lead="Pick a world and go through it level by level. You touch everything, a guide helps you, and a small test ends each chapter." />
-      <ul className="grid gap-5 lg:grid-cols-3">{worlds.map((w) => <li key={w.id}><World w={w} on={w.id === now?.id} /></li>)}</ul>
+      <ul className="grid gap-5 lg:grid-cols-3">{worlds.filter((w) => !EDITORS.has.includes(w.id)).map((w) => <li key={w.id}><World w={w} on={w.id === now?.id} /></li>)}<li><ShelfCard list={worlds.filter((w) => EDITORS.has.includes(w.id))} /></li></ul>
       <section id="teachers" className="mt-14 scroll-mt-6"><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl">From your teachers</h2><p className="mt-1 text-muted">Lessons to watch or read, recorded at your institute.</p></div></div>
         <Videos list={all} topic={typeof sp.topic === "string" ? sp.topic : ""} staff={staff} /></section>
     </>

@@ -1,5 +1,7 @@
 import { JAVA } from "./java";
+import { EXCEL, TALLY } from "./office";
 import { PYTHON } from "./python";
+import { PHOTOSHOP, SPOKEN } from "./skills";
 import { CSS, HTML, JAVASCRIPT } from "./web";
 
 /** One 45-minute class. */
@@ -26,4 +28,8 @@ export const PLANS: { key: string; name: string; subject: string; about: string;
   { key: "css", name: "CSS", subject: "CSS", about: "Make pages look good on every screen.", days: days.css },
   { key: "javascript", name: "JavaScript", subject: "JavaScript", about: "Make pages do things, then use live data.", days: days.javascript },
   { key: "web", name: "Web development", subject: "JavaScript", about: "HTML, then CSS, then JavaScript, in one course.", days: [...under("HTML", days.html), ...under("CSS", days.css), ...under("JavaScript", days.javascript)] },
+  { key: "excel", name: "Excel", subject: "Excel", about: "From the first cell to reports people can click.", days: read(EXCEL) },
+  { key: "tally", name: "Tally", subject: "Tally", about: "Accounts, stock, GST and salary in TallyPrime.", days: read(TALLY) },
+  { key: "photoshop", name: "Photoshop", subject: "Photoshop", about: "Fix photos, then design posts, posters and cards.", days: read(PHOTOSHOP) },
+  { key: "spoken-english", name: "Spoken English", subject: "Spoken English", about: "Speak from the first day, up to a job interview.", days: read(SPOKEN) },
 ];

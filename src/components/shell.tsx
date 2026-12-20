@@ -75,7 +75,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[2] === "people" && parts[3]) return [`/classes/${parts[1]}/people`, "People"];
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "question-bank" && parts[1]) return ["/question-bank", "Question bank"];
-  if (parts[0] === "exams" && parts[1]) return ["/exams", "Exams"];
+  if (parts[0] === "exams" && parts[1] && parts[1] !== "lectures") return ["/exams", "Exams"];
   if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
   if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "sql" ? "SQL" : "Python Libraries"];
   if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "Data labs"];
@@ -83,6 +83,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "design" && parts[1]) return ["/design", "Design practice"];
   if (parts[0] === "projects" && parts[1]) return ["/projects", "Project ideas"];
   if (parts[0] === "learn" && parts[2]) return [`/learn/${parts[1]}`, "Course"];
+  if (parts[0] === "course" && parts[1] === "vscode") return ["/course/editors", "Code editors"];
   if ((parts[0] === "learn" || parts[0] === "course") && parts[1]) return ["/learn", "Courses"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];

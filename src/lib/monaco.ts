@@ -29,7 +29,7 @@ import "monaco-editor/languages/definitions/python/register";
 self.MonacoEnvironment = { getWorker: () => new Worker(new URL("./monaco-worker.ts", import.meta.url), { type: "module" }) };
 
 const theme = (dark: boolean): monaco.editor.IStandaloneThemeData => {
-  const c = dark ? { bg: "#0c0c0f", ink: "#f1f5f9", dim: "#6b7080", word: "#a5b4fc", text: "#5eead4", number: "#fcd34d", call: "#7dd3fc", line: "#16161b", pick: "#3730a3", edge: "#2a2a32" } : { bg: "#ffffff", ink: "#0f172a", dim: "#64748b", word: "#4338ca", text: "#0f766e", number: "#b45309", call: "#0369a1", line: "#f5f7fb", pick: "#c7d2fe", edge: "#e2e8f0" };
+  const c = dark ? { bg: "#0c0c0f", ink: "#f1f5f9", dim: "#9aa1b2", word: "#a5b4fc", text: "#5eead4", number: "#fcd34d", call: "#7dd3fc", line: "#16161b", pick: "#3730a3", edge: "#2a2a32" } : { bg: "#ffffff", ink: "#0f172a", dim: "#64748b", word: "#4338ca", text: "#0f766e", number: "#b45309", call: "#0369a1", line: "#f5f7fb", pick: "#c7d2fe", edge: "#e2e8f0" };
   return {
     base: dark ? "vs-dark" : "vs", inherit: true,
     rules: [["", c.ink], ["comment", c.dim, "italic"], ["keyword", c.word], ["string", c.text], ["number", c.number], ["type", c.call], ["predefined", c.call], ["annotation", c.call], ["tag", c.word], ["attribute.name", c.call], ["attribute.value", c.text], ["delimiter", c.ink], ["operator", c.ink]].map(([token, color, fontStyle]) => ({ token: token!, foreground: color!.slice(1), ...(fontStyle && { fontStyle }) })),
