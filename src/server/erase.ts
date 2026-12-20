@@ -4,7 +4,7 @@ import { UserError } from "@/lib/action";
 import { dropPhoto } from "@/lib/cloud-photos";
 import {
   AppSession, Attempt, AttemptArchive, Batch, Block, Chat, ChatMessage, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, Group, Interview, Lab, LabDay, LiveMessage,
-  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User,
+  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, PostDoc, PostImageDoc } from "@/lib/types";
 
@@ -35,7 +35,7 @@ export async function eraseStudent(id: string, admin: string) {
   const postIds = posts.map((p) => p._id), chatIds = chats.map((c) => c._id);
   await Promise.all([
     Lab.deleteMany(mine), LabDay.deleteMany(mine), ReadDay.deleteMany(mine), Speaking.deleteMany(mine), Resume.deleteMany(mine), Interview.deleteMany(mine),
-    ...[Design, Solve, DataLab, Talk, ProjectBuild, CourseProgress].map((m) => (m as typeof Solve).deleteMany({ user: id })),
+    ...[Design, Solve, DataLab, Talk, ProjectBuild, CourseProgress, Watch].map((m) => (m as typeof Solve).deleteMany({ user: id })),
     Attempt.deleteMany({ studentId: id }), AttemptArchive.deleteMany({ studentId: id }), MonitorEvent.deleteMany({ studentId: id }), Feedback.deleteMany({ student: id }),
     Submission.deleteMany({ student: id }), Comment.deleteMany({ author: id }), LiveResponse.deleteMany({ student: id }), LiveMessage.deleteMany({ by: id }),
     Register.updateMany({ "marks.student": id }, { $pull: { marks: { student: id } } } as object), LiveSession.updateMany({ "attendance.student": id }, { $pull: { attendance: { student: id } } } as object),

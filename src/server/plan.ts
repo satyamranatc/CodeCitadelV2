@@ -4,6 +4,7 @@ import { cached } from "@/lib/cached";
 import { ClassPlan, User } from "@/lib/models";
 import { PLANS } from "@/lib/plans";
 import type { ReadyUser } from "@/lib/session";
+import { classWatch, missedDays, myWatch, nameOf as recordingName } from "./recordings";
 import type { ClassPlanDoc, Id, PlanDayDoc, UserDoc } from "@/lib/types";
 
 const DAY = 86_400_000;
@@ -29,6 +30,8 @@ export async function planView(classId: Id | string, students: Id[], user: Ready
   const here = new Set(students.map(String)), has = (ids: Id[]) => ids.some((x) => String(x) === user.id);
   const people = canTeach ? await User.find({ _id: { $in: students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [];
   const nameOf = new Map(people.map((p) => [String(p._id), p.name])), days = inOrder(plan), taught = days.filter((d) => dayState(d) !== "todo");
+  const recorded = days.filter((d) => d.videos?.length), student = user.role === "student", videos = recorded.flatMap((d) => d.videos!.map((v) => String(v._id)));
+  const [mine, all, missed] = await Promise.all([student ? myWatch(String(classId), videos, user.id) : null, canTeach && videos.length ? classWatch(String(classId), here) : null, student ? missedDays(String(classId), recorded, user.id) : null]);
   return {
     name: plan.name, canTeach, canEdit: user.role === "admin", isStudent: user.role === "student", classSize: students.length,
     finish: finishDate(taught.flatMap((d) => (d.startedAt ?? d.doneAt ? [+new Date((d.startedAt ?? d.doneAt)!)] : [])), days.length - taught.length),
@@ -36,6 +39,8 @@ export async function planView(classId: Id | string, students: Id[], user: Ready
       id: String(d._id), part: d.part, title: d.title, goal: d.goal, points: d.points, practice: d.practice, note: d.note, link: d.link, state: dayState(d),
       at: d.startedAt ?? d.doneAt ? new Date((d.startedAt ?? d.doneAt)!).toISOString() : null, mark: has(d.clear) ? "clear" : has(d.stuck) ? "stuck" : "",
       clear: canTeach ? d.clear.filter((x) => here.has(String(x))).length : 0, stuck: canTeach ? d.stuck.flatMap((x) => nameOf.get(String(x)) ?? []) : [],
+      missed: missed?.has(String(d._id)) ?? false,
+      videos: (d.videos ?? []).map((v, i, list) => { const id = String(v._id), own = mine?.get(id), n = all?.get(id); return { id, video: v.video, name: recordingName(v, i, list.length), at: new Date(v.at).toISOString(), percent: own?.percent ?? 0, place: own?.place ?? 0, watched: n?.watched ?? 0, opened: n?.opened ?? 0 }; }),
     })),
     students: people.map((p) => ({ id: String(p._id), name: p.name, photo: p.photo, clear: taught.filter((d) => d.clear.some((x) => String(x) === String(p._id))).length, stuck: taught.filter((d) => d.stuck.some((x) => String(x) === String(p._id))).length })),
   };

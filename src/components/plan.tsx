@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import type { DayMark, DayState, PlanChoice, PlanDayView, PlanView } from "@/lib/app-api";
 import type { Result } from "@/lib/action";
 import { fmtDay, plural } from "@/lib/format";
+import { WATCHED } from "@/lib/recording";
 import { answerDay, markDay, moveDay, removeDay, removePlan, saveDay, startPlan } from "@/server/actions/plan";
 import { ActionButton, Modal, useAction } from "./client";
-import { ArrowRight, Check, HelpCircle, Plus } from "./icons";
+import { ArrowRight, Check, HelpCircle, Play, Plus } from "./icons";
+import { AddRecording, Recordings } from "./recording";
 import { Avatar, Badge, Button, cx, Field, LiveDot, Meter, Panel, Ring } from "./ui";
 
 const EVERY_MS = 8000;
@@ -42,7 +44,7 @@ export function PlanBoard({ classId, first }: { classId: string; first: PlanView
   const now = days.find((d) => d.state === "now"), focus = now ?? days.find((d) => d.state === "todo"), last = done.at(-1), left = days.length - done.length;
   const understood = taught.filter((d) => d.mark === "clear").length, percent = days.length ? (done.length / days.length) * 100 : 0;
   const parts = [...Map.groupBy(days, (d) => d.part)], open = (focus ?? last)?.part;
-  const tools = { classId, change, pending, plan, answer };
+  const tools = { classId, change, pending, plan, answer }, toWatch = isStudent ? days.filter((d) => d.videos.some((v) => v.percent < WATCHED)).reverse() : [];
   return (
     <div className="space-y-6">
       <Panel className="overflow-hidden">
@@ -62,6 +64,7 @@ export function PlanBoard({ classId, first }: { classId: string; first: PlanView
         <div className="min-w-0 space-y-6">
           {focus && <Today key={focus.id + focus.state} day={focus} no={days.indexOf(focus) + 1} {...tools} />}
           {!now && isStudent && last && !last.mark && <Panel className="p-5 sm:p-6"><p className="text-muted">Last class: {last.title}</p><p className="mt-0.5 mb-4 text-lg font-semibold">Did you understand it?</p><Answer day={last} answer={answer} /></Panel>}
+          {canTeach && last && !last.videos.length && <Panel className="flex flex-wrap items-center gap-x-6 gap-y-3 p-5"><div className="min-w-0 flex-1 basis-56"><p className="text-muted">Recording of the last class</p><p className="mt-0.5 font-semibold break-words">{last.title}</p></div><AddRecording {...tools} day={last} trigger={<Button variant="secondary"><Plus />Add recording</Button>} /></Panel>}
           <section aria-label="All classes"><h2 className="mb-4">The full path</h2>
             <div className="space-y-3">{parts.map(([part, list]) => { const n = list.filter((d) => d.state === "done").length, full = n === list.length; return (
               <Panel key={part} className="overflow-hidden"><details open={part === open} >
@@ -71,7 +74,9 @@ export function PlanBoard({ classId, first }: { classId: string; first: PlanView
             {plan.canEdit && <div className="mt-5 flex flex-wrap gap-2"><DayEditor {...tools} trigger={<Button variant="secondary"><Plus />Add a class at the end</Button>} part={days.at(-1)?.part ?? ""} /><ActionButton variant="quiet" action={removePlan.bind(null, { id: classId })} confirm={{ title: "Remove this syllabus?", body: "The plan, what is marked as done, and every student's answers on it are deleted. This can't be undone.", cta: "Remove syllabus" }}>Remove syllabus</ActionButton></div>}
           </section>
         </div>
-        {canTeach ? <Studio plan={plan} taught={taught.length} /> : isStudent && taught.length > 0 && <Panel className="p-5"><h2 className="text-base!">Classes to look at again</h2>{taught.some((d) => d.mark === "stuck") ? <ul className="mt-3 space-y-1">{taught.filter((d) => d.mark === "stuck").map((d) => <li key={d.id}><button type="button" onClick={() => go(d.id)} className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left hover:bg-sunken"><span className="num w-6 shrink-0 text-muted">{days.indexOf(d) + 1}</span>{d.title}</button></li>)}</ul> : <p className="mt-1.5 text-muted">When you tap &ldquo;I need help&rdquo; on a class, it is kept here until you understand it.</p>}</Panel>}
+        {canTeach ? <Studio plan={plan} taught={taught.length} /> : isStudent && taught.length > 0 && <aside className="space-y-5">
+          {toWatch.length > 0 && <Panel className="p-5"><h2 className="text-base!">Recordings to watch</h2><ul className="mt-3 space-y-1">{toWatch.slice(0, 6).map((d) => <li key={d.id}><button type="button" onClick={() => go(d.id)} className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left leading-snug hover:bg-sunken"><Play className="size-5 shrink-0 text-brand-strong" /><span className="min-w-0 flex-1">{d.title}</span>{d.missed && <Badge tone="gold">Absent</Badge>}</button></li>)}</ul>{toWatch.length > 6 && <p className="num mt-2 text-sm text-muted">And {toWatch.length - 6} more in the path.</p>}</Panel>}
+          <Panel className="p-5"><h2 className="text-base!">Classes to look at again</h2>{taught.some((d) => d.mark === "stuck") ? <ul className="mt-3 space-y-1">{taught.filter((d) => d.mark === "stuck").map((d) => <li key={d.id}><button type="button" onClick={() => go(d.id)} className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left hover:bg-sunken"><span className="num w-6 shrink-0 text-muted">{days.indexOf(d) + 1}</span>{d.title}</button></li>)}</ul> : <p className="mt-1.5 text-muted">When you tap &ldquo;I need help&rdquo; on a class, it is kept here until you understand it.</p>}</Panel></aside>}
       </div>
     </div>
   );
@@ -124,22 +129,25 @@ function Day({ day: d, no, next, ...t }: Tools & { day: PlanDayView; no: number;
       <summary className="flex min-h-14 items-center gap-4 px-5 py-2.5 transition-colors hover:bg-sunken [&::-webkit-details-marker]:hidden">
         <span className={cx("num grid size-9 shrink-0 place-items-center rounded-full border-2 text-sm font-semibold transition-colors duration-500", d.state === "done" ? "border-brand bg-brand text-on-brand" : d.state === "now" ? "border-gold-mark bg-gold-soft text-gold" : next ? "border-brand text-brand-strong" : "border-line text-muted")}>{no}</span>
         <span className="min-w-0 flex-1 leading-snug"><span className={cx("block break-words", (next || d.state === "now") && "font-semibold")}>{d.title}</span>{taught && d.at && <span className="block text-sm text-muted">{d.state === "now" ? "Happening now" : fmtDay(d.at)}</span>}</span>
+        {d.videos.length > 0 && <Play className={cx("size-5 shrink-0", plan.isStudent && d.videos.some((v) => v.percent < WATCHED) ? "text-brand-strong" : "text-muted")} aria-label="Has a recording" />}
         {d.mark === "clear" && <Check filled className="size-5.5 shrink-0 text-brand" aria-label="You understood this" />}{d.mark === "stuck" && <Badge tone="gold">Need help</Badge>}
         {plan.canTeach && taught && d.clear + d.stuck.length > 0 && <span className="num shrink-0 text-right text-sm text-muted max-sm:hidden">{d.clear} understood{d.stuck.length > 0 && <span className="block font-medium text-gold">{d.stuck.length} need help</span>}</span>}
       </summary>
       <div className="space-y-5 px-5 pt-2 pb-6 sm:pl-18">
         <Details day={d} />
+        <Recordings {...t} day={d} />
         {plan.isStudent && taught && <Answer day={d} answer={answer} />}
         {plan.canTeach && d.stuck.length > 0 && <p><span className="font-semibold">Need help: </span>{d.stuck.join(", ")}</p>}
         {plan.canTeach && <div className="-ml-3 flex flex-wrap items-center gap-1">
           {d.state !== "now" && <Button size="sm" variant="quiet" disabled={pending} onClick={() => set("now")}>{taught ? "Teach again" : "Start"}</Button>}
           {taught ? <Button size="sm" variant="quiet" disabled={pending} onClick={() => set("todo")}>Mark as not done</Button> : <Button size="sm" variant="quiet" disabled={pending} onClick={() => set("done")}>Mark as done</Button>}
+          {taught && d.videos.length < 5 && <AddRecording {...t} day={d} />}
           {plan.canEdit && <>
           <DayEditor {...t} day={d} trigger={<Button size="sm" variant="quiet">Edit</Button>} part={d.part} />
           <DayEditor {...t} after={d.id} trigger={<Button size="sm" variant="quiet">Add after this</Button>} part={d.part} />
           <Button size="sm" variant="quiet" disabled={pending || no === 1} onClick={() => change(() => moveDay({ id: classId, day: d.id, by: -1 }))}>Move up</Button>
           <Button size="sm" variant="quiet" disabled={pending || no === plan.days.length} onClick={() => change(() => moveDay({ id: classId, day: d.id, by: 1 }))}>Move down</Button>
-          <Modal title="Remove this class?" trigger={<Button size="sm" variant="quiet">Remove</Button>}>{(close) => <><p className="text-muted">&ldquo;{d.title}&rdquo; and students&apos; answers on it are deleted from this syllabus.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Cancel</Button><Button disabled={pending} onClick={() => change(() => removeDay({ id: classId, day: d.id }), close)}>Remove class</Button></div></>}</Modal>
+          <Modal title="Remove this class?" trigger={<Button size="sm" variant="quiet">Remove</Button>}>{(close) => <><p className="text-muted">&ldquo;{d.title}&rdquo; and everything students did on it are deleted from this syllabus.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Cancel</Button><Button disabled={pending} onClick={() => change(() => removeDay({ id: classId, day: d.id }), close)}>Remove class</Button></div></>}</Modal>
           </>}
         </div>}
       </div>

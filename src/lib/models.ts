@@ -98,8 +98,10 @@ export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
   days: [new Schema({
     order: num(), part: str(), title: { type: String, required: true }, goal: str(), points: [String], practice: str(), note: str(), link: str(),
     state: { type: String, enum: ["todo", "now", "done"], default: "todo" }, startedAt: Date, doneAt: Date, clear: [Ref], stuck: [Ref],
+    videos: { type: [new Schema({ video: { type: String, required: true }, name: str(), at: { type: Date, default: Date.now } })], default: undefined },
   })],
 }, timestamps), "classplans");
+export const Watch = model<T.WatchDoc>("Watch", new Schema({ _id: String, user: Ref, seen: [Number], length: num(), place: num(), percent: num(), at: Date }), "recordingwatches");
 
 export const Lab = model<T.LabDoc>("Lab", new Schema({
   _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(), rev: Number, review: Schema.Types.Mixed,
