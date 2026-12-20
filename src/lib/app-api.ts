@@ -82,7 +82,11 @@ export interface Work {
 export type DayState = "todo" | "now" | "done";
 export type DayMark = "clear" | "stuck" | "";
 /** One class of the syllabus. Students get their own answer; only the teacher gets the numbers and names. */
-export interface PlanDayView { id: string; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string; state: DayState; at: At; mark: DayMark; clear: number; stuck: string[] }
+/** `percent` and `place` are the student's own. `watched` and `opened` count the class, for its teacher. */
+export interface RecordingView { id: string; video: string; name: string; at: At; percent: number; place: number; watched: number; opened: number }
+/** One student against one recording. */
+export interface WatchRow { id: string; name: string; photo?: string; percent: number; opened: boolean; at: At; absent: boolean }
+export interface PlanDayView { videos: RecordingView[]; /** The student was absent that day. */ missed: boolean; id: string; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string; state: DayState; at: At; mark: DayMark; clear: number; stuck: string[] }
 export interface PlanView {
   name: string; canTeach: boolean; /** Only the admin writes the syllabus. */ canEdit: boolean; isStudent: boolean; classSize: number; days: PlanDayView[]; finish: At;
   students: { id: string; name: string; photo?: string; clear: number; stuck: number }[];

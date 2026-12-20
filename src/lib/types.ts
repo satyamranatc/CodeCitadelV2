@@ -59,7 +59,11 @@ export interface SubjectDoc {
 export interface PlanDayDoc {
   _id: Id; order: number; part: string; title: string; goal: string; points: string[]; practice: string; note: string; link: string;
   state: "todo" | "now" | "done"; startedAt: Date | null; doneAt: Date | null; clear: Id[]; stuck: Id[];
+  /** Recordings of this class on YouTube. Missing on syllabuses from before they existed. */ videos?: RecordingDoc[];
 }
+export interface RecordingDoc { _id: Id; video: string; name: string; at: Date }
+/** How much of one recording one student has played. `_id` is "class:recording:student". `seen` has the ten-second pieces that really played. */
+export interface WatchDoc { _id: string; user: Id; seen: number[]; length: number; place: number; percent: number; at: Date }
 export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
 
 /** `_id` starts with the owner's id, so the built-in index finds one person's work and no new one is needed. */

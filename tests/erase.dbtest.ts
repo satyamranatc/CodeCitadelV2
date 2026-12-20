@@ -37,7 +37,7 @@ async function fill(s: string, friend: string, teacher: string) {
   const S = new Types.ObjectId(s), F = new Types.ObjectId(friend), T = new Types.ObjectId(teacher), mine = oid(), theirs = oid(), photo = oid(), chat = [s, friend].sort().join(":");
   for (const m of [M.Lab, M.LabDay, M.ReadDay, M.Resume, M.Interview]) { await put(m, { _id: `${s}:a` }); await put(m, { _id: `${friend}:a` }); }
   await put(M.Speaking, { _id: s }); await put(M.Speaking, { _id: friend });
-  for (const m of [M.Design, M.Solve, M.DataLab, M.Talk, M.ProjectBuild, M.CourseProgress]) { await put(m, { _id: `${s}:a`, user: S }); await put(m, { _id: `${friend}:a`, user: F }); }
+  for (const m of [M.Design, M.Solve, M.DataLab, M.Talk, M.ProjectBuild, M.CourseProgress, M.Watch]) { await put(m, { _id: `${s}:a`, user: S }); await put(m, { _id: `${friend}:a`, user: F }); }
   for (const m of [M.Attempt, M.AttemptArchive, M.MonitorEvent]) { await put(m, { studentId: S }); await put(m, { studentId: F }); }
   for (const m of [M.Feedback, M.Submission, M.LiveResponse]) { await put(m, { student: S }); await put(m, { student: F }); }
   await put(M.Comment, { author: S }); await put(M.LiveMessage, { _id: "x:1", by: S });

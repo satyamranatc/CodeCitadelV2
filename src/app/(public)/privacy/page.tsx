@@ -23,7 +23,7 @@ export default function Privacy() {
           ["Your account", "Name, email address, roll number, class, and a profile photo if you have one. If you sign in with Google, the photo comes from there. You can change or hide it in Settings."],
           ["Your class work", "Classes you join, attendance, homework, exam answers, marks, certificates and feedback."],
           ["How an exam was written", "In a watched exam we note things like leaving the exam screen, so a teacher can check it was fair."],
-          ["Your practice", "Code you write, questions you solve, lessons and notes you read, and the time you spend learning."],
+          ["Your practice", "Code you write, questions you solve, lessons and notes you read, and the time you spend learning. For class recordings, how much of each one you watched. Your teacher can see that."],
           ["Interviews, resumes and speaking", "The text of a resume you upload, your interview answers as text, and the reports made from them. Voice recordings are turned into text and not kept. If you turn the camera on in a practice interview, the video is looked at only inside your browser and is never sent to us."],
           ["What you share", "Community posts, photos, replies, likes, your bio and who you follow. Other signed-in people can see these."],
           ["Private messages", "Only you and the other person can read them. If one of you reports a message, our teachers see that message and a few before it. Messages are deleted after a year."],

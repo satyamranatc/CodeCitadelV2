@@ -3,12 +3,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { Batch, ClassPlan, Subject } from "@/lib/models";
+import { videoOf } from "@/lib/courses";
 import { PLANS } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { ClassPlanDoc } from "@/lib/types";
 import { classForAction } from "../classes";
 import { planView } from "../plan";
+import { push } from "../push";
+import { forgetWatch, isClosed, MAX_PER_DAY, whoWatched } from "../recordings";
 
 /** The admin writes the syllabus. The class's teacher teaches from it and marks each day. */
 const STAFF = ["teacher", "admin"] as const, WRITER = ["admin"] as const, MOST = 250;
@@ -39,7 +42,7 @@ export async function startPlan(input: unknown) {
 export async function removePlan(input: unknown) {
   return run([...WRITER], z.object({ id: zId }), input, async ({ id }, user) => {
     await teach(id, user);
-    await ClassPlan.deleteOne({ _id: id });
+    await ClassPlan.deleteOne({ _id: id }); await forgetWatch(id);
     refresh(id);
     return { message: "Syllabus removed" };
   });
@@ -90,11 +93,40 @@ export async function moveDay(input: unknown) {
 }
 export async function removeDay(input: unknown) {
   return run([...WRITER], z.object({ id: zId, day: zId }), input, async ({ id, day }, user) => {
-    const batch = await teach(id, user);
-    await ClassPlan.updateOne({ _id: id }, { $pull: { days: { _id: day } } } as object);
+    const batch = await teach(id, user), old = await ClassPlan.findOneAndUpdate({ _id: id }, { $pull: { days: { _id: day } } } as object, { returnDocument: "before" }).lean<ClassPlanDoc>();
+    for (const v of old?.days.find((d) => String(d._id) === day)?.videos ?? []) await forgetWatch(id, String(v._id));
     refresh(id);
     return { message: "Class removed", data: (await planView(id, batch.students, user, true)) ?? undefined };
   });
+}
+
+/** Teachers add these themselves: it is a daily job, and nothing in the syllabus itself changes. The video stays on YouTube. */
+export async function addRecording(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, day: zId, link: zText(500, "The YouTube link"), name: zOptional(80) }), input, async ({ id, day, link, name }, user) => {
+    const batch = await teach(id, user), video = videoOf(link); await rateLimit("recording", user.id, 60, 3600);
+    if (!video) throw new UserError("That isn't a link to a YouTube video. Copy it from the Share button on the video.");
+    if (await isClosed(video)) throw new UserError("YouTube won't show this video to others. Set it to Unlisted, not Private, and allow embedding, then try again.");
+    const at = (await ClassPlan.findById(id).lean<ClassPlanDoc>())?.days.find((d) => String(d._id) === day); if (!at) throw new UserError(GONE);
+    if (at.state === "todo") throw new UserError("Start this class or mark it as done first.");
+    // The whole rule sits in the write, so two quick presses never add the same video twice.
+    const done = await ClassPlan.updateOne({ _id: id, days: { $elemMatch: { _id: day, "videos.video": { $ne: video }, [`videos.${MAX_PER_DAY - 1}`]: { $exists: false } } } }, { $push: { "days.$.videos": { video, name, at: new Date() } } } as object);
+    if (!done.matchedCount) throw new UserError(at.videos?.some((v) => v.video === video) ? "This recording is already added to this class." : `One class can have at most ${MAX_PER_DAY} recordings.`);
+    push(batch.students, { title: `Recording added: ${at.title}`, body: batch.name, href: `/classes/${id}/syllabus`, channel: "reminders", tag: `recording:${day}` });
+    refresh(id);
+    return { message: "Recording added", data: (await planView(id, batch.students, user, true)) ?? undefined };
+  });
+}
+export async function removeRecording(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, day: zId, recording: zId }), input, async ({ id, day, recording }, user) => {
+    const batch = await teach(id, user);
+    await ClassPlan.updateOne({ _id: id, "days._id": day }, { $pull: { "days.$.videos": { _id: recording } } } as object); await forgetWatch(id, recording);
+    refresh(id);
+    return { message: "Recording removed", data: (await planView(id, batch.students, user, true)) ?? undefined };
+  });
+}
+/** Every student in the class against one recording, with the ones who still have to watch first. */
+export async function recordingReport(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, recording: zId }), input, async ({ id, recording }, user) => ({ data: await whoWatched(await teach(id, user), recording) }));
 }
 
 /** A student says whether a taught class made sense. The teacher sees it at once; classmates never do. */
