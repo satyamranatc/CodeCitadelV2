@@ -1,31 +1,113 @@
-import { dayKey } from "./format";
+import { dayKey, fmtDay, fmtTimeShort } from "./format";
 
-/** A student's first week is free. After it, practice tools stay open for those who share something three times a week: by Tuesday, by Thursday and by Sunday. */
+/*
+ * Community participation. A student's learning tools stay open while they keep sharing in the community.
+ * There is no weekly deadline: every good post keeps everything open for 56 hours (a week shared by three posts),
+ * the time adds up to at most seven days ahead, and only one post a day earns time. Three posts on three different
+ * days cover a week; three posts in one sitting count once. Classes, live class, exams and the community never close.
+ */
 export const GOAL = 3;
-const DAY = 86_400_000;
-/** The day the rule began. Students who had joined before it get their free week from here. */
-const BEGAN = +new Date("2026-12-14T00:00:00+05:30");
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+/** How long one counted post keeps everything open. */
+export const CREDIT = 56 * HOUR;
+/** Time can't be saved up beyond this. */
+export const BANK = 7 * DAY;
+/** How far back posts are read: nothing older can still be giving time. */
+export const LOOKBACK = BANK + DAY;
+/** The day this rule began. Everyone who had joined before it gets a free week from here. */
+const BEGAN = +new Date("2026-12-21T00:00:00+05:30");
+/** Institute holidays, in India time. Nothing locks during one, and everybody gets a fresh 56 hours when it ends. */
+export const HOLIDAYS: [from: string, to: string][] = [];
+const holidays = () => HOLIDAYS.map(([a, b]) => [+new Date(`${a}T00:00:00+05:30`), +new Date(`${b}T00:00:00+05:30`) + DAY] as const);
+
 /** When the free week of someone who joined at this moment is over. */
 export const freeUntil = (joined: number) => Math.max(joined, BEGAN) + 7 * DAY;
-/** The week and the part of it that a moment falls in, by the clock in India. `from` are the starts of the three parts. */
-export function weekOf(now: Date) {
-  const midnight = +new Date(`${dayKey(now)}T00:00:00+05:30`), weekday = (new Date(midnight + 5.5 * 3_600_000).getUTCDay() + 6) % 7, monday = midnight - weekday * DAY;
-  const from = [monday, monday + 2 * DAY, monday + 4 * DAY], part = weekday < 2 ? 0 : weekday < 4 ? 1 : 2;
-  return { monday, from, part, next: part === 2 ? monday + 7 * DAY : from[part + 1]! };
+/** Nobody is locked in the middle of their day: time that runs out after 6 in the morning lasts until midnight. */
+export function lockAt(raw: number) {
+  if (new Date(raw + 5.5 * HOUR).getUTCHours() < 6) return raw;
+  return +new Date(`${dayKey(new Date(raw))}T00:00:00+05:30`) + DAY;
 }
-export interface Unlock { open: boolean; done: number; next: number; paused: boolean }
-/** In the free week everything is open. Then one post opens it all for this part of the week. Posting ahead counts too, so three on Monday cover the week. */
-export function unlockFrom(posts: number[], now: Date, joined: number, paused = false): Unlock {
-  const w = weekOf(now), mine = posts.filter((t) => t >= w.monday);
-  const free = freeUntil(joined);
-  return { open: +now < free || mine.length > w.part || mine.some((t) => t >= w.from[w.part]!), done: Math.min(GOAL, mine.length), next: w.next, paused };
-}
-/** "hi" doesn't count. A sentence, a photo or some code does. */
-export const counts = (p: { text: string; code: string; image: unknown }) => Boolean(p.image) || p.code.trim().length >= 20 || (p.text.replace(/https?:\/\/\S+/g, "").match(/[\p{L}\p{M}]/gu) ?? []).length >= 15;
 
-/** What a locked tool is called, by its address. */
-export const LOCKED: [href: string, name: string][] = [["/labs", "Labs"], ["/problems", "Practice"], ["/data-lab", "Data labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/leaderboard", "Leaderboard"]];
+export type Standing = "free" | "open" | "ending" | "locked" | "excused";
+export interface Unlock {
+  open: boolean; state: Standing;
+  /** When it locks, or 0 while excused. */
+  until: number;
+  /** Counted posts in the last seven days, at most GOAL. */
+  done: number;
+  /** When this was worked out, so a copy kept in a browser knows its age. */
+  at: number;
+}
+/** Works it out from the times of this person's counted posts. Pure, so the same answer comes out anywhere. */
+export function unlockFrom(posts: number[], now: Date, joined: number, excused = false): Unlock {
+  const t0 = +now, at = t0;
+  const recent = posts.filter((t) => t <= t0 && t > t0 - BANK);
+  const done = Math.min(GOAL, new Set(recent.map((t) => dayKey(new Date(t)))).size);
+  const holiday = holidays().find(([a, b]) => a <= t0 && t0 < b);
+  if (excused || holiday) return { open: true, state: "excused", until: 0, done, at };
+  const free = freeUntil(joined);
+  let raw = free;
+  for (const [, end] of holidays()) if (end <= t0) raw = Math.max(raw, end + CREDIT);
+  const days = new Set<string>();
+  for (const t of posts.filter((x) => x <= t0).sort((a, b) => a - b)) {
+    const d = dayKey(new Date(t));
+    if (days.has(d)) continue;
+    days.add(d);
+    raw = Math.max(raw, Math.min(Math.max(raw, t) + CREDIT, t + BANK));
+  }
+  const until = lockAt(raw), open = t0 < until;
+  const state: Standing = !open ? "locked" : until - t0 < DAY ? "ending" : t0 < free && raw === free ? "free" : "open";
+  return { open, state, until, done, at };
+}
+
+/** "tonight", "tomorrow night", "Friday night", or a time when it isn't midnight. */
+export function untilLabel(until: number, now = Date.now()) {
+  if ((until + 5.5 * HOUR) % DAY !== 0) return `${fmtDay(until)}, ${fmtTimeShort(until)}`;
+  const last = until - DAY, days = Math.round((+new Date(`${dayKey(new Date(last))}T00:00:00+05:30`) - +new Date(`${dayKey(new Date(now))}T00:00:00+05:30`)) / DAY);
+  if (days <= 0) return "tonight";
+  if (days === 1) return "tomorrow night";
+  if (days < 7) return `${new Intl.DateTimeFormat("en-IN", { weekday: "long", timeZone: "Asia/Kolkata" }).format(last)} night`;
+  return `${fmtDay(last)} night`;
+}
+
+/* ---- Which posts count ---- */
+const URL_RE = /https?:\/\/\S+/g;
+/** Letters only, with runs like "soooo" squeezed to one letter, so stretching words doesn't add up. */
+const lettersOf = (s: string) => (s.replace(URL_RE, " ").replace(/(.)\1{2,}/gu, "$1").match(/[\p{L}\p{M}]/gu) ?? []).length;
+const wordsOf = (s: string) => s.replace(URL_RE, " ").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= 2 && w.length <= 25 && /[\p{L}]/u.test(w));
+/** A Latin word of four or more letters without a vowel is almost always keys pressed at random. */
+const junk = (w: string) => /^[a-z]{4,}$/.test(w) && !/[aeiouy]/.test(w);
+export type Quality = { ok: true } | { ok: false; why: string };
+/** Whether a post is worth time, read the same way in the composer and on the server. Mostly words: at least eight real ones. A photo or code needs a line about it. */
+export function quality(p: { text: string; code: string; image: unknown }): Quality {
+  const words = wordsOf(p.text), letters = lettersOf(p.text), extra = Boolean(p.image) || p.code.trim().length >= 20;
+  if (words.length >= 4 && words.filter(junk).length / words.length > 0.3) return { ok: false, why: "Some of this doesn't look like real words." };
+  if (words.length >= 8 && new Set(words).size / words.length < 0.5) return { ok: false, why: "It repeats the same words a lot." };
+  if (extra && letters >= 15 && words.length >= 3) return { ok: true };
+  if (words.length >= 8 && letters >= 40) return { ok: true };
+  return { ok: false, why: extra ? "Add a line or two about your photo or code." : "Write a little more: a couple of sentences about what you learnt, built or got stuck on." };
+}
+/** The words of a post, cleaned, for spotting the same post twice. */
+export const normalized = (text: string, code = "") => [...wordsOf(text), ...wordsOf(code)].join(" ");
+/** How alike two cleaned posts are, from 0 to 1, by the pairs of words they share. */
+export function likeness(a: string, b: string) {
+  const pairs = (s: string) => { const w = s.split(" ").filter(Boolean); return new Set(w.length < 3 ? w : w.slice(1).map((x, i) => `${w[i]} ${x}`)); };
+  const x = pairs(a), y = pairs(b);
+  if (!x.size || !y.size) return 0;
+  let both = 0;
+  for (const p of x) if (y.has(p)) both++;
+  return both / (x.size + y.size - both);
+}
+export const SAME = 0.8;
+
+/* ---- What is locked ---- */
+/** What a locked tool is called, by its address. Classes, live class, exams, results, the community, messages, the timetable and settings are never here. */
+export const LOCKED: [href: string, name: string][] = [
+  ["/labs", "Labs"], ["/problems", "Practice"], ["/data-lab", "Data labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/leaderboard", "Leaderboard"],
+  ["/learn", "Courses"], ["/course", "Courses"], ["/roadmap", "Roadmap"], ["/projects", "Project ideas"], ["/communication", "Communication"],
+];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
+export const RULE = "Every good post keeps everything open for about two and a half days. Only one post a day counts, so three posts on different days cover a whole week.";
 export const JOKES = [
   ["🙈", "{tool} is hiding from you", "It says you only visit when you need something. Post in the community and it will come out."],
   ["🔑", "Oops, the key is in the community", "One post opens the door. A doubt, a tiny win, even your weirdest bug will do."],
@@ -34,5 +116,5 @@ export const JOKES = [
   ["🦥", "Even the sloth has posted this week", "Don’t lose to a sloth. Share a photo, some code or a doubt, and {tool} opens right up."],
   ["👻", "Are you a ghost?", "You’re here, but the community hasn’t seen you. Post something to prove you’re human."],
 ] as const;
-/** The message changes through the week, and stays the same on one screen. */
-export const jokeFor = (u: Unlock, tool: string) => JOKES[(Math.floor(u.next / 86_400_000) + tool.length + u.done) % JOKES.length]!;
+/** The message changes from day to day, and stays the same on one screen. */
+export const jokeFor = (u: Unlock, tool: string) => JOKES[(Math.floor(u.at / DAY) + tool.length + u.done) % JOKES.length]!;
