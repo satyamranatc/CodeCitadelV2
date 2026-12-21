@@ -6,10 +6,10 @@ import { EditBio, Feed, FollowButton, FollowStat, PauseButton, RemoveMemberButto
 import { MessageCircle } from "@/components/icons";
 import { BlockButton } from "@/components/messenger";
 import { PhotoPicker } from "@/components/office-forms";
+import { RoleBadge } from "@/components/role-badge";
 import { SocialLinksBar } from "@/components/social-links";
-import { Badge, Choices, Empty, LinkButton } from "@/components/ui";
+import { Choices, Empty, LinkButton } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
-import { roleLabel } from "@/lib/rbac";
 import { feed, profile, openCommunity } from "@/server/community";
 import { unreadChats } from "@/server/messages";
 export const metadata: Metadata = { title: "Profile" };
@@ -46,7 +46,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             )}
           </dl>
         </div>
-        <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}{p.role !== "student" && <Badge tone="brand">{roleLabel(p.role)}</Badge>}</h1>
+        <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}<RoleBadge role={p.role} /></h1>
         {p.bio ? <p className="prose-text mt-1">{p.bio}</p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. Tell people what you’re learning.</p>}
         <SocialLinksBar socials={p.socials} link={p.link} />
         <p className="mt-1.5 text-sm text-muted">Joined {fmtDate(p.since)}</p>
