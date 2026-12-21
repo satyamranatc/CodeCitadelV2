@@ -256,20 +256,32 @@ export async function returnWork(input: unknown) {
 /* ---- Lectures ---- */
 export async function saveLecture(input: unknown) {
   const url = z.union([z.literal(""), z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://")]).default("");
-  const schema = z.object({ id: zId, lectureId: zId.optional(), title: zText(200, "Title"), description: zOptional(4000), moduleTitle: zOptional(120), youtubeUrl: url, notesUrl: url });
-  return run(["admin"], schema, input, async ({ id, lectureId, ...d }, user) => {
+  const schema = z.object({
+    id: zId,
+    lectureId: zId.optional(),
+    title: zText(200, "Title"),
+    description: zOptional(4000),
+    moduleTitle: zOptional(120),
+    youtubeUrl: url,
+    notesUrl: url,
+    date: z.string().regex(/^\d{4}-\d\d-\d\d$/).optional(),
+  });
+  return run(["teacher", "admin"], schema, input, async ({ id, lectureId, date, ...d }, user) => {
     await classForAction(id, user, true);
-    if (lectureId) await Batch.updateOne({ _id: id, "lectures._id": lectureId }, { $set: Object.fromEntries(Object.entries(d).map(([k, v]) => [`lectures.$.${k}`, v])) });
-    else await Batch.updateOne({ _id: id }, { $push: { lectures: { ...d, date: new Date() } } });
+    const when = date ? new Date(`${date}T12:00:00+05:30`) : new Date();
+    if (lectureId) await Batch.updateOne({ _id: id, "lectures._id": lectureId }, { $set: Object.fromEntries(Object.entries({ ...d, ...(date && { date: when }) }).map(([k, v]) => [`lectures.$.${k}`, v])) });
+    else await Batch.updateOne({ _id: id }, { $push: { lectures: { ...d, date: when } } });
     refresh(id);
+    revalidatePath("/lectures");
     return { message: "Lecture saved" };
   });
 }
 export async function deleteLecture(input: unknown) {
-  return run(["admin"], z.object({ id: zId, lectureId: zId }), input, async ({ id, lectureId }, user) => {
+  return run(["teacher", "admin"], z.object({ id: zId, lectureId: zId }), input, async ({ id, lectureId }, user) => {
     await classForAction(id, user, true);
     await Batch.updateOne({ _id: id }, { $pull: { lectures: { _id: lectureId } } });
     refresh(id);
+    revalidatePath("/lectures");
     return { message: "Lecture deleted" };
   });
 }
