@@ -20,7 +20,7 @@ export const patchPost = (id: string, f: (p: Post) => Post | null) => patch("com
   return x.post?.id === id ? { ...x, post: f(x.post) ?? x.post } : v;
 });
 const openPerson = (id: string) => { if (id) router.push(`/community/people/${id}`); };
-export function Role({ role }: { role: Person["role"] }) { return role === "student" ? null : <Badge tone="brand">{role === "teacher" ? "Teacher" : "Office"}</Badge>; }
+export function Role({ role }: { role: Person["role"] }) { return role === "student" ? null : <Badge tone="brand">{role === "admin" ? "The Architect" : role === "management" ? "Management" : "Educator"}</Badge>; }
 
 /** Makes #tags and web links in what people write pressable. */
 export function Rich({ text, size = "body", poster }: { text: string; size?: "body" | "lead"; poster?: boolean }) {

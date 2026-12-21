@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { roleOf } from "@/lib/admins";
-import { run, UserError, zId, zOptional, zText, type Result } from "@/lib/action";
+import { run, runWithPermission, UserError, zId, zOptional, zText, type Result } from "@/lib/action";
+import { PERMISSIONS, roleLabel } from "@/lib/rbac";
 import { connectDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { CallbackRequest, Certificate, DeletionRequest, User } from "@/lib/models";
@@ -22,7 +23,7 @@ export async function saveCertificate(input: unknown) {
     id: zId.optional(), certificateId: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{0,40}$/, "Use letters, numbers and hyphens only."), studentName: zText(120, "Student name"),
     courseName: zText(160, "Course"), issueDate: z.iso.date("Enter the issue date."), duration: zOptional(80), grade: zOptional(40), remarks: zOptional(300),
   });
-  return run(["admin"], schema, input, async ({ id, certificateId, issueDate, ...d }, user) => {
+  return runWithPermission(["certificates:manage"], schema, input, async ({ id, certificateId, issueDate, ...d }, user) => {
     const doc = { ...d, issueDate: new Date(issueDate) };
     if (id) await changeCertificate(id, doc);
     else {
@@ -36,7 +37,7 @@ export async function saveCertificate(input: unknown) {
 }
 /** Certificates are revoked, never deleted, so a check on an old number still gives an honest answer. */
 export async function setCertificateStatus(input: unknown) {
-  return run(["admin"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }) => {
+  return runWithPermission(["certificates:manage"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }) => {
     await changeCertificate(id, { status });
     revalidatePath("/certificates");
     return { message: status === "valid" ? "Certificate restored" : "Certificate revoked" };
@@ -82,11 +83,48 @@ export async function removeTeacher(input: unknown) {
   });
 }
 export async function setTeacherApproval(input: unknown) {
-  return run(["admin"], z.object({ id: zId, approved: z.boolean() }), input, async ({ id, approved }) => {
+  return runWithPermission(["users:manage", "users:manage:limited"], z.object({ id: zId, approved: z.boolean() }), input, async ({ id, approved }, actor) => {
+    if (id === actor.id) throw new UserError("You can't change your own access.");
+    const target = await User.findById(id).select("role email").lean<UserDoc>();
+    if (!target || target.role !== "teacher" || roleOf(target) === "admin") throw new UserError("Only Educator accounts can be approved or paused here.");
     await User.updateOne({ _id: id, role: "teacher" }, { isApproved: approved });
     revalidatePath("/admin/people");
-    return { message: approved ? "Teacher approved" : "Teacher access paused" };
+    return { message: approved ? "Educator approved" : "Educator access paused" };
   });
+}
+/** Changes a user's role (Architect only). Admin accounts cannot be altered here. */
+export async function setUserRole(input: unknown) {
+  return runWithPermission(["users:manage"], z.object({ id: zId, role: z.enum(["student", "tester", "teacher", "management"]) }), input, async ({ id, role }, actor) => {
+    if (id === actor.id) throw new UserError("You can't change your own role.");
+    const u = await User.findById(id).lean<UserDoc>();
+    if (!u) throw new UserError("That account isn't here any more.");
+    if (roleOf(u) === "admin") throw new UserError("The Architect's role cannot be changed here.");
+    await User.updateOne({ _id: id }, { $set: { role, isApproved: true }, ...((role === "student" || role === "tester") && { $unset: { addedAsTeacher: 1 } }) });
+    revalidatePath("/admin/people");
+    return { message: `${u.name} is now ${roleLabel(role, "full")}` };
+  });
+}
+/** Sets granular per-user permission overrides (Architect only). */
+export async function updateUserPermissions(input: unknown) {
+  const zPerm = z.enum(PERMISSIONS);
+  return runWithPermission(
+    ["permissions:manage"],
+    z.object({ id: zId, grant: z.array(zPerm).default([]), revoke: z.array(zPerm).default([]) }),
+    input,
+    async ({ id, grant, revoke }) => {
+      const u = await User.findById(id).lean<UserDoc>();
+      if (!u) throw new UserError("That account isn't here any more.");
+      if (roleOf(u) === "admin") throw new UserError("The Architect always has all permissions.");
+      const cleanGrant = [...new Set(grant.filter((p) => !revoke.includes(p)))];
+      const cleanRevoke = [...new Set(revoke)];
+      await User.updateOne(
+        { _id: id },
+        cleanGrant.length || cleanRevoke.length ? { $set: { permissions: { grant: cleanGrant, revoke: cleanRevoke } } } : { $unset: { permissions: 1 } },
+      );
+      revalidatePath("/admin/people");
+      return { message: `Permissions updated for ${u.name}` };
+    },
+  );
 }
 /** Finishes what a person asked for in Settings or in the app. Only someone who asked can be deleted, so no account goes by a wrong click. */
 export async function finishDeletion(input: unknown) {
@@ -100,7 +138,7 @@ export async function finishDeletion(input: unknown) {
   });
 }
 export async function updateCallback(input: unknown) {
-  return run(["admin"], z.object({ id: zId, status: z.enum(["pending", "contacted", "resolved"]), adminNotes: zOptional(1000) }), input, async ({ id, ...d }) => {
+  return runWithPermission(["users:manage", "users:manage:limited"], z.object({ id: zId, status: z.enum(["pending", "contacted", "resolved"]), adminNotes: zOptional(1000) }), input, async ({ id, ...d }) => {
     await CallbackRequest.updateOne({ _id: id }, d);
     revalidatePath("/admin/enquiries");
     return { message: "Enquiry updated" };

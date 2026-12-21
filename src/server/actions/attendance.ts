@@ -9,7 +9,7 @@ import type { RegisterDoc } from "@/lib/types";
 import { clashes, registerId } from "../attendance";
 import { classForAction } from "../classes";
 
-const STAFF = ["teacher", "admin"] as const;
+const STAFF = ["teacher", "management", "admin"] as const;
 const refresh = (id: string) => { revalidatePath(`/classes/${id}`, "layout"); revalidatePath("/dashboard"); revalidatePath("/timetable"); };
 const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a start and an end time.");
 
@@ -34,18 +34,23 @@ function checkDay(day: string) {
 }
 
 export async function saveAttendance(input: unknown) {
-  const schema = z.object({ id: zId, day: zDay, marks: z.array(z.object({ student: zId, mark: z.enum(["present", "late", "absent"]) })).min(1, "Mark at least one student.").max(500) });
-  return run([...STAFF], schema, input, async ({ id, day, marks }, user) => {
+  const schema = z.object({
+    id: zId,
+    day: zDay,
+    kind: z.enum(["class", "test"]).default("class"),
+    marks: z.array(z.object({ student: zId, mark: z.enum(["offline", "online", "absent", "off", "present", "late"]) })).min(1, "Mark at least one student.").max(500),
+  });
+  return run([...STAFF], schema, input, async ({ id, day, kind, marks }, user) => {
     const { batch } = await classForAction(id, user, true); checkDay(day);
     const members = new Set(batch.students.map(String)), given = new Map(marks.filter((m) => members.has(m.student.toLowerCase())).map((m) => [m.student.toLowerCase(), m.mark]));
     if (!given.size) throw new UserError("Those students are no longer in this class.");
     const _id = registerId(id, day), old = await Register.findById(_id).lean<RegisterDoc>();
     // Marks of people who have since left stay, so their record isn't lost when a day is corrected.
     const kept = (old?.held ? old.marks : []).filter((m) => !given.has(String(m.student)));
-    await Register.updateOne({ _id }, { $set: { held: true, note: "", by: user.id, marks: [...kept, ...[...given].map(([student, mark]) => ({ student, mark }))] } }, { upsert: true });
+    await Register.updateOne({ _id }, { $set: { held: true, kind, note: "", by: user.id, marks: [...kept, ...[...given].map(([student, mark]) => ({ student, mark }))] } }, { upsert: true });
     refresh(id);
     const absent = [...given.values()].filter((m) => m === "absent").length;
-    return { message: absent ? `Attendance saved. ${absent} absent.` : "Attendance saved. Everyone came." };
+    return { message: absent ? `${kind === "test" ? "Test" : "Class"} attendance saved. ${absent} absent.` : `${kind === "test" ? "Test" : "Class"} attendance saved.` };
   });
 }
 export async function markNoClass(input: unknown) {

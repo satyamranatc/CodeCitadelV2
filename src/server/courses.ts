@@ -3,14 +3,15 @@ import { isValidObjectId } from "mongoose";
 import { cache } from "react";
 import { bySection, inOrder, percentOf } from "@/lib/courses";
 import { Batch, Course, CourseProgress, Subject, User } from "@/lib/models";
+import { can, isLearnerRole } from "@/lib/rbac";
 import type { ArtName } from "@/lib/roadmaps";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, CourseDoc, CourseProgressDoc, Id, LessonDoc, UserDoc } from "@/lib/types";
 
 export const progressId = (course: string, user: string) => `${course}:${user}`;
-/** Everyone sees what is published, whichever class they are in. Drafts are the admin's, who is the only one to make or change a course. */
-const seen = (u: ReadyUser) => (u.role === "admin" ? {} : { published: true });
-export const mayEditCourse = (u: ReadyUser) => u.role === "admin";
+/** Everyone sees what is published, whichever class they are in. Drafts are visible only to roles with `courses:manage`. */
+const seen = (u: ReadyUser) => (can(u, "courses:manage") ? {} : { published: true });
+export const mayEditCourse = (u: ReadyUser) => can(u, "courses:manage");
 
 const names = async (ids: Id[]) => new Map((await User.find({ _id: { $in: ids } }).select("name photo").lean<UserDoc[]>()).map((u) => [String(u._id), u]));
 const part = (l: LessonDoc) => ({ id: l.id, section: l.section, title: l.title, video: Boolean(l.video), seconds: l.seconds ?? 0, reads: Boolean(l.notes?.trim()) });
@@ -33,7 +34,7 @@ export const courses = cache(async (user: ReadyUser): Promise<CourseCard[]> => {
   const [who, counts, mine] = await Promise.all([
     names(rows.map((r) => r.author)),
     CourseProgress.aggregate<{ _id: Id; n: number }>([{ $match: { course: { $in: ids } } }, { $group: { _id: "$course", n: { $sum: 1 } } }]),
-    user.role === "student" ? CourseProgress.find({ _id: { $in: ids.map((i) => progressId(String(i), user.id)) } }).lean<CourseProgressDoc[]>() : [],
+    isLearnerRole(user.role) ? CourseProgress.find({ _id: { $in: ids.map((i) => progressId(String(i), user.id)) } }).lean<CourseProgressDoc[]>() : [],
   ]);
   const n = new Map(counts.map((c) => [String(c._id), c.n])), own = new Map(mine.map((p) => [String(p.course), p]));
   return rows.map((r) => card(user, r, who.get(String(r.author))?.name ?? "The Prime Step", own.get(String(r._id)), n.get(String(r._id)) ?? 0));
@@ -45,7 +46,7 @@ async function find(user: ReadyUser, id: string) {
   if (!isValidObjectId(id)) return null;
   const c = await Course.findOne({ _id: id, ...seen(user) }).lean<CourseDoc>();
   if (!c) return null;
-  const [author, p, students] = await Promise.all([User.findById(c.author).select("name photo").lean<UserDoc>(), user.role === "student" ? CourseProgress.findById(progressId(id, user.id)).lean<CourseProgressDoc>() : null, CourseProgress.countDocuments({ course: id })]);
+  const [author, p, students] = await Promise.all([User.findById(c.author).select("name photo").lean<UserDoc>(), isLearnerRole(user.role) ? CourseProgress.findById(progressId(id, user.id)).lean<CourseProgressDoc>() : null, CourseProgress.countDocuments({ course: id })]);
   return { c, p, author, students };
 }
 export async function courseFor(user: ReadyUser, id: string) {

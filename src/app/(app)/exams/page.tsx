@@ -8,6 +8,7 @@ import { examPhase, type ExamPhase } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
 import { Attempt, Exam } from "@/lib/models";
 import { EXAM_TABS } from "@/lib/nav";
+import { can, isLearnerRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc } from "@/lib/types";
 import { examsForStudent } from "@/server/dashboard";
@@ -26,11 +27,12 @@ const tag = (tone: Tone, text: string) => <Badge tone={tone}>{text}</Badge>;
 export default async function Exams() {
   const user = await requirePageUser();
   await connectDb();
-  if (user.role === "student") {
+  if (isLearnerRole(user.role)) {
     const rows = await examsForStudent(user);
     return <><PageHeader title="Exams and quizzes" art={<RoadArt name="target" />} /><Tabs items={EXAM_TABS} />{rows.length ? <Grouped rows={rows.map(({ exam, phase, attempt }) => ({ exam, phase, end: attempt?.status === "in-progress" ? go("Continue") : attempt ? tag("brand", `${Math.round(attempt.percentage)}%`) : phase === "open" ? go("Start") : phase === "closed" ? tag("neutral", "Not taken") : null }))} /> : <Empty title="No exams yet">When your teacher publishes an exam or quiz, it will show up here.</Empty>}</>;
   }
-  const exams = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>();
+  const exams = await Exam.find(can(user, "reports:view:institute") ? {} : { teacherId: user.id }).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>();
   const attempts = await Attempt.find({ examId: { $in: exams.map((e) => e._id) } }).select("examId status").lean<AttemptDoc[]>();
-  return <><PageHeader title="Exams and quizzes" art={<RoadArt name="target" />}>{exams.length > 0 && <LinkButton variant="secondary" href="/question-bank/new">From past tests</LinkButton>}<LinkButton href="/exams/new">New exam</LinkButton></PageHeader><Tabs items={EXAM_TABS} />{exams.length ? <Grouped rows={exams.map((exam) => { const own = attempts.filter((a) => String(a.examId) === String(exam._id)), now = own.filter((a) => a.status === "in-progress").length; return { exam, phase: examPhase(exam), end: now ? tag("brand", `${now} writing now`) : <span className="num text-sm text-muted">{plural(own.length, "attempt")}</span> }; })} /> : <Empty title="Create your first exam" action={<LinkButton href="/exams/new">New exam</LinkButton>}>Write questions yourself, import a CSV, or draft them with AI.</Empty>}</>;
+  const canCreate = can(user, "exams:manage");
+  return <><PageHeader title="Exams and quizzes" art={<RoadArt name="target" />}>{canCreate && exams.length > 0 && <LinkButton variant="secondary" href="/question-bank/new">From past tests</LinkButton>}{canCreate && <LinkButton href="/exams/new">New exam</LinkButton>}</PageHeader><Tabs items={EXAM_TABS} />{exams.length ? <Grouped rows={exams.map((exam) => { const own = attempts.filter((a) => String(a.examId) === String(exam._id)), now = own.filter((a) => a.status === "in-progress").length; return { exam, phase: examPhase(exam), end: now ? tag("brand", `${now} writing now`) : <span className="num text-sm text-muted">{plural(own.length, "attempt")}</span> }; })} /> : <Empty title="Create your first exam" action={canCreate ? <LinkButton href="/exams/new">New exam</LinkButton> : undefined}>Write questions yourself, import a CSV, or draft them with AI.</Empty>}</>;
 }

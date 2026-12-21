@@ -1,5 +1,5 @@
 /** What the phone app and the server agree on. Types only, so the app can import this file directly. */
-export type Role = "admin" | "teacher" | "student";
+export type Role = "admin" | "management" | "teacher" | "student" | "tester";
 export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
 export type Tone = "brand" | "warn" | "danger" | "neutral";
 type At = string | null;
@@ -43,7 +43,7 @@ export interface StudentDay {
 export interface TodayRow { key: string; id: string; name: string; teacher: string; time: string; room: string; phase: "later" | "now" | "over"; students: number; register: { held: boolean; note: string; here: number; of: number } | null }
 export interface TeacherDay { next: NextUp; today: TodayRow[]; timed: boolean; away: { student: string; classId: string; name: string; photo?: string; className: string; missed: number }[] }
 export interface Timetable { days: { day: string; at: string; items: { key: string; id: string; name: string; time: string; sub: string }[] }[]; without: { id: string; name: string }[]; classes: number }
-export type Mark = "present" | "late" | "absent";
+export type Mark = "offline" | "online" | "absent" | "off" | "present" | "late";
 export interface MyAttendance { kind: "mine"; held: number; attended: number; late: number; absent: number; percent: number | null; days: { day: string; at: string; mark: Mark | null; note: string }[] }
 export interface TakeAttendance {
   kind: "take"; day: string; at: string; today: boolean; time: string; before: string | null; after: string | null; taken: boolean; held: boolean; note: string;
@@ -181,7 +181,7 @@ export interface Lesson {
 
 /* ---- Private messages ---- */
 export interface ChatRow { person: Person; last: string; mine: boolean; at: string; unread: number; isNew: boolean }
-export interface Chats { shut: "exam" | "removed" | null; rows: ChatRow[]; /** The AI friend, until someone has written to it. */ aethria: Person | null }
+export interface Chats { shut: "exam" | "removed" | "tester" | null; rows: ChatRow[]; /** The AI friend, until someone has written to it. */ aethria: Person | null }
 export interface ChatLine { id: string; mine: boolean; text: string; at: string }
 export interface Chat { person: Person; messages: ChatLine[]; more: boolean; gone: string[]; blocked: boolean; /** Why nothing can be written here. */ shut: string; asking: boolean; follow: { mine: boolean; theirs: boolean } | null; ai: boolean }
 

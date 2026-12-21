@@ -13,11 +13,12 @@ import { User } from "./models";
 import { nameProblem, tidyName } from "./person-name";
 import { withReturnTo } from "./nav";
 import { googlePhoto } from "./photo";
+import { canAny, isStaffRole, type Permission, type PermissionOverrides } from "./rbac";
 import type { Role, UserDoc } from "./types";
 
 export interface SessionUser {
   id: string; name: string; email: string; photo: string; photoHidden: boolean; role: Role | null;
-  approved: boolean; rollNumber: string; className: string;
+  approved: boolean; rollNumber: string; className: string; permissions?: PermissionOverrides;
 }
 
 export class AuthError extends Error {}
@@ -28,9 +29,9 @@ export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   const role = emailVerified ? roleOf(user) : user.role;
   return {
     id: String(user._id), name: user.name, email: user.email, photo: user.photo || "", photoHidden: Boolean(user.photoHidden),
-    // A teacher account was given to an email address, so it opens only for someone who has shown that the address is theirs.
-    role, approved: role !== "teacher" || (user.isApproved && (emailVerified || !user.addedAsTeacher)), rollNumber: user.rollNumber || "",
-    className: user.class || "",
+    // Staff accounts given to an email address open only once that address is confirmed.
+    role, approved: (role !== "teacher" && role !== "management") || (user.isApproved && (emailVerified || !user.addedAsTeacher)), rollNumber: user.rollNumber || "",
+    className: user.class || "", ...(user.permissions && { permissions: user.permissions }),
   };
 }
 
@@ -142,4 +143,18 @@ async function checkUser(roles: Role[], recent: boolean): Promise<ReadyUser> {
   if (roles.length && !roles.includes(user.role)) throw new ForbiddenError("You don't have access to do that.");
   return user as ReadyUser;
 }
-export const isStaff = (u: { role: Role | null }) => u.role === "teacher" || u.role === "admin";
+/** For pages: requires one of the given RBAC permissions. */
+export async function requirePagePermission(...perms: Permission[]): Promise<ReadyUser> {
+  const user = await requirePageUser();
+  if (perms.length && !canAny(user, perms)) redirect("/dashboard?closed=permission");
+  return user;
+}
+
+/** For server actions and route handlers: requires one of the given RBAC permissions. */
+export async function requirePermission(...perms: Permission[]): Promise<ReadyUser> {
+  const user = await checkUser([], false);
+  if (perms.length && !canAny(user, perms)) throw new ForbiddenError("You don't have permission to do that.");
+  return user;
+}
+
+export const isStaff = (u: { role: Role | null }) => isStaffRole(u.role);

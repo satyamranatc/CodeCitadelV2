@@ -5,11 +5,11 @@ import { Empty, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { fmtDateTime } from "@/lib/format";
 import { CallbackRequest } from "@/lib/models";
-import { requirePageUser } from "@/lib/session";
+import { requirePagePermission } from "@/lib/session";
 import type { CallbackDoc } from "@/lib/types";
 export const metadata: Metadata = { title: "Enquiries" };
 export default async function Enquiries() {
-  await requirePageUser("admin");
+  await requirePagePermission("users:manage", "users:manage:limited");
   await connectDb();
   const rows = await CallbackRequest.find().sort({ createdAt: -1 }).limit(200).lean<CallbackDoc[]>();
   const groups = ([["pending", "To call"], ["contacted", "Contacted"], ["resolved", "Done"]] as const).map(([s, t]) => [t, rows.filter((r) => r.status === s)] as const).filter(([, r]) => r.length);

@@ -49,8 +49,10 @@ export async function attendance(user: ReadyUser, batch: ClassDoc, canTeach: boo
   // With timings set, the arrows skip the days this class never meets, unless attendance was taken then.
   const meets = (d: string) => !slots.length || d === now || known.has(d) || slotsOn(slots, d).length > 0;
   const step = (n: 1 | -1) => { for (let d = addDays(day, n); d >= first && d <= now; d = addDays(d, n)) if (meets(d)) return d; return null; };
+  const { kind: _sessionKind, ...reg } = register;
+  void _sessionKind;
   return {
-    kind: "take", day, at: atNoon(day).toISOString(), today: day === now, time: time.length ? time.map(span).join(" and ") : slots.length ? "Not a usual class day" : "", before: step(-1), after: step(1), ...register,
+    kind: "take", day, at: atNoon(day).toISOString(), today: day === now, time: time.length ? time.map(span).join(" and ") : slots.length ? "Not a usual class day" : "", before: step(-1), after: step(1), ...reg,
     all: all.students.filter((s) => s.percent !== null).sort((a, b) => Number(needsCall(b)) - Number(needsCall(a)) || a.percent! - b.percent! || a.name.localeCompare(b.name)).map((s) => ({ id: s.id, name: s.name, photo: s.photo, percent: s.percent!, low: s.percent! < LOW, sub: s.missedInARow >= 3 ? `Missed the last ${s.missedInARow}` : `Came to ${s.attended} of ${s.held}` })),
   };
 }

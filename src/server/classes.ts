@@ -7,6 +7,7 @@ import { adminEmails } from "@/lib/admins";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Batch, LiveSession, Subject, User } from "@/lib/models";
+import { can, isLearnerRole } from "@/lib/rbac";
 import { wholeSubject } from "@/lib/whole-subject";
 import type { ReadyUser } from "@/lib/session";
 import { classesOf, facesOf } from "./once";
@@ -24,7 +25,7 @@ export async function findClass(id: string, user: ReadyUser) {
   // Progress holds every student's submitted work, so only the syllabus page asks for it.
   const batch = await Batch.findById(id).select("-studentProgress").lean<ClassDoc>();
   if (!batch) return null;
-  const canTeach = user.role === "admin" || String(batch.teacherId) === user.id;
+  const canTeach = can(user, "reports:view:institute") || (can(user, "classes:manage") && String(batch.teacherId) === user.id);
   const isMember = batch.students.some((s) => String(s) === user.id);
   return canTeach || isMember ? { batch, canTeach } : null;
 }
@@ -49,7 +50,7 @@ export async function classForAction(id: string, user: ReadyUser, teach = false)
 
 export async function listClasses(user: ReadyUser, archived = false) {
   await connectDb();
-  const student = user.role === "student", who = user.role === "teacher" ? { teacherId: user.id } : {};
+  const student = isLearnerRole(user.role), who = user.role === "teacher" ? { teacherId: user.id } : {};
   // Matching null also finds classes from the original site, which have no archivedAt field.
   const batches = student ? (await classesOf(user.id)).filter((b) => Boolean(b.archivedAt) === archived) : await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
     .select("name code teacherId subjectId students section room slots archivedAt createdAt")

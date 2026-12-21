@@ -1,5 +1,5 @@
 import "server-only";
-import { addDays, atNoon, overlaps, slotsOn, tally, type Mark, type Slot } from "@/lib/attendance";
+import { addDays, atNoon, isAttended, overlaps, slotsOn, tally, type Mark, type SessionKind, type Slot } from "@/lib/attendance";
 import { dayKey } from "@/lib/format";
 import { Batch, Register, User } from "@/lib/models";
 import type { BatchDoc, Id, RegisterDoc, UserDoc } from "@/lib/types";
@@ -18,9 +18,9 @@ export async function registerFor(batch: Pick<BatchDoc, "_id" | "students">, day
   ]);
   const marks = new Map(saved?.marks.map((m) => [String(m.student), m.mark]));
   return {
-    taken: Boolean(saved), held: saved?.held ?? true, note: saved?.note ?? "",
+    taken: Boolean(saved), held: saved?.held ?? true, kind: (saved?.kind ?? "class") as SessionKind, note: saved?.note ?? "",
     // Someone who joined after the register was taken has no mark until the teacher gives one.
-    students: people.map((p) => ({ id: String(p._id), name: p.name, photo: p.photo, roll: p.rollNumber ?? "", mark: marks.get(String(p._id)) ?? (saved?.held ? null : "present" as Mark) })),
+    students: people.map((p) => ({ id: String(p._id), name: p.name, photo: p.photo, roll: p.rollNumber ?? "", mark: marks.get(String(p._id)) ?? (saved?.held ? null : "offline" as Mark) })),
   };
 }
 
@@ -33,7 +33,10 @@ export async function classAttendance(batch: Pick<BatchDoc, "_id" | "students">)
   const held = registers.filter((r) => r.held), marks = new Map<string, Map<string, Mark>>();
   for (const r of held) for (const m of r.marks) { const s = String(m.student); if (!marks.has(s)) marks.set(s, new Map()); marks.get(s)!.set(dayOf(r), m.mark); }
   return {
-    days: registers.map((r) => ({ day: dayOf(r), held: r.held, note: r.note, here: r.marks.filter((m) => m.mark !== "absent").length, of: r.marks.length })),
+    days: registers.map((r) => {
+      const active = r.marks.filter((m) => m.mark !== "off");
+      return { day: dayOf(r), held: r.held, kind: (r.kind ?? "class") as SessionKind, note: r.note, here: active.filter((m) => isAttended(m.mark)).length, of: active.length };
+    }),
     students: people.map((p) => { const own = marks.get(String(p._id)) ?? new Map<string, Mark>(); return { id: String(p._id), name: p.name, photo: p.photo, roll: p.rollNumber ?? "", marks: Object.fromEntries(own) as Record<string, Mark>, ...tally([...own.values()]) }; }),
   };
 }
@@ -45,11 +48,11 @@ export async function myAttendance(classId: string, studentId: string) {
 /** The same for several classes, in one read however many there are. */
 export async function myAttendanceIn(classIds: string[], studentId: string) {
   if (!classIds.length) return [];
-  const all = await Register.find({ $or: classIds.map(ofClass) }).select({ held: 1, note: 1, marks: { $elemMatch: { student: studentId } } }).sort({ _id: 1 }).lean<RegisterDoc[]>(), byClass = Map.groupBy(all, (r) => r._id.slice(0, -11));
+  const all = await Register.find({ $or: classIds.map(ofClass) }).select({ held: 1, kind: 1, note: 1, marks: { $elemMatch: { student: studentId } } }).sort({ _id: 1 }).lean<RegisterDoc[]>(), byClass = Map.groupBy(all, (r) => r._id.slice(0, -11));
   return classIds.map((id) => mine(byClass.get(id.toLowerCase()) ?? []));
 }
 function mine(rows: RegisterDoc[]) {
-  const days = rows.map((r) => ({ day: dayOf(r), held: r.held, note: r.note, mark: r.held ? r.marks?.[0]?.mark ?? null : null })).filter((d) => !d.held || d.mark);
+  const days = rows.map((r) => ({ day: dayOf(r), held: r.held, kind: (r.kind ?? "class") as SessionKind, note: r.note, mark: r.held ? r.marks?.[0]?.mark ?? null : null })).filter((d) => !d.held || d.mark);
   return { days: days.reverse(), ...tally(rows.flatMap((r) => (r.held && r.marks?.[0] ? r.marks[0].mark : []))) };
 }
 
@@ -64,7 +67,7 @@ export async function today(classes: ClassCard[]): Promise<TodayClass[]> {
     const r = saved.get(registerId(c.id, day));
     return {
       key: `${c.id}${slot.start}`, id: c.id, name: c.name, teacher: c.teacher, room: c.room, next: c.plan?.next ?? "", slot, live: c.live, students: c.students,
-      phase: time < slot.start ? "later" : time < slot.end ? "now" : "over", register: r ? { held: r.held, note: r.note, here: r.marks.filter((m) => m.mark !== "absent").length, of: r.marks.length } : null,
+      phase: time < slot.start ? "later" : time < slot.end ? "now" : "over", register: r ? { held: r.held, note: r.note, here: r.marks.filter((m) => isAttended(m.mark)).length, of: r.marks.filter((m) => m.mark !== "off").length } : null,
     };
   });
 }
@@ -101,3 +104,24 @@ export const weekOf = (classes: ClassCard[]) => {
   const first = dayKey(new Date());
   return Array.from({ length: 7 }, (_, i) => { const day = addDays(first, i); return { day, at: atNoon(day), items: classes.flatMap((c) => slotsOn(c.slots, day).map((slot) => ({ c, slot }))).sort((a, b) => a.slot.start.localeCompare(b.slot.start)) }; });
 };
+
+/** Automatically marks a student as "online" in today's class register when they join a Live Class room. */
+export async function markLiveAttendance(classId: string, studentId: string, teacherId: Id | string) {
+  const _id = registerId(classId, dayKey(new Date()));
+  const existing = await Register.findById(_id).lean<RegisterDoc>();
+  if (!existing || !existing.held) {
+    await Register.updateOne(
+      { _id },
+      { $set: { held: true, kind: existing?.kind ?? "class", note: "", by: teacherId, marks: [{ student: studentId, mark: "online" }] } },
+      { upsert: true },
+    );
+    return;
+  }
+  const current = existing.marks.find((m) => String(m.student) === studentId);
+  if (current && isAttended(current.mark)) return; // Already marked Offline/Online/Present
+  if (current) {
+    await Register.updateOne({ _id, "marks.student": studentId }, { $set: { "marks.$.mark": "online" } });
+  } else {
+    await Register.updateOne({ _id, "marks.student": { $ne: studentId } }, { $push: { marks: { student: studentId, mark: "online" } } });
+  }
+}

@@ -9,6 +9,7 @@ import {
   MAX_LEAVES, seededShuffle, tally,
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { can } from "@/lib/rbac";
 import { rateLimit } from "@/lib/rate-limit";
 import { push } from "./push";
 import type { ReadyUser } from "@/lib/session";
@@ -19,7 +20,7 @@ export async function findExam(id: string) {
   await connectDb();
   return Exam.findById(id).lean<ExamDoc>();
 }
-export const ownsExam = (exam: ExamDoc, user: ReadyUser) => user.role === "admin" || (user.role === "teacher" && String(exam.teacherId) === user.id);
+export const ownsExam = (exam: ExamDoc, user: ReadyUser) => user.role === "admin" || (can(user, "exams:manage") && String(exam.teacherId) === user.id);
 
 export async function examForStaff(id: string, user: ReadyUser) {
   const exam = await findExam(id);

@@ -168,9 +168,12 @@ export async function checkOldPosts() {
 
 export async function follow(input: unknown) {
   return run([], toggle, input, async ({ id, on }, user) => {
+    if (user.role === "tester") throw new UserError("Testing accounts cannot follow people.");
     if (id === user.id) throw new UserError("You can't follow yourself.");
     await rateLimit("react", user.id, 120, 600);
-    if (on && !(await User.exists({ _id: id, role: { $ne: null } }))) throw new UserError("That person has left.");
+    const target = on ? await User.findById(id).select("role email").lean<UserDoc>() : null;
+    if (on && !target?.role) throw new UserError("That person has left.");
+    if (on && target && roleOf(target) === "tester") throw new UserError("Testing accounts cannot be followed.");
     if (on && (await apartFrom(user.id)).includes(id)) throw new UserError("You can't follow this person.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
     if (on && (await tell(id, user, "follow"))) {
@@ -180,12 +183,63 @@ export async function follow(input: unknown) {
     refresh();
   });
 }
+
+export interface FollowPerson {
+  id: string;
+  name: string;
+  photo: string;
+  role: "admin" | "management" | "teacher" | "student" | "tester";
+  followed: boolean;
+  isMe: boolean;
+}
+
+/** Returns followers or following for a student profile only. Teachers, Management and The Architect are never exposed. */
+export async function followList(input: unknown) {
+  return run([], z.object({ id: zId, kind: z.enum(["followers", "following"]) }), input, async ({ id, kind }, user) => {
+    const target = await User.findById(id).select("role email").lean<UserDoc>();
+    if (!target || roleOf(target) !== "student") throw new UserError("Follower lists are only visible for learners.");
+    const apart = new Set(await apartFrom(user.id));
+    if (apart.has(id)) throw new UserError("You can't view this list.");
+
+    const [ids, mine] = await Promise.all([
+      kind === "following"
+        ? Member.findById(id).select("following").lean<{ following?: Id[] }>().then((m) => (m?.following ?? []).map(String))
+        : Member.find({ following: id, removed: { $ne: true } }).select("_id").limit(200).lean<{ _id: Id }[]>().then((rows) => rows.map((r) => String(r._id))),
+      Member.findById(user.id).select("following").lean<{ following?: Id[] }>().then((m) => new Set((m?.following ?? []).map(String))),
+    ]);
+
+    const visible = [...new Set(ids)].filter((x) => !apart.has(x)).slice(0, 200);
+    if (!visible.length) return { data: [] as FollowPerson[] };
+
+    const users = await User.find({ _id: { $in: visible }, role: { $ne: null } }).select("name photo role email").lean<UserDoc[]>();
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const data: FollowPerson[] = visible.flatMap((uid) => {
+      const u = byId.get(uid);
+      if (!u) return [];
+      const r = roleOf(u) ?? "student";
+      return [{ id: uid, name: u.name, photo: u.photo || "", role: r, followed: mine.has(uid), isMe: uid === user.id }];
+    });
+    return { data };
+  });
+}
+const zOptionalUrl = z.union([z.literal(""), zUrl.max(200, "That link is too long.")]).default("");
 export async function saveBio(input: unknown) {
-  return run([], z.object({ bio: zOptional(160), link: z.union([z.literal(""), zUrl.max(200, "That link is too long.")]).default("") }), input, async ({ bio, link }, user) => {
+  return run([], z.object({
+    bio: zOptional(160),
+    link: zOptionalUrl,
+    socials: z.object({ github: zOptionalUrl, linkedin: zOptionalUrl, x: zOptionalUrl, instagram: zOptionalUrl }).optional(),
+  }), input, async ({ bio, link, socials }, user) => {
     await mayWrite(user);
     await rateLimit("bio", user.id, 10, 3600);
-    if (bio || link) await checkPost(user, { texts: [bio, link], kind: "bio" });
-    await Member.updateOne({ _id: user.id }, { $set: { bio, link } }, { upsert: true });
+    const cleanSocials = {
+      github: socials?.github ?? "",
+      linkedin: socials?.linkedin ?? "",
+      x: socials?.x ?? "",
+      instagram: socials?.instagram ?? "",
+    };
+    const texts = [bio, link, cleanSocials.github, cleanSocials.linkedin, cleanSocials.x, cleanSocials.instagram].filter(Boolean);
+    if (texts.length) await checkPost(user, { texts, kind: "bio" });
+    await Member.updateOne({ _id: user.id }, { $set: { bio, link, ...(socials !== undefined && { socials: cleanSocials }) } }, { upsert: true });
     refresh();
     return { message: "Profile saved" };
   });

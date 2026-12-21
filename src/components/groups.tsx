@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import type { GroupMemberView, GroupView } from "@/server/groups";
 import { createGroup, deleteGroup, editGroup, joinGroup, removeFromGroup } from "@/server/actions/groups";
 import { plural } from "@/lib/format";
+import { roleLabel } from "@/lib/rbac";
 import { ActionButton, Modal, useAction, useInstant } from "./client";
 import { FollowButton } from "./community";
 import Link from "./link";
@@ -46,7 +47,7 @@ export function GroupMembers({ groupId, count, members }: { groupId: string; cou
                 <p className="flex items-center gap-2">
                   <Link href={`/community/people/${m.id}`} className="truncate font-medium hover:underline">{m.name}</Link>
                   {m.isMe && <span className="text-sm text-muted">(you)</span>}
-                  {m.role !== "student" && <Badge tone="brand">{m.role === "admin" ? "Office" : "Teacher"}</Badge>}
+                  {m.role !== "student" && <Badge tone="brand">{roleLabel(m.role)}</Badge>}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">

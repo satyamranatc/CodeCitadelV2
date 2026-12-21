@@ -1,7 +1,15 @@
 /** Batch timings and attendance rules, with no database in them. Days are "yyyy-mm-dd" in India, times are "HH:MM". */
 export interface Slot { day: number; start: string; end: string }
-export type Mark = "present" | "late" | "absent";
-export const MARKS: { id: Mark; label: string }[] = [{ id: "present", label: "Present" }, { id: "late", label: "Late" }, { id: "absent", label: "Absent" }];
+export type SessionKind = "class" | "test";
+export const SESSION_KINDS: { id: SessionKind; label: string }[] = [{ id: "class", label: "Class" }, { id: "test", label: "Test" }];
+export type Mark = "offline" | "online" | "absent" | "off" | "present" | "late";
+export const MARKS: { id: Mark; label: string }[] = [
+  { id: "offline", label: "Offline" },
+  { id: "online", label: "Online" },
+  { id: "absent", label: "Absent" },
+  { id: "off", label: "Off" },
+];
+export const isAttended = (m: Mark) => m === "offline" || m === "online" || m === "present" || m === "late";
 /** Monday first, as a week is planned here. `n` is the number JavaScript gives that day. */
 export const WEEKDAYS = [{ n: 1, short: "Mon", name: "Monday" }, { n: 2, short: "Tue", name: "Tuesday" }, { n: 3, short: "Wed", name: "Wednesday" }, { n: 4, short: "Thu", name: "Thursday" }, { n: 5, short: "Fri", name: "Friday" }, { n: 6, short: "Sat", name: "Saturday" }, { n: 0, short: "Sun", name: "Sunday" }];
 /** Below this share, a student is pointed out to the teacher. */
@@ -48,11 +56,27 @@ export function dayNames(days: number[]) {
   return runs.map((r) => (r.length > 2 ? `${r[0]} to ${r.at(-1)}` : r.join(", "))).join(", ");
 }
 
-export interface Tally { held: number; attended: number; late: number; absent: number; percent: number | null; missedInARow: number }
-/** One student's marks, oldest first. Coming late still counts as coming. */
+export interface Tally { held: number; attended: number; offline: number; online: number; late: number; absent: number; off: number; percent: number | null; missedInARow: number }
+/** One student's marks, oldest first. Offline, online, present and late count as attended; "off" is excluded from held days. */
 export function tally(marks: Mark[]): Tally {
-  const late = marks.filter((m) => m === "late").length, absent = marks.filter((m) => m === "absent").length, attended = marks.length - absent;
-  const last = marks.findLastIndex((m) => m !== "absent");
-  return { held: marks.length, attended, late, absent, percent: marks.length ? Math.round((attended / marks.length) * 100) : null, missedInARow: marks.length - 1 - last };
+  const off = marks.filter((m) => m === "off").length;
+  const counted = marks.filter((m) => m !== "off");
+  const offline = counted.filter((m) => m === "offline" || m === "present").length;
+  const online = counted.filter((m) => m === "online").length;
+  const late = counted.filter((m) => m === "late").length;
+  const absent = counted.filter((m) => m === "absent").length;
+  const attended = counted.length - absent;
+  const last = counted.findLastIndex((m) => m !== "absent");
+  return {
+    held: counted.length,
+    attended,
+    offline,
+    online,
+    late,
+    absent,
+    off,
+    percent: counted.length ? Math.round((attended / counted.length) * 100) : null,
+    missedInARow: counted.length - 1 - last,
+  };
 }
 export const needsCall = (t: Tally) => t.missedInARow >= 3 || (t.held >= 4 && t.percent !== null && t.percent < LOW);

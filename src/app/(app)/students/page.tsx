@@ -6,19 +6,20 @@ import { Avatar, Badge, Choices, cx, Empty, FIRST, LinkButton, List, PageHeader,
 import { connectDb } from "@/lib/db";
 import { dayKey, fmtDay, plural } from "@/lib/format";
 import { shiftDay, spent } from "@/lib/labs";
-import { requirePageUser } from "@/lib/session";
+import { can } from "@/lib/rbac";
+import { requirePagePermission } from "@/lib/session";
 import { trackStudents } from "@/server/track";
 export const metadata: Metadata = { title: "Student progress" };
 
 export default async function Students({ searchParams }: PageProps<"/students">) {
-  const user = await requirePageUser("teacher", "admin"), sp = await searchParams, cls = typeof sp.class === "string" && isValidObjectId(sp.class) ? sp.class : "", quiet = sp.show === "quiet";
+  const user = await requirePagePermission("reports:view:assigned", "reports:view:institute"), sp = await searchParams, cls = typeof sp.class === "string" && isValidObjectId(sp.class) ? sp.class : "", quiet = sp.show === "quiet";
   await connectDb();
   const { classes, rows: all } = await trackStudents(user, cls || undefined), rows = quiet ? all.filter((r) => r.quiet) : all, today = dayKey(new Date()), away = all.filter((r) => r.quiet).length, shown = sp.all === "1" ? rows : rows.slice(0, FIRST);
   const when = (d: string | null) => (!d ? "Not yet" : d === today ? "Today" : d === shiftDay(today, -1) ? "Yesterday" : fmtDay(d)), url = (c: string, q: boolean) => `/students?${new URLSearchParams({ ...(c && { class: c }), ...(q && { show: "quiet" }) })}`;
   const facts: [string, string | number][] = [["Practised this week", `${all.length - away} of ${all.length}`], ["Questions solved this week", all.reduce((n, r) => n + r.week, 0)], ["Coding time in 30 days", spent(all.reduce((n, r) => n + r.seconds, 0))]];
   return (
     <>
-      <PageHeader title="Student progress" art={<RoadArt name="plant" />} lead="What each student has practised in Labs, the workbook and design practice. Open a name for their full report card.">{user.role === "admin" && <LinkButton variant="secondary" href="/certificates">Certificates</LinkButton>}</PageHeader>
+      <PageHeader title="Student progress" art={<RoadArt name="plant" />} lead="What each student has practised in Labs, the workbook and design practice. Open a name for their full report card.">{can(user, "certificates:manage") && <LinkButton variant="secondary" href="/certificates">Certificates</LinkButton>}</PageHeader>
       {!all.length && !cls ? <Empty title="No students yet">Share a class code, and everyone who joins shows up here.</Empty> : <>
         <Panel className="mb-6 p-5 sm:p-6"><dl className="grid gap-5 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-muted">{k}</dt><dd className="num text-2xl font-semibold [font-stretch:112%]">{v}</dd></div>)}</dl></Panel>
         <div className="mb-4 flex flex-wrap items-center gap-3">

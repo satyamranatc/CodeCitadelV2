@@ -17,7 +17,7 @@ import { push } from "../push";
 const one = z.object({ id: zId });
 async function refuseShut(user: ReadyUser) {
   const why = await messagesShut(user);
-  if (why) throw new UserError(why === "exam" ? "Messages are closed to you until your exam ends." : "You have been removed from the community by a teacher.");
+  if (why) throw new UserError(why === "tester" ? "Testing accounts cannot send or receive messages." : why === "exam" ? "Messages are closed to you until your exam ends." : "You have been removed from the community by a teacher.");
 }
 
 /** Sends one message. The first ones to someone new are a request: three at most until they answer. */

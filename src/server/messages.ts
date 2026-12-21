@@ -23,12 +23,13 @@ export interface ChatView {
 export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
 const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo });
 const FIELDS = "name role photo isApproved email";
-/** Someone who can be written to. */
-const canBeFound = () => ({ $or: [{ role: { $in: ["student", "admin"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
+/** Someone who can be written to. Tester accounts are intentionally excluded. */
+const canBeFound = () => ({ $or: [{ role: { $in: ["student", "admin", "management"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
 export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound() }).select(FIELDS).lean<UserDoc>() : null);
 
-/** Messages follow the community's rules: shut while an exam runs, and for anyone a teacher removed. */
-export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" | null> {
+/** Messages follow the community's rules: shut while an exam runs, for tester accounts, and for anyone a teacher removed. */
+export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" | "tester" | null> {
+  if (user.role === "tester") return "tester";
   const [exam, removed] = await Promise.all([inExam(user), isRemovedFromCommunity(user)]);
   return exam ? "exam" : removed ? "removed" : null;
 }
@@ -62,7 +63,7 @@ export async function unreadChats(user: ReadyUser) {
 const view = (m: ChatMessageDoc, me: string): MessageView => ({ id: String(m._id), mine: String(m.from) === me, text: m.text, at: new Date(m.createdAt).toISOString() });
 /** One chat. `after` brings only what is new, `before` the page above. Null when there is nobody by that id. */
 export async function chatWith(user: ReadyUser, otherId: string, at: { after?: string; before?: string } = {}): Promise<ChatView | null> {
-  if (otherId === user.id) return null;
+  if (user.role === "tester" || otherId === user.id) return null;
   const other = await reachable(otherId);
   if (!other) return null;
   const id = chatOf(user.id, otherId), [chat, mine, apart, them, me, follow] = await Promise.all([
@@ -79,6 +80,7 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
 
 /** People to write to, by any part of their name. The same names the community already shows. */
 export async function findPeople(user: ReadyUser, words: string): Promise<Person[]> {
+  if (user.role === "tester") return [];
   const apart = await apartFrom(user.id), safe = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return (await User.find({ ...canBeFound(), name: { $regex: safe, $options: "i" }, _id: { $nin: [user.id, ...apart] } }).sort({ name: 1 }).limit(12).select(FIELDS).lean<UserDoc[]>()).map(person);
 }

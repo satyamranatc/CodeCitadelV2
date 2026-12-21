@@ -8,9 +8,10 @@ import { shrink, type Photo } from "@/lib/shrink";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { mix } from "@/lib/mix";
 import { KIND, KINDS, SUGGESTED_TAGS } from "@/lib/post-kinds";
-import type { PostKind } from "@/lib/types";
+import type { PostKind, SocialLinks } from "@/lib/types";
+import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
-import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follow, likePost, markSeen, pausePosting, removeMember, replyTo, report, saveBio, savePost } from "@/server/actions/community";
+import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follow, followList, likePost, markSeen, pausePosting, removeMember, replyTo, report, saveBio, savePost, type FollowPerson } from "@/server/actions/community";
 import { joinGroup } from "@/server/actions/groups";
 import { closeReport } from "@/server/actions/messages";
 import { colorOf, Rampart } from "./cover";
@@ -19,7 +20,8 @@ import Link from "./link";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
 
 const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/community");
-const RoleMark = ({ role }: { role: Person["role"] }) => (role === "student" ? null : <Badge tone="brand">{role === "teacher" ? "Teacher" : "Office"}</Badge>);
+import { roleLabel } from "@/lib/rbac";
+const RoleMark = ({ role }: { role: Person["role"] }) => (role === "student" ? null : <Badge tone="brand">{roleLabel(role)}</Badge>);
 
 /** Extracts a YouTube video ID from watch, share, shorts, or embed URLs. */
 function youtubeId(text: string): string | null {
@@ -208,7 +210,9 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
       <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
-        {!post.isOwn && post.author.id && !post.followingAuthor && <FollowButton id={post.author.id} on={false} quiet />}
+        {!post.isOwn && post.author.id && (post.followingAuthor
+          ? <Link href={`/community/people/${post.author.id}?tab=messages`} title={`Message ${post.author.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /><span className="max-sm:hidden">Message</span></Link>
+          : <FollowButton id={post.author.id} on={false} quiet withMessage />)}
         {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("hidden rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 sm:inline-flex", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
       </div>
@@ -354,17 +358,48 @@ export function RemoveMemberButton({ p }: { p: Profile }) {
 /** Every teacher by name, above what they have posted. */
 export const TeacherList = ({ list, me }: { list: (Person & { bio: string; followed: boolean })[]; me: string }) => (
   <section aria-label="All teachers" className="mb-6"><h2 className="mb-3 text-xl">All teachers <span className="num text-base font-normal text-muted">{list.length}</span></h2>
-    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{list.map((p) => <li key={p.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3"><Link href={`/community/people/${p.id}`} className="group flex min-w-0 flex-1 items-center gap-3"><Avatar name={p.name} photo={p.photo} /><span className="min-w-0"><span className="block font-medium break-words group-hover:text-brand-strong">{p.name}</span><span className="block truncate text-sm text-muted">{p.bio || (p.role === "admin" ? "Office" : "Teacher")}</span></span></Link>{p.id !== me && <FollowButton id={p.id} on={p.followed} quiet />}</li>)}</ul></section>
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{list.map((p) => <li key={p.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3"><Link href={`/community/people/${p.id}`} className="group flex min-w-0 flex-1 items-center gap-3"><Avatar name={p.name} photo={p.photo} /><span className="min-w-0"><span className="block font-medium break-words group-hover:text-brand-strong">{p.name}</span><span className="block truncate text-sm text-muted">{p.bio || roleLabel(p.role)}</span></span></Link>{p.id !== me && <FollowButton id={p.id} on={p.followed} quiet withMessage />}</li>)}</ul></section>
 );
-export function FollowButton({ id, on, size, quiet }: { id: string; on: boolean; size?: "sm" | "md"; quiet?: boolean }) {
+export function FollowButton({ id, on, size, quiet, withMessage }: { id: string; on: boolean; size?: "sm" | "md"; quiet?: boolean; withMessage?: boolean }) {
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
-  return <button type="button" aria-pressed={now} className={quiet ? quietly(now) : buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && !quiet && <Check />}{now ? "Following" : "Follow"}</button>;
+  const btn = <button type="button" aria-pressed={now} className={quiet ? quietly(now) : buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && !quiet && <Check />}{now ? "Following" : "Follow"}</button>;
+  if (!withMessage || !now) return btn;
+  return <span className="inline-flex shrink-0 items-center gap-1.5">{btn}<Link href={`/community/people/${id}?tab=messages`} aria-label="Message" title="Message" className="grid size-9 place-items-center rounded-full bg-sunken text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /></Link></span>;
 }
-export function EditBio({ bio, link = "", cta = "Edit profile", variant = "secondary" }: { bio: string; link?: string; cta?: string; variant?: "primary" | "secondary" }) {
+const normalizeUrl = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  return /^https?:\/\//i.test(s) ? s : `https://${s}`;
+};
+export function EditBio({ bio, link = "", socials, cta = "Edit profile", variant = "secondary" }: { bio: string; link?: string; socials?: SocialLinks; cta?: string; variant?: "primary" | "secondary" }) {
   const { pending, run } = useAction(), [words, setWords] = useState(bio);
-  return <Modal title="Your bio" trigger={<Button variant={variant}>{cta}</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => saveBio({ bio: words, link: String(new FormData(e.currentTarget).get("link")) }), close); }}>
+  return <Modal title="Your bio" trigger={<Button variant={variant}>{cta}</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    run(() => saveBio({
+      bio: words,
+      link: normalizeUrl(f.get("link")),
+      socials: {
+        github: normalizeUrl(f.get("github")),
+        linkedin: normalizeUrl(f.get("linkedin")),
+        x: normalizeUrl(f.get("x")),
+        instagram: normalizeUrl(f.get("instagram")),
+      },
+    }), close);
+  }}>
     <Field label="About you" hint={<span className="flex justify-between gap-4"><span>Everyone on CodeCitadel can read this. Leave out your phone number and address.</span><span className="num shrink-0">{160 - words.length}</span></span>}><textarea name="bio" className="field" rows={3} maxLength={160} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Second year BCA. Learning React and building a mess menu app." /></Field>
-    <Field label="Your link" hint="GitHub, LinkedIn or your own page. You can leave it empty."><input type="url" name="link" className="field" maxLength={200} defaultValue={link} placeholder="https://github.com/" /></Field>
+    <div className="space-y-3">
+      <p className="font-medium">Social links</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SOCIAL_ITEMS.map((item) => (
+          <label key={item.key} className="block">
+            <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-muted"><SocialIcon kind={item.key} className="size-4" />{item.label}</span>
+            <input type="text" name={item.key} className="field" maxLength={200} defaultValue={socials?.[item.key] ?? ""} placeholder={item.placeholder} />
+          </label>
+        ))}
+      </div>
+    </div>
+    <Field label="Website (optional)" hint="Your portfolio or personal page. You can leave it empty."><input type="text" name="link" className="field" maxLength={200} defaultValue={link} placeholder="https://your-site.com" /></Field>
     <Button type="submit" disabled={pending}>Save</Button></form>}</Modal>;
 }
 /** Asks people without a bio to write one. */
@@ -372,6 +407,66 @@ export const AddBio = () => <Panel className="p-5"><h2 className="text-base!">Wh
 export const PauseButton = ({ p }: { p: Profile }) => p.paused
   ? <ActionButton variant="secondary" size="sm" action={pausePosting.bind(null, { id: p.id, on: false })}>Allow posting again</ActionButton>
   : <ActionButton variant="secondary" size="sm" action={pausePosting.bind(null, { id: p.id, on: true })} confirm={{ title: `Pause posting for ${p.name}?`, body: "They can still read the community, but can't post or reply until you allow it again. Their classes and exams aren't affected.", cta: "Pause posting" }}>Pause posting</ActionButton>;
+
+export function FollowStat({ userId, kind, count }: { userId: string; kind: "followers" | "following"; count: number }) {
+  const [people, setPeople] = useState<FollowPerson[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const label = count === 1 ? kind.replace(/s$/, "") : kind;
+  const title = kind === "followers" ? "Followers" : "Following";
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    const res = await followList({ id: userId, kind });
+    setLoading(false);
+    if (!res.ok) setError(res.message);
+    else setPeople(res.data ?? []);
+  }
+
+  return (
+    <Modal
+      title={title}
+      trigger={
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="flex cursor-pointer flex-col-reverse rounded-xl px-3 py-1.5 transition-colors hover:bg-sunken"
+        >
+          <span className="text-muted">{label}</span>
+          <span className="num text-2xl font-semibold">{count}</span>
+        </button>
+      }
+    >
+      {(close) => (
+        <div className="min-h-32">
+          {loading ? (
+            <p className="py-8 text-center text-muted">Loading…</p>
+          ) : error ? (
+            <p className="py-6 text-center text-danger">{error}</p>
+          ) : !people?.length ? (
+            <p className="py-8 text-center text-muted">{kind === "followers" ? "No followers yet." : "Not following anyone yet."}</p>
+          ) : (
+            <ul className="max-h-96 space-y-1 overflow-y-auto">
+              {people.map((person) => (
+                <li key={person.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-sunken">
+                  <Link href={`/community/people/${person.id}`} onClick={close} className="flex min-w-0 flex-1 items-center gap-3">
+                    <Avatar name={person.name} photo={person.photo} className="size-10 text-sm" />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-medium">{person.name}</span>
+                      <RoleMark role={person.role} />
+                    </span>
+                  </Link>
+                  {!person.isMe && <FollowButton id={person.id} on={person.followed} quiet withMessage />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
 
 /** Opening the activity page is what marks it as read. */
 export function Seen() {

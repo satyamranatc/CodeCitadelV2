@@ -1,0 +1,165 @@
+/**
+ * CodeCitadel 4-role hierarchical RBAC.
+ *
+ * Database keys stay stable (`admin`, `management`, `teacher`, `student`) for zero-breakage
+ * compatibility with existing accounts and shipped mobile builds, while the UI presents
+ * CodeCitadel's branded hierarchy: The Architect, The Prime Step Management, The Educator, The Learner.
+ */
+
+export const ROLES = ["tester", "student", "teacher", "management", "admin"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const PERMISSIONS = [
+  "classes:attend",
+  "classes:manage",
+  "exams:manage",
+  "reports:view:own",
+  "reports:view:assigned",
+  "reports:view:institute",
+  "announcements:class",
+  "announcements:official",
+  "events:manage",
+  "courses:manage",
+  "notes:manage",
+  "subjects:manage",
+  "certificates:manage",
+  "users:manage:limited",
+  "users:manage",
+  "permissions:manage",
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+export interface PermissionOverrides {
+  grant?: Permission[];
+  revoke?: Permission[];
+}
+
+export interface RoleMeta {
+  rank: number;
+  name: string;
+  short: string;
+  tagline: string;
+}
+
+export const ROLE_META: Record<Role, RoleMeta> = {
+  admin: {
+    rank: 4,
+    name: "The Architect",
+    short: "The Architect",
+    tagline: "Platform owner with complete control over CodeCitadel.",
+  },
+  management: {
+    rank: 3,
+    name: "The Prime Step Management",
+    short: "Management",
+    tagline: "Official announcements, events, batch operations and institute reports.",
+  },
+  teacher: {
+    rank: 2,
+    name: "The Educator",
+    short: "Educator",
+    tagline: "Create exams, manage classrooms and track student progress.",
+  },
+  student: {
+    rank: 1,
+    name: "The Learner",
+    short: "Learner",
+    tagline: "Student · Classes, exams, courses & community.",
+  },
+  tester: {
+    rank: 1,
+    name: "The Tester",
+    short: "Tester",
+    tagline: "Testing account with full learner access, no community posting gate or social links.",
+  },
+};
+
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  "classes:attend": "Attend classes",
+  "classes:manage": "Manage classrooms & batches",
+  "exams:manage": "Create & manage exams",
+  "reports:view:own": "View own reports",
+  "reports:view:assigned": "View assigned student reports",
+  "reports:view:institute": "View institute-wide reports",
+  "announcements:class": "Post class announcements",
+  "announcements:official": "Publish official announcements",
+  "events:manage": "Manage events & notifications",
+  "courses:manage": "Create & manage courses",
+  "notes:manage": "Manage global notes & study material",
+  "subjects:manage": "Manage subjects & syllabus",
+  "certificates:manage": "Issue & manage certificates",
+  "users:manage:limited": "Approve educators & view people",
+  "users:manage": "Full user & role management",
+  "permissions:manage": "Manage platform permissions",
+};
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  tester: [
+    "classes:attend",
+    "reports:view:own",
+  ],
+  student: [
+    "classes:attend",
+    "reports:view:own",
+  ],
+  teacher: [
+    "classes:attend",
+    "classes:manage",
+    "exams:manage",
+    "reports:view:own",
+    "reports:view:assigned",
+    "announcements:class",
+  ],
+  management: [
+    "classes:attend",
+    "classes:manage",
+    "reports:view:own",
+    "reports:view:assigned",
+    "reports:view:institute",
+    "announcements:class",
+    "announcements:official",
+    "events:manage",
+    "users:manage:limited",
+  ],
+  admin: [...PERMISSIONS],
+};
+
+export type Actor = { role: Role | null; permissions?: PermissionOverrides | null } | null | undefined;
+
+/** Checks whether an actor holds a specific permission, honoring The Architect override and per-user overrides. */
+export function can(actor: Actor, permission: Permission): boolean {
+  if (!actor?.role) return false;
+  if (actor.role === "admin") return true;
+  if (actor.permissions?.revoke?.includes(permission)) return false;
+  if (actor.permissions?.grant?.includes(permission)) return true;
+  return ROLE_PERMISSIONS[actor.role]?.includes(permission) ?? false;
+}
+
+export const canAny = (actor: Actor, permissions: readonly Permission[]) => permissions.some((p) => can(actor, p));
+export const canAll = (actor: Actor, permissions: readonly Permission[]) => permissions.every((p) => can(actor, p));
+
+export function effectivePermissions(actor: Actor): Permission[] {
+  if (!actor?.role) return [];
+  if (actor.role === "admin") return [...PERMISSIONS];
+  const set = new Set<Permission>(ROLE_PERMISSIONS[actor.role] ?? []);
+  for (const p of actor.permissions?.grant ?? []) set.add(p);
+  for (const p of actor.permissions?.revoke ?? []) set.delete(p);
+  return PERMISSIONS.filter((p) => set.has(p));
+}
+
+export function hasMinRole(role: Role | null | undefined, minRole: Role): boolean {
+  if (!role || !(role in ROLE_META)) return false;
+  return ROLE_META[role].rank >= ROLE_META[minRole].rank;
+}
+
+export function roleLabel(role: Role | null | undefined, style: "full" | "short" = "short"): string {
+  if (!role || !(role in ROLE_META)) return "Not finished";
+  return style === "full" ? ROLE_META[role].name : ROLE_META[role].short;
+}
+
+export const isStaffRole = (role: Role | null | undefined): boolean =>
+  role === "admin" || role === "management" || role === "teacher";
+
+export const isLearnerRole = (role: Role | null | undefined): boolean =>
+  role === "student" || role === "tester";

@@ -9,6 +9,7 @@ import { langOf } from "@/lib/labs";
 import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
+import { markLiveAttendance } from "../attendance";
 import { classForAction } from "../classes";
 import { refuseBadWords } from "../moderate";
 import { inExam } from "../community";
@@ -43,10 +44,13 @@ export async function endLive(input: unknown) {
   });
 }
 export async function joinLive(input: unknown) {
-  return run(["student"], z.object({ id: zId }), input, async ({ id }, user) => {
+  return run(["student", "tester"], z.object({ id: zId }), input, async ({ id }, user) => {
     await classForAction(id, user);
     const session = await currentSession(id);
-    await LiveSession.updateOne({ _id: session._id, "attendance.student": { $ne: user.id } }, { $push: { attendance: { student: user.id, joinedAt: new Date() } }, $set: { lastActivityAt: new Date() } });
+    await Promise.all([
+      LiveSession.updateOne({ _id: session._id, "attendance.student": { $ne: user.id } }, { $push: { attendance: { student: user.id, joinedAt: new Date() } }, $set: { lastActivityAt: new Date() } }),
+      markLiveAttendance(id, user.id, session.teacher),
+    ]);
   });
 }
 export async function askQuestion(input: unknown) {

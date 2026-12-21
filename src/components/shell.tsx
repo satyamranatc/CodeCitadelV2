@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageCircle, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, Suspense, use, useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
+import { roleLabel } from "@/lib/rbac";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
@@ -20,15 +21,17 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
-  student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
-  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
+  management: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Institute", [["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, CLASSES, ["/students", "Students", BarChart3], TALK], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/"));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
@@ -54,7 +57,7 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
   );
 }
 const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
-  <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted capitalize">{role}</div></div></div>
+  <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted">{roleLabel(role)}</div></div></div>
 );
 const forget = () => { forgetUnlock(); forgetMe(); };
 const SignOut = () => <form action={signOut} onSubmit={forget}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;

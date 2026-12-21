@@ -24,3 +24,8 @@ test("late counts as coming, and runs of absence stand out", () => {
   expect(t("paaa").missedInARow).toBe(3); expect(t("aaa").missedInARow).toBe(3); expect(t("")).toMatchObject({ percent: null, missedInARow: 0 });
   expect(needsCall(t("ppppppppppppaaa"))).toBe(true); expect(needsCall(t("ap"))).toBe(false); expect(needsCall(t("apapp"))).toBe(true);
 });
+test("offline and online count as attended, while off is excluded from totals", () => {
+  const res = tally(["offline", "online", "absent", "off", "offline"]);
+  expect(res).toMatchObject({ held: 4, attended: 3, offline: 2, online: 1, absent: 1, off: 1, percent: 75, missedInARow: 0 });
+  expect(tally(["off", "off"])).toMatchObject({ held: 0, attended: 0, off: 2, percent: null, missedInARow: 0 });
+});

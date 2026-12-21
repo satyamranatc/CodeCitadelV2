@@ -138,13 +138,13 @@ async function open(id: string, lesson: string) {
 }
 /** Remembers the lesson that is open and how far into it, so the video goes on from there on any device. */
 export async function keepPlace(input: unknown) {
-  return run(["student"], z.object({ id: zId, lesson: zLesson, place: z.number().min(0).max(86_400) }), input, async ({ id, lesson, place }, user) => {
+  return run(["student", "tester"], z.object({ id: zId, lesson: zLesson, place: z.number().min(0).max(86_400) }), input, async ({ id, lesson, place }, user) => {
     await open(id, lesson); await rateLimit("course-place", user.id, 600, 3600);
     await CourseProgress.updateOne({ _id: progressId(id, user.id) }, { $set: { last: lesson, place: Math.floor(place), at: new Date() }, $setOnInsert: { course: id, user: user.id, done: [], doneAt: null } }, { upsert: true });
   });
 }
 export async function markLesson(input: unknown) {
-  return run(["student"], z.object({ id: zId, lesson: zLesson, on: z.boolean() }), input, async ({ id, lesson, on }, user) => {
+  return run(["student", "tester"], z.object({ id: zId, lesson: zLesson, on: z.boolean() }), input, async ({ id, lesson, on }, user) => {
     const c = await open(id, lesson), _id = progressId(id, user.id); await rateLimit("course-mark", user.id, 300, 3600);
     const write = () => CourseProgress.updateOne({ _id }, { [on ? "$addToSet" : "$pull"]: { done: lesson }, $set: { last: lesson, place: 0, at: new Date() }, $setOnInsert: { course: id, user: user.id, doneAt: null } }, { upsert: true });
     // Two first marks at once both try to make the record. The one that came second finds it there.

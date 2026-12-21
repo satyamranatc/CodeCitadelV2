@@ -11,12 +11,14 @@ import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
 import { Flag, MoreHorizontal, Plus, Send, ShieldCheck, Trash2 } from "./icons";
 import Link from "./link";
+import { AvatarZoom } from "./avatar-zoom";
 import { Avatar, Badge, Button, cx, Field } from "./ui";
 
 /** Messages are fetched, not pushed, so an open chat asks often while people are talking and rarely once they stop. */
 const pace = (quiet: number) => (quiet < 60_000 ? 4_000 : quiet < 300_000 ? 10_000 : 30_000);
 const first = (name: string) => name.split(" ")[0]!;
-const roleOf = (p: Person) => (p.role === "student" ? null : <Badge tone="brand">{p.role === "teacher" ? "Teacher" : "Office"}</Badge>);
+import { roleLabel } from "@/lib/rbac";
+const roleOf = (p: Person) => (p.role === "student" ? null : <Badge tone="brand">{roleLabel(p.role)}</Badge>);
 const round = "grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-sunken hover:text-ink";
 const item = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left font-medium hover:bg-sunken disabled:opacity-55 [&_svg]:size-5";
 
@@ -110,13 +112,13 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
   }
   return (
     <section aria-label={`Chat with ${person.name}`} className="flex min-w-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-line py-2.5 pr-2 pl-4 lg:pl-5"><Link href={`/community/people/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3"><Avatar name={person.name} photo={person.photo} className="size-10 text-sm" /><span className="truncate font-semibold hover:underline">{person.name}</span>{roleOf(person)}</Link>
+      <header className="flex items-center gap-3 border-b border-line py-2.5 pr-2 pl-4 lg:pl-5"><AvatarZoom name={person.name} photo={person.photo} className="size-10 text-sm" /><Link href={`/community/people/${person.id}`} className="flex min-w-0 flex-1 items-center gap-2"><span className="truncate font-semibold hover:underline">{person.name}</span>{roleOf(person)}</Link>
         <Modal title={person.name} trigger={<button aria-label="Chat options" className={round}><MoreHorizontal className="size-5" /></button>}>{(close) => <div className="space-y-5"><p className="text-muted">{chat.ai ? "Aethria is an AI, not a person, and it can be wrong. What you write here is sent to an AI service so that it can answer. Staff see a message only if you report it. Messages are kept for a year." : <>Only you and {name} can read this chat. Staff see a message only if one of you reports it. Messages are kept for a year.</>}</p>
           <div className="flex flex-wrap gap-2"><BlockButton id={person.id} name={person.name} on={info.blocked} /><ActionButton variant="danger" goTo="/messages" confirm={{ title: "Delete this chat?", body: `It’s emptied for you. ${name} still has their copy.`, cta: "Delete for me" }} action={clearChat.bind(null, { id: person.id })}>Delete chat</ActionButton><Button variant="secondary" onClick={close}>Close</Button></div></div>}</Modal></header>
 
       <div ref={box} onScroll={(e) => { const b = e.currentTarget; away.current = b.scrollHeight - b.scrollTop - b.clientHeight > 120; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 lg:px-5">
         {more && <div className="mb-4 text-center"><Button variant="secondary" size="sm" disabled={loading} onClick={() => void older()}>Older messages</Button></div>}
-        {!messages.length && !sending.length && <div className="grid h-full place-items-center text-center"><div className="max-w-sm"><Avatar name={person.name} photo={person.photo} className="mx-auto size-16 text-xl" /><p className="mt-4 font-semibold">{info.follow ? `Follow each other to chat` : `Say hello to ${name}`}</p><p className="mt-1 text-muted">{info.follow ? "Students can write to each other when both follow. That way nobody gets messages from people they don’t know." : chat.ai ? "An AI you can talk to about studies, work or anything on your mind. It can be wrong, and what you write is sent to an AI service, so leave out passwords, numbers and other people’s secrets." : "Ask a doubt or plan something together. Never send passwords, codes or bank details to anyone."}</p></div></div>}
+        {!messages.length && !sending.length && <div className="grid h-full place-items-center text-center"><div className="max-w-sm"><div className="flex justify-center"><AvatarZoom name={person.name} photo={person.photo} className="size-16 text-xl" /></div><p className="mt-4 font-semibold">{info.follow ? `Follow each other to chat` : `Say hello to ${name}`}</p><p className="mt-1 text-muted">{info.follow ? "Students can write to each other when both follow. That way nobody gets messages from people they don’t know." : chat.ai ? "An AI you can talk to about studies, work or anything on your mind. It can be wrong, and what you write is sent to an AI service, so leave out passwords, numbers and other people’s secrets." : "Ask a doubt or plan something together. Never send passwords, codes or bank details to anyone."}</p></div></div>}
         <ol aria-live="polite" className="space-y-1.5">{messages.map((m, i) => { const day = fmtDay(m.at); return <li key={m.id}>{(i === 0 || fmtDay(messages[i - 1]!.at) !== day) && <p className="py-3 text-center text-sm text-muted">{day}</p>}<Bubble m={m} name={name} onGone={() => setMessages((x) => x.filter((y) => y.id !== m.id))} /></li>; })}
           {sending.map((s) => <li key={s.key} className="flex justify-end pr-11"><p className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 break-words whitespace-pre-line text-on-brand opacity-60">{s.text}</p></li>)}
           {waiting && waiting !== tired && <li className="flex"><span className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-sunken px-4 py-3.5"><span className="sr-only">Aethria is writing</span>{[0, 1, 2].map((i) => <span key={i} aria-hidden className="size-2 animate-[pulse-dot_1.2s_infinite] rounded-full bg-muted" style={{ animationDelay: `${i * 180}ms` }} />)}</span></li>}</ol>

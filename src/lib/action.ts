@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { connectDb } from "./db";
-import { AuthError, ForbiddenError, requireUser, type ReadyUser } from "./session";
+import type { Permission } from "./rbac";
+import { AuthError, ForbiddenError, requirePermission, requireUser, type ReadyUser } from "./session";
 import type { Role } from "./types";
 
 /** An error whose message is safe and useful to show to the person using the app. */
@@ -36,6 +37,25 @@ export async function run<S extends z.ZodType, T>(
     return { ok: false, message: "That didn't save. Check your connection and try again." };
   }
 }
+/** Runs a mutation with sign-in, RBAC permission, and input checks. */
+export async function runWithPermission<S extends z.ZodType, T>(
+  perms: Permission[], schema: S, input: unknown,
+  handler: (data: z.output<S>, user: ReadyUser) => Promise<{ message?: string; data?: T } | void>,
+): Promise<Result<T>> {
+  try {
+    const user = await requirePermission(...perms);
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+    await connectDb();
+    return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
+  } catch (err) {
+    if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
+    if (isRedirect(err)) throw err;
+    console.error("[action]", err);
+    return { ok: false, message: "That didn't save. Check your connection and try again." };
+  }
+}
+
 const isRedirect = (e: unknown) =>
   typeof e === "object" && e !== null && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_");
 

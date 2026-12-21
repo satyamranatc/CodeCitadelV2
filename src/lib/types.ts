@@ -1,18 +1,19 @@
 import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
 import type { Review } from "./review";
-import type { Mark, Slot } from "./attendance";
+import type { Mark, SessionKind, Slot } from "./attendance";
 import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./career";
 import type { Types } from "mongoose";
 import type { Place } from "./speaking/rules";
+import type { PermissionOverrides, Role } from "./rbac";
 
 export type Id = Types.ObjectId;
 export type AnyId = Id | string;
-export type Role = "admin" | "teacher" | "student";
+export type { Role };
 
 export interface UserDoc {
   _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
-  role: Role | null; isApproved: boolean; /** When the admin gave this email a teacher account. */ addedAsTeacher?: Date; class: string; rollNumber: string;
+  role: Role | null; isApproved: boolean; /** When the admin gave this email a teacher account. */ addedAsTeacher?: Date; permissions?: PermissionOverrides; class: string; rollNumber: string;
   profileImage: string; photo?: string; photoHidden?: boolean; photoCustom?: boolean; enrolledSubjects: string[]; createdAt: Date;
 }
 
@@ -96,7 +97,7 @@ export interface SpeakingDoc { _id: string; passed: Record<string, { at: Date; s
 export interface TalkDoc { _id: string; user: Id; mode: "english" | "explain"; topic: string; lang: string; turns: { said: string; right: string; wrong: string; nicer: string; score: number | null }[]; at: Date }
 
 /** One class's register for one day. `_id` is "class:yyyy-mm-dd", so a class has at most one a day and no new index is needed. */
-export interface RegisterDoc { _id: string; held: boolean; note: string; marks: { student: Id; mark: Mark }[]; by: Id; updatedAt: Date }
+export interface RegisterDoc { _id: string; held: boolean; kind?: SessionKind; note: string; marks: { student: Id; mark: Mark }[]; by: Id; updatedAt: Date }
 
 export type MonitoringLevel = "off" | "standard" | "strict";
 export type AnswerVisibility = "after-submit" | "after-close" | "never";
@@ -241,7 +242,8 @@ export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
-export interface MemberDoc { _id: Id; bio: string; link?: string; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+export interface SocialLinks { github?: string; linkedin?: string; x?: string; instagram?: string }
+export interface MemberDoc { _id: Id; bio: string; link?: string; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 /** One for each pair of people. Its id is both ids in order, so a pair can never have two. `unread` and `cleared` are kept by person. */
 export interface ChatDoc {
   _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;

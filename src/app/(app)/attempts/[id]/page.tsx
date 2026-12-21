@@ -10,6 +10,7 @@ import { Badge, Facts, LinkButton, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { examPhase } from "@/lib/exam-core";
 import { fmtDateTime, fmtDuration, fmtTime, plural } from "@/lib/format";
+import { isLearnerRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 import { plain } from "@/lib/types";
 import { resultsForStudent } from "@/server/dashboard";
@@ -23,7 +24,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   const user = await requirePageUser();
   const { id } = await params;
   await connectDb();
-  let [r] = await Promise.all([attemptForPage(id, user), user.role === "student" && closeOverdue(user.id)]);
+  let [r] = await Promise.all([attemptForPage(id, user), isLearnerRole(user.role) && closeOverdue(user.id)]);
   // It may have been handed in just now because the time had run out.
   if (r?.attempt.status === "in-progress") r = await attemptForPage(id, user);
   if (!r) notFound();

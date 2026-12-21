@@ -10,7 +10,7 @@ export async function Messages({ with: other }: { with?: string }) {
   const user = await requirePageUser();
   await connectDb();
   const shut = await messagesShut(user);
-  if (shut) return shut === "exam" ? <Empty title="Closed until your exam ends">Messages open again as soon as you submit. Good luck.</Empty> : <Empty title="Messages are closed to you">A teacher has removed your access to the community. Talk to your teacher if you think this is a mistake.</Empty>;
+  if (shut) return shut === "tester" ? <Empty title="Messages are disabled for testing accounts">Testing accounts have full learning access without social connections.</Empty> : shut === "exam" ? <Empty title="Closed until your exam ends">Messages open again as soon as you submit. Good luck.</Empty> : <Empty title="Messages are closed to you">A teacher has removed your access to the community. Talk to your teacher if you think this is a mistake.</Empty>;
   const soon = chatRows(user), [rows, chat, blocked, helper] = await Promise.all([soon, other ? chatWith(user, other) : null, blockedPeople(user), aethriaFor(user, soon)]);
   // Your own link, or someone who has left: the list is more use than a page that says nothing is here.
   if (other && !chat) redirect("/messages");

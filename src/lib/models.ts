@@ -41,8 +41,9 @@ export const User = model<T.UserDoc>("User", new Schema({
   email: { type: String, required: true, lowercase: true, trim: true },
   auth0Id: String, externalId: String,
   username: String, password: { type: String, select: false },
-  role: { type: String, enum: ["admin", "teacher", "student", null], default: null },
+  role: { type: String, enum: ["admin", "management", "teacher", "student", "tester", null], default: null },
   isApproved: { type: Boolean, default: false }, addedAsTeacher: Date,
+  permissions: { type: new Schema({ grant: [String], revoke: [String] }, noId), default: undefined },
   class: str(),
   rollNumber: { type: String, default: () => `STU-${Math.floor(100000 + Math.random() * 900000)}` },
   profileImage: str(), photo: String, photoHidden: Boolean, photoCustom: Boolean, enrolledSubjects: { type: [String], default: [] },
@@ -126,8 +127,8 @@ export const Interview = model<T.InterviewDoc>("Interview", new Schema({
 }, timestamps), "interviews");
 
 export const Register = model<T.RegisterDoc>("Register", new Schema({
-  _id: String, held: { type: Boolean, default: true }, note: str(), by: Ref,
-  marks: [new Schema({ student: Ref, mark: { type: String, enum: ["present", "late", "absent"] } }, noId)],
+  _id: String, held: { type: Boolean, default: true }, kind: { type: String, enum: ["class", "test"], default: "class" }, note: str(), by: Ref,
+  marks: [new Schema({ student: Ref, mark: { type: String, enum: ["offline", "online", "absent", "off", "present", "late"] } }, noId)],
 }, timestamps), "registers");
 
 export const Exam = model<T.ExamDoc>("Exam", new Schema({
@@ -299,7 +300,7 @@ export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ ow
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
