@@ -5,7 +5,7 @@ import { EditBio, Feed, FollowButton, FollowStat, PauseButton, RemoveMemberButto
 import { MessageCircle } from "@/components/icons";
 import { BlockButton } from "@/components/messenger";
 import { PhotoPicker } from "@/components/office-forms";
-import { RoleBadge } from "@/components/role-badge";
+import { RoleBadge, roleRing } from "@/components/role-badge";
 import { SocialLinksBar } from "@/components/social-links";
 import { Empty, LinkButton } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
@@ -26,7 +26,7 @@ export default async function ProfilePage({ params }: PageProps<"/community/peop
     <>
       <header className="mb-7">
         <div className="flex items-center gap-6 sm:gap-10">
-          <AvatarZoom name={p.name} photo={p.photo} className="size-20 text-2xl sm:size-28 sm:text-4xl" ringClassName="block rounded-full bg-brand p-[3px] [&>span]:border-4 [&>span]:border-bg" />
+          <AvatarZoom name={p.name} photo={p.photo} className="size-20 text-2xl sm:size-28 sm:text-4xl" ringClassName={`block rounded-full ${roleRing(p.role)} p-[3px] [&>span]:border-4 [&>span]:border-bg`} />
           <dl className="num flex flex-1 items-center justify-around text-center">
             <div className="flex flex-col-reverse"><dt className="text-muted">{p.posts === 1 ? "post" : "posts"}</dt><dd className="text-2xl font-semibold">{p.posts}</dd></div>
             {p.role === "student" && !p.blocked ? (

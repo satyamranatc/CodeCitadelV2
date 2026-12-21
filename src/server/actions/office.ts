@@ -94,12 +94,12 @@ export async function setTeacherApproval(input: unknown) {
 }
 /** Changes a user's role (Architect only). Admin accounts cannot be altered here. */
 export async function setUserRole(input: unknown) {
-  return runWithPermission(["users:manage"], z.object({ id: zId, role: z.enum(["student", "tester", "teacher", "management"]) }), input, async ({ id, role }, actor) => {
+  return runWithPermission(["users:manage"], z.object({ id: zId, role: z.enum(["fellowship", "student", "tester", "teacher", "management"]) }), input, async ({ id, role }, actor) => {
     if (id === actor.id) throw new UserError("You can't change your own role.");
     const u = await User.findById(id).lean<UserDoc>();
     if (!u) throw new UserError("That account isn't here any more.");
     if (roleOf(u) === "admin") throw new UserError("The Architect's role cannot be changed here.");
-    await User.updateOne({ _id: id }, { $set: { role, isApproved: true }, ...((role === "student" || role === "tester") && { $unset: { addedAsTeacher: 1 } }) });
+    await User.updateOne({ _id: id }, { $set: { role, isApproved: true }, ...((role === "student" || role === "tester" || role === "fellowship") && { $unset: { addedAsTeacher: 1 } }) });
     revalidatePath("/admin/people");
     return { message: `${u.name} is now ${roleLabel(role, "full")}` };
   });

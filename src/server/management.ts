@@ -62,7 +62,7 @@ export async function managementHome(user: ReadyUser) {
     courses,
     tracked,
   ] = await Promise.all([
-    User.find({ role: "teacher", isApproved: true, email: { $nin: adminEmails() } })
+    User.find({ $or: [{ role: "teacher", isApproved: true }, { role: "admin" }, { email: { $in: adminEmails() } }] })
       .select("name email photo")
       .sort({ name: 1 })
       .lean<UserDoc[]>(),

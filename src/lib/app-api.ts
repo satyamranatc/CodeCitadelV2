@@ -1,5 +1,5 @@
 /** What the phone app and the server agree on. Types only, so the app can import this file directly. */
-export type Role = "admin" | "management" | "teacher" | "student" | "tester";
+export type Role = "admin" | "management" | "teacher" | "student" | "tester" | "fellowship";
 export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
 export type Tone = "brand" | "warn" | "danger" | "neutral";
 type At = string | null;

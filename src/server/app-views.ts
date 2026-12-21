@@ -226,7 +226,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
 /* ---- Exams ---- */
 async function exams(user: ReadyUser): Promise<A.ExamRow[]> {
   const row = (e: ExamDoc, tag: string, tone: A.Tone): A.ExamRow => ({ id: String(e._id), title: e.title, subject: e.subject, questions: e.questionCount, minutes: e.duration, phase: examPhase(e), starts: at(e.startDate), ends: iso(e.endDate), tag, tone });
-  if (user.role === "student") return (await examsForStudent(user)).map(({ exam: e, phase, attempt: a }) => a?.status === "in-progress" ? row(e, "In progress", "warn") : a ? row(e, `${Math.round(a.percentage)}%`, "brand") : phase === "open" ? row(e, "To do", "warn") : row(e, phase === "closed" ? "Not taken" : "", "neutral"));
+  if (user.role === "student" || user.role === "tester") return (await examsForStudent(user)).map(({ exam: e, phase, attempt: a }) => a?.status === "in-progress" ? row(e, "In progress", "warn") : a ? row(e, `${Math.round(a.percentage)}%`, "brand") : phase === "open" ? row(e, "To do", "warn") : row(e, phase === "closed" ? "Not taken" : "", "neutral"));
   const list = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>();
   const attempts = await Attempt.find({ examId: { $in: list.map((e) => e._id) } }).select("examId status").lean<AttemptDoc[]>(), byExam = Map.groupBy(attempts, (a) => String(a.examId));
   return list.map((e) => { const own = byExam.get(String(e._id)) ?? [], now = own.filter((a) => a.status === "in-progress").length; return now ? row(e, `${now} writing now`, "brand") : row(e, `${own.length} ${own.length === 1 ? "attempt" : "attempts"}`, "neutral"); });

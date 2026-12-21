@@ -5,6 +5,7 @@ import {
   canAny,
   effectivePermissions,
   hasMinRole,
+  isFellowshipRole,
   isLearnerRole,
   isStaffRole,
   PERMISSIONS,
@@ -19,6 +20,8 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(roleLabel("teacher", "full")).toBe("The Educator");
     expect(roleLabel("student", "full")).toBe("The Learner");
     expect(roleLabel("tester", "full")).toBe("The Tester");
+    expect(roleLabel("fellowship", "full")).toBe("The Fellowship");
+    expect(roleLabel("fellowship", "short")).toBe("Fellowship");
     expect(roleLabel(null)).toBe("Not finished");
 
     expect(hasMinRole("admin", "management")).toBe(true);
@@ -34,11 +37,23 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(isStaffRole("tester")).toBe(false);
     expect(isLearnerRole("student")).toBe(true);
     expect(isLearnerRole("tester")).toBe(true);
+    expect(isLearnerRole("fellowship")).toBe(false);
+    expect(isStaffRole("fellowship")).toBe(false);
+    expect(isFellowshipRole("fellowship")).toBe(true);
+    expect(isFellowshipRole("student")).toBe(false);
     expect(isLearnerRole("teacher")).toBe(false);
     expect(isStaffRole(null)).toBe(false);
   });
 
   test("default permission matrix per role", () => {
+    const fellowship = { role: "fellowship" as const };
+    expect(effectivePermissions(fellowship)).toEqual([]);
+    expect(can(fellowship, "classes:attend")).toBe(false);
+    expect(can(fellowship, "exams:manage")).toBe(false);
+    expect(can(fellowship, "courses:manage")).toBe(false);
+    expect(can(fellowship, "announcements:official")).toBe(false);
+    expect(can(fellowship, "users:manage")).toBe(false);
+
     const learner = { role: "student" as const };
     expect(can(learner, "classes:attend")).toBe(true);
     expect(can(learner, "reports:view:own")).toBe(true);

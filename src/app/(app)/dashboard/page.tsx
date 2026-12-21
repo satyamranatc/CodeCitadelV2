@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { JoinClass, NewClass } from "@/components/class-forms";
 import { ClassList } from "@/components/class-list";
 import { Feed } from "@/components/community";
@@ -27,6 +28,7 @@ const more = (href: string, label: string) => <Link href={href} className="round
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const user = await requirePageUser(), { closed, view } = await searchParams;
+  if (user.role === "fellowship") redirect("/community");
   const mgmtTab: ManagementTab = view === "students" || view === "share" ? view : "teachers";
   const showMgmt = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students" || view === "share"));
   return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : showMgmt ? <ManagementHome user={user} tab={mgmtTab} /> : <StaffHome user={user} />}</>;

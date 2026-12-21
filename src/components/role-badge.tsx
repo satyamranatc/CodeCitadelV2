@@ -1,37 +1,87 @@
+import type { ReactNode } from "react";
 import type { Role } from "@/lib/rbac";
 import { ROLE_META } from "@/lib/rbac";
-import { Award, Bulb, Crown, ShieldCheck, Sparkle, type Icon } from "./icons";
 import { cx } from "./ui";
 
-const LOOK: Record<Role, { icon: Icon; pill: string; filled?: boolean }> = {
+interface RoleStyle {
+  pill: string;
+  ring: string;
+  logo: (cls: string) => ReactNode;
+}
+
+const LOOK: Record<Role, RoleStyle> = {
   admin: {
-    icon: Crown,
-    filled: true,
-    pill: "bg-brand text-on-brand border-brand shadow-xs",
+    pill: "bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500/40 shadow-sm",
+    ring: "bg-gradient-to-tr from-indigo-500 via-violet-500 to-fuchsia-500",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <path d="M3.5 17.5L5.5 8.5L10 12.5L12 6L14 12.5L18.5 8.5L20.5 17.5H3.5Z" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+        <rect x="4" y="19" width="16" height="2" rx="1" fill="currentColor" />
+      </svg>
+    ),
   },
   management: {
-    icon: ShieldCheck,
-    filled: true,
-    pill: "bg-gold-soft text-[#7a4a00] border-gold-mark/50 dark:text-gold-mark",
+    pill: "bg-amber-500/15 text-amber-800 border-amber-500/35 dark:bg-amber-400/15 dark:text-amber-200",
+    ring: "bg-gradient-to-tr from-amber-400 to-orange-500",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <path d="M12 2.5L19.5 5.8V11.6C19.5 16.4 16.3 20.2 12 21.8C7.7 20.2 4.5 16.4 4.5 11.6V5.8L12 2.5Z" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M12 7.5L13.2 10.1L16 10.4L13.9 12.3L14.5 15L12 13.6L9.5 15L10.1 12.3L8 10.4L10.8 10.1L12 7.5Z" fill="currentColor" />
+      </svg>
+    ),
   },
   teacher: {
-    icon: Sparkle,
-    filled: true,
-    pill: "bg-brand-soft text-brand-strong border-brand/25",
+    pill: "bg-sky-500/15 text-sky-800 border-sky-500/35 dark:bg-sky-400/15 dark:text-sky-200",
+    ring: "bg-gradient-to-tr from-sky-400 to-blue-600",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <path d="M2.5 9.5L12 4.5L21.5 9.5L12 14.5L2.5 9.5Z" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M6.5 11.8V16.2C6.5 17.8 9 19.2 12 19.2C15 19.2 17.5 17.8 17.5 16.2V11.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M20.5 10.2V15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  fellowship: {
+    pill: "bg-emerald-500/15 text-emerald-800 border-emerald-500/35 dark:bg-emerald-400/15 dark:text-emerald-200",
+    ring: "bg-gradient-to-tr from-emerald-400 to-teal-500",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <circle cx="9" cy="9" r="3.5" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.7" />
+        <circle cx="15" cy="9" r="3.5" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M4.5 19C4.5 16 7 14.5 12 14.5C17 14.5 19.5 16 19.5 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M12 12.2L13.1 10.9C13.6 10.3 13.5 9.4 12.8 9.1C12.4 8.9 12.1 9.1 12 9.4C11.9 9.1 11.6 8.9 11.2 9.1C10.5 9.4 10.4 10.3 10.9 10.9L12 12.2Z" fill="currentColor" />
+      </svg>
+    ),
   },
   student: {
-    icon: Award,
-    filled: true,
-    pill: "bg-sunken text-ink border-line-strong",
+    pill: "bg-rose-500/12 text-rose-700 border-rose-500/30 dark:bg-rose-400/15 dark:text-rose-200",
+    ring: "bg-gradient-to-tr from-rose-400 to-pink-500",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <path d="M12 20V11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M12 12C12 7.5 15.5 4.5 19.5 4.5C19.5 8.5 16.5 12 12 12Z" fill="currentColor" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M12 14.5C12 10.5 8.8 8 5 8C5 11.8 7.8 14.5 12 14.5Z" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      </svg>
+    ),
   },
   tester: {
-    icon: Bulb,
-    filled: true,
-    pill: "bg-warn-soft text-warn border-warn/30",
+    pill: "bg-fuchsia-500/15 text-fuchsia-800 border-fuchsia-500/35 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
+    ring: "bg-gradient-to-tr from-fuchsia-400 to-purple-500",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <path d="M9.5 4H14.5M10.5 4V9.2L5.8 17.2C5.2 18.2 5.9 19.5 7.1 19.5H16.9C18.1 19.5 18.8 18.2 18.2 17.2L13.5 9.2V4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7.6 15.5H16.4L17.6 17.6C17.9 18.1 17.5 18.8 16.9 18.8H7.1C6.5 18.8 6.1 18.1 6.4 17.6L7.6 15.5Z" fill="currentColor" fillOpacity="0.3" />
+        <circle cx="11" cy="13.2" r="1" fill="currentColor" />
+        <circle cx="13.5" cy="11.5" r="0.8" fill="currentColor" />
+      </svg>
+    ),
   },
 };
 
-/** Cute branded role pill with a dedicated icon for each CodeCitadel role. */
+/** Matching gradient avatar ring for a profile header. */
+export const roleRing = (role: Role) => LOOK[role].ring;
+
+/** Cute branded role pill with a dedicated mini-logo and color palette for every CodeCitadel role. */
 export function RoleBadge({
   role,
   size = "md",
@@ -45,18 +95,17 @@ export function RoleBadge({
 }) {
   const meta = ROLE_META[role];
   const look = LOOK[role];
-  const Icon = look.icon;
   return (
     <span
       title={meta.tagline}
       className={cx(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border font-medium whitespace-nowrap",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full border font-semibold whitespace-nowrap",
         size === "sm" ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm",
         look.pill,
         className,
       )}
     >
-      <Icon filled={look.filled} className={size === "sm" ? "size-3.5" : "size-4"} aria-hidden />
+      {look.logo(size === "sm" ? "size-3.5 shrink-0" : "size-4 shrink-0")}
       <span>{full ? meta.name : meta.short}</span>
     </span>
   );

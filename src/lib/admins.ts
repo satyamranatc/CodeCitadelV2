@@ -1,6 +1,15 @@
 import type { Role, UserDoc } from "./types";
 
-/** The addresses in ADMIN_EMAILS. They are admins for as long as they are listed, whatever the database says. */
-export const adminEmails = () => (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-/** What someone else's account really is. The saved role alone would call an admin from ADMIN_EMAILS a student, so load `role` and `email` and ask here. */
-export const roleOf = (u: Pick<UserDoc, "role" | "email">): Role | null => (u.role === "admin" || adminEmails().includes(u.email?.toLowerCase()) ? "admin" : u.role);
+/** The sole supreme Architect of Code Citadel (also an active teacher). */
+export const ARCHITECT_EMAIL = "satyamranatc@gmail.com";
+
+/** Only the sole Architect holds the admin (The Architect) role. */
+export const adminEmails = () => [ARCHITECT_EMAIL];
+export const isArchitectEmail = (email?: string | null) => (email ?? "").trim().toLowerCase() === ARCHITECT_EMAIL;
+
+/** What someone's account really is: only SatyamRanatc is The Architect; any other stale admin row falls back to teacher. */
+export const roleOf = (u: Pick<UserDoc, "role" | "email">): Role | null => {
+  if (isArchitectEmail(u.email)) return "admin";
+  if (u.role === "admin") return "teacher";
+  return u.role;
+};

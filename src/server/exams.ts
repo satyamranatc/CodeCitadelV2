@@ -8,7 +8,7 @@ import {
   allDone, attemptsAllowed, autoDeleteAt, countLeaves, countsAsViolation, deadlineOf, defaultMonitoring, effectiveCloseAt, examPhase, gradeAnswers, isLeaving, isOverdue, isSignal,
   MAX_LEAVES, seededShuffle, tally,
 } from "@/lib/exam-core";
-import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { Attempt, AttemptArchive, Batch, Exam, Member, MonitorEvent, Question } from "@/lib/models";
 import { can } from "@/lib/rbac";
 import { rateLimit } from "@/lib/rate-limit";
 import { push } from "./push";
@@ -29,8 +29,17 @@ export async function examForStaff(id: string, user: ReadyUser) {
 }
 export async function studentCanOpen(exam: ExamDoc, user: ReadyUser) {
   if (exam.status === "draft") return false;
-  if (exam.examType === "open") return true;
-  return Boolean(await Batch.exists({ _id: { $in: exam.batches }, students: user.id }));
+  if (exam.selfPractice) return true;
+  if (exam.examType === "classroom") {
+    return Boolean(await Batch.exists({ _id: { $in: exam.batches }, students: user.id }));
+  }
+  // "Every Student" (examType === "open"): only students who follow this teacher on Community
+  // OR are enrolled in at least one classroom managed by this teacher.
+  const [followsTeacher, inTeacherClass] = await Promise.all([
+    Member.exists({ _id: user.id, following: exam.teacherId }),
+    Batch.exists({ teacherId: exam.teacherId, students: user.id }),
+  ]);
+  return Boolean(followsTeacher || inTeacherClass);
 }
 export const questionsOf = (examId: AnyId) => Question.find({ examId }).sort({ createdAt: 1, _id: 1 }).lean<QuestionDoc[]>();
 

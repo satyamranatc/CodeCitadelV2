@@ -1,13 +1,13 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
-import { Bookmark, Check, Code2, Flag, Heart, ImagePlus, Link2, MessageCircle, MoreHorizontal, Plus, Trash2, X } from "./icons";
+import { Bookmark, Briefcase, Check, Code2, ExternalLink, Flag, Heart, ImagePlus, Link2, MessageCircle, MoreHorizontal, Plus, Trash2, X } from "./icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { shrink, type Photo } from "@/lib/shrink";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { mix } from "@/lib/mix";
-import { KIND, KINDS, SUGGESTED_TAGS } from "@/lib/post-kinds";
+import { KIND, KINDS, PUBLIC_KINDS, SUGGESTED_TAGS } from "@/lib/post-kinds";
 import type { PostKind, SocialLinks } from "@/lib/types";
 import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
@@ -81,11 +81,15 @@ function Picture({ image, alt, sizes, first, className }: { image: NonNullable<P
 const UNSENT = "unsent-post";
 interface Draft { text: string; code: string | null; photo: Photo | null; tags: string[]; kind: PostKind; group?: string }
 
-function Compose({ name, face, group, start, onPosted }: { name: string; face?: string; group?: string; start?: PostKind; onPosted: (p: PostView) => void }) {
+function Compose({ name, face, group, start, lockedKind, canPostPlacement, placementSubjects = [], onPosted }: { name: string; face?: string; group?: string; start?: PostKind; lockedKind?: PostKind; canPostPlacement?: boolean; placementSubjects?: string[]; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();
-  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start)), [kind, setKind] = useState<PostKind>(start ?? "talk");
+  const initialKind: PostKind = lockedKind ?? start ?? "talk";
+  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start || lockedKind)), [kind, setKind] = useState<PostKind>(initialKind);
+  const [company, setCompany] = useState(""), [subject, setSubject] = useState(""), [applyLink, setApplyLink] = useState("");
   const picker = useRef<HTMLInputElement>(null);
-  const reset = () => { setText(""); setCode(null); setPhoto(null); setTags([]); setOpen(false); setKind(start ?? "talk"); };
+  const reset = () => { setText(""); setCode(null); setPhoto(null); setTags([]); setCompany(""); setSubject(""); setApplyLink(""); setOpen(Boolean(lockedKind)); setKind(initialKind); };
+  const allowedKinds = canPostPlacement ? KINDS : PUBLIC_KINDS;
+  const isPlacement = kind === "placement";
   const toggleTag = (t: string) => setTags((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : prev.length < 10 ? [...prev, t] : prev);
   useEffect(() => {
     let d: Draft | null = null;
@@ -107,12 +111,39 @@ function Compose({ name, face, group, start, onPosted }: { name: string; face?: 
   }
   return (
     <Panel className="p-4 sm:p-5">
-      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height } }).catch(keep), (p) => { if (p) onPosted(p); reset(); }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) onPosted(p); reset(); }); }}>
+        {isPlacement && (
+          <div className="mb-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 sm:p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+              <Briefcase className="size-4" aria-hidden />
+              <span>New Placement Update</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-muted">Company name *</span>
+                <input type="text" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. InfoBeans, Yash Technologies" className="field min-h-10!" />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-muted">Subject / Skill *</span>
+                <input type="text" required list="placement-subjects-list" maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Python, Java, Power BI, SQL" className="field min-h-10!" />
+                {placementSubjects.length > 0 && (
+                  <datalist id="placement-subjects-list">
+                    {placementSubjects.map((s) => <option key={s} value={s} />)}
+                  </datalist>
+                )}
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-xs font-medium text-muted">Apply / Drive link (optional)</span>
+                <input type="text" maxLength={500} value={applyLink} onChange={(e) => setApplyLink(e.target.value)} placeholder="https://careers.company.com/apply" className="field min-h-10!" />
+              </label>
+            </div>
+          </div>
+        )}
         <div className="flex gap-3">
           <Avatar name={name} photo={face} className="size-10 text-sm" />
-          <textarea id="write" aria-label="Write a post" className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? KIND[kind].ask : "Share what you're learning"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
+          <textarea id="write" aria-label={isPlacement ? "Placement description" : "Write a post"} className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? KIND[kind].ask : "Share what you're learning"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} />
         </div>
-        {open && <div role="group" aria-label="What is this post about?" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{KINDS.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors", k === kind ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}>{KIND[k].name}</button>)}</div>}
+        {open && !lockedKind && <div role="group" aria-label="What is this post about?" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{allowedKinds.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors", k === kind ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}>{KIND[k].name}</button>)}</div>}
         {open && <div role="group" aria-label="Topics" className="-mx-4 mt-2 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">{SUGGESTED_TAGS.map((t) => { const on = tags.includes(t); return <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("min-h-10 shrink-0 rounded-full px-3 text-sm font-medium transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>#{t}</button>; })}</div>}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
@@ -127,7 +158,7 @@ function Compose({ name, face, group, start, onPosted }: { name: string; face?: 
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
           {open && <span className="ml-1 hidden text-sm text-muted sm:inline">Type # to add your own topic</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
-          <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || (!text.trim() && !code?.trim() && !photo)}>{pending ? "Checking" : "Post"}</Button>
+          <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || (!text.trim() && !code?.trim() && !photo) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
         </div>
       </form>
     </Panel>
@@ -195,13 +226,13 @@ function JoinGroup({ id, joined }: { id: string; joined: boolean }) {
 }
 const quietly = (on: boolean) => cx("inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold transition-colors", on ? "text-muted hover:text-ink" : "text-brand-strong hover:underline");
 
-const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn" };
+const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn", placement: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" };
 export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean }) {
   const router = useRouter(), long = !whole && post.text.length > 520, here = `/community/${post.id}`;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
   const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
   const yt = youtubeId(post.text), link = firstLink(post.text);
-  const isWall = !post.image && !post.code && !yt && !link && post.text.length <= SHORT;
+  const isWall = !post.image && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
   const words = Boolean(post.text && !isWall);
   const icon = "grid size-11 place-items-center rounded-full transition-[color,scale] active:scale-90";
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
@@ -223,12 +254,38 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
           <JoinGroup id={post.group.id} joined={post.group.joined} />
         </div>
       )}
+      {post.placement && (
+        <div className="mx-4 mb-2.5 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5">
+          {post.placement.company && (
+            <Link href={`/community?tab=placement&company=${encodeURIComponent(post.placement.company)}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90">
+              <Briefcase className="size-3.5" aria-hidden />
+              <span>{post.placement.company}</span>
+            </Link>
+          )}
+          {post.placement.subject && (
+            <Link href={`/community?tab=placement&subject=${encodeURIComponent(post.placement.subject)}`} className="inline-flex items-center rounded-full border border-emerald-500/30 bg-surface px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/10 dark:text-emerald-300">
+              {post.placement.subject}
+            </Link>
+          )}
+        </div>
+      )}
       <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />
-      {(words || link || extraTags.length > 0) && (
+      {(words || link || post.placement?.link || extraTags.length > 0) && (
         <div className={cx("px-4", post.image || post.code || yt ? "pt-3 pb-1" : "pt-1 pb-2")}>
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
           {long && <Link href={here} className="mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
-          {link && <LinkCard url={link} />}
+          {post.placement?.link && (
+            <a href={post.placement.link} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm transition-colors hover:bg-emerald-500/15">
+              <span className="min-w-0">
+                <span className="block font-semibold text-emerald-800 dark:text-emerald-200">Apply / Open Placement Link</span>
+                <span className="block truncate text-xs text-muted">{post.placement.link.replace(/^https?:\/\/(www\.)?/, "")}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+                Open <ExternalLink className="size-3.5" aria-hidden />
+              </span>
+            </a>
+          )}
+          {link && link !== post.placement?.link && <LinkCard url={link} />}
           {extraTags.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3 text-sm font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
         </div>
       )}
@@ -258,7 +315,7 @@ function Tile({ post }: { post: PostView }) {
 }
 
 /** The list keeps loading as you scroll. `query` is the same filter the server used for the first page. */
-export function Feed({ first, query, name, photo, canPost, start, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; photo?: string; canPost?: boolean; start?: PostKind; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
+export function Feed({ first, query, name, photo, canPost, start, lockedKind, canPostPlacement, placementSubjects, empty, cards = [], grid }: { first: FeedPage; query: Record<string, string>; name?: string; photo?: string; canPost?: boolean; start?: PostKind; lockedKind?: PostKind; canPostPlacement?: boolean; placementSubjects?: string[]; empty: ReactNode; cards?: { key: string; node: ReactNode }[]; grid?: boolean }) {
   const [posts, setPosts] = useState(first.posts), [next, setNext] = useState(first.next), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const end = useRef<HTMLDivElement>(null), busy = useRef(false);
   async function more() {
@@ -282,7 +339,7 @@ export function Feed({ first, query, name, photo, canPost, start, empty, cards =
   }, [next]);
   return (
     <div className="space-y-4">
-      {canPost && name && <Compose name={name} face={photo} group={query.group} start={start} onPosted={(p) => { if (!query.kind || query.kind === p.kind) setPosts((x) => [p, ...x]); }} />}
+      {canPost && name && <Compose name={name} face={photo} group={query.group} start={start} lockedKind={lockedKind} canPostPlacement={canPostPlacement} placementSubjects={placementSubjects} onPosted={(p) => { if ((!query.kind || query.kind === p.kind) && (query.tab !== "placement" || p.kind === "placement")) setPosts((x) => [p, ...x]); }} />}
       {grid && posts.length > 0 ? <div className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-2xl max-sm:-mx-4 max-sm:rounded-none sm:gap-1">{posts.map((p) => <Tile key={p.id} post={p} />)}</div> : mix(posts, cards).map(({ post: p, card }, i) => p ? <PostCard key={p.id} post={p} eager={i === 0} hideGroup={Boolean(query.group)} onGone={() => setPosts((x) => x.filter((y) => y.id !== p.id))} /> : <div key={card!.key} data-reveal>{card!.node}</div>)}
       {!posts.length && !cards.length && empty}
       {next && <div ref={end} className="flex min-h-16 items-center justify-center text-muted" role="status">{state === "failed" ? <Button variant="secondary" size="sm" onClick={() => void more()}>Load more</Button> : "Loading more posts"}</div>}

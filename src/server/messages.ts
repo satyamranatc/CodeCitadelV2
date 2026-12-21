@@ -24,7 +24,7 @@ export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
 const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo });
 const FIELDS = "name role photo isApproved email";
 /** Someone who can be written to. Tester accounts are intentionally excluded. */
-const canBeFound = () => ({ $or: [{ role: { $in: ["student", "admin", "management"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
+const canBeFound = () => ({ $or: [{ role: { $in: ["student", "fellowship", "admin", "management"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
 export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound() }).select(FIELDS).lean<UserDoc>() : null);
 
 /** Messages follow the community's rules: shut while an exam runs, for tester accounts, and for anyone a teacher removed. */
@@ -37,7 +37,7 @@ export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" 
 export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
 /** Two students can write to each other once both follow. Teachers, the office and Aethria are open to everyone. Null means nothing is missing. */
 export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine: boolean; theirs: boolean } | null> {
-  if (isStaff(user) || roleOf(other) !== "student" || isAethria(other)) return null;
+  if (isStaff(user) || user.role === "fellowship" || roleOf(other) !== "student" || isAethria(other)) return null;
   const [mine, theirs] = await Promise.all([Member.exists({ _id: user.id, following: other._id }), Member.exists({ _id: other._id, following: user.id })]);
   return mine && theirs ? null : { mine: Boolean(mine), theirs: Boolean(theirs) };
 }

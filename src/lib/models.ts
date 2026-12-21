@@ -41,7 +41,7 @@ export const User = model<T.UserDoc>("User", new Schema({
   email: { type: String, required: true, lowercase: true, trim: true },
   auth0Id: String, externalId: String,
   username: String, password: { type: String, select: false },
-  role: { type: String, enum: ["admin", "management", "teacher", "student", "tester", null], default: null },
+  role: { type: String, enum: ["admin", "management", "teacher", "student", "tester", "fellowship", null], default: null },
   isApproved: { type: Boolean, default: false }, addedAsTeacher: Date,
   permissions: { type: new Schema({ grant: [String], revoke: [String] }, noId), default: undefined },
   class: str(),
@@ -287,9 +287,10 @@ export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new S
 
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
-  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
+  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
   image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean }, noId), default: null },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
+  placement: { type: new Schema({ company: str(), subject: str(), link: str() }, noId), default: null },
 }, timestamps), "communityposts");
 /** Another app sharing this database saves its own kind of post here, with `content` in place of `text`. Every list of posts asks for this, so only ours are read. */
 export const OUR_POST = { text: { $type: "string" as const } };

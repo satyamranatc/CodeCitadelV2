@@ -37,12 +37,38 @@ const postSchema = z.object({
   text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   image: z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) }).nullish(),
+  placement: z.object({
+    company: z.string().trim().max(120).default(""),
+    subject: z.string().trim().max(100).default(""),
+    link: z.string().trim().max(500).default(""),
+  }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image }, user) => {
+  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image, placement }, user) => {
     if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
+    let placementDoc: { company: string; subject: string; link?: string } | null = null;
+    if (kind === "placement") {
+      if (user.role !== "management" && user.role !== "admin") {
+        throw new UserError("Only Management and The Architect can post in Placement.");
+      }
+      const company = placement?.company?.trim() ?? "";
+      const subject = placement?.subject?.trim() ?? "";
+      if (!company) throw new UserError("Enter the company name for this placement post.");
+      if (!subject) throw new UserError("Enter the subject or skill for this placement post.");
+      let cleanLink = placement?.link?.trim() ?? "";
+      if (cleanLink) {
+        if (!/^https?:\/\//i.test(cleanLink)) cleanLink = `https://${cleanLink}`;
+        try {
+          const parsed = new URL(cleanLink);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+        } catch {
+          throw new UserError("Enter a valid apply or reference link (starting with https://).");
+        }
+      }
+      placementDoc = { company, subject, ...(cleanLink ? { link: cleanLink } : {}) };
+    }
     await mayWrite(user);
-    await rateLimit("post", user.id, 12, 3600);
+    if (user.role !== "fellowship") await rateLimit("post", user.id, 12, 3600);
     if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
     let saved: PostDoc["image"] = null, data: Buffer | null = null;
     if (image) {
@@ -60,7 +86,7 @@ export async function createPost(input: unknown) {
       saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height, cloud };
     }
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
-    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, checkedAt: new Date(), tags, image: saved });
+    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved });
     after(async () => {
       // A teacher's post goes to every student, unless it was meant for one group.
       await notifyOfPost(user, String(post._id), text, isStaff(user) && !group);
@@ -188,7 +214,7 @@ export interface FollowPerson {
   id: string;
   name: string;
   photo: string;
-  role: "admin" | "management" | "teacher" | "student" | "tester";
+  role: "admin" | "management" | "teacher" | "student" | "tester" | "fellowship";
   followed: boolean;
   isMe: boolean;
 }

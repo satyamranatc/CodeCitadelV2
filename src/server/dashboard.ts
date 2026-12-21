@@ -7,17 +7,39 @@ import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveR
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
 import { listClasses } from "./classes";
-import { classesOf } from "./once";
+import { classesOf, memberOf } from "./once";
 import { classesTaught, examsTaught } from "./taught";
 
 /** How long classmates share the lists that are the same for all of them. A new exam or assignment is on their home within this time. */
 export const SHARED_MS = 10_000;
 
 export async function examsForStudent(user: ReadyUser) {
-  const [exams, attempts] = await Promise.all([
-    classesOf(user.id).then((mine) => { const ids = mine.map((b) => b._id); return cached(`exams:${ids.join()}`, SHARED_MS, () => Exam.find({ status: { $in: ["published", "expired"] }, $or: [{ examType: "open" }, { batches: { $in: ids } }] }).sort({ startDate: -1 }).limit(200).lean<ExamDoc[]>().exec()); }),
+  const [mine, member, attempts] = await Promise.all([
+    classesOf(user.id),
+    memberOf(user.id),
     Attempt.find({ studentId: user.id }).select("-answers").lean<AttemptDoc[]>(),
   ]);
+  const batchIds = mine.map((b) => b._id);
+  const connectedTeacherIds = [
+    ...new Set([
+      ...mine.map((b) => String(b.teacherId)),
+      ...(member?.following ?? []).map(String),
+    ]),
+  ];
+  const exams = await cached(`exams:u:${user.id}`, SHARED_MS, () =>
+    Exam.find({
+      status: { $in: ["published", "expired"] },
+      $or: [
+        { selfPractice: true },
+        ...(batchIds.length ? [{ examType: "classroom" as const, batches: { $in: batchIds } }] : []),
+        ...(connectedTeacherIds.length ? [{ examType: "open" as const, teacherId: { $in: connectedTeacherIds } }] : []),
+      ],
+    })
+      .sort({ startDate: -1 })
+      .limit(200)
+      .lean<ExamDoc[]>()
+      .exec(),
+  );
   const byExam = new Map(attempts.map((a) => [String(a.examId), a]));
   return exams.map((exam) => ({ exam, phase: examPhase(exam), attempt: byExam.get(String(exam._id)) ?? null }));
 }

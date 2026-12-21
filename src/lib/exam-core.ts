@@ -45,6 +45,31 @@ export const isOverdue = (deadline: number, now = Date.now()) => now > deadline 
 /** Exams from the original site have no limit set and allowed unlimited retakes, so that is kept. */
 export const attemptsAllowed = (exam: { maxAttempts?: number }) => exam.maxAttempts || Infinity;
 
+/**
+ * Backend access rule for whether a student can view/attempt an exam:
+ * - Drafts are never visible to students.
+ * - Platform self-practice progressive levels are open to all learners.
+ * - "classroom" (Classroom Only): student must be enrolled in one of `exam.batches`.
+ * - "open" (Every Student): student must either follow `exam.teacherId` on Community
+ *   OR be enrolled in at least one classroom managed by `exam.teacherId`.
+ */
+export function canStudentAccessExam(
+  exam: { status: string; examType: "classroom" | "open"; teacherId: unknown; batches?: unknown[]; selfPractice?: boolean },
+  access: { batchIds: Iterable<string>; followingIds: Iterable<string>; teacherIdsOfBatches: Iterable<string> },
+): boolean {
+  if (exam.status === "draft") return false;
+  if (exam.selfPractice) return true;
+  if (exam.examType === "classroom") {
+    const mine = new Set(access.batchIds);
+    return (exam.batches ?? []).some((b) => mine.has(String(b)));
+  }
+  const teacherId = String(exam.teacherId);
+  const following = new Set(access.followingIds);
+  if (following.has(teacherId)) return true;
+  const teachers = new Set(access.teacherIdsOfBatches);
+  return teachers.has(teacherId);
+}
+
 export function canSeeAnswers(
   exam: Window & { answerVisibility?: AnswerVisibility }, attemptStatus: string, retakesLeft: boolean, now = Date.now(),
 ) {

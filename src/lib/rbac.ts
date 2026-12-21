@@ -6,7 +6,7 @@
  * CodeCitadel's branded hierarchy: The Architect, The Prime Step Management, The Educator, The Learner.
  */
 
-export const ROLES = ["tester", "student", "teacher", "management", "admin"] as const;
+export const ROLES = ["fellowship", "tester", "student", "teacher", "management", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = [
@@ -73,6 +73,12 @@ export const ROLE_META: Record<Role, RoleMeta> = {
     short: "Tester",
     tagline: "Testing account with full learner access, no community posting gate or social links.",
   },
+  fellowship: {
+    rank: 1,
+    name: "The Fellowship",
+    short: "Fellowship",
+    tagline: "Independent community member · Unlimited posts, open sharing & full community access.",
+  },
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -95,6 +101,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 };
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  fellowship: [],
   tester: [
     "classes:attend",
     "reports:view:own",
@@ -163,3 +170,6 @@ export const isStaffRole = (role: Role | null | undefined): boolean =>
 
 export const isLearnerRole = (role: Role | null | undefined): boolean =>
   role === "student" || role === "tester";
+
+export const isFellowshipRole = (role: Role | null | undefined): boolean =>
+  role === "fellowship";

@@ -35,7 +35,7 @@ export async function saveExam(input: unknown) {
     if (rawEnd && rawEnd <= start) throw new UserError("The closing time must be after the opening time.");
     if (rawEnd && +rawEnd > +start + AUTO_CLOSE_MS) throw new UserError(`Exams and quizzes auto-close at most ${AUTO_CLOSE_HOURS} hours after opening.`);
     const end = rawEnd ?? new Date(+start + AUTO_CLOSE_MS);
-    if (d.examType === "classroom" && !batches.length) throw new UserError("Choose at least one class, or make it open to everyone.");
+    if (d.examType === "classroom" && !batches.length) throw new UserError("Choose at least one class, or switch visibility to Every Student.");
     const classes = await Batch.find({ _id: { $in: batches }, ...(user.role === "teacher" && { teacherId: user.id }) }).select("name").lean();
     if (classes.length !== new Set(batches).size) throw new UserError("You can only assign exams to your own classes.");
     const existing = id ? await examForStaff(id, user) : null;

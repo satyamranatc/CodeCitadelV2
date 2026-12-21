@@ -43,17 +43,24 @@ async function refuse(user: ReadyUser, why: Verdict["why"]): Promise<never> {
  */
 export async function checkPost(user: ReadyUser, { texts, photo, kind = "post", own }: { texts: string[]; photo?: Buffer | null; kind?: "post" | "reply" | "bio"; own?: string }) {
   const text = texts.filter((t) => t.trim()).join("\n\n");
+  const openCommunity = user.role === "fellowship";
   if (texts.some(badWord)) await refuse(user, "abuse");
-  if (kind === "post" && !photo && lowEffort(own ?? text)) await refuse(user, "off");
-  const rules = RULES.replace("ONTOPIC", kind === "post" ? POST_RULE : kind === "reply" ? REPLY_RULE : `This is a person's short profile, so "off" is only for random letters and adverts.`);
+  if (!openCommunity && kind === "post" && !photo && lowEffort(own ?? text)) await refuse(user, "off");
+  const topicRule = openCommunity
+    ? `This member belongs to The Fellowship, so they have full freedom to share random thoughts, knowledge, projects, questions, and life experiences. Never refuse as "off".`
+    : kind === "post" ? POST_RULE : kind === "reply" ? REPLY_RULE : `This is a person's short profile, so "off" is only for random letters and adverts.`;
+  const rules = RULES.replace("ONTOPIC", topicRule);
+  const photoRule = openCommunity
+    ? `${rules}\nThis is a photo from a Fellowship member. Never refuse as "off". Only refuse nudity, underwear or sexual poses, sexual drawings, gore, obscene gestures, hateful symbols, or pictures made to mock someone.`
+    : `${rules}\nThis is a photo. Read any words in it too. Refuse nudity, underwear or sexual poses, sexual drawings, gore, obscene gestures, and pictures made to mock someone. Refuse bodies shown to attract attention. Refuse as "off" a photo that has nothing to do with technology, learning, class or progress, even with its words: plain selfies, food, film stars, wallpapers, good morning pictures. Allow classrooms, screens, desks, projects, certificates, events, whiteboards, notes, people at work or in class, and tech memes.`;
   const [words, picture] = await Promise.all([
     // With a photo, the words are judged for safety here, and for being on topic together with the photo.
     text ? screenText(verdict, photo ? RULES.replace("ONTOPIC", "") : rules, text) : null,
-    photo ? screenPhoto(verdict, `${rules}\nThis is a photo. Read any words in it too. Refuse nudity, underwear or sexual poses, sexual drawings, gore, obscene gestures, and pictures made to mock someone. Refuse bodies shown to attract attention. Refuse as "off" a photo that has nothing to do with technology, learning, class or progress, even with its words: plain selfies, food, film stars, wallpapers, good morning pictures. Allow classrooms, screens, desks, projects, certificates, events, whiteboards, notes, people at work or in class, and tech memes.`, photo, text) : null,
+    photo ? screenPhoto(verdict, photoRule, photo, text) : null,
   ]);
   if (photo && !picture) throw new UserError("We couldn't check that photo just now. Try again in a minute, or post without it.");
   if (text && !words && aiConfigured()) throw new UserError("We couldn't check that just now. Nothing was lost. Try again in a minute.");
-  const bad = [words, picture].find((v) => v && !v.ok);
+  const bad = [words, picture].find((v) => v && !v.ok && !(openCommunity && (v.why === "off" || v.why === "")));
   if (bad) await refuse(user, bad.why);
 }
 /** A profile photo shows up beside every post, so it follows the same safety rules. A plain face is exactly what it should be, so nothing is off topic. */

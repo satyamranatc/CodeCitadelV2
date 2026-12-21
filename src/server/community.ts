@@ -4,24 +4,24 @@ import { UserError } from "@/lib/action";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, User } from "@/lib/models";
+import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
 import { adminEmails, roleOf } from "@/lib/admins";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
-import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
+import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PlacementMeta, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
 import { groupMeta } from "./groups";
 import { classesOf, facesOf, memberOf } from "./once";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null;
+  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: PostView[]; next: string | null }
-export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; before?: string }
+export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; before?: string }
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 /** Any teacher may take down any post or reply, whoever wrote it. */
@@ -77,7 +77,7 @@ export async function mayWrite(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
@@ -93,6 +93,7 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = mayDelete(user, author.id);
     return {
       id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
+      placement: r.placement?.company || r.placement?.subject ? { company: r.placement.company ?? "", subject: r.placement.subject ?? "", ...(r.placement.link ? { link: r.placement.link } : {}) } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
       isOwn: author.id === user.id, followingAuthor: Boolean(author.id && followed.has(author.id)),
     };
@@ -110,6 +111,10 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.group) { if (!isValidObjectId(q.group)) return { posts: [], next: null }; match.group = oid(q.group); }
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
+  if (q.tab === "placement") match.kind = "placement";
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (q.company) match["placement.company"] = { $regex: `^${esc(q.company.trim().slice(0, 120))}$`, $options: "i" };
+  if (q.subject) match["placement.subject"] = { $regex: `^${esc(q.subject.trim().slice(0, 100))}$`, $options: "i" };
   if (q.tab === "teachers") match.author = { $in: (await cached("community:teachers", 60_000, () => User.distinct("_id", { $or: [{ role: { $in: ["teacher", "admin"] } }, { email: { $in: adminEmails() } }] }))).filter((id) => !hidden.includes(String(id))) };
   if (q.tab === "photos") match.image = { $ne: null };
   if (q.tab === "saved") match.saves = oid(user.id);
@@ -147,6 +152,21 @@ export async function onePost(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
   const [[post], hidden] = await Promise.all([Post.aggregate<Shaped>([{ $match: { _id: oid(id), ...OUR_POST } }, ...shape(user.id)]).then((rows) => views(rows, user)), hiddenFrom(user)]);
   return post && !hidden.includes(post.author.id) ? post : null;
+}
+
+/** Distinct companies & subjects for the Placement filter bar, plus all institute subjects for the composer dropdown. */
+export async function placementMeta() {
+  const [companies, postSubjects, allSubjects] = await Promise.all([
+    Post.distinct("placement.company", { kind: "placement", ...OUR_POST }),
+    Post.distinct("placement.subject", { kind: "placement", ...OUR_POST }),
+    Subject.distinct("name"),
+  ]);
+  const clean = (arr: unknown[]) => [...new Set(arr.map((x) => String(x ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return {
+    companies: clean(companies),
+    subjects: clean(postSubjects),
+    allSubjects: clean([...allSubjects, ...postSubjects]),
+  };
 }
 async function replyViews(rows: ReplyDoc[], user: ReadyUser): Promise<ReplyView[]> {
   const who = await peopleById(rows.map((r) => r.author));

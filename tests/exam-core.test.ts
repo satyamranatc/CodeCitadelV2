@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allDone, attemptsAllowed, AUTO_CLOSE_MS, AUTO_DELETE_MS, autoDeleteAt, canSeeAnswers, deadlineOf, effectiveCloseAt, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
+import { allDone, attemptsAllowed, AUTO_CLOSE_MS, AUTO_DELETE_MS, autoDeleteAt, canSeeAnswers, canStudentAccessExam, deadlineOf, effectiveCloseAt, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
 import { parseRow } from "@/lib/question-import";
 
 const now = Date.parse("2026-12-12T10:00:00Z");
@@ -115,5 +115,34 @@ describe("results that open by themselves", () => {
     expect(allDone({ ...base, started: [ago(40), ago(5)] }, now)).toBe(false); // someone only just arrived
     expect(allDone({ ...base, started: [ago(40), ago(12)] }, now)).toBe(true);
     expect(allDone({ ...base, started: [ago(40), ago(12)], endDate: new Date(now + 1e6) }, now)).toBe(false); // the teacher's own closing time stands
+  });
+});
+
+describe("exam visibility & access control", () => {
+  const teacherA = "tA", teacherB = "tB", batch1 = "b1", batch2 = "b2";
+  const classroomExam = { status: "published", examType: "classroom" as const, teacherId: teacherA, batches: [batch1] };
+  const openExam = { status: "published", examType: "open" as const, teacherId: teacherA, batches: [] };
+  const otherTeacherOpen = { status: "published", examType: "open" as const, teacherId: teacherB, batches: [] };
+  const selfPracticeExam = { status: "published", examType: "open" as const, teacherId: teacherB, batches: [], selfPractice: true };
+
+  it("blocks drafts for everyone", () => {
+    expect(canStudentAccessExam({ ...openExam, status: "draft" }, { batchIds: [batch1], followingIds: [teacherA], teacherIdsOfBatches: [teacherA] })).toBe(false);
+  });
+  it("restricts Classroom Only exams to enrolled batches", () => {
+    expect(canStudentAccessExam(classroomExam, { batchIds: [batch1], followingIds: [], teacherIdsOfBatches: [teacherA] })).toBe(true);
+    expect(canStudentAccessExam(classroomExam, { batchIds: [batch2], followingIds: [teacherA], teacherIdsOfBatches: [teacherA] })).toBe(false);
+  });
+  it("allows Every Student exams only to followers or students in any of that teacher's classrooms", () => {
+    // Unconnected student cannot access via ID or API
+    expect(canStudentAccessExam(openExam, { batchIds: [batch2], followingIds: [], teacherIdsOfBatches: [teacherB] })).toBe(false);
+    // Community follower can access
+    expect(canStudentAccessExam(openExam, { batchIds: [], followingIds: [teacherA], teacherIdsOfBatches: [] })).toBe(true);
+    // Student in any classroom managed by teacherA can access
+    expect(canStudentAccessExam(openExam, { batchIds: [batch2], followingIds: [], teacherIdsOfBatches: [teacherA] })).toBe(true);
+    // Cannot access another teacher's Every Student exam
+    expect(canStudentAccessExam(otherTeacherOpen, { batchIds: [batch1], followingIds: [teacherA], teacherIdsOfBatches: [teacherA] })).toBe(false);
+  });
+  it("keeps platform self-practice progressive exams accessible to all learners", () => {
+    expect(canStudentAccessExam(selfPracticeExam, { batchIds: [], followingIds: [], teacherIdsOfBatches: [] })).toBe(true);
   });
 });
