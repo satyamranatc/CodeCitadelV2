@@ -5,8 +5,9 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { generateQuestions } from "@/lib/ai";
 import { canCheck } from "@/lib/checks";
+import { AUTO_CLOSE_HOURS, AUTO_CLOSE_MS, effectiveCloseAt } from "@/lib/exam-core";
 import { fmtDateTime, fromLocalInput } from "@/lib/format";
-import { Attempt, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import { onlyNew, pickFor, type Asked } from "@/lib/question-bank";
 import { parseRow } from "@/lib/question-import";
 import { rateLimit } from "@/lib/rate-limit";
@@ -30,8 +31,10 @@ export async function saveExam(input: unknown) {
     answerVisibility: z.enum(["after-submit", "after-close", "never"]), programmingLanguage: zOptional(40),
   });
   return run([...STAFF], schema, input, async ({ id, startDate, endDate, batches, passingPercent, ...d }, user) => {
-    const start = fromLocalInput(startDate), end = endDate ? fromLocalInput(endDate) : null;
-    if (end && end <= start) throw new UserError("The closing time must be after the opening time.");
+    const start = fromLocalInput(startDate), rawEnd = endDate ? fromLocalInput(endDate) : null;
+    if (rawEnd && rawEnd <= start) throw new UserError("The closing time must be after the opening time.");
+    if (rawEnd && +rawEnd > +start + AUTO_CLOSE_MS) throw new UserError(`Exams and quizzes auto-close at most ${AUTO_CLOSE_HOURS} hours after opening.`);
+    const end = rawEnd ?? new Date(+start + AUTO_CLOSE_MS);
     if (d.examType === "classroom" && !batches.length) throw new UserError("Choose at least one class, or make it open to everyone.");
     const classes = await Batch.find({ _id: { $in: batches }, ...(user.role === "teacher" && { teacherId: user.id }) }).select("name").lean();
     if (classes.length !== new Set(batches).size) throw new UserError("You can only assign exams to your own classes.");
@@ -54,9 +57,16 @@ export async function setExamStatus(input: unknown) {
     const exam = await examForStaff(id, user);
     if (status === "published" && !(await Question.exists({ examId: id }))) throw new UserError("Add at least one question before publishing.");
     if (status === "draft" && (await Attempt.exists({ examId: id }))) throw new UserError("Students have already started, so this can't go back to draft. Close it instead.");
-    // Re-opening an exam whose window has passed would leave it closed, so drop the old end time.
-    const reopen = status === "published" && exam.endDate && +new Date(exam.endDate) < Date.now();
-    await Exam.updateOne({ _id: id }, { status, expiresAt: null, ...(reopen && { endDate: null }) });
+    // Re-opening an exam whose 36-hour window has passed starts a fresh 36-hour window.
+    const now = Date.now();
+    const closeAt = effectiveCloseAt({ ...exam, status: "published" });
+    const reopen = status === "published" && (exam.status === "expired" || (closeAt !== null && closeAt <= now));
+    const closingNow = status === "expired" && (!exam.endDate || +new Date(exam.endDate) > now);
+    await Exam.updateOne({ _id: id }, {
+      status, expiresAt: null,
+      ...(reopen && { startDate: new Date(now), endDate: new Date(now + AUTO_CLOSE_MS) }),
+      ...(closingNow && { endDate: new Date(now) }),
+    });
     const opens = +new Date(exam.startDate);
     if (status === "published" && exam.status !== "published" && exam.batches.length) push(async () => (await Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students), { title: `New ${exam.kind === "quiz" ? "quiz" : "exam"}: ${exam.title}`, body: opens > Date.now() ? `Opens ${fmtDateTime(opens)}.` : "It is open now.", href: `/exams/${id}`, channel: "reminders", tag: `exam:${id}` });
     revalidatePath("/exams"); refresh(id);
@@ -66,8 +76,13 @@ export async function setExamStatus(input: unknown) {
 export async function deleteExam(input: unknown) {
   return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
     await examForStaff(id, user);
-    if (await Attempt.exists({ examId: id })) throw new UserError("This exam has student results. Close it instead, so the results are kept.");
-    await Promise.all([Question.deleteMany({ examId: id }), MonitorEvent.deleteMany({ examId: id }), Exam.deleteOne({ _id: id })]);
+    await Promise.all([
+      Question.deleteMany({ examId: id }),
+      Attempt.deleteMany({ examId: id }),
+      AttemptArchive.deleteMany({ examId: id }),
+      MonitorEvent.deleteMany({ examId: id }),
+      Exam.deleteOne({ _id: id }),
+    ]);
     revalidatePath("/exams");
     return { message: "Exam deleted" };
   });

@@ -109,10 +109,12 @@ export interface ExamDoc {
   startDate: Date; endDate?: Date | null; questionCount: number;
   difficulty: "easy" | "medium" | "hard" | "mixed"; examType: "classroom" | "open";
   examFormat: "mcq" | "practical" | "mixed"; programmingLanguage: string; batches: Id[];
+  modules?: string[];
   expiresAt?: Date | null; createdAt: Date;
   /* added by this app */
   kind?: "exam" | "quiz"; maxAttempts?: number; monitoring?: MonitoringLevel;
   violationLimit?: number; answerVisibility?: AnswerVisibility;
+  selfPractice?: boolean; level?: number; levelLabel?: string;
 }
 
 export interface TestCase { input: string; output: string; isSample?: boolean }

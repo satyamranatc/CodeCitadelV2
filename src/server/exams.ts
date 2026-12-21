@@ -5,7 +5,7 @@ import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import {
-  allDone, attemptsAllowed, countLeaves, countsAsViolation, deadlineOf, defaultMonitoring, examPhase, gradeAnswers, isLeaving, isOverdue, isSignal,
+  allDone, attemptsAllowed, autoDeleteAt, countLeaves, countsAsViolation, deadlineOf, defaultMonitoring, effectiveCloseAt, examPhase, gradeAnswers, isLeaving, isOverdue, isSignal,
   MAX_LEAVES, seededShuffle, tally,
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
@@ -276,4 +276,61 @@ export async function sweepOverdue(exam: ExamDoc) {
   const late = open.filter((a) => isOverdue(deadlineOf(a, exam.duration)));
   await Promise.all(late.map((a) => finalize(String(a._id), "time")));
   return late.map((a) => String(a._id));
+}
+
+/**
+ * Enforces the exam & quiz lifecycle:
+ * - Published exams/quizzes auto-close 36 hours after opening (or at their earlier endDate).
+ * - Closed exams/quizzes auto-delete 5 days after closing if the teacher hasn't deleted them.
+ */
+export async function cleanupExams(now = Date.now()) {
+  await connectDb();
+  const exams = await Exam.find({ status: { $in: ["published", "expired"] }, selfPractice: { $ne: true } })
+    .select("status startDate endDate duration selfPractice")
+    .lean<ExamDoc[]>();
+  const toDelete: ExamDoc[] = [];
+  const toClose: ExamDoc[] = [];
+  for (const exam of exams) {
+    const delAt = autoDeleteAt(exam);
+    if (delAt !== null && now >= delAt) { toDelete.push(exam); continue; }
+    const closeAt = effectiveCloseAt(exam);
+    if (exam.status === "published" && closeAt !== null && now >= closeAt) toClose.push(exam);
+  }
+  if (toClose.length) {
+    await Promise.all(toClose.map(async (exam) => {
+      const closeAt = effectiveCloseAt(exam);
+      await Exam.updateOne(
+        { _id: exam._id, status: "published" },
+        { status: "expired", ...(closeAt !== null && !exam.endDate ? { endDate: new Date(closeAt) } : {}) },
+      );
+      await sweepOverdue(exam);
+    }));
+  }
+  if (toDelete.length) {
+    const ids = toDelete.map((e) => e._id);
+    await Promise.all([
+      Question.deleteMany({ examId: { $in: ids } }),
+      Attempt.deleteMany({ examId: { $in: ids } }),
+      AttemptArchive.deleteMany({ examId: { $in: ids } }),
+      MonitorEvent.deleteMany({ examId: { $in: ids } }),
+      Exam.deleteMany({ _id: { $in: ids } }),
+    ]);
+  }
+  return { closed: toClose.length, deleted: toDelete.length };
+}
+
+let lastCleanup = 0;
+let cleanupInFlight: Promise<unknown> | null = null;
+const CLEANUP_INTERVAL_MS = 10 * 60_000;
+
+/** Runs cleanupExams at most once every 10 minutes per server instance without blocking page renders on errors. */
+export async function maybeCleanupExams() {
+  const now = Date.now();
+  if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
+  if (cleanupInFlight) { await cleanupInFlight; return; }
+  lastCleanup = now;
+  cleanupInFlight = cleanupExams(now)
+    .catch((err) => { lastCleanup = 0; console.warn("[exams-cleanup]", err instanceof Error ? err.message : err); })
+    .finally(() => { cleanupInFlight = null; });
+  await cleanupInFlight;
 }

@@ -7,6 +7,7 @@
   },
   "crons": [
     { "path": "/api/cron/aethria", "schedule": "30 3 * * *" },
-    { "path": "/api/cron/aethria", "schedule": "30 12 * * *" }
+    { "path": "/api/cron/aethria", "schedule": "30 12 * * *" },
+    { "path": "/api/cron/exams", "schedule": "0 0 * * *" }
   ]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allDone, attemptsAllowed, canSeeAnswers, deadlineOf, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
+import { allDone, attemptsAllowed, AUTO_CLOSE_MS, AUTO_DELETE_MS, autoDeleteAt, canSeeAnswers, deadlineOf, effectiveCloseAt, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
 import { parseRow } from "@/lib/question-import";
 
 const now = Date.parse("2026-12-12T10:00:00Z");
@@ -11,12 +11,25 @@ const qs = [
 ];
 
 describe("exam window", () => {
-  it("moves through its phases", () => {
+  it("moves through its phases and auto-closes after 36 hours", () => {
     expect(examPhase({ ...exam, status: "draft" }, now)).toBe("draft");
     expect(examPhase(exam, now - 2 * 3600e3)).toBe("upcoming");
     expect(examPhase(exam, now)).toBe("open");
     expect(examPhase(exam, now + 3 * 3600e3)).toBe("closed");
-    expect(examPhase({ ...exam, endDate: null }, now + 9e9)).toBe("open");
+    const openNoEnd = { ...exam, endDate: null };
+    const startMs = Date.parse(exam.startDate);
+    expect(examPhase(openNoEnd, startMs + AUTO_CLOSE_MS - 1)).toBe("open");
+    expect(examPhase(openNoEnd, startMs + AUTO_CLOSE_MS)).toBe("closed");
+    expect(effectiveCloseAt(openNoEnd)).toBe(startMs + AUTO_CLOSE_MS);
+    expect(effectiveCloseAt(exam)).toBe(Date.parse(exam.endDate));
+    expect(autoDeleteAt(openNoEnd)).toBe(startMs + AUTO_CLOSE_MS + AUTO_DELETE_MS);
+    expect(autoDeleteAt(exam)).toBe(Date.parse(exam.endDate) + AUTO_DELETE_MS);
+    expect(autoDeleteAt({ ...exam, status: "draft" })).toBeNull();
+    const self = { ...openNoEnd, selfPractice: true };
+    expect(examPhase(self, startMs + 9e9)).toBe("open");
+    expect(effectiveCloseAt(self)).toBeNull();
+    expect(autoDeleteAt(self)).toBeNull();
+    expect(canSeeAnswers({ ...self, answerVisibility: "after-submit" }, "submitted", true, now)).toBe(true);
   });
   it("adds teacher-granted time to the deadline and allows only a short grace", () => {
     const d = deadlineOf({ startedAt: new Date(now), extraMinutes: 10 }, 30);

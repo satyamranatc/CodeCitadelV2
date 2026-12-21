@@ -151,6 +151,7 @@ export const Exam = model<T.ExamDoc>("Exam", new Schema({
   kind: { type: String, enum: ["exam", "quiz"] }, maxAttempts: Number,
   monitoring: { type: String, enum: ["off", "standard", "strict"] }, violationLimit: Number,
   answerVisibility: { type: String, enum: ["after-submit", "after-close", "never"] },
+  selfPractice: Boolean, level: Number, levelLabel: String,
 }, timestamps));
 
 export const Question = model<T.QuestionDoc>("Question", new Schema({

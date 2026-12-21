@@ -162,7 +162,7 @@ ${input.code.slice(0, 12000)}
 </${fence}>
 
 Trace the code by hand for every test case. Accept solutions that use standard input/output instead of a function unless the problem requires a signature. Give partial credit for mostly correct logic. Extra words the program prints before reading input, such as "Enter a number:", are not a mistake, and neither is the name of the class or file.
-Return {"marksEarned": number, "feedback": "1-3 sentences naming what works and the exact fix needed", "testResults": [{"actualOutput": string, "passed": boolean, "error": string|null}]} with one testResults entry per test case, in the same order.`);
+Return {"marksEarned": number, "feedback": "2-4 clear sentences: (1) what works well in the student's code, (2) any bug or edge case that failed and why it happened, and (3) a concrete hint or improvement tip so the student can fix or level up their solution", "testResults": [{"actualOutput": string, "passed": boolean, "error": string|null}]} with one testResults entry per test case, in the same order.`);
 
   const marks = Math.min(input.maxMarks, Math.max(0, Math.round(result.marksEarned * 2) / 2));
   const testResults: TestResult[] = input.testCases.map((tc, i) => ({

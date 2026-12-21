@@ -2,7 +2,7 @@ import "server-only";
 import { adminEmails } from "@/lib/admins";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
-import { examPhase } from "@/lib/exam-core";
+import { effectiveCloseAt, examPhase } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveResponse, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
@@ -38,10 +38,13 @@ export async function studentHome(user: ReadyUser) {
   const done = new Set(given.map((s) => String(s.classwork)));
   const nameOf = new Map(classes.map((c) => [c.id, c.name]));
   const todo = [
-    ...exams.filter((e) => e.phase === "open" && (!e.attempt || e.attempt.status === "in-progress")).map((e) => ({
-      key: String(e.exam._id), href: `/exams/${e.exam._id}`, title: e.exam.title, kind: e.exam.kind === "quiz" ? "Quiz" : "Exam",
-      where: e.exam.subject, due: e.exam.endDate ?? null, urgent: e.attempt?.status === "in-progress" ? "In progress" : "",
-    })),
+    ...exams.filter((e) => e.phase === "open" && (!e.exam.selfPractice || e.attempt?.status === "in-progress") && (!e.attempt || e.attempt.status === "in-progress")).map((e) => {
+      const closeAt = effectiveCloseAt(e.exam);
+      return {
+        key: String(e.exam._id), href: `/exams/${e.exam._id}`, title: e.exam.title, kind: e.exam.kind === "quiz" ? "Quiz" : "Exam",
+        where: e.exam.subject, due: closeAt ? new Date(closeAt) : null, urgent: e.attempt?.status === "in-progress" ? "In progress" : "",
+      };
+    }),
     ...work.filter((w) => !done.has(String(w._id)) && (w.allowLate || !w.dueAt || +new Date(w.dueAt) > Date.now())).map((w) => ({
       key: String(w._id), href: `/classes/${w.batch}/classwork/${w._id}`, title: w.title, kind: "Assignment", where: nameOf.get(String(w.batch)) ?? "",
       due: w.dueAt, urgent: w.dueAt && +new Date(w.dueAt) < Date.now() ? "Late" : "",
@@ -81,7 +84,7 @@ export async function teacherHome(user: ReadyUser) {
     ...exams.map((e) => ({ href: `/exams/${e._id}/results`, title: e.title, count: count(toMark, e._id) })).filter((r) => r.count),
     ...work.map((w) => ({ href: `/classes/${w.batch}/classwork/${w._id}`, title: w.title, count: turnedIn.filter((s) => String(s.classwork) === String(w._id)).length })),
   ];
-  const running = exams.filter((e) => examPhase(e) === "open").map((e) => ({ id: String(e._id), title: e.title, working: count(working, e._id), end: e.endDate ?? null })).sort((a, b) => b.working - a.working).slice(0, 8);
+  const running = exams.filter((e) => !e.selfPractice && examPhase(e) === "open").map((e) => { const closeAt = effectiveCloseAt(e); return { id: String(e._id), title: e.title, working: count(working, e._id), end: closeAt ? new Date(closeAt) : null }; }).sort((a, b) => b.working - a.working).slice(0, 8);
   const upcoming = exams.filter((e) => examPhase(e) === "upcoming").sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate));
   const week: WeekItem[] = [
     ...running.filter((e) => e.end).map((e) => ({ at: e.end!, title: e.title, href: `/exams/${e.id}`, what: "Closes" })),

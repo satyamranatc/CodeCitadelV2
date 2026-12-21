@@ -41,7 +41,7 @@ export function ExamForm({ value, classes }: { value: ExamValues; classes: { id:
         <Field label="Duration in minutes"><input className="field" type="number" required min={1} max={600} {...n("duration")} /></Field>
         {v.examType === "classroom" && <div className="sm:col-span-2"><p className="mb-1 font-medium">Classes</p>{classes.length ? classes.map((c) => <Check key={c.id} label={c.name} checked={v.batches.includes(c.id)} onChange={(e) => set({ batches: e.target.checked ? [...v.batches, c.id] : v.batches.filter((b) => b !== c.id) })} />) : <p className="text-muted">You have no classes yet. Create one, or make this open to every student.</p>}</div>}
         <Field label="Opens" hint="India time."><input className="field" type="datetime-local" required value={v.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
-        <Field label="Closes (optional)" hint="No new attempts can start after this."><input className="field" type="datetime-local" value={v.endDate} onChange={(e) => set({ endDate: e.target.value })} /></Field>
+        <Field label="Closes (optional)" hint="Auto-closes 36 hours after opening if left blank. Closed exams auto-delete after 5 days."><input className="field" type="datetime-local" value={v.endDate} onChange={(e) => set({ endDate: e.target.value })} /></Field>
       </Block>
       <Block title="Marking">
         <Field label="Pass mark in percent"><input className="field" type="number" min={0} max={100} {...n("passingPercent")} /></Field>
