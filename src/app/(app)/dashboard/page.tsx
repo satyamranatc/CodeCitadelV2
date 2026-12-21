@@ -27,11 +27,12 @@ export const metadata: Metadata = { title: "Home" };
 const more = (href: string, label: string) => <Link href={href} className="rounded-lg px-2 py-1.5 font-medium text-brand-strong hover:bg-brand-soft">{label}</Link>;
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
-  const user = await requirePageUser(), { closed, view } = await searchParams;
+  const user = await requirePageUser(), { closed, view, teacher } = await searchParams;
   if (user.role === "fellowship") redirect("/community");
   const mgmtTab: ManagementTab = view === "students" || view === "share" ? view : "teachers";
+  const teacherId = typeof teacher === "string" ? teacher : undefined;
   const showMgmt = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students" || view === "share"));
-  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : showMgmt ? <ManagementHome user={user} tab={mgmtTab} /> : <StaffHome user={user} />}</>;
+  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : showMgmt ? <ManagementHome user={user} tab={mgmtTab} teacherId={teacherId} /> : <StaffHome user={user} />}</>;
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {
