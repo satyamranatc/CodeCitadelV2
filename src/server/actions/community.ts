@@ -9,7 +9,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
-import { counts } from "@/lib/unlock";
+import { quality } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
 import { notifyFollow, notifyLike, notifyOfPost } from "../email-notify";
 import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
@@ -69,7 +69,7 @@ export async function createPost(input: unknown) {
     });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
-    const opened = user.role === "student" && counts({ text, code, image });
+    const opened = user.role === "student" && quality({ text, code, image }).ok;
     if (opened) revalidatePath("/", "layout");
     return { message: opened ? "Posted 🎉 Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
   });

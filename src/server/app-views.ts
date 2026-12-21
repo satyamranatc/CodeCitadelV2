@@ -82,7 +82,7 @@ async function locked(user: ReadyUser): Promise<A.Locked | null> {
   const u = await unlockOf(user);
   if (!u || u.open) return null;
   const [face, title, text] = jokeFor(u, "Practice");
-  return { done: u.done, goal: GOAL, paused: u.paused, face, title, text };
+  return { done: u.done, goal: GOAL, paused: u.until === 0 && !u.open, face, title, text };
 }
 
 /** The report card, with the joined score on top unless one subject was asked for. */
