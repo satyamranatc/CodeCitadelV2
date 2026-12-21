@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { ChevronRight } from "@/components/icons";
-import { Badge, PageHeader, Panel } from "@/components/ui";
+import { Badge, LinkButton, PageHeader, Panel } from "@/components/ui";
 import { INTERVIEW_TRACKS } from "@/lib/interview-bank";
 import { requirePageUser } from "@/lib/session";
 
@@ -18,7 +18,11 @@ export default async function InterviewHubPage() {
         title="Interview prep"
         art={<RoadArt name="trophy" />}
         lead={`Trending 2026 questions asked across Indore IT & Data Analytics companies — ${totalQuestions} curated Q&As with code and tips.`}
-      />
+      >
+        <LinkButton href="/career" variant="secondary">
+          Back to Career
+        </LinkButton>
+      </PageHeader>
 
       {/* Cute Indore 2026 highlight banner */}
       <Panel className="mb-8 flex flex-wrap items-center justify-between gap-4 bg-brand-soft/60 p-5 sm:p-6">

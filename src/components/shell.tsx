@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, Sparkle, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -21,18 +21,18 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], INTERVIEW: Item = ["/interview-prep", "Interview", Sparkle];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
-  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, INTERVIEW, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, INTERVIEW, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, INTERVIEW, LABS, READING, COMM, IDEAS]]],
+  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
   management: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Institute", [["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
-  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, INTERVIEW, LABS, READING, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, CLASSES, ["/students", "Students", BarChart3], TALK], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
-const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/"));
+const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
 type News = Promise<MenuNews>;
@@ -90,6 +90,8 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if ((parts[0] === "learn" || parts[0] === "course") && parts[1]) return ["/learn", "Courses"];
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
+  if (parts[0] === "interview-prep" && parts[1]) return ["/interview-prep", "Interview prep"];
+  if (parts[0] === "interview-prep") return ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "messages" && parts[1]) return ["/messages", "Messages"];
   if (parts[0] === "certificates") return ["/students", "Student progress"];
