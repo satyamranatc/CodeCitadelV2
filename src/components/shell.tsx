@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -21,18 +21,23 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
     ["", [TALK, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], ["/messages", "Messages", MessageSquare]]],
     ["Learn", [COURSES, NOTES, PRACTICE, IDEAS]],
   ],
-  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, ["/career", "Career", Briefcase]]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
   management: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Institute", [["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
-  admin: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]], ["Institute", [["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  admin: [
+    ["", [HOME, CLASSES, TIMES]],
+    ["Students", [TRACK, BOARD, TALK]],
+    ["Teaching & Learning", [EXAMS, BANK, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
+    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]],
+  ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, ["/messages", "Messages", MessageSquare]], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, CLASSES, ["/students", "Students", BarChart3], TALK], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };

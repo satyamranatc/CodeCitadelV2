@@ -1,7 +1,14 @@
 import type { ArtName } from "./roadmaps";
+import { AI_GENAI_EXTRA } from "./interview/ai-genai-extra";
 import { CORE_PYTHON_EXTRA } from "./interview/core-python-extra";
+import { EXCEL_EXTRA } from "./interview/excel-extra";
+import { JAVA_EXTRA } from "./interview/java-extra";
 import { POWER_BI_EXTRA } from "./interview/power-bi-extra";
+import { PYTHON_DATA_ANALYTICS_EXTRA } from "./interview/python-data-analytics-extra";
+import { REACT_JS_EXTRA } from "./interview/react-js-extra";
+import { SPRING_BOOT_EXTRA } from "./interview/spring-boot-extra";
 import { SQL_EXTRA } from "./interview/sql-extra";
+import { TALLY_EXTRA } from "./interview/tally-extra";
 
 export type Difficulty = "easy" | "medium" | "hard";
 
@@ -411,6 +418,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "What is the difference between a Pandas Series and a DataFrame?",
         a: "A Series is a 1D labeled array (like a single column with an index). A DataFrame is a 2D labeled table made up of multiple Series sharing the same row index.",
       },
+      ...PYTHON_DATA_ANALYTICS_EXTRA,
     ],
   },
   {
@@ -772,6 +780,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "Your GenAI app works locally, but in production it is slow and expensive. How do you optimize it?",
         a: "1) Stream tokens to cut perceived latency (TTFT). 2) Use Model Routing (send simple queries to smaller/faster models, hard ones to frontier models). 3) Add Prompt Caching & Semantic Caching for repeat questions. 4) Trim retrieved chunks and enforce concise `max_tokens`.",
       },
+      ...AI_GENAI_EXTRA,
     ],
   },
   {
@@ -953,6 +962,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         a: "Spring wraps `@Transactional` methods in an AOP proxy that starts a DB transaction and commits/rolls back automatically. By default, it rolls back ONLY on Unchecked Exceptions (`RuntimeException` / `Error`)—NOT on Checked Exceptions unless you set `@Transactional(rollbackFor = Exception.class)`. Also, calling a `@Transactional` method from another method in the SAME class bypasses the proxy!",
         tip: "Mentioning the self-invocation proxy trap almost always impresses senior Java interviewers in Indore.",
       },
+      ...JAVA_EXTRA,
     ],
   },
   {
@@ -1129,6 +1139,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "What is the difference between a Servlet `Filter` and a Spring `HandlerInterceptor`?",
         a: "A Servlet `Filter` runs at the Servlet container level BEFORE `DispatcherServlet` (best for CORS, security/JWT, request logging, compression). A `HandlerInterceptor` runs inside Spring MVC right before/after a Controller method and has access to the resolved handler method and Spring beans.",
       },
+      ...SPRING_BOOT_EXTRA,
     ],
   },
   {
@@ -1493,6 +1504,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "Why do large Excel workbooks become slow, and how do you speed them up?",
         a: "Avoid volatile functions (`OFFSET`, `INDIRECT`, `NOW`, `RAND`) that recalculate on every edit, avoid whole-column references (`A:A`) inside array formulas, use Excel Tables or Power Query instead of thousands of `VLOOKUP`s, and save huge workbooks as `.xlsb` (Excel Binary) for faster open/save times.",
       },
+      ...EXCEL_EXTRA,
     ],
   },
   {
@@ -1665,6 +1677,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "How do you split company data at Financial Year end (31 March -> 1 April) in TallyPrime?",
         a: "First verify there are no unadjusted forex/GST errors and take a full Backup (`Alt + Y`). Then go to `Alt + Y` (Data) -> Split -> Verify Data -> Split Data -> set 'Split from' date as `1-Apr-2026`. TallyPrime creates two companies while automatically carrying forward all closing balances as opening balances.",
       },
+      ...TALLY_EXTRA,
     ],
   },
   {
@@ -1858,6 +1871,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         a: "Keep `query` and `page` in state (or URL search params so refresh/sharing works), derive `debouncedQuery = useDebounce(query, 300)`, reset `page` to `1` whenever `debouncedQuery` changes, fetch inside `useEffect` with `AbortController` (or TanStack Query), and render four explicit UI states: loading skeleton, error banner with retry, empty state, and the data list with Previous/Next pagination controls.",
         tip: "Always handle edge cases out loud: rapid typing race conditions, empty search results, and disabling Prev/Next on boundary pages.",
       },
+      ...REACT_JS_EXTRA,
     ],
   },
 ];

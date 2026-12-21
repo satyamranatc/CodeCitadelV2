@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dayKey, fmtDay, plural } from "@/lib/format";
 import { WATCHED } from "@/lib/recording";
-import { deleteLecture, saveLecture } from "@/server/actions/classes";
-import type { LectureView } from "@/server/lectures";
+import { deleteLecture, saveLecture, updateLectureTopics } from "@/server/actions/classes";
+import type { LectureView, SyllabusSection } from "@/server/lectures";
 import { ActionButton, Modal, useAction } from "./client";
 import { CalendarClock, Check, ChevronLeft, ChevronRight, ExternalLink, Play, Plus, Trash2 } from "./icons";
 import Link from "./link";
@@ -14,18 +14,193 @@ import { Badge, Button, cx, Field, Meter, Panel } from "./ui";
 const monthLabel = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
+/** Multi-select checklist of Syllabus sections and their topics for tagging a lecture. */
+function SyllabusTopicPicker({
+  sections,
+  selected,
+  onChange,
+}: {
+  sections: SyllabusSection[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [filter, setFilter] = useState("");
+  const chosen = useMemo(() => new Set(selected), [selected]);
+  const q = filter.trim().toLowerCase();
+
+  const shown = useMemo(() => {
+    if (!q) return sections;
+    return sections
+      .map((s) => {
+        if (s.title.toLowerCase().includes(q)) return s;
+        return { ...s, topics: s.topics.filter((t) => t.toLowerCase().includes(q)) };
+      })
+      .filter((s) => s.topics.length > 0);
+  }, [sections, q]);
+
+  const toggleTopic = (topic: string) => {
+    const next = new Set(chosen);
+    if (next.has(topic)) next.delete(topic);
+    else next.add(topic);
+    onChange([...next]);
+  };
+
+  const toggleSection = (sec: SyllabusSection) => {
+    const allIn = sec.topics.every((t) => chosen.has(t));
+    const next = new Set(chosen);
+    for (const t of sec.topics) {
+      if (allIn) next.delete(t);
+      else next.add(t);
+    }
+    onChange([...next]);
+  };
+
+  if (!sections.length) return null;
+
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-line bg-sunken/40 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Syllabus sections &amp; topics covered</span>
+        <div className="flex items-center gap-2">
+          {selected.length > 0 && (
+            <>
+              <Badge tone="brand">{plural(selected.length, "topic")}</Badge>
+              <button type="button" onClick={() => onChange([])} className="cursor-pointer text-xs font-medium text-muted hover:text-ink">
+                Clear
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      <input
+        type="search"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        placeholder="Filter syllabus sections or topics…"
+        aria-label="Filter syllabus topics"
+        className="field min-h-9! text-sm"
+      />
+      <div className="max-h-56 space-y-2.5 overflow-y-auto pr-1">
+        {shown.length ? shown.map((sec) => {
+          const pickedCount = sec.topics.filter((t) => chosen.has(t)).length;
+          const allIn = pickedCount === sec.topics.length;
+          return (
+            <div key={sec.title} className="rounded-xl border border-line bg-surface p-2.5">
+              <label className="flex cursor-pointer items-center justify-between gap-2 font-medium">
+                <span className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={allIn}
+                    onChange={() => toggleSection(sec)}
+                    className="size-4 accent-brand"
+                  />
+                  <span>{sec.title}</span>
+                </span>
+                <span className="num text-xs text-muted">{pickedCount}/{sec.topics.length}</span>
+              </label>
+              <div className="mt-2 ml-6 space-y-1.5">
+                {sec.topics.map((topic) => (
+                  <label key={topic} className="flex cursor-pointer items-start gap-2 text-xs leading-snug text-muted hover:text-ink">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(topic)}
+                      onChange={() => toggleTopic(topic)}
+                      className="mt-0.5 size-3.5 shrink-0 accent-brand"
+                    />
+                    <span className={cx(chosen.has(topic) && "font-medium text-ink")}>{topic}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          );
+        }) : (
+          <p className="py-3 text-center text-xs text-muted">No syllabus topics match &ldquo;{filter}&rdquo;.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function sectionNamesFor(sections: SyllabusSection[], selectedTopics: string[]) {
+  const set = new Set(selectedTopics);
+  return sections
+    .filter((s) => s.topics.some((t) => set.has(t)))
+    .map((s) => s.title)
+    .join(", ")
+    .slice(0, 300);
+}
+
+/** Teacher/Architect modal to edit covered syllabus topics on an existing lecture. */
+function EditLectureTopicsButton({
+  classId,
+  lectureId,
+  initialTopics,
+  sections,
+}: {
+  classId: string;
+  lectureId: string;
+  initialTopics: string[];
+  sections: SyllabusSection[];
+}) {
+  const { pending, run } = useAction();
+  const router = useRouter();
+  const [selected, setSelected] = useState<string[]>(initialTopics);
+  if (!sections.length) return null;
+  return (
+    <Modal
+      title="Syllabus topics covered"
+      trigger={
+        <Button size="sm" variant="secondary">
+          {initialTopics.length ? `Edit topics (${initialTopics.length})` : "Tag syllabus topics"}
+        </Button>
+      }
+    >
+      {(close) => (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(
+              () =>
+                updateLectureTopics({
+                  id: classId,
+                  lectureId,
+                  moduleTitle: sectionNamesFor(sections, selected),
+                  tags: selected,
+                }),
+              () => {
+                close();
+                router.refresh();
+              },
+            );
+          }}
+        >
+          <SyllabusTopicPicker sections={sections} selected={selected} onChange={setSelected} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
+            <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save topics"}</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
 /** Teacher/Architect modal to add a day-by-day unlisted YouTube lecture directly from the Lectures tab. */
 export function AddLectureButton({
   classes,
   defaultClassId,
+  syllabusSections = [],
 }: {
   classes: { id: string; name: string }[];
   defaultClassId?: string;
+  syllabusSections?: SyllabusSection[];
 }) {
   const { pending, run } = useAction();
   const router = useRouter();
   const [classId, setClassId] = useState(defaultClassId || classes[0]?.id || "");
   const [date, setDate] = useState(() => dayKey(new Date()));
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   if (!classes.length) return null;
 
   return (
@@ -53,8 +228,11 @@ export function AddLectureButton({
                   youtubeUrl: String(f.get("youtubeUrl") ?? ""),
                   notesUrl: String(f.get("notesUrl") ?? ""),
                   description: String(f.get("description") ?? ""),
+                  moduleTitle: sectionNamesFor(syllabusSections, selectedTopics),
+                  tags: selectedTopics,
                 }),
               () => {
+                setSelectedTopics([]);
                 close();
                 router.refresh();
               },
@@ -81,6 +259,7 @@ export function AddLectureButton({
           <Field label="Unlisted YouTube link" hint="Paste the unlisted YouTube URL. It plays right inside CodeCitadel.">
             <input className="field" type="url" name="youtubeUrl" required maxLength={1000} placeholder="https://youtu.be/..." />
           </Field>
+          <SyllabusTopicPicker sections={syllabusSections} selected={selectedTopics} onChange={setSelectedTopics} />
           <Field label="Notes link (optional)">
             <input className="field" type="url" name="notesUrl" maxLength={1000} placeholder="https://..." />
           </Field>
@@ -97,7 +276,7 @@ export function AddLectureButton({
 }
 
 /** Udemy-style split player + day-by-day curriculum sidebar matching CodeCitadel's warm card vibe. */
-export function Lectures({ list, student }: { list: LectureView[]; student: boolean }) {
+export function Lectures({ list, student, syllabusSections = [] }: { list: LectureView[]; student: boolean; syllabusSections?: SyllabusSection[] }) {
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<"newest" | "oldest">("newest");
   const [selectedId, setSelectedId] = useState<string>(list[0]?.id ?? "");
@@ -110,6 +289,8 @@ export function Lectures({ list, student }: { list: LectureView[]; student: bool
       (l) =>
         l.title.toLowerCase().includes(q) ||
         l.className.toLowerCase().includes(q) ||
+        l.moduleTitle.toLowerCase().includes(q) ||
+        l.tags.some((t) => t.toLowerCase().includes(q)) ||
         fmtDay(l.at).toLowerCase().includes(q),
     );
   }, [list, order, query]);
@@ -222,6 +403,26 @@ export function Lectures({ list, student }: { list: LectureView[]; student: bool
             <h2 className="mt-3 text-xl leading-snug sm:text-2xl">{current.title}</h2>
             {current.about && <p className="prose-text mt-2 text-muted">{current.about}</p>}
 
+            {(current.moduleTitle || current.tags.length > 0) && (
+              <div className="mt-4 rounded-2xl border border-line bg-sunken/40 p-3.5">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold tracking-wide text-muted uppercase">
+                    Syllabus topics covered{current.moduleTitle ? ` · ${current.moduleTitle}` : ""}
+                  </span>
+                </div>
+                {current.tags.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {current.tags.map((t) => (
+                      <li key={t} className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand-strong">
+                        <Check className="size-3" aria-hidden />
+                        <span>{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {r && (
               <div className="mt-4">
                 <p className="num mb-1.5 text-sm text-muted">
@@ -254,10 +455,18 @@ export function Lectures({ list, student }: { list: LectureView[]; student: bool
                 )}
               </div>
               {current.editable && (
-                <ActionButton
-                  size="sm"
-                  variant="quiet"
-                  action={deleteLecture.bind(null, { id: current.classId, lectureId: current.id })}
+                <div className="flex flex-wrap items-center gap-2">
+                  <EditLectureTopicsButton
+                    key={current.id + current.tags.join(",")}
+                    classId={current.classId}
+                    lectureId={current.id}
+                    initialTopics={current.tags}
+                    sections={syllabusSections}
+                  />
+                  <ActionButton
+                    size="sm"
+                    variant="quiet"
+                    action={deleteLecture.bind(null, { id: current.classId, lectureId: current.id })}
                   confirm={{
                     title: `Delete "${current.title}"?`,
                     body: "Students will no longer see this lecture.",
@@ -267,6 +476,7 @@ export function Lectures({ list, student }: { list: LectureView[]; student: bool
                   <Trash2 className="size-4" aria-hidden />
                   Delete
                 </ActionButton>
+                </div>
               )}
             </div>
           </div>

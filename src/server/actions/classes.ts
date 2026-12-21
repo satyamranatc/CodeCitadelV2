@@ -261,19 +261,40 @@ export async function saveLecture(input: unknown) {
     lectureId: zId.optional(),
     title: zText(200, "Title"),
     description: zOptional(4000),
-    moduleTitle: zOptional(120),
+    moduleTitle: zOptional(300),
+    tags: z.array(z.string().trim().min(1).max(200)).max(80).default([]),
     youtubeUrl: url,
     notesUrl: url,
     date: z.string().regex(/^\d{4}-\d\d-\d\d$/).optional(),
   });
-  return run(["teacher", "admin"], schema, input, async ({ id, lectureId, date, ...d }, user) => {
+  return run(["teacher", "admin"], schema, input, async ({ id, lectureId, date, tags, ...d }, user) => {
     await classForAction(id, user, true);
     const when = date ? new Date(`${date}T12:00:00+05:30`) : new Date();
-    if (lectureId) await Batch.updateOne({ _id: id, "lectures._id": lectureId }, { $set: Object.fromEntries(Object.entries({ ...d, ...(date && { date: when }) }).map(([k, v]) => [`lectures.$.${k}`, v])) });
-    else await Batch.updateOne({ _id: id }, { $push: { lectures: { ...d, date: when } } });
+    const cleanTags = [...new Set(tags)];
+    if (lectureId) await Batch.updateOne({ _id: id, "lectures._id": lectureId }, { $set: Object.fromEntries(Object.entries({ ...d, tags: cleanTags, ...(date && { date: when }) }).map(([k, v]) => [`lectures.$.${k}`, v])) });
+    else await Batch.updateOne({ _id: id }, { $push: { lectures: { ...d, tags: cleanTags, date: when } } });
     refresh(id);
     revalidatePath("/lectures");
     return { message: "Lecture saved" };
+  });
+}
+export async function updateLectureTopics(input: unknown) {
+  const schema = z.object({
+    id: zId,
+    lectureId: zId,
+    moduleTitle: zOptional(300),
+    tags: z.array(z.string().trim().min(1).max(200)).max(80).default([]),
+  });
+  return run(["teacher", "admin"], schema, input, async ({ id, lectureId, moduleTitle, tags }, user) => {
+    await classForAction(id, user, true);
+    const cleanTags = [...new Set(tags)];
+    await Batch.updateOne(
+      { _id: id, "lectures._id": lectureId },
+      { $set: { "lectures.$.moduleTitle": moduleTitle, "lectures.$.tags": cleanTags } },
+    );
+    refresh(id);
+    revalidatePath("/lectures");
+    return { message: "Syllabus topics updated" };
   });
 }
 export async function deleteLecture(input: unknown) {
