@@ -28,7 +28,7 @@ async function ready(user: ReadyUser, id: string) {
 
 /** Keeps the code while someone types. */
 export async function saveSolve(input: unknown) {
-  return run(["student", "teacher", "admin"], z.object(base), input, async (d, user) => {
+  return run(["student", "tester", "fellowship", "teacher", "admin"], z.object(base), input, async (d, user) => {
     await rateLimit("lab", user.id, 400, 600);
     const { p } = await ready(user, d.id);
     await Solve.updateOne({ _id: solveId(user.id, d.id, d.lang) }, { $set: { code: d.code, at: new Date() }, $setOnInsert: { user: user.id, problem: d.id, lang: d.lang, total: p.tests.length, tries: 0, best: 0, solvedAt: null } }, { upsert: true });
@@ -36,7 +36,7 @@ export async function saveSolve(input: unknown) {
 }
 /** The browser runs the code, and what it printed is compared here, so the expected outputs of hidden tests never leave the server. */
 export async function judge(input: unknown) {
-  return run(["student", "teacher", "admin"], z.object({ ...base, key: z.string().max(20), results: z.array(z.object({ out: z.string().max(8000), err: z.string().max(4000), ended: z.enum(["ok", "failed", "slow"]) })).max(12) }), input, async (d, user) => {
+  return run(["student", "tester", "fellowship", "teacher", "admin"], z.object({ ...base, key: z.string().max(20), results: z.array(z.object({ out: z.string().max(8000), err: z.string().max(4000), ended: z.enum(["ok", "failed", "slow"]) })).max(12) }), input, async (d, user) => {
     await rateLimit("check", user.id, 120, 600);
     const { p, rows } = await ready(user, d.id);
     if (testsKey(p.tests) !== d.key || d.results.length !== p.tests.length) throw new UserError("This question was just improved. Refresh the page, then submit again.");

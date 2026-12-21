@@ -23,7 +23,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
         {i.canEdit && <div className="flex gap-2"><IdeaForm key={JSON.stringify(i)} idea={i} subjects={names} hasAi={groqConfigured()}><Button variant="secondary">{i.published ? "Change" : "Change or publish"}</Button></IdeaForm><DeleteIdea id={id} title={i.title} /></div>}
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <Build key={i.mine ? "on" : "off"} id={id} steps={i.steps} mine={i.mine} isStudent={user.role === "student"} />
+        <Build key={i.mine ? "on" : "off"} id={id} steps={i.steps} mine={i.mine} isStudent={user.role === "student" || user.role === "tester" || user.role === "fellowship"} />
         <Panel className="divide-y divide-line px-5">
           <dl className="space-y-2 py-4">{([["Level", LEVEL[i.level]], ["Time", `About ${plural(i.days, "day")}`], ["Added by", i.by], ...(i.builders ? [["Building it", plural(i.builders, "student")]] : [])] as [string, string][]).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
           {i.skills.length > 0 && <div className="py-4"><h2 className="mb-2.5 text-base!">You will practise</h2><ul className="flex flex-wrap gap-1.5">{i.skills.map((s) => <li key={s} className="rounded-lg bg-sunken px-2.5 py-1 text-sm font-medium">{s}</li>)}</ul></div>}

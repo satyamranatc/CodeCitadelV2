@@ -59,14 +59,14 @@ async function open(id: string) {
   return idea;
 }
 export async function startBuild(input: unknown) {
-  return run(["student"], z.object({ id: zId }), input, async ({ id }, user) => {
+  return run(["student", "tester", "fellowship"], z.object({ id: zId }), input, async ({ id }, user) => {
     await open(id); await rateLimit("build", user.id, 60, 3600);
     await ProjectBuild.updateOne({ _id: buildId(id, user.id) }, { $setOnInsert: { idea: id, user: user.id, done: [], link: "", doneAt: null, at: new Date() } }, { upsert: true });
     refresh();
   });
 }
 export async function tickStep(input: unknown) {
-  return run(["student"], z.object({ id: zId, step: z.number().int().min(0).max(11), on: z.boolean() }), input, async ({ id, step, on }, user) => {
+  return run(["student", "tester", "fellowship"], z.object({ id: zId, step: z.number().int().min(0).max(11), on: z.boolean() }), input, async ({ id, step, on }, user) => {
     if (step >= (await open(id)).steps.length) throw new UserError("This idea has changed. Open the page again.");
     await rateLimit("tick", user.id, 200, 600);
     const r = await ProjectBuild.updateOne({ _id: buildId(id, user.id) }, { [on ? "$addToSet" : "$pull"]: { done: step }, $set: { at: new Date() } });
@@ -74,7 +74,7 @@ export async function tickStep(input: unknown) {
   });
 }
 export async function finishBuild(input: unknown) {
-  return run(["student"], z.object({ id: zId, link: z.union([z.literal(""), zUrl.max(300, "That link is too long.")]), finished: z.boolean() }), input, async ({ id, link, finished }, user) => {
+  return run(["student", "tester", "fellowship"], z.object({ id: zId, link: z.union([z.literal(""), zUrl.max(300, "That link is too long.")]), finished: z.boolean() }), input, async ({ id, link, finished }, user) => {
     await open(id); await rateLimit("build", user.id, 60, 3600);
     const r = await ProjectBuild.updateOne({ _id: buildId(id, user.id) }, { $set: { link, doneAt: finished ? new Date() : null, at: new Date() } });
     if (!r.matchedCount) throw new UserError("Press Start building first.");
@@ -83,5 +83,5 @@ export async function finishBuild(input: unknown) {
   });
 }
 export async function dropBuild(input: unknown) {
-  return run(["student"], z.object({ id: zId }), input, async ({ id }, user) => { await ProjectBuild.deleteOne({ _id: buildId(id, user.id) }); refresh(); return { message: "Removed from your projects" }; });
+  return run(["student", "tester", "fellowship"], z.object({ id: zId }), input, async ({ id }, user) => { await ProjectBuild.deleteOne({ _id: buildId(id, user.id) }); refresh(); return { message: "Removed from your projects" }; });
 }

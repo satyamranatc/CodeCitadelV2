@@ -12,7 +12,7 @@ import { checkCount, dataLabId, dataLabRows, findTask, pathOf, pointsOf } from "
 import { isHomework, solvedHomework } from "../homework";
 import { isLocked, refuseLocked } from "../unlock";
 
-const EVERYONE = ["student", "teacher", "admin"] as const;
+const EVERYONE = ["student", "tester", "fellowship", "teacher", "admin"] as const;
 const work = z.object({ id: z.string().max(60), code: z.string().max(30_000, "This is too long to save.") });
 
 async function ready(user: ReadyUser, id: string) {

@@ -16,7 +16,7 @@ import { isHomework, solvedHomework } from "../homework";
 import { isLocked } from "../unlock";
 
 const page = z.object({ task: z.string().refine((id) => Boolean(taskOf(id)), "This design isn’t here any more."), html: z.string().max(40_000, "This page is too long to save."), css: z.string().max(40_000, "This stylesheet is too long to save.") });
-const EVERYONE = ["student", "teacher", "admin"] as const;
+const EVERYONE = ["student", "tester", "fellowship", "teacher", "admin"] as const;
 /** Work already begun is never lost. Only starting something new waits for a post. */
 async function allow(user: ReadyUser, task: string) {
   if (await inExam(user)) throw new UserError("Design practice is closed to you until your exam ends.");
