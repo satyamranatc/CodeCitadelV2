@@ -33,12 +33,12 @@ export default async function InterviewHubPage() {
         </div>
       </Panel>
 
-      {/* 3 Track Cards */}
-      <div className="grid gap-5 md:grid-cols-3">
+      {/* Track Cards */}
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {INTERVIEW_TRACKS.map((track) => (
           <Link
             key={track.slug}
-            href={`/interview/${track.slug}`}
+            href={`/interview-prep/${track.slug}`}
             className="group block rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             <Panel className="flex h-full flex-col p-6 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-brand group-hover:shadow-md">

@@ -19,7 +19,7 @@ export default async function InterviewTrackPage({ params }: { params: Promise<{
   return (
     <>
       <PageHeader title={track.title} art={<RoadArt name={track.art} />} lead={track.subtitle}>
-        <LinkButton href="/interview" variant="secondary">
+        <LinkButton href="/interview-prep" variant="secondary">
           All tracks
         </LinkButton>
       </PageHeader>
@@ -28,7 +28,7 @@ export default async function InterviewTrackPage({ params }: { params: Promise<{
         <Choices
           label="Interview tracks"
           items={INTERVIEW_TRACKS.map((t) => ({
-            href: `/interview/${t.slug}`,
+            href: `/interview-prep/${t.slug}`,
             label: t.shortTitle,
             on: t.slug === track.slug,
           }))}
