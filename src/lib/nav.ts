@@ -2,7 +2,7 @@
 const WIDE = [
   /^\/(labs|lectures|problems|data-lab|design|messages|question-bank|students)(\/|$)/,
   /^\/exams\/(new$|[^/]+\/(monitor|questions|results)$)/,
-  /^\/classes\/[^/]+\/(live|grades|attendance|labs)(\/|$)/,
+  /^\/classes\/[^/]+\/(live|lectures|grades|attendance|labs)(\/|$)/,
   /^\/learn\/[^/]+\/./,
   /^\/career\/resume\/./,
 ];

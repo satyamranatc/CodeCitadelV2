@@ -211,7 +211,7 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
         {!post.isOwn && post.author.id && (post.followingAuthor
-          ? <Link href={`/community/people/${post.author.id}?tab=messages`} title={`Message ${post.author.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /><span className="max-sm:hidden">Message</span></Link>
+          ? <Link href={`/messages/${post.author.id}`} title={`Message ${post.author.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /><span className="max-sm:hidden">Message</span></Link>
           : <FollowButton id={post.author.id} on={false} quiet withMessage />)}
         {post.kind !== "talk" && <Link href={`/community?kind=${post.kind}`} className={cx("hidden rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 sm:inline-flex", CHIP[post.kind])}>{KIND[post.kind].name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} />
@@ -364,7 +364,7 @@ export function FollowButton({ id, on, size, quiet, withMessage }: { id: string;
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));
   const btn = <button type="button" aria-pressed={now} className={quiet ? quietly(now) : buttonClass(now ? "secondary" : "primary", size)} onClick={() => change(!now)}>{now && !quiet && <Check />}{now ? "Following" : "Follow"}</button>;
   if (!withMessage || !now) return btn;
-  return <span className="inline-flex shrink-0 items-center gap-1.5">{btn}<Link href={`/community/people/${id}?tab=messages`} aria-label="Message" title="Message" className="grid size-9 place-items-center rounded-full bg-sunken text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /></Link></span>;
+  return <span className="inline-flex shrink-0 items-center gap-1.5">{btn}<Link href={`/messages/${id}`} aria-label="Message" title="Message" className="grid size-9 place-items-center rounded-full bg-sunken text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /></Link></span>;
 }
 const normalizeUrl = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").trim();
