@@ -1,4 +1,7 @@
 import type { ArtName } from "./roadmaps";
+import { CORE_PYTHON_EXTRA } from "./interview/core-python-extra";
+import { POWER_BI_EXTRA } from "./interview/power-bi-extra";
+import { SQL_EXTRA } from "./interview/sql-extra";
 
 export type Difficulty = "easy" | "medium" | "hard";
 
@@ -219,6 +222,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "What is PEP 8, and why do Indore product & service companies care about it?",
         a: "PEP 8 is Python's official style guide (4-space indentation, `snake_case` for functions/variables, `PascalCase` for classes, clear imports, max line length). Companies like InfoBeans evaluate code readability and maintainability right from fresher coding rounds.",
       },
+      ...CORE_PYTHON_EXTRA,
     ],
   },
   {
@@ -593,6 +597,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "Why should you avoid `SELECT *` in production queries and prefer `EXISTS` over `IN` for large subqueries?",
         a: "`SELECT *` wastes network/I/O bandwidth, prevents covering-index optimizations, and breaks downstream apps if columns change. `EXISTS` short-circuits on the first matching row and handles `NULL`s safely, whereas `NOT IN` can return zero rows if the subquery contains any `NULL`.",
       },
+      ...SQL_EXTRA,
     ],
   },
   {
@@ -1304,6 +1309,7 @@ export const INTERVIEW_TRACKS: InterviewTrack[] = [
         q: "A Power BI report page takes 12 seconds to load. How do you diagnose and optimize it?",
         a: "1) Measure with Performance Analyzer (separate DAX query time vs visual rendering time). 2) Model: Star Schema, remove unused high-cardinality columns, turn off Auto Date/Time. 3) DAX: filter columns instead of whole tables, use `VAR`. 4) Page: reduce the number of visuals per page.",
       },
+      ...POWER_BI_EXTRA,
     ],
   },
   {
