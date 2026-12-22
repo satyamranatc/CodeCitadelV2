@@ -88,7 +88,9 @@ export function LiveLobby({
   className,
   teacherName,
   schedule,
-  meetConfigured,
+  meetConfigured: initialMeetConfigured,
+  googleConnected,
+  googleEmail,
   canTeach,
   archived,
 }: {
@@ -97,31 +99,60 @@ export function LiveLobby({
   teacherName: string;
   schedule: string;
   meetConfigured: boolean;
+  googleConnected?: boolean;
+  googleEmail?: string | null;
   canTeach: boolean;
   archived: boolean;
 }) {
   const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000 }), live = data?.live;
+  const [meetReady, setMeetReady] = useState(initialMeetConfigured);
+  const [settingUp, setSettingUp] = useState(false);
+
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
+
+  const quickSetupMeet = async () => {
+    setSettingUp(true);
+    try {
+      const res = await fetch(`/api/classrooms/${classId}/meeting/setup`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        toast.error(json.error ?? "Could not set up Google Meet space.");
+        return;
+      }
+      setMeetReady(true);
+      toast.success("Reusable Google Meet space is ready for this class!");
+      router.refresh();
+    } catch {
+      toast.error("Could not reach the server.");
+    } finally {
+      setSettingUp(false);
+    }
+  };
 
   if (!canTeach) {
     return (
-      <Panel className="p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5">
+      <Panel className="overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-brand via-brand-mid to-brand-pale" />
+        <div className="flex flex-wrap items-center justify-between gap-5 p-6 sm:p-7">
+          <div className="flex items-start gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
               <Video className="size-6" aria-hidden />
             </span>
-            <div>
+            <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl text-ink">{className}</h2>
                 <Badge>Waiting for teacher</Badge>
               </div>
-              <p className="mt-1 text-sm text-muted">
+              <p className="text-sm text-muted">
                 Instructor: <strong className="font-medium text-ink">{teacherName}</strong>
                 {schedule ? ` · ${schedule}` : ""}
               </p>
-              <p className="mt-2 text-sm text-muted">
-                Your teacher hasn&rsquo;t started today&rsquo;s live session yet. This page will switch over automatically the moment class begins.
+              <p className="pt-1 text-sm text-muted">
+                Your teacher hasn&rsquo;t started today&rsquo;s live session yet. This page switches over automatically the moment class begins.
               </p>
             </div>
           </div>
@@ -132,37 +163,59 @@ export function LiveLobby({
   }
 
   return (
-    <Panel className="p-6 sm:p-8 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
-            <Video className="size-6" aria-hidden />
-          </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl text-ink">Start a live class</h2>
-              {meetConfigured ? (
-                <Badge tone="brand">Google Meet ready</Badge>
-              ) : (
-                <Badge tone="warn">Google Meet not configured</Badge>
-              )}
+    <Panel className="overflow-hidden">
+      <div className="h-1.5 w-full bg-gradient-to-r from-brand via-brand-mid to-brand-pale" />
+      <div className="space-y-5 p-6 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
+              <Video className="size-6" aria-hidden />
+            </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl text-ink">Start a live class</h2>
+                {meetReady ? (
+                  <Badge tone="brand">Google Meet ready</Badge>
+                ) : googleConnected ? (
+                  <Badge tone="warn">Meet space not created yet</Badge>
+                ) : (
+                  <Badge>Google Meet not connected</Badge>
+                )}
+              </div>
+              <p className="text-sm text-muted">
+                {schedule ? `Scheduled: ${schedule}` : "No timings set yet"}
+                {googleConnected && googleEmail ? ` · Connected as ${googleEmail}` : ""}
+              </p>
             </div>
-            <p className="mt-1 text-sm text-muted">
-              {schedule ? `Scheduled: ${schedule}` : "No schedule set yet"} · Reuses one dedicated meeting space and posts a live card in Stream automatically.
-            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!meetReady && googleConnected && !archived && (
+              <Button type="button" variant="secondary" size="sm" disabled={settingUp} onClick={quickSetupMeet}>
+                {settingUp ? "Creating space..." : "Create Meet space now"}
+              </Button>
+            )}
+            <LinkButton variant="quiet" size="sm" href={`/classes/${classId}/settings#live-meeting`}>
+              {meetReady ? "Meet settings" : "Configure Google Meet"}
+            </LinkButton>
           </div>
         </div>
-        {!meetConfigured && (
-          <LinkButton variant="secondary" size="sm" href={`/classes/${classId}/settings#live-meeting`}>
-            Configure Google Meet
-          </LinkButton>
-        )}
+
+        <div className="rounded-2xl border border-line bg-sunken/50 p-4 sm:p-5">
+          {archived ? (
+            <p className="text-sm text-muted">Restore this class in Settings first to start a live session.</p>
+          ) : (
+            <div className="space-y-3">
+              <StartForm classId={classId} meetConfigured={meetReady} refresh={() => void mutate()} />
+              <p className="text-xs text-muted">
+                {meetReady
+                  ? "Starting opens your reusable Google Meet room in a dedicated window, posts a live card in Stream, and opens Code Citadel's live polls, chat, and coding lab."
+                  : "You can start Code Citadel's live room now, or click 'Create Meet space now' above so Google Meet launches automatically too."}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
-      {archived ? (
-        <p className="text-sm text-muted">Restore this class first to start a live session.</p>
-      ) : (
-        <StartForm classId={classId} meetConfigured={meetConfigured} refresh={() => void mutate()} />
-      )}
     </Panel>
   );
 }
