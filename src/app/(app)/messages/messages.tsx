@@ -6,7 +6,7 @@ import { requirePageUser } from "@/lib/session";
 import { aethriaFor, blockedPeople, chatRows, chatWith, messagesShut } from "@/server/messages";
 
 /** Both addresses show the same screen: the list, and the chat that is open, if any. */
-export async function Messages({ with: other }: { with?: string }) {
+export async function Messages({ with: other, say }: { with?: string; say?: string }) {
   const user = await requirePageUser();
   await connectDb();
   const shut = await messagesShut(user);
@@ -14,5 +14,5 @@ export async function Messages({ with: other }: { with?: string }) {
   const soon = chatRows(user), [rows, chat, blocked, helper] = await Promise.all([soon, other ? chatWith(user, other) : null, blockedPeople(user), aethriaFor(user, soon)]);
   // Your own link, or someone who has left: the list is more use than a page that says nothing is here.
   if (other && !chat) redirect("/messages");
-  return <Messenger helper={helper} rows={rows} chat={chat} blocked={blocked} />;
+  return <Messenger helper={helper} rows={rows} chat={chat} blocked={blocked} say={say} />;
 }

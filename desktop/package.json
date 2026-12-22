@@ -1,7 +1,7 @@
 {
   "name": "codecitadel-desktop",
   "productName": "CodeCitadel",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "CodeCitadel by The Prime Step, as an app for Windows and Mac",
   "author": "The Prime Step",
@@ -21,6 +21,13 @@
     "files": [
       "main.js",
       "rules.js",
+      "strip.html",
+      "shape.js",
+      "notch.js",
+      "notch-preload.js",
+      "notch-view.js",
+      "notch.css",
+      "notch.html",
       "offline.html"
     ],
     "protocols": [

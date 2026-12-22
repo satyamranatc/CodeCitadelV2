@@ -42,7 +42,7 @@ export function BlockButton({ id, name, on }: { id: string; name: string; on: bo
     : <ActionButton variant="quiet" confirm={{ title: `Block ${first(name)}?`, body: "You won’t get messages from each other, and you won’t see each other’s posts and replies. They aren’t told. You can undo this whenever you like.", cta: "Block" }} action={setBlock.bind(null, { id, on: true })}>Block</ActionButton>;
 }
 
-export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
+export function Messenger({ rows: given, chat, blocked, helper, say = "" }: { /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
   const [rows, setRows] = useState(given), [from, setFrom] = useState(given), open = chat?.person.id;
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [search, setSearch] = useState("");
@@ -219,7 +219,7 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
       </section>
 
       {chat ? (
-        <Thread key={`${chat.person.id}${chat.blocked}`} chat={chat} onRows={setRows} />
+        <Thread key={`${chat.person.id}${chat.blocked}`} chat={chat} onRows={setRows} say={say} />
       ) : (
         <div className="hidden flex-1 place-items-center bg-sunken/25 p-8 text-center text-muted lg:grid">
           <div className="max-w-xs">
@@ -233,7 +233,7 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
   );
 }
 
-function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => void }) {
+function Thread({ chat, onRows, say }: { say: string; chat: ChatView; onRows: (r: ChatRow[]) => void }) {
   const { person } = chat, name = first(person.name), router = useRouter(), following = useAction();
   const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [sending, setSending] = useState<{ key: number; text: string }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false), [picked, setPicked] = useState<MessageView | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -452,7 +452,7 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
           )}
         </div>
       ) : (
-        <Composer name={name} lost={lost} send={send} />
+        <Composer name={name} lost={lost} send={send} say={say} />
       )}
       <Options m={picked} name={name} close={() => setPicked(null)} onGone={(id) => setMessages((x) => x.filter((y) => y.id !== id))} />
     </section>
@@ -460,8 +460,8 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
 }
 
 /** The box you write in. It keeps its own words, so typing never draws the conversation above it again. */
-function Composer({ name, lost, send }: { name: string; lost: boolean; send: (text: string) => Promise<boolean> }) {
-  const [draft, setDraft] = useState(""), [emojiOpen, setEmojiOpen] = useState(false), [emojiTab, setEmojiTab] = useState(0);
+function Composer({ name, lost, send, say }: { say: string; name: string; lost: boolean; send: (text: string) => Promise<boolean> }) {
+  const [draft, setDraft] = useState(say), [emojiOpen, setEmojiOpen] = useState(false), [emojiTab, setEmojiTab] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null), emojiRef = useRef<HTMLDivElement>(null);
   const go = async () => { const text = draft; if (!text.trim()) return; setDraft(""); setEmojiOpen(false); if (!(await send(text))) setDraft((d) => d || text); };
 

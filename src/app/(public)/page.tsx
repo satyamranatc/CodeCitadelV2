@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Citadel } from "@/components/citadel";
+import { ArrowDown } from "@/components/icons";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { Story } from "@/components/story";
@@ -61,6 +62,10 @@ const QUESTIONS = [
   ["What happens if my internet drops during an exam?", "Keep going. Your answers stay on your device and are sent when you're back online. The timer keeps running, and your teacher can add time."],
   ["How are exams kept fair?", "Questions and options are shuffled for each student. Your teacher can see if you leave the exam, paste text or open it on a second device."],
 ];
+
+/** The apps, each always at its newest. */
+const APPS: [name: string, what: string, href: string][] = [["Android", "phone, tablet", ANDROID_APP], ["Windows", "10, 11", WINDOWS_APP], ["Mac", "Apple, Intel", MAC_APP]];
+const PICTURE = "CodeCitadel on a MacBook, where Aethria hangs from the notch, and on a Windows laptop, a tablet, an iPhone and an Android phone";
 
 const H2 = "text-[2rem] leading-[1.08] tracking-[-0.022em] sm:text-5xl lg:text-[3.5rem]", GAP = "py-20 sm:py-28 lg:py-32";
 const WIDE = "mx-auto max-w-7xl px-4 sm:px-8";
@@ -141,23 +146,23 @@ export default function Landing() {
       </section>
 
       <section id="app" className={`${WIDE} scroll-mt-20 pb-20 sm:pb-28`}>
-        <div data-reveal className="grid gap-x-12 overflow-hidden rounded-3xl bg-brand-soft lg:grid-cols-[1fr_34rem]">
-          <div className="px-6 py-12 sm:px-14 sm:py-16">
-            <h2 className={`${H2} max-w-[16ch]`}>Your class, on your phone and laptop.</h2>
-            <p className="mt-5 max-w-[46ch] text-lg text-muted">The same account, for Android, Windows and Mac.</p>
-            <div className="mt-8 flex flex-wrap gap-3"><a href={ANDROID_APP} className={buttonClass("primary", "md", "min-h-13! px-6! text-lg")}>Download for Android</a><a href={WINDOWS_APP} className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>Download for Windows</a><a href={MAC_APP} className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>Download for Mac</a></div>
-            <details className="group mt-6 max-w-[52ch]">
-              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2.5 font-medium [&::-webkit-details-marker]:hidden">How to install it<span aria-hidden className="text-2xl leading-none text-muted transition-transform group-open:rotate-45">+</span></summary>
+        <div data-reveal className="overflow-hidden rounded-[2rem] bg-brand-soft px-4 pt-12 pb-10 text-center sm:px-10 sm:pt-16 sm:pb-14">
+            <h2 className={`${H2} mx-auto max-w-[18ch] text-balance`}>Your class, on every screen you have</h2>
+            <p className="mx-auto mt-5 max-w-[52ch] text-balance text-lg text-muted sm:text-xl">Begin on your laptop, go on from your phone. One account keeps your classes, homework and marks together.</p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">{APPS.map(([name, what, href]) => <a key={name} href={href} className={buttonClass("secondary", "md", "min-h-13! w-full border-transparent! px-6! text-lg sm:w-auto")}><ArrowDown className="size-5 text-brand-strong" aria-hidden />{name}<span className="text-base font-normal text-muted">{what}</span></a>)}</div>
+            <Image src="/devices.webp" alt={PICTURE} width={2480} height={1320} sizes="(min-width: 1280px) 1160px, 92vw" className="mx-auto mt-10 h-auto w-full max-w-[72.5rem] max-sm:hidden" />
+            <Image src="/devices-tall.webp" alt={PICTURE} width={1440} height={1400} sizes="92vw" className="mt-8 h-auto w-full sm:hidden" />
+            <p className="mx-auto mt-8 max-w-[56ch] text-balance text-lg text-muted"><strong className="font-semibold text-ink">New on Mac: Aethria lives in the notch.</strong> It tells you when class starts, keeps time while you study, and comes back when you pull it down.</p>
+            <details className="group mx-auto mt-4 max-w-[52ch] text-left">
+              <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-2.5 font-medium [&::-webkit-details-marker]:hidden">How to install it<span aria-hidden className="text-2xl leading-none text-muted transition-transform group-open:rotate-45">+</span></summary>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-muted marker:font-semibold marker:text-ink">
                 <li>Open the file once it has downloaded.</li>
                 <li>If your phone asks, allow installing apps from your browser. If Windows says it doesn&rsquo;t know the app, choose More info, then Run anyway.</li>
                 <li>On a Mac, drag CodeCitadel to Applications. The first time, macOS says it can&rsquo;t check the app: open System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
                 <li>Sign in as you do here.</li>
               </ol>
-              <p className="mt-4 text-muted">On iPhone, open this site in Safari, tap Share, then Add to Home Screen.</p>
+              <p className="mt-4 text-muted">On iPhone or iPad, open this site in Safari, tap Share, then Add to Home Screen.</p>
             </details>
-          </div>
-          <div className="flex items-center justify-center gap-4 px-5 pb-12 sm:gap-6 lg:py-14 lg:pr-14 lg:pl-0"><Image src="/phone-android.webp" alt="The Android app's home screen, with classes, this week and an assignment" width={520} height={1081} sizes="240px" className="h-auto w-1/2 max-w-60 transition-transform duration-500 ease-out hover:-translate-y-3 hover:-rotate-2" /><Image src="/phone-iphone.webp" alt="CodeCitadel on an iPhone, showing a syllabus and the class happening now" width={520} height={1064} sizes="240px" className="mt-12 h-auto w-1/2 max-w-60 transition-transform duration-500 ease-out hover:-translate-y-3 hover:rotate-2" /></div>
         </div>
       </section>
 

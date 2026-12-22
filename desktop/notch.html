@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>Aethria</title>
+<link rel="stylesheet" href="notch.css">
+<svg id="rope" aria-hidden="true"><path/></svg>
+<div id="aethria" data-mood="calm">
+  <svg viewBox="0 0 120 132" aria-hidden="true">
+    <defs>
+      <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset=".5" stop-color="#6d5ef0"/><stop offset="1" stop-color="#59c8f0"/></linearGradient>
+      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset=".5" stop-color="#5cc9f5"/><stop offset="1" stop-color="#e3a6f5"/></linearGradient>
+    </defs>
+    <g class="all">
+      <g class="crown"><ellipse cx="60" cy="13" rx="17" ry="4.5" fill="none" stroke="#e0b040" stroke-width="2.6"/><path d="M60 3l1.7 3.6 3.9.5-2.9 2.7.8 3.9-3.5-1.9-3.5 1.9.8-3.9-2.9-2.7 3.9-.5z" fill="#f2c94c"/></g>
+      <path d="M44 106q-2 12-9 13h16q3-5 3-13zM76 106q2 12 9 13H69q-3-5-3-13z" fill="#4f46e5"/>
+      <path d="M49 28Q60 17 71 28L99 96q4 14-11 15H32q-15-1-11-15z" fill="url(#b)"/>
+      <path d="M49 28Q60 17 62 24L45 80 21 97z" fill="#fff" opacity=".2"/><path d="M71 28l28 68-17-9z" fill="#312e81" opacity=".12"/>
+      <g class="left"><path d="M22 90C8 88 5 78 9 72" fill="none" stroke="#6d6cf0" stroke-width="7" stroke-linecap="round"/></g>
+      <path d="M20 92c14-13 26 6 40-2s24-14 41-4" fill="none" stroke="url(#w)" stroke-width="9" stroke-linecap="round"/>
+      <g class="right"><path d="M99 87c12-1 15-10 12-18" fill="none" stroke="#e3a6f5" stroke-width="7" stroke-linecap="round"/></g>
+      <g fill="#ffb3d1" opacity=".75"><ellipse cx="41" cy="73" rx="5" ry="3"/><ellipse cx="79" cy="73" rx="5" ry="3"/></g>
+      <g class="open"><g class="blink"><ellipse cx="49" cy="62" rx="7" ry="8.5" fill="#fff"/><ellipse cx="71" cy="62" rx="7" ry="8.5" fill="#fff"/><g class="look"><circle cx="49" cy="63" r="4.4" fill="#1e1b4b"/><circle cx="71" cy="63" r="4.4" fill="#1e1b4b"/><circle cx="50.6" cy="61" r="1.5" fill="#fff"/><circle cx="72.6" cy="61" r="1.5" fill="#fff"/></g></g></g>
+      <path class="happy" d="M43 65q6-7 12 0M65 65q6-7 12 0" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round"/>
+      <path class="shut" d="M43 63q6 5 12 0M65 63q6 5 12 0" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round"/>
+      <path class="cross" d="M44 58l9 9m0-9l-9 9M67 58l9 9m0-9l-9 9" fill="none" stroke="#1e1b4b" stroke-width="2.6" stroke-linecap="round"/>
+      <path class="smile" d="M54 74q6 7 12 0" fill="none" stroke="#1e1b4b" stroke-width="2.8" stroke-linecap="round"/>
+      <ellipse class="oh" cx="60" cy="77" rx="4" ry="5" fill="#1e1b4b"/><circle class="dot" cx="60" cy="76" r="2.2" fill="#1e1b4b"/>
+    </g>
+    <path class="bolt" d="M96 6 82 32h11l-7 22 24-31H98l8-17z" fill="#f2c94c"/>
+    <g class="zs" fill="#a5b4fc" font-weight="700" font-family="system-ui"><text x="88" y="36" font-size="15">z</text><text x="100" y="22" font-size="20">z</text></g>
+  </svg>
+</div>
+<div id="island" data-state="closed">
+  <svg id="edge" aria-hidden="true"><path pathLength="1"/></svg>
+  <div class="mini" aria-hidden="true"><i></i><i></i></div>
+  <div class="live"><span class="eyes" aria-hidden="true"><i></i><i></i></span><b id="clock"></b></div>
+  <button class="say" type="button"><strong></strong><span></span></button>
+  <section class="home" aria-label="Aethria">
+    <button class="next" type="button"><strong></strong><span></span></button>
+    <form><input name="q" maxlength="500" autocomplete="off" placeholder="Ask Aethria anything" aria-label="Ask Aethria anything"><button aria-label="Ask"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+    <div class="row"><button type="button" id="focus">Focus, 25 min</button><button type="button" id="play">Catch stars</button><button type="button" id="app">Open app</button></div>
+  </section>
+  <section class="game" aria-label="Catch stars"><canvas></canvas><p><b id="score">0</b><span id="left">30</span></p><div class="over"><strong></strong><span></span><div class="row"><button type="button" id="again">Play again</button><button type="button" id="stop">Done</button></div></div></section>
+</div>
+<script src="notch-view.js"></script>
+</html>

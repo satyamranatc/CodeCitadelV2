@@ -6,7 +6,8 @@
 <style>
   :root { color-scheme: light dark; --bg: #f7f8fc; --surface: #fff; --line: #e2e8f0; --ink: #0f172a; --muted: #475569; --brand: #4f46e5; --strong: #4338ca; --on: #fff; --pale: #c7d2fe; --shade: #4f46e533; }
   @media (prefers-color-scheme: dark) { :root { --bg: #000; --surface: #0c0c0f; --line: #2a2a32; --ink: #fff; --muted: #b4b8c4; --brand: #818cf8; --strong: #6366f1; --on: #0b0a24; --pale: #3730a3; } }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 17px/1.55 "Segoe UI", system-ui, sans-serif; }
+  html::before { content: ""; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 17px/1.55 -apple-system, "Segoe UI", system-ui, sans-serif; }
   main { display: none; box-sizing: border-box; width: min(27rem, calc(100vw - 2rem)); padding: 2.5rem 2rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); text-align: center; }
   main#signin-wait:target, main#signin:target, main#offline:target { display: block; }
   svg { width: 7rem; height: 7rem; } h1 { margin: 1rem 0 .4rem; font-size: 1.6rem; line-height: 1.2; } p { margin: 0 0 1.6rem; color: var(--muted); }
