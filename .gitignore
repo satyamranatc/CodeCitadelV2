@@ -53,3 +53,6 @@ exam-expiry-backup.json
 # Google keys for push notifications: the service account is a secret
 /mobile/*service-account*.json
 /mobile/*firebase-adminsdk*.json
+
+# local generated docs / audits
+/PLATFORM_MAP.md

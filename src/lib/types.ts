@@ -6,6 +6,7 @@ import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./
 import type { Types } from "mongoose";
 import type { Place } from "./speaking/rules";
 import type { PermissionOverrides, Role } from "./rbac";
+import type { NotebookAiReview, NotebookConfig } from "./notebook-templates";
 
 export type Id = Types.ObjectId;
 export type AnyId = Id | string;
@@ -202,6 +203,8 @@ export interface ClassworkDoc {
   code?: CodeTask | null;
   /** Set for homework picked from Practice: what to solve, such as `logic:ID`, `data:ID` or `design:ID`. */
   practice?: string[];
+  /** Set for theory/writing notebook assignments with topics, criteria, and paper theme. */
+  notebook?: NotebookConfig | null;
 }
 export interface SubmissionDoc {
   _id: Id; classwork: Id; batch: Id; student: Id; text: string; links: LinkItem[];
@@ -211,6 +214,10 @@ export interface SubmissionDoc {
   check?: { rows: CheckRow[]; passed: number; total: number; marks: number | null; at: Date } | null;
   /** Homework from Practice that was finished and marked by itself. Marks a teacher gives clear it. */
   auto?: boolean;
+  /** Rich HTML content authored in the digital notebook (sanitized). */
+  notebookHtml?: string;
+  /** AI evaluation of a notebook submission. */
+  aiReview?: NotebookAiReview | null;
 }
 export interface CommentDoc {
   _id: Id; batch: Id; parent: Id; author: Id; text: string;

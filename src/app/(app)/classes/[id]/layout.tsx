@@ -22,7 +22,7 @@ export default async function ClassLayout({ children, params }: LayoutProps<"/cl
       {batch.archivedAt && <p className="my-3 rounded-xl bg-warn-soft px-4 py-3 text-warn">This class is archived.</p>}
       <Tabs items={[
         // What is used every day comes first. The rest is looked up now and then.
-        { href: base, label: "Stream" }, { href: `${base}/live`, label: "Live class", live: Boolean(live), also: `${base}/labs` }, { href: `${base}/classwork`, label: "Classwork" },
+        { href: base, label: "Stream" }, { href: `${base}/live`, label: "Live class", live: Boolean(live), also: `${base}/labs` }, { href: `${base}/classwork`, label: "Homeworks & Assignments" },
         { href: `${base}/lectures`, label: "Lectures" }, { href: `${base}/syllabus`, label: "Syllabus" }, { href: `${base}/notes`, label: "Notes" }, { href: `${base}/attendance`, label: "Attendance" },
         ...(canTeach ? [{ href: `${base}/grades`, label: "Grades" }] : []), { href: `${base}/people`, label: "People" }, ...(canTeach ? [{ href: `${base}/settings`, label: "Settings" }] : []),
       ]} />

@@ -1,12 +1,15 @@
 "use server";
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
+import { aiConfigured, evaluateNotebook } from "@/lib/ai";
 import { fromLocalInput } from "@/lib/format";
 import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
 import { Announcement, Batch, Classwork, Comment, Submission, Subject, User } from "@/lib/models";
+import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
 import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
@@ -168,27 +171,45 @@ const zCode = z.object({
   tests: z.array(z.object({ input: z.string().max(2000).default(""), output: z.string().max(3000, "An expected output can be at most 3,000 characters."), hidden: z.boolean().default(false) })).min(1, "Add at least one test.").max(12)
     .refine((t) => t.every((x) => x.output.trim()), "Every test needs an expected output."),
 });
+const zNotebook = z.object({
+  topics: z.array(z.string().trim().min(1).max(240)).max(25).default([]),
+  criteria: z.array(z.string().trim().min(1).max(200)).max(12).default([]),
+  templateId: z.string().trim().max(80).default(""),
+  theme: z.enum(["classic", "cream", "grid", "sky"]).default("cream"),
+});
 export async function saveClasswork(input: unknown) {
   const schema = z.object({
     id: zId, classworkId: zId.optional(), type: z.enum(["assignment", "material"]), title: zText(200, "Title"),
-    instructions: zOptional(10_000), topic: zOptional(80), links: zLinks, dueAt: zDate, allowLate: z.boolean().default(true),
+    instructions: zOptional(40_000), topic: zOptional(80), links: zLinks, dueAt: zDate, allowLate: z.boolean().default(true),
     points: z.number().min(1).max(1000).nullable().default(null), status: z.enum(["draft", "published"]),
     // Left out by the phone app, which then keeps the problem as it is.
     code: zCode.nullable().optional(),
     /** Homework picked from Practice. */
     practice: z.array(z.string().max(90)).max(MOST, `Pick at most ${MOST} questions.`).optional(),
+    /** Theory / writing notebook assignment configuration. */
+    notebook: zNotebook.nullable().optional(),
   });
-  return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, practice: picked, ...d }, user) => {
+  return run([...STAFF], schema, input, async ({ id, classworkId, dueAt, practice: picked, notebook, ...d }, user) => {
     const { batch } = await classForAction(id, user, true), old = classworkId ? await Classwork.findOne({ _id: classworkId, batch: id }).select("type status practice").lean<ClassworkDoc>() : null;
     if (user.role !== "admin" && (d.type === "material" || old?.type === "material")) throw new UserError(NOTES_ARE_ADMINS);
     const isAssignment = d.type === "assignment", practice = isAssignment ? picked && tidy(picked) : [];
     if (picked?.length && !practice?.length) throw new UserError("Those questions aren't in Practice any more. Pick again.");
-    const doc = { ...d, ...(practice && { practice }), ...(isAssignment && !practice?.length ? {} : { code: null }), dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null, points: isAssignment ? d.points : null };
+    const cleanInstructions = notebook ? sanitizeNotebookHtml(d.instructions) : d.instructions;
+    const notebookField = notebook !== undefined ? { notebook: isAssignment && !practice?.length && !d.code ? notebook : null } : {};
+    const doc = {
+      ...d,
+      instructions: cleanInstructions,
+      ...(practice && { practice }),
+      ...notebookField,
+      ...(isAssignment && !practice?.length && !notebook ? {} : { code: null }),
+      dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null,
+      points: isAssignment ? d.points : null,
+    };
     if (classworkId) await Classwork.updateOne({ _id: classworkId, batch: id }, doc);
     else classworkId = String((await Classwork.create({ ...doc, batch: id, createdBy: user.id }))._id);
     if (practice?.length || old?.practice?.length) { const now = await Classwork.findById(classworkId).lean<ClassworkDoc>(); if (now) await syncHomework(now, batch.students.map(String)); }
     // Only the first time it is published. Fixing a spelling mistake is no news.
-    if (d.status === "published" && old?.status !== "published") push(batch.students, { title: practice?.length ? "New homework" : isAssignment ? "New assignment" : "New notes in class", body: `${d.title}, ${batch.name}`, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders" });
+    if (d.status === "published" && old?.status !== "published") push(batch.students, { title: practice?.length ? "New homework" : notebook ? "New notebook assignment" : isAssignment ? "New assignment" : "New notes in class", body: `${d.title}, ${batch.name}`, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders" });
     refresh(id);
     return { message: d.status === "draft" ? "Draft saved" : "Published to the class", data: { id: classworkId } };
   });
@@ -208,33 +229,91 @@ export async function deleteClasswork(input: unknown) {
   });
 }
 
+async function gradeNotebookSubmission(batchId: string, classworkId: string, studentId: string) {
+  try {
+    const [work, sub] = await Promise.all([
+      Classwork.findOne({ _id: classworkId, batch: batchId }).lean<ClassworkDoc>(),
+      Submission.findOne({ classwork: classworkId, student: studentId }).lean<SubmissionDoc>(),
+    ]);
+    if (!work?.notebook || !sub || sub.status === "draft") return null;
+    const studentText = sub.notebookHtml ? notebookHtmlToText(sub.notebookHtml) : sub.text;
+    if (!studentText.trim()) return null;
+    const review = await evaluateNotebook({
+      title: work.title,
+      instructions: notebookHtmlToText(work.instructions || ""),
+      topics: work.notebook.topics ?? [],
+      criteria: work.notebook.criteria ?? [],
+      maxMarks: work.points ?? 100,
+      studentText,
+    });
+    if (!review) return null;
+    await Submission.updateOne({ _id: sub._id }, { $set: { aiReview: review } });
+    return review;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveWork(input: unknown) {
-  const schema = z.object({ id: zId, classworkId: zId, text: z.string().max(50_000).default(""), links: zLinks, turnIn: z.boolean() });
-  return run(["student"], schema, input, async ({ id, classworkId, text, links, turnIn }, user) => {
+  const schema = z.object({
+    id: zId,
+    classworkId: zId,
+    text: z.string().max(50_000).default(""),
+    notebookHtml: z.string().max(120_000).optional(),
+    links: zLinks,
+    turnIn: z.boolean(),
+  });
+  return run(["student", "tester"], schema, input, async ({ id, classworkId, text, notebookHtml, links, turnIn }, user) => {
     await classForAction(id, user);
     const work = await Classwork.findOne({ _id: classworkId, batch: id, type: "assignment", status: "published" }).lean<ClassworkDoc>();
     if (!work) throw new UserError("This assignment is no longer available.");
     if (work.practice?.length) throw new UserError("Solve the questions in Practice. This homework hands itself in.");
     const late = Boolean(work.dueAt && Date.now() > +new Date(work.dueAt));
     if (turnIn && late && !work.allowLate) throw new UserError("The due date has passed and late work isn't accepted.");
-    if (turnIn && !text.trim() && !links.length) throw new UserError("Add your answer or a link before turning in.");
+    const isNotebook = Boolean(work.notebook);
+    const cleanHtml = isNotebook ? sanitizeNotebookHtml(notebookHtml ?? "") : undefined;
+    const finalText = isNotebook ? (notebookHtmlToText(cleanHtml ?? "") || text) : text;
+    if (turnIn && !finalText.trim() && !links.length) {
+      throw new UserError(isNotebook ? "Write your notes in the notebook before turning in." : "Add your answer or a link before turning in.");
+    }
     const key = { classwork: classworkId, student: user.id };
     const current = await Submission.findOne(key).lean<SubmissionDoc>();
     if (current?.status === "turned_in" && !turnIn) throw new UserError("Unsubmit first to change your work.");
     await Submission.updateOne(key, {
-      $set: { text, links, ...(turnIn ? { status: "turned_in", turnedInAt: new Date(), late } : { status: "draft" }) }, $setOnInsert: { batch: id },
+      $set: {
+        text: finalText,
+        ...(isNotebook ? { notebookHtml: cleanHtml, aiReview: null } : {}),
+        links,
+        ...(turnIn ? { status: "turned_in", turnedInAt: new Date(), late } : { status: "draft" }),
+      },
+      $setOnInsert: { batch: id },
     }, { upsert: true });
+    if (turnIn && isNotebook && aiConfigured()) {
+      after(async () => {
+        await gradeNotebookSubmission(id, classworkId, user.id);
+      });
+    }
     refresh(id);
-    return { message: turnIn ? "Turned in" : "Draft saved" };
+    return { message: turnIn ? (isNotebook ? "Notebook turned in! AI evaluation is running." : "Turned in") : "Draft saved" };
   });
 }
 export async function unsubmitWork(input: unknown) {
-  return run(["student"], z.object({ id: zId, classworkId: zId }), input, async ({ id, classworkId }, user) => {
+  return run(["student", "tester"], z.object({ id: zId, classworkId: zId }), input, async ({ id, classworkId }, user) => {
     await classForAction(id, user);
     const done = await Submission.updateOne({ classwork: classworkId, student: user.id, status: "turned_in" }, { status: "draft", turnedInAt: null, late: false });
     if (!done.modifiedCount) throw new UserError("Your teacher has already returned this work.");
     refresh(id);
     return { message: "Unsubmitted. Turn it in again when you're ready." };
+  });
+}
+export async function evaluateStudentNotebook(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, classworkId: zId, studentId: zId }), input, async ({ id, classworkId, studentId }, user) => {
+    await classForAction(id, user, true);
+    if (!aiConfigured()) throw new UserError("AI evaluation is not configured on this server.");
+    const review = await gradeNotebookSubmission(id, classworkId, studentId);
+    if (!review) throw new UserError("Could not evaluate this notebook right now. Make sure the student has turned in written notes.");
+    refresh(id);
+    return { message: "AI evaluation updated", data: { review } };
   });
 }
 export async function returnWork(input: unknown) {

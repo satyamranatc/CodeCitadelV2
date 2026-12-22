@@ -257,14 +257,16 @@ export const Classwork = model<T.ClassworkDoc>("Classwork", new Schema({
   status: { type: String, enum: ["draft", "published"], default: "published" },
   code: { type: new Schema({ lang: String, starter: str(), solution: str(), tests: [new Schema({ input: str(), output: str(), hidden: Boolean }, { _id: false })] }, { _id: false }) },
   practice: { type: [String], default: undefined },
+  notebook: { type: new Schema({ topics: [String], criteria: [String], templateId: str(), theme: str("classic") }, noId), default: null },
 }, timestamps), "classwork");
 
 export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
-  classwork: ref("Classwork"), batch: ref("Batch"), student: ref("User"), text: str(), links: [link],
+  classwork: ref("Classwork"), batch: ref("Batch"), student: ref("User"), text: str(), notebookHtml: str(), links: [link],
   status: { type: String, enum: ["draft", "turned_in", "returned"], default: "draft" },
   turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
   grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
   check: { type: new Schema({ rows: [new Schema({ pass: Boolean, hidden: Boolean, input: str(), expected: str(), got: str(), err: str(), ended: String, worth: Number }, { _id: false })], passed: Number, total: Number, marks: { type: Number, default: null }, at: Date }, { _id: false }) },
+  aiReview: { type: new Schema({ marks: num(), maxMarks: num(), summary: str(), strengths: [String], improvements: [String], criteriaScores: [new Schema({ name: str(), score: num(), max: num(), note: str() }, noId)], at: Date }, noId), default: null },
   auto: Boolean,
 }, timestamps), "classworksubmissions");
 
