@@ -223,6 +223,7 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
   attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
   meetingProvider: { type: String, enum: ["citadel", "google-meet"], default: "citadel" },
+  direct: Boolean,
   streamAnnouncementId: { type: Ref, ref: "Announcement", default: null },
   conferenceRecordName: str(),
   meetJoins: [new Schema({
@@ -239,7 +240,7 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
 }, timestamps));
 export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
 
-export const LiveSignal = model<Omit<Signal, "at"> & { _id: string; at: Date }>("LiveSignal", new Schema({ _id: String, from: String, to: String, kind: String, sdp: str(), at: Date }), "livesignals");
+export const LiveSignal = model<Omit<Signal, "at"> & { _id: string; at: Date }>("LiveSignal", new Schema({ _id: String, from: String, to: String, kind: String, sdp: str(), at: Date, name: String, staff: Boolean }), "livesignals");
 
 export const LiveActivity = model<T.LiveActivityDoc>("LiveActivity", new Schema({
   session: ref("LiveSession"), batch: ref("Batch"),

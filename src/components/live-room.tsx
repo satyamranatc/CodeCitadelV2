@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import useSWR from "swr";
 import { fmtTimeShort, plural } from "@/lib/format";
 import { newer, type Signal } from "@/lib/live-sync";
-import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, muteStudents, sayLive, startLive, unsayLive } from "@/server/actions/live";
+import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, sayLive, startLive, unsayLive } from "@/server/actions/live";
 import type { LiveRoom as Room, LiveState } from "@/server/live";
 import type { LiveCode, LiveCodes } from "@/server/live-lab";
 import { ActionButton, CodeInput, failed, useAction } from "./client";
@@ -136,8 +136,8 @@ export function LiveRoom({
   }, [room, canTeach, classId, mutate]);
   const go = useCallback((t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); }, [classId]);
   // The video belongs to the whole site (live-dock.tsx). This page starts it and gives it a place, and it goes on when the page is left.
-  const video = useLiveVideo(), session = room?.id ?? "", on = livekitReady && (video.state === "on" || video.state === "again");
-  useEffect(() => { if (!session) closeLive(); else if (livekitReady) openLive({ classId, sessionId: session, name: className, canTeach }); }, [session, livekitReady, classId, className, canTeach]);
+  const video = useLiveVideo(), session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
+  useEffect(() => { if (!session) closeLive(); else if (livekitReady) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct }); }, [session, livekitReady, classId, className, canTeach, me, starter, direct]);
   useEffect(() => { setPage({ back: () => go("screen"), told: () => void mutate() }); return () => setPage(null); }, [go, mutate]);
 
   if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
@@ -212,7 +212,7 @@ const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, re
         <aside className={cx("flex min-h-0 flex-col gap-3", pane === "questions" && "max-lg:hidden")}>
           {canTeach && <div role="group" aria-label="Beside the questions" className="flex shrink-0 rounded-xl bg-line/70 p-1 max-lg:hidden">{names.slice(1).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => show(k)} className={choice(side === k)}>{label}</button>)}</div>}
           <div className={cx("min-h-0 flex-1", side !== "chat" && "hidden")}><Chat classId={classId} messages={room.messages} canTeach={canTeach} refresh={refresh} /></div>
-          {canTeach && side === "people" && <People room={room} classId={classId} />}
+          {canTeach && side === "people" && <People room={room} />}
         </aside>
       </div>
     </div>
@@ -248,7 +248,7 @@ function Earlier({ a, first, canTeach, children }: { a: Activity; first: boolean
 }
 
 /** Who is here, and how each of them is doing in this class's closed questions. */
-function People({ room, classId }: { room: Room; classId: string }) {
+function People({ room }: { room: Room }) {
   const { hands, mics } = useLiveVideo(), turn = (id: string) => (hands.indexOf(id) + 1) || Infinity, small = "min-h-9! px-2!";
   const closed = room.activities.filter((a) => !a.open), here = room.roster.filter((s) => s.present).sort((a, b) => (turn(a.id) === turn(b.id) ? 0 : turn(a.id) - turn(b.id))), away = room.roster.filter((s) => !s.present);
   const score = (id: string) => { const own = closed.flatMap((a) => a.answers.filter((x) => x.student === id)); return { done: own.length, right: own.filter((x) => x.isCorrect).length }; };
@@ -257,7 +257,7 @@ function People({ room, classId }: { room: Room; classId: string }) {
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => { const r = score(s.id); return <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !s.present && "opacity-50")} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
           {hands.includes(s.id) && <Button size="sm" variant="secondary" className={small} title={`Lower ${s.name}’s hand`} onClick={() => liveDo.lower(s.id)}><Hand className="text-warn" aria-hidden /><span className="sr-only">Lower {s.name}’s hand</span></Button>}
-          {mics.includes(s.id) && <ActionButton size="sm" variant="quiet" className={small} action={() => muteStudents({ id: classId, student: s.id })}><Mic aria-hidden /><span className="sr-only">Mute {s.name}</span></ActionButton>}
+          {mics.includes(s.id) && <Button size="sm" variant="quiet" className={small} title={`Mute ${s.name}`} onClick={() => liveDo.mute(s.id)}><Mic aria-hidden /><span className="sr-only">Mute {s.name}</span></Button>}
           {closed.length > 0 && (s.present || r.done > 0) && <span className="num shrink-0 text-sm text-muted">{r.right} of {closed.length} right</span>}</li>; })}</ul></section>)}
       </div>
     </Panel>

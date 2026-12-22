@@ -4,7 +4,6 @@ import { LiveLobby } from "@/components/live-room";
 import { Code2 } from "@/components/icons";
 import { Badge, DateTile, List, Row, Section } from "@/components/ui";
 import { fmtDateTime, plural } from "@/lib/format";
-import { livekitConfigured } from "@/lib/livekit";
 import { User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { UserDoc } from "@/lib/types";
@@ -28,7 +27,7 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
         classId={id}
         teacherName={teacher?.name ?? "Teacher"}
         schedule={scheduleSummary(batch.slots)}
-        video={livekitConfigured()}
+        video
         canTeach={canTeach}
         archived={Boolean(batch.archivedAt)}
       />

@@ -1,0 +1,281 @@
+"use client";
+import { directPlan, pace, readDown, readUp, VIDEO_TAB, type Down, type Person, type Up } from "@/lib/live-direct";
+import type { Signal } from "@/lib/live-sync";
+import { MOVED, taste, type Call, type Picture, type Tile } from "./live-call";
+import { canWatch, ScreenReceiver, ScreenSender, streamPicture } from "./screen-codec";
+
+/** Someone watching, as the teacher's browser knows them. */
+interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout> }
+export type CallNews = Pick<Call, "state" | "why" | "weak" | "tiles" | "silent">;
+interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; joined: () => void }
+
+const GATHER_MS = 1500, ANSWER_MS = 12_000, LATE_MS = 5000, TALK = 0.02;
+/** More than this waiting to go out means the picture is falling behind the voice. */
+const FULL = 500_000, EMPTY = 64_000;
+const gathered = (pc: RTCPeerConnection) => new Promise<void>((done) => {
+  if (pc.iceGatheringState === "complete") return done();
+  const t = setTimeout(done, GATHER_MS);
+  pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); } });
+});
+
+/**
+ * The video of a small class with nobody in between. Our server only introduces the browsers (`/api/live/[id]/peer`); after that the
+ * teacher's sends its screen and the voices straight to each student's. Nothing is recorded or kept, here or on the way.
+ */
+export function directCall(o: Setup) {
+  const tab = VIDEO_TAB + crypto.randomUUID(), mine = `${o.me}.${tab}`, links = new Map<string, Link>(), hands = new Set<string>(), seen = new Map<string, number>();
+  const bin = document.createElement("div"); bin.hidden = true; document.body.append(bin);
+  let host = o.host, claimedAt = 0, state: CallNews["state"] = "connecting", why = "", weak = false, silent = false, over = false, told = false;
+  let events: EventSource | null = null, retry: ReturnType<typeof setTimeout> | undefined, tries = 0, target = "", drawing: ReturnType<typeof setTimeout> | undefined, roster = "";
+  let people: Person[] = [], micTrack: MediaStreamTrack | null = null, micOn = false, sound: AudioContext | null = null, micNode: MediaStreamAudioSourceNode | null = null, screenSound: MediaStreamAudioSourceNode | null = null, meter: AnalyserNode | null = null;
+  let sender: ScreenSender | null = null, ownScreen: Picture | null = null, receiver: ScreenReceiver | null = null, up: Link | null = null, load = { step: 0, bad: 0, good: 0 };
+
+  const draw = () => {
+    drawing = undefined; if (over) return;
+    if (host) {
+      const order = [...hands];
+      people = [{ id: o.me, name: o.name, teacher: true, mic: micOn, speaking: micOn && loud(meter), hand: 0 }, ...[...links.values()].filter((l) => l.say?.readyState === "open").map((l) => ({ id: l.id, name: l.name, teacher: l.staff, mic: l.mic, speaking: l.mic && speaking(l.receiver), hand: order.indexOf(l.id) + 1 }))];
+      const text = JSON.stringify({ t: "all", people } satisfies Down);
+      if (text !== roster) { roster = text; for (const l of links.values()) tell(l, text); }
+    }
+    const from = host ? o.me : up?.id;
+    const tiles: Tile[] = people.map((p) => ({ ...p, me: p.id === o.me, cam: null, screen: p.id !== from ? null : host ? ownScreen : receiver?.show ? receiver.picture : null }));
+    tiles.sort((a, b) => Number(b.teacher) - Number(a.teacher) || a.name.localeCompare(b.name));
+    o.news({ state, why, weak, silent, tiles });
+  };
+  const sync = () => { if (!drawing && !over) drawing = setTimeout(draw, 80); };
+  const set = (s: CallNews["state"], text = "") => { state = s; why = text; sync(); };
+  const tell = (l: Link | null, m: string | Down | Up) => { if (l?.say?.readyState === "open") try { l.say.send(typeof m === "string" ? m : JSON.stringify(m)); } catch { /* It is closing. */ } };
+  const post = (to: string, kind: Signal["kind"], sdp = "") => fetch(`/api/live/${o.classId}/peer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tab, to, kind, sdp }) }).then(async (r) => (r.ok ? ((await r.json()) as { at: number }).at : 0), () => 0);
+
+  /* Sound */
+  const context = () => {
+    if (sound) return sound;
+    sound = new AudioContext(); sound.onstatechange = () => { if (sound?.state === "running" && host) silent = false; sync(); };
+    void sound.resume().catch(() => {}); setTimeout(() => { if (sound?.state === "suspended" && host) { silent = true; sync(); } }, 800);
+    return sound;
+  };
+  const play = (l: Link, track: MediaStreamTrack) => {
+    const el = l.el ??= document.createElement("audio"), speaker = taste().speaker; el.autoplay = true; el.srcObject = new MediaStream([track]); bin.append(el);
+    if (speaker) void (el as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId?.(speaker).catch(() => {});
+    void el.play().catch((e: Error) => { if (e.name === "NotAllowedError") { silent = true; sync(); } });
+  };
+  /** Joins one student's voice to what everyone else hears, or takes it out. */
+  const hearAll = (l: Link, on: boolean) => {
+    l.mic = on; l.voice?.disconnect(); l.voice = undefined;
+    if (on && l.receiver) { l.voice = context().createMediaStreamSource(new MediaStream([l.receiver.track])); for (const x of links.values()) if (x !== l && x.ear) l.voice.connect(x.ear); }
+    sync();
+  };
+  const openMic = async (device = taste().mic) => {
+    const t = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(device && { deviceId: { ideal: device } }) } })).getAudioTracks()[0]!;
+    if (over) return void t.stop();
+    micTrack?.stop(); micTrack = t; micNode?.disconnect(); micNode = null; t.enabled = micOn;
+    t.onended = () => { if (micTrack === t) { micTrack = null; void setMic(false); } };
+    if (!host) return void (await voiceOf(up)?.replaceTrack(t));
+    const c = context(); micNode = c.createMediaStreamSource(new MediaStream([t])); meter = c.createAnalyser(); meter.fftSize = 512; micNode.connect(meter);
+    for (const l of links.values()) if (l.ear) micNode.connect(l.ear);
+  };
+  const voiceOf = (l: Link | null) => l?.pc.getTransceivers()[0]?.sender;
+  const setMic = async (on: boolean) => {
+    micOn = on;
+    try { if (on && !micTrack) await openMic(); } catch (err) { micOn = false; sync(); throw err; }
+    if (micTrack) micTrack.enabled = on;
+    if (!host) { tell(up, { t: "mic", on }); people = people.map((p) => (p.id === o.me ? { ...p, mic: on } : p)); }
+    sync();
+  };
+
+  /* The screen */
+  const watching = () => [...links.values()].filter((l) => l.pic?.readyState === "open");
+  const plan = () => directPlan(watching().length, taste(), load.step);
+  const fitScreen = () => sender?.use(plan());
+  const spread = (all: Uint8Array<ArrayBuffer>[], key: boolean) => {
+    for (const l of watching()) {
+      const waiting = l.pic!.bufferedAmount;
+      if (l.behind ? !key || waiting > EMPTY : waiting > FULL) { if (!l.behind) { l.behind = true; tell(l, { t: "slow", on: true }); } continue; }
+      if (l.behind) { l.behind = false; tell(l, { t: "slow", on: false }); }
+      try { for (const p of all) l.pic!.send(p); } catch { l.behind = true; }
+    }
+  };
+  const stopShare = () => {
+    if (!sender) return;
+    sender.close(); sender = null; ownScreen = null; screenSound?.mediaStream.getTracks().forEach((t) => t.stop()); screenSound?.disconnect(); screenSound = null; load = { step: 0, bad: 0, good: 0 }; weak = false;
+    for (const l of watching()) l.pic!.send(JSON.stringify({ off: true }));
+    sync();
+  };
+  const share = async () => {
+    if (sender) return stopShare();
+    const like = taste(), p = directPlan(1, like), stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: p.width }, height: { max: p.height }, frameRate: { max: p.fps } }, audio: true, selfBrowserSurface: "include", surfaceSwitching: "include" } as DisplayMediaStreamOptions);
+    if (over) return stream.getTracks().forEach((t) => t.stop());
+    if (!host) await claim();
+    const track = stream.getVideoTracks()[0]!, noise = stream.getAudioTracks()[0]; track.contentHint = like.moving ? "motion" : "detail";
+    track.onended = stopShare;
+    if (noise) { screenSound = context().createMediaStreamSource(new MediaStream([noise])); for (const l of links.values()) if (l.ear) screenSound.connect(l.ear); }
+    ownScreen = streamPicture(new MediaStream([track]));
+    sender = new ScreenSender(track, plan(), { show: (s) => { for (const l of watching()) l.pic!.send(JSON.stringify(s)); }, piece: spread, broke: () => { stopShare(); } });
+    sync();
+  };
+
+  /* Connections, on the side everybody watches */
+  const drop = (l: Link) => {
+    if (links.get(l.from) === l) links.delete(l.from);
+    if (up === l) up = null;
+    clearTimeout(l.late); l.voice?.disconnect(); l.ear?.disconnect(); l.el?.remove(); l.pc.close();
+    if (host) { if (![...links.values()].some((x) => x.id === l.id)) hands.delete(l.id); fitScreen(); }
+    sync();
+  };
+  const watch = (l: Link, gone: () => void) => {
+    l.pc.onconnectionstatechange = () => {
+      const s = l.pc.connectionState; clearTimeout(l.late);
+      if (s === "failed" || s === "closed") gone(); else if (s === "disconnected") l.late = setTimeout(gone, LATE_MS);
+    };
+  };
+  const answer = async (s: Signal) => {
+    const l: Link = { from: s.from, id: s.from.split(".")[0]!, name: s.name || "Student", staff: s.staff === true, pc: new RTCPeerConnection({ iceServers: o.ice }), mic: false, behind: false };
+    const old = links.get(s.from); if (old) drop(old);
+    links.set(s.from, l); watch(l, () => { if (links.get(s.from) === l) drop(l); });
+    const never = setTimeout(() => { if (l.say?.readyState !== "open" && links.get(s.from) === l) drop(l); }, ANSWER_MS + 3000);
+    l.pc.ondatachannel = ({ channel: ch }) => {
+      if (ch.label === "say") {
+        l.say = ch;
+        ch.onopen = () => {
+          clearTimeout(never);
+          // One person is in the video once. The newest tab wins.
+          for (const x of [...links.values()]) if (x !== l && x.id === l.id) { tell(x, { t: "moved" }); setTimeout(() => drop(x), 300); }
+          roster = ""; sync();
+        };
+        ch.onmessage = (e) => heard(l, readUp(e.data)); if (ch.readyState === "open") ch.onopen(new Event("open"));
+      } else if (ch.label === "pic") {
+        l.pic = ch; ch.bufferedAmountLowThreshold = EMPTY;
+        ch.onbufferedamountlow = () => { if (l.behind) sender?.key(); };
+        ch.onopen = () => { if (sender?.show) { ch.send(JSON.stringify(sender.show)); sender.key(); } fitScreen(); }; if (ch.readyState === "open") ch.onopen(new Event("open"));
+      }
+    };
+    try {
+      await l.pc.setRemoteDescription({ type: "offer", sdp: s.sdp });
+      const t = l.pc.getTransceivers()[0]; if (!t) throw new Error("no sound line");
+      t.direction = "sendrecv"; l.receiver = t.receiver; play(l, t.receiver.track);
+      l.ear = context().createMediaStreamDestination(); l.ear.channelCount = 1; micNode?.connect(l.ear); screenSound?.connect(l.ear);
+      for (const x of links.values()) if (x !== l && x.voice) x.voice.connect(l.ear);
+      await t.sender.replaceTrack(l.ear.stream.getAudioTracks()[0]!);
+      await l.pc.setLocalDescription(await l.pc.createAnswer()); await gathered(l.pc);
+      if (links.get(s.from) === l) await post(s.from, "answer", l.pc.localDescription!.sdp);
+    } catch { drop(l); }
+  };
+  const heard = (l: Link, m: Up | null) => {
+    if (!m) return;
+    if (m.t === "key") return sender?.key();
+    if (m.t === "mic") return hearAll(l, m.on);
+    if (m.t === "hand") { if (m.on === hands.has(l.id)) return; if (m.on) { hands.add(l.id); o.hand(l.name, l.id); } else hands.delete(l.id); return sync(); }
+    // Who teaches is said by our server when it introduces them, so no student can do this to another.
+    if (l.staff && (m.t === "lower" || m.t === "mute")) (m.t === "lower" ? lower : mute)(m.id || undefined);
+  };
+  const lower = (id?: string) => { if (!id) return; if (!host) return tell(up, { t: "lower", id }); if (hands.delete(id)) for (const l of links.values()) if (l.id === id) tell(l, { t: "lower" }); sync(); };
+  const mute = (id?: string) => { if (!host) return tell(up, { t: "mute", id: id ?? "" }); for (const l of links.values()) if (id ? l.id === id : !l.staff) { tell(l, { t: "mute" }); hearAll(l, false); } };
+
+  /** Says to the class "watch this browser". The server writes down when, so the last to say it is the one. */
+  const claim = async () => {
+    host = true; clearTimeout(retry); if (up) drop(up); receiver?.close(); receiver = null; people = []; hands.clear(); claimedAt = Infinity;
+    for (let wait = 1000; !over && host; wait = Math.min(15_000, wait * 2)) {
+      const at = await post("*", "host");
+      if (at) { claimedAt = at; listen(); if (micTrack) void openMic().catch(() => {}); set("on"); return; }
+      set("connecting", "Still trying to reach the class."); await new Promise((ok) => setTimeout(ok, wait));
+    }
+  };
+
+  /* Connections, on the side that watches */
+  const lost = () => { if (over || host) return; clearTimeout(retry); if (state === "on") set("again"); receiver?.close(); receiver = null; listen(); retry = setTimeout(() => void connect(), Math.min(15_000, 600 * 2 ** Math.min(5, tries)) * (0.6 + Math.random() * 0.8)); };
+  const connect = async () => {
+    if (over || host || !target) return;
+    if (up) drop(up);
+    const to = target, pc = new RTCPeerConnection({ iceServers: o.ice }), l: Link = { from: to, id: to.split(".")[0]!, name: "", staff: true, pc, mic: false, behind: false };
+    up = l; tries++;
+    const gone = () => { if (up === l) { drop(l); lost(); } }, never = setTimeout(() => { if (up !== l || l.say?.readyState === "open") return; why = tries < 3 ? "Waiting for your teacher’s screen." : "Your teacher’s browser isn’t answering. If the class has started, try another Wi-Fi or mobile data."; gone(); }, ANSWER_MS);
+    watch(l, gone);
+    try {
+      const t = pc.addTransceiver("audio", { direction: "sendrecv" }); play(l, t.receiver.track);
+      if (micTrack) await t.sender.replaceTrack(micTrack);
+      l.say = pc.createDataChannel("say"); l.pic = pc.createDataChannel("pic"); l.pic.binaryType = "arraybuffer";
+      l.say.onopen = () => {
+        clearTimeout(never); tries = 0; weak = false; set("on"); events?.close(); events = null;
+        if (micOn) tell(l, { t: "mic", on: true }); if (raisedByMe) tell(l, { t: "hand", on: true });
+        if (!told) { told = true; o.joined(); }
+      };
+      l.say.onclose = gone;
+      l.say.onmessage = (e) => { const m = readDown(e.data); if (m && up === l) said(m); };
+      const screen = receiver = new ScreenReceiver(() => tell(l, { t: "key" }));
+      l.pic.onmessage = (e: MessageEvent<string | ArrayBuffer>) => { if (up !== l) return; if (typeof e.data === "string") { screen.text(e.data); sync(); } else screen.piece(e.data); };
+      await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
+      if (up === l && !(await post(to, "offer", pc.localDescription!.sdp))) { clearTimeout(never); gone(); }
+    } catch { clearTimeout(never); gone(); }
+  };
+  let raisedByMe = false;
+  const said = (m: Down) => {
+    if (m.t === "all") people = m.people;
+    else if (m.t === "slow") weak = m.on;
+    else if (m.t === "mute") void setMic(false);
+    else if (m.t === "lower") raisedByMe = false;
+    else if (m.t === "moved") return finish(MOVED);
+    else if (m.t === "bye") { if (up) drop(up); target = ""; people = []; receiver?.close(); receiver = null; listen(); return set("connecting", "Your teacher stepped out of the video. It comes back by itself."); }
+    sync();
+  };
+
+  const meet = (s: Signal) => {
+    if (over || s.at <= (seen.get(s.from + s.kind) ?? 0)) return;
+    seen.set(s.from + s.kind, s.at);
+    if (s.kind === "host") {
+      if (host) {
+        if (s.at <= claimedAt) return;
+        // The same teacher opened another tab, or another teacher has started sharing.
+        if (s.from.startsWith(`${o.me}.`)) return finish(MOVED);
+        stopShare(); for (const l of [...links.values()]) drop(l); host = false; sound?.suspend().catch(() => {}); set("connecting");
+      }
+      target = s.from; tries = 0; clearTimeout(retry); retry = setTimeout(() => void connect(), Math.random() * 500); // a whole class answers at once
+    } else if (s.kind === "offer") { if (host && s.to === mine) void answer(s); }
+    else if (up?.from === s.from && up.pc.signalingState === "have-local-offer") { const l = up; l.pc.setRemoteDescription({ type: "answer", sdp: s.sdp }).catch(() => { if (up === l) { drop(l); lost(); } }); }
+  };
+  const listen = () => {
+    if (events || over) return;
+    const es = events = new EventSource(`/api/live/${o.classId}/stream?tab=${tab}`);
+    es.addEventListener("peer", (e) => meet(JSON.parse((e as MessageEvent<string>).data) as Signal));
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED && events === es) { events = null; setTimeout(() => { if (host || !up || state !== "on") listen(); }, 4000); } };
+  };
+  const finish = (text = "") => { if (over) return; if (text) { set("off", text); draw(); } close(); };
+
+  /** Twice a second is enough to see who is speaking and who can't keep up. */
+  let turn = 0;
+  const beat = setInterval(() => {
+    if (!host) return;
+    sync();
+    if (!sender || ++turn % 4) return;
+    const all = watching(), next = pace(load, all.filter((l) => l.behind).length, all.length), changed = next.step !== load.step;
+    load = next; if (changed) { weak = load.step > 0; fitScreen(); }
+  }, 500);
+  const bye = () => { if (host) for (const l of links.values()) tell(l, { t: "bye" }); };
+  window.addEventListener("pagehide", bye);
+  const close = () => {
+    if (over) return;
+    bye(); over = true; window.removeEventListener("pagehide", bye); clearInterval(beat); clearTimeout(retry); clearTimeout(drawing); events?.close(); events = null;
+    sender?.close(); sender = null; screenSound?.mediaStream.getTracks().forEach((t) => t.stop()); micTrack?.stop(); receiver?.close(); receiver = null;
+    for (const l of [...links.values()]) { clearTimeout(l.late); l.pc.close(); } links.clear(); if (up) { clearTimeout(up.late); up.pc.close(); } up = null;
+    void sound?.close().catch(() => {}); bin.remove();
+  };
+
+  if (!canWatch()) { state = "off"; why = "This browser is too old for the live screen. Update it, or open CodeCitadel in Chrome."; queueMicrotask(() => { draw(); close(); }); }
+  else if (host) { people = [{ id: o.me, name: o.name, teacher: true, mic: false, speaking: false, hand: 0 }]; void claim(); }
+  else { why = "Waiting for your teacher’s screen."; listen(); sync(); }
+
+  return {
+    close, share, lower, mute, setMic,
+    micOn: () => micOn, sharing: () => Boolean(sender),
+    hand: () => { if (host || !up) return; raisedByMe = !people.find((p) => p.id === o.me)?.hand; tell(up, { t: "hand", on: raisedByMe }); },
+    hear: () => { silent = false; void sound?.resume(); for (const el of bin.querySelectorAll("audio")) void el.play().catch(() => {}); sync(); },
+    device: async (kind: MediaDeviceKind, id: string) => {
+      if (kind === "audioinput") { if (micTrack) await openMic(id); }
+      else if (kind === "audiooutput") for (const el of bin.querySelectorAll("audio")) await (el as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId?.(id);
+    },
+    light: fitScreen,
+  };
+}
+const speaking = (r?: RTCRtpReceiver) => (r?.getSynchronizationSources?.()[0]?.audioLevel ?? 0) > TALK;
+const level = new Uint8Array(256);
+function loud(m: AnalyserNode | null) { if (!m) return false; m.getByteTimeDomainData(level); let top = 0; for (const x of level) top = Math.max(top, Math.abs(x - 128)); return top / 128 > TALK * 2; }

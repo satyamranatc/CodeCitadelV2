@@ -1,0 +1,88 @@
+import { screenPlan, type Taste } from "./live-fit";
+
+/**
+ * A class small enough to need no video company: the teacher's browser sends its screen and voices straight to each student's.
+ * The picture is made once and the same copy goes to everybody. Letting the browser make one for each student was measured on a
+ * MacBook Air: 12 students took all eight cores and arrived at 2 pictures a second. Made once, it takes about a tenth of one core.
+ */
+export const DIRECT_MOST = 15;
+/** Tabs that carry video introduce themselves under names of their own, so the lab's connections never answer them. */
+export const VIDEO_TAB = "v-";
+export const isVideoTab = (person: string) => person.split(".").at(-1)!.startsWith(VIDEO_TAB);
+
+/** What a teacher's home connection can be asked to send, shared between everybody watching. */
+const UPLOAD = 18_000_000;
+export const STEPS = 3;
+/** How the screen is sent to `n` people. `step` goes up when the internet can't keep up. Fewer pictures a second come before smaller letters. */
+export function directPlan(n: number, like: Pick<Taste, "light" | "moving">, step = 0) {
+  const p = screenPlan(like), bitrate = Math.round(Math.min(p.bitrate, UPLOAD / Math.max(1, n)) * 0.6 ** step);
+  if (bitrate >= 1_200_000) return { ...p, bitrate };
+  const small = bitrate < 600_000;
+  return { width: Math.min(p.width, small ? 1600 : 1920), height: Math.min(p.height, small ? 900 : 1080), fps: Math.min(p.fps, small ? 8 : 12), bitrate };
+}
+/** One slow student is that student's problem and is only sent less. When half the class falls behind, it is the teacher's own internet. */
+export function pace(was: { step: number; bad: number; good: number }, behind: number, all: number) {
+  const slow = all > 0 && behind * 2 >= all, bad = slow ? was.bad + 1 : 0, good = behind ? 0 : was.good + 1;
+  if (bad >= 2 && was.step < STEPS) return { step: was.step + 1, bad: 0, good: 0 };
+  if (good >= 15 && was.step > 0) return { step: was.step - 1, bad: 0, good: 0 };
+  return { step: was.step, bad, good };
+}
+
+/** A picture is cut into pieces a data channel takes. The first byte of each says where it belongs. */
+const PIECE = 60_000, FIRST = 1, LAST = 2, KEY = 4, MOST = 8_000_000;
+export function cut(frame: Uint8Array, key: boolean): Uint8Array<ArrayBuffer>[] {
+  const out: Uint8Array<ArrayBuffer>[] = [];
+  for (let at = 0; at === 0 || at < frame.length; at += PIECE) {
+    const part = frame.subarray(at, at + PIECE), p = new Uint8Array(part.length + 1);
+    p[0] = (at ? 0 : FIRST) | (at + PIECE >= frame.length ? LAST : 0) | (key ? KEY : 0); p.set(part, 1); out.push(p);
+  }
+  return out;
+}
+/** Puts the pieces together again. Gives a whole picture when the last one arrives. */
+export function joiner() {
+  let parts: Uint8Array[] = [], size = 0;
+  return (raw: ArrayBuffer): { key: boolean; data: Uint8Array<ArrayBuffer> } | null => {
+    const p = new Uint8Array(raw), flags = p[0] ?? 0;
+    if (flags & FIRST) { parts = []; size = 0; } else if (!parts.length) return null;
+    parts.push(p.subarray(1)); size += p.length - 1;
+    if (size > MOST) { parts = []; return null; }
+    if (!(flags & LAST)) return null;
+    const data = new Uint8Array(size); let at = 0;
+    for (const x of parts) { data.set(x, at); at += x.length; }
+    parts = [];
+    return { key: Boolean(flags & KEY), data };
+  };
+}
+
+export interface Person { id: string; name: string; teacher: boolean; mic: boolean; speaking: boolean; /** Their turn among the raised hands, from 1. */ hand: number }
+/** What a student's browser may say to the teacher's. `id` is only listened to from somebody who teaches the class. */
+export type Up = { t: "hand" | "mic"; on: boolean } | { t: "key" } | { t: "lower"; id: string } | { t: "mute"; id: string };
+/** What the teacher's says back. `slow` means this one connection isn't keeping up. */
+export type Down = { t: "all"; people: Person[] } | { t: "lower" } | { t: "mute" } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" };
+export type Show = { codec: string; w: number; h: number } | { off: true };
+
+const parse = (raw: unknown, most: number): Record<string, unknown> | null => {
+  if (typeof raw !== "string" || raw.length > most) return null;
+  try { const x = JSON.parse(raw) as unknown; return x && typeof x === "object" ? (x as Record<string, unknown>) : null; } catch { return null; }
+};
+const isId = (x: unknown): x is string => typeof x === "string" && x.length <= 40;
+/** These never pass our server, so a changed browser could send anything. Whatever isn't ours is dropped. */
+export function readUp(raw: unknown): Up | null {
+  const m = parse(raw, 300);
+  if (m?.t === "key") return { t: "key" };
+  if ((m?.t === "hand" || m?.t === "mic") && typeof m.on === "boolean") return { t: m.t, on: m.on };
+  return (m?.t === "lower" || m?.t === "mute") && isId(m.id) ? { t: m.t, id: m.id } : null;
+}
+export function readDown(raw: unknown): Down | null {
+  const m = parse(raw, 60_000);
+  if (m?.t === "lower" || m?.t === "mute" || m?.t === "moved" || m?.t === "bye") return { t: m.t };
+  if (m?.t === "slow") return { t: "slow", on: m.on === true };
+  if (m?.t !== "all" || !Array.isArray(m.people) || m.people.length > 200) return null;
+  const people = (m.people as (Partial<Record<keyof Person, unknown>> | null)[]).flatMap((p) => (p && isId(p.id) && typeof p.name === "string" ? [{ id: p.id, name: p.name.slice(0, 80), teacher: p.teacher === true, mic: p.mic === true, speaking: p.speaking === true, hand: Number.isSafeInteger(p.hand) ? (p.hand as number) : 0 }] : []));
+  return { t: "all", people };
+}
+export function readShow(raw: unknown): Show | null {
+  const m = parse(raw, 300), size = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) > 0 && (x as number) <= 8192;
+  if (m?.off === true) return { off: true };
+  return typeof m?.codec === "string" && size(m.w) && size(m.h) ? { codec: m.codec, w: m.w, h: m.h } : null;
+}

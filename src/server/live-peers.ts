@@ -14,5 +14,5 @@ export async function saveSignal(session: AnyId, s: Signal) {
   await LiveSession.updateOne({ _id: session }, { $set: { signalAt: new Date(s.at) } }, { timestamps: false });
 }
 export const signalsSince = async (session: AnyId, since: number): Promise<Signal[]> =>
-  (await LiveSignal.find({ _id: of(session), at: { $gt: new Date(since) } }).sort({ at: 1 }).limit(500).lean<(Omit<Signal, "at"> & { at: Date })[]>()).map(({ from, to, kind, sdp, at }) => ({ from, to, kind, sdp, at: +at }));
+  (await LiveSignal.find({ _id: of(session), at: { $gt: new Date(since) } }).sort({ at: 1 }).limit(500).lean<(Omit<Signal, "at"> & { at: Date })[]>()).map(({ from, to, kind, sdp, at, name, staff }) => ({ from, to, kind, sdp, at: +at, ...(name && { name }), ...(staff && { staff }) }));
 export const clearSignals = (session: AnyId) => LiveSignal.deleteMany({ _id: of(session) });

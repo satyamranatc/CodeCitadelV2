@@ -1,4 +1,5 @@
 import "server-only";
+import { isVideoTab } from "@/lib/live-direct";
 import type { Signal } from "@/lib/live-sync";
 import { LiveSession } from "@/lib/models";
 import type { LiveSessionDoc } from "@/lib/types";
@@ -32,7 +33,7 @@ const rooms = (shared.liveRooms ??= new Map<string, Room>());
 
 const seen = (lab: LabState, who: CodeListener, codes: LiveCode[]) => (who.all ? codes : codes.filter((c) => c.user === lab.host));
 const HELLO_MS = 20_000;
-const forMe = (who: CodeListener, s: Signal) => who.peer && (s.to === who.peer || (s.to === "*" && s.from !== who.peer));
+const forMe = (who: CodeListener, s: Signal) => who.peer && (s.to === who.peer || (s.to === "*" && s.from !== who.peer && isVideoTab(s.from) === isVideoTab(who.peer)));
 function introduce(room: Room, s: Signal) {
   const id = `${s.to}:${s.from}`;
   if ((room.signals.get(id)?.at ?? 0) >= s.at) return;

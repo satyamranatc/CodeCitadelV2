@@ -6,7 +6,8 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { draftLiveCode, draftLiveMcq } from "@/lib/ai";
 import { langOf } from "@/lib/labs";
-import { muteMics, roomOf } from "@/lib/livekit";
+import { DIRECT_MOST } from "@/lib/live-direct";
+import { livekitConfigured, muteMics, roomOf } from "@/lib/livekit";
 import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc, LiveSessionDoc } from "@/lib/types";
@@ -36,6 +37,8 @@ export async function startLive(input: unknown) {
         teacher: user.id,
         title: title || `${batch.name} live class`,
         meetingProvider: "citadel",
+        // A small class needs no video company. A large one would ask too much of the teacher's internet.
+        direct: batch.students.length <= DIRECT_MOST || !livekitConfigured(),
       });
       session = created.toObject();
       // Two taps, or two screens, can both find no class and start one. The first stays and the other goes.

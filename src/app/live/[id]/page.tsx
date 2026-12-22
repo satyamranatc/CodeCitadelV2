@@ -14,7 +14,7 @@ export default async function Live({ params, searchParams }: PageProps<"/live/[i
   const user = await requirePageUser(), { id } = await params, { tab } = await searchParams;
   const { batch, canTeach } = await classForPage(id, user), state = await liveState(batch._id, user.id, canTeach);
   if (!state.live) redirect(`/classes/${id}/live`);
-  const livekitReady = livekitConfigured();
+  const livekitReady = state.direct || livekitConfigured();
   const initialTab = tab === "lab" ? "lab" : tab === "discussion" || !livekitReady ? "discussion" : "screen";
   return (
     <LiveRoom

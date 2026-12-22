@@ -8,7 +8,8 @@ import { closeLive, reopenLive, useLiveDock, type LiveClass } from "./live-dock-
 import { cx } from "./ui";
 
 /** The video library is heavy, so it is fetched only inside a class that is live. */
-const Screen = dynamic(() => import("./citadel-live-screen"), { ssr: false, loading: () => <div className="grid size-full min-h-16 place-items-center bg-[#101418] px-4 text-white/70">Opening the live screen…</div> });
+const Opening = () => <div className="grid size-full min-h-16 place-items-center bg-[#101418] px-4 text-white/70">Opening the live screen…</div>;
+const Direct = dynamic(() => import("./live-direct"), { ssr: false, loading: Opening }), Kit = dynamic(() => import("./live-kit"), { ssr: false, loading: Opening });
 
 interface PipApi { requestWindow: (o: { width: number; height: number }) => Promise<Window> }
 const pipApi = () => (window as Window & { documentPictureInPicture?: PipApi }).documentPictureInPicture;
@@ -32,6 +33,7 @@ const PLACE: Record<Corner, string> = {
 
 function Docked({ at }: { at: LiveClass }) {
   const { slot, page, video } = useLiveDock(), router = useRouter(), path = usePathname(), frame = useRef<HTMLDivElement>(null);
+  const Screen = at.direct ? Direct : Kit;
   const [box] = useState(() => { const el = document.createElement("div"); el.className = "size-full"; return el; });
   const [pip, setPip] = useState<Window | null>(null), [corner, setCorner] = useState<Corner | null>(null);
   // On the class's own page the bottom right has the chat's Send button and the lab's output.

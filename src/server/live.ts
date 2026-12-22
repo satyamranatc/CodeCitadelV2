@@ -13,10 +13,10 @@ import { clearSignals } from "./live-peers";
 
 export async function endSession(id: AnyId, reason: "manual" | "idle-timeout") {
   const now = new Date();
-  const s = await LiveSession.findOneAndUpdate({ _id: id, status: "live" }, { status: "ended", endedAt: now, endReason: reason }).select("batch").lean<LiveSessionDoc>();
+  const s = await LiveSession.findOneAndUpdate({ _id: id, status: "live" }, { status: "ended", endedAt: now, endReason: reason }).select("batch direct").lean<LiveSessionDoc>();
   await LiveActivity.updateMany({ session: id, status: "open" }, { status: "closed", closedAt: now });
   // Closing the room sends everybody out of the video. Otherwise it would run on, minute by minute, in every open tab.
-  await Promise.all([clearSignals(id), closeLiveCard(id), s && closeRoom(roomOf(String(s.batch), String(id)))]);
+  await Promise.all([clearSignals(id), closeLiveCard(id), s && !s.direct && closeRoom(roomOf(String(s.batch), String(id)))]);
 }
 export async function activeSession(batchId: AnyId) {
   const session = await LiveSession.findOne({ batch: batchId, status: "live" }).lean<LiveSessionDoc>();
@@ -63,7 +63,7 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
   const { session, activities, byActivity, names, present } = data, students = canTeach ? data.students : [];
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
-    host: labHost(session), presentCount: present.size, joined: present.has(userId),
+    direct: session.direct === true, starter: String(session.teacher), host: labHost(session), presentCount: present.size, joined: present.has(userId),
     // Labs opened before `by` was kept belong to the person who started the class.
     lab: session.lab ? { key: session.lab.key, lang: session.lab.lang, task: session.lab.task, by: labHost(session) } : null,
     messages: data.messages.map((m) => ({ id: m._id.split(":")[1]!, name: m.name, staff: m.staff, text: m.text, at: +new Date(m.at), mine: String(m.by) === userId })),

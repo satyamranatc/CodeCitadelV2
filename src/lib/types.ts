@@ -197,6 +197,8 @@ export interface LiveSessionDoc {
   endedAt: Date | null; lastActivityAt: Date; endReason: string;
   attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
   meetingProvider?: "citadel" | "google-meet";
+  /** The screen goes straight from the teacher's browser to each student's. Decided once, when the class starts, so everybody is on the same road. */
+  direct?: boolean;
   streamAnnouncementId?: Id | null;
   conferenceRecordName?: string;
   meetJoins?: MeetJoinRecord[];

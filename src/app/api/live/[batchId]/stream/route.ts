@@ -1,5 +1,6 @@
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
+import { VIDEO_TAB } from "@/lib/live-direct";
 import { AuthError, requirePollingUser } from "@/lib/session";
 import { liveAccess } from "@/server/classes";
 import { viewLive } from "@/server/live";
@@ -13,7 +14,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
   try {
     const user = await requirePollingUser(), id = (await params).batchId;
     // Asked for by name: installed phone apps read every event here as the state of the class.
-    const ask = new URL(req.url).searchParams, withCode = ask.has("lab"), tab = ask.get("tab");
+    const ask = new URL(req.url).searchParams, withCode = ask.has("lab"), tab = ask.get("tab"), video = tab?.startsWith(VIDEO_TAB);
     await connectDb();
     const { canTeach } = await liveAccess(id, user);
     const text = new TextEncoder();
@@ -31,9 +32,10 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
         write("retry: 1000\n\n");
         leave = watchLive(id, (data) => {
           const next = JSON.stringify(viewLive(data, user.id, canTeach));
-          if (next !== last) { last = next; write(`data: ${next}\n\n`); }
+          // The video only needs the introductions. The rest reaches the class's own page.
+          if (video ? !data : next !== last) { last = next; write(`data: ${next}\n\n`); }
           if (!data) close();
-        }, withCode ? { all: canTeach, tell: (c) => write(`event: code\ndata: ${JSON.stringify(c)}\n\n`), ...(tab && { peer: `${user.id}.${tab}`, meet: (s) => write(`event: peer\ndata: ${JSON.stringify(s)}\n\n`) }) } : undefined);
+        }, video ? { all: false, tell: () => {}, peer: `${user.id}.${tab}`, meet: (s) => write(`event: peer\ndata: ${JSON.stringify(s)}\n\n`) } : withCode ? { all: canTeach, tell: (c) => write(`event: code\ndata: ${JSON.stringify(c)}\n\n`), ...(tab && { peer: `${user.id}.${tab}`, meet: (s) => write(`event: peer\ndata: ${JSON.stringify(s)}\n\n`) }) } : undefined);
         if (!open) leave(); // the class had already ended, so it closed before `leave` was known
         req.signal.addEventListener("abort", () => close());
       },
