@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { PageMotion } from "@/components/page-motion";
 import { Toasts } from "@/components/toasts";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body className="min-h-dvh">
         <PageMotion>{children}</PageMotion>
+        <Analytics />
         <SpeedInsights />
         <Toasts />
       </body>
