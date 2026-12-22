@@ -9,7 +9,7 @@ import { User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
-import { classroomMeetStatus, scheduleSummary } from "@/server/google-meet";
+import { scheduleSummary } from "@/server/google-meet";
 import { liveNow, pastSessions } from "@/server/live";
 export const metadata: Metadata = { title: "Live class" };
 /** Where a live class starts, or is waited for. Once it is live, everything happens in its own room. */
@@ -18,10 +18,9 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
   const { id } = await params;
   const [{ batch, canTeach }, live] = await Promise.all([classForPage(id, user), liveNow(id)]);
   if (live) redirect(`/live/${id}`);
-  const [past, teacher, meet] = await Promise.all([
+  const [past, teacher] = await Promise.all([
     pastSessions(id, user.id),
     User.findById(batch.teacherId).select("name").lean<UserDoc>(),
-    canTeach ? classroomMeetStatus(batch, user.id) : Promise.resolve(null),
   ]);
   return (
     <div className="space-y-8">
@@ -30,10 +29,7 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
         className={batch.name}
         teacherName={teacher?.name ?? "Teacher"}
         schedule={scheduleSummary(batch.slots)}
-        meetConfigured={Boolean(batch.googleMeet?.spaceName)}
         livekitReady={livekitConfigured()}
-        googleConnected={Boolean(meet?.googleConnected)}
-        googleEmail={meet?.googleEmail ?? null}
         canTeach={canTeach}
         archived={Boolean(batch.archivedAt)}
       />

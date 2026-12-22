@@ -21,8 +21,8 @@ const csp = [
   "font-src 'self' data:",
   // The speaking coach plays its voice from memory, after one silent sound that lets phones play it.
   "media-src 'self' blob: data:",
-  // The face tracker's model is a public file. Nothing about the student is sent for it.
-  "connect-src 'self' https://storage.googleapis.com/mediapipe-models/",
+  // Face tracker model + LiveKit Cloud WebRTC signaling for native live classrooms.
+  "connect-src 'self' https://storage.googleapis.com/mediapipe-models/ wss://*.livekit.cloud https://*.livekit.cloud",
   "frame-src https://onecompiler.com https://www.youtube-nocookie.com https://www.youtube.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -40,7 +40,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
 
