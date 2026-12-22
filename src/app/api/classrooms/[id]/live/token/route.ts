@@ -1,53 +1,21 @@
-import { NextResponse } from "next/server";
-import { UserError } from "@/lib/action";
-import { createLivekitToken, livekitConfigured, livekitRoomName, livekitUrl } from "@/lib/livekit";
+import { api, refuseOtherSites, UserError } from "@/lib/action";
+import { livekitConfigured, livekitUrl, livePass } from "@/lib/livekit";
 import { rateLimit } from "@/lib/rate-limit";
-import { AuthError, ForbiddenError, requireUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { classForAction } from "@/server/classes";
+import { inExam } from "@/server/community";
 import { activeSession } from "@/server/live";
 
-/**
- * POST /api/classrooms/[id]/live/token
- * Mints a short-lived LiveKit token for an authenticated, enrolled classroom member
- * while a live session is active. Never exposes LiveKit API keys or secrets.
- */
-export async function POST(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const user = await requireUser();
-    const { id } = await params;
-    const { canTeach } = await classForAction(id, user, false);
+/** A pass into the video of the class that is live now, for its teacher and its own students. The keys never leave the server. */
+export async function POST(req: Request, { params }: RouteContext<"/api/classrooms/[id]/live/token">) {
+  return api(async () => {
+    refuseOtherSites(req);
+    const user = await requireUser(), { id } = await params, { batch, canTeach } = await classForAction(id, user);
     await rateLimit("lk-token", user.id, 30, 300);
-
-    if (!livekitConfigured()) {
-      return NextResponse.json(
-        { error: "Citadel Live Video is not configured yet (add LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET)." },
-        { status: 503 },
-      );
-    }
-
+    if (!livekitConfigured()) throw new UserError("Live video isn't set up yet.");
+    if (await inExam(user)) throw new UserError("The live screen opens for you when your exam ends.");
     const session = await activeSession(id);
-    if (!session) {
-      return NextResponse.json({ error: "No active live class right now." }, { status: 409 });
-    }
-
-    const token = await createLivekitToken({
-      classId: id,
-      userId: user.id,
-      name: user.name,
-      canTeach,
-    });
-
-    return NextResponse.json({
-      token,
-      url: livekitUrl(),
-      roomName: livekitRoomName(id),
-      role: canTeach ? "teacher" : "student",
-      sessionId: String(session._id),
-    });
-  } catch (err) {
-    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
-    if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: 401 });
-    if (err instanceof UserError) return NextResponse.json({ error: err.message }, { status: 403 });
-    return NextResponse.json({ error: "Could not issue live video token." }, { status: 500 });
-  }
+    if (!session) throw new UserError("This live class has ended.");
+    return { url: livekitUrl(), token: await livePass({ classId: String(batch._id), sessionId: String(session._id), userId: user.id, name: user.name, host: canTeach }) };
+  });
 }

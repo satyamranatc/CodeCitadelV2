@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Student report" };
 /** A teacher's view of one student in their class: the same report the student sees. Code, posts and interview answers stay out of it. */
 export default async function StudentReport({ params, searchParams }: PageProps<"/classes/[id]/people/[student]">) {
   const user = await requirePageUser(), { id, student } = await params, { subject } = await searchParams;
-  const [{ batch, canTeach }, u, me] = await Promise.all([
-    classForPage(id, user),
+  const [{ batch, canTeach, looking }, u, me] = await Promise.all([
+    classForPage(id, user, true),
     isValidObjectId(student) ? connectDb().then(() => User.findById(student).select("name email photo photoHidden rollNumber class").lean<UserDoc>()) : null,
     Member.findById(user.id).select("following").lean<MemberDoc>(),
   ]);
-  if (!canTeach) redirect(`/classes/${id}/people`);
+  if (!canTeach && !looking) redirect(`/classes/${id}/people`);
   if (!isValidObjectId(student) || !batch.students.some((s) => String(s) === student)) notFound();
   if (!u) notFound();
   const isFollowed = Boolean(me?.following.some((f) => String(f) === student));

@@ -1,3 +1,4 @@
+import type { Tally } from "./battle";
 import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
 import type { Review } from "./review";
@@ -109,6 +110,14 @@ export interface DesignDoc { _id: string; user: Id; task: string; html: string; 
 /** What the AI said about the code, after the points were measured. */
 export interface DesignReview { good: string[]; fix: { file: "html" | "css"; line: number | null; text: string } | null; next: string }
 export interface SolveDoc { _id: string; user: Id; problem: string; lang: string; code: string; tries: number; best: number; total: number; solvedAt: Date | null; at: Date }
+/** Two people solving the same questions. `a` sent the challenge. `rev` moves with every change, so an open page can ask "anything new?" cheaply. */
+export interface BattleDoc { _id: Id; a: Id; b: Id; state: "asked" | "on" | "over" | "no"; count: number; minutes: number; items: string[]; am: Tally[]; bm: Tally[]; askUntil: Date; startsAt: Date | null; endsAt: Date | null; winner: Id | null; quit: Id | null; rev: number; /** When the database clears it away. */ goneAt: Date; createdAt: Date }
+/** _id is the person. The database forgets it by itself soon after they leave. */
+/** Something staff did that changes what another person can see or keep. */
+export interface DeedDoc { _id: Id; by: Id; name: string; did: string; at: Date }
+/** One kind of failure on the server, counted instead of repeated. The id is what an error page shows as its reference. */
+export interface FaultDoc { _id: string; place: string; message: string; count: number; first: Date; last: Date }
+export interface OnlineDoc { _id: string; learner: boolean; at: Date }
 /** `best` is the share of the checks that passed, out of 100. `tries` stops counting once it is solved. */
 export interface DataLabDoc { _id: string; user: Id; track: string; task: string; code: string; best: number; tries: number; solvedAt: Date | null; review?: Review | null; at: Date }
 
@@ -135,6 +144,8 @@ export interface ExamDoc {
   /* added by this app */
   kind?: "exam" | "quiz"; maxAttempts?: number; monitoring?: MonitoringLevel;
   violationLimit?: number; answerVisibility?: AnswerVisibility;
+  /** The pass mark as a share, so it stays right while questions are added. Older exams only have the marks. */
+  passingPercent?: number;
   selfPractice?: boolean; level?: number; levelLabel?: string;
 }
 
@@ -291,11 +302,11 @@ export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface SocialLinks { github?: string; linkedin?: string; x?: string; instagram?: string }
-export interface MemberDoc { _id: Id; bio: string; link?: string; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+export interface MemberDoc { _id: Id; bio: string; link?: string; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 /** One for each pair of people. Its id is both ids in order, so a pair can never have two. `unread` and `cleared` are kept by person. */
 export interface ChatDoc {
   _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;
-  last: { text: string; from: Id; at: Date } | null; unread?: Record<string, number>; /** Someone who deletes the chat sees only what came after. */ cleared?: Record<string, Date>; /** The latest messages taken back, so an open screen can take them away too. */ gone: string[];
+  last: { text: string; from: Id; at: Date } | null; unread?: Record<string, number>; /** Someone who deletes the chat sees only what came after. */ cleared?: Record<string, Date>; /** The latest messages taken back, so an open screen can take them away too. */ gone: string[]; updatedAt?: Date;
 }
 export interface ChatMessageDoc { _id: Id; chat: string; from: Id; text: string; gone?: boolean; createdAt: Date }
 export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }

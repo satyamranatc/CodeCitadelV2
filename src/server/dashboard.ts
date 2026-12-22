@@ -26,7 +26,8 @@ export async function examsForStudent(user: ReadyUser) {
       ...(member?.following ?? []).map(String),
     ]),
   ];
-  const exams = await cached(`exams:u:${user.id}`, SHARED_MS, () =>
+  // The key says exactly what is asked for, so classmates share one read and leaving a class shows at once.
+  const exams = await cached(`exams:${batchIds.map(String).sort().join()}:${connectedTeacherIds.sort().join()}`, SHARED_MS, () =>
     Exam.find({
       status: { $in: ["published", "expired"] },
       $or: [

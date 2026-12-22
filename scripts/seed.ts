@@ -3,6 +3,7 @@
  * first, so it refuses to run anywhere except this computer, on a database named *_dev or *_test.
  */
 import mongoose, { type Model } from "mongoose";
+import { ARCHITECT_EMAIL } from "@/lib/admins";
 import { connectDb } from "@/lib/db";
 import { gradeAnswers, tally } from "@/lib/exam-core";
 import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Course, CourseProgress, Exam, LiveActivity, LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, Question, Reply, Subject, Submission, User } from "@/lib/models";
@@ -24,7 +25,8 @@ async function add<D>(model: Model<D>, ...rows: object[]): Promise<D[]> {
 
 const MIN = 60_000, DAY = 86_400_000, now = Date.now(), ago = (ms: number) => new Date(now - ms), pick = <T,>(a: T[], i: number) => a[i % a.length]!;
 const person = (name: string, role: string, i = 0) => ({ name, role, email: `${name.toLowerCase().replace(/ /g, ".")}@example.com`, auth0Id: `seed|${name}`, isApproved: true, ...(role === "student" && { rollNumber: `TPS${101 + i}`, class: "Python" }) });
-const [admin, teacher] = await add(User, ...[person("Office Admin", "admin"), person("Kavita Joshi", "teacher"), { ...person("Nikhil Verma", "teacher"), isApproved: false }]);
+const [admin, teacher] = await add(User, ...[{ ...person("Office Admin", "admin"), email: ARCHITECT_EMAIL }, person("Kavita Joshi", "teacher"), { ...person("Nikhil Verma", "teacher"), isApproved: false }]);
+await add(User, person("Pooja Management", "management"), person("Tara Tester", "tester"), person("Faiz Fellow", "fellowship"));
 const students = await add(User, ...["Aarav Sharma", "Diya Patel", "Rohan Gupta", "Ishita Jain", "Kabir Singh", "Meera Nair", "Vivaan Yadav", "Ananya Tiwari", "Arjun Malviya", "Sana Khan", "Dev Chouhan", "Priya Solanki"].map((n, i) => person(n, "student", i)));
 const subjects = await add(Subject, ...syllabus.map((s) => ({ ...s, createdBy: admin!._id }))), subject = (n: string) => subjects.find((s) => s.name === n)!;
 

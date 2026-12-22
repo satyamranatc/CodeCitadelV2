@@ -6,6 +6,7 @@ import { PLANS } from "@/lib/plans";
 import type { ReadyUser } from "@/lib/session";
 import { classWatch, missedDays, myWatch, nameOf as recordingName } from "./recordings";
 import type { ClassPlanDoc, Id, PlanDayDoc, UserDoc } from "@/lib/types";
+import { isLearnerRole } from "@/lib/rbac";
 
 const DAY = 86_400_000;
 /** A class nobody ended still counts as taught once it is clearly over. */
@@ -30,10 +31,10 @@ export async function planView(classId: Id | string, students: Id[], user: Ready
   const here = new Set(students.map(String)), has = (ids: Id[]) => ids.some((x) => String(x) === user.id);
   const people = canTeach ? await User.find({ _id: { $in: students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [];
   const nameOf = new Map(people.map((p) => [String(p._id), p.name])), days = inOrder(plan), taught = days.filter((d) => dayState(d) !== "todo");
-  const recorded = days.filter((d) => d.videos?.length), student = user.role === "student", videos = recorded.flatMap((d) => d.videos!.map((v) => String(v._id)));
+  const recorded = days.filter((d) => d.videos?.length), student = isLearnerRole(user.role), videos = recorded.flatMap((d) => d.videos!.map((v) => String(v._id)));
   const [mine, all, missed] = await Promise.all([student ? myWatch(String(classId), videos, user.id) : null, canTeach && videos.length ? classWatch(String(classId), here) : null, student ? missedDays(String(classId), recorded, user.id) : null]);
   return {
-    name: plan.name, canTeach, canEdit: user.role === "admin", isStudent: user.role === "student", classSize: students.length,
+    name: plan.name, canTeach, canEdit: user.role === "admin", isStudent: isLearnerRole(user.role), classSize: students.length,
     finish: finishDate(taught.flatMap((d) => (d.startedAt ?? d.doneAt ? [+new Date((d.startedAt ?? d.doneAt)!)] : [])), days.length - taught.length),
     days: days.map((d) => ({
       id: String(d._id), part: d.part, title: d.title, goal: d.goal, points: d.points, practice: d.practice, note: d.note, link: d.link, state: dayState(d),

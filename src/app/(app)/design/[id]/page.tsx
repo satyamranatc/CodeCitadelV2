@@ -6,6 +6,7 @@ import { Avatar, Empty, LinkButton, List, Row, Section } from "@/components/ui";
 import { groqConfigured } from "@/lib/ai";
 import { taskOf } from "@/lib/design/tasks";
 import { fmtAgo, plural } from "@/lib/format";
+import { isLearnerRole } from "@/lib/rbac";
 import { designBoard, designFor } from "@/server/design";
 import { HomeworkRoom } from "@/components/homework";
 import { homeworkStrip } from "@/server/homework";
@@ -20,7 +21,7 @@ export default async function Design({ params, searchParams }: PageProps<"/desig
   const key = `design:${id}`, [own, strip] = await Promise.all([designFor(user.id, id), homeworkStrip(user, key)]);
   if (!own && !strip && (await isLocked(user))) redirect("/design");
   const room = <DesignRoom key={id} task={t} hasAi={groqConfigured()} saved={own && { html: own.html, css: own.css, best: own.best, solved: Boolean(own.solvedAt), review: own.review }} />;
-  if (user.role === "student") return <HomeworkRoom strip={strip}>{room}</HomeworkRoom>;
+  if (isLearnerRole(user.role)) return <HomeworkRoom strip={strip}>{room}</HomeworkRoom>;
   const { student } = await searchParams, b = await designBoard(user, id, typeof student === "string" ? student : undefined);
   return (
     <>

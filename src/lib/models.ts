@@ -134,6 +134,11 @@ export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, sec
 export const ReadDay = model<T.ReadDayDoc>("ReadDay", new Schema({ _id: String, seconds: num(), pages: Schema.Types.Mixed, at: Date }), "readdays");
 export const Design = model<T.DesignDoc>("Design", new Schema({ _id: String, user: Ref, task: String, html: str(), css: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, last: { type: Schema.Types.Mixed, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "designs");
 export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: Ref, problem: String, lang: String, code: str(), tries: num(), best: num(), total: num(), solvedAt: { type: Date, default: null }, at: Date }), "solves");
+const marks = [new Schema({ passed: num(), total: num(), tries: num(), at: { type: Number, default: null } }, noId)];
+export const Battle = model<T.BattleDoc>("Battle", new Schema({ a: Ref, b: Ref, state: String, count: Number, minutes: Number, items: [String], am: marks, bm: marks, askUntil: Date, startsAt: { type: Date, default: null }, endsAt: { type: Date, default: null }, winner: { type: Schema.Types.ObjectId, default: null }, quit: { type: Schema.Types.ObjectId, default: null }, rev: num(), goneAt: Date }, timestamps), "battles");
+export const Deed = model<T.DeedDoc>("Deed", new Schema({ by: Ref, name: String, did: String, at: Date }), "deeds");
+export const Fault = model<T.FaultDoc>("Fault", new Schema({ _id: String, place: String, message: String, count: Number, first: Date, last: Date }), "faults");
+export const Online = model<T.OnlineDoc>("Online", new Schema({ _id: String, learner: Boolean, at: Date }), "practiceonline");
 export const DataLab = model<T.DataLabDoc>("DataLab", new Schema({ _id: String, user: Ref, track: String, task: String, code: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "datalabs");
 export const Speaking = model<T.SpeakingDoc>("Speaking", new Schema({ _id: String, passed: Schema.Types.Mixed, at: Schema.Types.Mixed, seen: Date }), "speakingprogress");
 export const Talk = model<T.TalkDoc>("Talk", new Schema({ _id: String, user: Ref, mode: String, topic: str(), lang: String, turns: [new Schema({ said: str(), right: str(), wrong: str(), nicer: str(), score: { type: Number, default: null } }, noId)], at: Date }), "talks");
@@ -156,7 +161,7 @@ export const Register = model<T.RegisterDoc>("Register", new Schema({
 export const Exam = model<T.ExamDoc>("Exam", new Schema({
   title: { type: String, required: true, trim: true, maxlength: 200 }, teacherId: ref("User"),
   class: { type: String, required: true }, subject: { type: String, required: true }, description: str(),
-  duration: { type: Number, required: true, min: 1 }, totalMarks: num(), passingMarks: num(),
+  duration: { type: Number, required: true, min: 1 }, totalMarks: num(), passingMarks: num(), passingPercent: Number,
   negativeMarking: num(), shuffleQuestions: { type: Boolean, default: false },
   shuffleOptions: { type: Boolean, default: false },
   status: { type: String, enum: ["draft", "published", "expired"], default: "draft" },
@@ -348,7 +353,7 @@ export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ ow
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, strikes: [Date], seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),

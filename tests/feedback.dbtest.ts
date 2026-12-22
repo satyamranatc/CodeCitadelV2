@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Attempt, Exam, Feedback, Question } from "@/lib/models";
+import { Attempt, Exam, Feedback, Member, Question } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { FeedbackDoc } from "@/lib/types";
 import { openAttempt, recompute, submit } from "@/server/exams";
@@ -33,7 +33,8 @@ async function take(over: object = {}) {
   return p.attemptId;
 }
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
-beforeEach(() => { student = who("student"); ai.mockReset(); ai.mockImplementation(async () => reply(good)); });
+// An open exam is for students who follow its teacher.
+beforeEach(async () => { student = who("student"); await Member.create({ _id: student.id, following: [teacher.id] } as object); ai.mockReset(); ai.mockImplementation(async () => reply(good)); });
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
 test("feedback is written once, saved, and shown to the student and the teacher only", async () => {

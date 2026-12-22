@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, Suspense, use, useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
-import { roleLabel } from "@/lib/rbac";
+import { roleLabel, isLearnerRole } from "@/lib/rbac";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
@@ -21,26 +21,26 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
     ["", [TALK, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], ["/messages", "Messages", MessageSquare]]],
     ["Learn", [COURSES, NOTES, PRACTICE, IDEAS]],
   ],
-  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
-  management: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Institute", [["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", MessageSquare]]]],
+  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
+  management: [["", [HOME, TRACK, TIMES]], ["Institute", [TALK, ["/messages", "Messages", MessageSquare], ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK]],
-    ["Teaching & Learning", [EXAMS, BANK, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
-    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare]]],
+    ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
+    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, ["/messages", "Messages", MessageSquare]], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, CLASSES, ["/students", "Students", BarChart3], TALK], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, ["/messages", "Messages", MessageSquare]], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], TALK, ["/admin/people", "People", Users]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
@@ -88,6 +88,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "classes" && parts[1]) return ["/classes", "Classes"];
   if (parts[0] === "question-bank" && parts[1]) return ["/question-bank", "Question bank"];
   if (parts[0] === "exams" && parts[1] && parts[1] !== "lectures") return ["/exams", "Exams"];
+  if (parts[0] === "problems" && parts[1] === "battle" && parts[2]) return ["/problems/battle", "Battle"];
   if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
   if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "sql" ? "SQL" : "Python Libraries"];
   if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "Data labs"];
@@ -104,7 +105,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "messages" && parts[1]) return ["/messages", "Messages"];
   if (parts[0] === "certificates") return ["/students", "Student progress"];
-  if (parts[0] === "attempts") return role === "student" ? ["/results", "Report card"] : ["/exams", "Exams"];
+  if (parts[0] === "attempts") return isLearnerRole(role) ? ["/results", "Report card"] : ["/exams", "Exams"];
   if (parts[0] === "admin" && parts[2]) return ["/admin/subjects", "Subjects"];
   return null;
 }

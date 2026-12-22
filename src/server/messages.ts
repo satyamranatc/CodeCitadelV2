@@ -17,6 +17,7 @@ export interface ChatView {
   /** Why nothing can be written here, in words for the person reading. */ shut: string; /** They wrote first and haven't had an answer. */ asking: boolean;
   /** Two students who don't both follow each other yet, and which half is done. */ follow: { mine: boolean; theirs: boolean } | null;
   /** An AI answers here, and everyone who writes is told so. */ ai: boolean;
+  /** Changes whenever anything in the chat does. An open screen sends it back to ask "anything new?". */ v: string;
 }
 
 /** The pair's id is worked out from who is signed in, never taken from the browser, so nobody can ask for a chat they aren't in. */
@@ -61,6 +62,16 @@ export async function unreadChats(user: ReadyUser) {
 }
 
 const view = (m: ChatMessageDoc, me: string): MessageView => ({ id: String(m._id), mine: String(m.from) === me, text: m.text, at: new Date(m.createdAt).toISOString() });
+const stamp = (c: Pick<ChatDoc, "updatedAt"> | null) => String(c ? +new Date(c.updatedAt ?? 0) : 0);
+/** The one small read behind "anything new?". Most of the time nothing is, and then nothing else is read. */
+export const chatStamp = async (user: ReadyUser, otherId: string) => stamp(await Chat.findById(chatOf(user.id, otherId)).select("updatedAt").lean<ChatDoc>());
+
+/**
+ * Ids made on two servers in the same second don't have to be in order, so a look for new messages starts a little before the
+ * last one seen. Whoever asks puts them together by id, so a message that comes twice shows once.
+ */
+const OVERLAP_S = 30;
+const since = (after: string) => ({ $gt: mongoose.Types.ObjectId.createFromTime(parseInt(after.slice(0, 8), 16) - OVERLAP_S), $ne: new mongoose.Types.ObjectId(after) });
 /** One chat. `after` brings only what is new, `before` the page above. Null when there is nobody by that id. */
 export async function chatWith(user: ReadyUser, otherId: string, at: { after?: string; before?: string } = {}): Promise<ChatView | null> {
   if (user.role === "tester" || otherId === user.id) return null;
@@ -72,10 +83,10 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
   ]);
   const name = other.name.split(" ")[0]!, waiting = chat && !chat.open && String(chat.startedBy) === user.id && chat.asks >= ASKS;
   const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || (them?.removed && roleOf(other) === "student") ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : follow ? (follow.mine ? `You can chat as soon as ${name} follows you back.` : follow.theirs ? `${name} follows you. Follow back to chat.` : `You can chat once you and ${name} follow each other.`) : waiting ? `You can write more once ${name} answers.` : "";
-  const since = chat ? clearedAt(chat, user.id) : 0, oid = (s: string) => new mongoose.Types.ObjectId(s);
-  const range = { ...(at.after && { $gt: oid(at.after) }), ...(at.before && { $lt: oid(at.before) }) };
-  const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), ...(since && { createdAt: { $gt: new Date(since) } }) }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
-  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), follow: mine || apart.includes(otherId) || them?.removed || me?.paused ? null : follow, ai: isAethria(other) };
+  const cleared = chat ? clearedAt(chat, user.id) : 0, oid = (s: string) => new mongoose.Types.ObjectId(s);
+  const range = { ...(at.after && since(at.after)), ...(at.before && { $lt: oid(at.before) }) };
+  const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), ...(cleared && { createdAt: { $gt: new Date(cleared) } }) }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
+  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), follow: mine || apart.includes(otherId) || them?.removed || me?.paused ? null : follow, ai: isAethria(other), v: stamp(chat) };
 }
 
 /** People to write to, by any part of their name. The same names the community already shows. */

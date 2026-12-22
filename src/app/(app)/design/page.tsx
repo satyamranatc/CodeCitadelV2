@@ -9,6 +9,7 @@ import { Choices, cx, Empty, LinkButton, Meter, PageHeader, Panel } from "@/comp
 import { UnlockCard } from "@/components/unlock";
 import { STEPS } from "@/lib/design/basics";
 import { GROUPS, sheetOf, TASKS, type Group, type Task } from "@/lib/design/tasks";
+import { isStaffRole } from "@/lib/rbac";
 import { designProgress } from "@/server/design";
 import { openLabs } from "@/server/labs";
 import { unlockOf } from "@/server/unlock";
@@ -20,7 +21,7 @@ export default async function Designs({ searchParams }: PageProps<"/design">) {
   if (!user) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} /><Empty title="Design practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Design practice" /></Panel></>;
-  const staff = user.role !== "student", sp = await searchParams, { group } = sp;
+  const staff = isStaffRole(user.role), sp = await searchParams, { group } = sp;
   if (staff && !asStudent(sp)) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} lead={`${TASKS.length} designs to copy in HTML and CSS. Open one to see each student's page beside it.`}><SeeAsStudent href="/design" /></PageHeader><ManageView user={user} area="design" path="/design" sp={sp} thing="design" /></>;
   const p = await designProgress(user.id), names = Object.keys(GROUPS) as Group[], on = names.find((g) => g === group) ?? p.next?.group ?? "html", list = TASKS.filter((t) => t.group === on);
   const card = (t: Task) => { const d = p.by.get(t.id); return (

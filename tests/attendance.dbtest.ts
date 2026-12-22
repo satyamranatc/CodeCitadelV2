@@ -32,8 +32,8 @@ test("a teacher marks their own class, and nobody else can", async () => {
   for (const who of [other, asha]) { me = who; expect((await saveAttendance({ id, day, marks })).ok).toBe(false); expect((await saveTimings({ id, slots: [] })).ok).toBe(false); }
   expect(await Register.countDocuments()).toBe(0);
   me = kavita;
-  expect((await registerFor(await doc(id), day)).students.map((s) => s.mark)).toEqual(["present", "present"]);
-  expect(await saveAttendance({ id, day, marks })).toMatchObject({ ok: true, message: "Attendance saved. 1 absent." });
+  expect((await registerFor(await doc(id), day)).students.map((s) => s.mark)).toEqual(["offline", "offline"]);
+  expect(await saveAttendance({ id, day, marks })).toMatchObject({ ok: true, message: "Class attendance saved. 1 absent." });
   // The same class and day is one register, however the id is written.
   expect((await saveAttendance({ id: id.toUpperCase(), day, marks })).ok).toBe(true); expect(await Register.countDocuments()).toBe(1);
   expect((await registerFor(await doc(id), day)).students.map((s) => [s.name, s.mark])).toEqual([["Asha", "late"], ["Ravi", "absent"]]);

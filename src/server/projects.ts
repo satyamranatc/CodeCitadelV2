@@ -3,6 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { Batch, ProjectBuild, ProjectIdea, Subject, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, Id, ProjectBuildDoc, ProjectIdeaDoc, UserDoc } from "@/lib/types";
+import { isStaffRole, classScope, seesInstitute } from "@/lib/rbac";
 
 export const buildId = (idea: string, user: string) => `${idea}:${user}`;
 /** Everyone sees what is published. Drafts are the admin's, who is the only one to make or change an idea. */
@@ -18,7 +19,7 @@ export async function ideas(user: ReadyUser) {
   const [authors, counts, mine] = await Promise.all([
     User.find({ _id: { $in: rows.map((r) => r.author) } }).select("name").lean<UserDoc[]>(),
     ProjectBuild.aggregate<{ _id: Id; n: number }>([{ $match: { idea: { $in: ids } } }, { $group: { _id: "$idea", n: { $sum: 1 } } }]),
-    user.role === "student" ? ProjectBuild.find({ _id: { $in: ids.map((i) => buildId(String(i), user.id)) } }).lean<ProjectBuildDoc[]>() : [],
+    !isStaffRole(user.role) ? ProjectBuild.find({ _id: { $in: ids.map((i) => buildId(String(i), user.id)) } }).lean<ProjectBuildDoc[]>() : [],
   ]);
   const name = new Map(authors.map((a) => [String(a._id), a.name])), n = new Map(counts.map((c) => [String(c._id), c.n])), own = new Map(mine.map((b) => [String(b.idea), b]));
   return rows.map((r) => { const id = String(r._id), b = own.get(id); return { ...view(user, r, name.get(String(r.author)) ?? "The Prime Step"), builders: n.get(id) ?? 0, mine: b ? { steps: b.done.filter((s) => s < r.steps.length).length, done: Boolean(b.doneAt) } : null }; });
@@ -32,7 +33,7 @@ export async function ideaFor(user: ReadyUser, id: string) {
 }
 /** Who is building it: for a teacher the students in their classes, for the admin everyone. */
 export async function buildersOf(user: ReadyUser, id: string) {
-  const classes = user.role === "admin" ? null : await Batch.find({ teacherId: user.id }).select("students").lean<BatchDoc[]>();
+  const classes = seesInstitute(user) ? null : await Batch.find(classScope(user)).select("students").lean<BatchDoc[]>();
   const rows = await ProjectBuild.find({ idea: id, ...(classes && { user: { $in: classes.flatMap((c) => c.students) } }) }).sort({ at: -1 }).limit(200).lean<ProjectBuildDoc[]>();
   const who = new Map((await User.find({ _id: { $in: rows.map((r) => r.user) } }).select("name photo").lean<UserDoc[]>()).map((u) => [String(u._id), u]));
   return rows.flatMap((r) => { const u = who.get(String(r.user)); return u ? [{ id: String(u._id), name: u.name, photo: u.photo, done: r.done, link: r.link, finished: Boolean(r.doneAt), at: r.at }] : []; });

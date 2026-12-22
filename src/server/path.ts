@@ -5,6 +5,7 @@ import { PATHS } from "@/lib/path";
 import { chapterOpen, levelKey, levelOpen, mixed, nextStop, passed, tally, testOf, type Done } from "@/lib/path/rules";
 import type { Path, PathId } from "@/lib/path/types";
 import type { ReadyUser } from "@/lib/session";
+import { isStaffRole } from "@/lib/rbac";
 
 /** One record for each person and course. `tries` counts the tests taken, which also decides which questions come next time. */
 interface JourneyDoc { _id: string; done: Done; tries: Record<string, number>; at: Date }
@@ -28,7 +29,7 @@ export type JourneyCard = Awaited<ReturnType<typeof journeys>>[number];
 
 /** The map of one course. */
 export async function mapOf(user: ReadyUser, p: Path) {
-  const staff = user.role !== "student", { done } = await journeyOf(user.id, p.id);
+  const staff = isStaffRole(user.role), { done } = await journeyOf(user.id, p.id);
   return { ...clean(p), ...tally(p, done), next: nextStop(p, done), levels: p.levels.map((l, i) => ({
     name: l.name, goal: l.goal, art: l.art, open: levelOpen(done, i, staff), passed: passed(done, levelKey(i)), best: done[levelKey(i)] ?? null, questions: testOf(l, "").length,
     chapters: l.chapters.map((c, at) => ({ slug: c.slug, title: c.title, hook: c.hook, scenes: c.steps.length, open: chapterOpen(p, done, i, at, staff), done: passed(done, c.slug), best: done[c.slug] ?? null })),
@@ -38,7 +39,7 @@ export type PathMap = Awaited<ReturnType<typeof mapOf>>;
 
 /** Everything a room needs: the scenes, and the questions of the test without their answers. Null when it doesn't exist, "closed" while it is locked. */
 export async function roomOf(user: ReadyUser, p: Path, key: string) {
-  const staff = user.role !== "student", { done, tries } = await journeyOf(user.id, p.id), lv = /^level-(\d)$/.exec(key), at = lv ? Number(lv[1]) - 1 : p.levels.findIndex((l) => l.chapters.some((c) => c.slug === key)), level = p.levels[at];
+  const staff = isStaffRole(user.role), { done, tries } = await journeyOf(user.id, p.id), lv = /^level-(\d)$/.exec(key), at = lv ? Number(lv[1]) - 1 : p.levels.findIndex((l) => l.chapters.some((c) => c.slug === key)), level = p.levels[at];
   if (!level) return null;
   const i = lv ? -1 : level.chapters.findIndex((c) => c.slug === key), chapter = level.chapters[i];
   if (!(chapter ? chapterOpen(p, done, at, i, staff) : levelOpen(done, at, staff))) return "closed" as const;

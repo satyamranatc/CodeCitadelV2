@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vi
 import SubjectPage from "@/app/(app)/admin/subjects/[id]/page";
 import Subjects from "@/app/(app)/admin/subjects/page";
 import { Batch, Certificate, Group, Member, Subject, User } from "@/lib/models";
+import { ARCHITECT_EMAIL } from "@/lib/admins";
+import { canAny, type Permission } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { pausePosting, removeMember } from "@/server/actions/community";
@@ -21,6 +23,7 @@ vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   return {
     AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me,
+    requirePermission: async (...perms: Permission[]) => { if (!canAny(me, perms)) throw new AuthError("Not allowed."); return me; },
     requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; },
   };
 });
@@ -58,7 +61,7 @@ test("a certificate is issued and changed only by the admin", async () => {
   expect((await as(admin, () => setCertificateStatus({ id, status: "revoked" }))).ok).toBe(true);
 });
 
-test("the admin makes a class for a teacher, who runs it but can't add notes, lectures or a syllabus", async () => {
+test("the admin makes a class for a teacher, who runs it but can't add notes or a syllabus", async () => {
   expect((await as(teacher, () => createClass({ name: "Mine" }))).ok).toBe(false);
   expect((await as(admin, () => createClass({ name: "Py", teacherId: asha.id }))).ok).toBe(false); // a student can't be given a class
   const waiting = await make("teacher", undefined, false); expect((await as(admin, () => createClass({ name: "Py", teacherId: waiting.id }))).ok).toBe(false);
@@ -69,8 +72,8 @@ test("the admin makes a class for a teacher, who runs it but can't add notes, le
   expect(await as(teacher, () => saveClasswork({ ...work, type: "material" }))).toMatchObject({ ok: false, message: expect.stringContaining("Only the admin") });
   const notes = await as(admin, () => saveClasswork({ ...work, type: "material" })), classworkId = notes.ok ? notes.data!.id : "";
   expect((await as(teacher, () => saveClasswork({ ...work, classworkId, type: "assignment" }))).ok).toBe(false); expect((await as(teacher, () => deleteClasswork({ id, classworkId }))).ok).toBe(false);
-  expect((await as(teacher, () => saveLecture({ id, title: "L" }))).ok).toBe(false); expect((await as(admin, () => saveLecture({ id, title: "L" }))).ok).toBe(true);
-  const lectureId = String((await saved()).lectures[0]!._id); expect((await as(teacher, () => deleteLecture({ id, lectureId }))).ok).toBe(false);
+  expect((await as(other, () => saveLecture({ id, title: "L" }))).ok).toBe(false); expect((await as(teacher, () => saveLecture({ id, title: "L" }))).ok).toBe(true);
+  const lectureId = String((await saved()).lectures[0]!._id); expect((await as(other, () => deleteLecture({ id, lectureId }))).ok).toBe(false);
   expect((await as(teacher, () => postAnnouncement({ id, message: "Hi" }))).ok).toBe(true);
   // A teacher's form can rename the class, but never hand it over or change its subject.
   const subject = new Types.ObjectId(); await Batch.updateOne({ _id: id }, { subjectId: subject });
@@ -80,17 +83,17 @@ test("the admin makes a class for a teacher, who runs it but can't add notes, le
   expect(String((await saved()).teacherId)).toBe(other.id); expect((await as(teacher, () => postAnnouncement({ id, message: "Hi" }))).ok).toBe(false);
 });
 
-test("an admin from ADMIN_EMAILS is an admin to everyone, whatever role is saved", async () => {
-  const email = `${new Types.ObjectId()}@example.com`, boss = await make("student", email), waiting = await make("teacher", undefined, false), boss2mail = `${new Types.ObjectId()}@example.com`, boss2 = await make("teacher", boss2mail, false);
+test("there is one Architect, whatever role is saved, and a stray admin row is only a teacher", async () => {
+  const email = `${new Types.ObjectId()}@example.com`, boss = await make("student", email), waiting = await make("teacher", undefined, false), stray = await make("admin");
   const group = String((await Group.create({ name: "Everyone", about: "", owner: asha.id, members: [boss.id, asha.id] } as object) as unknown as { _id: Types.ObjectId })._id);
   expect(await profile(boss.id, teacher)).toMatchObject({ role: "student", canModerate: true, canRemove: true });
-  vi.stubEnv("ADMIN_EMAILS", ` ${email.toUpperCase()} ,${boss2mail}`);
+  await User.updateOne({ _id: boss.id }, { email: ARCHITECT_EMAIL });
   const seen = await profile(boss.id, teacher);
-  expect(seen).toMatchObject({ role: "admin", canModerate: false, canRemove: false }); expect(JSON.stringify(seen)).not.toContain(email);
+  expect(seen).toMatchObject({ role: "admin", canModerate: false, canRemove: false }); expect(JSON.stringify(seen)).not.toContain(ARCHITECT_EMAIL);
   for (const f of [() => pausePosting({ id: boss.id, on: true }), () => removeMember({ id: boss.id, on: true }), () => removeFromGroup({ groupId: group, userId: boss.id })]) expect((await as(teacher, f)).ok).toBe(false);
   expect(await Member.countDocuments({ _id: boss.id })).toBe(0); expect(await Group.countDocuments({ _id: group, members: boss.id })).toBe(1);
   expect((await as(teacher, () => removeMember({ id: asha.id, on: true }))).ok).toBe(true); // a real student still can be
-  expect(await profile(boss2.id, asha)).toMatchObject({ role: "admin" }); expect(await reachable(boss2.id)).not.toBeNull();
+  expect(await profile(stray.id, asha)).toMatchObject({ role: "teacher" }); await User.deleteOne({ _id: boss.id });
   expect(await profile(waiting.id, asha)).toBeNull(); expect(await reachable(waiting.id)).toBeNull();
 });
 
@@ -116,7 +119,7 @@ test("only the admin gives and takes back a teacher account", async () => {
   expect(await User.findById(asha.id).lean()).toMatchObject({ role: "student", isApproved: true });
 
   // An admin is never touched, and an old request can be deleted.
-  const boss = `${new Types.ObjectId()}@example.com`; vi.stubEnv("ADMIN_EMAILS", boss);
+  const boss = ARCHITECT_EMAIL;
   const listed = await make("teacher", boss); expect((await as(admin, () => removeTeacher({ id: listed.id }))).ok).toBe(false); expect((await as(admin, () => add(boss))).ok).toBe(false);
   const asked = await make("teacher", undefined, false); expect((await as(admin, () => removeTeacher({ id: asked.id }))).ok).toBe(true);
   expect(await User.findById(asked.id).lean()).toMatchObject({ role: "student" });

@@ -1,5 +1,6 @@
 "use client";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -11,11 +12,13 @@ import type { LiveCode, LiveCodes } from "@/server/live-lab";
 import { ActionButton, CodeInput, failed, useAction } from "./client";
 import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, Video, X } from "./icons";
-import { CitadelLiveScreen } from "./citadel-live-screen";
 import Link from "./link";
 import { LabTab, type Shared } from "./live-lab";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
 import { usePeers } from "./use-peers";
+
+/** The video library is heavy, so it is fetched only inside a class that is live. */
+const Screen = dynamic(() => import("./citadel-live-screen"), { ssr: false, loading: () => <div className="grid h-full place-items-center bg-[#101418] text-white/70">Opening the live screen…</div> });
 
 type Activity = Room["activities"][number];
 
@@ -83,89 +86,17 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
 }
 
 /** Before a class: the teacher starts it, and students wait. Both go to the room the moment it is live. */
-export function LiveLobby({
-  classId,
-  className,
-  teacherName,
-  schedule,
-  livekitReady = false,
-  canTeach,
-  archived,
-}: {
-  classId: string;
-  className: string;
-  teacherName: string;
-  schedule: string;
-  livekitReady?: boolean;
-  canTeach: boolean;
-  archived: boolean;
-}) {
+export function LiveLobby({ classId, teacherName, schedule, video, canTeach, archived }: { classId: string; teacherName: string; schedule: string; /** Whether there is video as well as questions and the lab. */ video: boolean; canTeach: boolean; archived: boolean }) {
   const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000 }), live = data?.live;
-
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
-
-  if (!canTeach) {
-    return (
-      <Panel className="overflow-hidden">
-        <div className="h-1.5 w-full bg-gradient-to-r from-brand via-brand-mid to-brand-pale" />
-        <div className="flex flex-wrap items-center justify-between gap-5 p-6 sm:p-7">
-          <div className="flex items-start gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
-              <Video className="size-6" aria-hidden />
-            </span>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl text-ink">{className}</h2>
-                <Badge>Waiting for teacher</Badge>
-              </div>
-              <p className="text-sm text-muted">
-                Instructor: <strong className="font-medium text-ink">{teacherName}</strong>
-                {schedule ? ` · ${schedule}` : ""}
-              </p>
-              <p className="pt-1 text-sm text-muted">
-                Your teacher hasn&rsquo;t started today&rsquo;s live session yet. This page switches over automatically the moment class begins.
-              </p>
-            </div>
-          </div>
-          <Button type="button" disabled>Join Live Class</Button>
-        </div>
-      </Panel>
-    );
-  }
-
   return (
-    <Panel className="overflow-hidden">
-      <div className="h-1.5 w-full bg-gradient-to-r from-brand via-brand-mid to-brand-pale" />
-      <div className="space-y-5 p-6 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
-              <Video className="size-6" aria-hidden />
-            </span>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl text-ink">Start a live class</h2>
-                {livekitReady && <Badge tone="brand">Live Screen ready</Badge>}
-              </div>
-              <p className="text-sm text-muted">
-                {schedule ? `Scheduled: ${schedule}` : "No timings set yet"} · Full-screen live video, polls, chat, and coding lab inside Code Citadel.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-line bg-sunken/50 p-4 sm:p-5">
-          {archived ? (
-            <p className="text-sm text-muted">Restore this class in Settings first to start a live session.</p>
-          ) : (
-            <div className="space-y-3">
-              <StartForm classId={classId} refresh={() => void mutate()} />
-              <p className="text-xs text-muted">
-                Starting posts a live card in Stream automatically, opens edge-to-edge live video &amp; screen sharing inside Code Citadel, and tracks student attendance as they join.
-              </p>
-            </div>
-          )}
-        </div>
+    <Panel className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
+      <span className="grid size-16 shrink-0 place-items-center rounded-3xl bg-brand-soft text-brand-strong sm:size-20"><Video className="size-8 sm:size-10" aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-2xl">{canTeach ? "Start a live class" : "No class right now"}</h2>
+        <p className="mt-1 max-w-[60ch] text-muted">{canTeach ? archived ? "This class is archived. Restore it in Settings to go live." : `${video ? "Your screen and voice, questions" : "Questions"}, chat and a coding lab in one place. Students get a notification, and attendance marks itself as they join.` : `When ${teacherName} starts the class, this page takes you there by itself.`}</p>
+        {schedule && <p className="mt-2 text-sm font-medium">{schedule}</p>}
+        {canTeach && !archived && <div className="mt-5"><StartForm classId={classId} refresh={() => void mutate()} /></div>}
       </div>
     </Panel>
   );
@@ -205,13 +136,14 @@ export function LiveRoom({
     joining.current = room.id; // opening the page is joining, so nobody forgets to press a button
     void joinLive({ id: classId }).then(() => mutate());
   }, [room, canTeach, classId, mutate]);
-  const go = (t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "discussion" ? "?tab=discussion" : t === "lab" ? "?tab=lab" : ""}`); };
+  const onPresence = useCallback(() => void mutate(), [mutate]);
+  const go = (t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); };
 
   if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
   const news = current && current !== read.current ? "New question" : last !== read.last ? "New message" : "";
   const tabs = [
-    ["screen", "Screen", Video, ""],
-    ["discussion", "Class", ClipboardList, tab !== "discussion" ? news : ""],
+    ...(livekitReady ? [["screen", "Screen", Video, ""]] as const : []),
+    ["discussion", "Questions", ClipboardList, tab !== "discussion" ? news : ""],
     ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""],
   ] as const;
   return (
@@ -233,17 +165,8 @@ export function LiveRoom({
         </div>
       </header>
       <main id="main" className="min-h-0 flex-1">
-        <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>
-          <CitadelLiveScreen
-            classId={classId}
-            className={className}
-            canTeach={canTeach}
-            livekitReady={livekitReady}
-            visible={tab === "screen"}
-            onSwitchTab={(t) => go(t)}
-            onPresenceChange={() => void refresh()}
-          />
-        </div>
+        {/* Only out of sight, never switched off, so the teacher's voice goes on over the questions and the lab. */}
+        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}><Screen classId={classId} className={className} canTeach={canTeach} visible={tab === "screen"} onPresence={onPresence} /></div>}
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} refresh={refresh} /></div>
         <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
       </main>
@@ -387,7 +310,7 @@ function StartForm({ classId, refresh }: { classId: string; refresh: () => void 
       }}
     >
       <input name="title" className="field" aria-label="Today's topic" placeholder="Today's topic (optional)" maxLength={120} />
-      <Button type="submit" disabled={pending}>Start live class</Button>
+      <Button type="submit" disabled={pending}>Go live</Button>
     </form>
   );
 }

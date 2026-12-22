@@ -2,22 +2,26 @@
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { run, UserError, zId, zOptional, zText } from "@/lib/action";
+import { run, runWithPermission, UserError, zId, zOptional, zText } from "@/lib/action";
 import { generateQuestions } from "@/lib/ai";
 import { canCheck } from "@/lib/checks";
 import { AUTO_CLOSE_HOURS, AUTO_CLOSE_MS, effectiveCloseAt } from "@/lib/exam-core";
 import { fmtDateTime, fromLocalInput } from "@/lib/format";
-import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { deed } from "@/lib/log";
+import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question, Subject } from "@/lib/models";
 import { onlyNew, pickFor, type Asked } from "@/lib/question-bank";
 import { parseRow } from "@/lib/question-import";
+import type { Permission } from "@/lib/rbac";
 import { rateLimit } from "@/lib/rate-limit";
-import type { AttemptDoc, BatchDoc, QuestionDoc } from "@/lib/types";
+import { LEVELS } from "@/lib/self-practice";
+import type { AttemptDoc, BatchDoc, QuestionDoc, SubjectDoc } from "@/lib/types";
 import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
 import { beginFeedback } from "../feedback";
 import { push } from "../push";
 import { askedBefore, bankOf, withMisses } from "../question-bank";
 
-const STAFF = ["teacher", "admin"] as const;
+/** Asked as a permission, so taking it away from one teacher really stops them. Each exam still checks whose it is. */
+const MANAGE: Permission[] = ["exams:manage"];
 const refresh = (id: string) => revalidatePath(`/exams/${id}`, "layout");
 const zLocal = z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/, "Enter a valid date and time.");
 
@@ -30,19 +34,19 @@ export async function saveExam(input: unknown) {
     shuffleQuestions: z.boolean(), shuffleOptions: z.boolean(), monitoring: z.enum(["off", "standard", "strict"]), violationLimit: z.number().int().min(0).max(100).default(0),
     answerVisibility: z.enum(["after-submit", "after-close", "never"]), programmingLanguage: zOptional(40),
   });
-  return run([...STAFF], schema, input, async ({ id, startDate, endDate, batches, passingPercent, ...d }, user) => {
+  return runWithPermission(MANAGE, schema, input, async ({ id, startDate, endDate, batches, passingPercent, ...d }, user) => {
     const start = fromLocalInput(startDate), rawEnd = endDate ? fromLocalInput(endDate) : null;
     if (rawEnd && rawEnd <= start) throw new UserError("The closing time must be after the opening time.");
     if (rawEnd && +rawEnd > +start + AUTO_CLOSE_MS) throw new UserError(`Exams and quizzes auto-close at most ${AUTO_CLOSE_HOURS} hours after opening.`);
     const end = rawEnd ?? new Date(+start + AUTO_CLOSE_MS);
     if (d.examType === "classroom" && !batches.length) throw new UserError("Choose at least one class, or switch visibility to Every Student.");
-    const classes = await Batch.find({ _id: { $in: batches }, ...(user.role === "teacher" && { teacherId: user.id }) }).select("name").lean();
+    const classes = await Batch.find({ _id: { $in: batches }, ...(user.role !== "admin" && { teacherId: user.id }) }).select("name").lean();
     if (classes.length !== new Set(batches).size) throw new UserError("You can only assign exams to your own classes.");
     const existing = id ? await examForStaff(id, user) : null;
     const doc = {
       ...d, startDate: start, endDate: end, batches: d.examType === "open" ? [] : classes.map((c) => c._id),
       class: d.examType === "open" ? "Open" : classes.map((c) => c.name).join(", ").slice(0, 200), programmingLanguage: d.programmingLanguage || "python",
-      passingMarks: Math.round(((existing?.totalMarks ?? 0) * passingPercent) / 100), expiresAt: null,
+      passingPercent, passingMarks: Math.round(((existing?.totalMarks ?? 0) * passingPercent) / 100), expiresAt: null,
     };
     if (id) await Exam.updateOne({ _id: id }, doc);
     else id = String((await Exam.create({ ...doc, teacherId: user.id, status: "draft" }))._id);
@@ -53,7 +57,7 @@ export async function saveExam(input: unknown) {
 }
 
 export async function setExamStatus(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, status: z.enum(["draft", "published", "expired"]) }), input, async ({ id, status }, user) => {
+  return runWithPermission(MANAGE, z.object({ id: zId, status: z.enum(["draft", "published", "expired"]) }), input, async ({ id, status }, user) => {
     const exam = await examForStaff(id, user);
     if (status === "published" && !(await Question.exists({ examId: id }))) throw new UserError("Add at least one question before publishing.");
     if (status === "draft" && (await Attempt.exists({ examId: id }))) throw new UserError("Students have already started, so this can't go back to draft. Close it instead.");
@@ -74,8 +78,8 @@ export async function setExamStatus(input: unknown) {
   });
 }
 export async function deleteExam(input: unknown) {
-  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
-    await examForStaff(id, user);
+  return runWithPermission(MANAGE, z.object({ id: zId }), input, async ({ id }, user) => {
+    const { title } = await examForStaff(id, user);
     await Promise.all([
       Question.deleteMany({ examId: id }),
       Attempt.deleteMany({ examId: id }),
@@ -83,18 +87,35 @@ export async function deleteExam(input: unknown) {
       MonitorEvent.deleteMany({ examId: id }),
       Exam.deleteOne({ _id: id }),
     ]);
+    await deed(user, `Deleted the exam “${title}” and its results`);
     revalidatePath("/exams");
     return { message: "Exam deleted" };
   });
 }
 export async function duplicateExam(input: unknown) {
-  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+  return runWithPermission(MANAGE, z.object({ id: zId }), input, async ({ id }, user) => {
     const { _id, createdAt: _c, ...exam } = await examForStaff(id, user);
-    const copy = await Exam.create({ ...exam, title: `${exam.title} (copy)`.slice(0, 200), teacherId: user.id, status: "draft", startDate: new Date(), endDate: null, expiresAt: null });
+    // A copy of a "Try by yourself" level is an ordinary exam, or the subject would have that level twice.
+    const copy = await Exam.create({ ...exam, selfPractice: false, level: undefined, levelLabel: undefined, title: `${exam.title} (copy)`.slice(0, 200), teacherId: user.id, status: "draft", startDate: new Date(), endDate: null, expiresAt: null });
     const qs = await questionsOf(_id);
     await Question.insertMany(qs.map(({ _id: _q, createdAt: _t, ...q }, i) => ({ ...q, examId: copy._id, createdAt: new Date(Date.now() + i) })));
     revalidatePath("/exams");
     return { message: "Copied as a new draft", data: { id: String(copy._id) } };
+  });
+}
+
+/** Starts one of the five "Try by yourself" levels of a subject as a draft. The admin adds its questions and publishes it like any exam. */
+export async function makeLevel(input: unknown) {
+  return run(["admin"], z.object({ subject: zText(100, "Subject"), level: z.number().int().min(1).max(5) }), input, async ({ subject, level }, user) => {
+    const known = await Subject.findOne({ name: subject }).select("name").lean<SubjectDoc>(), step = LEVELS[level - 1]!;
+    if (!known) throw new UserError("That subject isn't here any more. Reload the page.");
+    if (await Exam.exists({ selfPractice: true, subject: known.name, level })) throw new UserError("This level is made already. Reload the page.");
+    await Exam.create({
+      title: `${known.name}: ${step.label}`, subject: known.name, description: step.about, class: "Open", teacherId: user.id, kind: "quiz", selfPractice: true, level, levelLabel: step.label,
+      examType: "open", batches: [], status: "draft", duration: 30, startDate: new Date(), endDate: null, passingPercent: 40, passingMarks: 0, maxAttempts: 0, monitoring: "off", shuffleQuestions: true, shuffleOptions: true, answerVisibility: "after-submit",
+    });
+    revalidatePath("/exams");
+    return { message: `${step.label} is a draft now. Open it to add questions, then publish.` };
   });
 }
 
@@ -116,7 +137,7 @@ async function assertEditable(examId: string, user: Parameters<typeof examForSta
   if (await Attempt.exists({ examId })) throw new UserError("Students have already started this exam, so its questions are locked. Duplicate it to make changes.");
 }
 export async function saveQuestion(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, questionId: zId.optional(), data: zQuestion }), input, async ({ examId, questionId, data }, user) => {
+  return runWithPermission(MANAGE, z.object({ examId: zId, questionId: zId.optional(), data: zQuestion }), input, async ({ examId, questionId, data }, user) => {
     await assertEditable(examId, user);
     const doc = data.questionType === "practical" ? { ...data, options: [], correctAnswer: "" } : { ...data, testCases: [] };
     if (questionId) await Question.updateOne({ _id: questionId, examId }, doc);
@@ -126,7 +147,7 @@ export async function saveQuestion(input: unknown) {
   });
 }
 export async function deleteQuestion(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, questionId: zId }), input, async ({ examId, questionId }, user) => {
+  return runWithPermission(MANAGE, z.object({ examId: zId, questionId: zId }), input, async ({ examId, questionId }, user) => {
     await assertEditable(examId, user);
     await Question.deleteOne({ _id: questionId, examId });
     await refreshExamTotals(examId); refresh(examId);
@@ -134,7 +155,7 @@ export async function deleteQuestion(input: unknown) {
   });
 }
 export async function importQuestions(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, rows: z.array(z.record(z.string(), z.unknown())).min(1, "That file has no rows.").max(2000, "Import at most 2000 rows at a time.") }), input, async ({ examId, rows }, user) => {
+  return runWithPermission(MANAGE, z.object({ examId: zId, rows: z.array(z.record(z.string(), z.unknown())).min(1, "That file has no rows.").max(2000, "Import at most 2000 rows at a time.") }), input, async ({ examId, rows }, user) => {
     await assertEditable(examId, user);
     const parsed = rows.map(parseRow);
     const good = parsed.flatMap((r) => (r.ok ? [r.question] : []));
@@ -146,7 +167,7 @@ export async function importQuestions(input: unknown) {
   });
 }
 export async function copyFromBank(input: unknown) {
-  return run([...STAFF], z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.").max(1000, "Add at most 1000 questions at a time.") }), input, async ({ examId, questionIds }, user) => {
+  return runWithPermission(MANAGE, z.object({ examId: zId, questionIds: z.array(zId).min(1, "Choose at least one question.").max(1000, "Add at most 1000 questions at a time.") }), input, async ({ examId, questionIds }, user) => {
     await assertEditable(examId, user);
     const own = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).distinct("_id");
     const [found, here] = await Promise.all([Question.find({ _id: { $in: questionIds }, examId: { $in: own } }).lean<QuestionDoc[]>(), questionsOf(examId)]), qs = onlyNew(found, here), left = found.length - qs.length;
@@ -159,7 +180,7 @@ export async function copyFromBank(input: unknown) {
 /** Makes a draft out of earlier tests, or fills one up. A question that was in several of them, or is only worded differently, comes once. */
 export async function testFromOld(input: unknown) {
   const schema = z.object({ from: z.array(zId).min(1, "Tick at least one test.").max(100), count: z.number("Enter how many questions.").int().min(1, "Ask for at least one question.").max(200, "A test can take at most 200 questions this way."), kind: z.enum(["all", "mcq", "coding"]), order: z.enum(["mix", "hard", "rest"]), title: zOptional(200), into: zId.optional() });
-  return run([...STAFF], schema, input, async ({ from, count, kind, order, title, into }, user) => {
+  return runWithPermission(MANAGE, schema, input, async ({ from, count, kind, order, title, into }, user) => {
     if (into) await assertEditable(into, user); else if (!title) throw new UserError("Give the new test a name.");
     const bank = await bankOf(user), newest = bank.exams.find((e) => from.includes(String(e._id)));
     if (!newest || from.some((id) => !bank.exams.some((e) => String(e._id) === id))) throw new UserError("One of those tests was deleted. Reload the page.");
@@ -170,7 +191,7 @@ export async function testFromOld(input: unknown) {
     if (!id) {
       const { _id: _o, createdAt: _c, ...like } = await examForStaff(String(newest._id), user);
       pass = like.totalMarks ? like.passingMarks / like.totalMarks : 0.4;
-      id = String((await Exam.create({ ...like, title, teacherId: user.id, status: "draft", startDate: new Date(), endDate: null, expiresAt: null }))._id);
+      id = String((await Exam.create({ ...like, selfPractice: false, level: undefined, levelLabel: undefined, title, teacherId: user.id, status: "draft", startDate: new Date(), endDate: null, expiresAt: null }))._id);
     }
     const full = new Map((await Question.find({ _id: { $in: picked.map((x) => x.q._id) } }).lean<QuestionDoc[]>()).map((q) => [String(q._id), q]));
     await Question.insertMany(picked.flatMap((x) => full.get(String(x.q._id)) ?? []).map(({ _id: _q, createdAt: _t, ...q }, i) => ({ ...q, examId: id, createdAt: new Date(Date.now() + i) })));
@@ -183,7 +204,7 @@ export async function testFromOld(input: unknown) {
 }
 export async function generateWithAi(input: unknown) {
   const schema = z.object({ examId: zId, topic: zText(12_000, "Topic or notes"), mcqCount: z.number().int().min(0).max(100, "Draft at most 100 multiple choice questions at a time."), codeCount: z.number().int().min(0).max(5), difficulty: z.enum(["easy", "medium", "hard"]) });
-  return run([...STAFF], schema, input, async ({ examId, topic, mcqCount, codeCount, difficulty }, user) => {
+  return runWithPermission(MANAGE, schema, input, async ({ examId, topic, mcqCount, codeCount, difficulty }, user) => {
     if (!mcqCount && !codeCount) throw new UserError("Ask for at least one question.");
     await assertEditable(examId, user);
     await rateLimit("ai", user.id, 20, 3600);
@@ -217,7 +238,7 @@ export async function superviseAttempt(input: unknown) {
     z.object({ action: z.literal("extend"), examId: zId, attemptId: zId, minutes: z.number().int().min(1).max(120) }),
     z.object({ action: z.literal("submit"), examId: zId, attemptId: zId }),
   ]);
-  return run([...STAFF], schema, input, async (d, user) => {
+  return runWithPermission(MANAGE, schema, input, async (d, user) => {
     await examForStaff(d.examId, user);
     const target = { _id: d.attemptId, examId: d.examId, status: "in-progress" as const };
     if (!(await Attempt.exists(target))) throw new UserError("That student has already submitted.");
@@ -229,7 +250,7 @@ export async function superviseAttempt(input: unknown) {
   });
 }
 export async function markAnswer(input: unknown) {
-  return run([...STAFF], z.object({ attemptId: zId, questionId: zId, marks: z.number("Enter the marks.").min(0), feedback: zOptional(4000) }), input, async ({ attemptId, questionId, marks, feedback }, user) => {
+  return runWithPermission(MANAGE, z.object({ attemptId: zId, questionId: zId, marks: z.number("Enter the marks.").min(0), feedback: zOptional(4000) }), input, async ({ attemptId, questionId, marks, feedback }, user) => {
     const attempt = await Attempt.findById(attemptId).lean<AttemptDoc>();
     if (!attempt) throw new UserError("Earlier attempts can't be re-marked.");
     await examForStaff(String(attempt.examId), user);

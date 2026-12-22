@@ -10,6 +10,7 @@ import { Badge, Choices, cx, Empty, LinkButton, PageHeader, Panel } from "@/comp
 import { UnlockCard } from "@/components/unlock";
 import { plural } from "@/lib/format";
 import { HOSTS, isTrack, TRACKS } from "@/lib/data-lab";
+import { isStaffRole } from "@/lib/rbac";
 import { dataLabRows, pathOf } from "@/server/data-lab";
 import { openLabs } from "@/server/labs";
 import { unlockOf } from "@/server/unlock";
@@ -29,7 +30,7 @@ export default async function DataTrackPage({ params }: PageProps<"/data-lab/[tr
   if (!user) return <><PageHeader title={t.name} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title={t.name} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
-  const staff = user.role !== "student", p = pathOf(track, await dataLabRows(user.id), staff), current = p.next?.level ?? 1;
+  const staff = isStaffRole(user.role), p = pathOf(track, await dataLabRows(user.id), staff), current = p.next?.level ?? 1;
   return (
     <>
       {staff && <BackToManage href="/data-lab" />}

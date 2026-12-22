@@ -1,298 +1,59 @@
 import "server-only";
 import { adminEmails } from "@/lib/admins";
-import { effectiveCloseAt, examPhase, type ExamPhase } from "@/lib/exam-core";
+import { cached } from "@/lib/cached";
+import { examPhase } from "@/lib/exam-core";
 import { dayKey } from "@/lib/format";
-import { Attempt, Batch, Classwork, Course, Exam, LiveSession, User } from "@/lib/models";
+import { Attempt, Batch, Classwork, Exam, LiveSession, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
-import type { AttemptDoc, BatchDoc, ClassworkDoc, CourseDoc, ExamDoc, UserDoc } from "@/lib/types";
-import { insightsFor } from "./home";
+import type { BatchDoc, ExamDoc, Id, UserDoc } from "@/lib/types";
 import { trackStudents } from "./track";
 
-export interface EducatorRow {
-  id: string;
-  name: string;
-  email: string;
-  photo: string;
-  classes: number;
-  students: number;
-  exams: number;
-  openExams: number;
-  closedExams: number;
-  draftExams: number;
-  totalQuestions: number;
-  attempts: number;
-  passRate: number | null;
-  lectures: number;
-  classwork: number;
-  sharedWork: number;
-  liveSessions: number;
-  avgScore: number | null;
-}
+const DAY = 86_400_000, MONTH = 30 * DAY, LOW = 40, STRONG = 75, DAYS = 14;
+type ExamSum = { _id: Id; count: number; sum: number; strong: number; low: number };
+type Class = Pick<BatchDoc, "_id" | "name" | "teacherId" | "students"> & { videos: number };
 
-export interface ExamDepthRow {
-  id: string;
-  title: string;
-  subject: string;
-  teacherId: string;
-  teacherName: string;
-  phase: ExamPhase;
-  questions: number;
-  duration: number;
-  attempts: number;
-  passRate: number | null;
-  avgScore: number | null;
-  startDate: Date;
-}
-
-export interface ShareBatch {
-  id: string;
-  name: string;
-  code: string;
-  teacher: string;
-  students: number;
-}
-
-export interface ShareExam {
-  id: string;
-  title: string;
-  subject: string;
-  teacher: string;
-  phase: "open" | "upcoming";
-  questions: number;
-  duration: number;
-  startDate: Date;
-  endDate: Date | null;
-}
-
-export interface ShareCourse {
-  id: string;
-  title: string;
-  topic: string;
-  lessons: number;
-}
-
-export async function managementHome(user: ReadyUser, selectedTeacherId?: string) {
-  const since30 = new Date(Date.now() - 30 * 86_400_000);
-  const [
-    educators,
-    pendingEducators,
-    allBatches,
-    allExams,
-    allAttempts,
-    allClasswork,
-    allLive30,
-    courses,
-    tracked,
-  ] = await Promise.all([
-    User.find({ $or: [{ role: "teacher", isApproved: true }, { role: "admin" }, { email: { $in: adminEmails() } }] })
-      .select("name email photo")
-      .sort({ name: 1 })
-      .lean<UserDoc[]>(),
+/** Everything the institute did in 30 days. The database does the counting, so no exam paper is ever loaded, and everyone who looks shares one answer for a minute. */
+const institute = () => cached("institute", 60_000, async () => {
+  const since = new Date(Date.now() - MONTH), handedIn = { status: { $ne: "in-progress" }, submittedAt: { $gt: since } }, sum = (when: object) => ({ $sum: { $cond: [when, 1, 0] } });
+  const [people, waiting, classes, exams, perExam, perDay, perStudent, work, live] = await Promise.all([
+    User.find({ $or: [{ role: "teacher", isApproved: true }, { role: "admin" }, { email: { $in: adminEmails() } }] }).select("name photo role").sort({ name: 1 }).lean<UserDoc[]>(),
     User.countDocuments({ role: "teacher", isApproved: false, email: { $nin: adminEmails() } }),
-    Batch.find({ archivedAt: null })
-      .select("name code teacherId students lectures")
-      .sort({ name: 1 })
-      .lean<BatchDoc[]>(),
-    Exam.find({ selfPractice: { $ne: true } })
-      .select("title subject teacherId status startDate endDate questionCount duration passingMarks totalMarks")
-      .sort({ startDate: -1 })
-      .limit(300)
-      .lean<ExamDoc[]>(),
-    Attempt.find({ status: { $ne: "in-progress" } })
-      .select("examId studentId score percentage submittedAt")
-      .lean<AttemptDoc[]>(),
-    Classwork.find({ status: "published" }).select("batch author").lean<ClassworkDoc[]>(),
-    LiveSession.find({ startedAt: { $gte: since30 } }).select("teacher batch").lean<{ teacher: unknown; batch: unknown }[]>(),
-    Course.find({ published: true }).select("title topic lessons").sort({ _id: -1 }).limit(12).lean<CourseDoc[]>(),
-    trackStudents(user),
+    Batch.aggregate<Class>([{ $match: { archivedAt: null } }, { $project: { name: 1, teacherId: 1, students: 1, videos: { $size: { $ifNull: ["$lectures", []] } } } }]),
+    Exam.find({ selfPractice: { $ne: true }, status: { $ne: "draft" } }).select("title subject teacherId status startDate endDate duration").sort({ startDate: -1 }).lean<ExamDoc[]>(),
+    Attempt.aggregate<ExamSum>([{ $match: handedIn }, { $group: { _id: "$examId", count: { $sum: 1 }, sum: { $sum: "$percentage" }, strong: sum({ $gte: ["$percentage", STRONG] }), low: sum({ $lt: ["$percentage", LOW] }) } }]),
+    Attempt.aggregate<{ _id: { exam: Id; day: string }; count: number }>([{ $match: { ...handedIn, submittedAt: { $gt: new Date(Date.now() - DAYS * DAY) } } }, { $group: { _id: { exam: "$examId", day: { $dateToString: { date: "$submittedAt", format: "%Y-%m-%d", timezone: "Asia/Kolkata" } } }, count: { $sum: 1 } } }]),
+    Attempt.aggregate<{ _id: { student: Id; exam: Id }; score: number }>([{ $match: { ...handedIn, "answers.needsReview": { $ne: true } } }, { $group: { _id: { student: "$studentId", exam: "$examId" }, score: { $max: "$percentage" } } }]),
+    Classwork.aggregate<{ _id: Id; count: number }>([{ $match: { status: "published", createdAt: { $gt: since } } }, { $group: { _id: "$batch", count: { $sum: 1 } } }]),
+    LiveSession.aggregate<{ _id: Id; count: number }>([{ $match: { startedAt: { $gt: since } } }, { $group: { _id: "$teacher", count: { $sum: 1 } } }]),
   ]);
+  return { people, waiting, classes, exams, perExam, perDay, perStudent, work, live };
+});
 
-  const teacherById = new Map(educators.map((e) => [String(e._id), e.name]));
-  const activeTeacher = selectedTeacherId && teacherById.has(selectedTeacherId) ? selectedTeacherId : "";
+/** What management opens the app to: how teaching and learning go, for everyone or for one teacher. It only reads. */
+export async function managementHome(user: ReadyUser, teacher: string) {
+  const [all, tracked] = await Promise.all([institute(), cached("institute:students", 60_000, () => trackStudents(user))]);
+  const sums = new Map(all.perExam.map((e) => [String(e._id), e])), work = new Map(all.work.map((w) => [String(w._id), w.count])), live = new Map(all.live.map((l) => [String(l._id), l.count]));
+  const total = (exams: ExamDoc[]) => exams.reduce((t, e) => { const s = sums.get(String(e._id)); return s ? { count: t.count + s.count, sum: t.sum + s.sum, strong: t.strong + s.strong, low: t.low + s.low } : t; }, { count: 0, sum: 0, strong: 0, low: 0 });
+  const mean = (t: { count: number; sum: number }) => (t.count ? Math.round(t.sum / t.count) : null);
+  const rows = all.people.map((p) => {
+    const id = String(p._id), classes = all.classes.filter((c) => String(c.teacherId) === id), exams = all.exams.filter((e) => String(e.teacherId) === id), t = total(exams);
+    return { id, name: p.name, photo: p.photo, role: p.role, classes: classes.length, students: new Set(classes.flatMap((c) => c.students.map(String))).size, exams: exams.filter((e) => +new Date(e.startDate) > Date.now() - MONTH).length, papers: t.count, average: mean(t), live: live.get(id) ?? 0, shared: classes.reduce((n, c) => n + (work.get(String(c._id)) ?? 0), 0), videos: classes.reduce((n, c) => n + c.videos, 0) };
+    // The Architect is a teacher here only when a class is theirs.
+  }).filter((r) => r.role === "teacher" || r.classes > 0 || r.exams > 0);
 
-  const examById = new Map(allExams.map((e) => [String(e._id), e]));
-  const examOwner = new Map(allExams.map((e) => [String(e._id), String(e.teacherId)]));
-  const isPassed = (a: AttemptDoc) => {
-    const ex = examById.get(String(a.examId));
-    if (ex && ex.passingMarks > 0) return a.score >= ex.passingMarks;
-    return a.percentage >= 40;
-  };
-
-  // Build full educator rows (always computed for all teachers so the teacher filter strip shows counts)
-  const allEducatorRows: EducatorRow[] = educators.map((e) => {
-    const id = String(e._id);
-    const ownBatches = allBatches.filter((b) => String(b.teacherId) === id);
-    const ownBatchIds = new Set(ownBatches.map((b) => String(b._id)));
-    const studentSet = new Set(ownBatches.flatMap((b) => b.students.map(String)));
-    const ownExams = allExams.filter((x) => String(x.teacherId) === id);
-    const openExams = ownExams.filter((x) => examPhase(x) === "open").length;
-    const closedExams = ownExams.filter((x) => examPhase(x) === "closed").length;
-    const draftExams = ownExams.filter((x) => examPhase(x) === "draft").length;
-    const totalQuestions = ownExams.reduce((sum, x) => sum + (x.questionCount ?? 0), 0);
-    const ownAttempts = allAttempts.filter((a) => examOwner.get(String(a.examId)) === id);
-    const lectures = ownBatches.reduce((sum, b) => sum + (b.lectures?.length ?? 0), 0);
-    const cw = allClasswork.filter((c) => ownBatchIds.has(String(c.batch))).length;
-    const liveSessions = allLive30.filter((l) => String(l.teacher) === id).length;
-    const avgScore = ownAttempts.length
-      ? Math.round(ownAttempts.reduce((sum, a) => sum + a.percentage, 0) / ownAttempts.length)
-      : null;
-    const passRate = ownAttempts.length
-      ? Math.round((ownAttempts.filter(isPassed).length / ownAttempts.length) * 100)
-      : null;
-
-    return {
-      id,
-      name: e.name,
-      email: e.email,
-      photo: e.photo || "",
-      classes: ownBatches.length,
-      students: studentSet.size,
-      exams: ownExams.length,
-      openExams,
-      closedExams,
-      draftExams,
-      totalQuestions,
-      attempts: ownAttempts.length,
-      passRate,
-      lectures,
-      classwork: cw,
-      sharedWork: lectures + cw,
-      liveSessions,
-      avgScore,
-    };
-  }).sort((a, b) => (b.exams + b.attempts + b.sharedWork) - (a.exams + a.attempts + a.sharedWork));
-
-  // Scope everything below to the selected teacher (or entire institute when none selected)
-  const batches = activeTeacher ? allBatches.filter((b) => String(b.teacherId) === activeTeacher) : allBatches;
-  const scopedBatchIds = new Set(batches.map((b) => String(b._id)));
-  const scopedStudentIds = new Set(batches.flatMap((b) => b.students.map(String)));
-  const exams = activeTeacher ? allExams.filter((e) => String(e.teacherId) === activeTeacher) : allExams;
-  const scopedExamIds = new Set(exams.map((e) => String(e._id)));
-  const scopedAttempts = allAttempts.filter((a) => scopedExamIds.has(String(a.examId)));
-  const attempts30 = scopedAttempts.filter((a) => a.submittedAt && +new Date(a.submittedAt) >= +since30);
-  const educatorRows = activeTeacher ? allEducatorRows.filter((e) => e.id === activeTeacher) : allEducatorRows;
-
-  const insights = await insightsFor(user, exams);
-
-  // Per-exam depth rows
-  const attemptsByExam = Map.groupBy(scopedAttempts, (a) => String(a.examId));
-  const examDepth: ExamDepthRow[] = exams.slice(0, 20).map((e) => {
-    const id = String(e._id);
-    const list = attemptsByExam.get(id) ?? [];
-    const avgScore = list.length ? Math.round(list.reduce((s, a) => s + a.percentage, 0) / list.length) : null;
-    const passRate = list.length ? Math.round((list.filter(isPassed).length / list.length) * 100) : null;
-    return {
-      id,
-      title: e.title,
-      subject: e.subject,
-      teacherId: String(e.teacherId),
-      teacherName: teacherById.get(String(e.teacherId)) ?? "Faculty",
-      phase: examPhase(e),
-      questions: e.questionCount,
-      duration: e.duration,
-      attempts: list.length,
-      passRate,
-      avgScore,
-      startDate: e.startDate,
-    };
-  });
-
-  // Student score distribution (all scoped attempts in last 30d, falling back to all scoped attempts)
-  const distSource = attempts30.length ? attempts30 : scopedAttempts;
-  const strong = distSource.filter((a) => a.percentage >= 75).length;
-  const passing = distSource.filter((a) => a.percentage >= 40 && a.percentage < 75).length;
-  const low = distSource.filter((a) => a.percentage < 40).length;
-  const distTotal = distSource.length || 1;
-  const distribution = [
-    { label: "75% and above (Strong)", count: strong, percent: Math.round((strong / distTotal) * 100) },
-    { label: "40% – 74% (Passing)", count: passing, percent: Math.round((passing / distTotal) * 100) },
-    { label: "Below 40% (Needs support)", count: low, percent: Math.round((low / distTotal) * 100) },
-  ];
-
-  // Learner progress filtered by teacher's batches
-  const trackedScoped = activeTeacher
-    ? tracked.rows.filter((r) => scopedBatchIds.has(r.classId) || scopedStudentIds.has(r.id))
-    : tracked.rows;
-  const activeLearnersWeek = trackedScoped.filter((r) => !r.quiet).length;
-  const quietLearners = trackedScoped.filter((r) => r.quiet).slice(0, 10);
-  const topLearners = [...trackedScoped]
-    .sort((a, b) => (b.week + b.solved) - (a.week + a.solved))
-    .slice(0, 10);
-
-  // Shareable items scoped to selected teacher
-  const shareExams: ShareExam[] = exams
-    .map((e) => ({ exam: e, phase: examPhase(e) }))
-    .filter((x): x is { exam: ExamDoc; phase: "open" | "upcoming" } => x.phase === "open" || x.phase === "upcoming")
-    .slice(0, 12)
-    .map(({ exam: e, phase }) => {
-      const closeAt = effectiveCloseAt(e);
-      return {
-        id: String(e._id),
-        title: e.title,
-        subject: e.subject,
-        teacher: teacherById.get(String(e.teacherId)) ?? "Faculty",
-        phase,
-        questions: e.questionCount,
-        duration: e.duration,
-        startDate: e.startDate,
-        endDate: closeAt ? new Date(closeAt) : null,
-      };
-    });
-
-  const shareBatches: ShareBatch[] = batches.slice(0, 16).map((b) => ({
-    id: String(b._id),
-    name: b.name,
-    code: b.code,
-    teacher: teacherById.get(String(b.teacherId)) ?? "Faculty",
-    students: b.students.length,
-  }));
-
-  const shareCourses: ShareCourse[] = courses.map((c) => ({
-    id: String(c._id),
-    title: c.title,
-    topic: c.topic,
-    lessons: c.lessons.length,
-  }));
-
-  const passRateOverall = scopedAttempts.length
-    ? Math.round((scopedAttempts.filter(isPassed).length / scopedAttempts.length) * 100)
-    : null;
-  const avgScoreOverall = scopedAttempts.length
-    ? Math.round(scopedAttempts.reduce((s, a) => s + a.percentage, 0) / scopedAttempts.length)
-    : null;
-
+  const one = rows.find((r) => r.id === teacher) ?? null, classes = one ? all.classes.filter((c) => String(c.teacherId) === one.id) : all.classes, exams = one ? all.exams.filter((e) => String(e.teacherId) === one.id) : all.exams;
+  const examIds = new Set(exams.map((e) => String(e._id))), studentIds = new Set(classes.flatMap((c) => c.students.map(String))), marks = total(exams), perDay = new Map<string, number>();
+  for (const d of all.perDay) if (examIds.has(String(d._id.exam))) perDay.set(d._id.day, (perDay.get(d._id.day) ?? 0) + d.count);
+  const learners = tracked.rows.filter((r) => studentIds.has(r.id)), byId = new Map(learners.map((r) => [r.id, r]));
+  const scores = Map.groupBy(all.perStudent.filter((s) => examIds.has(String(s._id.exam))), (s) => String(s._id.student));
+  // Two exams or more, so one bad day doesn't put a name on this list.
+  const low = [...scores].flatMap(([id, l]) => { const r = byId.get(id), average = Math.round(l.reduce((n, s) => n + s.score, 0) / l.length); return r && l.length > 1 && average < 50 ? [{ id, name: r.name, photo: r.photo, classId: r.classId, className: r.className, average, exams: l.length }] : []; }).sort((a, b) => a.average - b.average);
   return {
-    todayKey: dayKey(new Date()),
-    selectedTeacher: activeTeacher ? allEducatorRows.find((e) => e.id === activeTeacher) ?? null : null,
-    teacherFilterList: allEducatorRows.map((e) => ({ id: e.id, name: e.name, photo: e.photo, exams: e.exams, classes: e.classes })),
-    kpis: {
-      educators: educatorRows.length,
-      pendingEducators,
-      batches: batches.length,
-      learners: scopedStudentIds.size,
-      activeLearnersWeek,
-      examsCreated: exams.length,
-      openExams: exams.filter((e) => examPhase(e) === "open").length,
-      closedExams: exams.filter((e) => examPhase(e) === "closed").length,
-      draftExams: exams.filter((e) => examPhase(e) === "draft").length,
-      totalQuestions: exams.reduce((s, e) => s + (e.questionCount ?? 0), 0),
-      totalAttempts: scopedAttempts.length,
-      examsTaken30: attempts30.length,
-      avgScore: avgScoreOverall,
-      passRate: passRateOverall,
-      totalShared: educatorRows.reduce((s, r) => s + r.sharedWork, 0),
-      liveSessions30: educatorRows.reduce((s, r) => s + r.liveSessions, 0),
-    },
-    days: insights.days,
-    examAverages: insights.exams,
-    help: insights.help,
-    educators: educatorRows,
-    examDepth,
-    distribution,
-    quietLearners,
-    topLearners,
-    shareExams,
-    shareBatches,
-    shareCourses,
+    teachers: rows, one, waiting: all.waiting, classes: classes.length, students: studentIds.size, papers: marks.count, average: mean(marks), live: one ? one.live : all.live.reduce((n, l) => n + l.count, 0),
+    open: exams.filter((e) => examPhase(e) === "open").length, practised: learners.filter((r) => !r.quiet).length, tracked: learners.length, low,
+    quiet: learners.filter((r) => r.quiet), keen: [...learners].filter((r) => r.week > 0).sort((a, b) => b.week - a.week).slice(0, 5),
+    bands: [{ label: `${STRONG}% or more`, count: marks.strong }, { label: `${LOW} to ${STRONG - 1}%`, count: marks.count - marks.strong - marks.low }, { label: `Below ${LOW}%`, count: marks.low }],
+    days: Array.from({ length: DAYS }, (_, i) => { const at = new Date(Date.now() - (DAYS - 1 - i) * DAY); return { at: at.toISOString(), count: perDay.get(dayKey(at)) ?? 0 }; }),
+    exams: exams.slice(0, 6).map((e) => { const s = sums.get(String(e._id)); return { id: String(e._id), title: e.title, subject: e.subject, at: new Date(e.startDate).toISOString(), phase: examPhase(e), papers: s?.count ?? 0, average: s ? mean(s) : null, teacher: rows.find((r) => r.id === String(e.teacherId))?.name ?? "" }; }),
   };
 }

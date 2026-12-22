@@ -1,6 +1,6 @@
 # CodeCitadel
 
-The online classroom for The Prime Step: classes, live questions, classwork, exams with activity monitoring, leaderboards and certificates.
+The online classroom for The Prime Step: classes, live video, classwork, exams with activity monitoring, practice, messages, leaderboards and certificates.
 
 Next.js 16, React 19, Tailwind 4, MongoDB, Auth0. Runs on Vercel.
 
@@ -40,9 +40,15 @@ Open http://localhost:3000/login and pick anyone. `db:seed` wipes the database f
 2. **Vercel.** Push this folder to a Git repository, import it, and add the variables from `.env.example`. Leave out `DEV_AUTH`.
 3. **MongoDB Atlas.** Let Vercel connect under Network Access. Take a backup before the first launch, because the original site shares this data.
 4. **Indexes.** Once, with the production `MONGODB_URI`, run `npm run db:indexes`. It only adds indexes to this app's own collections.
-5. **Check it.** Sign in as an address in `ADMIN_EMAILS`, approve a teacher, and run one short quiz with two students before a real exam.
+5. **Check it.** Sign in as The Architect (the address in `src/lib/admins.ts`), approve a teacher, and run one short quiz with two students before a real exam.
 
 Optional: `GROQ_API_KEY` or `GEMINI_API_KEY` lets AI draft questions and mark code. Without them, code waits for the teacher. Career needs `GROQ_API_KEY`, and `CARTESIA_API_KEY` gives its interviewer a natural voice. When that one runs out of credit, `CARTESIA_API_KEY_BACKUP` takes over.
+
+## Who may do what
+
+Six roles, in `src/lib/rbac.ts`. **The Architect** (one address, in `src/lib/admins.ts`) runs everything. **Management** looks at how teachers and students are doing, lets teachers in and posts placements, but teaches no class. An **educator** runs their own classes and exams. A **learner** learns. A **tester** does everything a learner can. A **fellow** has Community, Messages, Courses, Notes, Practice and Project ideas, but no classes or exams.
+
+`tests/guards.test.ts` fails when a new action or API route forgets to ask who is calling. `/admin/activity` shows The Architect what staff changed and what broke (`src/lib/log.ts`); the reference on an error page can be looked up there.
 
 ## Sharing a database with the original site
 
@@ -71,6 +77,8 @@ docs             plan for the notes module
 - **What may be posted** (`src/server/moderate.ts`). Every post, reply and bio goes through a word list in English, Hindi and Hinglish (`src/lib/clean-words.ts`), then an AI on Groq that reads the meaning, and photos through one that can see them. If the AI is away, words go up and photos don't. Five refusals in a week pause a student's posting until a teacher allows it. Three reports take a post out of the feed until a teacher has looked. Live chat, class comments and names get the word list only.
 - **Three posts a week** (`src/lib/unlock.ts`, `src/server/unlock.ts`). Labs, Career, Notes, Practice and the leaderboard are free for a student's first seven days (for those who joined before 14 December 2026, seven days from then). After that they close until the student posts: once by Tuesday, once by Thursday and once by Sunday, and posting ahead counts. Classes, live class, coding homework and exams never close. Public notes pages stay public, so there it is only a reminder in that browser.
 - **Practice interviews** (`src/components/interview-room.tsx`) run by themselves: the question is read, the microphone opens, the words show, and four quiet seconds send the answer (`src/lib/ear.ts`). Leaving the page pauses and is counted. Face and eye direction are worked out on the student's device with MediaPipe (`use-face.ts`); only percentages are saved, and they never change the score. `npm run vision` copies its engine into `public/vision` before each build.
+- **Live video** runs on LiveKit (`src/lib/livekit.ts`, `src/server/live-video.ts`, `src/components/citadel-live-screen.tsx`). A pass into the room is short-lived and given only to members of that class. The rest of the live room works without it.
+- **Exams** are of two kinds: the ones a teacher sets for a class, and five levels in each subject that a student can try alone (`src/lib/self-practice.ts`). Results of both are kept for good.
 - **Exams** save 1 to 3 seconds after an answer and otherwise check in every 30 seconds. The teacher's monitor refreshes every 5.
 - **Built for the free tiers.** MongoDB's free cluster allows 100 operations a second, so anything a whole class does at once goes through `src/lib/cached.ts` or a single combined write. Use `src/components/link.tsx` for links inside the app; it loads a page ahead only when a pointer or finger is on the link.
 - **Exam timing** is the server's. An attempt whose browser vanished is submitted when the teacher next opens the monitor or results.
@@ -112,6 +120,14 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - Each question solved is one point on the leaderboard, however many languages it was solved in.
 - `src/lib/checks.ts` decides whether a test passed and splits the points between the tests. `src/lib/why.ts` puts a failed test into plain words. A program with no tests can ask for a check out of 10 (`src/lib/review.ts`); only practice, never a mark.
 - `/students` is the teacher's view of all this: who practised this week, and who went quiet.
+
+## Battle
+
+`/problems/battle` puts two people on the same questions against one clock. The rules are in `src/lib/battle.ts` and the server side in `src/server/battle.ts`. Only people on a Practice page in the last minute can be asked, nobody in an exam is shown, and anyone can hide. It needs the indexes from `npm run db:indexes`.
+
+## Roadmap and knowledge graph
+
+`/roadmap` draws what each skill stands on and what it opens. The skills are in `src/lib/knowledge.ts`. One counts as known when 60% of its practice is solved, or when the student says so on that device.
 
 ## Design practice
 

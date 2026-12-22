@@ -5,7 +5,7 @@ import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import {
-  allDone, attemptsAllowed, autoDeleteAt, countLeaves, countsAsViolation, deadlineOf, defaultMonitoring, effectiveCloseAt, examPhase, gradeAnswers, isLeaving, isOverdue, isSignal,
+  allDone, attemptsAllowed, countLeaves, countsAsViolation, deadlineOf, defaultMonitoring, effectiveCloseAt, examPhase, gradeAnswers, isLeaving, isOverdue, isSignal,
   MAX_LEAVES, seededShuffle, tally,
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, Member, MonitorEvent, Question } from "@/lib/models";
@@ -48,10 +48,12 @@ const recentQuestions = (examId: AnyId) => cached(`questions:${examId}`, 5000, (
 const recentExam = (examId: AnyId) => cached(`exam:${examId}`, 5000, () => findExam(String(examId)));
 
 export async function refreshExamTotals(examId: AnyId) {
-  const qs = await questionsOf(examId);
+  const [qs, exam] = await Promise.all([questionsOf(examId), Exam.findById(examId).select("passingPercent").lean<Pick<ExamDoc, "passingPercent">>()]), total = qs.reduce((s, q) => s + q.marks, 0);
   const coding = qs.filter((q) => q.questionType === "practical").length;
   await Exam.updateOne({ _id: examId }, {
-    questionCount: qs.length, totalMarks: qs.reduce((s, q) => s + q.marks, 0),
+    questionCount: qs.length, totalMarks: total,
+    // The pass mark is chosen before there are any questions, so it is worked out again as the paper grows.
+    ...(typeof exam?.passingPercent === "number" && { passingMarks: Math.round((total * exam.passingPercent) / 100) }),
     examFormat: coding === 0 ? "mcq" : coding === qs.length ? "practical" : "mixed",
   });
 }
@@ -288,58 +290,26 @@ export async function sweepOverdue(exam: ExamDoc) {
 }
 
 /**
- * Enforces the exam & quiz lifecycle:
- * - Published exams/quizzes auto-close 36 hours after opening (or at their earlier endDate).
- * - Closed exams/quizzes auto-delete 5 days after closing if the teacher hasn't deleted them.
+ * Closes exams and quizzes whose time is over, and hands in whatever was left open in them. It only ever closes: questions,
+ * attempts and results stay until a teacher deletes the exam by hand.
  */
-export async function cleanupExams(now = Date.now()) {
+export async function closeFinishedExams(now = Date.now()) {
   await connectDb();
-  const exams = await Exam.find({ status: { $in: ["published", "expired"] }, selfPractice: { $ne: true } })
-    .select("status startDate endDate duration selfPractice")
-    .lean<ExamDoc[]>();
-  const toDelete: ExamDoc[] = [];
-  const toClose: ExamDoc[] = [];
-  for (const exam of exams) {
-    const delAt = autoDeleteAt(exam);
-    if (delAt !== null && now >= delAt) { toDelete.push(exam); continue; }
-    const closeAt = effectiveCloseAt(exam);
-    if (exam.status === "published" && closeAt !== null && now >= closeAt) toClose.push(exam);
+  const exams = await Exam.find({ status: "published", selfPractice: { $ne: true } }).select("status startDate endDate duration selfPractice").lean<ExamDoc[]>();
+  const over = exams.flatMap((exam) => { const at = effectiveCloseAt(exam); return at !== null && now >= at ? [{ exam, at }] : []; });
+  // One after another, so a long list never crowds the database out for people using the site.
+  for (const { exam, at } of over) {
+    await Exam.updateOne({ _id: exam._id, status: "published" }, { status: "expired", ...(!exam.endDate && { endDate: new Date(at) }) });
+    await sweepOverdue(exam);
   }
-  if (toClose.length) {
-    await Promise.all(toClose.map(async (exam) => {
-      const closeAt = effectiveCloseAt(exam);
-      await Exam.updateOne(
-        { _id: exam._id, status: "published" },
-        { status: "expired", ...(closeAt !== null && !exam.endDate ? { endDate: new Date(closeAt) } : {}) },
-      );
-      await sweepOverdue(exam);
-    }));
-  }
-  if (toDelete.length) {
-    const ids = toDelete.map((e) => e._id);
-    await Promise.all([
-      Question.deleteMany({ examId: { $in: ids } }),
-      Attempt.deleteMany({ examId: { $in: ids } }),
-      AttemptArchive.deleteMany({ examId: { $in: ids } }),
-      MonitorEvent.deleteMany({ examId: { $in: ids } }),
-      Exam.deleteMany({ _id: { $in: ids } }),
-    ]);
-  }
-  return { closed: toClose.length, deleted: toDelete.length };
+  return { closed: over.length };
 }
 
-let lastCleanup = 0;
-let cleanupInFlight: Promise<unknown> | null = null;
-const CLEANUP_INTERVAL_MS = 10 * 60_000;
-
-/** Runs cleanupExams at most once every 10 minutes per server instance without blocking page renders on errors. */
-export async function maybeCleanupExams() {
-  const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
-  if (cleanupInFlight) { await cleanupInFlight; return; }
-  lastCleanup = now;
-  cleanupInFlight = cleanupExams(now)
-    .catch((err) => { lastCleanup = 0; console.warn("[exams-cleanup]", err instanceof Error ? err.message : err); })
-    .finally(() => { cleanupInFlight = null; });
-  await cleanupInFlight;
+const CLOSE_EVERY_MS = 10 * 60_000;
+let lastClosed = 0;
+/** For after a page is sent, at most every 10 minutes on each server. Nobody waits for it: pages work out for themselves what is closed. */
+export async function maybeCloseExams(now = Date.now()) {
+  if (now - lastClosed < CLOSE_EVERY_MS) return;
+  lastClosed = now;
+  await closeFinishedExams(now).catch((err) => { lastClosed = 0; console.warn("[exams]", err instanceof Error ? err.message : err); });
 }

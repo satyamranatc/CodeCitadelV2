@@ -4,10 +4,13 @@ import { InView } from "@/components/in-view";
 import Link from "@/components/link";
 import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
-import { Badge, cx, Empty, LinkButton, Meter, PageHeader, Panel, Ring } from "@/components/ui";
+import { Badge, cx, Empty, LinkButton, PageHeader, Panel, Ring } from "@/components/ui";
+import { BattleDoor } from "@/components/battle-door";
 import { UnlockCard } from "@/components/unlock";
 import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
 import { needed } from "@/lib/logic";
+import { isStaffRole } from "@/lib/rbac";
+import { mayBattle } from "@/server/battle";
 import { dataPaths } from "@/server/data-lab";
 import { designProgress } from "@/server/design";
 import { openLabs } from "@/server/labs";
@@ -20,7 +23,7 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   if (!user) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
-  const sp = await searchParams, { stage } = sp, staff = user.role !== "student";
+  const sp = await searchParams, { stage } = sp, staff = isStaffRole(user.role);
   if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="The workbook of small programs. Give questions from it as homework inside a class."><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
   const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user)]), now = b.stages[b.shown]!;
   // One level is open when the page arrives: the one being worked on.
@@ -28,21 +31,24 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   return (
     <>
       {staff && <BackToManage href="/problems" />}
-      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time. Web design and data have paths of their own."></PageHeader>
-      <nav aria-label="Other practice" className="mb-8 grid gap-4 md:grid-cols-2">{([
-        ["/design", "Web design", "Copy a design with HTML and CSS, checked pixel by pixel.", Brush, staff ? `${DESIGN_TASKS.length} designs` : `${design.solved} of ${DESIGN_TASKS.length} solved`],
-        ["/data-lab", "Data Analytics and Science", "SQL from the first table, then pandas and Matplotlib in a notebook.", Database, staff ? `${da.total} questions` : `${da.solved} of ${da.total} solved`],
+      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time, and the next level opens by itself." />
+      {!staff && <div className={cx("mb-4 grid grid-cols-1 gap-4", mayBattle(user) && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
+        <Panel className="flex flex-col overflow-hidden">
+          <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-5 p-5 sm:p-7">
+            <Ring value={(b.solved / b.total) * 100} className="size-20 max-sm:hidden"><span className="num text-lg font-semibold">{Math.round((b.solved / b.total) * 100)}%</span></Ring>
+            <div className="min-w-0 flex-1 basis-60">{b.next ? <><p className="text-muted">{b.next.half ? "Pick up where you left off" : b.solved ? "Next for you" : "Start here"}</p><h2 className="mt-0.5 text-2xl">{b.next.title}</h2><p className="text-muted">{b.next.where}</p></> : <><h2 className="text-2xl">You solved all of them</h2><p className="text-muted">Try them again in another language.</p></>}</div>
+            {b.next && <LinkButton href={`/problems/${b.next.id}`} className="shrink-0 max-sm:w-full">{b.next.half ? "Continue" : "Solve it"}<ArrowRight aria-hidden /></LinkButton>}
+          </div>
+          <dl className="grid grid-cols-3 border-t border-line">{([["Solved", `${b.solved} of ${b.total}`], ["This week", s.week], ["First try", s.first]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse border-l border-line px-4 py-3 first:border-0 sm:px-7 sm:py-4"><dt className="text-sm text-muted">{k}</dt><dd className="num text-lg font-semibold sm:text-xl">{v}</dd></div>)}</dl>
+        </Panel>
+        {mayBattle(user) && <BattleDoor name={user.name} photo={user.photo} />}
+      </div>}
+      <nav aria-label="Other practice" className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-2">{([
+        ["/design", "Web design", "Copy a design with HTML and CSS", Brush, staff ? `${DESIGN_TASKS.length} designs` : `${design.solved} of ${DESIGN_TASKS.length} solved`],
+        ["/data-lab", "Data", "SQL first, then pandas and charts", Database, staff ? `${da.total} questions` : `${da.solved} of ${da.total} solved`],
       ] as const).map(([href, title, about, Icon, count]) => (
-        <Link key={href} href={href} className="group flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-brand sm:p-5"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong"><Icon className="size-6" aria-hidden /></span><span className="min-w-0 flex-1"><span className="block text-lg leading-tight font-semibold">{title}</span><span className="mt-0.5 block text-sm text-muted">{about}</span><span className="num mt-1 block text-sm font-medium">{count}</span></span><ArrowRight aria-hidden className="size-5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand" /></Link>
+        <Link key={href} href={href} className="group flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-brand"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Icon className="size-5.5" aria-hidden /></span><span className="min-w-0 flex-1"><span className="block leading-tight font-semibold">{title}</span><span className="mt-0.5 block truncate text-sm text-muted">{about}</span></span><span className="num shrink-0 text-sm text-muted">{count}</span><ArrowRight aria-hidden className="size-5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand" /></Link>
       ))}</nav>
-      {!staff && <Panel className="mb-8 overflow-hidden">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 p-5 sm:p-7">
-          <div className="min-w-0 flex-1 basis-60">{b.next ? <><p className="text-muted">{b.next.half ? "Pick up where you left off" : b.solved ? "Next for you" : "Start here"}</p><h2 className="mt-0.5 text-2xl">{b.next.title}</h2><p className="text-muted">{b.next.where}</p></> : <><h2 className="text-2xl">You solved all of them</h2><p className="text-muted">Try them again in another language.</p></>}</div>
-          {b.next && <LinkButton href={`/problems/${b.next.id}`} className="shrink-0 max-sm:w-full">{b.next.half ? "Continue" : "Solve it"}<ArrowRight aria-hidden /></LinkButton>}
-        </div>
-        <dl className="grid grid-cols-3 border-t border-line">{([["Solved", `${b.solved} of ${b.total}`], ["This week", s.week], ["First try", s.first]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse border-l border-line px-4 py-3 first:border-0 sm:px-7 sm:py-4"><dt className="text-sm text-muted">{k}</dt><dd className="num text-lg font-semibold sm:text-xl">{v}</dd></div>)}</dl>
-        <Meter value={(b.solved / b.total) * 100} label={`${b.solved} of ${b.total} solved`} />
-      </Panel>}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <InView on={b.shown} aria-label="Stages" className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:sticky lg:top-9 lg:overflow-visible"><ol className="flex gap-2 lg:block lg:space-y-1">{b.stages.map((x) => { const on = x.n === b.shown; return (
           <li key={x.n} className="shrink-0"><Link href={`/problems?${staff ? "as=student&" : ""}stage=${x.n}`} scroll={false} aria-current={on ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 transition-colors max-lg:border", on ? "bg-brand-soft text-brand-strong max-lg:border-transparent" : "max-lg:border-line max-lg:bg-surface hover:bg-sunken")}>

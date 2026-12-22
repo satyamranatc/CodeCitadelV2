@@ -2,13 +2,16 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Difficulty, InterviewQuestion } from "@/lib/interview-bank";
 import { Bulb, Check, ChevronRight } from "./icons";
-import { Badge, Button, cx, Meter, Panel } from "./ui";
+import { Badge, cx, Meter, Panel } from "./ui";
 
 const DIFF_TONE: Record<Difficulty, "brand" | "gold" | "danger"> = {
   easy: "brand",
   medium: "gold",
   hard: "danger",
 };
+
+/** Text whose `code` reads as code. */
+const Words = ({ text }: { text: string }) => text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 text-[0.9em] text-ink">{part}</code> : part));
 
 const STORAGE_PREFIX = "cc-interview-revised:";
 const EMPTY = "[]";
@@ -77,85 +80,29 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
       return (
         item.q.toLowerCase().includes(q) ||
         item.a.toLowerCase().includes(q) ||
-        item.topic.toLowerCase().includes(q) ||
-        item.askedAt.some((c) => c.toLowerCase().includes(q))
+        item.topic.toLowerCase().includes(q)
       );
     });
   }, [questions, query, diff, onlyLeft, revised]);
 
   const doneCount = questions.filter((q) => revised.has(q.id)).length;
   const pct = questions.length ? Math.round((doneCount / questions.length) * 100) : 0;
-  const allOpen = shown.length > 0 && shown.every((q) => openIds.has(q.id));
 
   return (
     <div className="space-y-6">
-      {/* Progress & Filter Bar */}
       <Panel className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="mb-1.5 flex items-baseline justify-between gap-3">
-              <span className="font-medium">Revision progress</span>
-              <span className="num text-sm text-muted">
-                {doneCount} of {questions.length} revised ({pct}%)
-              </span>
-            </div>
-            <Meter value={pct} label={`${pct}% revised`} />
-          </div>
-          <Button
-            size="sm"
-            variant="quiet"
-            onClick={() => setOpenIds(allOpen ? new Set() : new Set(shown.map((q) => q.id)))}
-          >
-            {allOpen ? "Collapse all" : "Expand all"}
-          </Button>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search question, topic, or Indore company…"
-            aria-label="Search interview questions"
-            className="field min-h-10! flex-1 sm:max-w-sm"
-          />
-          <div role="group" aria-label="Difficulty" className="inline-flex gap-1 rounded-xl bg-sunken p-1">
-            {(["all", "easy", "medium", "hard"] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={diff === d}
-                onClick={() => setDiff(d)}
-                className={cx(
-                  "min-h-8 cursor-pointer rounded-lg px-3 text-sm font-medium capitalize transition-colors",
-                  diff === d ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
-                )}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            aria-pressed={onlyLeft}
-            onClick={() => setOnlyLeft((v) => !v)}
-            className={cx(
-              "min-h-10 cursor-pointer rounded-xl border px-3 text-sm font-medium transition-colors",
-              onlyLeft
-                ? "border-brand bg-brand-soft text-brand-strong"
-                : "border-line bg-surface text-muted hover:text-ink",
-            )}
-          >
-            Only unrevised
-          </button>
+        <p className="mb-2 flex justify-between gap-3"><span className="font-medium">Revised</span><span className="num text-muted">{doneCount} of {questions.length}</span></p>
+        <Meter value={pct} label={`${pct}% revised`} />
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a question or topic" aria-label="Search interview questions" className="field flex-1 basis-60" />
+          <select aria-label="Difficulty" className="field w-auto!" value={diff} onChange={(e) => setDiff(e.target.value as typeof diff)}><option value="all">Any difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+          <label className="flex min-h-11 items-center gap-2.5 px-1"><input type="checkbox" className="size-4.5 accent-brand" checked={onlyLeft} onChange={() => setOnlyLeft(!onlyLeft)} />Only what&rsquo;s left</label>
         </div>
       </Panel>
 
       {/* Questions List */}
       {!shown.length ? (
-        <Panel className="p-8 text-center text-muted">
-          No questions match your current filter. Try clearing the search or switching difficulty.
-        </Panel>
+        <Panel className="p-8 text-center text-muted">Nothing here. Try another word or difficulty.</Panel>
       ) : (
         <ol className="space-y-3">
           {shown.map((item) => {
@@ -182,16 +129,11 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
-                          <Badge tone={DIFF_TONE[item.difficulty]}>{item.difficulty}</Badge>
-                          <span className="text-xs font-medium text-muted">{item.topic}</span>
-                          {item.askedAt.map((c) => (
-                            <span key={c} className="rounded-full bg-sunken px-2 py-0.5 text-xs text-muted">
-                              {c}
-                            </span>
-                          ))}
+                          <Badge tone={DIFF_TONE[item.difficulty]}>{item.difficulty[0]!.toUpperCase() + item.difficulty.slice(1)}</Badge>
+                          <span className="text-sm text-muted">{item.topic}</span>
                         </span>
                         <span className="mt-2 block text-base leading-snug font-semibold sm:text-lg">
-                          {item.q}
+                          <Words text={item.q} />
                         </span>
                       </span>
                       <ChevronRight
@@ -206,7 +148,7 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
 
                   {isOpen && (
                     <div className="border-t border-line bg-sunken/35 px-4 py-4 sm:px-5 sm:py-5">
-                      <p className="prose-text leading-relaxed">{item.a}</p>
+                      <p className="prose-text leading-relaxed"><Words text={item.a} /></p>
                       {item.code && (
                         <pre className="code-block mt-3 overflow-x-auto text-sm">
                           <code>{item.code}</code>
@@ -216,7 +158,7 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
                         <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-brand-soft px-3.5 py-2.5 text-sm text-brand-strong">
                           <Bulb filled className="mt-0.5 size-4 shrink-0" aria-hidden />
                           <p>
-                            <strong className="font-semibold">Indore interview tip:</strong> {item.tip}
+                            <strong className="font-semibold">Tip:</strong> <Words text={item.tip} />
                           </p>
                         </div>
                       )}

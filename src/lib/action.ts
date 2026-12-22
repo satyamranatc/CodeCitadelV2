@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { connectDb } from "./db";
+import { fault } from "./log";
 import type { Permission } from "./rbac";
 import { AuthError, ForbiddenError, requirePermission, requireUser, type ReadyUser } from "./session";
 import type { Role } from "./types";
@@ -33,7 +34,7 @@ export async function run<S extends z.ZodType, T>(
   } catch (err) {
     if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
     if (isRedirect(err)) throw err;
-    console.error("[action]", err);
+    await fault("action", err);
     return { ok: false, message: "That didn't save. Check your connection and try again." };
   }
 }
@@ -51,7 +52,7 @@ export async function runWithPermission<S extends z.ZodType, T>(
   } catch (err) {
     if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
     if (isRedirect(err)) throw err;
-    console.error("[action]", err);
+    await fault("action", err);
     return { ok: false, message: "That didn't save. Check your connection and try again." };
   }
 }
@@ -79,7 +80,7 @@ export async function api(handler: () => Promise<unknown>) {
     if (err instanceof SlowDown) return Response.json({ message: err.message }, { status: 429, headers: { ...headers, "Retry-After": String(err.wait) } });
     if (err instanceof UserError) return Response.json({ message: err.message }, { status: 400, headers });
     if (err instanceof z.ZodError || err instanceof SyntaxError) return Response.json({ message: "Invalid request." }, { status: 400, headers });
-    console.error("[api]", err);
+    await fault("api", err);
     return Response.json({ message: "Something went wrong on our side." }, { status: 500, headers });
   }
 }

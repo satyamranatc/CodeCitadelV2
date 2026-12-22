@@ -8,6 +8,7 @@ import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
 import { DataLab } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { DataLabDoc } from "@/lib/types";
+import { isStaffRole } from "@/lib/rbac";
 
 const TASKS: Record<TrackId, (SqlTask | PythonTask)[]> = { sql: SQL_TASKS, python: PYTHON_TASKS };
 const ALL = (Object.keys(TASKS) as TrackId[]).flatMap((track) => TASKS[track].map((task) => ({ track, task })));
@@ -36,7 +37,7 @@ export function pathOf(track: TrackId, rows: Rows, staff: boolean) {
 }
 export type Path = ReturnType<typeof pathOf>;
 export async function dataPaths(user: Pick<ReadyUser, "id" | "role">) {
-  const rows = await dataLabRows(user.id), staff = user.role !== "student", sql = pathOf("sql", rows, staff), python = pathOf("python", rows, staff);
+  const rows = await dataLabRows(user.id), staff = isStaffRole(user.role), sql = pathOf("sql", rows, staff), python = pathOf("python", rows, staff);
   return { sql, python, solved: sql.solved + python.solved, total: sql.total + python.total, points: sql.points + python.points, most: sql.most + python.most };
 }
 
@@ -45,7 +46,7 @@ export async function openDataTask(user: ReadyUser, track: TrackId, id: string, 
   const at = TASKS[track].findIndex((t) => t.id === id), task = TASKS[track][at];
   if (!task) return null;
   const [rows, mine] = await Promise.all([dataLabRows(user.id), DataLab.findById(dataLabId(user.id, id)).select("code review").lean<DataLabDoc>()]);
-  const path = pathOf(track, rows, user.role !== "student"), level = path.levels[task.level - 1]!;
+  const path = pathOf(track, rows, isStaffRole(user.role)), level = path.levels[task.level - 1]!;
   if (!level.open && !homework) return "closed" as const;
   const info = { id, track, title: task.title, ask: task.ask, hints: task.hints, number: at + 1, code: mine?.code || task.starter, starter: task.starter, review: mine?.review ?? null, level: { number: level.level, name: level.name, points: level.points, left: level.left, last: level.level === path.levels.length, read: level.read ?? null, tasks: level.tasks } };
   return { info, path: { points: path.points, most: path.most }, room: "kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] } };

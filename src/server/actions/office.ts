@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { roleOf } from "@/lib/admins";
 import { run, runWithPermission, UserError, zId, zOptional, zText, type Result } from "@/lib/action";
-import { PERMISSIONS, roleLabel } from "@/lib/rbac";
+import { isStaffRole, PERMISSIONS, roleLabel } from "@/lib/rbac";
 import { connectDb } from "@/lib/db";
+import { deed } from "@/lib/log";
 import { sendEmail } from "@/lib/email";
 import { CallbackRequest, Certificate, DeletionRequest, User } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -37,8 +38,9 @@ export async function saveCertificate(input: unknown) {
 }
 /** Certificates are revoked, never deleted, so a check on an old number still gives an honest answer. */
 export async function setCertificateStatus(input: unknown) {
-  return runWithPermission(["certificates:manage"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }) => {
+  return runWithPermission(["certificates:manage"], z.object({ id: zId, status: z.enum(["valid", "revoked"]) }), input, async ({ id, status }, user) => {
     await changeCertificate(id, { status });
+    await deed(user, `${status === "valid" ? "Restored" : "Revoked"} a certificate`);
     revalidatePath("/certificates");
     return { message: status === "valid" ? "Certificate restored" : "Certificate revoked" };
   });
@@ -58,6 +60,7 @@ export async function addTeacher(input: unknown) {
     const now = { role: "teacher" as const, isApproved: true, addedAsTeacher: new Date() };
     if (known) await User.updateOne({ _id: known._id }, { $set: now });
     else await User.create({ ...now, email, name: name || email.split("@")[0]! });
+    await deed(user, `Made ${email} a teacher`);
     if (invite) await rateLimit("teacher-invite", user.id, 40, 86_400);
     const sent = invite && (await sendEmail({
       to: email, subject: "You're a teacher on CodeCitadel", heading: "Your teacher account is ready",
@@ -71,13 +74,14 @@ export async function addTeacher(input: unknown) {
 }
 /** Turns a teacher, or someone who asked to be one, into a student. An added email nobody has signed in with is simply forgotten. */
 export async function removeTeacher(input: unknown) {
-  return run(["admin"], z.object({ id: zId }), input, async ({ id }) => {
+  return run(["admin"], z.object({ id: zId }), input, async ({ id }, user) => {
     const u = await User.findOne({ _id: id, role: "teacher" }).lean<UserDoc>();
     if (!u) throw new UserError("This person isn't a teacher any more. Reload the page.");
     if (roleOf(u) === "admin") throw new UserError("That's an admin account.");
     // Asked again in the delete itself, in case they sign in at this very moment.
     const forgotten = u.addedAsTeacher && !u.auth0Id && !u.externalId && (await User.deleteOne({ _id: id, role: "teacher", auth0Id: null, externalId: null })).deletedCount;
-    if (!forgotten) await User.updateOne({ _id: id, role: "teacher" }, { $set: { role: "student", isApproved: true }, $unset: { addedAsTeacher: 1 } });
+    if (!forgotten) await User.updateOne({ _id: id, role: "teacher" }, { $set: { role: "student", isApproved: true }, $unset: { addedAsTeacher: 1, permissions: 1 } });
+    await deed(user, `Took the teacher account from ${u.name}`);
     revalidatePath("/admin/people");
     return { message: forgotten ? "Invite removed" : `${u.name} is a student now` };
   });
@@ -85,9 +89,10 @@ export async function removeTeacher(input: unknown) {
 export async function setTeacherApproval(input: unknown) {
   return runWithPermission(["users:manage", "users:manage:limited"], z.object({ id: zId, approved: z.boolean() }), input, async ({ id, approved }, actor) => {
     if (id === actor.id) throw new UserError("You can't change your own access.");
-    const target = await User.findById(id).select("role email").lean<UserDoc>();
+    const target = await User.findById(id).select("role email name").lean<UserDoc>();
     if (!target || target.role !== "teacher" || roleOf(target) === "admin") throw new UserError("Only Educator accounts can be approved or paused here.");
     await User.updateOne({ _id: id, role: "teacher" }, { isApproved: approved });
+    await deed(actor, `${approved ? "Let in" : "Paused"} the teacher ${target.name}`);
     revalidatePath("/admin/people");
     return { message: approved ? "Educator approved" : "Educator access paused" };
   });
@@ -99,7 +104,12 @@ export async function setUserRole(input: unknown) {
     const u = await User.findById(id).lean<UserDoc>();
     if (!u) throw new UserError("That account isn't here any more.");
     if (roleOf(u) === "admin") throw new UserError("The Architect's role cannot be changed here.");
-    await User.updateOne({ _id: id }, { $set: { role, isApproved: true }, ...((role === "student" || role === "tester" || role === "fellowship") && { $unset: { addedAsTeacher: 1 } }) });
+    await User.updateOne({ _id: id }, {
+      $set: { role, isApproved: true },
+      // Extra permissions were given for the old role. They never follow somebody into the next one.
+      $unset: { permissions: 1, ...(!isStaffRole(role) && { addedAsTeacher: 1 }) },
+    });
+    await deed(actor, `Changed ${u.name} from ${u.role ? roleLabel(u.role, "full") : "no role"} to ${roleLabel(role, "full")}`);
     revalidatePath("/admin/people");
     return { message: `${u.name} is now ${roleLabel(role, "full")}` };
   });
@@ -111,7 +121,7 @@ export async function updateUserPermissions(input: unknown) {
     ["permissions:manage"],
     z.object({ id: zId, grant: z.array(zPerm).default([]), revoke: z.array(zPerm).default([]) }),
     input,
-    async ({ id, grant, revoke }) => {
+    async ({ id, grant, revoke }, actor) => {
       const u = await User.findById(id).lean<UserDoc>();
       if (!u) throw new UserError("That account isn't here any more.");
       if (roleOf(u) === "admin") throw new UserError("The Architect always has all permissions.");
@@ -121,6 +131,7 @@ export async function updateUserPermissions(input: unknown) {
         { _id: id },
         cleanGrant.length || cleanRevoke.length ? { $set: { permissions: { grant: cleanGrant, revoke: cleanRevoke } } } : { $unset: { permissions: 1 } },
       );
+      await deed(actor, `Changed what ${u.name} is allowed to do`);
       revalidatePath("/admin/people");
       return { message: `Permissions updated for ${u.name}` };
     },
@@ -133,6 +144,7 @@ export async function finishDeletion(input: unknown) {
     if (!asked) throw new UserError("They changed their mind, or this is already done. Reload the page.");
     if (u && roleOf(u) !== "student" && u.role !== null) throw new UserError("Make this teacher a student first, then delete the account.");
     await eraseStudent(id, user.id);
+    await deed(user, "Deleted an account whose owner asked for it"); // Without a name: they asked to be forgotten.
     revalidatePath("/", "layout");
     return { message: "Account deleted" };
   });

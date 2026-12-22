@@ -6,6 +6,7 @@ import { BackToManage } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { cx, PageHeader } from "@/components/ui";
 import { COURSES, isCourse, isOpen, keyOf, nextUp, percentOf } from "@/lib/speaking";
+import { isStaffRole } from "@/lib/rbac";
 import { passedOf, progressOf } from "@/server/speaking";
 import { coachUser } from "../open";
 
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> { c
 export default async function SpeakingCoursePage({ params }: Props) {
   const { course } = await params; if (!isCourse(course)) notFound();
   const { user, closed } = await coachUser(); if (closed) return closed;
-  const doc = await progressOf(user.id), passed = passedOf(doc), { title, about, levels } = COURSES[course], next = nextUp(course, passed), staff = user.role !== "student";
+  const doc = await progressOf(user.id), passed = passedOf(doc), { title, about, levels } = COURSES[course], next = nextUp(course, passed), staff = isStaffRole(user.role);
   return (
     <div className="mx-auto max-w-4xl">
       {staff && <BackToManage href="/communication" />}

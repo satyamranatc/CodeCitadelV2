@@ -6,6 +6,7 @@ import { LANGS, labStats, langOf, spent } from "@/lib/labs";
 import { Announcement, Classwork, Submission } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AnnouncementDoc, ClassworkDoc, SubmissionDoc } from "@/lib/types";
+import { isStaffRole } from "@/lib/rbac";
 import { classAttendance, missing, myAttendance, registerFor, today, weekOf, type TodayClass } from "./attendance";
 import { listClasses, type ClassCard, type ClassDoc } from "./classes";
 import { inExam } from "./community";
@@ -36,7 +37,7 @@ export async function timetable(user: ReadyUser): Promise<A.Timetable> {
   const classes = await listClasses(user);
   return {
     days: weekOf(classes).map(({ day, at, items }) => ({ day, at: at.toISOString(), items: items.map(({ c, slot }) => ({ key: c.id + slot.start, id: c.id, name: c.name, time: span(slot), sub: [c.room && `Room ${c.room}`, user.role !== "teacher" && c.teacher].filter(Boolean).join(", ") })) })),
-    without: user.role === "student" ? [] : classes.filter((c) => !c.slots.length).map((c) => ({ id: c.id, name: c.name })), classes: classes.length,
+    without: !isStaffRole(user.role) ? [] : classes.filter((c) => !c.slots.length).map((c) => ({ id: c.id, name: c.name })), classes: classes.length,
   };
 }
 
@@ -95,7 +96,7 @@ export function classReminders(classes: Pick<ClassCard, "id" | "name" | "room" |
 export async function reminders(user: ReadyUser): Promise<A.Reminders> {
   const now = new Date(), later = (l: A.Reminder[]) => l.filter((r) => r.at > +now).sort((a, b) => a.at - b.at).slice(0, 50);
   const marks = (l: TodayClass[]) => new Map(l.flatMap((x) => (x.register ? [[x.id, x.register.held] as const] : [])));
-  if (user.role !== "student") {
+  if (isStaffRole(user.role)) {
     const classes = user.role === "teacher" ? await listClasses(user) : [];
     return { later: later(classReminders(classes, true, marks(await today(classes)), now)), news: [] };
   }

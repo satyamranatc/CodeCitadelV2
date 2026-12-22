@@ -5,6 +5,7 @@ import { ArrowRight, Play } from "@/components/icons";
 import { Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
 import { HOSTS, TRACKS } from "@/lib/data-lab";
+import { isStaffRole } from "@/lib/rbac";
 import { dataPaths } from "@/server/data-lab";
 import { openLabs } from "@/server/labs";
 import { unlockOf } from "@/server/unlock";
@@ -17,7 +18,7 @@ export default async function DataLabHub({ searchParams }: PageProps<"/data-lab"
   if (!user) return <><PageHeader title={TITLE} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title={TITLE} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
-  const staff = user.role !== "student", sp = await searchParams;
+  const staff = isStaffRole(user.role), sp = await searchParams;
   if (staff && !asStudent(sp)) return <><PageHeader title={TITLE} lead="SQL and Python questions for data students, level by level. Give them as homework inside a class."><SeeAsStudent href="/data-lab" /></PageHeader><ManageView user={user} area="data" path="/data-lab" sp={sp} thing="question" /></>;
   const p = await dataPaths(user);
   return (

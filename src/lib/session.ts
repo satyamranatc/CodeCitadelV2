@@ -13,7 +13,7 @@ import { User } from "./models";
 import { nameProblem, tidyName } from "./person-name";
 import { withReturnTo } from "./nav";
 import { googlePhoto } from "./photo";
-import { canAny, isStaffRole, type Permission, type PermissionOverrides } from "./rbac";
+import { canAny, isStaffRole, roleAllowed, type Permission, type PermissionOverrides } from "./rbac";
 import type { Role, UserDoc } from "./types";
 
 export interface SessionUser {
@@ -120,7 +120,7 @@ export async function requirePageUser(...roles: Role[]): Promise<ReadyUser> {
   const { user } = result;
   if (!user.role) redirect(withReturnTo("/onboarding", back));
   if (!user.approved) redirect(withReturnTo("/pending", back));
-  if (roles.length && !roles.includes(user.role)) redirect(`/dashboard?closed=${roles.includes("teacher") ? "teacher" : roles[0]}`);
+  if (!roleAllowed(user.role, roles)) redirect(`/dashboard?closed=${roles.includes("teacher") ? "teacher" : roles[0]}`);
   return user as ReadyUser;
 }
 
@@ -140,7 +140,7 @@ async function checkUser(roles: Role[], recent: boolean): Promise<ReadyUser> {
   const user = result.state === "ok" ? result.user : null;
   if (!user) throw new AuthError("Your session has ended. Sign in again.");
   if (!user.role || !user.approved) throw new ForbiddenError("Your account is not active yet.");
-  if (roles.length && !roles.includes(user.role)) throw new ForbiddenError("You don't have access to do that.");
+  if (!roleAllowed(user.role, roles)) throw new ForbiddenError("You don't have access to do that.");
   return user as ReadyUser;
 }
 /** For pages: requires one of the given RBAC permissions. */

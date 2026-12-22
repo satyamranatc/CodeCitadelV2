@@ -19,6 +19,7 @@ import type { AnnouncementDoc, AttemptDoc, ClassworkDoc, ExamDoc, LinkItem, Note
 import { COURSE_LEVELS, pageOfNotes } from "@/lib/courses";
 import { planOfGraph } from "@/lib/graph-plan";
 import type { Block } from "@/lib/notes-types";
+import { isLearnerRole } from "@/lib/rbac";
 import { findClass, listClasses, progressIn, subjectOf } from "./classes";
 import { commentsFor } from "./comments";
 import { attendance, labs, reminders, studentDay, teacherDay, timetable } from "./app-day";
@@ -60,8 +61,8 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
     case "practice": await refuseLocked(user); return practice(user, q.get("stage"));
     case "reminders": return reminders(user);
     case "exams": return id ? exam(user, id) : exams(user);
-    case "results": return user.role === "student" ? results(user) : null;
-    case "report": return user.role === "student" ? report(user, q.get("subject") ?? undefined) : null;
+    case "results": return isLearnerRole(user.role) ? results(user) : null;
+    case "report": return isLearnerRole(user.role) ? report(user, q.get("subject") ?? undefined) : null;
     case "attempts": return id ? attempt(user, id) : null;
     case "leaderboard": { await refuseLocked(user); const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, q.get("period") === "month")) satisfies A.Board; }
     case "courses": return id ? (part ? lesson(user, id, part) : course(user, id)) : (await courses(user)).map(courseCard) satisfies A.CourseCard[];
@@ -117,7 +118,7 @@ async function oldApp(): Promise<A.HomeCard[]> {
 }
 async function home(user: ReadyUser): Promise<A.Home> {
   const week = (w: { at: Date | string; title: string; href: string; what: string }[]) => w.map((x) => ({ ...x, at: at(x.at) }));
-  if (user.role === "student") {
+  if (isLearnerRole(user.role)) {
     const h = await studentHome(user);
     return { kind: "student", classes: h.classes, week: week(h.week), todo: h.todo.map((t) => ({ ...t, due: iso(t.due), urgent: t.urgent || "" })), scores: h.marked.map(({ attempt: a, exam: e }) => ({ id: String(a._id), title: e?.title ?? "Removed exam", percentage: Math.round(a.percentage) })), cards: [...(await oldApp()), ...(await studentCards(user, h))], day: await studentDay(user, h) };
   }
@@ -128,7 +129,7 @@ async function home(user: ReadyUser): Promise<A.Home> {
 /* ---- Classes ---- */
 async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?: string, sub?: string) {
   const found = await findClass(id, user);
-  if (!found) return null;
+  if (!found || found.looking) return null;
   const { batch, canTeach } = found, viewer = { id: user.id, canTeach };
   if (!part) {
     const now = new Date();
@@ -198,7 +199,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
   }
   if (part === "attendance") return attendance(user, batch, canTeach, q.get("day"));
   if (part === "syllabus") {
-    const [subject, progress, plan] = await Promise.all([subjectOf(batch), progressIn(batch._id), planView(batch._id, batch.students, user, canTeach)]), student = user.role === "student";
+    const [subject, progress, plan] = await Promise.all([subjectOf(batch), progressIn(batch._id), planView(batch._id, batch.students, user, canTeach)]), student = isLearnerRole(user.role);
     const mine = progress.find((p) => String(p.studentId) === user.id), steps = new Set(mine?.completedSteps), seen = new Set(mine?.completedLectures.map(String)), tasks = new Set(mine?.completedAssignmentTasks);
     const ordered = <T extends { order: number }>(l: T[] | undefined) => [...(l ?? [])].sort((a, b) => a.order - b.order);
     return {
@@ -226,7 +227,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
 /* ---- Exams ---- */
 async function exams(user: ReadyUser): Promise<A.ExamRow[]> {
   const row = (e: ExamDoc, tag: string, tone: A.Tone): A.ExamRow => ({ id: String(e._id), title: e.title, subject: e.subject, questions: e.questionCount, minutes: e.duration, phase: examPhase(e), starts: at(e.startDate), ends: iso(e.endDate), tag, tone });
-  if (user.role === "student" || user.role === "tester") return (await examsForStudent(user)).map(({ exam: e, phase, attempt: a }) => a?.status === "in-progress" ? row(e, "In progress", "warn") : a ? row(e, `${Math.round(a.percentage)}%`, "brand") : phase === "open" ? row(e, "To do", "warn") : row(e, phase === "closed" ? "Not taken" : "", "neutral"));
+  if (isLearnerRole(user.role)) return (await examsForStudent(user)).map(({ exam: e, phase, attempt: a }) => a?.status === "in-progress" ? row(e, "In progress", "warn") : a ? row(e, `${Math.round(a.percentage)}%`, "brand") : phase === "open" ? row(e, "To do", "warn") : row(e, phase === "closed" ? "Not taken" : "", "neutral"));
   const list = await Exam.find(user.role === "admin" ? {} : { teacherId: user.id }).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>();
   const attempts = await Attempt.find({ examId: { $in: list.map((e) => e._id) } }).select("examId status").lean<AttemptDoc[]>(), byExam = Map.groupBy(attempts, (a) => String(a.examId));
   return list.map((e) => { const own = byExam.get(String(e._id)) ?? [], now = own.filter((a) => a.status === "in-progress").length; return now ? row(e, `${now} writing now`, "brand") : row(e, `${own.length} ${own.length === 1 ? "attempt" : "attempts"}`, "neutral"); });

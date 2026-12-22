@@ -6,13 +6,14 @@ import { askGroq } from "@/lib/ai";
 import { chapterOpen, chaptersOf, levelKey, levelOpen, mixed, nextStop, passed, testOf, textOf } from "@/lib/path/rules";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
+import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
 import { GuideAnswer, Journey, journeyId, journeyOf, pathOf } from "../path";
 
 const EVERYONE = ["student", "tester", "fellowship", "teacher", "admin"] as const, where = { path: z.enum(["networking", "git", "coa", "vscode", "shortcuts"]), key: z.string().max(60) };
 async function open(user: ReadyUser, path: string, key: string) {
   if (await inExam(user)) throw new UserError("Courses are closed to you until your exam ends.");
-  const p = pathOf(path)!, j = await journeyOf(user.id, p.id), staff = user.role !== "student", found = chaptersOf(p).find((x) => x.c.slug === key), lv = found ? found.level : p.levels.findIndex((_, i) => levelKey(i) === key);
+  const p = pathOf(path)!, j = await journeyOf(user.id, p.id), staff = isStaffRole(user.role), found = chaptersOf(p).find((x) => x.c.slug === key), lv = found ? found.level : p.levels.findIndex((_, i) => levelKey(i) === key);
   if (lv < 0) throw new UserError("This chapter isn’t here any more.");
   if (!(found ? chapterOpen(p, j.done, lv, found.at, staff) : levelOpen(j.done, lv, staff))) throw new UserError("Finish the one before this first.");
   return { p, ...j, part: found?.c ?? p.levels[lv]!, chapter: found?.c ?? null };

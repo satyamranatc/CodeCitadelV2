@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc } from "@/lib/types";
-import { finalize, openAttempt, pulse, submit, sweepOverdue } from "@/server/exams";
+import { closeFinishedExams, finalize, openAttempt, pulse, submit, sweepOverdue } from "@/server/exams";
 import { leaderboard } from "@/server/leaderboard";
 import { monitorSnapshot } from "@/server/monitor";
 import { attemptForPage, examResults } from "@/server/results";
@@ -147,4 +147,15 @@ test("the monitor shows alerts, and the leaderboard only covers the viewer's cla
   const board = await leaderboard(student, undefined, false);
   expect(board.rows[0]!.points).toBeGreaterThanOrEqual(2); expect(JSON.stringify(board)).not.toContain("@");
   expect((await leaderboard(outsider, undefined, false)).rows).toEqual([]);
+});
+
+test("closing finished exams never touches a result, however old", async () => {
+  const p = await openAttempt(examId, student, A);
+  await submit(p.attemptId, student, { ...idle, deviceId: A, answers: [{ questionId: qid[0]!, selected: "B" }] });
+  await Exam.updateOne({ _id: examId }, { startDate: new Date(Date.now() - 400 * 86_400_000), endDate: null });
+  expect((await closeFinishedExams()).closed).toBeGreaterThan(0);
+  await closeFinishedExams();
+  expect((await Exam.findById(examId).lean())!.status).toBe("expired");
+  expect((await read(p.attemptId))!.score).toBe(2);
+  expect(await Question.countDocuments({ examId })).toBe(2);
 });

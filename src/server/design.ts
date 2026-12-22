@@ -5,6 +5,7 @@ import { TASKS, type Task } from "@/lib/design/tasks";
 import { Batch, Design, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, DesignDoc, UserDoc } from "@/lib/types";
+import { classScope } from "@/lib/rbac";
 
 export const designId = (user: string, task: string) => `${user}:${task}`;
 const mine = (user: string) => ({ _id: { $gte: `${user}:`, $lt: `${user};` } });
@@ -30,7 +31,7 @@ export async function designStudents(classes: BatchDoc[]) {
 }
 /** How a teacher's students did on one design, and one student's page if asked for. */
 export async function designBoard(user: ReadyUser, task: string, student?: string) {
-  const classes = await Batch.find({ ...(user.role === "teacher" ? { teacherId: user.id } : {}), archivedAt: null }).select("students").lean<BatchDoc[]>(), ids = [...new Set(classes.flatMap((c) => c.students.map(String)))];
+  const classes = await Batch.find({ ...classScope(user), archivedAt: null }).select("students").lean<BatchDoc[]>(), ids = [...new Set(classes.flatMap((c) => c.students.map(String)))];
   const [people, rows] = await Promise.all([User.find({ _id: { $in: ids } }).select("name photo").lean<UserDoc[]>(), Design.find({ task, user: { $in: ids } }).select("user best tries solvedAt at").lean<DesignDoc[]>()]), by = new Map(rows.map((r) => [String(r.user), r]));
   const list = people.map((p) => { const r = by.get(String(p._id)); return { id: String(p._id), name: p.name, photo: p.photo, best: r?.best ?? 0, tries: r?.tries ?? 0, solved: Boolean(r?.solvedAt), at: r ? new Date(r.at).toISOString() : null }; }).filter((p) => p.at).sort((a, b) => b.best - a.best || a.name.localeCompare(b.name));
   const one = student && isValidObjectId(student) && ids.includes(student) ? await designFor(student, task) : null;

@@ -4,12 +4,13 @@ import { Attempt, AttemptArchive, Batch, Design, Exam, LiveResponse, Solve, User
 import { cached } from "@/lib/cached";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, ExamDoc, UserDoc } from "@/lib/types";
+import { classScope } from "@/lib/rbac";
 
 export interface Standing { id: string; name: string; photo?: string; points: number; exams: number; examPoints: number; answered: number; average: number | null; live: number; practice: number; /** Part of `practice`: designs copied in HTML and CSS. */ designs: number; rank: number }
 
 /** Everyone who shares a class with the viewer, or a single class. Emails never leave the server. */
 export async function leaderboard(user: ReadyUser, classId: string | undefined, month: boolean) {
-  const classes = await Batch.find(user.role === "admin" ? {} : user.role === "teacher" ? { teacherId: user.id } : { students: user.id }).select("name students archivedAt").sort({ name: 1 }).lean<BatchDoc[]>();
+  const classes = await Batch.find(classScope(user)).select("name students archivedAt").sort({ name: 1 }).lean<BatchDoc[]>();
   const scope = classes.filter((c) => (classId ? String(c._id) === classId : !c.archivedAt));
   const batches = scope.map((c) => c._id);
   // Counting a whole class reads every result and solved question, so classmates looking at the same time share one count.

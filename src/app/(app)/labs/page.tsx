@@ -9,6 +9,7 @@ import { UnlockCard } from "@/components/unlock";
 import { unlockOf } from "@/server/unlock";
 import { dayKey, fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { LANGS, labStats, langOf, spent } from "@/lib/labs";
+import { isStaffRole } from "@/lib/rbac";
 import { labDays, labMarked, labProblems, labTasks, labWork, openLabs } from "@/server/labs";
 export const metadata: Metadata = { title: "Labs" };
 
@@ -22,7 +23,7 @@ const about = (w: { lang: string; seconds: number; runs: number }) => [langOf(w.
 export default async function Labs({ searchParams }: PageProps<"/labs">) {
   const user = await openLabs();
   if (!user) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} /><Empty title="Labs is closed during your exam">It opens again as soon as you submit.</Empty></>;
-  const sp = await searchParams, staff = user.role !== "student";
+  const sp = await searchParams, staff = isStaffRole(user.role);
   if (staff && !asStudent(sp)) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} lead="Who is writing code, in which language, and how the coding problems you gave are going."><SeeAsStudent href="/labs" /></PageHeader><LabsReport user={user} sp={sp} /></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) {

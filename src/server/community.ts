@@ -7,8 +7,10 @@ import { connectDb } from "@/lib/db";
 import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
 import { adminEmails, roleOf } from "@/lib/admins";
+import type { AskView } from "@/lib/battle";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PlacementMeta, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
+import { isLearnerRole } from "@/lib/rbac";
 import { groupMeta } from "./groups";
 import { classesOf, facesOf, memberOf } from "./once";
 
@@ -35,7 +37,7 @@ async function peopleById(ids: Id[]) {
 }
 
 /** True while this student's timer is running on a graded exam, when a place to ask for answers has to be shut. */
-export const inExam = async (user: ReadyUser) => user.role === "student" && writing(user.id);
+export const inExam = async (user: ReadyUser) => isLearnerRole(user.role) && writing(user.id);
 /** One trip to the database, remembered for one page view, because the layout and the page both ask. */
 const writing = cache(async (id: string) => (await writersAmong([id])).has(id));
 /** Which of these students are in a graded exam right now. */
@@ -190,7 +192,7 @@ export async function around(user: ReadyUser) {
     cached("community:tags", 60_000, () => Post.aggregate<{ _id: string; n: number }>([recent(30), { $unwind: "$tags" }, { $group: { _id: "$tags", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 8 }])),
     cached("community:active", 60_000, () => Post.aggregate<{ _id: Id }>([recent(60), { $match: OUR_POST }, { $group: { _id: "$author", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 30 }])),
     memberOf(user.id), unreadCount(user.id),
-    user.role === "student" ? classesOf(user.id) : [],
+    isStaff(user) ? [] : classesOf(user.id),
   ]);
   const known = new Set([user.id, ...(await apartFrom(user.id)), ...(me?.following ?? []).map(String)]);
   const ids = [...new Set([...classes.map((c) => c.teacherId), ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
@@ -213,7 +215,7 @@ export async function activity(user: ReadyUser) {
 }
 
 export interface NewsItem { id: string; kind: NoticeDoc["kind"]; from: Person; /** False for an answer under someone else's post. */ mine: boolean; post: string; text: string }
-export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[] }
+export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[] }
 /** What an open page asks for now and then: whatever happened since it last asked. Usually nothing, and then it is one small look in the database. */
 export async function newsSince(user: ReadyUser, since: Date): Promise<News> {
   await connectDb();

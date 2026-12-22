@@ -1,90 +1,30 @@
 import type { Metadata } from "next";
-import { AddLectureButton, Lectures } from "@/components/lectures";
+import { redirect } from "next/navigation";
+import { AddLecture, Lectures } from "@/components/lectures";
 import { RoadArt } from "@/components/roadmap-art";
-import { Choices, Empty, LinkButton, PageHeader } from "@/components/ui";
+import { Choices, Empty, PageHeader } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { isLearnerRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 import { inExam } from "@/server/community";
-import { lecturesFor } from "@/server/lectures";
+import { lecturesFor, syllabusSectionsFor } from "@/server/lectures";
 
 export const metadata: Metadata = { title: "Lectures" };
 
-/** Independent Udemy-style Lectures tab: unlisted YouTube videos added day by day per class. */
-export default async function LecturesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const user = await requirePageUser();
+/** The recordings and videos of every class somebody is in. */
+export default async function LecturesPage({ searchParams }: PageProps<"/lectures">) {
+  const user = await requirePageUser(), student = isLearnerRole(user.role), teaches = user.role === "teacher" || user.role === "admin";
+  if (!student && !teaches) redirect("/dashboard");
   await connectDb();
-  const student = isLearnerRole(user.role);
-  const canAdd = user.role === "teacher" || user.role === "admin";
-  const sp = await searchParams;
-  const want = typeof sp.class === "string" ? sp.class : "";
-
-  if (await inExam(user)) {
-    return (
-      <>
-        <PageHeader title="Lectures" art={<RoadArt name="browser" />} lead="Missed a class, or want to watch it again? Everything your teachers share is here." />
-        <Empty title="Lectures are closed during your exam">They open again as soon as you submit.</Empty>
-      </>
-    );
-  }
-
-  const { classes, allClasses, list } = await lecturesFor(user);
-  const on = classes.find((c) => c.id === want)?.id ?? "";
-  const shown = on ? list.filter((l) => l.classId === on) : list;
-
+  const art = <RoadArt name="browser" />;
+  if (await inExam(user)) return <><PageHeader title="Lectures" art={art} /><Empty title="Lectures are closed during your exam">They open again as soon as you submit.</Empty></>;
+  const [{ classes, allClasses, list }, sp] = await Promise.all([lecturesFor(user), searchParams]), on = classes.find((c) => c.id === sp.class)?.id ?? "", shown = on ? list.filter((l) => l.classId === on) : list;
+  const sections = teaches ? await syllabusSectionsFor(allClasses) : {}, names = allClasses.map(({ id, name }) => ({ id, name }));
   return (
     <>
-      <PageHeader
-        title="Lectures"
-        art={<RoadArt name="browser" />}
-        lead={
-          student
-            ? "Watch your day-by-day class recordings and unlisted YouTube lectures in one place."
-            : "Add unlisted YouTube lectures day by day as your course proceeds."
-        }
-      >
-        {canAdd && allClasses.length > 0 && <AddLectureButton classes={allClasses} defaultClassId={on || allClasses[0]?.id} />}
-      </PageHeader>
-
-      {classes.length > 1 && (
-        <div className="mb-6">
-          <Choices
-            label="Filter by class"
-            items={[
-              { href: "/lectures", on: !on, label: "All classes" },
-              ...classes.map((c) => ({
-                href: `/lectures?class=${c.id}`,
-                on: c.id === on,
-                label: (
-                  <>
-                    {c.name}
-                    <span className="num ml-2 text-sm font-normal text-muted">{c.count}</span>
-                  </>
-                ),
-              })),
-            ]}
-          />
-        </div>
-      )}
-
-      {shown.length ? (
-        <Lectures key={on} list={shown} student={student} />
-      ) : (
-        <Empty
-          title="No lectures yet"
-          action={
-            canAdd && allClasses.length > 0 ? (
-              <AddLectureButton classes={allClasses} />
-            ) : !student ? (
-              <LinkButton href="/classes">Open a class</LinkButton>
-            ) : undefined
-          }
-        >
-          {student
-            ? "When your teacher adds a day's lecture video, it shows up here."
-            : "Click Add lecture above to add today's unlisted YouTube video."}
-        </Empty>
-      )}
+      <PageHeader title="Lectures" art={art} lead={student ? "Missed a class, or want to hear it again? Everything your teachers share is here." : "Recordings and videos for your classes, day by day."}>{teaches && <AddLecture classes={names} sections={sections} {...(on && { first: on })} />}</PageHeader>
+      {classes.length > 1 && <div className="mb-6"><Choices label="Class" items={[{ href: "/lectures", on: !on, label: "All classes" }, ...classes.map((c) => ({ href: `/lectures?class=${c.id}`, on: c.id === on, label: <>{c.name}<span className="num ml-2 text-sm font-normal text-muted">{c.count}</span></> }))]} /></div>}
+      {shown.length ? <Lectures key={on} list={shown} student={student} sections={sections} oneClass={classes.length === 1 || Boolean(on)} /> : <Empty title="No lectures yet">{student ? "When your teacher adds a video of a class, it shows up here." : names.length ? "Add the video of a class, and its students can watch it here." : "Once you have a class, its lectures live here."}</Empty>}
     </>
   );
 }

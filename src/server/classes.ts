@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { isValidObjectId } from "mongoose";
 import { UserError } from "@/lib/action";
 import { adminEmails } from "@/lib/admins";
@@ -8,7 +8,7 @@ import { scheduleOf, sortBySchedule } from "@/lib/attendance";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Batch, LiveSession, Subject, User } from "@/lib/models";
-import { can, isLearnerRole } from "@/lib/rbac";
+import { can, classScope, isLearnerRole, seesInstitute } from "@/lib/rbac";
 import { wholeSubject } from "@/lib/whole-subject";
 import type { ReadyUser } from "@/lib/session";
 import { classesOf, facesOf } from "./once";
@@ -19,39 +19,47 @@ export const IDLE_LIMIT_MS = 90 * 60_000;
 
 export type ClassDoc = Omit<BatchDoc, "studentProgress">;
 
-/** The one place that decides who may see or run a classroom. */
+/**
+ * The one place that decides who may see or run a classroom. `canTeach` changes things: the class's own teacher and The Architect.
+ * `looking` is management: they read who is in a class and how it goes, and change nothing.
+ */
 export async function findClass(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;
   await connectDb();
   // Progress holds every student's submitted work, so only the syllabus page asks for it.
   const batch = await Batch.findById(id).select("-studentProgress").lean<ClassDoc>();
   if (!batch) return null;
-  const canTeach = can(user, "reports:view:institute") || (can(user, "classes:manage") && String(batch.teacherId) === user.id);
-  const isMember = batch.students.some((s) => String(s) === user.id);
-  return canTeach || isMember ? { batch, canTeach } : null;
+  const canTeach = user.role === "admin" || (can(user, "classes:manage") && String(batch.teacherId) === user.id);
+  const isMember = batch.students.some((s) => String(s) === user.id), looking = !canTeach && !isMember && seesInstitute(user);
+  return canTeach || isMember || looking ? { batch, canTeach, looking } : null;
 }
 /** For the live class screen, which asks often: only the membership fields, at most 20 seconds old. */
 export async function liveAccess(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) throw new UserError("You're not a member of that class.");
   const batch = await cached(`members:${id}`, 20_000, () => Batch.findById(id).select("teacherId students").lean<BatchDoc>().exec());
-  const canTeach = Boolean(batch) && (user.role === "admin" || String(batch!.teacherId) === user.id);
+  const canTeach = Boolean(batch) && (user.role === "admin" || (can(user, "classes:manage") && String(batch!.teacherId) === user.id));
   if (!canTeach && !batch?.students.some((s) => String(s) === user.id)) throw new UserError("You're not a member of that class.");
   return { canTeach };
 }
-/** Remembered for one page view, because the class layout and the page inside it both ask. */
-export const classForPage = cache(async (id: string, user: ReadyUser) => (await findClass(id, user)) ?? notFound());
+const pageClass = cache(findClass);
+/** Remembered for one page view, because the class layout and the page inside it both ask. A page that management may read says so with `look`. */
+export async function classForPage(id: string, user: ReadyUser, look = false) {
+  const found = (await pageClass(id, user)) ?? notFound();
+  if (found.looking && !look) redirect(`/classes/${id}/people`);
+  return found;
+}
 /** Call only after classForPage has let this person in. */
 export const progressIn = async (id: Id) => (await Batch.findById(id).select("studentProgress").lean<BatchDoc>())?.studentProgress ?? [];
 export async function classForAction(id: string, user: ReadyUser, teach = false) {
   const found = await findClass(id, user);
-  if (!found) throw new UserError("You're not a member of that class.");
+  if (!found || found.looking) throw new UserError("You're not a member of that class.");
   if (teach && !found.canTeach) throw new UserError("Only the class teacher can do that.");
   return found;
 }
 
 export async function listClasses(user: ReadyUser, archived = false) {
   await connectDb();
-  const student = isLearnerRole(user.role), who = user.role === "teacher" ? { teacherId: user.id } : {};
+  const student = isLearnerRole(user.role), who = classScope(user);
   // Matching null also finds classes from the original site, which have no archivedAt field.
   const batches = student ? (await classesOf(user.id)).filter((b) => Boolean(b.archivedAt) === archived) : await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
     .select("name code teacherId subjectId students section room slots archivedAt createdAt")

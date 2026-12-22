@@ -1,50 +1,25 @@
-import { describe, expect, it } from "vitest";
-import { classIdFromRoomName, createLivekitToken, livekitRoomName } from "@/lib/livekit";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { livekitConfigured, livePass, readRoom, readWebhook, roomOf } from "@/lib/livekit";
 
-describe("Citadel Live Video (LiveKit) token & room helpers", () => {
-  it("generates deterministic private room names per classroom and parses them back", () => {
-    const id = "6b1fe65b87f008b5172b35de";
-    const room = livekitRoomName(id);
-    expect(room).toBe(`citadel-class-${id}`);
-    expect(classIdFromRoomName(room)).toBe(id);
-    expect(classIdFromRoomName("other-room")).toBeNull();
-  });
+const classId = "6b1fe65b87f008b5172b35de", monday = "6b1fe65b87f008b5172b35a1", tuesday = "6b1fe65b87f008b5172b35a2", userId = "6b1fe65b87f008b5172b35aa";
+beforeEach(() => { vi.stubEnv("LIVEKIT_URL", "wss://test.livekit.cloud"); vi.stubEnv("LIVEKIT_API_KEY", "test-key"); vi.stubEnv("LIVEKIT_API_SECRET", "a-secret-only-for-tests-of-32-letters"); });
+afterEach(() => vi.unstubAllEnvs());
+const read = async (host: boolean, sessionId = monday) => JSON.parse(Buffer.from((await livePass({ classId, sessionId, userId, name: "Asha", host })).split(".")[1]!, "base64url").toString()) as { exp: number; nbf: number; sub: string; metadata: string; video: { room: string; roomAdmin?: boolean; canPublishSources: string[]; canUpdateOwnMetadata?: boolean } };
 
-  it("mints distinct role-scoped JWTs for teachers (host) vs students (no screen hijack)", async () => {
-    const prevKey = process.env.LIVEKIT_API_KEY;
-    const prevSecret = process.env.LIVEKIT_API_SECRET;
-    process.env.LIVEKIT_API_KEY = "API_TEST_KEY";
-    process.env.LIVEKIT_API_SECRET = "super-secret-livekit-signing-key-at-least-32-chars";
-    try {
-      const teacherJwt = await createLivekitToken({
-        classId: "6b1fe65b87f008b5172b35de",
-        userId: "6a5b3cc512fb631b51bea563",
-        name: "Satyam Rana",
-        canTeach: true,
-      });
-      const studentJwt = await createLivekitToken({
-        classId: "6b1fe65b87f008b5172b35de",
-        userId: "6b1fe65b87f008b5172b35aa",
-        name: "Aarav",
-        canTeach: false,
-      });
-
-      const decode = (jwt: string) => JSON.parse(Buffer.from(jwt.split(".")[1]!, "base64url").toString("utf8"));
-      const tPayload = decode(teacherJwt);
-      const sPayload = decode(studentJwt);
-
-      expect(tPayload.video.room).toBe("citadel-class-6b1fe65b87f008b5172b35de");
-      expect(tPayload.video.roomAdmin).toBe(true);
-      expect(tPayload.video.canPublishSources).toContain("screen_share");
-
-      expect(sPayload.video.room).toBe("citadel-class-6b1fe65b87f008b5172b35de");
-      expect(sPayload.video.roomAdmin).toBe(false);
-      expect(sPayload.video.canPublishSources).not.toContain("screen_share");
-    } finally {
-      if (prevKey === undefined) delete process.env.LIVEKIT_API_KEY;
-      else process.env.LIVEKIT_API_KEY = prevKey;
-      if (prevSecret === undefined) delete process.env.LIVEKIT_API_SECRET;
-      else process.env.LIVEKIT_API_SECRET = prevSecret;
-    }
-  });
+test("each live class has its own room, and the name says which", () => {
+  expect(roomOf(classId, monday)).not.toBe(roomOf(classId, tuesday));
+  expect(readRoom(roomOf(classId, monday))).toEqual({ classId, sessionId: monday });
+  for (const x of ["other-room", `citadel-class-${classId}`, `x${roomOf(classId, monday)}`]) expect(readRoom(x)).toBeNull();
+});
+test("only the teacher may share a screen, and no pass can run the room", async () => {
+  const [teacher, student] = await Promise.all([read(true), read(false)]);
+  expect(teacher.video.canPublishSources).toContain("screen_share"); expect(student.video.canPublishSources).toEqual(["camera", "microphone"]);
+  for (const p of [teacher, student]) { expect(p.video.roomAdmin).toBeFalsy(); expect(p.video.canUpdateOwnMetadata).toBe(false); expect(p.video.room).toBe(roomOf(classId, monday)); expect(p.sub).toBe(userId); }
+});
+test("a pass runs out within minutes", async () => {
+  const p = await read(false); expect(p.exp - Date.now() / 1000).toBeLessThanOrEqual(601);
+});
+test("a webhook nobody signed is refused, and without keys nothing is on", async () => {
+  await expect(readWebhook("{}", "")).rejects.toThrow(); await expect(readWebhook("{}", "made.up.token")).rejects.toThrow();
+  vi.stubEnv("LIVEKIT_API_SECRET", ""); expect(livekitConfigured()).toBe(false);
 });

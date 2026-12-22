@@ -3,8 +3,8 @@ import { Types } from "mongoose";
 import { UserError } from "@/lib/action";
 import { dropPhoto } from "@/lib/cloud-photos";
 import {
-  AppSession, Attempt, AttemptArchive, Batch, Block, Chat, ChatMessage, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, Group, Interview, Lab, LabDay, LiveMessage,
-  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User, Watch,
+  AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Chat, ChatMessage, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
+  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, PostDoc, PostImageDoc } from "@/lib/types";
 
@@ -36,9 +36,9 @@ export async function eraseStudent(id: string, admin: string) {
   await Promise.all([
     Lab.deleteMany(mine), LabDay.deleteMany(mine), ReadDay.deleteMany(mine), Speaking.deleteMany(mine), Resume.deleteMany(mine), Interview.deleteMany(mine),
     ...[Design, Solve, DataLab, Talk, ProjectBuild, CourseProgress, Watch].map((m) => (m as typeof Solve).deleteMany({ user: id })),
-    Attempt.deleteMany({ studentId: id }), AttemptArchive.deleteMany({ studentId: id }), MonitorEvent.deleteMany({ studentId: id }), Feedback.deleteMany({ student: id }),
+    Attempt.deleteMany({ studentId: id }), AttemptArchive.deleteMany({ studentId: id }), MonitorEvent.deleteMany({ studentId: id }), Feedback.deleteMany({ student: id }), Battle.deleteMany({ $or: [{ a: id }, { b: id }] }), Online.deleteOne({ _id: id }),
     Submission.deleteMany({ student: id }), Comment.deleteMany({ author: id }), LiveResponse.deleteMany({ student: id }), LiveMessage.deleteMany({ by: id }),
-    Register.updateMany({ "marks.student": id }, { $pull: { marks: { student: id } } } as object), LiveSession.updateMany({ "attendance.student": id }, { $pull: { attendance: { student: id } } } as object),
+    Register.updateMany({ "marks.student": id }, { $pull: { marks: { student: id } } } as object), LiveSession.updateMany({ $or: [{ "attendance.student": id }, { "meetJoins.student": id }] }, { $pull: { attendance: { student: id }, meetJoins: { student: id } } } as object),
     Batch.updateMany({ $or: [{ students: id }, { "studentProgress.studentId": id }] }, { $pull: { students: id, studentProgress: { studentId: id } } } as object),
     ClassPlan.updateMany({ $or: [{ "days.clear": id }, { "days.stuck": id }] }, { $pull: { "days.$[].clear": id, "days.$[].stuck": id } } as object),
     Notice.deleteMany({ $or: [{ to: id }, { from: id }, { post: { $in: postIds } }] }),
@@ -47,7 +47,7 @@ export async function eraseStudent(id: string, admin: string) {
     Group.updateMany({ members: id }, { $pull: { members: id } }),
     Block.deleteMany({ $or: [{ by: id }, { who: id }] }), ChatReport.deleteMany({ $or: [{ by: id }, { author: id }] }),
     ChatMessage.deleteMany({ chat: { $in: chatIds } }), PostImage.deleteMany({ owner: id }),
-    Device.deleteMany({ user: id }), AppSession.deleteMany({ user: id }),
+    Device.deleteMany({ user: id }), GoogleMeetAuth.deleteOne({ _id: id }), AppSession.deleteMany({ user: id }),
   ]);
   // A group others still use goes on, looked after by the office.
   await Group.deleteMany({ owner: id, members: { $size: 0 } }); await Group.updateMany({ owner: id }, { $set: { owner: admin } });

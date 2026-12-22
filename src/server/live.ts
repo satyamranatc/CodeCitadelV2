@@ -4,17 +4,19 @@ import { isValidObjectId } from "mongoose";
 import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
+import { closeRoom, roomOf } from "@/lib/livekit";
 import { Batch, LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
 import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
 import { IDLE_LIMIT_MS } from "./classes";
-import { markLiveStreamAnnouncementEnded } from "./google-meet";
+import { closeLiveCard } from "./live-card";
 import { clearSignals } from "./live-peers";
 
 export async function endSession(id: AnyId, reason: "manual" | "idle-timeout") {
   const now = new Date();
-  await LiveSession.updateOne({ _id: id, status: "live" }, { status: "ended", endedAt: now, endReason: reason });
+  const s = await LiveSession.findOneAndUpdate({ _id: id, status: "live" }, { status: "ended", endedAt: now, endReason: reason }).select("batch").lean<LiveSessionDoc>();
   await LiveActivity.updateMany({ session: id, status: "open" }, { status: "closed", closedAt: now });
-  await Promise.all([clearSignals(id), markLiveStreamAnnouncementEnded(id)]);
+  // Closing the room sends everybody out of the video. Otherwise it would run on, minute by minute, in every open tab.
+  await Promise.all([clearSignals(id), closeLiveCard(id), s && closeRoom(roomOf(String(s.batch), String(id)))]);
 }
 export async function activeSession(batchId: AnyId) {
   const session = await LiveSession.findOne({ batch: batchId, status: "live" }).lean<LiveSessionDoc>();
@@ -37,20 +39,18 @@ export async function loadLive(batchId: AnyId) {
   const session = await activeSession(batchId);
   if (!session) return null;
   const questions = LiveActivity.find({ session: session._id }).sort({ createdAt: -1 }).lean<LiveActivityDoc[]>().exec();
-  const [activities, responses, students, messages, batchMeta] = await Promise.all([
+  const [activities, responses, students, messages] = await Promise.all([
     questions, questions.then(answersTo),
     cached(`roster:${batchId}`, 20_000, async () => {
       const batch = await Batch.findById(batchId).select("students").lean<BatchDoc>();
       return User.find({ _id: { $in: batch?.students ?? [] } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>().exec();
     }),
     LiveMessage.find({ _id: { $gte: `${session._id}:`, $lt: `${session._id};` } }).sort({ _id: -1 }).limit(100).lean<LiveMessageDoc[]>().exec(),
-    Batch.findById(batchId).select("googleMeet.spaceName").lean<Pick<BatchDoc, "googleMeet">>(),
   ]);
   const byActivity = Map.groupBy(responses, (r) => String(r.activity));
   return {
     session, activities, byActivity, students, messages: messages.sort((a, b) => +a.at - +b.at), names: new Map(students.map((s) => [String(s._id), s.name])),
     present: new Set(session.attendance.map((a) => String(a.student))),
-    meetConfigured: Boolean(batchMeta?.googleMeet?.spaceName),
   };
 }
 /** Whose code the whole class sees. */
@@ -60,23 +60,10 @@ export type LiveData = NonNullable<Awaited<ReturnType<typeof loadLive>>>;
 /** What one person may see. Pure, so one read of the class can serve everybody in it. */
 export function viewLive(data: LiveData | null, userId: string, canTeach: boolean) {
   if (!data) return { live: false as const };
-  const { session, activities, byActivity, names, present, meetConfigured } = data, students = canTeach ? data.students : [];
-  const meetJoins = (session.meetJoins ?? []).map((j) => ({
-    student: String(j.student),
-    name: names.get(String(j.student)) ?? "Student",
-    status: j.status,
-    requestedAt: +new Date(j.requestedAt),
-    redirectedAt: j.redirectedAt ? +new Date(j.redirectedAt) : null,
-    verifiedJoinedAt: j.verifiedJoinedAt ? +new Date(j.verifiedJoinedAt) : null,
-    verifiedLeftAt: j.verifiedLeftAt ? +new Date(j.verifiedLeftAt) : null,
-    source: j.source,
-  }));
+  const { session, activities, byActivity, names, present } = data, students = canTeach ? data.students : [];
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
     host: labHost(session), presentCount: present.size, joined: present.has(userId),
-    meetConfigured,
-    meetJoinCount: meetJoins.length,
-    meetJoins: canTeach ? meetJoins : [],
     // Labs opened before `by` was kept belong to the person who started the class.
     lab: session.lab ? { key: session.lab.key, lang: session.lab.lang, task: session.lab.task, by: labHost(session) } : null,
     messages: data.messages.map((m) => ({ id: m._id.split(":")[1]!, name: m.name, staff: m.staff, text: m.text, at: +new Date(m.at), mine: String(m.by) === userId })),

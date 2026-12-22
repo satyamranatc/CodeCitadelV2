@@ -19,7 +19,7 @@ beforeAll(async () => {
   a = String(x._id); b = String(y._id);
   for (const [batch, title] of [[x, "For A"], [y, "For B"]] as const) {
     await Classwork.create({ batch: batch._id, createdBy: t._id, type: "assignment", status: "published", title } as object);
-    await Exam.collection.insertOne({ title: `Exam ${title}`, subject: "Python", status: "published", examType: "class", batches: [batch._id], startDate: new Date(Date.now() - 1000), endDate: null, duration: 30, teacherId: t._id } as object);
+    await Exam.collection.insertOne({ title: `Exam ${title}`, subject: "Python", status: "published", examType: "classroom", batches: [batch._id], startDate: new Date(Date.now() - 1000), endDate: null, duration: 30, teacherId: t._id } as object);
   }
   const marks = [{ student: s1._id, mark: "present" }];
   await Register.collection.insertMany([{ _id: `${a}:2026-12-01`, held: true, note: "", marks }, { _id: `${a}:2026-12-02`, held: true, note: "", marks: [{ student: s1._id, mark: "absent" }] }, { _id: `${b}:2026-12-01`, held: true, note: "", marks }] as never[]);

@@ -6,6 +6,7 @@ import { share, stateOf, type Solved } from "@/lib/homework";
 import { Batch, Classwork, DataLab, Design, Solve, Submission } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, ClassworkDoc, DataLabDoc, DesignDoc, Id, SolveDoc, SubmissionDoc } from "@/lib/types";
+import { isLearnerRole } from "@/lib/rbac";
 import { dataLevels, findTask } from "./data-lab";
 import { logicLevels, logicWhere, problemOf } from "./logic";
 
@@ -107,7 +108,7 @@ export async function syncHomework(work: ClassworkDoc, students: string[]) {
 
 /** The published homework in this student's classes that asks for this question, the one due soonest first. */
 export const homeworkWith = cache(async (user: Pick<ReadyUser, "id" | "role">, key: string): Promise<ClassworkDoc[]> => {
-  if (user.role !== "student") return [];
+  if (!isLearnerRole(user.role)) return [];
   const classes = await Batch.find({ students: user.id, archivedAt: null }).select("_id").lean<BatchDoc[]>();
   if (!classes.length) return [];
   const works = await Classwork.find({ batch: { $in: classes.map((c) => c._id) }, status: "published", type: "assignment", practice: key }).lean<ClassworkDoc[]>(), now = Date.now();

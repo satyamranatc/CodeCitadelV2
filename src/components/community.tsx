@@ -113,30 +113,11 @@ function Compose({ name, face, group, start, lockedKind, canPostPlacement, place
     <Panel className="p-4 sm:p-5">
       <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) onPosted(p); reset(); }); }}>
         {isPlacement && (
-          <div className="mb-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 sm:p-4">
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-              <Briefcase className="size-4" aria-hidden />
-              <span>New Placement Update</span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-muted">Company name *</span>
-                <input type="text" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. InfoBeans, Yash Technologies" className="field min-h-10!" />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-muted">Subject / Skill *</span>
-                <input type="text" required list="placement-subjects-list" maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Python, Java, Power BI, SQL" className="field min-h-10!" />
-                {placementSubjects.length > 0 && (
-                  <datalist id="placement-subjects-list">
-                    {placementSubjects.map((s) => <option key={s} value={s} />)}
-                  </datalist>
-                )}
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="mb-1 block text-xs font-medium text-muted">Apply / Drive link (optional)</span>
-                <input type="text" maxLength={500} value={applyLink} onChange={(e) => setApplyLink(e.target.value)} placeholder="https://careers.company.com/apply" className="field min-h-10!" />
-              </label>
-            </div>
+          <div className="mb-4 grid gap-3 border-b border-line pb-4 sm:grid-cols-2">
+            <Field label="Company"><input className="field" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Which company is hiring?" /></Field>
+            <Field label="Subject or skill"><input className="field" required list="placement-subjects" maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Python, Java, SQL" /></Field>
+            <datalist id="placement-subjects">{placementSubjects.map((s) => <option key={s} value={s} />)}</datalist>
+            <div className="sm:col-span-2"><Field label="Link to apply (optional)"><input className="field" type="url" maxLength={500} value={applyLink} onChange={(e) => setApplyLink(e.target.value)} placeholder="https://..." /></Field></div>
           </div>
         )}
         <div className="flex gap-3">
@@ -226,7 +207,7 @@ function JoinGroup({ id, joined }: { id: string; joined: boolean }) {
 }
 const quietly = (on: boolean) => cx("inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold transition-colors", on ? "text-muted hover:text-ink" : "text-brand-strong hover:underline");
 
-const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn", placement: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" };
+const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn", placement: "bg-brand-soft text-brand-strong" };
 export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean }) {
   const router = useRouter(), long = !whole && post.text.length > 520, here = `/community/${post.id}`;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
@@ -255,19 +236,10 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
         </div>
       )}
       {post.placement && (
-        <div className="mx-4 mb-2.5 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5">
-          {post.placement.company && (
-            <Link href={`/community?tab=placement&company=${encodeURIComponent(post.placement.company)}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90">
-              <Briefcase className="size-3.5" aria-hidden />
-              <span>{post.placement.company}</span>
-            </Link>
-          )}
-          {post.placement.subject && (
-            <Link href={`/community?tab=placement&subject=${encodeURIComponent(post.placement.subject)}`} className="inline-flex items-center rounded-full border border-emerald-500/30 bg-surface px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/10 dark:text-emerald-300">
-              {post.placement.subject}
-            </Link>
-          )}
-        </div>
+        <p className="mb-3 flex flex-wrap items-center gap-2 px-4">
+          {post.placement.company && <Link href={`/community?tab=placement&company=${encodeURIComponent(post.placement.company)}`} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-brand-soft px-3.5 text-sm font-semibold text-brand-strong hover:underline"><Briefcase className="size-4" aria-hidden />{post.placement.company}</Link>}
+          {post.placement.subject && <Link href={`/community?tab=placement&subject=${encodeURIComponent(post.placement.subject)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3.5 text-sm font-medium hover:underline">{post.placement.subject}</Link>}
+        </p>
       )}
       <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />
       {(words || link || post.placement?.link || extraTags.length > 0) && (
@@ -275,14 +247,8 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
           {long && <Link href={here} className="mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
           {post.placement?.link && (
-            <a href={post.placement.link} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm transition-colors hover:bg-emerald-500/15">
-              <span className="min-w-0">
-                <span className="block font-semibold text-emerald-800 dark:text-emerald-200">Apply / Open Placement Link</span>
-                <span className="block truncate text-xs text-muted">{post.placement.link.replace(/^https?:\/\/(www\.)?/, "")}</span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
-                Open <ExternalLink className="size-3.5" aria-hidden />
-              </span>
+            <a href={post.placement.link} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-line px-4 py-2.5 transition-colors hover:border-brand-mid hover:bg-brand-soft">
+              <span className="min-w-0 flex-1"><span className="block font-semibold text-brand-strong">Apply</span><span className="block truncate text-sm text-muted">{post.placement.link.replace(/^https?:\/\/(www\.)?/, "")}</span></span><ExternalLink className="size-4.5 shrink-0 text-brand-strong" aria-hidden />
             </a>
           )}
           {link && link !== post.placement?.link && <LinkCard url={link} />}

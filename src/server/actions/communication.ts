@@ -6,6 +6,7 @@ import { clamp, type Lang } from "@/lib/career";
 import type { CommFeedback } from "@/lib/communication";
 import { rateLimit } from "@/lib/rate-limit";
 import { find, onlySpeech } from "@/lib/speaking";
+import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
 import { keepAnswer } from "../communication";
 import { answerLesson } from "../speaking";
@@ -81,7 +82,7 @@ export async function speakLesson(input: unknown) {
   return run([], lessonSchema, input, async (d, user) => {
     if (await inExam(user)) throw new UserError("The coach is closed to you until your exam ends.");
     await rateLimit("comm", user.id, 120, 3600);
-    const { turn, ask, judged } = await answerLesson(user.id, { ...d, staff: user.role !== "student" });
+    const { turn, ask, judged } = await answerLesson(user.id, { ...d, staff: isStaffRole(user.role) });
     if (judged) await keepAnswer(user.id, d.talk, { mode: d.course, topic: find(d.course, d.id)?.chapter.title ?? "", lang: d.lang }, { said: d.message.slice(0, 600), right: turn.right, wrong: turn.wrong, nicer: turn.nicer, score: turn.score });
     return { data: { ...turn, ask } };
   });

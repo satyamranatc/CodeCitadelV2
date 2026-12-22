@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allDone, attemptsAllowed, AUTO_CLOSE_MS, AUTO_DELETE_MS, autoDeleteAt, canSeeAnswers, canStudentAccessExam, deadlineOf, effectiveCloseAt, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
+import { allDone, attemptsAllowed, AUTO_CLOSE_MS, canSeeAnswers, canStudentAccessExam, deadlineOf, effectiveCloseAt, examPhase, gradeAnswers, isOverdue, riskScore, seededShuffle, SUBMIT_GRACE_MS, tally } from "@/lib/exam-core";
 import { parseRow } from "@/lib/question-import";
 
 const now = Date.parse("2026-12-12T10:00:00Z");
@@ -22,13 +22,9 @@ describe("exam window", () => {
     expect(examPhase(openNoEnd, startMs + AUTO_CLOSE_MS)).toBe("closed");
     expect(effectiveCloseAt(openNoEnd)).toBe(startMs + AUTO_CLOSE_MS);
     expect(effectiveCloseAt(exam)).toBe(Date.parse(exam.endDate));
-    expect(autoDeleteAt(openNoEnd)).toBe(startMs + AUTO_CLOSE_MS + AUTO_DELETE_MS);
-    expect(autoDeleteAt(exam)).toBe(Date.parse(exam.endDate) + AUTO_DELETE_MS);
-    expect(autoDeleteAt({ ...exam, status: "draft" })).toBeNull();
     const self = { ...openNoEnd, selfPractice: true };
     expect(examPhase(self, startMs + 9e9)).toBe("open");
     expect(effectiveCloseAt(self)).toBeNull();
-    expect(autoDeleteAt(self)).toBeNull();
     expect(canSeeAnswers({ ...self, answerVisibility: "after-submit" }, "submitted", true, now)).toBe(true);
   });
   it("adds teacher-granted time to the deadline and allows only a short grace", () => {

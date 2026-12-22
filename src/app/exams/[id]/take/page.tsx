@@ -5,13 +5,14 @@ import { defaultMonitoring } from "@/lib/exam-core";
 import { Attempt } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { AttemptDoc } from "@/lib/types";
+import { isLearnerRole } from "@/lib/rbac";
 import { findExam, studentCanOpen } from "@/server/exams";
 export const metadata: Metadata = { title: "Exam" };
 
 export default async function Take({ params }: PageProps<"/exams/[id]/take">) {
   const user = await requirePageUser();
   const { id } = await params;
-  if (user.role !== "student") redirect(`/exams/${id}`);
+  if (!isLearnerRole(user.role)) redirect(`/exams/${id}`);
   const exam = await findExam(id);
   if (!exam || !(await studentCanOpen(exam, user))) notFound();
   const attempt = await Attempt.findOne({ examId: id, studentId: user.id }).select("status").lean<AttemptDoc>();

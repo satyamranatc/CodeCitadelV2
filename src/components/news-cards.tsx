@@ -2,14 +2,16 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
 import type { News, NewsItem } from "@/server/community";
+import { AskCard } from "./battle-bits";
 import { Heart, MessageCircle, UsersRound, X } from "./icons";
 import Link from "./link";
 import { Avatar, cx } from "./ui";
 
 const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now" }, ICON = { like: Heart, reply: MessageCircle, follow: UsersRound };
-/** Where nothing may slide in: an exam needs quiet, and Activity already shows it. */
-const QUIET = /^\/(attempts\/|community\/activity)/;
-const EVERY = 40_000;
+/** Where nothing may slide in: an exam or a battle needs quiet, and Activity already shows it. */
+const QUIET = /^\/(attempts\/|community\/activity|problems\/battle)/;
+/** Quick enough that a battle invitation still has a minute left when it arrives. */
+const EVERY = 25_000;
 
 /** Someone did something with what you shared: their face, their words, and one tap to answer. */
 export function NewsCard({ n, close }: { n: NewsItem; close: () => void }) {
@@ -34,8 +36,9 @@ export function NewsCards({ onNews }: { onNews: (unread: number) => void }) {
   const quiet = QUIET.test(usePathname());
   const show = useEffectEvent(async (r: News) => {
     if (r.unread !== null) onNews(r.unread);
-    if (!r.news.length) return;
+    if (!r.news.length && !r.battles?.length) return;
     const { toast } = await import("sonner");
+    for (const b of r.battles ?? []) toast.custom((id) => <AskCard ask={b} onDone={() => toast.dismiss(id)} className="w-full shadow-[0_12px_32px_-12px_rgb(15_23_42/0.35)] sm:w-92" />, { id: `battle:${b.id}`, duration: b.left, position: "top-right", unstyled: true, className: "news-card", style: { background: "none", border: 0 } });
     for (const n of r.news) toast.custom((id) => <NewsCard n={n} close={() => toast.dismiss(id)} />, { id: n.id, duration: 9000, position: "top-right", unstyled: true, className: "news-card", style: { background: "none", border: 0 } });
   });
   useEffect(() => {

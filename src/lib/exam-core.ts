@@ -5,11 +5,9 @@ import type { AnswerVisibility, MonitoringLevel } from "./types";
 export const SUBMIT_GRACE_MS = 15_000;
 /** How often an exam checks in when nothing is being answered, and how long before a student counts as gone. */
 export const HEARTBEAT_MS = 30_000, FINAL_HEARTBEAT_MS = 10_000, GONE_AFTER_MS = 75_000;
-/** Published exams and quizzes auto-close after 36 hours, and auto-delete 5 days after closing if not deleted by the teacher. */
+/** Published exams and quizzes close by themselves after 36 hours. Nothing is ever deleted by itself: results belong to the students. */
 export const AUTO_CLOSE_HOURS = 36;
 export const AUTO_CLOSE_MS = AUTO_CLOSE_HOURS * 3600_000;
-export const AUTO_DELETE_DAYS = 5;
-export const AUTO_DELETE_MS = AUTO_DELETE_DAYS * 86_400_000;
 
 interface Window { startDate: Date | string; endDate?: Date | string | null; status: string; selfPractice?: boolean }
 export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
@@ -20,12 +18,6 @@ export function effectiveCloseAt(exam: Window): number | null {
   const autoClose = +new Date(exam.startDate) + AUTO_CLOSE_MS;
   if (!exam.endDate) return autoClose;
   return Math.min(+new Date(exam.endDate), autoClose);
-}
-
-/** When a published or closed exam/quiz auto-deletes if the teacher hasn't deleted it (5 days after closing). */
-export function autoDeleteAt(exam: Window): number | null {
-  const closedAt = effectiveCloseAt(exam);
-  return closedAt === null ? null : closedAt + AUTO_DELETE_MS;
 }
 
 export function examPhase(exam: Window, now = Date.now()): ExamPhase {

@@ -171,5 +171,18 @@ export const isStaffRole = (role: Role | null | undefined): boolean =>
 export const isLearnerRole = (role: Role | null | undefined): boolean =>
   role === "student" || role === "tester";
 
+/** Whether a page kept for these roles is also this person's. The tester does everything a student does, so nothing has to name both. */
+export const roleAllowed = (role: Role, roles: readonly Role[]): boolean =>
+  !roles.length || roles.includes(role) || (role === "tester" && roles.includes("student"));
+
+/** Reads about the whole institute: The Architect and management. It never means they may change anything. */
+export const seesInstitute = (actor: Actor): boolean => can(actor, "reports:view:institute");
+
+/** Which classes somebody's lists are made from. Whoever is not staff only ever gets the classes they joined. */
+export function classScope(user: { id: string; role: Role | null; permissions?: PermissionOverrides | null }): { teacherId?: string; students?: string } {
+  if (seesInstitute(user)) return {};
+  return isStaffRole(user.role) ? { teacherId: user.id } : { students: user.id };
+}
+
 export const isFellowshipRole = (role: Role | null | undefined): boolean =>
   role === "fellowship";

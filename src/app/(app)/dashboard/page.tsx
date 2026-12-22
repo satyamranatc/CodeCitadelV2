@@ -5,7 +5,7 @@ import { ClassList } from "@/components/class-list";
 import { Feed } from "@/components/community";
 import { greeting, TodayCount, Week } from "@/components/home";
 import { DayBars, FeedCard } from "@/components/home-cards";
-import { ManagementHome, type ManagementTab } from "@/components/management-dashboard";
+import { ManagementHome } from "@/components/management-dashboard";
 import Link from "@/components/link";
 import { CodingWeek, ComingUp, Courses, Hero, Month, NextStep } from "@/components/student-home";
 import { Today } from "@/components/timetable";
@@ -29,10 +29,9 @@ const more = (href: string, label: string) => <Link href={href} className="round
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const user = await requirePageUser(), { closed, view, teacher } = await searchParams;
   if (user.role === "fellowship") redirect("/community");
-  const mgmtTab: ManagementTab = view === "students" || view === "share" ? view : "teachers";
-  const teacherId = typeof teacher === "string" ? teacher : undefined;
-  const showMgmt = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students" || view === "share"));
-  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : showMgmt ? <ManagementHome user={user} tab={mgmtTab} teacherId={teacherId} /> : <StaffHome user={user} />}</>;
+  // The Architect has a home of their own, and reaches this one from the menu.
+  const looksOver = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students"));
+  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : looksOver ? <ManagementHome user={user} tab={view === "students" ? "students" : "teachers"} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}</>;
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {

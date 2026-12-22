@@ -2,6 +2,7 @@ import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { dayKey } from "@/lib/format";
 import { Attempt, Batch, Classwork, Exam, LabDay, Question, ReadDay, Solve, Submission, User } from "@/lib/models";
+import { canAny, type Permission } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { testFromOld } from "@/server/actions/exams";
@@ -12,7 +13,7 @@ let me: ReadyUser;
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
-  return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me, requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; } };
+  return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, getUser: async () => me, requirePermission: async (...perms: Permission[]) => { if (!canAny(me, perms)) throw new AuthError("Not allowed."); return me; }, requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; } };
 });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");

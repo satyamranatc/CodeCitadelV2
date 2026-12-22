@@ -9,7 +9,7 @@ import { User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
-import { scheduleSummary } from "@/server/google-meet";
+import { scheduleSummary } from "@/server/live-card";
 import { liveNow, pastSessions } from "@/server/live";
 export const metadata: Metadata = { title: "Live class" };
 /** Where a live class starts, or is waited for. Once it is live, everything happens in its own room. */
@@ -26,10 +26,9 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
     <div className="space-y-8">
       <LiveLobby
         classId={id}
-        className={batch.name}
         teacherName={teacher?.name ?? "Teacher"}
         schedule={scheduleSummary(batch.slots)}
-        livekitReady={livekitConfigured()}
+        video={livekitConfigured()}
         canTeach={canTeach}
         archived={Boolean(batch.archivedAt)}
       />

@@ -8,10 +8,12 @@ import { aiConfigured, evaluateNotebook } from "@/lib/ai";
 import { fromLocalInput } from "@/lib/format";
 import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
-import { Announcement, Batch, Classwork, Comment, Course, Submission, Subject, User } from "@/lib/models";
+import { putOut, roomOf } from "@/lib/livekit";
+import { deed } from "@/lib/log";
+import { Announcement, Batch, Classwork, Comment, Course, LiveSession, Submission, Subject, User } from "@/lib/models";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
 import { rateLimit } from "@/lib/rate-limit";
-import type { BatchDoc, ClassworkDoc, SubmissionDoc, UserDoc } from "@/lib/types";
+import type { BatchDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
 import { classForAction } from "../classes";
 import { joinedCourseHomework, publishedCoursesCatalogue, syncCourseHomework } from "../course-homework";
@@ -73,8 +75,9 @@ export async function resetCode(input: unknown) {
 }
 export async function setArchived(input: unknown) {
   return run([...STAFF], z.object({ id: zId, archived: z.boolean() }), input, async ({ id, archived }, user) => {
-    await classForAction(id, user, true);
+    const { batch } = await classForAction(id, user, true);
     await Batch.updateOne({ _id: id }, { archivedAt: archived ? new Date() : null });
+    await deed(user, `${archived ? "Archived" : "Restored"} the class ${batch.name}`);
     revalidatePath("/classes", "layout");
     return { message: archived ? "Class archived" : "Class restored" };
   });
@@ -115,8 +118,12 @@ export async function addStudent(input: unknown) {
 }
 export async function removeStudent(input: unknown) {
   return run([...STAFF], z.object({ id: zId, studentId: zId }), input, async ({ id, studentId }, user) => {
-    await classForAction(id, user, true);
+    const { batch } = await classForAction(id, user, true);
     await Batch.updateOne({ _id: id }, { $pull: { students: studentId } });
+    await deed(user, `Removed a student from ${batch.name}`);
+    // If a class is on right now, they leave its video too.
+    const live = await LiveSession.findOne({ batch: id, status: "live" }).select("_id").lean<LiveSessionDoc>();
+    if (live) await putOut(roomOf(id, String(live._id)), studentId);
     refresh(id);
     return { message: "Student removed. Their past work is kept." };
   });
@@ -374,25 +381,6 @@ export async function saveLecture(input: unknown) {
     refresh(id);
     revalidatePath("/lectures");
     return { message: "Lecture saved" };
-  });
-}
-export async function updateLectureTopics(input: unknown) {
-  const schema = z.object({
-    id: zId,
-    lectureId: zId,
-    moduleTitle: zOptional(300),
-    tags: z.array(z.string().trim().min(1).max(200)).max(80).default([]),
-  });
-  return run(["teacher", "admin"], schema, input, async ({ id, lectureId, moduleTitle, tags }, user) => {
-    await classForAction(id, user, true);
-    const cleanTags = [...new Set(tags)];
-    await Batch.updateOne(
-      { _id: id, "lectures._id": lectureId },
-      { $set: { "lectures.$.moduleTitle": moduleTitle, "lectures.$.tags": cleanTags } },
-    );
-    refresh(id);
-    revalidatePath("/lectures");
-    return { message: "Syllabus topics updated" };
   });
 }
 export async function deleteLecture(input: unknown) {

@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
+import { deed } from "@/lib/log";
 import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
 import { rateLimit } from "@/lib/rate-limit";
@@ -283,10 +284,11 @@ export async function pausePosting(input: unknown) {
 export async function removeMember(input: unknown) {
   return run(["teacher", "admin"], toggle, input, async ({ id, on }, user) => {
     if (id === user.id) throw new UserError("You can't remove yourself.");
-    const target = await User.findById(id).select("role email").lean<UserDoc>();
+    const target = await User.findById(id).select("role email name").lean<UserDoc>();
     if (!target) throw new UserError("That person doesn't exist.");
     if (roleOf(target) !== "student") throw new UserError("Only students can be removed from the community.");
     await Member.updateOne({ _id: id }, { $set: { removed: on } }, { upsert: true });
+    await deed(user, `${on ? "Removed" : "Let back"} ${target.name} ${on ? "from" : "into"} the community`);
     refresh();
     return { message: on ? "Student removed from the community" : "Student restored to the community" };
   });

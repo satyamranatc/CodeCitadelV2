@@ -6,12 +6,13 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
 import { draftLiveCode, draftLiveMcq } from "@/lib/ai";
 import { langOf } from "@/lib/labs";
+import { muteMics, roomOf } from "@/lib/livekit";
 import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
-import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
+import type { LiveActivityDoc, LiveResponseDoc, LiveSessionDoc } from "@/lib/types";
 import { markLiveAttendance } from "../attendance";
 import { classForAction } from "../classes";
-import { publishLiveStreamAnnouncement } from "../google-meet";
+import { postLiveCard } from "../live-card";
 import { refuseBadWords } from "../moderate";
 import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
@@ -34,14 +35,17 @@ export async function startLive(input: unknown) {
         batch: id,
         teacher: user.id,
         title: title || `${batch.name} live class`,
-        meetingProvider: batch.googleMeet?.spaceName ? "google-meet" : "citadel",
+        meetingProvider: "citadel",
       });
       session = created.toObject();
-      await publishLiveStreamAnnouncement(batch, session, user.id);
+      // Two taps, or two screens, can both find no class and start one. The first stays and the other goes.
+      const first = await LiveSession.findOne({ batch: id, status: "live" }).sort({ _id: 1 }).lean<LiveSessionDoc>();
+      if (first && String(first._id) !== String(session._id)) { await LiveSession.deleteOne({ _id: session._id }); return { message: "Class is live", data: { sessionId: String(first._id) } }; }
+      await postLiveCard(batch, session, user.id);
       push(batch.students, { title: "Your class is live", body: title ? `${title}, ${batch.name}` : batch.name, href: `/classes/${id}/live`, channel: "reminders", tag: `live:${id}` });
     }
     revalidatePath(`/classes/${id}`, "layout");
-    return { message: "Class is live", data: { sessionId: String(session._id), meetConfigured: Boolean(batch.googleMeet?.spaceName) } };
+    return { message: "Class is live", data: { sessionId: String(session._id) } };
   });
 }
 export async function endLive(input: unknown) {
@@ -60,6 +64,14 @@ export async function joinLive(input: unknown) {
       LiveSession.updateOne({ _id: session._id, "attendance.student": { $ne: user.id } }, { $push: { attendance: { student: user.id, joinedAt: new Date() } }, $set: { lastActivityAt: new Date() } }),
       markLiveAttendance(id, user.id, session.teacher),
     ]);
+  });
+}
+/** Turns off one student's microphone, or everybody's. They can turn it on again when it's their turn. */
+export async function muteStudents(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, student: zId.optional() }), input, async ({ id, student }, user) => {
+    const { batch } = await classForAction(id, user, true), session = await currentSession(id);
+    if (!(await muteMics(roomOf(id, String(session._id)), [user.id, String(batch.teacherId)], student))) throw new UserError("That didn't work just now. Try again.");
+    return { message: student ? "Microphone turned off" : "Everyone else is muted" };
   });
 }
 export async function askQuestion(input: unknown) {

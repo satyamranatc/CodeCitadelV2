@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { fmtAgo, fmtDay, fmtTimeShort } from "@/lib/format";
 import { isStaffRole } from "@/lib/rbac";
@@ -10,14 +10,16 @@ import { follow } from "@/server/actions/community";
 import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack } from "@/server/actions/messages";
 import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
-import { ArrowDown, Check, Flag, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Trash2, X } from "./icons";
+import { ArrowDown, Check, Flag, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Trash2, X } from "./icons";
 import Link from "./link";
 import { AvatarZoom } from "./avatar-zoom";
 import { RoleBadge, roleRing } from "./role-badge";
 import { Avatar, Button, cx, Field } from "./ui";
 
-/** Messages are fetched, not pushed, so an open chat asks often while people are talking and rarely once they stop. */
-const pace = (quiet: number) => (quiet < 60_000 ? 4_000 : quiet < 300_000 ? 10_000 : 30_000);
+/** Messages are fetched, not pushed, so an open chat asks often while people are talking and rarely once they stop. Asking costs one small read. */
+const pace = (quiet: number) => (quiet < 60_000 ? 2_000 : quiet < 300_000 ? 6_000 : 20_000);
+/** Every so often it asks for everything, which also brings the list, a new follow or a block. */
+const FULL_EVERY = 8;
 const first = (name: string) => name.split(" ")[0]!;
 const roleOf = (p: Person) => (p.role === "student" ? null : <RoleBadge role={p.role} size="sm" full={false} />);
 const round = "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-all duration-150 hover:bg-sunken hover:text-ink active:scale-90";
@@ -31,7 +33,7 @@ const EMOJI_GROUPS: { label: string; items: string[] }[] = [
   { label: "Moods", items: ["😄", "🥳", "🤩", "😌", "🤯", "😢", "😤", "💪", "👏", "🫶", "⭐", "🌟"] },
 ];
 
-const QUICK_HELLOS = ["👋 Hey!", "💡 Quick doubt", "🙏 Thanks a lot!"];
+const QUICK_HELLOS = ["Hey!", "I have a quick doubt", "Thanks a lot!"];
 
 export function BlockButton({ id, name, on }: { id: string; name: string; on: boolean }) {
   return on ? <ActionButton variant="secondary" action={setBlock.bind(null, { id, on: false })}>Unblock</ActionButton>
@@ -142,7 +144,7 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
             <Link href={`/messages/${helper.id}`} className="group flex items-center gap-3 rounded-2xl border border-brand/20 bg-brand-soft/80 px-3 py-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:bg-brand-soft hover:shadow-xs active:scale-[0.99]">
               <Avatar name={helper.name} photo={helper.photo} className="size-10 text-sm" />
               <span className="min-w-0 flex-1 leading-snug">
-                <span className="block text-sm font-semibold text-brand-strong">Talk to Aethria ✨</span>
+                <span className="block text-sm font-semibold text-brand-strong">Talk to Aethria</span>
                 <span className="block truncate text-xs text-muted">AI study friend for doubts or plans</span>
               </span>
             </Link>
@@ -233,18 +235,21 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
 
 function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => void }) {
   const { person } = chat, name = first(person.name), router = useRouter(), following = useAction();
-  const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [draft, setDraft] = useState(""), [sending, setSending] = useState<{ key: number; text: string }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false);
+  const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [sending, setSending] = useState<{ key: number; text: string }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false), [picked, setPicked] = useState<MessageView | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const [emojiTab, setEmojiTab] = useState(0);
-  const box = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLTextAreaElement>(null), emojiRef = useRef<HTMLDivElement>(null);
-  const latest = useRef(messages.at(-1)?.id), active = useRef(0), key = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef(messages.at(-1)?.id), active = useRef(0), key = useRef(0), version = useRef(chat.v), known = useRef(new Set(messages.map((m) => m.id)));
 
   const take = useCallback((v: ChatView) => {
-    if (v.messages.length) { active.current = Date.now(); latest.current = v.messages.at(-1)!.id; }
-    setInfo(v);
-    setMessages((now) => [...new Map([...now, ...v.messages].map((m) => [m.id, m])).values()].filter((m) => !v.gone.includes(m.id)).sort((a, b) => (a.id < b.id ? -1 : 1)));
-    if (v.messages.some((m) => !m.mine)) void readChat({ id: v.person.id });
+    // The last few come again with every answer, so only the ones this screen hasn't had count as news.
+    const fresh = v.messages.filter((m) => !known.current.has(m.id));
+    version.current = v.v; setInfo(v);
+    if (fresh.length) { active.current = Date.now(); for (const m of fresh) known.current.add(m.id); latest.current = [latest.current ?? "", ...fresh.map((m) => m.id)].sort().at(-1); }
+    if (fresh.length || v.gone.length) setMessages((now) => {
+      const next = [...now, ...fresh].filter((m) => !v.gone.includes(m.id));
+      return next.length === now.length && !fresh.length ? now : next.sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
+    });
+    if (fresh.some((m) => !m.mine)) void readChat({ id: v.person.id, quiet: true });
   }, []);
 
   useEffect(() => {
@@ -254,7 +259,7 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
       clearTimeout(timer);
       if (document.hidden) return;
       try {
-        const r = await fetch(`/api/messages?${new URLSearchParams({ with: person.id, ...(latest.current && { after: latest.current }), ...(n++ % 3 === 0 && { list: "1" }) })}`);
+        const r = await fetch(`/api/messages?${new URLSearchParams({ with: person.id, ...(latest.current && { after: latest.current }), ...(n++ % FULL_EVERY === 0 ? { list: "1" } : { v: version.current }) })}`);
         if (r.status === 401) return router.refresh();
         if (!r.ok) throw new Error();
         const got = (await r.json()) as { chat: ChatView | null; rows: ChatRow[] | null };
@@ -264,19 +269,9 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
       if (!stopped) timer = setTimeout(look, pace(Date.now() - active.current));
     };
     const back = () => { if (!document.hidden) { active.current = Date.now(); void look(); } };
-    timer = setTimeout(look, 4_000); document.addEventListener("visibilitychange", back);
+    timer = setTimeout(look, 2_000); document.addEventListener("visibilitychange", back);
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
   }, [person.id, onRows, router, take]);
-
-  // Close emoji popover on outside click or Escape
-  useEffect(() => {
-    if (!emojiOpen) return;
-    const onDown = (e: MouseEvent) => { if (emojiRef.current && !emojiRef.current.contains(e.target as Node)) setEmojiOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setEmojiOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [emojiOpen]);
 
   // New messages keep the end in view, unless the reader has gone up to read something older.
   const last = messages.at(-1)?.id, away = useRef(false);
@@ -290,20 +285,6 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
     b.scrollTo({ top: b.scrollHeight, behavior: "smooth" });
   };
 
-  const insertEmoji = (emoji: string) => {
-    const el = inputRef.current;
-    if (!el) { setDraft((d) => (d + emoji).slice(0, 1000)); return; }
-    const start = el.selectionStart ?? draft.length;
-    const end = el.selectionEnd ?? draft.length;
-    const next = (draft.slice(0, start) + emoji + draft.slice(end)).slice(0, 1000);
-    setDraft(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      const pos = Math.min(next.length, start + emoji.length);
-      el.setSelectionRange(pos, pos);
-    });
-  };
-
   // Aethria needs a few seconds to think. If nothing comes, the dots stop instead of promising for ever.
   const waiting = chat.ai && !info.shut && !sending.length && messages.at(-1)?.mine ? messages.at(-1)!.id : "", [tired, setTired] = useState("");
   useEffect(() => { if (!waiting) return; const t = setTimeout(() => setTired(waiting), 45_000); return () => clearTimeout(t); }, [waiting]);
@@ -314,20 +295,21 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
       const r = await fetch(`/api/messages?${new URLSearchParams({ with: person.id, before: messages[0]!.id })}`);
       if (!r.ok) throw new Error();
       const { chat: v } = (await r.json()) as { chat: ChatView };
+      for (const m of v.messages) known.current.add(m.id);
       setMessages((now) => [...v.messages, ...now]); setMore(v.more);
       requestAnimationFrame(() => { b.scrollTop = b.scrollHeight - from; });
     } catch { toast.error("Couldn’t load older messages. Try again."); }
     setLoading(false);
   }
-  async function send(override?: string) {
-    const text = (override ?? draft).trim(); if (!text) return;
+  /** Answers false when it didn't go, so the words can go back in the box. */
+  async function send(said: string): Promise<boolean> {
+    const text = said.trim(); if (!text) return true;
     const mine = { key: ++key.current, text }; away.current = false; setScrolledUp(false);
-    if (!override) setDraft("");
-    setEmojiOpen(false);
     setSending((s) => [...s, mine]);
     const r = await sendMessage({ id: person.id, text, after: latest.current }).catch((e: unknown) => (isOldPage(e) ? failed(e) : { ok: false as const, message: "Couldn’t send that. Check your connection and try again." }));
     setSending((s) => s.filter((x) => x.key !== mine.key));
-    if (r.ok) { if (r.data) take(r.data); } else { toast.error(r.message); if (!override) setDraft((d) => d || text); }
+    if (r.ok) { if (r.data) take(r.data); } else toast.error(r.message);
+    return r.ok;
   }
 
   return (
@@ -415,7 +397,7 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
                     <span className="rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-medium text-muted shadow-2xs">{day}</span>
                   </div>
                 )}
-                <Bubble m={m} name={name} onGone={() => setMessages((x) => x.filter((y) => y.id !== m.id))} />
+                <Bubble m={m} onPick={setPicked} />
               </li>
             );
           })}
@@ -469,109 +451,143 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
           )}
         </div>
       ) : (
-        <form className="relative border-t border-line bg-surface p-3 lg:px-4" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          {lost && <p role="status" className="mb-2 px-1 text-xs font-medium text-warn">Connection lost — retrying automatically…</p>}
-
-          {/* Floating Emoji Picker Popover */}
-          {emojiOpen && (
-            <div ref={emojiRef} role="dialog" aria-label="Choose an emoji" className="absolute bottom-full left-3 z-20 mb-2 w-72 animate-[pop_160ms_ease-out] rounded-2xl border border-line bg-surface p-3 shadow-xl sm:w-80">
-              <div className="mb-2.5 flex items-center justify-between gap-1 border-b border-line pb-2">
-                <div className="flex gap-1">
-                  {EMOJI_GROUPS.map((g, idx) => (
-                    <button
-                      key={g.label}
-                      type="button"
-                      onClick={() => setEmojiTab(idx)}
-                      className={cx(
-                        "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors",
-                        emojiTab === idx ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink",
-                      )}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-                <button type="button" aria-label="Close emoji picker" onClick={() => setEmojiOpen(false)} className="grid size-6 cursor-pointer place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink">
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              </div>
-              <div className="grid grid-cols-7 gap-1">
-                {EMOJI_GROUPS[emojiTab]!.items.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => insertEmoji(emoji)}
-                    className="grid size-9 cursor-pointer place-items-center rounded-xl text-xl transition-transform duration-120 hover:scale-125 hover:bg-sunken active:scale-95"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-end gap-2 rounded-2xl border border-line bg-bg px-2 py-1.5 transition-all focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
-            <button
-              type="button"
-              aria-label="Add emoji"
-              aria-expanded={emojiOpen}
-              onClick={() => setEmojiOpen((v) => !v)}
-              className={cx(
-                "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-lg transition-all duration-150 hover:scale-110 hover:bg-sunken active:scale-95",
-                emojiOpen && "bg-brand-soft",
-              )}
-              title="Emoji"
-            >
-              <span aria-hidden>😊</span>
-            </button>
-            <textarea
-              ref={inputRef}
-              aria-label={`Message to ${name}`}
-              rows={1}
-              value={draft}
-              maxLength={1000}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
-              placeholder={`Message ${name}…`}
-              className="max-h-36 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[0.95rem] leading-snug outline-none [field-sizing:content] placeholder:text-muted"
-            />
-            {draft.length > 800 && <span className="num self-center text-xs text-muted">{1000 - draft.length}</span>}
-            <Button
-              type="submit"
-              aria-label="Send"
-              disabled={!draft.trim()}
-              className="size-9! shrink-0 rounded-xl! px-0! transition-transform duration-150 active:scale-90 enabled:hover:scale-105"
-            >
-              <Send className="size-4!" aria-hidden />
-            </Button>
-          </div>
-        </form>
+        <Composer name={name} lost={lost} send={send} />
       )}
+      <Options m={picked} name={name} close={() => setPicked(null)} onGone={(id) => setMessages((x) => x.filter((y) => y.id !== id))} />
     </section>
   );
 }
 
-function Bubble({ m, name, onGone }: { m: MessageView; name: string; onGone: () => void }) {
-  const { pending, run } = useAction(), [open, setOpen] = useState(false);
+/** The box you write in. It keeps its own words, so typing never draws the conversation above it again. */
+function Composer({ name, lost, send }: { name: string; lost: boolean; send: (text: string) => Promise<boolean> }) {
+  const [draft, setDraft] = useState(""), [emojiOpen, setEmojiOpen] = useState(false), [emojiTab, setEmojiTab] = useState(0);
+  const inputRef = useRef<HTMLTextAreaElement>(null), emojiRef = useRef<HTMLDivElement>(null);
+  const go = async () => { const text = draft; if (!text.trim()) return; setDraft(""); setEmojiOpen(false); if (!(await send(text))) setDraft((d) => d || text); };
+
+  // Close emoji popover on outside click or Escape
+  useEffect(() => {
+    if (!emojiOpen) return;
+    const onDown = (e: MouseEvent) => { if (emojiRef.current && !emojiRef.current.contains(e.target as Node)) setEmojiOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setEmojiOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [emojiOpen]);
+
+  const insertEmoji = (emoji: string) => {
+    const el = inputRef.current;
+    if (!el) { setDraft((d) => (d + emoji).slice(0, 1000)); return; }
+    const start = el.selectionStart ?? draft.length;
+    const end = el.selectionEnd ?? draft.length;
+    const next = (draft.slice(0, start) + emoji + draft.slice(end)).slice(0, 1000);
+    setDraft(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = Math.min(next.length, start + emoji.length);
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
+  return (
+    <form className="relative border-t border-line bg-surface p-3 lg:px-4" onSubmit={(e) => { e.preventDefault(); void go(); }}>
+      {lost && <p role="status" className="mb-2 px-1 text-xs font-medium text-warn">Connection lost. Trying again by itself.</p>}
+
+      {/* Floating Emoji Picker Popover */}
+      {emojiOpen && (
+        <div ref={emojiRef} role="dialog" aria-label="Choose an emoji" className="absolute bottom-full left-3 z-20 mb-2 w-72 animate-[pop_160ms_ease-out] rounded-2xl border border-line bg-surface p-3 shadow-xl sm:w-80">
+          <div className="mb-2.5 flex items-center justify-between gap-1 border-b border-line pb-2">
+            <div className="flex gap-1">
+              {EMOJI_GROUPS.map((g, idx) => (
+                <button
+                  key={g.label}
+                  type="button"
+                  onClick={() => setEmojiTab(idx)}
+                  className={cx(
+                    "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors",
+                    emojiTab === idx ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink",
+                  )}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" aria-label="Close emoji picker" onClick={() => setEmojiOpen(false)} className="grid size-6 cursor-pointer place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink">
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {EMOJI_GROUPS[emojiTab]!.items.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => insertEmoji(emoji)}
+                className="grid size-9 cursor-pointer place-items-center rounded-xl text-xl transition-transform duration-120 hover:scale-125 hover:bg-sunken active:scale-95"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-end gap-2 rounded-2xl border border-line bg-bg px-2 py-1.5 transition-all focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+        <button
+          type="button"
+          aria-label="Add emoji"
+          aria-expanded={emojiOpen}
+          onClick={() => setEmojiOpen((v) => !v)}
+          className={cx(
+            "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-sunken hover:text-ink active:scale-95",
+            emojiOpen && "bg-brand-soft",
+          )}
+          title="Emoji"
+        >
+          <Smile className="size-5" aria-hidden />
+        </button>
+        <textarea
+          ref={inputRef}
+          aria-label={`Message to ${name}`}
+          rows={1}
+          value={draft}
+          maxLength={1000}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void go(); } }}
+          placeholder={`Message ${name}…`}
+          className="max-h-36 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[0.95rem] leading-snug outline-none [field-sizing:content] placeholder:text-muted"
+        />
+        {draft.length > 800 && <span className="num self-center text-xs text-muted">{1000 - draft.length}</span>}
+        <Button
+          type="submit"
+          aria-label="Send"
+          disabled={!draft.trim()}
+          className="size-9! shrink-0 rounded-xl! px-0! transition-transform duration-150 active:scale-90 enabled:hover:scale-105"
+        >
+          <Send className="size-4!" aria-hidden />
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const Bubble = memo(function Bubble({ m, onPick }: { m: MessageView; onPick: (m: MessageView) => void }) {
   return (
     <div className={cx("group flex animate-[pop_200ms_ease-out] items-center gap-1", m.mine && "flex-row-reverse")}>
-      <p className={cx(
-        "max-w-[80%] rounded-2xl px-4 py-2.5 text-[0.95rem] leading-relaxed break-words whitespace-pre-line transition-shadow duration-150",
-        m.mine
-          ? "rounded-br-md bg-brand text-on-brand shadow-xs [&_a]:text-on-brand"
-          : "rounded-bl-md border border-line/80 bg-surface text-ink shadow-2xs",
-      )}>
+      <p className={cx("max-w-[80%] rounded-2xl px-4 py-2.5 text-[0.95rem] leading-relaxed break-words whitespace-pre-line", m.mine ? "rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
         <RichInline text={m.text} />
-        <span className={cx("num float-right mt-2 ml-3 inline-flex items-center gap-0.5 text-[0.7rem] leading-none whitespace-nowrap", m.mine ? "text-on-brand/80" : "text-muted")}>
-          {fmtTimeShort(m.at)}
-          {m.mine && <Check className="size-3" aria-hidden />}
-        </span>
+        <span className={cx("num float-right mt-2 ml-3 inline-flex items-center gap-0.5 text-[0.7rem] leading-none whitespace-nowrap", m.mine ? "text-on-brand/80" : "text-muted")}>{fmtTimeShort(m.at)}{m.mine && <Check className="size-3" aria-hidden />}</span>
       </p>
-      <Modal title={m.mine ? "Your message" : `Message from ${name}`} open={open} onOpenChange={setOpen} trigger={<button aria-label="Message options" className={cx(round, "size-9! transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0 aria-expanded:opacity-100")}><MoreHorizontal className="size-4.5" /></button>}>
-        {m.mine ? <button className={cx(item, "text-danger")} disabled={pending} onClick={() => run(() => takeBack({ id: m.id }), () => { setOpen(false); onGone(); })}><Trash2 aria-hidden />Delete for both of you</button>
-          : <><button className={item} disabled={pending} onClick={() => run(() => reportMessage({ id: m.id }), () => setOpen(false))}><Flag aria-hidden />Report to a teacher</button><p className="mt-2 px-3 text-sm text-muted">Staff get a copy of this message and the five before it. {name} isn’t told.</p></>}
-      </Modal>
+      <button type="button" aria-label="Message options" aria-haspopup="dialog" onClick={() => onPick(m)} className={cx(round, "size-9! transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0")}><MoreHorizontal className="size-4.5" /></button>
     </div>
+  );
+});
+/** One window for whichever message was picked, instead of one waiting behind every bubble. */
+function Options({ m, name, close, onGone }: { m: MessageView | null; name: string; close: () => void; onGone: (id: string) => void }) {
+  const { pending, run } = useAction();
+  return (
+    <Modal title={m?.mine ? "Your message" : `Message from ${name}`} open={Boolean(m)} onOpenChange={(on) => { if (!on) close(); }}>
+      {m && (m.mine ? <button className={cx(item, "text-danger")} disabled={pending} onClick={() => run(() => takeBack({ id: m.id }), () => { close(); onGone(m.id); })}><Trash2 aria-hidden />Delete for both of you</button>
+        : <><button className={item} disabled={pending} onClick={() => run(() => reportMessage({ id: m.id }), close)}><Flag aria-hidden />Report to a teacher</button><p className="mt-2 px-3 text-sm text-muted">Staff get a copy of this message and the five before it. {name} isn’t told.</p></>)}
+    </Modal>
   );
 }
 

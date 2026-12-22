@@ -3,7 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { cache } from "react";
 import { bySection, inOrder, percentOf } from "@/lib/courses";
 import { Batch, Course, CourseProgress, Subject, User } from "@/lib/models";
-import { can, isLearnerRole } from "@/lib/rbac";
+import { can, isLearnerRole, classScope, seesInstitute } from "@/lib/rbac";
 import type { ArtName } from "@/lib/roadmaps";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, CourseDoc, CourseProgressDoc, Id, LessonDoc, UserDoc } from "@/lib/types";
@@ -66,7 +66,7 @@ export type LessonView = NonNullable<Awaited<ReturnType<typeof lessonFor>>>;
 
 /** Who is watching: for a teacher the students in their classes, for the admin everyone. Those who are stuck longest come last. */
 export async function learnersOf(user: ReadyUser, id: string) {
-  const classes = user.role === "admin" ? null : await Batch.find({ teacherId: user.id }).select("students").lean<BatchDoc[]>(), c = await Course.findById(id).select("lessons.id lessons.title lessons.section").lean<CourseDoc>();
+  const classes = seesInstitute(user) ? null : await Batch.find(classScope(user)).select("students").lean<BatchDoc[]>(), c = await Course.findById(id).select("lessons.id lessons.title lessons.section").lean<CourseDoc>();
   if (!c) return [];
   const rows = await CourseProgress.find({ course: id, ...(classes && { user: { $in: classes.flatMap((x) => x.students) } }) }).sort({ at: -1 }).limit(300).lean<CourseProgressDoc[]>(), who = await names(rows.map((r) => r.user)), titles = new Map(c.lessons.map((l) => [l.id, l.title]));
   return rows.flatMap((r) => { const u = who.get(String(r.user)), n = c.lessons.filter((l) => r.done.includes(l.id)).length; return u ? [{ id: String(u._id), name: u.name, photo: u.photo, done: n, percent: percentOf(r.done, c.lessons), last: titles.get(r.last) ?? "", at: new Date(r.at).toISOString() }] : []; });

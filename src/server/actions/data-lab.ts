@@ -7,6 +7,7 @@ import { TRACKS } from "@/lib/data-lab";
 import { DataLab } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
+import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
 import { checkCount, dataLabId, dataLabRows, findTask, pathOf, pointsOf } from "../data-lab";
 import { isHomework, solvedHomework } from "../homework";
@@ -19,7 +20,7 @@ async function ready(user: ReadyUser, id: string) {
   const found = findTask(id);
   if (!found) throw new UserError("This question isn’t here any more.");
   if (await inExam(user)) throw new UserError("Practice is closed to you until your exam ends.");
-  const rows = await dataLabRows(user.id), closed = !pathOf(found.track, rows, user.role !== "student").levels[found.task.level - 1]!.open;
+  const rows = await dataLabRows(user.id), closed = !pathOf(found.track, rows, isStaffRole(user.role)).levels[found.task.level - 1]!.open;
   // What a teacher set as homework is open whatever the level, and without a post.
   const ok = { ...found, rows, old: rows.find((r) => r.task === id) };
   if ((closed || (await isLocked(user))) && (await isHomework(user, `data:${id}`))) return ok;
@@ -47,7 +48,7 @@ export async function judgeDataWork(input: unknown) {
     if (!tight(code) || tight(code) === tight(task.starter)) throw new UserError("Write your answer first, then check it.");
     const passed = checks.filter(Boolean).length, total = Math.max(checks.length, checkCount(task)), score = Math.round((passed / total) * 100), solved = passed === total, isNew = solved && !old?.solvedAt, now = new Date(), tries = (old?.tries ?? 0) + (old?.solvedAt ? 0 : 1);
     await DataLab.updateOne({ _id: dataLabId(user.id, id) }, { $set: { code, at: now, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: score }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user: user.id, track, task: id, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
-    const staff = user.role !== "student", before = pathOf(track, rows, staff), after = pathOf(track, [...rows.filter((r) => r.task !== id), { task: id, best: Math.max(score, old?.best ?? 0), tries, solvedAt: old?.solvedAt ?? (isNew ? now : null) }], staff), level = after.levels[task.level - 1]!;
+    const staff = isStaffRole(user.role), before = pathOf(track, rows, staff), after = pathOf(track, [...rows.filter((r) => r.task !== id), { task: id, best: Math.max(score, old?.best ?? 0), tries, solvedAt: old?.solvedAt ?? (isNew ? now : null) }], staff), level = after.levels[task.level - 1]!;
     if (isNew) { for (const p of ["/problems", "/data-lab", `/data-lab/${track}`]) revalidatePath(p); for (const c of await solvedHomework(user, `data:${id}`)) revalidatePath(`/classes/${c}`, "layout"); }
     // The next question in this level, then the first unsolved one anywhere.
     const here = level.tasks, at = here.findIndex((t) => t.id === id), next = here.slice(at + 1).find((t) => !t.solved) ?? (after.next?.id === id ? null : after.next);

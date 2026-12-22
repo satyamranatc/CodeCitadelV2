@@ -24,22 +24,27 @@ async function refuseShut(user: ReadyUser) {
 export async function sendMessage(input: unknown) {
   return run([], z.object({ id: zId, text: zText(1000, "Your message"), after: zId.optional() }), input, async ({ id: to, text, after }, user) => {
     if (to === user.id) throw new UserError("You can't write to yourself.");
-    await mayWrite(user);
-    await Promise.all([rateLimit("dm", user.id, 30, 60), rateLimit("dm-day", user.id, 600, 86_400)]);
     refuseBadWords(text);
-    const [other, apart, them] = await Promise.all([reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>()]);
+    // Asked together, so a message waits for the slowest of these instead of all of them in turn.
+    const [other, apart, them] = await Promise.all([
+      reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>(),
+      mayWrite(user), rateLimit("dm", user.id, 30, 60), rateLimit("dm-day", user.id, 600, 86_400),
+    ]);
     // The same words whether they blocked you or left, so nobody learns from this that they were blocked.
     if (!other || apart.includes(to) || (them?.removed && roleOf(other) === "student")) throw new UserError("You can't message this person.");
     if (await followGap(user, other)) throw new UserError(`You can chat once you and ${other.name.split(" ")[0]} follow each other.`);
     const id = chatOf(user.id, to);
-    if (!(await Chat.exists({ _id: id }))) {
+    // One step in the database, so two tabs can't slip past the limit together.
+    const claim = () => Chat.findOneAndUpdate({ _id: id, $or: [{ open: true }, { startedBy: { $ne: user.id } }, { asks: { $lt: ASKS } }] }, { $inc: { asks: 1 } }).select("open startedBy").lean<ChatDoc>();
+    let chat = await claim();
+    if (!chat && !(await Chat.exists({ _id: id }))) {
       await rateLimit("dm-new", user.id, isStaff(user) ? 100 : 15, 86_400);
       // A teacher writing to a student needs no permission, and Aethria always has time.
       await Chat.updateOne({ _id: id }, { $setOnInsert: { people: [user.id, to], startedBy: user.id, open: isStaff(user) || isAethria(other), asks: 0, last: null, unread: {}, cleared: {}, gone: [] } }, { upsert: true });
+      chat = await claim();
     }
-    // One step in the database, so two tabs can't slip past the limit together.
-    const chat = await Chat.findOneAndUpdate({ _id: id, $or: [{ open: true }, { startedBy: { $ne: user.id } }, { asks: { $lt: ASKS } }] }, { $inc: { asks: 1 } }).select("open startedBy").lean<ChatDoc>();
     if (!chat) throw new UserError(`You can write more once ${other.name.split(" ")[0]} answers.`);
+    // The message goes in before the chat is marked as changed, so nobody is told about one that isn't there yet.
     const made = await ChatMessage.create({ chat: id, from: user.id, text });
     await Chat.updateOne({ _id: id }, { $set: { last: { text: text.slice(0, 120), from: user.id, at: (made as unknown as ChatMessageDoc).createdAt }, [`unread.${user.id}`]: 0, ...(!chat.open && String(chat.startedBy) !== user.id && { open: true }) }, $inc: { [`unread.${to}`]: 1 } });
     // The words stay out of it: a phone shows this to whoever is looking at it.
@@ -48,10 +53,11 @@ export async function sendMessage(input: unknown) {
     return { data: await chatWith(user, to, { after }) };
   });
 }
+/** `quiet` is for a chat that is already on screen: its badge is gone, so the page around it needn't be drawn again for every message. */
 export async function readChat(input: unknown) {
-  return run([], one, input, async ({ id }, user) => {
-    const r = await Chat.updateOne({ _id: chatOf(user.id, id), people: user.id, [`unread.${user.id}`]: { $gt: 0 } }, { $set: { [`unread.${user.id}`]: 0 } });
-    if (r.modifiedCount) revalidatePath("/", "layout");
+  return run([], one.extend({ quiet: z.boolean().default(false) }), input, async ({ id, quiet }, user) => {
+    const r = await Chat.updateOne({ _id: chatOf(user.id, id), people: user.id, [`unread.${user.id}`]: { $gt: 0 } }, { $set: { [`unread.${user.id}`]: 0 } }, { timestamps: false });
+    if (r.modifiedCount && !quiet) revalidatePath("/", "layout");
   });
 }
 /** Takes back your own message, for both people. */

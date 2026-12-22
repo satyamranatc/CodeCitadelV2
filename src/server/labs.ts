@@ -8,6 +8,7 @@ import { testsKey } from "@/lib/checks";
 import { Batch, ClassPlan, Classwork, Lab, LabDay, Submission } from "@/lib/models";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
 import type { BatchDoc, ClassPlanDoc, ClassworkDoc, LabDayDoc, LabDoc, SubmissionDoc } from "@/lib/types";
+import { isLearnerRole } from "@/lib/rbac";
 import { findClass } from "./classes";
 import { inExam } from "./community";
 import { dayState } from "./plan";
@@ -33,7 +34,7 @@ export async function labFor(user: ReadyUser, id: string) {
 
 /** A coding problem from one of this student's classes, with nothing that gives an answer away. */
 export async function labProblem(user: ReadyUser, workId: string) {
-  if (user.role !== "student" || !isValidObjectId(workId)) return null;
+  if (!isLearnerRole(user.role) || !isValidObjectId(workId)) return null;
   const w = await Classwork.findOne({ _id: workId, type: "assignment", status: "published", code: { $ne: null } }).lean<ClassworkDoc>(), found = w?.code && (await findClass(String(w.batch), user));
   if (!w?.code || !found) return null;
   const sub = await Submission.findOne({ classwork: workId, student: user.id }).select("status grade text check.passed").lean<SubmissionDoc>(), { lang, starter, tests } = w.code;
@@ -46,7 +47,7 @@ export async function labProblem(user: ReadyUser, workId: string) {
 export type Problem = NonNullable<Awaited<ReturnType<typeof labProblem>>>;
 /** Coding problems this student still has to solve, soonest first. */
 export async function labProblems(user: ReadyUser) {
-  if (user.role !== "student") return [];
+  if (!isLearnerRole(user.role)) return [];
   const classes = await Batch.find({ students: user.id, archivedAt: null }).select("name").lean<BatchDoc[]>();
   const work = await Classwork.find({ batch: { $in: classes.map((c) => c._id) }, type: "assignment", status: "published", code: { $ne: null } }).select("title batch dueAt allowLate points code.lang").sort({ createdAt: -1 }).limit(40).lean<ClassworkDoc[]>();
   const done = new Set((await Submission.find({ student: user.id, classwork: { $in: work.map((w) => w._id) }, status: { $ne: "draft" } }).select("classwork").lean<SubmissionDoc[]>()).map((s) => String(s.classwork)));
@@ -56,7 +57,7 @@ export async function labProblems(user: ReadyUser) {
 
 /** Coding problems already marked, newest first. */
 export async function labMarked(user: ReadyUser) {
-  if (user.role !== "student") return [];
+  if (!isLearnerRole(user.role)) return [];
   const subs = await Submission.find({ student: user.id, status: { $ne: "draft" }, "check.total": { $gt: 0 } }).select("classwork status grade check.passed check.total turnedInAt").sort({ turnedInAt: -1 }).limit(8).lean<SubmissionDoc[]>();
   const work = await Classwork.find({ _id: { $in: subs.map((s) => s.classwork) }, status: "published", code: { $ne: null } }).select("title points dueAt allowLate code.lang").lean<ClassworkDoc[]>(), by = new Map(work.map((w) => [String(w._id), w]));
   return subs.flatMap((s) => { const w = by.get(String(s.classwork)); return w ? [{ id: String(w._id), title: w.title, lang: w.code!.lang, points: w.points, grade: s.status === "returned" ? s.grade : null, passed: s.check!.passed, total: s.check!.total, closed: Boolean(w.dueAt && !w.allowLate && Date.now() > +new Date(w.dueAt)) }] : []; });
@@ -64,7 +65,7 @@ export async function labMarked(user: ReadyUser) {
 
 /** The "try at home" work from classes already taught, newest first. */
 export async function labTasks(user: ReadyUser) {
-  if (user.role !== "student") return [];
+  if (!isLearnerRole(user.role)) return [];
   const classes = await Batch.find({ students: user.id, archivedAt: null }).select("name").lean<BatchDoc[]>(), plans = await ClassPlan.find({ _id: { $in: classes.map((c) => c._id) }, key: { $in: Object.keys(PLAN_LANG) } }).lean<ClassPlanDoc[]>();
   return plans.flatMap((p) => p.days.filter((d) => d.practice && dayState(d) !== "todo").map((d) => ({ class: String(p._id), where: classes.find((c) => String(c._id) === String(p._id))!.name, day: String(d._id), title: d.title, text: d.practice, lang: PLAN_LANG[p.key]!, at: +new Date(d.startedAt ?? d.doneAt ?? 0), order: d.order })))
     .sort((a, b) => b.at - a.at || b.order - a.order).slice(0, 4);

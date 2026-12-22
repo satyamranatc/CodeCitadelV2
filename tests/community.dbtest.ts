@@ -172,7 +172,7 @@ test("practice opens for a student after a post, and never asks staff", async ()
   expect([(await unlockOf(asha))?.open, await unlockOf(teacher)]).toEqual([false, null]);
   await postAs(asha, { text: short });
   expect((await unlockOf(asha))?.open).toBe(false); // too short to count
-  expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python" }))).toMatchObject({ ok: true, message: expect.stringContaining("open") });
+  expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python and wrote one" }))).toMatchObject({ ok: true, message: expect.stringContaining("open") });
   expect((await unlockOf(asha))?.open).toBe(true);
   } finally { vi.useRealTimers(); }
 });
@@ -241,7 +241,7 @@ test("a post another app saved in this collection is passed over, and breaks no 
     await around(u);
   }
   expect((await insightsFor(teacher, [])).posts).toContainEqual(expect.objectContaining({ id, text: "Today I learnt #Python loops" }));
-  expect(await unlockOf(asha)).toMatchObject({ done: 1 });
+  expect(await unlockOf(asha)).toMatchObject({ done: 0 }); // real, but too short to earn time
   expect(await profile(asha.id, ravi)).toMatchObject({ posts: 1 });
   await Post.updateMany({ text: { $exists: true } }, { $set: { checkedAt: new Date() } });
   expect(await as(admin, () => act.checkOldPosts())).toMatchObject({ ok: true, message: "0 checked, 0 to review" });

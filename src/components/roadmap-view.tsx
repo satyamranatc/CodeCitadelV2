@@ -2,18 +2,20 @@
 import { useId, useState } from "react";
 import { AnimatePresence, LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
+import { GOALS, type Evidence } from "@/lib/knowledge";
 import type { RoadmapStep, RoadmapTrack } from "@/lib/roadmaps";
 import { Buddy } from "./exam-report";
 import { ArrowRight, Check, ChevronRight, Clock } from "./icons";
 import Link from "./link";
 import { RoadArt } from "./roadmap-art";
 import { doneStore } from "./done-store";
+import { KnowledgeGraph } from "./knowledge-graph";
 import { cx, Panel } from "./ui";
 
 const useStops = doneStore("codecitadel:roadmap:done");
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
-export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
+export function RoadmapView({ tracks, evidence }: { tracks: RoadmapTrack[]; evidence: Evidence }) {
   const [trackId, setTrackId] = useState(tracks[0]!.id), [open, setOpen] = useState<string | null>(null), tabs = useId();
   const [done, toggle] = useStops();
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0]!, steps = track.steps, count = steps.filter((s) => done[s.id]).length;
@@ -32,11 +34,12 @@ export function RoadmapView({ tracks }: { tracks: RoadmapTrack[] }) {
 
       <AnimatePresence mode="wait">
         <m.div key={track.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22, ease: EASE }}>
-          <section className="rounded-3xl bg-brand-soft p-5 sm:p-8">
-            <h2 className="text-2xl sm:text-3xl">{track.name}</h2>
-            <p className="mt-2 max-w-[60ch] text-lg">{track.tagline}</p>
-            <p className="mt-1.5 max-w-[68ch] text-muted">{track.forWho}</p>
-            <p className="mt-3 flex items-center gap-2 text-muted"><Clock className="size-4.5" aria-hidden />About {track.totalTime}, at your own speed</p>
+          <h2 className="text-2xl sm:text-3xl">{track.name}</h2>
+          <p className="mt-1.5 mb-6 max-w-[68ch] text-muted">{track.tagline} {track.forWho}</p>
+          <KnowledgeGraph key={track.id} goal={GOALS[track.id]!} name={track.name} evidence={evidence} />
+          <section className="mt-12 rounded-3xl bg-brand-soft p-5 sm:p-8">
+            <h2 className="text-2xl">The road, stop by stop</h2>
+            <p className="mt-1.5 flex items-center gap-2 text-muted"><Clock className="size-4.5" aria-hidden />About {track.totalTime}, at your own speed</p>
             <Trail ids={steps.map((s) => s.id)} done={done} here={here} />
             <p className="mt-4 font-medium" aria-live="polite">{finished ? "You walked the whole road!" : count ? `${count} of ${steps.length} stops done. Next: ${steps[here]!.title}` : "Your little citadel is ready when you are."}</p>
           </section>

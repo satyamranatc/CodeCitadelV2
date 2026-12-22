@@ -17,32 +17,26 @@ export interface LectureView {
 }
 const MOST = 300;
 
-/** Extracts syllabus sections & topics for a class (from its attached Subject modules, falling back to ClassPlan days). */
-export async function syllabusSectionsFor(classId: string, subjectId?: AnyId | null): Promise<SyllabusSection[]> {
-  const subject = subjectId ? await Subject.findById(subjectId).select("modules").lean<Pick<SubjectDoc, "modules"> | null>() : null;
-  if (subject?.modules?.length) {
-    return [...subject.modules]
-      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-      .map((m) => ({ title: m.title.trim(), topics: (m.roadmapSteps ?? []).map((t) => t.trim()).filter(Boolean) }))
-      .filter((s) => s.title && s.topics.length > 0);
-  }
-  const plan = await ClassPlan.findById(classId).select("days.part days.title days.order").lean<Pick<ClassPlanDoc, "days"> | null>();
-  if (!plan?.days?.length) return [];
-  const grouped = new Map<string, string[]>();
-  for (const d of [...plan.days].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
-    const part = (d.part || "Syllabus").trim();
-    const list = grouped.get(part) ?? [];
-    if (d.title?.trim()) list.push(d.title.trim());
-    grouped.set(part, list);
-  }
-  return [...grouped.entries()].map(([title, topics]) => ({ title, topics })).filter((s) => s.topics.length > 0);
+/** The parts and topics a lecture can be marked with: from the class's subject, or else from its day plan. One trip for any number of classes. */
+export async function syllabusSectionsFor(classes: { id: string; subjectId?: AnyId | null }[]): Promise<Record<string, SyllabusSection[]>> {
+  if (!classes.length) return {};
+  const [subjects, plans] = await Promise.all([
+    Subject.find({ _id: { $in: classes.flatMap((c) => c.subjectId ?? []) } }).select("modules").lean<Pick<SubjectDoc, "_id" | "modules">[]>(),
+    ClassPlan.find({ _id: { $in: classes.map((c) => c.id) } }).select("days.part days.title days.order").lean<(Pick<ClassPlanDoc, "days"> & { _id: Id })[]>(),
+  ]);
+  const inOrder = <T extends { order?: number }>(rows: T[]) => [...rows].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), subjectOf = new Map(subjects.map((x) => [String(x._id), x])), planOf = new Map(plans.map((x) => [String(x._id), x]));
+  return Object.fromEntries(classes.map(({ id, subjectId }) => {
+    const own = inOrder(subjectOf.get(String(subjectId))?.modules ?? []).map((m) => ({ title: m.title.trim(), topics: (m.roadmapSteps ?? []).map((t) => t.trim()).filter(Boolean) }));
+    const planned = [...Map.groupBy(inOrder(planOf.get(id)?.days ?? []).filter((d) => d.title?.trim()), (d) => (d.part || "Syllabus").trim())].map(([title, days]) => ({ title, topics: days.map((d) => d.title.trim()) }));
+    return [id, (own.length ? own : planned).filter((x) => x.title && x.topics.length)];
+  }));
 }
 
-/** Everything there is to watch in somebody's own classes, the newest first. */
-export async function lecturesFor(user: ReadyUser): Promise<{ classes: { id: string; name: string; count: number }[]; allClasses: { id: string; name: string }[]; list: LectureView[] }> {
-  const own = await listClasses(user), name = new Map(own.map((c) => [c.id, c.name])), ids = own.map((c) => c.id), student = isLearnerRole(user.role);
+/** Everything there is to watch in somebody's own classes, the newest first. `only` is one class whose page has already let them in. Management looks after people, not lessons, so there is nothing here for them. */
+export async function lecturesFor(user: ReadyUser, only?: { id: string; name: string }): Promise<{ classes: { id: string; name: string; count: number }[]; allClasses: { id: string; name: string; subjectId?: AnyId | null }[]; list: LectureView[] }> {
+  const teaches = user.role === "teacher" || user.role === "admin", student = isLearnerRole(user.role), own: { id: string; name: string }[] = student || teaches ? (only ? [only] : await listClasses(user)) : [], name = new Map(own.map((c) => [c.id, c.name])), ids = own.map((c) => c.id);
   const [batches, plans] = await Promise.all([
-    Batch.find({ _id: { $in: ids } }).select("students lectures").lean<Pick<BatchDoc, "_id" | "students" | "lectures">[]>(),
+    Batch.find({ _id: { $in: ids } }).select("students lectures subjectId").lean<Pick<BatchDoc, "_id" | "students" | "lectures" | "subjectId">[]>(),
     ClassPlan.find({ _id: { $in: ids }, "days.videos.0": { $exists: true } }).select("days._id days.title days.part days.videos days.startedAt days.doneAt").lean<(Pick<ClassPlanDoc, "days"> & { _id: Id })[]>(),
   ]);
   const people = new Map(batches.map((b) => [String(b._id), b.students.map(String)]));
@@ -52,7 +46,7 @@ export async function lecturesFor(user: ReadyUser): Promise<{ classes: { id: str
       id: String(l._id), classId, className: name.get(classId)!, title: l.title, about: l.description ?? "",
       at: new Date(l.date).toISOString(), missed: false, size: b.students.length, recording: null,
       video, link: video ? "" : (l.youtubeUrl ?? ""), notes: l.notesUrl ?? "",
-      moduleTitle: l.moduleTitle ?? "", tags: l.tags ?? [], editable: !student,
+      moduleTitle: l.moduleTitle ?? "", tags: l.tags ?? [], editable: teaches,
     };
   }));
   const recorded = await Promise.all(plans.map(async (p) => {
@@ -69,5 +63,5 @@ export async function lecturesFor(user: ReadyUser): Promise<{ classes: { id: str
     }));
   }));
   const list = [...added, ...recorded.flat()].sort((a, b) => b.at.localeCompare(a.at)), count = Map.groupBy(list, (l) => l.classId);
-  return { classes: own.filter((c) => count.has(c.id)).map((c) => ({ id: c.id, name: c.name, count: count.get(c.id)!.length })), allClasses: own.map((c) => ({ id: c.id, name: c.name })), list: list.slice(0, MOST) };
+  return { classes: own.filter((c) => count.has(c.id)).map((c) => ({ id: c.id, name: c.name, count: count.get(c.id)!.length })), allClasses: own.map((c) => ({ id: c.id, name: c.name, subjectId: batches.find((b) => String(b._id) === c.id)?.subjectId ?? null })), list: list.slice(0, MOST) };
 }
