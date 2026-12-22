@@ -11,6 +11,7 @@ import type { LiveCode, LiveCodes } from "@/server/live-lab";
 import { ActionButton, CodeInput, failed, useAction } from "./client";
 import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, Video, X } from "./icons";
+import { CitadelLiveScreen } from "./citadel-live-screen";
 import { LaunchMeetButton, MeetAttendancePanel } from "./google-meet-ui";
 import Link from "./link";
 import { LabTab, type Shared } from "./live-lab";
@@ -89,6 +90,7 @@ export function LiveLobby({
   teacherName,
   schedule,
   meetConfigured: initialMeetConfigured,
+  livekitReady = false,
   googleConnected,
   googleEmail,
   canTeach,
@@ -99,6 +101,7 @@ export function LiveLobby({
   teacherName: string;
   schedule: string;
   meetConfigured: boolean;
+  livekitReady?: boolean;
   googleConnected?: boolean;
   googleEmail?: string | null;
   canTeach: boolean;
@@ -174,12 +177,14 @@ export function LiveLobby({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl text-ink">Start a live class</h2>
-                {meetReady ? (
+                {livekitReady ? (
+                  <Badge tone="brand">Citadel Live Screen ready</Badge>
+                ) : meetReady ? (
                   <Badge tone="brand">Google Meet ready</Badge>
                 ) : googleConnected ? (
                   <Badge tone="warn">Meet space not created yet</Badge>
                 ) : (
-                  <Badge>Google Meet not connected</Badge>
+                  <Badge>Native video ready to enable</Badge>
                 )}
               </div>
               <p className="text-sm text-muted">
@@ -206,11 +211,13 @@ export function LiveLobby({
             <p className="text-sm text-muted">Restore this class in Settings first to start a live session.</p>
           ) : (
             <div className="space-y-3">
-              <StartForm classId={classId} meetConfigured={meetReady} refresh={() => void mutate()} />
+              <StartForm classId={classId} meetConfigured={meetReady && !livekitReady} refresh={() => void mutate()} />
               <p className="text-xs text-muted">
-                {meetReady
-                  ? "Starting opens your reusable Google Meet room in a dedicated window, posts a live card in Stream, and opens Code Citadel's live polls, chat, and coding lab."
-                  : "You can start Code Citadel's live room now, or click 'Create Meet space now' above so Google Meet launches automatically too."}
+                {livekitReady
+                  ? "Starts edge-to-edge live video & screen sharing right inside Code Citadel — students never leave the tab, and attendance is tracked automatically."
+                  : meetReady
+                    ? "Starting opens your reusable Google Meet room in a dedicated window, posts a live card in Stream, and opens Code Citadel's live polls, chat, and coding lab."
+                    : "You can start Code Citadel's live room now, or click 'Create Meet space now' above."}
               </p>
             </div>
           )}
@@ -220,15 +227,33 @@ export function LiveLobby({
   );
 }
 
-export type LiveTab = "discussion" | "lab";
-/** The live class, on a page of its own: questions and chat on one tab, code on the other. Both stay open, so switching never loses typing. */
-export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab: first }: { classId: string; className: string; me: string; initial: LiveState; canTeach: boolean; hasAi: boolean; tab: LiveTab }) {
+export type LiveTab = "screen" | "discussion" | "lab";
+/** The live class, on a page of its own: edge-to-edge video screen, questions/chat, and coding lab. All stay mounted so audio & typing never drop. */
+export function LiveRoom({
+  classId,
+  className,
+  me,
+  initial,
+  canTeach,
+  hasAi,
+  livekitReady = false,
+  tab: first,
+}: {
+  classId: string;
+  className: string;
+  me: string;
+  initial: LiveState;
+  canTeach: boolean;
+  hasAi: boolean;
+  livekitReady?: boolean;
+  tab: LiveTab;
+}) {
   const { data, error, mutate, shared, peers } = useLive(classId, me, canTeach, initial), { nudge } = peers;
   // Also tells the teacher's screen directly, in case the two are on different servers.
   const refresh = useCallback(() => { if (!canTeach) nudge(); return mutate(); }, [mutate, nudge, canTeach]);
-  const [tab, setTab] = useState(first), joining = useRef(""), room = data.live ? data : null;
+  const [tab, setTab] = useState<LiveTab>(first), joining = useRef(""), room = data.live ? data : null;
   const last = room?.messages.findLast((m) => !m.mine)?.id ?? "", current = room?.activities.find((a) => a.open)?.id ?? "";
-  // What was already there when Class was last on screen. Anything else gets a dot while the lab is open.
+  // What was already there when Class was last on screen. Anything else gets a dot while another tab is open.
   const [read, setRead] = useState({ last, current });
   if (tab === "discussion" && (read.last !== last || read.current !== current)) setRead({ last, current });
   useEffect(() => {
@@ -236,11 +261,15 @@ export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab
     joining.current = room.id; // opening the page is joining, so nobody forgets to press a button
     void joinLive({ id: classId }).then(() => mutate());
   }, [room, canTeach, classId, mutate]);
-  const go = (t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "lab" ? "?tab=lab" : ""}`); };
+  const go = (t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "discussion" ? "?tab=discussion" : t === "lab" ? "?tab=lab" : ""}`); };
 
   if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
   const news = current && current !== read.current ? "New question" : last !== read.last ? "New message" : "";
-  const tabs = [["discussion", "Class", ClipboardList, news], ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""]] as const;
+  const tabs = [
+    ["screen", "Screen", Video, ""],
+    ["discussion", "Class", ClipboardList, tab !== "discussion" ? news : ""],
+    ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""],
+  ] as const;
   return (
     <div className="app flex h-dvh flex-col">
       <header className="shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
@@ -250,11 +279,11 @@ export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab
             <div className="min-w-0 leading-tight"><h1 className="truncate text-base!">{room.title}</h1><p className="truncate text-sm text-muted">{error ? "Reconnecting" : `${plural(room.presentCount, "student")} here, ${room.title.includes(className) ? `started ${fmtTimeShort(room.startedAt)}` : className}`}</p></div>
             <Badge tone="danger"><LiveDot />Live</Badge>
           </div>
-          <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-80">{tabs.map(([k, label, Icon, dot]) => (
+          <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-96">{tabs.map(([k, label, Icon, dot]) => (
             <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={tab === k} onClick={() => go(k)} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors", tab === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}><Icon className="size-4.5" aria-hidden />{label}{dot && <span className="inline-flex text-danger" title={dot}><LiveDot /><span className="sr-only">{dot}</span></span>}</button>
           ))}</div>
           <div className="flex items-center justify-end gap-2">
-            {room.meetConfigured && (
+            {room.meetConfigured && !livekitReady && (
               <LaunchMeetButton
                 classId={classId}
                 label={canTeach ? "Open Google Meet" : "Join Google Meet"}
@@ -263,11 +292,22 @@ export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab
               />
             )}
             <ThemeToggle className="size-11!" />
-            {canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: "End the live class?", body: "Any open question and the lab close. Attendance, answers and code are kept. Your Google Meet space stays ready for next time.", cta: "End class" }}>End class</ActionButton>}
+            {canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: "End the live class?", body: "Any open question, the live screen, and the lab close. Attendance, answers and code are kept.", cta: "End class" }}>End class</ActionButton>}
           </div>
         </div>
       </header>
       <main id="main" className="min-h-0 flex-1">
+        <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>
+          <CitadelLiveScreen
+            classId={classId}
+            className={className}
+            canTeach={canTeach}
+            livekitReady={livekitReady}
+            visible={tab === "screen"}
+            onSwitchTab={(t) => go(t)}
+            onPresenceChange={() => void refresh()}
+          />
+        </div>
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} refresh={refresh} /></div>
         <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
       </main>
