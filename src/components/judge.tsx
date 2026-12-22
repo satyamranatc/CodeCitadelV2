@@ -20,7 +20,7 @@ export function JudgePanel({ p, verdict: v, busy, className }: { p: LogicProblem
       <nav aria-label="Language" className="-mx-1 mb-4 flex flex-wrap gap-1">{LOGIC_LANGS.map((k) => <Link key={k} href={`/problems/${p.id}?lang=${k}`} replace aria-current={k === p.lang ? "true" : undefined} className={cx("inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-medium transition-colors", k === p.lang ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}>{langOf(k)!.name}{p.solved.includes(k) && <Check filled aria-label="solved" className="size-4 text-brand" />}</Link>)}</nav>
       <div aria-live="polite">
         {busy ? <p className="mb-5 rounded-xl bg-sunken p-4">Running your program against {plural(p.tests.length, "test")}</p> : v && <div className="mb-6">
-          <Score passed={v.passed} total={v.total} note={won ? (v.isNew ? (v.left ? `Solved. ${plural(v.left, "more question")} in this level and the next one opens.` : "Solved. The next level is open for you.") : "It works here too.") : "Fix the first one below, then submit again."} />
+          <Score passed={v.passed} total={v.total} note={won ? (v.isNew ? (v.left ? `Solved. ${plural(v.left, "question")} left in this level.` : "Solved. That was the last one in this level.") : "It works here too.") : "Fix the first one below, then submit again."} />
           {won && <div className="mt-4">{v.next ? <LinkButton href={`/problems/${v.next.id}?lang=${p.lang}`}>Next: {v.next.title}<ArrowRight aria-hidden /></LinkButton> : <LinkButton href="/problems">You finished everything here</LinkButton>}</div>}
           <div className="mt-4"><TestResults rows={v.rows} /></div>
         </div>}

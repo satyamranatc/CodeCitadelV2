@@ -6,6 +6,9 @@ import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
 import { photoUrl } from "@/lib/cloud-photos";
+import { AETHRIA } from "@/lib/aethria";
+import { bioOf } from "@/lib/aethria-fun";
+import { dayKey } from "@/lib/format";
 import { adminEmails, roleOf } from "@/lib/admins";
 import type { AskView } from "@/lib/battle";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
@@ -15,7 +18,7 @@ import { groupMeta } from "./groups";
 import { classesOf, facesOf, memberOf } from "./once";
 
 export const PAGE = 15;
-export interface Person { id: string; name: string; role: Role; photo?: string }
+export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
 export interface PostView {
   id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
@@ -25,6 +28,7 @@ export interface ReplyView { id: string; author: Person; text: string; at: strin
 export interface FeedPage { posts: PostView[]; next: string | null }
 export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; before?: string }
 
+export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 /** Any teacher may take down any post or reply, whoever wrote it. */
 export const mayDelete = (user: ReadyUser, authorId: string) => authorId === user.id || isStaff(user);
@@ -32,7 +36,7 @@ export const mayDelete = (user: ReadyUser, authorId: string) => authorId === use
 export const canModerate = (user: ReadyUser, authorRole: Role | null) => user.role === "admin" || (user.role === "teacher" && authorRole === "student");
 
 async function peopleById(ids: Id[]) {
-  const map = new Map([...(await facesOf(ids)).values()].map((u) => [String(u._id), { id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo } as Person]));
+  const map = new Map([...(await facesOf(ids)).values()].map((u) => [String(u._id), { id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo, ...(isAethria(u) && { ai: true }) } as Person]));
   return (id: Id): Person => map.get(String(id)) ?? { id: "", name: "Former member", role: "student" };
 }
 
@@ -181,7 +185,7 @@ export async function profile(id: string, user: ReadyUser) {
   const [blocked, found, member, me, followers, posts] = await Promise.all([Block.exists({ _id: `${user.id}:${id}` }), User.findById(id).select("name role email photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
   const person = found && { ...found, role: roleOf(found) };
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
-  return { id, name: person.name, photo: person.photo, role: person.role, since: person.createdAt, bio: member?.bio ?? "", link: member?.link ?? "", socials: { github: member?.socials?.github ?? "", linkedin: member?.socials?.linkedin ?? "", x: member?.socials?.x ?? "", instagram: member?.socials?.instagram ?? "" }, paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, blocked: Boolean(blocked), canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
+  return { id, name: person.name, photo: person.photo, role: person.role, ai: isAethria(person), since: person.createdAt, bio: isAethria(person) ? bioOf(dayKey(new Date())) : (member?.bio ?? ""), link: member?.link ?? "", socials: { github: member?.socials?.github ?? "", linkedin: member?.socials?.linkedin ?? "", x: member?.socials?.x ?? "", instagram: member?.socials?.instagram ?? "" }, paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, blocked: Boolean(blocked), canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 
@@ -196,7 +200,7 @@ export async function around(user: ReadyUser) {
   ]);
   const known = new Set([user.id, ...(await apartFrom(user.id)), ...(me?.following ?? []).map(String)]);
   const ids = [...new Set([...classes.map((c) => c.teacherId), ...active.map((a) => a._id)].map(String))].filter((id) => !known.has(id)).slice(0, 5), [who, bios] = await Promise.all([peopleById(ids as unknown as Id[]), Member.find({ _id: { $in: ids } }).select("bio").lean<MemberDoc[]>()]);
-  return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => ({ ...who(id as unknown as Id), bio: bios.find((b) => String(b._id) === id)?.bio ?? "" })).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: unread > 0 };
+  return { tags: tags.map((t) => ({ tag: t._id, count: t.n })), people: ids.map((id) => { const p = who(id as unknown as Id); return { ...p, bio: p.ai ? bioOf(dayKey(new Date())) : (bios.find((b) => String(b._id) === id)?.bio ?? "") }; }).filter((p) => p.id), bio: me?.bio ?? "", paused: Boolean(me?.paused), news: unread > 0 };
 }
 
 /** The menu and the side column both ask. */

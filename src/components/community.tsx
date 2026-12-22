@@ -15,13 +15,14 @@ import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follo
 import { joinGroup } from "@/server/actions/groups";
 import { closeReport } from "@/server/actions/messages";
 import { colorOf, Rampart } from "./cover";
+import { AethriaBadge } from "./role-badge";
 import { ActionButton, CodeInput, isOldPage, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
 
 const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/community");
 import { roleLabel } from "@/lib/rbac";
-const RoleMark = ({ role }: { role: Person["role"] }) => (role === "student" ? null : <Badge tone="brand">{roleLabel(role)}</Badge>);
+const RoleMark = ({ p: { role, ai } }: { p: Pick<Person, "role" | "ai"> }) => (ai ? <AethriaBadge size="sm" /> : role === "student" ? null : <Badge tone="brand">{roleLabel(role)}</Badge>);
 
 /** Extracts a YouTube video ID from watch, share, shorts, or embed URLs. */
 function youtubeId(text: string): string | null {
@@ -221,7 +222,7 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
       <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
-        <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark role={post.author.role} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
         {!post.isOwn && post.author.id && (post.followingAuthor
           ? <Link href={`/messages/${post.author.id}`} title={`Message ${post.author.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /><span className="max-sm:hidden">Message</span></Link>
           : <FollowButton id={post.author.id} on={false} quiet withMessage />)}
@@ -322,7 +323,7 @@ export function Replies({ postId, name, photo, first, canReply }: { postId: stri
       {canReply && <form className="mb-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); run(() => replyTo({ id: postId, text }), (r) => { if (r) setReplies(r); setText(""); }); }}><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea className="field resize-none [field-sizing:content]" rows={1} aria-label="Write a reply" placeholder="Write a helpful reply" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} /><Button type="submit" disabled={pending || !text.trim()}>Reply</Button></form>}
       <ul className="space-y-5">{replies.map((r) => (
         <li key={r.id} className="flex animate-[pop_260ms_ease-out] gap-3"><Link href={profileOf(r.author)} tabIndex={-1} aria-hidden><Avatar name={r.author.name} photo={r.author.photo} className="size-10 text-sm" /></Link>
-          <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-x-2 text-sm"><Link href={profileOf(r.author)} className="font-semibold hover:underline">{r.author.name}</Link><RoleMark role={r.author.role} /><span className="text-muted">{fmtAgo(r.at)}</span></p><RichText text={r.text} className="mt-0.5" /></div>
+          <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-x-2 text-sm"><Link href={profileOf(r.author)} className="font-semibold hover:underline">{r.author.name}</Link><RoleMark p={r.author} /><span className="text-muted">{fmtAgo(r.at)}</span></p><RichText text={r.text} className="mt-0.5" /></div>
           {r.canDelete ? <button aria-label="Delete reply" disabled={pending} className="grid size-11 place-items-center rounded-full text-muted hover:bg-sunken hover:text-danger" onClick={() => run(() => deleteReply({ id: r.id }), () => setReplies((x) => x.filter((y) => y.id !== r.id)))}><Trash2 className="size-4.5" /></button>
             : <button aria-label={r.reported ? "Reported" : "Report reply"} disabled={pending || r.reported} className={cx("grid size-11 place-items-center rounded-full hover:bg-sunken", r.reported ? "text-danger" : "text-muted")} onClick={() => run(() => report({ id: r.id, what: "reply" }), () => setReplies((x) => x.map((y) => (y.id === r.id ? { ...y, reported: true } : y))))}><Flag className="size-4.5" /></button>}</li>
       ))}</ul>
@@ -477,7 +478,7 @@ export function FollowStat({ userId, kind, count }: { userId: string; kind: "fol
                     <Avatar name={person.name} photo={person.photo} className="size-10 text-sm" />
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium">{person.name}</span>
-                      <RoleMark role={person.role} />
+                      <RoleMark p={person} />
                     </span>
                   </Link>
                   {!person.isMe && <FollowButton id={person.id} on={person.followed} quiet withMessage />}

@@ -1,0 +1,170 @@
+# Digital Marketing | DM
+How Marketing Works Online | Who buys, why they buy, and how people move from seeing a brand to paying for it. | Digital and traditional marketing; Knowing your customer; The customer journey and funnel; Goals and simple KPIs; Paid, owned and earned media
+Website & Landing Pages | The place every campaign sends people to. | Domain, hosting and WordPress basics; What makes a landing page work; Headlines and calls to action; Forms and thank-you pages; Page speed and phone screens
+Content & Copywriting | Words and pictures that are worth stopping for. | Finding topics people care about; Writing clear copy; Content calendar; Blogs, reels and carousels; Using AI tools honestly
+Design for Marketers | Simple, clean creatives without being a designer. | Canva basics; Brand colours and fonts; Post, story and thumbnail sizes; Short video editing; Copyright and free images
+Search Engine Optimisation (SEO) | Being found on Google without paying for the click. | How search engines work; Keyword research; On-page SEO; Technical SEO basics; Backlinks; Local SEO and Google Business Profile; Google Search Console
+Social Media Marketing | Growing an audience on the platforms your customers use. | Choosing the right platform; Instagram and Facebook pages; LinkedIn for business; YouTube channel basics; Community and comments; Reading social insights
+Google Ads | Paying to appear when someone is already searching. | How the ad auction works; Account, campaign and ad group; Keyword match types; Writing search ads; Budget and bidding; Display and YouTube ads; Conversion tracking
+Meta Ads | Reaching the right people on Facebook and Instagram. | Business account and Ads Manager; Campaign objectives; Audiences and lookalikes; Creatives and testing; Pixel and events; Retargeting; Reading cost per result
+Email & WhatsApp Marketing | Talking again to people who already know you. | Building a list with permission; Welcome and follow-up emails; Subject lines; WhatsApp Business; Automation basics; Avoiding spam
+Analytics & Reporting | Knowing what worked, and what to stop. | Google Analytics 4 basics; UTM links; Traffic, conversions and bounce; ROI and ROAS; A monthly report in Looker Studio
+E-commerce, Affiliate & Influencer Marketing | Selling online, alone or with partners. | Selling on marketplaces; Product listings that convert; How affiliate marketing works; Working with influencers; Honest disclosure rules
+Freelancing, Portfolio & Interview Practice | Turning the skill into work. | Building a portfolio; Finding the first client; Pricing and proposals; Running a full campaign; Common interview questions
+@ Market a Real Local Business | Customer, content, SEO and reporting | Plan and present a small campaign for a shop or institute near you.
+= Know the business | Write down what it sells and who buys it.; Describe two typical customers.; Look at three competitors online and note what they do well.
+= Make the content | Plan ten posts in a one-week calendar.; Design three of them in Canva.; Write one landing page headline with a call to action.
+= Be found | List ten keywords people would search.; Write a page title and description for the main keyword.; List what its Google Business Profile is missing.
+= Report | Set one goal and two numbers that show progress.; Make a one-page plan with a budget of Rs 2,000.; Present it in five slides.
++ Run the plan for one week with the owner's permission, and compare the result with your goal.
+
+# Cyber Security | CYB
+Cyber Security Foundations | What we protect, from whom, and why it matters. | Confidentiality, integrity and availability; Threat, vulnerability and risk; Types of attackers; Real breaches in India and what they teach; Careers in cyber security
+Law, Ethics & Permission | The line between testing and crime. | IT Act 2000 basics; Written permission and scope; Responsible disclosure; Data privacy and the DPDP Act; Practising only in your own lab
+Networking for Security | You can't protect a network you can't picture. | OSI and TCP/IP models; IP addresses, ports and protocols; DNS, HTTP and HTTPS; Routers, switches and NAT; Reading packets in Wireshark
+Linux & Windows Basics | The two systems you will secure most. | Linux commands and files; Users, groups and permissions; Processes and services; Windows accounts and event logs; Bash and PowerShell basics
+Setting Up a Safe Lab | A place to break things without hurting anyone. | Virtual machines; Kali Linux and a practice target; Isolated networks; Snapshots; TryHackMe and similar practice sites
+Cryptography | Keeping secrets, and proving who sent them. | Encoding, hashing and encryption; Symmetric and asymmetric keys; Password hashing and salts; Digital signatures and certificates; How TLS works
+Identity & Access | Letting the right people in, and only as far as needed. | Strong passwords and managers; Multi-factor authentication; Least privilege; Authentication and authorisation; Common access mistakes
+Web Application Security | How websites are attacked and how to build them safely. | OWASP Top 10; SQL injection and safe queries; Cross-site scripting and escaping; Broken access control; CSRF and secure cookies; Security headers
+Vulnerability Assessment | Finding weak points before someone else does. | Planning a scan with permission; Port and service scanning with Nmap; Vulnerability scanners; CVE and CVSS scores; Telling false alarms apart
+Malware, Phishing & Social Engineering | Most attacks begin with a person. | Types of malware; Spotting a phishing message; Ransomware and backups; UPI and OTP frauds; Teaching others to stay safe
+Defending Networks & Systems | Closing doors and watching the ones that stay open. | Firewalls and VPN; Patching and hardening; Antivirus and EDR; Intrusion detection; Wi-Fi security; Cloud security basics
+Monitoring & Incident Response | What to do in the first hour, and after. | Logs and SIEM basics; Reading an alert; The steps of incident response; Preserving evidence; Writing the incident report
+Project, Certification & Interview Practice | Showing what you can do. | A full assessment of your own lab; Writing a clear security report; Security+ and CEH overview; SOC analyst interview questions
+@ Secure Your Own Lab | Networking, access, web safety and reporting | Set up a small lab of your own, find its weak points and fix them. Test only machines you own.
+= Build the lab | Install two virtual machines on a private network.; Draw the network with its IP addresses.; Take a snapshot of both machines.
+= Look for weak points | List the open ports of your practice machine with Nmap.; Note which services are really needed.; Find one weak password or setting.
+= Fix them | Close what isn't needed.; Turn on updates and a firewall.; Scan again and compare with the first result.
+= Report | Write each problem with its risk and its fix.; Add one page a non-technical owner could follow.; List three phishing signs you would teach the staff.
++ Capture a login over HTTP and over HTTPS in your own lab with Wireshark, and explain the difference.
+
+# Data Analytics | DA
+What a Data Analyst Does | From a question to an answer somebody can act on. | Types of analytics; Asking the right business question; The analysis process; Kinds of data; Tools and roles
+Excel for Analysis | The tool every office already has. | Clean tables and formats; Lookup and logical functions; Text and date functions; Pivot tables and charts; Power Query; A small dashboard
+Statistics for Analysts | Just enough to not be fooled by numbers. | Mean, median and mode; Spread and outliers; Distributions; Correlation is not cause; Samples and confidence; Hypothesis tests in plain words
+SQL Basics | Asking a database directly. | Tables, keys and relations; SELECT, WHERE and ORDER BY; Aggregates and GROUP BY; HAVING; Working with dates and NULL
+SQL for Real Questions | Answers that need more than one table. | Joins; Subqueries and CTEs; Window functions; CASE; Cohort and retention queries
+Python for Analysis | For data too big or too messy for a sheet. | Python basics for analysts; NumPy arrays; Pandas Series and DataFrames; Reading CSV, Excel and SQL; Filtering, grouping and merging
+Data Cleaning | Where most of the real time goes. | Missing values; Duplicates; Wrong types and formats; Outliers; Keeping a record of every change
+Exploring & Visualising Data | Seeing the pattern, then showing it. | Exploratory analysis step by step; Choosing the right chart; Matplotlib and Seaborn; Honest axes and colours; Finding the story
+Power BI | Reports people can click. | Connecting data; Power Query; Star schema and relationships; DAX measures; Time intelligence; Report design; Publishing and row-level security
+Business Metrics & Storytelling | Numbers that matter to a manager. | Revenue, cost and margin; Customer and product metrics; A/B tests; Writing an insight; Presenting to non-technical people
+Projects | Four pieces of proof for your portfolio. | Sales analysis in Excel; Shop analysis in SQL; Survey or public data in Python; A Power BI dashboard; Sharing work on GitHub
+Interview Preparation & Practice | Getting ready for the room. | SQL questions; Excel tests; Case studies; Explaining your own project; Resume for analysts
+@ What Is This Shop's Data Saying? | Cleaning, SQL, charts and insight | Take one year of sales data from question to recommendation.
+= Ask | Write five questions the shop owner would care about.; Decide which columns answer each one.
+= Clean | Find and handle missing values and duplicates.; Fix dates and number formats.; Write down every change you made.
+= Analyse | Find sales by month, city and product.; Find the ten best customers.; Compare each month with the one before.; Write at least three of these in SQL.
+= Tell | Make four charts, each answering one question.; Put them in one dashboard.; Write three recommendations in plain words.
++ Build the same dashboard in Power BI with a date filter and one DAX measure for growth.
+
+# Data Science | DS
+Introduction to Data Science | What it is, and what it isn't. | Data science, analytics and AI; The project life cycle; Kinds of problems; Notebooks and environments; Ethics and privacy
+Python for Data Science | The language of the field. | Python refresher; NumPy arrays and broadcasting; Pandas DataFrames; Grouping and merging; Writing clean notebooks
+Maths You Really Need | Ideas first, formulas second. | Vectors and matrices; Slopes and gradients; Probability; Bayes' theorem; Logs and exponentials
+Statistics & Inference | Deciding when a difference is real. | Descriptive statistics; Distributions; Sampling and confidence intervals; Hypothesis testing; Correlation and regression; A/B testing
+SQL for Data Science | Getting your own data. | Selecting and filtering; Joins; Grouping; CTEs and window functions; Reading SQL into Pandas
+Cleaning & Feature Engineering | Better inputs beat fancier models. | Missing values and outliers; Encoding categories; Scaling; Dates and text features; Pipelines; Data leakage
+Exploratory Analysis & Visualisation | Look before you model. | Matplotlib and Seaborn; One variable at a time; Relationships; Finding odd data; Writing down hypotheses
+Supervised Learning | Learning from examples with answers. | Train, validation and test sets; Linear regression; Logistic regression; Decision trees; Random forest; Gradient boosting; KNN and SVM
+Model Evaluation & Tuning | Knowing if it is good enough. | Accuracy, precision, recall and F1; ROC and AUC; Regression errors; Cross-validation; Overfitting; Grid and random search; Explaining a model
+Unsupervised Learning | Finding shape without answers. | K-means; Hierarchical clustering; PCA; Anomaly detection; Making sense of clusters
+Time Series & Text | Two kinds of data you will meet often. | Trend and seasonality; Forecasting basics; Cleaning text; Bag of words and TF-IDF; Sentiment analysis
+Deep Learning Basics | When simpler models aren't enough. | Neurons and layers; Training a network; Keras or PyTorch; CNNs for images; Transformers in plain words
+Putting a Model to Use | A model in a notebook helps nobody. | Saving a model; An API with FastAPI; A small Streamlit app; Docker basics; Watching for drift
+Projects & Interview Practice | Proof, and practice explaining it. | House price prediction; Customer churn; Recommendation basics; A capstone of your own; Interview questions
+@ Who Is About to Leave? | Exploring, features, models and evaluation | Predict which customers of a telecom company may leave, and explain why.
+= Understand | Load a public churn dataset.; Describe each column in your own words.; Plot churn against three features.
+= Prepare | Handle missing values.; Encode categories and scale numbers in a pipeline.; Split the data before fitting anything.
+= Model | Train logistic regression as a baseline.; Train a random forest.; Compare them with cross-validation.
+= Explain | Choose a metric and say why accuracy isn't enough.; List the five most useful features.; Suggest two actions for the company.
++ Put the model behind a small Streamlit page where someone can type in a customer.
+
+# Data Engineering | DE
+What Data Engineers Build | The pipes that everybody else's work runs on. | Engineer, analyst and scientist; Batch and streaming; OLTP and OLAP; A data platform from end to end; Tools and roles
+Linux, Git & Python Foundations | The daily tools. | Linux command line; Shell scripts and cron; Git and pull requests; Python files, JSON and CSV; Functions, modules and logging; Virtual environments
+SQL in Depth | The language you will use the most. | Joins and aggregates; CTEs and window functions; Indexes and query plans; Transactions; Views and stored procedures
+Databases & Data Modelling | Shaping data so questions are easy. | PostgreSQL basics; Normalisation; Star and snowflake schemas; Facts and dimensions; Slowly changing dimensions; NoSQL basics with MongoDB
+ETL & ELT Pipelines | Moving data and trusting it on arrival. | Extracting from APIs, files and databases; Transforming with Pandas; Full and incremental loads; Safe re-runs; Error handling and logs
+Data Warehousing | One place for the whole company's answers. | Warehouse, lake and lakehouse; Columnar storage and Parquet; Partitions and clustering; BigQuery, Snowflake and Redshift overview; dbt models and tests
+Big Data with PySpark | When one computer isn't enough. | Hadoop and HDFS in short; Spark architecture; DataFrames and Spark SQL; Lazy evaluation; Joins and shuffles; Partitioning and caching
+Workflow Orchestration with Airflow | Running it all on time, in order. | DAGs and tasks; Schedules and backfills; Operators and hooks; Retries and alerts; A full pipeline in Airflow
+Streaming Data | Data that never stops arriving. | Events and queues; Kafka topics, producers and consumers; Consumer groups; Spark Structured Streaming; Late and repeated events
+Cloud for Data Engineers | Where most of this really runs. | Cloud basics and cost; Object storage; Managed databases; Serverless jobs; IAM and secrets; AWS Glue and Athena
+Docker, CI/CD & Infrastructure | Shipping pipelines like software. | Docker images; Docker Compose; Tests for pipelines; GitHub Actions; Terraform basics
+Data Quality, Security & Governance | Data people can rely on. | Validation checks; Data contracts; Lineage and catalogues; Personal data and masking; Monitoring freshness
+Capstone & Interview Practice | One pipeline, start to finish. | Designing the pipeline; Building and scheduling it; Documenting it; System design questions; SQL and Spark questions
+@ A Daily Weather Pipeline | Python, SQL, modelling and scheduling | Collect data from a public API every day and make it easy to query.
+= Extract | Read a free weather API for five cities.; Save the raw reply with its date.; Log success and failure.
+= Transform | Turn the reply into clean rows.; Fix types and units.; Reject rows that fail a check, and count them.
+= Load | Design one fact table and two dimensions in PostgreSQL.; Load only what is new.; Run it twice and show that nothing repeats.
+= Use | Write three SQL questions the data can answer.; Schedule the job for every morning.; Draw the pipeline on one page.
++ Move the schedule to Airflow, with a retry and an alert when it fails.
+
+# App Development with React Native | RN
+How Mobile Apps Work | Native, hybrid and cross-platform, in simple words. | Native and cross-platform apps; How React Native draws a screen; Expo and the bare workflow; Android and iOS differences
+JavaScript, TypeScript & React Refresher | What you need before the first screen. | Modern JavaScript; Promises and async/await; TypeScript basics; Components and props; State and effects
+Setup & First App | From an empty folder to your own phone. | Installing Node and Expo; Expo Go and development builds; Android emulator and iOS simulator; Project structure; Fast refresh and debugging
+Core Components & Styling | The building blocks of every screen. | View, Text and Image; Pressable and touch; StyleSheet; Flexbox on a phone; Safe areas; Dark mode and screen sizes
+Lists, Forms & Input | What most apps are made of. | ScrollView and FlatList; Pull to refresh; TextInput and keyboard; Form validation; Empty, loading and error states
+Navigation | Moving between screens the way people expect. | Expo Router basics; Stack navigation; Tabs; Modals; Passing data; Deep links
+State Management | Sharing data without a mess. | Lifting state up; Context; Custom hooks; Zustand or Redux Toolkit; What to keep on the server
+Working with APIs | Real data from a real server. | Fetching data; Loading and errors; TanStack Query; Sending data; Slow and lost networks
+Storage & Offline | An app that still works in a lift. | AsyncStorage; SecureStore for tokens; SQLite; Caching; Syncing later
+Login & Security | Knowing who is using the app. | Sign-in flow; Tokens and refresh; Google sign-in; Protected screens; Never putting secrets in the app
+Phone Features | What a website can't do as well. | Permissions; Camera and gallery; Location and maps; Push notifications; Share and haptics
+Animation & Performance | Making it feel smooth. | Reanimated basics; Gestures; Fewer re-renders; Fast lists; Image sizes; Finding slow screens
+Testing & Release | From your phone to everyone's. | Testing components; App icon and splash; EAS Build; Play Store release; App Store overview; Over-the-air updates
+Projects & Interview Practice | Three apps you can show. | Notes app; Shopping app with API; Chat or attendance app; Interview questions
+@ My Expense Diary | Lists, forms, navigation and storage | Build a small app that remembers where your money went.
+= Screens | Make a home screen, an add screen and a detail screen.; Move between them with Expo Router.; Respect the safe area on every screen.
+= Add and show | Add an expense with amount, category and date.; Show them in a FlatList, newest first.; Refuse an empty or negative amount.
+= Remember | Save expenses on the phone.; Load them when the app opens.; Delete one after asking.
+= Finish | Show this month's total by category.; Add empty and error states.; Test it on a real phone.
++ Add a daily reminder with a local notification.
+
+# App Development with Flutter & Dart | FL
+Introduction to Flutter & Dart | One codebase, many screens. | Why Flutter; How Flutter draws everything itself; Dart and Flutter together; Flutter and React Native compared
+Setup & First App | Getting the tools ready. | Installing Flutter and Android Studio; Running flutter doctor; Emulator and real device; Project structure; Hot reload
+Dart Basics | The language, from zero. | Variables and types; Operators and strings; If, switch and loops; Lists, sets and maps; Functions and arrow functions
+Object-Oriented & Modern Dart | What Flutter code is written with. | Classes and constructors; Inheritance and mixins; Null safety; Generics; Records and patterns; Error handling
+Async Dart | Waiting without freezing. | Futures; async and await; Streams; Handling errors in async code; Isolates in short
+Widgets & Layout | Everything is a widget. | Stateless and stateful widgets; Text, Image and Container; Row, Column and Stack; Expanded and Flexible; Scaffold and Material 3; Themes
+Lists, Forms & Input | Screens people use every day. | ListView and GridView; Buttons and gestures; TextField and controllers; Form validation; Dialogs and snack bars
+Navigation & Routing | Going from screen to screen. | Navigator push and pop; Named routes; go_router; Bottom navigation and drawer; Passing data
+State Management | Keeping the screen and the data in step. | setState and its limits; InheritedWidget in short; Provider; Riverpod or Bloc; Choosing one
+APIs & Data | Talking to a server. | HTTP requests; JSON to Dart models; FutureBuilder; Loading and errors; Dio basics
+Storage & Firebase | Remembering, on the phone and online. | shared_preferences; SQLite with sqflite; Firebase setup; Firebase sign-in; Cloud Firestore; Push notifications
+Device Features & Animation | Making it feel like a real app. | Permissions; Camera and gallery; Maps and location; Implicit animations; Hero and explicit animations; Responsive screens
+Architecture, Testing & Performance | Code that survives its second month. | Folder structure; Separating screens and logic; Unit and widget tests; DevTools; Avoiding needless rebuilds
+Release, Projects & Interview Practice | Out into the world. | App icon, name and signing; Play Store release; Weather app; Shop app with Firebase; Interview questions
+@ Habit Tracker | Widgets, state, forms and storage | Build an app that helps someone keep three small habits.
+= Dart warm-up | Write a Habit class with a name and a list of dates.; Add a method that counts this week's days.; Test it from main with three habits.
+= Screens | Show the habits in a ListView.; Add a habit with a validated form.; Open a detail screen for one habit.
+= Behave | Tick a habit for today.; Keep the state with Provider.; Ask before deleting.
+= Remember | Save the habits on the phone.; Load them at start.; Support light and dark themes.
++ Sync the habits with Firebase, so they follow the person to a new phone.
+
+# Node.js, Express & MongoDB | NEM
+How the Backend Works | What happens after someone presses the button. | Client and server; HTTP methods and status codes; What an API is; Where Node.js fits; Setting up Node and npm
+Node.js Fundamentals | JavaScript outside the browser. | Running Node files; CommonJS and ES modules; npm and package.json; File system and path; Environment variables; A server with only http
+Asynchronous Node.js | Doing many things while waiting for one. | The event loop; Callbacks; Promises; async and await; Events and streams; Handling errors
+Express Basics | A real server in a few lines. | First Express server; Routes and route parameters; Query strings and body; Sending JSON; Serving static files; Testing with Postman
+Middleware & Structure | Code that stays tidy as it grows. | What middleware is; Built-in and custom middleware; Routers and controllers; Central error handling; Folder structure; CORS
+MongoDB Fundamentals | Storing data as documents. | SQL and NoSQL; Databases, collections and documents; Atlas and Compass; Insert, find, update and delete; Query operators; Sort, limit and skip
+Mongoose | Rules and shape for your data. | Connecting to MongoDB; Schemas and models; Validation; CRUD with Mongoose; Hooks and methods; Timestamps
+Data Modelling & Relations | Embed it or reference it? | Embedding and referencing; One-to-many and many-to-many; Populate; Indexes; Designing for the questions you ask
+Building a REST API | Clean addresses, clear answers. | Resource naming; Full CRUD API; Filtering, sorting and pages; Validation with Zod; Consistent errors; API documentation
+Authentication & Authorisation | Who are you, and what may you do? | Hashing passwords with bcrypt; Sign up and sign in; JWT and cookies; Protected routes; Roles; Password reset
+Files, Email & Real Time | The extras every app asks for. | Uploads with Multer; Images on Cloudinary; Sending email; Socket.IO basics; Scheduled jobs
+Aggregation & Performance | Answers from thousands of documents. | Aggregation pipeline; $match, $group and $lookup; Explain plans; Lean queries; Caching with Redis; Transactions
+Security & Testing | Before strangers find it. | Injection and input checks; Rate limits and Helmet; Keeping secrets safe; Unit tests; API tests with Supertest
+Deployment | On the internet, and staying there. | Production settings; Logs; Deploying to Render or a VPS; Docker basics; CI with GitHub Actions
+Projects & Interview Practice | Backends you can explain. | Notes API; Blog with login; Shop backend; Joining it with React; Interview questions
+@ A Library API | Express, Mongoose, relations and login | Build the backend a small library could run on.
+= Start | Create an Express server with a health route.; Connect it to MongoDB with the address in .env.; Split routes and controllers.
+= Books | Make a Book model with validation.; Write all CRUD routes.; Add search by title and pages of ten.
+= Members | Sign up and sign in with hashed passwords.; Protect the routes that change books.; Let only a librarian delete one.
+= Lending | Record who borrowed which book and when.; Refuse a book that is already out.; List the books that are late.
++ Add an aggregation that shows the five most borrowed books of the month.

@@ -13,7 +13,8 @@ import { RichInline } from "./community";
 import { ArrowDown, Check, Flag, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Trash2, X } from "./icons";
 import Link from "./link";
 import { AvatarZoom } from "./avatar-zoom";
-import { RoleBadge, roleRing } from "./role-badge";
+import { AethriaMascot, AethriaMini } from "./aethria-mascot";
+import { AETHRIA_RING, AethriaBadge, RoleBadge, roleRing } from "./role-badge";
 import { Avatar, Button, cx, Field } from "./ui";
 
 /** Messages are fetched, not pushed, so an open chat asks often while people are talking and rarely once they stop. Asking costs one small read. */
@@ -21,7 +22,7 @@ const pace = (quiet: number) => (quiet < 60_000 ? 2_000 : quiet < 300_000 ? 6_00
 /** Every so often it asks for everything, which also brings the list, a new follow or a block. */
 const FULL_EVERY = 8;
 const first = (name: string) => name.split(" ")[0]!;
-const roleOf = (p: Person) => (p.role === "student" ? null : <RoleBadge role={p.role} size="sm" full={false} />);
+const roleOf = (p: Person) => (p.ai ? <AethriaBadge size="sm" /> : p.role === "student" ? null : <RoleBadge role={p.role} size="sm" full={false} />);
 const round = "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-all duration-150 hover:bg-sunken hover:text-ink active:scale-90";
 const item = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left font-medium hover:bg-sunken disabled:opacity-55 [&_svg]:size-5";
 
@@ -319,7 +320,7 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
           name={person.name}
           photo={person.photo}
           className="size-10 text-sm"
-          ringClassName={`block rounded-full ${roleRing(person.role)} p-[2px] [&>span]:border-2 [&>span]:border-surface`}
+          ringClassName={`block rounded-full ${chat.ai ? AETHRIA_RING : roleRing(person.role)} p-[2px] [&>span]:border-2 [&>span]:border-surface`}
         />
         <Link href={`/community/people/${person.id}`} className="group flex min-w-0 flex-1 items-center gap-2">
           <span className="truncate font-semibold transition-colors group-hover:text-brand-strong">{person.name}</span>
@@ -354,12 +355,12 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
           <div className="grid h-full place-items-center text-center">
             <div className="max-w-sm rounded-3xl border border-line bg-surface p-6 shadow-xs">
               <div className="flex justify-center">
-                <AvatarZoom
+                {chat.ai ? <AethriaMascot className="size-24" /> : <AvatarZoom
                   name={person.name}
                   photo={person.photo}
                   className="size-16 text-xl"
                   ringClassName={`block rounded-full ${roleRing(person.role)} p-[3px] [&>span]:border-3 [&>span]:border-surface`}
-                />
+                />}
               </div>
               <p className="mt-4 text-lg font-semibold">{info.follow ? "Follow each other to chat" : `Say hello to ${name}`}</p>
               <p className="mt-1 text-sm text-muted">
@@ -410,7 +411,8 @@ function Thread({ chat, onRows }: { chat: ChatView; onRows: (r: ChatRow[]) => vo
             </li>
           ))}
           {waiting && waiting !== tired && (
-            <li className="flex animate-[pop_200ms_ease-out]">
+            <li className="flex animate-[pop_200ms_ease-out] items-end gap-2">
+              <AethriaMini className="size-9" />
               <span className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3.5 shadow-2xs">
                 <span className="sr-only">Aethria is writing</span>
                 {[0, 1, 2].map((i) => <span key={i} aria-hidden className="size-2 animate-[pulse-dot_1.2s_infinite] rounded-full bg-brand/70" style={{ animationDelay: `${i * 180}ms` }} />)}

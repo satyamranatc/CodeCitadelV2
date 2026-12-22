@@ -25,24 +25,25 @@ const share = (u: ReadyUser) => Post.create({ author: u.id, text: "Today I learn
 const send = (id: string, out: (right: string, i: number) => string, lang = "python") => { const p = problemOf(id)!; return judge({ id, lang, code: "x", key: testsKey(p.tests), results: p.tests.map((t, i) => ({ out: out(t.output, i), err: "", ended: "ok" })) }); };
 const ok = (right: string) => right;
 
-test("questions are marked on the server, count once, and open the next level", async () => {
+test("questions are marked on the server, count once, and no level is locked", async () => {
   const asha = await make("student", "Asha"); me = asha;
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
   expect(await send("0-hello-world", ok)).toMatchObject({ ok: false, message: expect.stringContaining("community") }); vi.useRealTimers(); await share(asha);
   expect(await saveSolve({ id: "0-hello-world", lang: "python", code: "print(" })).toMatchObject({ ok: true }); expect((await logicSummary(asha.id)).solved).toBe(0);
   expect((await send("0-hello-world", () => "hello"))).toMatchObject({ ok: true, data: { passed: 0, isNew: false } });
-  expect((await send("0-hello-world", ok))).toMatchObject({ ok: true, data: { passed: 1, isNew: true, left: 4, next: { title: "Three lines" } } });
+  expect((await send("0-hello-world", ok))).toMatchObject({ ok: true, data: { passed: 1, isNew: true, left: 7, next: { title: "Three lines" } } });
   expect((await send("0-hello-world", ok, "java"))).toMatchObject({ data: { isNew: false } });
   expect(await logicSummary(asha.id)).toMatchObject({ solved: 1, tries: 3, week: 1 }); expect((await Solve.findById(`${asha.id}:0-hello-world:python`).lean())!.tries).toBe(2);
   // A later, worse try never takes a solved question away.
   await send("0-hello-world", () => ""); expect((await logicSummary(asha.id)).solved).toBe(1);
-  expect(await openProblem(asha, "0-store-a-name")).toBe("closed"); expect(await send("0-store-a-name", ok)).toMatchObject({ ok: false });
-  expect((await send("0-five-times", ok))).toMatchObject({ data: { left: 0 } }); expect(await openProblem(asha, "0-store-a-name")).toMatchObject({ title: "Store a name" });
-  expect((await workbook(asha)).levels.map((l) => l.open)).toEqual([true, true, false, false]); expect(await openProblem(asha, "nope")).toBeNull();
+  expect((await workbook(asha)).next).toMatchObject({ title: "Three lines" }); // One question solved: the next one is suggested, and a much later one is still open.
+  expect(await openProblem(asha, "1-leap-year")).toMatchObject({ title: "Leap year" }); expect(await send("1-leap-year", ok)).toMatchObject({ ok: true, data: { isNew: true } });
+  expect((await send("0-five-times", ok))).toMatchObject({ data: { left: 6 } }); expect(await openProblem(asha, "0-store-a-name")).toMatchObject({ title: "Store a name" });
+  expect((await workbook(asha)).levels.every((l) => l.open)).toBe(true); expect(await openProblem(asha, "nope")).toBeNull();
 });
 test("hidden tests give nothing away", async () => {
   const kavita = await make("teacher", "Kavita"); me = kavita;
-  const p = await openProblem(kavita, "1-leap-year"); expect(p).toMatchObject({ lang: "python" }); if (!p || p === "closed") throw new Error();
+  const p = await openProblem(kavita, "1-leap-year"); expect(p).toMatchObject({ lang: "python" }); if (!p) throw new Error();
   expect(p.tests.filter((t) => t.hidden).every((t) => !t.input && !t.output)).toBe(true);
   const r = await send("1-leap-year", (t, i) => (i > 1 ? "wrong" : t)); expect(r).toMatchObject({ data: { passed: 2, total: 4 } }); expect(JSON.stringify(r)).not.toContain("1900");
   expect(await judge({ id: "1-leap-year", lang: "python", code: "", key: "old", results: [] })).toMatchObject({ ok: false });

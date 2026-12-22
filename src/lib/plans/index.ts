@@ -1,3 +1,6 @@
+import { FLUTTER, NODE_EXPRESS, REACT_NATIVE } from "./apps";
+import { CYBER_SECURITY, DIGITAL_MARKETING } from "./business";
+import { DATA_ANALYTICS, DATA_ENGINEERING, DATA_SCIENCE } from "./data";
 import { JAVA } from "./java";
 import { EXCEL, TALLY } from "./office";
 import { PYTHON } from "./python";
@@ -32,4 +35,12 @@ export const PLANS: { key: string; name: string; subject: string; about: string;
   { key: "tally", name: "Tally", subject: "Tally", about: "Accounts, stock, GST and salary in TallyPrime.", days: read(TALLY) },
   { key: "photoshop", name: "Photoshop", subject: "Photoshop", about: "Fix photos, then design posts, posters and cards.", days: read(PHOTOSHOP) },
   { key: "spoken-english", name: "Spoken English", subject: "Spoken English", about: "Speak from the first day, up to a job interview.", days: read(SPOKEN) },
+  { key: "node", name: "Node.js, Express & MongoDB", subject: "Node.js, Express & MongoDB", about: "The backend: APIs, databases, sign-in and going live.", days: read(NODE_EXPRESS) },
+  { key: "react-native", name: "App Development with React Native", subject: "App Development with React Native", about: "Android and iPhone apps with JavaScript.", days: read(REACT_NATIVE) },
+  { key: "flutter", name: "App Development with Flutter & Dart", subject: "App Development with Flutter & Dart", about: "Dart from zero, then apps for every phone.", days: read(FLUTTER) },
+  { key: "data-analytics", name: "Data Analytics", subject: "Data Analytics", about: "Excel, SQL, Python and Power BI, to answer real questions.", days: read(DATA_ANALYTICS) },
+  { key: "data-science", name: "Data Science", subject: "Data Science", about: "From NumPy to models that people can use.", days: read(DATA_SCIENCE) },
+  { key: "data-engineering", name: "Data Engineering", subject: "Data Engineering", about: "Pipelines that collect, clean and move data every day.", days: read(DATA_ENGINEERING) },
+  { key: "digital-marketing", name: "Digital Marketing", subject: "Digital Marketing", about: "Content, SEO, social media and ads for a real business.", days: read(DIGITAL_MARKETING) },
+  { key: "cyber-security", name: "Cyber Security", subject: "Cyber Security", about: "Understand attacks in a safe lab, then stop them.", days: read(CYBER_SECURITY) },
 ];

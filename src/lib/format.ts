@@ -34,3 +34,9 @@ export function fmtAgo(d: D) {
   return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : s < 604800 ? `${Math.floor(s / 86400)} d` : fmtDay(d);
 }
 export const fmtTimeShort = (d: D) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(d));
+/** When something is due, the way a person would say it. Days are counted in India. */
+export function dueIn(d: D, now = Date.now()) {
+  const days = Math.round((+new Date(dayKey(d)) - +new Date(dayKey(new Date(now)))) / 86_400_000), late = +new Date(d) < now, at = fmtTimeShort(d);
+  if (late) return days === 0 ? `Was due today, ${at}` : days === -1 ? "Was due yesterday" : `Was due ${-days} days ago`;
+  return days === 0 ? `Due today, ${at}` : days === 1 ? `Due tomorrow, ${at}` : days < 7 ? `Due in ${days} days` : `Due ${fmtDay(d)}`;
+}

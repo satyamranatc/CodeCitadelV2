@@ -3,7 +3,7 @@ export const LOGIC_LANGS = ["python", "c", "cpp", "java", "javascript"] as const
 export type LogicLang = (typeof LOGIC_LANGS)[number];
 export const isLogicLang = (k: unknown): k is LogicLang => LOGIC_LANGS.includes(k as LogicLang);
 
-/** A level opens when enough of the one before it is solved, so nobody meets two new ideas at once. */
+/** A level counts as learnt when enough of it is solved. Then the next one is suggested; nobody has to wait for that. */
 export const PART = 0.6;
 export const needed = (count: number) => Math.ceil(count * PART);
 /** Someone who already knows a level can prove it by solving its last question, the hardest one. */

@@ -1,0 +1,150 @@
+# HTML | HTML
+HTML5 & Web Standards |  | What happens when you open a page; Browser, server and HTTP; Tags, elements and attributes; The doctype and why it is there; Setting up VS Code
+Document Structure |  | html, head and body; Title, charset and viewport; Meta description; Linking CSS and scripts; Comments and neat indenting
+Text & Hyperlinks |  | Headings in the right order; Paragraphs, strong and em; Links to pages, places, email and phone; Relative and absolute addresses; Opening a new tab safely
+Media Elements |  | Images and alt text; Width, height and lazy loading; Picture and srcset; Audio and video; Embedding a map or a video
+Lists, Tables & Semantics |  | Ordered, unordered and nested lists; Tables with head and body; Header, nav, main and footer; Article and section; When a div is right
+Forms & Inputs |  | Form, label and input; Text, email, number and date; Radio, checkbox and select; Required, pattern and length; Buttons and sending a form
+APIs & Graphics |  | SVG in a page; First drawing on canvas; Local and session storage; Geolocation with permission; Data attributes
+Accessibility (ARIA) |  | Why it matters; Using a page with only the keyboard; Labels and alt text; ARIA only when HTML isn't enough; Checking with a validator
+@ My Institute's Website | Structure, links, tables and forms | Build a three-page website with plain, correct HTML.
+= Home page | Use header, nav, main and footer.; Add one h1 and at least three h2 headings.; Add an image with useful alt text.
+= Courses page | Show five courses in a table with a head.; Link each course to a part of the same page.; Add an ordered list of steps to join.
+= Enquiry page | Make a form with name, phone, email and course.; Give every input a label.; Stop the form from being sent empty.
+= Check it | Use the whole site with only the keyboard.; Run all pages through the W3C validator.; Fix every error it finds.
++ Add a short video with controls, and a picture that changes for small screens.
+
+# CSS | CSS
+CSS3 Introduction |  | Inline, internal and external CSS; Rules, properties and values; Colours: names, HEX, RGB and HSL; Comments and neat files; Reading styles in DevTools
+Selectors & Specificity |  | Element, class and id; Groups and descendants; Hover, focus and nth-child; Before and after; Which rule wins and why
+CSS Box Model |  | Content, padding, border and margin; box-sizing; Margins that join together; Width, max-width and height; Block, inline and inline-block
+Typography & Backgrounds |  | Font families and web fonts; Size, weight and line height; Text alignment and spacing; Background images; Linear and radial gradients
+Positioning Mechanics |  | The normal flow; Relative and absolute; Fixed and sticky; z-index and layers; Overflow
+Flexbox Layout |  | Container and items; Direction and wrapping; justify-content and align-items; Gap; Grow, shrink and basis
+CSS Grid Layout |  | Rows, columns and fr; Repeat and minmax; Placing items; Grid areas; Grid or flexbox?
+Responsive Web Design |  | Phone first; Media queries; rem, em, %, vh and vw; Images that fit; Testing on real screens
+Transitions & Keyframes |  | Transitions on hover and focus; Translate, scale and rotate; Keyframe animations; Timing and delay; Respecting reduced motion
+@ Colours and Selectors | Adding CSS, colours, selectors and which rule wins | Point at exactly the thing you want, and paint it.
+= Three ways to add CSS | Colour one heading with inline CSS.; Do the same with a style tag.; Move it to styles.css and say why this way is best.
+= Colours | Write one colour as a name, HEX, RGB and HSL.; Pick a page colour, a text colour and one accent.; Check that the text is easy to read on the page colour.
+= Selectors | Style every paragraph, then one class, then one id.; Colour only the links inside the menu.; Shade every second row of a table with nth-child.
+= Who wins? | Write three rules for the same heading and guess the winner before you look.; Fix a rule that isn't working without using !important.; Change a link on hover and on focus.
++ Finish "Two colours", "Paint the page", "A marker pen" and "Traffic light" in Design practice with 9 or more.
+@ The Box Model | Padding, border, margin and box-sizing | Know where every pixel of a box goes.
+= Draw it first | Draw content, padding, border and margin on paper.; Work out the full width of a 200px box with 20px padding and a 2px border.; Check your answer in DevTools.
+= Space | Give a box equal padding, then different padding on each side.; Put 24px between two boxes.; Centre a 300px box with margin.
+= box-sizing | Make two boxes of the same width, one with border-box.; Write down the size of each.; Set border-box for the whole page.
+= A tidy list | Remove the dots and the space from a list.; Add a line between the items but not after the last.; Make each item easy to press on a phone.
++ Finish "Room inside", "Room outside", "A box in the centre" and "A tidy list" in Design practice.
+@ Words, Borders and Backgrounds | Fonts, text, corners, shadows and gradients | Make plain text look designed.
+= Letters | Load one web font and give it a stand-in.; Set sizes for h1, h2 and p in rem.; Set a line height that is easy to read.
+= Quote | Style a quote with a line on its left.; Make the name below it smaller and lighter.; Keep the lines shorter than 65 letters.
+= Edges | Draw solid, dashed and round-cornered boxes.; Make a square photo round.; Add one soft shadow.
+= Backgrounds | Fill a banner with a linear gradient.; Put a picture behind text and keep the text readable.; Stop the picture from repeating.
++ Finish "A quiet quote", "Cut here", "Round photo" and "A card that floats" in Design practice.
+@ Positioning | Relative, absolute, fixed, sticky and z-index | Put something exactly where it belongs, on purpose.
+= Watch it move | Move a box with relative and see what space it leaves.; Do the same with absolute.; Explain the difference in two lines.
+= A badge | Put a "New" badge on the corner of a card.; Make the card the parent it is measured from.; Keep it in place when the card grows.
+= Stay there | Make a header that sticks to the top.; Add a help button fixed at the bottom right.; Make sure neither covers the text.
+= Layers | Put three boxes on top of each other.; Change their order with z-index.; Find out why z-index sometimes does nothing.
++ Show a small tooltip above a button on hover and on focus.
+@ Flexbox | Direction, alignment, gap, wrapping and sharing room | Line things up without guessing margins. | Intermediate
+= One row | Put three boxes in a row with a gap.; Try every value of justify-content and draw each one.; Turn the row into a column.
+= Alignment | Put one box exactly in the centre of the screen.; Put a logo on the left and links on the right.; Line up an icon with its text.
+= Sharing room | Make three equal boxes.; Let a search field take all the room that's left.; Let the boxes wrap on a small screen.
+= Build | Build a navigation bar.; Build a row with a photo, a name and a button.; Build a chat with messages on both sides.
++ Finish "Three in a row", "To the two ends", "Exactly in the centre" and "Equal shares" in Design practice.
+@ CSS Grid | Rows, columns, fr, areas and spanning | Build a whole layout with a few lines. | Intermediate
+= First grid | Make three equal columns with fr.; Add a gap.; Make the first column twice as wide.
+= Photo wall | Show eight photos in a grid.; Let one photo take two columns and two rows.; Crop them neatly with object-fit.
+= Page layout | Name the areas header, menu, main and footer.; Place each one with grid-template-areas.; Change the layout for phones by changing only the areas.
+= Any screen | Use repeat, auto-fit and minmax for course cards.; Try it from 320 to 1280 pixels.; Say when you would choose flexbox instead.
++ Finish "Number tiles", "Photo wall" and "Cards that fit any screen" in Design practice.
+@ Responsive Design | Phone first, media queries and units that stretch | Make one page work on every screen. | Intermediate
+= Phone first | Write the page for 360 pixels first.; Add the viewport tag and say what breaks without it.; Make every button at least 44 pixels tall.
+= Bigger screens | Add one media query for tablets and one for laptops.; Show one, two and three columns.; Centre the content with a max width.
+= Units | Use rem for text and % or fr for widths.; Make a heading that grows with clamp.; Keep pictures inside their box.
+= Test | Check it at 360, 768 and 1280 pixels.; Find and fix anything that scrolls sideways.; Try it on a real phone.
++ Add a dark theme with prefers-color-scheme, changing only CSS variables.
+@ Movement | Transitions, transforms, keyframes and reduced motion | Use movement to help, not to show off. | Intermediate
+= Transitions | Change a button's colour smoothly on hover.; Lift a card by 4 pixels.; Give keyboard focus the same care as hover.
+= Transforms | Move, turn and scale a box.; Zoom a photo inside its frame.; Change where it turns from.
+= Keyframes | Build a loading spinner.; Fade a message in from below.; Make three dots take turns.
+= Kindness | Turn movement off for people who ask for less.; Keep every movement under 300 milliseconds, except loading.; Remove one animation that doesn't help.
++ Build a small animated character with only CSS.
+@ Pen Design Challenge 1: Small Pieces | Buttons, tags, alerts and cards | Copy small pieces until nobody can tell them apart.
+= Warm up | Open a new pen on CodePen, or Design practice in CodeCitadel.; Build "Three buttons".; Build "Skill tags".
+= Match it | Build "A warning message".; Build "Profile card".; Measure the design before you write a size.
+= Go for 9.5 | Submit each one and read what is different.; Fix the biggest difference first.; Reach 9 or more in two of them.
+= Your own | Make a fifth piece in the same style.; Use the same colours, corners and spaces.; Share the link and say what was hard.
++ Rebuild the profile card with your own photo, name and colours.
+@ Pen Design Challenge 2: Everyday Things | Tickets, menus, prices and chats | Turn things you see every day into HTML and CSS. | Intermediate
+= Look closely | Choose a bus ticket, a café menu or a bill.; Draw its boxes on paper.; Write down its colours, sizes and spaces.
+= Copy | Build "Café menu".; Build "Movie ticket".; Build "Price card".
+= Talk | Build "Chat messages".; Add a third person with another colour.; Keep long messages from breaking the layout.
+= Your own | Build the thing you chose in Part 1.; Ask a friend to find three differences.; Fix them and share the pen.
++ Make the ticket look torn along one edge, with only CSS.
+@ Pen Design Challenge 3: Parts of a Website | Navigation, hero, features, pricing and footer | Build the parts that every website needs. | Intermediate
+= Top | Build "Navigation bar".; Build "Hero section".; Make both work at 360 pixels.
+= Middle | Build "Three features".; Build "Pricing" and make one plan stand out.; Build "What students say".
+= Bottom | Build "Questions and answers" with details and summary.; Build "Footer".; Check that all links can be reached with the keyboard.
+= Join them | Put all the parts on one page.; Use the same variables everywhere.; Remove every rule you don't need.
++ Give the page a second theme by changing no more than six variables.
+@ Pen Design Challenge 4: A Full Page | Layout, components, responsive design and finish | Build one complete page that you would be proud to show. | Advanced
+= Plan | Choose "Sign-in page", "Café website", "Your portfolio" or "Student dashboard".; Mark the layout, the parts and the small pieces.; Decide what changes on a phone.
+= Build | Write the HTML first, with no CSS.; Build the layout, then the parts, then the details.; Score 8 or more in Design practice.
+= Make it yours | Change the words, colours and pictures.; Add one useful hover and one small movement.; Add a dark theme.
+= Show it | Publish it as a pen or on GitHub Pages.; Test it on two phones.; Present it in three minutes: one choice, one problem, one thing you learnt.
++ Build a second page of the same website without adding a new colour.
+
+# SQL | SQL
+Relational DBMS Basics |  | Data, database and DBMS; Tables, rows and columns; Primary and foreign keys; MySQL, PostgreSQL and others; Installing and connecting
+DDL Structure commands |  | CREATE DATABASE and TABLE; Choosing data types; NOT NULL, UNIQUE, DEFAULT and CHECK; ALTER TABLE; DROP and TRUNCATE, and their danger
+DML Transaction commands |  | INSERT one row and many; UPDATE with WHERE; DELETE with WHERE; COMMIT and ROLLBACK; Trying a change safely first
+DQL Data Retrieval |  | SELECT and aliases; WHERE with AND, OR and NOT; LIKE, IN and BETWEEN; NULL and IS NULL; ORDER BY and LIMIT; DISTINCT
+Aggregations |  | COUNT, SUM, AVG, MIN and MAX; GROUP BY; HAVING and WHERE; Grouping by date; The order a query really runs in
+Relational Joins |  | Why data is split into tables; INNER JOIN; LEFT and RIGHT JOIN; FULL JOIN; Self join; Joining three tables
+CTEs & Window Functions |  | Subqueries; WITH and readable queries; ROW_NUMBER, RANK and DENSE_RANK; PARTITION BY; LAG and running totals
+Normalization |  | The trouble with repeated data; First, second and third normal form; BCNF in short; Indexes; When to repeat data on purpose
+@ The School Database | Tables, queries, grouping and joins | Design a small school database and answer real questions with it.
+= Build | Create tables for students, courses and enrolments.; Add primary and foreign keys.; Insert ten students, four courses and fifteen enrolments.
+= Ask | List students of one city in alphabetical order.; Find names that start with A.; Find students with no phone number.
+= Count | Count the students in each course.; Show only courses with more than three.; Find the average marks per course.
+= Join | Show each student with their courses.; Include students who joined none.; Rank students by marks inside each course.
++ Write one query with a CTE that finds the topper of every course, ties included.
+
+# Power BI | PBI
+Introduction to Power BI |  | What Power BI is used for; Desktop, Service and Mobile; Installing Power BI Desktop; Report, data and model views; A first chart in ten minutes
+Data Connections |  | Excel and CSV files; Folders of files; SQL databases; Data from the web; Import and DirectQuery
+Power Query Editor |  | Types and headers; Removing and splitting columns; Replacing errors and blanks; Merge and append; Unpivot; Applied steps
+Data Modeling |  | Fact and dimension tables; Star schema; Relationships and their direction; A date table; Active and inactive relationships
+DAX Basics |  | Columns and measures; SUM, COUNTROWS and AVERAGE; DIVIDE; IF and SWITCH; Row and filter context
+Advanced DAX |  | CALCULATE; FILTER and ALL; Variables; Year to date and last year; Percent of total; SUMX
+Visualizations |  | Choosing the right chart; Cards and KPIs; Table and matrix; Slicers and drill-down; Conditional formatting; Layout and colour
+Power BI Service |  | Publishing; Workspaces; Reports and dashboards; Scheduled refresh and gateways; Apps
+RLS & Sharing |  | Row-level security roles; Testing a role; Ways to share; Exporting and embedding; What never to publish to the web
+@ A Sales Report People Can Click | Power Query, model, DAX and visuals | Turn a year of raw sales into a one-page report.
+= Bring it in | Load sales, products and customers.; Fix types and remove blank rows.; Rename columns so anyone can read them.
+= Model | Make a star schema.; Add a date table.; Check every relationship.
+= Measure | Write total sales, orders and average order.; Write sales for last year.; Write growth in percent.
+= Show | Add three cards, a line chart and a bar chart.; Add slicers for year and city.; Fit everything on one tidy page.
++ Add a role so that each manager sees only their own city, and test it.
+
+# Excel | XL
+Intro | What Excel is for, and finding your way around. | Where Excel is used; Cells, rows, columns and sheets; Typing and fixing data; Fill, copy and paste; Saving and sharing
+Formatting & Printing | A sheet that is easy to read, on screen and on paper. | Bold, borders and colours; Money, dates and percent; Wrapping and merging; Freeze panes; Page setup and printing
+Formulas & Cell References | Letting Excel do the arithmetic. | Your first formula; Order of operations; Relative and absolute references; SUM, AVERAGE, MIN and MAX; Reading common errors
+Logical & Conditional Functions | Answers that depend on a condition. | IF; AND, OR and nested IF; IFS; COUNTIF and SUMIF; IFERROR
+Text & Date Functions | Cleaning up names, codes and dates. | LEFT, RIGHT and MID; TRIM, UPPER and PROPER; TEXTJOIN and CONCAT; TODAY and DATEDIF; Text to Columns and Flash Fill
+Lookup Functions | Finding one value in a long list. | VLOOKUP; XLOOKUP; INDEX and MATCH; Lookups across sheets; When a lookup fails
+Sorting, Filtering & Data Tools | Keeping a long list in order. | Sort by many columns; Filters; Excel tables; Drop-down lists; Removing duplicates; Conditional formatting
+Charts | A picture of the numbers. | Column, bar, line and pie; Choosing the right one; Titles and labels; Combo charts; Sparklines
+Pivot Tables | A summary of thousands of rows in seconds. | Making a pivot table; Rows, columns, values and filters; Grouping dates; Slicers; Pivot charts
+Power Query & Dashboards | Reports that update themselves. | Importing data; Cleaning steps; Combining files; Dashboard layout; Refreshing
+Protection, Macros & Practice | Finishing like a professional. | Protecting sheets; Recording a macro; Shortcuts worth knowing; Salary sheet; Interview questions
+@ The Institute's Fee Register | Formulas, lookups, pivot tables and charts | Make a fee register that answers its own questions.
+= Set it up | List twenty students with course, fees and paid amount.; Use a drop-down for the course.; Format money and dates properly.
+= Calculate | Find the balance of every student.; Show Paid, Part or Due with IF.; Fetch the course fee with XLOOKUP or VLOOKUP.
+= Summarise | Make a pivot table of fees by course.; Count the students with a balance.; Colour the large balances.
+= Present | Add two charts.; Put them on one dashboard sheet with a slicer.; Set it to print on one page.
++ Record a macro that sorts by balance and prints the list.

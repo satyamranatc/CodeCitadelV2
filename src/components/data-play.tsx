@@ -7,6 +7,8 @@ import { planSql, readSql, type SqlRun } from "@/lib/data-lab/sql-run";
 import { plural } from "@/lib/format";
 import { runnerFailed } from "./checks";
 import { CodeArea } from "./code-area";
+import { useCodeLook } from "./code-look";
+import { CodeLookButton } from "./code-look-button";
 import { CellOut, DataTable, SqlOut, wordsFor } from "./data-room";
 import { FocusButton } from "./focus";
 import { ArrowLeft, Database, Play, Plus, Trash2 } from "./icons";
@@ -29,6 +31,7 @@ type Cell = { key: number; code: string; out: PythonRun | null; n: number };
 
 /** A place to try things. No question, no marks, nothing saved, and the data is fresh on every run. */
 export function DataPlay({ track, setup, tables, files, drawing }: { track: TrackId; setup: string; tables: KitTable[]; files: DatasetSpec[]; drawing: React.ReactNode }) {
+  const { dark } = useCodeLook(), paper = cx("bg-surface text-ink", dark && "dark");
   const sql = track === "sql", [file, setFile] = useState(files[0]!.id), chosen = files.find((f) => f.id === file)!, ideas = sql ? SQL_IDEAS : PY_IDEAS[file] ?? [];
   const [cells, setCells] = useState<Cell[]>([{ key: 0, code: sql ? "SELECT * FROM students;" : "df.head()", out: null, n: 0 }]), [ran, setRan] = useState<SqlRun | null>(null), [busy, setBusy] = useState<number | null>(null), [side, setSide] = useState<"data" | "code">("code"), next = useRef(1), count = useRef(0);
   useEffect(() => { void import("@/lib/runner").then((r) => r.warm(sql ? "mysql" : "python")); }, [sql]);
@@ -58,7 +61,7 @@ export function DataPlay({ track, setup, tables, files, drawing }: { track: Trac
       <header className="mb-3 flex items-center gap-2 sm:gap-3">
         <Link href={`/data-lab/${track}`} aria-label="All levels" title="All levels" className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink max-lg:hidden"><ArrowLeft className="size-5" aria-hidden /></Link>
         <div className="min-w-0 flex-1"><h1 className="truncate text-lg sm:text-xl">{sql ? "SQL playground" : "Python playground"}</h1><p className="truncate text-sm text-muted">No marks, nothing saved, nothing to break</p></div>
-        <FocusButton />{sql && <Button onClick={() => void run(cells, 0)} disabled={busy !== null} className="min-w-24"><Play filled aria-hidden />{busy !== null ? "Running" : "Run"}</Button>}
+        <CodeLookButton className="max-sm:hidden" /><FocusButton />{sql && <Button onClick={() => void run(cells, 0)} disabled={busy !== null} className="min-w-24"><Play filled aria-hidden />{busy !== null ? "Running" : "Run"}</Button>}
       </header>
       <div role="group" aria-label="Show" className="mb-3 flex rounded-xl bg-sunken p-1 lg:hidden">{([["data", sql ? "Tables" : "Data"], ["code", sql ? "SQL" : "Notebook"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-11 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
       <div className="flex min-h-0 flex-1 gap-4">
@@ -72,12 +75,12 @@ export function DataPlay({ track, setup, tables, files, drawing }: { track: Trac
             <p className="mt-4 mb-2 text-sm text-muted">{chosen.about} It is loaded as <code className="font-mono text-ink">df</code>.</p><DataTable head={rowsOf(chosen.csv)[0]!} rows={rowsOf(chosen.csv).slice(1)} /></div>}
         </section>
         <section aria-label={sql ? "SQL editor" : "Notebook"} className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", side === "code" ? "flex" : "hidden")}>
-          {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface"><div className="min-h-0 flex-[2]"><CodeArea lang="mysql" file="play.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run(cells, 0)} maxLength={30_000} words={{ tables }} /></div>
+          {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface"><div className={cx("min-h-0 flex-[2]", paper)}><CodeArea lang="mysql" file="play.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run(cells, 0)} maxLength={30_000} words={{ tables }} /></div>
             <h2 className="border-y border-line px-4 py-2.5 text-base">Output</h2><div aria-live="polite" aria-busy={busy !== null} className={cx("min-h-0 flex-[3] overflow-y-auto overscroll-contain p-4 transition-opacity", busy !== null && "opacity-60")}>{ran ? <SqlOut run={ran} /> : <p className="text-muted">{busy !== null ? "Starting MySQL. The first run takes a few seconds." : "Press Run and see what comes back."}</p>}</div></div>
           : <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">{cells.map((c, i) => (
             <div key={c.key} className="overflow-hidden rounded-2xl border border-line bg-surface focus-within:border-brand-mid">
               <div className="flex min-h-12 items-center gap-1 border-b border-line pr-1.5 pl-2"><Button variant="quiet" size="sm" className="min-h-11!" onClick={() => void run(cells, i)} disabled={busy !== null}><Play filled aria-hidden className={cx(busy === c.key && "animate-pulse")} />{busy === c.key ? "Running" : "Run"}</Button><span className="num flex-1 font-mono text-sm text-muted">[{c.n || " "}]</span>{cells.length > 1 && <Button variant="quiet" size="sm" className="min-h-11! text-muted!" aria-label={`Delete cell ${i + 1}`} disabled={busy !== null} onClick={() => setCells(cells.filter((x) => x.key !== c.key))}><Trash2 aria-hidden /></Button>}</div>
-              <div className="min-h-24"><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(cells, i)} maxLength={20_000} words={wordsFor(chosen, cells.filter((x) => x !== c).map((x) => x.code), true)} /></div>
+              <div className={cx("min-h-24", paper)}><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(cells, i)} maxLength={20_000} words={wordsFor(chosen, cells.filter((x) => x !== c).map((x) => x.code), true)} /></div>
               {c.out && <div aria-live="polite" className={cx("border-t border-line p-4 transition-opacity", busy === c.key && "opacity-60")}><CellOut out={c.out} /></div>}
             </div>))}
             <Button variant="secondary" size="sm" className="min-h-11!" onClick={() => setCells([...cells, { key: next.current++, code: "", out: null, n: 0 }])}><Plus aria-hidden />Add cell</Button></div>}

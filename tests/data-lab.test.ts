@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rowsOf, toOpenNext, TRACKS } from "@/lib/data-lab";
 import { DATASETS } from "@/lib/data-lab/datasets";
-import { KITS, tablesOf } from "@/lib/data-lab/kits";
+import { KITS, linksOf, tablesOf } from "@/lib/data-lab/kits";
 import { pythonScript, readPython } from "@/lib/data-lab/python-run";
 import { PYTHON_TASKS } from "@/lib/data-lab/python-tasks";
 import { planSql, readSql, splitSql } from "@/lib/data-lab/sql-run";
@@ -29,7 +29,9 @@ describe("the two paths", () => {
     for (const d of Object.values(DATASETS)) if (d.csv) { const rows = rowsOf(d.csv); expect(rows[0]).toEqual(d.columns.map((c) => c.name)); for (const r of rows) expect(r).toHaveLength(d.columns.length); }
   });
   it("shows the same tables that the SQL makes", () => {
-    const t = tablesOf("institute");
+    const t = tablesOf("institute"), links = linksOf("institute"), columns = new Set(t.flatMap((x) => x.columns.map((c) => `${x.name}.${c.name}`)));
+    expect(links.length).toBe(t.flatMap((x) => x.columns.filter((c) => c.key === "foreign")).length); expect(links.length).toBeGreaterThan(0);
+    for (const l of links) { expect(columns).toContain(l.from); expect(columns).toContain(l.to); }
     expect(t.map((x) => [x.name, x.rows.length])).toEqual([["teachers", 3], ["students", 8], ["courses", 5], ["enrollments", 12], ["payments", 10]]);
     for (const x of [...t, ...tablesOf("club")]) for (const r of x.rows) expect(r, x.name).toHaveLength(x.columns.length);
     expect(t[1]!.columns.map((c) => c.key)).toEqual(["primary", "", "", "", "", "foreign"]);

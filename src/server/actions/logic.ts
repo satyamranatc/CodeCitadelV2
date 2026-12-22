@@ -7,10 +7,9 @@ import { LOGIC_LANGS } from "@/lib/logic";
 import { Solve } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
-import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
 import { isHomework, solvedHomework } from "../homework";
-import { isOpen, leftIn, nextAfter, problemOf, recordSolve, solveId, solvesOf } from "../logic";
+import { leftIn, nextAfter, problemOf, recordSolve, solveId, solvesOf } from "../logic";
 import { isLocked, refuseLocked } from "../unlock";
 
 const base = { id: z.string().max(80), lang: z.enum(LOGIC_LANGS), code: z.string().max(50_000) };
@@ -18,11 +17,10 @@ async function ready(user: ReadyUser, id: string) {
   const p = problemOf(id);
   if (!p) throw new UserError("This question isn't in the workbook any more.");
   if (await inExam(user)) throw new UserError("Practice is closed to you until your exam ends.");
-  const rows = await solvesOf(user.id), closed = !isOpen(p, rows, isStaffRole(user.role));
-  // What a teacher set as homework is open whatever the level, and without a post.
-  if ((closed || (await isLocked(user))) && (await isHomework(user, `logic:${id}`))) return { p, rows };
+  const rows = await solvesOf(user.id);
+  // What a teacher set as homework is open without a post.
+  if ((await isLocked(user)) && (await isHomework(user, `logic:${id}`))) return { p, rows };
   await refuseLocked(user);
-  if (closed) throw new UserError("Solve the level before this one first.");
   return { p, rows };
 }
 
@@ -43,6 +41,6 @@ export async function judge(input: unknown) {
     const marked = gradeRows(p.tests, d.results), passed = marked.filter((r) => r.pass).length, total = marked.length;
     const { isNew, after } = await recordSolve(user.id, rows, d, passed, total);
     if (isNew) { revalidatePath("/problems"); revalidatePath("/results"); for (const c of await solvedHomework(user, `logic:${d.id}`)) revalidatePath(`/classes/${c}`, "layout"); }
-    return { data: { rows: forStudent(marked), passed, total, isNew, left: leftIn(p, after), next: nextAfter(p, after, isStaffRole(user.role)) } };
+    return { data: { rows: forStudent(marked), passed, total, isNew, left: leftIn(p, after), next: nextAfter(p, after) } };
   });
 }

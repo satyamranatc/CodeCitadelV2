@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Role } from "@/lib/rbac";
 import { ROLE_META } from "@/lib/rbac";
+import { AETHRIA_TAGLINE, AETHRIA_TITLE } from "@/lib/aethria-fun";
 import { cx } from "./ui";
 
 interface RoleStyle {
@@ -77,6 +78,15 @@ const LOOK: Record<Role, RoleStyle> = {
     ),
   },
 };
+
+/** The one exception to the roles below: Aethria, the AI, with a joke for a title. */
+export const AethriaBadge = ({ size = "md" }: { size?: "sm" | "md" }) => (
+  <span title={AETHRIA_TAGLINE} className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-indigo-500/30 bg-gradient-to-r from-indigo-500/15 via-sky-400/15 to-fuchsia-400/20 font-semibold whitespace-nowrap text-indigo-800 dark:text-indigo-200", size === "sm" ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm")}>
+    <svg viewBox="0 0 24 24" fill="none" className={cx("shrink-0", size === "sm" ? "size-3.5" : "size-4")} aria-hidden><ellipse cx="12" cy="12" rx="10" ry="4" stroke="currentColor" strokeWidth="1.7" transform="rotate(-24 12 12)" /><path d="M12 6l1.8 4.2L18 12l-4.2 1.8L12 18l-1.8-4.2L6 12l4.2-1.8z" fill="currentColor" /></svg>
+    <span>{AETHRIA_TITLE}</span>
+  </span>
+);
+export const AETHRIA_RING = "bg-gradient-to-tr from-indigo-500 via-sky-400 to-fuchsia-400";
 
 /** Matching gradient avatar ring for a profile header. */
 export const roleRing = (role: Role) => LOOK[role].ring;

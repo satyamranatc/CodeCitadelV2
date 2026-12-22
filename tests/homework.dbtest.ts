@@ -50,10 +50,10 @@ test("the picker lists every kind of practice, and gives no answer away", async 
 test("homework opens what is locked, hands itself in, and shows its way back", async () => {
   const asha = await make("student"), ravi = await make("student"), c = await room([asha]);
   me = c.teacher; expect(await saveClasswork({ id: c.id, type: "assignment", title: "x", status: "published", points: 5, practice: ["logic:nope"] })).toMatchObject({ ok: false });
-  expect(await openProblem(asha, idIn(deep))).toBe("closed"); expect(await openDataTask(asha, "sql", idIn(sql))).toBe("closed");
+  expect(await openDataTask(asha, "sql", idIn(sql))).toBe("closed");
   const w = await c.give([sql, deep, first]); expect((await c.work(w)).practice).toEqual([first, deep, sql]);
   expect(await isHomework(asha, deep)).toBe(true); expect(await isHomework(ravi, deep)).toBe(false);
-  expect(await openProblem(asha, idIn(deep), undefined, true)).toMatchObject({ id: idIn(deep) }); expect(await openDataTask(asha, "sql", idIn(sql), true)).toMatchObject({ room: { kind: "sql" } });
+  expect(await openProblem(asha, idIn(deep))).toMatchObject({ id: idIn(deep) }); expect(await openDataTask(asha, "sql", idIn(sql), true)).toMatchObject({ room: { kind: "sql" } });
 
   locked = true;
   me = ravi; expect(await solveLogic(deep)).toMatchObject({ ok: false });

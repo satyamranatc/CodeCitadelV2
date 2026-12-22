@@ -6,8 +6,9 @@ import { DAX, langOf } from "@/lib/labs";
 import { runTests } from "./checks";
 import { Modal } from "./client";
 import { CodeEditor } from "./code-editor";
-import { flipCodeLook, useCodeLook } from "./code-look";
-import { Check, Moon, Play, RefreshCw, Sun } from "./icons";
+import { useCodeLook } from "./code-look";
+import { CodeLookButton } from "./code-look-button";
+import { Check, Play, RefreshCw } from "./icons";
 import { LangMark } from "./lab-bits";
 import { TestResults } from "./test-results";
 import { Button, cx } from "./ui";
@@ -34,7 +35,7 @@ type Tab = "check" | "run";
  */
 export function ExamLab({ language, value, starter, samples, hidden, onChange }: { language: string; value: string; starter: string; samples: { input: string; output: string }[]; hidden: number; onChange: (code: string) => void }) {
   const key = keyOf(language), lang = key === DAX.key ? DAX : langOf(key), can = canCheck(key), file = key === "html" ? "index.html" : (lang?.files[0]!.name ?? "code.txt"), tests = samples.length > 0;
-  const [input, setInput] = useState(samples[0]?.input ?? ""), [busy, setBusy] = useState<"" | Tab>(""), [slow, setSlow] = useState(false), [tab, setTab] = useState<Tab>(tests ? "check" : "run"), [ran, setRan] = useState<Shown>(null), [rows, setRows] = useState<CheckRow[] | "lost" | null>(null), [old, setOld] = useState(false), [line, setLine] = useState<number | null>(null), [fresh, setFresh] = useState(0), box = useRef<HTMLDivElement>(null), alive = useRef(true), { dark, fixed } = useCodeLook();
+  const [input, setInput] = useState(samples[0]?.input ?? ""), [busy, setBusy] = useState<"" | Tab>(""), [slow, setSlow] = useState(false), [tab, setTab] = useState<Tab>(tests ? "check" : "run"), [ran, setRan] = useState<Shown>(null), [rows, setRows] = useState<CheckRow[] | "lost" | null>(null), [old, setOld] = useState(false), [line, setLine] = useState<number | null>(null), [fresh, setFresh] = useState(0), box = useRef<HTMLDivElement>(null), alive = useRef(true), { dark } = useCodeLook();
   useEffect(() => { alive.current = true; if (can) void import("@/lib/runner").then((m) => m.warm(key)); return () => { alive.current = false; }; }, [can, key]);
   async function go(kind: Tab) {
     if (busy || !can) return;
@@ -57,7 +58,7 @@ export function ExamLab({ language, value, starter, samples, hidden, onChange }:
       <div className="flex items-center gap-2 border-b border-line py-1.5 pr-2 pl-3 sm:pl-4">
         <p className="flex min-w-0 items-center gap-2 text-sm font-medium"><LangMark lang={key} className="size-6 shrink-0 rounded-md text-[0.6875rem]" /><span className="truncate max-sm:sr-only">{lang?.name ?? language}</span></p>
         <span className="flex-1" />
-        {!fixed && <button type="button" onClick={flipCodeLook} aria-label={dark ? "Use a white screen for code" : "Use a black screen for code"} title={dark ? "White screen" : "Black screen"} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink">{dark ? <Sun className="size-4.5" aria-hidden /> : <Moon className="size-4.5" aria-hidden />}</button>}
+        <CodeLookButton />
         {value !== starter && <Modal title="Start this answer again?" trigger={<button type="button" aria-label="Start again" title="Start again" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><RefreshCw className="size-4.5" aria-hidden /></button>}>{(close) => <><p>Your code for this question is replaced with what was there at the beginning.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Keep my code</Button><Button onClick={() => { close(); setLine(null); onChange(starter); setFresh((n) => n + 1); }}>Start again</Button></div></>}</Modal>}
         {can && <><Button size="sm" variant={tests ? "secondary" : "primary"} disabled={busy !== ""} onClick={() => void go("run")}><Play filled aria-hidden className={cx(busy === "run" && "animate-pulse")} />{busy === "run" ? "Running" : "Run"}</Button>
           {tests && <Button size="sm" disabled={busy !== ""} onClick={() => void go("check")}><Check aria-hidden />{busy === "check" ? "Checking" : "Check code"}</Button>}</>}

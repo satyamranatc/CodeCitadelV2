@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LabFile } from "@/lib/labs";
 import { CodeArea } from "./code-area";
+import { useFrameLook } from "./code-look";
 import { Button, cx } from "./ui";
 
 const HOST = "https://onecompiler.com";
@@ -22,7 +23,7 @@ export function SandboxEditor({
   label: string;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [dark, setDark] = useState<boolean | null>(null);
+  const dark = useFrameLook();
   const [ready, setReady] = useState(false);
   const [slow, setSlow] = useState(false);
   const [fallback, setFallback] = useState(false);
@@ -31,15 +32,6 @@ export function SandboxEditor({
   const now = useRef({ files, ready: false });
   const onChangeRef = useRef(onChange);
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
-
-  // Sync dark mode with the app theme.
-  useEffect(() => {
-    const read = () => setDark(document.documentElement.classList.contains("dark"));
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(document.documentElement, { attributeFilter: ["class"] });
-    return () => watch.disconnect();
-  }, []);
 
   // Re-seed editor when resetKey changes (e.g. Reset button).
   useEffect(() => {
@@ -85,7 +77,7 @@ export function SandboxEditor({
   if (fallback) {
     const file = files.find((f) => f.name === chosen) ?? files[0]!;
     return (
-      <div className="flex h-full flex-col">
+      <div className={cx("flex h-full flex-col bg-surface text-ink", dark && "dark")}>
         {files.length > 1 && <div role="group" aria-label="File" className="flex shrink-0 gap-1 border-b border-line px-2 py-1">{files.map((f) => <button key={f.name} type="button" aria-pressed={f === file} onClick={() => setChosen(f.name)} className={cx("min-h-11 rounded-lg px-3 font-mono text-sm", f === file ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken")}>{f.name}</button>)}</div>}
         <div className="min-h-0 flex-1"><CodeArea key={file.name} file={file.name} lang={lang === "html" ? undefined : lang} label={label} value={file.content} onChange={(v) => onChange(files.map((f) => (f === file ? { ...f, content: v } : f)))} /></div>
       </div>
@@ -108,7 +100,7 @@ export function SandboxEditor({
   const src = `${HOST}/embed/${lang}?${params}`;
 
   return (
-    <div className={cx("relative h-full w-full overflow-hidden bg-surface")}>
+    <div className={cx("relative h-full w-full overflow-hidden bg-surface text-ink", dark && "dark")}>
       {dark !== null && (
         <iframe
           key={`${dark}-${turn}-${lang}`}

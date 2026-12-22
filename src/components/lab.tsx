@@ -11,6 +11,8 @@ import { judge as mark, saveSolve } from "@/server/actions/logic";
 import { deleteLab, reviewLab, saveLab } from "@/server/actions/labs";
 import { runnerFailed, runTests } from "./checks";
 import { ActionButton, CopyButton, failed } from "./client";
+import { useFrameLook } from "./code-look";
+import { CodeLookButton } from "./code-look-button";
 import { FocusButton } from "./focus";
 import { CloudOff, Check, Play, Sparkle, Trash2 } from "./icons";
 import { LangMark } from "./lab-bits";
@@ -32,7 +34,7 @@ export interface LiveLink { classId: string; pace: () => number; name: string; p
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
 export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?: boolean; start: LabStart; problem?: Problem; live?: LiveLink; judge?: LogicProblem }) {
   const lang = langOf(start.lang)!, router = useRouter(), frame = useRef<HTMLIFrameElement>(null);
-  const [title, setTitle] = useState(start.title), [dark, setDark] = useState<boolean | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem || judge || start.task ? "task" : "code");
+  const [title, setTitle] = useState(start.title), dark = useFrameLook(), [ready, setReady] = useState(false), [slow, setSlow] = useState(false), [turn, setTurn] = useState(0), [side, setSide] = useState<"task" | "code" | "output">(problem || judge || start.task ? "task" : "code");
   const [checking, setChecking] = useState<"" | "check" | "turn in">(""), [found, setFound] = useState<Found | null>(null), [grade, setGrade] = useState(problem?.grade ?? null), [verdict, setVerdict] = useState<Verdict | null>(null), [review, setReview] = useState(start.review ?? null);
   const free = !problem && !judge && !live, canReview = free && hasAi, panel = Boolean(problem || judge || (free && (start.task || review || checking)));
   const heard = useRef<((ran: Ran, out: string) => void) | null>(null);
@@ -75,12 +77,10 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
   }, [id, key, quiz]);
 
   useEffect(() => {
-    const read = () => setDark(document.documentElement.classList.contains("dark")); read();
-    const watch = new MutationObserver(read); watch.observe(document.documentElement, { attributeFilter: ["class"] });
     const tick = setInterval(() => { const n = now.current; if (document.visibilityState === "visible" && n.last && Date.now() - n.last < IDLE_MS) count.current.seconds++; if (count.current.seconds >= REPORT_S) report(); }, 1000);
     const leave = () => { if (document.visibilityState === "hidden") { saveRef.current(); report(); } };
     document.addEventListener("visibilitychange", leave); window.addEventListener("pagehide", report);
-    return () => { watch.disconnect(); clearInterval(tick); document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", report); clearTimeout(timer.current); timer.current = undefined; saveRef.current(); report(); };
+    return () => { clearInterval(tick); document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", report); clearTimeout(timer.current); timer.current = undefined; saveRef.current(); report(); };
   }, [report]);
 
   const tell = (m: object) => frame.current?.contentWindow?.postMessage(m, HOST);
@@ -166,7 +166,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
         </div>
         <div className="flex items-center gap-2">
           {state !== "new" && !problem && !judge && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
-          {!live && <FocusButton className="max-sm:hidden" />}
+          <CodeLookButton className="max-sm:hidden" />{!live && <FocusButton className="max-sm:hidden" />}
           {canReview && <Button variant="secondary" className="max-sm:px-3!" onClick={() => void look()} disabled={!ready || checking !== ""}><Sparkle aria-hidden className="max-sm:hidden" />{checking ? "Checking" : "Check"}</Button>}
           {problem && <Button variant="secondary" onClick={() => void check(false)} disabled={!ready || checking !== ""}>{checking === "check" ? "Checking" : "Check"}</Button>}
           {judge && <Button onClick={() => void submit()} disabled={!ready || checking !== ""} className="order-last min-w-28 max-sm:min-w-0">{checking ? "Checking" : "Submit"}</Button>}
@@ -179,7 +179,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
       {judge && <JudgePanel p={judge} verdict={verdict} busy={checking !== ""} className={cx(side !== "task" && "max-sm:hidden")} />}
       {problem && <ProblemPanel p={problem} lang={key} found={found} grade={grade} checking={checking} ready={ready} onTurnIn={() => void check(true)} className={cx(side !== "task" && "max-sm:hidden")} />}
       {free && panel && <ReviewPanel task={task} review={review} checking={checking} className={cx(side !== "task" && "max-sm:hidden")} />}
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className={cx("relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-surface text-ink", dark && "dark")}>
         {dark !== null && <iframe key={`${dark}${turn}`} ref={frame} src={src} title={`${lang.name} editor`} allow="clipboard-read; clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads" className={cx("absolute top-0 left-0 h-full w-full max-w-none border-0 transition-transform duration-300 ease-out max-sm:w-[calc(100%/0.6+40px)]", side === "code" ? "max-sm:-translate-x-10" : "max-sm:translate-x-[calc(-40%-24px)]")} />}
         {!ready && <div className="absolute inset-0 grid place-items-center bg-surface p-6 text-center">{slow ? <div><h2 className="text-lg">The editor didn&rsquo;t open</h2><p className="mt-1 text-muted">Check your internet, then try again.</p><div className="mt-4 flex justify-center gap-2"><Button onClick={() => { setSlow(false); setTurn((t) => t + 1); }}>Try again</Button><Button variant="secondary" onClick={() => router.push("/labs")}>Back to Labs</Button></div></div> : <div role="status"><LangMark lang={key} className="mx-auto mb-3 size-14 animate-pulse text-xl" />Opening {lang.name}</div>}</div>}
       </div></div>

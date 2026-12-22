@@ -5,7 +5,7 @@ import { Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models
 import { adminEmails, roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { BlockDoc, ChatDoc, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
-import { apartFrom, canModerate, inExam, isRemovedFromCommunity, type Person } from "./community";
+import { apartFrom, canModerate, inExam, isAethria, isRemovedFromCommunity, type Person } from "./community";
 
 export const MESSAGE_PAGE = 40;
 /** How many messages someone may send before the other person has answered. */
@@ -22,7 +22,7 @@ export interface ChatView {
 
 /** The pair's id is worked out from who is signed in, never taken from the browser, so nobody can ask for a chat they aren't in. */
 export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
-const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo });
+const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo, ...(isAethria(u) && { ai: true as const }) });
 const FIELDS = "name role photo isApproved email";
 /** Someone who can be written to. Tester accounts are intentionally excluded. */
 const canBeFound = () => ({ $or: [{ role: { $in: ["student", "fellowship", "admin", "management"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
@@ -35,7 +35,7 @@ export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" 
   return exam ? "exam" : removed ? "removed" : null;
 }
 
-export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
+export { isAethria };
 /** Two students can write to each other once both follow. Teachers, the office and Aethria are open to everyone. Null means nothing is missing. */
 export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine: boolean; theirs: boolean } | null> {
   if (isStaff(user) || user.role === "fellowship" || roleOf(other) !== "student" || isAethria(other)) return null;

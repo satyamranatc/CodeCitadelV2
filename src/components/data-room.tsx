@@ -10,6 +10,8 @@ import { judgeDataWork, reviewDataWork, saveDataWork, type DataVerdict } from "@
 import type { DataTaskView } from "@/server/data-lab";
 import { runnerFailed } from "./checks";
 import { CodeArea } from "./code-area";
+import { useCodeLook } from "./code-look";
+import { CodeLookButton } from "./code-look-button";
 import { Buddy } from "./exam-report";
 import { FocusButton } from "./focus";
 import { ArrowLeft, ArrowRight, Bulb, Check, CloudOff, Database, Play, Plus, RefreshCw, Sparkle, Trash2, X } from "./icons";
@@ -119,6 +121,7 @@ function Source({ room }: { room: DataTaskView["room"] }) {
 export const wordsFor = (file: DatasetSpec, others: string[], plot: boolean, fresh?: boolean): SuggestData => ({ columns: file.columns.map((c) => c.name), beside: others.join("\n"), names: [...(file.csv && !fresh ? [["df", file.filename] as [string, string]] : []), ...READY.filter(([n]) => plot || n !== "plt")] });
 
 export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }) {
+  const { dark } = useCodeLook(), paper = cx("bg-surface text-ink", dark && "dark");
   const { info, room } = view, { id, track, level } = info, sql = room.kind === "sql", at = level.tasks.findIndex((t) => t.id === id);
   const [cells, setCells] = useState<Cell[]>(() => (sql ? [{ key: 0, code: info.code, out: null, n: 0 }] : toCells(info.code))), [sqlRun, setSqlRun] = useState<SqlRun | null>(null);
   const [busy, setBusy] = useState<"" | "run" | "check" | "review">(""), [active, setActive] = useState<number | null>(null), [side, setSide] = useState<Side>("task"), [saved, setSaved] = useState<"" | "saving" | "saved" | "failed">("");
@@ -206,7 +209,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
           <h1 className="truncate text-lg sm:text-xl">{info.title}</h1>
           <p className="num flex items-center gap-1.5 text-sm whitespace-nowrap text-muted" aria-live="polite">Level {level.number}<span className="max-sm:hidden">: {level.name}</span><span aria-hidden className="text-line-strong">·</span>{saved === "failed" ? <><CloudOff aria-hidden className="size-4 text-danger" />Not saved yet</> : saved === "saving" ? "Saving" : saved === "saved" ? <><Check aria-hidden className="size-4 text-brand" />Saved</> : `${level.points} points`}</p>
         </div>
-        <FocusButton />
+        <CodeLookButton className="max-sm:hidden" /><FocusButton />
         {sql && <Button variant="secondary" className="max-lg:hidden" onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button>}
         <Button onClick={() => void check()} disabled={Boolean(busy)} className="min-w-24">{busy === "check" ? "Checking" : "Check"}</Button>
       </header>
@@ -231,7 +234,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
 
         <section aria-label={sql ? "SQL editor" : "Notebook"} className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", side === "code" ? "flex" : "hidden")}>
           {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="min-h-0 flex-[3]"><CodeArea lang="mysql" file="answer.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run()} maxLength={30_000} words={{ tables: room.kind === "sql" ? room.tables : [] }} /></div>
+            <div className={cx("min-h-0 flex-[3]", paper)}><CodeArea lang="mysql" file="answer.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run()} maxLength={30_000} words={{ tables: room.kind === "sql" ? room.tables : [] }} /></div>
             <div className="flex min-h-13 items-center gap-2 border-y border-line px-3 py-1"><h2 className="flex-1 text-base">Output</h2><Button variant="quiet" size="sm" className="min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button><Button variant="secondary" size="sm" className="min-h-11! lg:hidden" onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button></div>
             <div ref={outRef} aria-live="polite" aria-busy={busy === "run"} className={cx("min-h-0 flex-[2] overflow-y-auto overscroll-contain p-4 transition-opacity", busy && "opacity-60")}>{sqlRun ? <SqlOut run={sqlRun} /> : <p className="text-muted">{busy ? "Starting MySQL. The first run takes a few seconds." : <>Press Run to see what your SQL does<span className="max-lg:hidden">, or use Ctrl and Enter</span>.</>}</p>}</div>
           </div> : <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">
@@ -242,7 +245,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
                   <span className="num flex-1 font-mono text-sm text-muted">[{c.n || " "}]</span>
                   {cells.length > 1 && <Button variant="quiet" size="sm" className="min-h-11! text-muted!" aria-label={`Delete cell ${i + 1}`} onClick={() => { const old = cells; change(cells.filter((x) => x.key !== c.key)); toast("Cell deleted", { action: { label: "Undo", onClick: () => change(old) } }); }}><Trash2 aria-hidden /></Button>}
                 </div>
-                <div className="min-h-24"><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(i)} maxLength={20_000} words={room.kind === "python" ? wordsFor(room.file, cells.filter((x) => x !== c).map((x) => x.code), Boolean(room.task.plot), room.task.fresh) : undefined} /></div>
+                <div className={cx("min-h-24", paper)}><CodeArea notebook lang="python" file="cell.py" label={`Cell ${i + 1}`} value={c.code} onChange={(v) => write(c.key, v)} onRun={() => void run(i)} maxLength={20_000} words={room.kind === "python" ? wordsFor(room.file, cells.filter((x) => x !== c).map((x) => x.code), Boolean(room.task.plot), room.task.fresh) : undefined} /></div>
                 {c.out && <div aria-live="polite" className={cx("border-t border-line p-4 transition-opacity", busy === "run" && active === c.key && "opacity-60")}><CellOut out={c.out} /></div>}
               </div>
             ))}

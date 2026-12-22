@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, Brush, Check, Database, Lock } from "@/components/icons";
+import { ArrowRight, Brush, Check, Database } from "@/components/icons";
 import { InView } from "@/components/in-view";
 import Link from "@/components/link";
 import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
@@ -8,7 +8,6 @@ import { Badge, cx, Empty, LinkButton, PageHeader, Panel, Ring } from "@/compone
 import { BattleDoor } from "@/components/battle-door";
 import { UnlockCard } from "@/components/unlock";
 import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
-import { needed } from "@/lib/logic";
 import { isStaffRole } from "@/lib/rbac";
 import { mayBattle } from "@/server/battle";
 import { dataPaths } from "@/server/data-lab";
@@ -26,12 +25,12 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   const sp = await searchParams, { stage } = sp, staff = isStaffRole(user.role);
   if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="The workbook of small programs. Give questions from it as homework inside a class."><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
   const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user)]), now = b.stages[b.shown]!;
-  // One level is open when the page arrives: the one being worked on.
-  const current = Math.max(0, b.levels.findIndex((l) => l.open && l.done < l.problems.length));
+  // One level is unfolded when the page arrives: the one being worked on.
+  const current = Math.max(0, b.levels.findIndex((l) => l.done < l.problems.length));
   return (
     <>
       {staff && <BackToManage href="/problems" />}
-      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time, and the next level opens by itself." />
+      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time. Start anywhere: every section is open." />
       {!staff && <div className={cx("mb-4 grid grid-cols-1 gap-4", mayBattle(user) && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
         <Panel className="flex flex-col overflow-hidden">
           <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-5 p-5 sm:p-7">
@@ -52,14 +51,12 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <InView on={b.shown} aria-label="Stages" className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:sticky lg:top-9 lg:overflow-visible"><ol className="flex gap-2 lg:block lg:space-y-1">{b.stages.map((x) => { const on = x.n === b.shown; return (
           <li key={x.n} className="shrink-0"><Link href={`/problems?${staff ? "as=student&" : ""}stage=${x.n}`} scroll={false} aria-current={on ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 transition-colors max-lg:border", on ? "bg-brand-soft text-brand-strong max-lg:border-transparent" : "max-lg:border-line max-lg:bg-surface hover:bg-sunken")}>
-            <span className={cx("num grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold", x.done === x.total ? "bg-brand text-on-brand" : on ? "bg-surface" : "bg-sunken text-muted")}>{x.done === x.total ? <Check className="size-4" aria-label="Finished" /> : x.open ? x.n + 1 : <Lock className="size-4" aria-label="Locked" />}</span>
+            <span className={cx("num grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold", x.done === x.total ? "bg-brand text-on-brand" : on ? "bg-surface" : "bg-sunken text-muted")}>{x.done === x.total ? <Check className="size-4" aria-label="Finished" /> : x.n + 1}</span>
             <span className="min-w-0 leading-tight"><span className="block font-medium whitespace-nowrap lg:whitespace-normal">{x.name}</span><span className="num block text-sm text-muted">{staff ? `${x.total} questions` : `${x.done} of ${x.total}`}</span></span>
           </Link></li>); })}</ol></InView>
         <div>
           <h2 className="text-2xl">{now.name}</h2><p className="mt-1 mb-5 max-w-[65ch] text-muted">{now.goal}</p>
-          <div className="space-y-3">{b.levels.map((l, i) => !l.open ? (
-            <div key={l.name} className="flex items-center gap-4 rounded-2xl border border-dashed border-line-strong/50 px-4 py-4 sm:px-5"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-sunken text-muted"><Lock className="size-5" aria-hidden /></span><div className="min-w-0"><h3>{l.name}</h3><p className="text-sm text-muted">{i ? `Solve ${needed(b.levels[i - 1]!.problems.length)} in “${b.levels[i - 1]!.name}”, or just its last question, to open this.` : `Finish “${b.stages[b.shown - 1]!.name}” first. Its last level opens this one.`}</p></div></div>
-          ) : (
+          <div className="space-y-3">{b.levels.map((l, i) => (
             <Panel key={`${b.shown}${l.name}`} className="overflow-hidden"><details open={i === current}>
               <summary className="flex min-h-18 items-center gap-4 px-4 py-3 sm:px-5"><Ring value={(l.done / l.problems.length) * 100} className="size-11">{l.done === l.problems.length ? <Check className="size-5 text-brand" aria-hidden /> : <span className="text-sm font-semibold">{l.done}</span>}</Ring><span className="min-w-0 flex-1"><span role="heading" aria-level={3} className="block text-lg leading-tight font-semibold [font-stretch:112%]">{l.name}</span><span className="num block text-sm text-muted">{l.done === l.problems.length ? `All ${l.problems.length} solved` : `${l.done} of ${l.problems.length} solved`}</span></span></summary>
               <p className="max-w-[65ch] px-4 pb-4 text-muted sm:px-5">{l.tip}</p>

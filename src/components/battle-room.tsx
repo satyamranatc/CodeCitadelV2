@@ -19,7 +19,8 @@ import { ArrowRight, Check, Play, Trophy } from "./icons";
 import Link from "./link";
 import { TestResults } from "./test-results";
 import { Avatar, Button, cx, LinkButton, Panel } from "./ui";
-import { useDark } from "./use-dark";
+import { useCodeLook } from "./code-look";
+import { CodeLookButton } from "./code-look-button";
 
 const SPRING = { type: "spring", stiffness: 120, damping: 18 } as const, LANG = "codecitadel:battle:lang";
 /** Storage can be switched off in a browser. A battle goes on without it. */
@@ -87,7 +88,7 @@ const Block = ({ label, text }: { label: string; text: string }) => <div><dt cla
 type Shown = { at: number; rows: CheckRow[]; sent: boolean };
 
 export function BattleRoom({ first, questions }: { first: BattleView; questions: BattleQuestion[] }) {
-  const [b, setB] = useState(first), [ends, setEnds] = useState<{ start: number; end: number } | null>(null), [now, setNow] = useState(0), dark = useDark();
+  const [b, setB] = useState(first), [ends, setEnds] = useState<{ start: number; end: number } | null>(null), [now, setNow] = useState(0), { dark } = useCodeLook();
   const [at, setAt] = useState(() => Math.max(0, first.mine.findIndex((x) => x.at === null))), [lang, setLang] = useState<LogicLang>(() => { const l = typeof window === "undefined" ? null : read("localStorage", LANG); return isLogicLang(l) ? l : "python"; });
   // What was typed, by question and language. It stays in this tab, so a refresh in the middle loses nothing.
   const [code, setCode] = useState<Record<string, string>>(() => { try { return JSON.parse((typeof window !== "undefined" && read("sessionStorage", `battle:${first.id}`)) || "{}") as Record<string, string>; } catch { return {}; } });
@@ -152,8 +153,8 @@ export function BattleRoom({ first, questions }: { first: BattleView; questions:
           <h2 className="text-xl">{q.title}</h2>{mine.at !== null && <p className="mt-1 text-sm font-medium text-brand-strong">Solved in {clock(mine.at)}</p>}<p className="prose-text mt-2">{q.ask}</p>
           <div className="mt-5 space-y-3">{q.tests.filter((t) => !t.hidden).map((t, i) => <div key={i} className="rounded-xl bg-sunken p-3"><h3 className="text-base">{has ? `Example ${i + 1}` : "Your program should print"}</h3><dl className="mt-1.5 space-y-2 text-sm">{t.input && <Block label="Input" text={t.input} />}<Block label={has ? "Output" : ""} text={t.output} /></dl></div>)}</div>
         </Panel>
-        <section aria-label="Your code" className="flex min-h-[26rem] flex-col overflow-hidden rounded-2xl border border-line bg-surface [--code-size:1rem]">
-          <div className="flex items-center gap-2 border-b border-line p-2 pl-3"><label className="min-w-0 flex-1"><span className="sr-only">Language</span><select className="min-h-10 rounded-lg bg-transparent pr-2 font-medium hover:bg-sunken" value={lang} disabled={busy !== ""} onChange={(e) => { const l = e.target.value as LogicLang; setLang(l); setShown(null); write("localStorage", LANG, l); }}>{LOGIC_LANGS.map((l) => <option key={l} value={l}>{langOf(l)!.name}</option>)}</select></label>
+        <section aria-label="Your code" className={cx("flex min-h-[26rem] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink [--code-size:1rem]", dark && "dark")}>
+          <div className="flex items-center gap-2 border-b border-line p-2 pl-3"><label className="min-w-0 flex-1"><span className="sr-only">Language</span><select className="min-h-10 rounded-lg bg-transparent pr-2 font-medium hover:bg-sunken" value={lang} disabled={busy !== ""} onChange={(e) => { const l = e.target.value as LogicLang; setLang(l); setShown(null); write("localStorage", LANG, l); }}>{LOGIC_LANGS.map((l) => <option key={l} value={l}>{langOf(l)!.name}</option>)}</select></label><CodeLookButton />
             <Button size="sm" variant="secondary" disabled={busy !== "" || late} onClick={() => void go(false)}><Play filled aria-hidden className="size-4" />{busy === "run" ? "Running" : "Run"}</Button><Button size="sm" disabled={busy !== "" || late || mine.at !== null} onClick={() => void go(true)}>{busy === "submit" ? "Checking" : mine.at !== null ? "Solved" : "Submit"}</Button></div>
           <div className="min-h-0 flex-1"><CodeEditor key={key} lang={lang} file={langOf(lang)!.files[0]!.name} label={`Your ${langOf(lang)!.name} code`} value={value} maxLength={50_000} dark={dark} onRun={() => void go(false)} onChange={type} /></div>
         </section>

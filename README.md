@@ -115,7 +115,7 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 `/problems` has 302 questions in ten stages, solved in Python, C, C++, Java or JavaScript.
 
 - The questions are written in `scripts/logic/`, each with a solution that works out its expected outputs. After a change run `npm run logic`, which writes `src/lib/logic/workbook.json`. `npx tsx scripts/logic/try.ts` runs every kind of starter code with the compilers on this computer.
-- A level opens when 60% of the one before it, or just its last question, is solved (`src/lib/logic.ts`). A question's id is kept with each student's progress, so don't change the title of one that is in use.
+- Every level is open to everyone. When 60% of a level, or just its last question, is solved, the next one is suggested (`src/lib/logic.ts`). A question's id is kept with each student's progress, so don't change the title of one that is in use.
 - It is marked the way coding homework is: the browser runs the code in OneCompiler and the server compares (`src/server/actions/logic.ts`). Hidden outputs stay on the server, but a determined student could send made-up ones, so treat it as practice and not as an exam.
 - Each question solved is one point on the leaderboard, however many languages it was solved in.
 - `src/lib/checks.ts` decides whether a test passed and splits the points between the tests. `src/lib/why.ts` puts a failed test into plain words. A program with no tests can ask for a check out of 10 (`src/lib/review.ts`); only practice, never a mark.

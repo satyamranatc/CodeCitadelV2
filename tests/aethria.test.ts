@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { BIOS, bioOf, SAYS } from "@/lib/aethria-fun";
 import { inCrisis, isHinglish, isTender, LESSONS, onSite, readFeed, tidy } from "@/lib/aethria";
 
 test("words that mean someone may hurt themselves are noticed, and everyday ones aren't", () => {
@@ -25,3 +26,8 @@ test("a feed only gives stories that link to its own site", () => {
   expect(onSite("http://web.dev/x", "web.dev")).toBe(""); expect(onSite("https://notweb.dev/x", "web.dev")).toBe("");
 });
 test("every lesson has its own link", () => { expect(new Set(LESSONS.map((l) => l.url)).size).toBe(LESSONS.length); for (const l of LESSONS) expect(l.url).toMatch(/^https:\/\//); });
+test("the bio changes every day, always says it is an AI, and fits", () => {
+  expect(bioOf("2026-12-23")).toBe(bioOf("2026-12-23")); expect(bioOf("2026-12-23")).not.toBe(bioOf("2026-12-24"));
+  expect(new Set(BIOS).size).toBe(BIOS.length); expect(new Set(SAYS).size).toBe(SAYS.length);
+  for (let d = 1; d <= BIOS.length; d++) { const bio = bioOf(`2027-01-${String(d).padStart(2, "0")}`); expect(bio).toMatch(/I'm an AI/); expect(bio.length).toBeLessThanOrEqual(200); }
+});

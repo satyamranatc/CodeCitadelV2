@@ -37,10 +37,13 @@ export function Page({ html, css, width, height, title, onSize, className }: { h
   return <iframe ref={f} srcDoc={first} onLoad={(e) => fitPage(e.currentTarget, height, onSize)} title={title} sandbox={SANDBOX} tabIndex={-1} className={cx("block max-w-none border-0 bg-white", className)} style={{ width, height }} />;
 }
 
-/** Draws a page of any width to fit the room there is. `children` are drawn on top, in the page's own pixels. */
-export function Stage({ width, height, children, className, fit }: { width: number; height: number; children: ReactNode; className?: string; /** Also fits the height of the box it's in, as long as the page stays readable. */ fit?: boolean }) {
-  const box = useRef<HTMLDivElement>(null), room = useRoom(box), scale = room.w ? Math.min(1, room.w / width, fit && room.h ? Math.max(room.h / height, Math.min(0.6, room.w / width)) : 1) : 0;
-  return <div ref={box} className={cx("w-full overflow-hidden", className)} style={{ height: scale ? height * scale : undefined, aspectRatio: scale ? undefined : `${width} / ${height}` }}><div className="relative mx-auto" style={{ width: width * scale, height: height * scale }}><div className={cx("absolute top-0 left-0 origin-top-left", !scale && "invisible")} style={{ width, height, transform: `scale(${scale || 1})`, "--px": `${1 / (scale || 1)}px` } as CSSProperties}>{children}</div></div></div>;
+/** How large a page is drawn: as wide as fits and never above its real size, all of it at once, or exactly its real size, to scroll around in. */
+export type Zoom = "wide" | "all" | "real";
+/** Draws a page of any width in the room there is. `children` are drawn on top, in the page's own pixels. */
+export function Stage({ width, height, children, className, zoom = "wide", onScale }: { width: number; height: number; children: ReactNode; className?: string; zoom?: Zoom; onScale?: (scale: number) => void }) {
+  const box = useRef<HTMLDivElement>(null), room = useRoom(box), scale = !room.w ? 0 : zoom === "real" ? 1 : Math.min(1, room.w / width, zoom === "all" && room.h ? Math.max(room.h / height, Math.min(0.6, room.w / width)) : 1);
+  useEffect(() => { if (scale) onScale?.(scale); }, [scale, onScale]);
+  return <div ref={box} className={cx("w-full", zoom !== "real" && "overflow-hidden", className)} style={{ height: scale ? height * scale : undefined, aspectRatio: scale ? undefined : `${width} / ${height}` }}><div className="relative mx-auto" style={{ width: width * scale, height: height * scale }}><div className={cx("absolute top-0 left-0 origin-top-left", !scale && "invisible")} style={{ width, height, transform: `scale(${scale || 1})`, "--px": `${1 / (scale || 1)}px` } as CSSProperties}>{children}</div></div></div>;
 }
 /** A picture of a design for the list. */
 export const Thumb = ({ html, css, width, height }: { html: string; css: string; width: number; height: number }) => <div aria-hidden className="pointer-events-none aspect-[16/10] overflow-hidden bg-white"><Stage width={width} height={Math.max(height, Math.round(width * 0.625))}><Page html={html} css={css} width={width} height={Math.max(height, Math.round(width * 0.625))} title="" /></Stage></div>;

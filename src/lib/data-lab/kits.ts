@@ -35,3 +35,6 @@ export function tablesOf(kit: KitId): KitTable[] {
   }
   return out;
 }
+
+/** Which column points at which, read from the same SQL. */
+export const linksOf = (kit: KitId) => [...KITS[kit].matchAll(/CREATE TABLE (\w+) \(([\s\S]*?)\n\);/g)].flatMap(([, name, body]) => [...body!.matchAll(/FOREIGN KEY \((\w+)\)\s+REFERENCES\s+(\w+)\s*\((\w+)\)/g)].map(([, col, to, key]) => ({ from: `${name}.${col}`, to: `${to}.${key}` })));

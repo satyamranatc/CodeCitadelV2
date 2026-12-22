@@ -7,7 +7,6 @@ import { aiConfigured } from "@/lib/ai";
 import type * as A from "@/lib/app-api";
 import { connectDb } from "@/lib/db";
 import { labWeeks, langOf } from "@/lib/labs";
-import { needed } from "@/lib/logic";
 import { gradeOf, kindsOf } from "@/lib/performance";
 import { GOAL, jokeFor } from "@/lib/unlock";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
@@ -104,7 +103,7 @@ async function practice(user: ReadyUser, stage: string | null): Promise<A.Practi
   return {
     closed: false, solved: b.solved, total: b.total, week: s.week, next: b.next && { title: b.next.title, where: b.next.where, href: href(b.next.id), half: b.next.half }, shown: b.shown, goal: b.stages[b.shown]!.goal,
     stages: b.stages.map(({ n, name, done, total, open }) => ({ n, name, done, total, open })),
-    levels: b.levels.map((l, i) => ({ name: l.name, tip: l.tip, open: l.open, done: l.done, problems: l.problems.map((p) => ({ ...p, href: href(p.id) })), need: l.open ? "" : i ? `Solve ${needed(b.levels[i - 1]!.problems.length)} in “${b.levels[i - 1]!.name}”, or just its last question, to open this.` : `Finish “${b.stages[b.shown - 1]!.name}” first. Its last level opens this one.` })),
+    /** Nothing is locked any more. Phones with an older app still ask. */ levels: b.levels.map((l) => ({ name: l.name, tip: l.tip, open: l.open, done: l.done, problems: l.problems.map((p) => ({ ...p, href: href(p.id) })), need: "" })),
   };
 }
 

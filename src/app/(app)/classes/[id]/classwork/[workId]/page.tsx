@@ -11,6 +11,7 @@ import { MarkBySolved } from "@/components/homework-picker";
 import { NotebookAiReport, NotebookAssignmentModal, NotebookPreview, StudentNotebook } from "@/components/notebook-ui";
 import { Comments } from "@/components/stream";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Facts, Panel } from "@/components/ui";
+import { KINDS, kindOf, WorkArt } from "@/components/work-art";
 import { forStudent, testsKey } from "@/lib/checks";
 import { fmtDateTime, isPast, plural, toLocalInput } from "@/lib/format";
 import { langOf } from "@/lib/labs";
@@ -42,7 +43,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   const notebook = work.notebook ?? null;
   const courseIdStr = work.courseId ? String(work.courseId) : "";
   const head = (
-    <Panel className="p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl">{work.title}</h2>{notebook && <Badge tone="brand">Notebook Assignment</Badge>}{courseIdStr && <Badge tone="brand">Course Homework</Badge>}</div></div>
+    <Panel className="p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><div className="flex min-w-0 flex-1 basis-60 items-center gap-4"><WorkArt kind={kindOf(work)} className="size-14 sm:size-16" /><div className="min-w-0"><p className="text-sm text-muted">{KINDS[kindOf(work)][0]}</p><h2 className="text-2xl break-words">{work.title}</h2></div></div>
       {canTeach && (user.role === "admin" || work.type !== "material") && (
         <div className="flex gap-2">
           {courseIdStr ? (
@@ -86,7 +87,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
           <DeleteClasswork classId={id} id={workId} />
         </div>
       )}</div>
-      <p className="mt-1 text-muted">{[courseIdStr && "Course completion · Auto-tracked", notebook && "Digital notebook · AI evaluated", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      <p className="mt-3 text-muted">{[courseIdStr && "Course completion · Auto-tracked", notebook && "Digital notebook · AI evaluated", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
       {work.instructions && (notebook ? (
         <div className="mt-5 text-[15px] leading-relaxed text-ink [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-2 [&_h3]:font-semibold [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-brand [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:rounded [&_code]:bg-sunken [&_code]:px-1 [&_mark]:rounded [&_mark]:bg-[#fef08a] [&_mark]:px-1" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} />
       ) : (
