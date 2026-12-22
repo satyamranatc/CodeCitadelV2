@@ -5,7 +5,7 @@ import { Avatar, Button } from "@/components/ui";
 import { whoIsThis } from "@/lib/session";
 export const metadata: Metadata = { title: "Sign in to the app", robots: { index: false } };
 
-/** The phone and Windows apps open this page. Pressing the button is what signs the app in, so a stray link can't. */
+/** The phone and computer apps open this page. Pressing the button is what signs the app in, so a stray link can't. */
 export default async function Connect({ searchParams }: PageProps<"/app/connect">) {
   const sp = await searchParams, challenge = String(sp.challenge ?? ""), state = String(sp.state ?? "");
   if (!/^[\w-]{43}$/.test(challenge) || !/^[\w-]{16,64}$/.test(state)) return <Gate title="Open this from the app"><p className="mt-3 text-muted">Start from the Sign in button in the CodeCitadel app.</p></Gate>;

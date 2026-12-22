@@ -14,7 +14,7 @@ import { isReady, LOOKS, SUBJECTS } from "@/lib/notes";
 import { PATHS } from "@/lib/path";
 import { ROADMAPS, type ArtName } from "@/lib/roadmaps";
 import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
-import { ANDROID_APP, DESCRIPTION, PRIME_STEP, SITE_NAME, SITE_URL, WINDOWS_APP } from "@/lib/site";
+import { ANDROID_APP, DESCRIPTION, MAC_APP, PRIME_STEP, SITE_NAME, SITE_URL, WINDOWS_APP } from "@/lib/site";
 
 export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel by The Prime Step: Learn to Code in Indore", description: "Learn coding with The Prime Step, Indore: live classes, free Python and SQL notes, solved practice problems, code in your browser, and exams with clear feedback." });
 
@@ -144,14 +144,15 @@ export default function Landing() {
       <section id="app" className={`${WIDE} scroll-mt-20 pb-20 sm:pb-28`}>
         <div data-reveal className="grid gap-x-12 overflow-hidden rounded-3xl bg-brand-soft lg:grid-cols-[1fr_34rem]">
           <div className="px-6 py-12 sm:px-14 sm:py-16">
-            <h2 className={`${H2} max-w-[16ch]`}>Your class, on your phone and PC.</h2>
-            <p className="mt-5 max-w-[46ch] text-lg text-muted">The same account, for Android and Windows.</p>
-            <div className="mt-8 flex flex-wrap gap-3"><a href={ANDROID_APP} className={buttonClass("primary", "md", "min-h-13! px-6! text-lg")}>Download for Android</a><a href={WINDOWS_APP} className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>Download for Windows</a></div>
+            <h2 className={`${H2} max-w-[16ch]`}>Your class, on your phone and laptop.</h2>
+            <p className="mt-5 max-w-[46ch] text-lg text-muted">The same account, for Android, Windows and Mac.</p>
+            <div className="mt-8 flex flex-wrap gap-3"><a href={ANDROID_APP} className={buttonClass("primary", "md", "min-h-13! px-6! text-lg")}>Download for Android</a><a href={WINDOWS_APP} className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>Download for Windows</a><a href={MAC_APP} className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>Download for Mac</a></div>
             <details className="group mt-6 max-w-[52ch]">
               <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2.5 font-medium [&::-webkit-details-marker]:hidden">How to install it<span aria-hidden className="text-2xl leading-none text-muted transition-transform group-open:rotate-45">+</span></summary>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-muted marker:font-semibold marker:text-ink">
                 <li>Open the file once it has downloaded.</li>
                 <li>If your phone asks, allow installing apps from your browser. If Windows says it doesn&rsquo;t know the app, choose More info, then Run anyway.</li>
+                <li>On a Mac, drag CodeCitadel to Applications. The first time, macOS says it can&rsquo;t check the app: open System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
                 <li>Sign in as you do here.</li>
               </ol>
               <p className="mt-4 text-muted">On iPhone, open this site in Safari, tap Share, then Add to Home Screen.</p>

@@ -5,6 +5,8 @@ export const PRIME_STEP = "https://www.theprimestep.com/";
 export const ANDROID_APP = "https://github.com/satyamranatc/CodeCitadelV2/releases/latest/download/CodeCitadel.apk";
 /** Always the newest Windows app. It has its own fixed release, so it never takes the Android app's place as the latest one. */
 export const WINDOWS_APP = "https://github.com/satyamranatc/CodeCitadelV2/releases/download/windows-app/CodeCitadel-Setup.exe";
+/** Always the newest Mac app, for Apple and Intel Macs. */
+export const MAC_APP = "https://github.com/satyamranatc/CodeCitadelV2/releases/download/mac-app/CodeCitadel.dmg";
 
 /** The name Google shows above every result, and the end of every page title. */
 export const SITE_NAME = "CodeCitadel by The Prime Step";
