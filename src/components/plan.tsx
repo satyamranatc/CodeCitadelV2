@@ -9,6 +9,8 @@ import { answerDay, markDay, moveDay, removeDay, removePlan, saveDay, startPlan 
 import { ActionButton, Modal, useAction } from "./client";
 import { ArrowRight, Check, HelpCircle, Play, Plus } from "./icons";
 import { AddRecording, Recordings } from "./recording";
+import type { SyllabusLink } from "@/lib/syllabus";
+import { PartLinks } from "./syllabus-road";
 import { Avatar, Badge, Button, cx, Field, LiveDot, Meter, Panel, Ring } from "./ui";
 
 const EVERY_MS = 8000;
@@ -16,7 +18,7 @@ type Change = (call: () => Promise<Result<PlanView>>, then?: () => void) => void
 const go = (id: string) => { const el = document.getElementById(`day-${id}`); if (!el) return; for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true; el.querySelector("details")?.setAttribute("open", ""); el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
 
 /** The syllabus of a class. It keeps asking for changes, so when the teacher starts a class, everyone's page shows it. */
-export function PlanBoard({ classId, first }: { classId: string; first: PlanView }) {
+export function PlanBoard({ classId, first, links = {} }: { classId: string; first: PlanView; /** Where to read, practise and test each part. */ links?: Record<string, SyllabusLink[]> }) {
   const [plan, setPlan] = useState(first), changes = useRef(0), { pending, run } = useAction();
   useEffect(() => {
     let stop = false;
@@ -69,7 +71,7 @@ export function PlanBoard({ classId, first }: { classId: string; first: PlanView
             <div className="space-y-3">{parts.map(([part, list]) => { const n = list.filter((d) => d.state === "done").length, full = n === list.length; return (
               <Panel key={part} className="overflow-hidden"><details open={part === open} >
                 <summary className="flex min-h-17 items-center gap-4 px-5 py-3 [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1"><span className="block text-lg leading-snug font-semibold">{part || "Classes"}</span><span className="num block text-sm text-muted">{full ? `All ${plural(n, "class", "classes")} done` : n ? `${n} of ${list.length} done` : plural(list.length, "class", "classes")}</span></span>{full ? <Check filled className="size-7 text-brand" aria-label="Done" /> : n > 0 && <span className="w-20"><Meter value={(n / list.length) * 100} label={`${n} of ${list.length} done`} /></span>}</summary>
-                <ol className="border-t border-line">{list.map((d) => <Day key={d.id} day={d} no={days.indexOf(d) + 1} next={d === focus} {...tools} />)}</ol>
+                <ol className="border-t border-line">{list.map((d) => <Day key={d.id} day={d} no={days.indexOf(d) + 1} next={d === focus} {...tools} />)}</ol>{(links[part || "Syllabus"]?.length ?? 0) > 0 && <div className="border-t border-line px-5 py-4"><PartLinks links={links[part || "Syllabus"]!} title={part} /></div>}
               </details></Panel>); })}</div>
             {plan.canEdit && <div className="mt-5 flex flex-wrap gap-2"><DayEditor {...tools} trigger={<Button variant="secondary"><Plus />Add a class at the end</Button>} part={days.at(-1)?.part ?? ""} /><ActionButton variant="quiet" action={removePlan.bind(null, { id: classId })} confirm={{ title: "Remove this syllabus?", body: "The plan, what is marked as done, and every student's answers on it are deleted. This can't be undone.", cta: "Remove syllabus" }}>Remove syllabus</ActionButton></div>}
           </section>

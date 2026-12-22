@@ -31,3 +31,6 @@ export const Hand = line("M8 12.5V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 
 export const MicOff = line("M9 5a3 3 0 0 1 6 0v5M9 9v2a3 3 0 0 0 4.5 2.6M5 11a7 7 0 0 0 11.2 5.6M19 11c0 .8-.1 1.5-.4 2.2M12 18v3M4 3l16 18");
 export const VideoOff = line("M15.5 11V8a2 2 0 0 0-2-2H9.5M5 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8.5a2 2 0 0 0 1.8-1.1M16 11l5-3v8l-2-1.2M3 3l18 18");
 export const ScreenShare = line("M4 4h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 16H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 4ZM8 20h8", "M12 12.5V7.5M9.8 9.5 12 7.3l2.2 2.2");
+export const Globe = icon(P.GlobeIcon, P.GlobeSolidIcon);
+export const Bullets = line("M9 6h11M9 12h11M9 18h11", "M4.5 6h.01M4.5 12h.01M4.5 18h.01"), Numbers = line("M10 6h10M10 12h10M10 18h10", "M4 4.5 5.5 4v4M4 14.2c0-1.6 2.4-1.6 2.4 0 0 1.2-2.4 1.6-2.4 3h2.6");
+export const Marker = line("m9 15 8.5-8.5a2.1 2.1 0 0 0-3-3L6 12v3h3Z", "M4 20h16"), QuoteMark = line("M9.5 7C6.5 8 5 10 5 13.5V17h4.5v-4.5H7M18.5 7c-3 1-4.5 3-4.5 6.5V17h4.5v-4.5H16");

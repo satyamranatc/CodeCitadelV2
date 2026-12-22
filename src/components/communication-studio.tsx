@@ -5,7 +5,8 @@ import type { Lang } from "@/lib/career";
 import { CORE_TOPICS, DEFAULT_LANG, ENGLISH_TOPICS, notesOf, standing, type CommMode, type PastTalk, type TalkNotes } from "@/lib/communication";
 import { fmtAgo, plural } from "@/lib/format";
 import { Modal } from "./client";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
+import { RoadArt } from "./roadmap-art";
 import { ArrowRight, BookOpen, Check, MessageCircle, Mic, RefreshCw, type Icon } from "./icons";
 import { TalkRoom, type TalkPlan } from "./talk-room";
 import { SILENCE, useVoice, VoicePick } from "./voice-pick";
@@ -36,7 +37,7 @@ export function CommunicationStudio({ firstName, firstTopic, talks, children }: 
   );
   return (
     <>
-      <PageHeader title="Communication" lead="Two courses you learn by speaking. The coach listens, corrects you, and opens the next chapter when you are ready."><VoicePick value={voice} onChange={setVoice} /></PageHeader>
+      <PageHeader title="Communication" art={<RoadArt name="bubble" />} lead="Two courses you learn by speaking. The coach listens, corrects you, and opens the next chapter when you are ready."><VoicePick value={voice} onChange={setVoice} /></PageHeader>
       {children}
       <Section title="Just talk" className="mt-12"><p className="-mt-1 mb-4 text-muted">No chapters here. Pick something and have a conversation, as often as you like.</p><div className="grid gap-5 lg:grid-cols-2">
         <Kind mode="english" talks={talks} label="Today’s question" topic={english} another={() => another("english")} start={() => start("english")} />

@@ -1,5 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { forgetFull } from "@/lib/ai";
 import { Attempt, Exam, Feedback, Member, Question } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { FeedbackDoc } from "@/lib/types";
@@ -34,7 +35,7 @@ async function take(over: object = {}) {
 }
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
 // An open exam is for students who follow its teacher.
-beforeEach(async () => { student = who("student"); await Member.create({ _id: student.id, following: [teacher.id] } as object); ai.mockReset(); ai.mockImplementation(async () => reply(good)); });
+beforeEach(async () => { forgetFull(); student = who("student"); await Member.create({ _id: student.id, following: [teacher.id] } as object); ai.mockReset(); ai.mockImplementation(async () => reply(good)); });
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
 test("feedback is written once, saved, and shown to the student and the teacher only", async () => {
@@ -66,6 +67,7 @@ test("when the AI is full it waits, then carries on by itself", async () => {
   ai.mockImplementation(async () => new Response("full", { status: 429 })); const id = await take(); await start(id);
   expect((await see(id)).state).toBe("busy"); const asked = ai.mock.calls.length; await start(id); expect(ai).toHaveBeenCalledTimes(asked);
   await Feedback.updateOne({ _id: id }, { tries: 9, startedAt: new Date(Date.now() - 6 * 60_000) }); expect((await see(id)).state).toBe("todo");
+  forgetFull(); // six minutes later there is room again
   ai.mockImplementation(async () => reply(good)); await start(id); expect((await see(id)).state).toBe("ready");
 });
 test("a writer that died is taken over, and its late answer is ignored", async () => {

@@ -15,16 +15,16 @@ export const metadata: Metadata = { title: TITLE };
 
 export default async function DataLabHub({ searchParams }: PageProps<"/data-lab">) {
   const user = await openLabs();
-  if (!user) return <><PageHeader title={TITLE} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  if (!user) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
-  if (unlock && !unlock.open) return <><PageHeader title={TITLE} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
+  if (unlock && !unlock.open) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
   const staff = isStaffRole(user.role), sp = await searchParams;
-  if (staff && !asStudent(sp)) return <><PageHeader title={TITLE} lead="SQL and Python questions for data students, level by level. Give them as homework inside a class."><SeeAsStudent href="/data-lab" /></PageHeader><ManageView user={user} area="data" path="/data-lab" sp={sp} thing="question" /></>;
+  if (staff && !asStudent(sp)) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} lead="SQL and Python questions for data students, level by level. Give them as homework inside a class."><SeeAsStudent href="/data-lab" /></PageHeader><ManageView user={user} area="data" path="/data-lab" sp={sp} thing="question" /></>;
   const p = await dataPaths(user);
   return (
     <>
       {staff && <BackToManage href="/data-lab" />}
-      <PageHeader title={TITLE} lead="Two paths, level by level. Start with SQL to get data out of a database, then use pandas to open a file, clean it, study it and draw it." />
+      <PageHeader title={TITLE} art={<RoadArt name="database" />} lead="Two paths, level by level. Start with SQL to get data out of a database, then use pandas to open a file, clean it, study it and draw it." />
       <div className="grid gap-5 md:grid-cols-2">{([["sql", p.sql], ["python", p.python]] as const).map(([id, x]) => {
         const t = TRACKS[id];
         return (

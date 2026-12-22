@@ -2,11 +2,12 @@ import "server-only";
 import type { RecordingView } from "@/lib/app-api";
 import { youtubeId } from "@/lib/format";
 import { isLearnerRole } from "@/lib/rbac";
-import { Batch, ClassPlan, Subject } from "@/lib/models";
+import { Batch, ClassPlan } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
-import type { AnyId, BatchDoc, ClassPlanDoc, Id, SubjectDoc } from "@/lib/types";
+import type { AnyId, BatchDoc, ClassPlanDoc, Id } from "@/lib/types";
 import { listClasses } from "./classes";
 import { classWatch, missedDays, myWatch, nameOf } from "./recordings";
+import { syllabusOf } from "./syllabus";
 
 export interface SyllabusSection { title: string; topics: string[] }
 
@@ -17,19 +18,9 @@ export interface LectureView {
 }
 const MOST = 300;
 
-/** The parts and topics a lecture can be marked with: from the class's subject, or else from its day plan. One trip for any number of classes. */
+/** The parts and topics a lecture can be marked with: the class's one syllabus. */
 export async function syllabusSectionsFor(classes: { id: string; subjectId?: AnyId | null }[]): Promise<Record<string, SyllabusSection[]>> {
-  if (!classes.length) return {};
-  const [subjects, plans] = await Promise.all([
-    Subject.find({ _id: { $in: classes.flatMap((c) => c.subjectId ?? []) } }).select("modules").lean<Pick<SubjectDoc, "_id" | "modules">[]>(),
-    ClassPlan.find({ _id: { $in: classes.map((c) => c.id) } }).select("days.part days.title days.order").lean<(Pick<ClassPlanDoc, "days"> & { _id: Id })[]>(),
-  ]);
-  const inOrder = <T extends { order?: number }>(rows: T[]) => [...rows].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), subjectOf = new Map(subjects.map((x) => [String(x._id), x])), planOf = new Map(plans.map((x) => [String(x._id), x]));
-  return Object.fromEntries(classes.map(({ id, subjectId }) => {
-    const own = inOrder(subjectOf.get(String(subjectId))?.modules ?? []).map((m) => ({ title: m.title.trim(), topics: (m.roadmapSteps ?? []).map((t) => t.trim()).filter(Boolean) }));
-    const planned = [...Map.groupBy(inOrder(planOf.get(id)?.days ?? []).filter((d) => d.title?.trim()), (d) => (d.part || "Syllabus").trim())].map(([title, days]) => ({ title, topics: days.map((d) => d.title.trim()) }));
-    return [id, (own.length ? own : planned).filter((x) => x.title && x.topics.length)];
-  }));
+  return Object.fromEntries([...await syllabusOf(classes)].map(([id, s]) => [id, s.parts.map((p) => ({ title: p.title, topics: p.topics.map((t) => t.title) }))]));
 }
 
 /** Everything there is to watch in somebody's own classes, the newest first. `only` is one class whose page has already let them in. Management looks after people, not lessons, so there is nothing here for them. */

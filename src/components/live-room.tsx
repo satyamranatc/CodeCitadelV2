@@ -14,6 +14,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, Video, X } from "./icons";
 import Link from "./link";
 import { LabTab, type Shared } from "./live-lab";
+import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
 import { usePeers } from "./use-peers";
 
@@ -91,7 +92,7 @@ export function LiveLobby({ classId, teacherName, schedule, video, canTeach, arc
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
   return (
     <Panel className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
-      <span className="grid size-16 shrink-0 place-items-center rounded-3xl bg-brand-soft text-brand-strong sm:size-20"><Video className="size-8 sm:size-10" aria-hidden /></span>
+      <RoadArt name="editor" className="size-20 shrink-0 sm:size-28" />
       <div className="min-w-0 flex-1">
         <h2 className="text-2xl">{canTeach ? "Start a live class" : "No class right now"}</h2>
         <p className="mt-1 max-w-[60ch] text-muted">{canTeach ? archived ? "This class is archived. Restore it in Settings to go live." : `${video ? "Your screen and voice, questions" : "Questions"}, chat and a coding lab in one place. Students get a notification, and attendance marks itself as they join.` : `When ${teacherName} starts the class, this page takes you there by itself.`}</p>

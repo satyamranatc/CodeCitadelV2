@@ -7,7 +7,7 @@ import { notesOf, type TalkNotes } from "@/lib/communication";
 import { NEED, percentOf, placeOf, type Chapter, type Course, type Place } from "@/lib/speaking/rules";
 import { SUBJECTS } from "@/lib/speaking/subjects";
 import { Notes } from "./communication-studio";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { ArrowRight, Check, ChevronLeft, Mic, X } from "./icons";
 import { RoadArt } from "./roadmap-art";
 import { TalkRoom, type TalkPlan } from "./talk-room";

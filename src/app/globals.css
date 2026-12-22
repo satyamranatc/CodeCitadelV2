@@ -199,3 +199,40 @@ html[data-focus]:has([data-workspace]) {
 @keyframes ae-bit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--x), var(--y)); } }
 @keyframes ae-juggle { from { transform: translate(-30px, 34px); } 25% { transform: translate(-17px, 4px); } 50% { transform: translate(0, -8px); } 75% { transform: translate(17px, 4px); } to { transform: translate(30px, 34px); } }
 @keyframes ae-z { from { opacity: 0; transform: translate(-3px, 6px); } 50% { opacity: 1; } to { opacity: 0; transform: translate(4px, -8px); } }
+
+/* Characters look at the pointer and blink now and then, on every page. Eyes (eyes.tsx) sets --ex and --ey on each `looks`. */
+.looks .face { translate: calc(var(--ex, 0) * 4.5px) calc(var(--ey, 0) * 4px); transition: translate 160ms ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .looks .eye { transform-box: fill-box; transform-origin: center; animation: blink 5.2s var(--blink, 0s) infinite; }
+}
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+
+/* Notebook paper. Every line of writing is 2rem tall, so words always sit on the ruled lines. */
+.paper { --sheet: #ffffff; --rule: #e3ecf8; --edge: #fca5a5; --pen: #0f172a; --hi: #fef08a; color: var(--pen); background-color: var(--sheet); background-image: linear-gradient(transparent calc(100% - 1px), var(--rule) calc(100% - 1px)); background-size: 100% 2rem; background-position-y: 0.15rem; }
+.paper-cream { --sheet: #fffdf6; --rule: #efe4ce; --edge: #f3b3b3; --pen: #2c2520; }
+.paper-sky { --sheet: #f6f8ff; --rule: #dde5fb; --edge: #a5b4fc; }
+.paper-grid { --sheet: #fbfcfe; --rule: #e6eaf3; --edge: transparent; background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px), linear-gradient(transparent calc(100% - 1px), var(--rule) calc(100% - 1px)); background-size: 2rem 2rem; }
+.dark .paper { --sheet: #101014; --rule: #22222b; --edge: #5b2a35; --pen: #f1f5f9; --hi: #5c4a0c; }
+.dark .paper-cream { --sheet: #17130c; --rule: #2b2417; --pen: #f5ecdc; }
+.dark .paper-sky { --sheet: #0e1020; --rule: #1f2340; --edge: #3730a3; }
+.dark .paper-grid { --edge: transparent; }
+.paper-writing { font-size: 1.0625rem; line-height: 2rem; overflow-wrap: anywhere; }
+.paper-writing :is(p, div, ul, ol, li, h2, h3, h4, blockquote, pre) { margin: 0; line-height: 2rem; }
+.paper-writing :is(h1, h2) { font-size: 1.375rem; font-weight: 650; letter-spacing: -0.01em; color: inherit; }
+.paper-writing :is(h1, h2):not(:first-child) { margin-top: 2rem; }
+.paper-writing :is(h3, h4) { font-size: 1.125rem; font-weight: 650; color: inherit; }
+.paper-writing ul { list-style: disc; padding-left: 1.5rem; }
+.paper-writing ol { list-style: decimal; padding-left: 1.5rem; }
+.paper-writing blockquote { padding-left: 0.875rem; box-shadow: inset 3px 0 0 var(--brand-mid); }
+.paper-writing :is(code, pre) { font-family: var(--font-mono), monospace; font-size: 0.9375rem; background: color-mix(in srgb, var(--pen) 8%, transparent); }
+.paper-writing code { border-radius: 0.375rem; padding: 0.125rem 0.375rem; }
+.paper-writing pre { border-radius: 0.5rem; padding-inline: 0.75rem; white-space: pre-wrap; }
+.paper-writing mark { border-radius: 0.25rem; padding-inline: 0.125rem; color: inherit; background: var(--hi); }
+.paper-writing hr { height: 2rem; border: 0; background: linear-gradient(var(--edge), var(--edge)) center / 100% 2px no-repeat; }
+.writing { line-height: 1.7; }
+.writing :is(p, ul, ol, blockquote):not(:last-child) { margin-bottom: 0.625rem; }
+.writing ul { list-style: disc; padding-left: 1.25rem; }
+.writing ol { list-style: decimal; padding-left: 1.25rem; }
+.writing :is(h2, h3) { font-size: 1.125rem; margin: 0.75rem 0 0.375rem; }
+.writing blockquote { padding-left: 0.875rem; box-shadow: inset 3px 0 0 var(--brand-mid); }
+.writing :is(code, pre) { font-family: var(--font-mono), monospace; font-size: 0.9375em; background: var(--sunken); border-radius: 0.375rem; padding: 0.125rem 0.375rem; }

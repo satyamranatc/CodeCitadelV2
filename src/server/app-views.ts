@@ -18,11 +18,14 @@ import type { AnnouncementDoc, AttemptDoc, ClassworkDoc, ExamDoc, LinkItem, Note
 import { COURSE_LEVELS, pageOfNotes } from "@/lib/courses";
 import { planOfGraph } from "@/lib/graph-plan";
 import type { Block } from "@/lib/notes-types";
-import { isLearnerRole } from "@/lib/rbac";
+import { DOMAINS, domainOf } from "@/lib/news";
+import { notebookHtmlToText } from "@/lib/notebook-templates";
+import { isLearnerRole, seesInstitute } from "@/lib/rbac";
 import { findClass, listClasses, progressIn, subjectOf } from "./classes";
 import { commentsFor } from "./comments";
 import { attendance, labs, reminders, studentDay, teacherDay, timetable } from "./app-day";
 import { activity, around, feed, inExam, onePost, profile, refuseInExam, repliesTo, reported } from "./community";
+import { courseProgressFor } from "./course-homework";
 import { courseFor, courses, learnersOf, lessonFor, type CourseCard } from "./courses";
 import { examsForStudent, resultsForStudent, studentHome, teacherHome } from "./dashboard";
 import { findExam, ownsExam, studentCanOpen } from "./exams";
@@ -32,6 +35,8 @@ import { leaderboard } from "./leaderboard";
 import { activeSession } from "./live";
 import { logicSummary, workbook } from "./logic";
 import { aethriaFor, chatRows, chatWith, messagesShut, unreadChats } from "./messages";
+import { attendanceHome, managementHome } from "./management";
+import { newsFor } from "./news";
 import { performanceOf } from "./performance";
 import { planChoices, planView } from "./plan";
 import { reportFor } from "./report";
@@ -56,6 +61,8 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
     case "home": return home(user);
     case "classes": return id ? classView(user, id, q, part, sub) : listClasses(user);
     case "timetable": return timetable(user);
+    case "news": return news(q);
+    case "institute": return seesInstitute(user) ? institute(user) : null;
     case "labs": await refuseLocked(user); return labs(user);
     case "practice": await refuseLocked(user); return practice(user, q.get("stage"));
     case "reminders": return reminders(user);
@@ -114,6 +121,21 @@ async function practice(user: ReadyUser, stage: string | null): Promise<A.Practi
 async function oldApp(): Promise<A.HomeCard[]> {
   if ((await headers()).has("x-app-version") || !isNewer(APP_VERSION, "1.3.0")) return [];
   return [{ kind: "notice", key: `app${APP_VERSION}`, href: GET_APP, className: "App update", author: "CodeCitadel", title: "A new version of the app is ready", text: "Press the button below to download it, then open the file to install it over this one. You stay signed in, and from then on most updates arrive by themselves.", at: new Date().toISOString() }];
+}
+async function news(q: URLSearchParams): Promise<A.NewsPage> {
+  const domain = DOMAINS.find((d) => d.id === q.get("about"))?.id ?? null, { list, more } = await newsFor(domain, Math.min(50, Math.max(0, Number(q.get("page")) || 0)));
+  return { more, domains: DOMAINS.map(({ id, name }) => ({ id, name })), list: list.map((n) => ({ url: n.url, domain: n.domain, about: domainOf(n.domain).name, art: domainOf(n.domain).art, title: n.title, summary: n.summary, why: n.why, official: n.official, sites: [{ from: n.from, url: n.url }, ...n.also], at: n.at })) };
+}
+async function institute(user: ReadyUser): Promise<A.Institute> {
+  const [d, att] = await Promise.all([managementHome(user, ""), attendanceHome()]);
+  const todo: [number, string, string, string, boolean][] = [
+    [d.waiting, "Teachers waiting to be let in", "Approve them to let them work", "/admin/people", false], [att.calls.length, "Students missing class", "Three in a row, or below 75%", "/attendance", true],
+    [d.low.length, "Students low in exams", "Below 50% over two exams or more", "/exams", true], [d.quiet.length, "Students who didn't practise", "Nothing in the last seven days", "/students?show=quiet", false],
+  ];
+  return {
+    came: att.percent, practise: d.practising, score: d.average, todo: todo.filter(([n]) => n > 0).map(([count, title, sub, href, bad]) => ({ count, title, sub, href, bad })),
+    teachers: d.teachers.map((t) => ({ id: t.id, name: t.name, photo: t.photo, classes: t.classes, students: t.students, came: t.came, practise: t.practising, score: t.average })),
+  };
 }
 async function home(user: ReadyUser): Promise<A.Home> {
   const week = (w: { at: Date | string; title: string; href: string; what: string }[]) => w.map((x) => ({ ...x, at: at(x.at) }));
@@ -185,12 +207,15 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
     // Only the students who wrote something privately, so a big class doesn't mean a query each.
     const asked = teach ? (await Comment.distinct("privateFor", { parent: sub, privateFor: { $ne: null } })).map(String) : [];
     const asides = new Map(await Promise.all(asked.map(async (s) => [s, (await commentsFor([w._id], viewer, s)).get(sub) ?? []] as const)));
-    const byStudent = new Map(subs.map((s) => [String(s.student), s])), hw = w.practice?.length ? await progressOf(w, canTeach ? people.map((p) => String(p._id)) : [user.id]) : null, own = hw && !canTeach ? hw.of(user.id) : null;
+    const byStudent = new Map(subs.map((s) => [String(s.student), s])), hw = w.practice?.length ? await progressOf(w, canTeach ? people.map((p) => String(p._id)) : [user.id]) : null, own = hw && !canTeach ? hw.of(user.id) : null, review = subs[0]?.aiReview;
+    const lessons = w.courseId ? await courseProgressFor(w, canTeach ? people.map((p) => String(p._id)) : [user.id]) : null;
     return {
-      id: sub, classId: id, type: w.type, title: w.title, instructions: w.instructions ?? "", links: links(w.links), points: w.points ?? null, due: iso(w.dueAt), allowLate: Boolean(w.allowLate), draft: w.status === "draft", posted: at(w.createdAt),
+      id: sub, classId: id, type: w.type, title: w.title, instructions: w.notebook ? notebookHtmlToText(w.instructions ?? "") : w.instructions ?? "", links: links(w.links), points: w.points ?? null, due: iso(w.dueAt), allowLate: Boolean(w.allowLate), draft: w.status === "draft", posted: at(w.createdAt),
       canTeach, canComment: canTeach || batch.studentsCanComment !== false, comments: pub.get(sub) ?? [], privateComments: priv?.get(sub) ?? [],
       coding: w.code ? { lang: langOf(w.code.lang)?.name ?? w.code.lang, tests: w.code.tests.length } : null,
       homework: hw && { done: own?.done ?? 0, total: hw.items.length, items: hw.items.map((i, n) => ({ key: i.key, title: i.title, about: `${i.kind}, ${i.where}`, href: i.href, state: own?.cells[n]!.state ?? "" as const })), solved: canTeach ? Object.fromEntries(people.map((p) => [String(p._id), hw.of(String(p._id)).done])) : {} },
+      notebook: w.notebook ? { topics: w.notebook.topics ?? [], criteria: w.notebook.criteria ?? [], first: !canTeach && review ? { marks: review.marks, max: review.maxMarks, summary: review.summary } : null } : null,
+      course: lessons && { id: String(w.courseId), title: lessons.course.title, ...(({ done, total, all }) => ({ done, total, all }))(lessons.of(canTeach ? "" : user.id)), finished: canTeach ? people.filter((p) => lessons.of(String(p._id)).all).length : 0 },
       mine: !canTeach && subs[0] ? shape(subs[0]) : null,
       // A student's unfinished draft stays private until they turn it in, as on the website.
       students: people.map((p) => { const s = byStudent.get(String(p._id)); return { id: String(p._id), name: p.name, photo: p.photo, submission: s && s.status !== "draft" ? shape(s) : null, comments: asides.get(String(p._id)) ?? [] }; }),

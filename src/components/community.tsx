@@ -222,7 +222,7 @@ export function PostCard({ post, onGone, whole, eager, hideGroup }: { post: Post
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
       <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
-        <p className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:gap-x-2"><Link href={profileOf(post.author)} className="max-w-full truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
         {!post.isOwn && post.author.id && (post.followingAuthor
           ? <Link href={`/messages/${post.author.id}`} title={`Message ${post.author.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /><span className="max-sm:hidden">Message</span></Link>
           : <FollowButton id={post.author.id} on={false} quiet withMessage />)}

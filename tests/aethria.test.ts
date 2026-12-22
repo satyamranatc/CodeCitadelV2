@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { BIOS, bioOf, SAYS } from "@/lib/aethria-fun";
-import { inCrisis, isHinglish, isTender, LESSONS, onSite, readFeed, tidy } from "@/lib/aethria";
+import { inCrisis, isHinglish, isTender, LESSONS, onSite, tidy } from "@/lib/aethria";
 
 test("words that mean someone may hurt themselves are noticed, and everyday ones aren't", () => {
   for (const t of ["I want to die", "i dont want to live anymore", "I don’t want to live", "thinking about suicide", "mar jana chahta hoon", "mai mar jaunga", "jeena nahi chahti", "khudkushi kar lunga", "मरना चाहता हूँ"]) expect(inCrisis(t), t).toBe(true);
@@ -19,10 +19,8 @@ test("links, marks and labels the AI adds are taken out, and long answers end at
   expect(tidy(`${"One two three. ".repeat(20)}`, 100)).toMatch(/three\.$/);
   expect(tidy("a ".repeat(200), 50).length).toBeLessThanOrEqual(51);
 });
-test("a feed only gives stories that link to its own site", () => {
-  const item = (link: string, about = "An explanation that is long enough to be worth retelling to students, with something in it to learn from.") => `<item><title><![CDATA[ How &amp; why ]]></title><description><![CDATA[<p>${about}</p>]]></description><link>${link}</link></item>`;
-  expect(readFeed(`<rss>${item("https://www.web.dev/a?utm=1")}${item("https://evil.example/web.dev")}${item("javascript:alert(1)")}${item("https://web.dev/b", "Short.")}</rss>`, "web.dev", "web.dev").map((s) => [s.title, s.url])).toEqual([["How & why", "https://www.web.dev/a"]]);
-  expect(readFeed(`<feed><entry><title>T</title><link rel="alternate" href="https://realpython.com/x/"/><summary>${"word ".repeat(30)}</summary></entry></feed>`, "realpython.com", "Real Python")).toHaveLength(1);
+test("a link is only taken from the site it should be on", () => {
+  expect(onSite("https://www.web.dev/a?utm=1", "web.dev")).toBe("https://www.web.dev/a"); expect(onSite("https://evil.example/web.dev", "web.dev")).toBe(""); expect(onSite("javascript:alert(1)", "web.dev")).toBe("");
   expect(onSite("http://web.dev/x", "web.dev")).toBe(""); expect(onSite("https://notweb.dev/x", "web.dev")).toBe("");
 });
 test("every lesson has its own link", () => { expect(new Set(LESSONS.map((l) => l.url)).size).toBe(LESSONS.length); for (const l of LESSONS) expect(l.url).toMatch(/^https:\/\//); });

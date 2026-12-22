@@ -11,3 +11,7 @@ export function lowEffort(text: string) {
   const real = words.filter((w) => { const s = squash(w); return !EMPTY.has(w) && !EMPTY.has(s) && !/^\d+$/.test(w) && !MASH.test(w); });
   return real.join("").length < 6;
 }
+
+/** A short, kind reply made only of these words. Nothing hurtful can be built from them, so it goes up without asking the AI. */
+const KIND = new Set("thanks thank thankyou thx ty you so much very a lot nice good great awesome amazing super cool helpful work job done well keep it up congrats congratulations welcome best of luck all the same here yes ok okay got this that works worked now for me sir maam mam bhai bro sis di really its and is shukriya dhanyavaad dhanyawad bahut badhiya accha acha mast sahi hai".split(" "));
+export const plainThanks = (text: string) => { const w = text.toLowerCase().replace(/['’]/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []; return w.length > 0 && w.length <= 10 && !/[^\p{L}\p{M}\s'’.,!?]/u.test(text) && w.every((x) => KIND.has(x)); };

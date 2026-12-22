@@ -4,7 +4,10 @@ import {
   DEFAULT_CRITERIA,
   NOTEBOOK_TEMPLATES,
   notebookHtmlToText,
+  NOTEBOOK_SHELVES,
   sanitizeNotebookHtml,
+  topicParts,
+  topicProgress,
 } from "@/lib/notebook-templates";
 
 describe("notebook templates and sanitizer", () => {
@@ -49,5 +52,30 @@ describe("notebook templates and sanitizer", () => {
     expect(text).toContain("AI chatbots help users & answer questions fast.");
     expect(text).toContain("24/7 support");
     expect(countWords(text)).toBe(11);
+  });
+
+  it("leaves nothing a browser could run, however the tag is written", () => {
+    for (const bad of ['<svg/onload=alert(1)>', '<img/src=x/onerror=alert(1)>', '<p title="><img src=x onerror=alert(1)>">hi</p>', '<img src=x onerror=alert(1) ', '<scr<script></script>ipt>alert(1)</script>', '<<p>img src=x onerror=alert(1)>', '<p/onclick=alert(1)>x</p>']) {
+      expect(sanitizeNotebookHtml(bad).match(/<[^>]*>?/g)?.filter((t) => !/^<\/?(p|br \/|hr \/)>$/.test(t)) ?? []).toEqual([]);
+    }
+    expect(sanitizeNotebookHtml("<p>if a &lt; b</p>")).toBe("<p>if a &lt; b</p>");
+  });
+
+  it("takes a list out of the paragraph the browser put it in", () => {
+    expect(sanitizeNotebookHtml("<p>One</p><p><ul><li>a</li></ul></p><p></p>")).toBe("<p>One</p><ul><li>a</li></ul>");
+  });
+
+  it("keeps every template short, clear and on a shelf", () => {
+    expect(new Set(NOTEBOOK_TEMPLATES.map((t) => t.id)).size).toBe(NOTEBOOK_TEMPLATES.length);
+    for (const shelf of Object.keys(NOTEBOOK_SHELVES)) expect(NOTEBOOK_TEMPLATES.some((t) => t.shelf === shelf)).toBe(true);
+    for (const t of NOTEBOOK_TEMPLATES) for (const topic of t.topics) {
+      expect(topic.length).toBeLessThan(110);
+      expect(topicParts(topic).hint, topic).not.toBe("");
+    }
+  });
+
+  it("knows which topics are written, by the words under their heading", () => {
+    const html = `<h2>Joins</h2><p>${"word ".repeat(30)}</p><h2>Indexes</h2><p>short one</p>`;
+    expect(topicProgress(html, ["Joins: inner and left", "2. Indexes — B-tree basics", "Views"]).map((t) => [t.name, t.words, t.done])).toEqual([["Joins", 30, true], ["Indexes", 2, false], ["Views", 0, false]]);
   });
 });

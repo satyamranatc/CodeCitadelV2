@@ -42,9 +42,11 @@ export async function timetable(user: ReadyUser): Promise<A.Timetable> {
 }
 
 /* ---- Attendance ---- */
+/** Phones with an older app know only present, late and absent, and stop on any other word. Newer ones read `how`. */
+const marked = (m: A.Mark | null | undefined) => ({ mark: m === "offline" || m === "online" ? "present" as const : m === "off" ? null : m ?? null, how: m ?? null });
 export async function attendance(user: ReadyUser, batch: ClassDoc, canTeach: boolean, asked: string | null): Promise<A.Attendance> {
   const id = String(batch._id);
-  if (!canTeach) { const { days, held, attended, late, absent, percent } = await myAttendance(id, user.id); return { kind: "mine", held, attended, late, absent, percent, days: days.slice(0, 90).map((d) => ({ day: d.day, at: atNoon(d.day).toISOString(), mark: d.mark, note: d.note ?? "" })) }; }
+  if (!canTeach) { const { days, held, attended, late, absent, percent } = await myAttendance(id, user.id); return { kind: "mine", held, attended, late, absent, percent, days: days.slice(0, 90).map((d) => ({ day: d.day, at: atNoon(d.day).toISOString(), ...marked(d.mark), note: d.note ?? "" })) }; }
   const now = dayKey(new Date()), first = addDays(now, -BACK_DAYS), day = isDay(asked) && asked <= now && asked >= first ? asked : now;
   const [register, all] = await Promise.all([registerFor(batch, day), classAttendance(batch)]), slots = batch.slots ?? [], time = slotsOn(slots, day), known = new Set(all.days.map((d) => d.day));
   // With timings set, the arrows skip the days this class never meets, unless attendance was taken then.
@@ -53,7 +55,7 @@ export async function attendance(user: ReadyUser, batch: ClassDoc, canTeach: boo
   const { kind: _sessionKind, ...reg } = register;
   void _sessionKind;
   return {
-    kind: "take", day, at: atNoon(day).toISOString(), today: day === now, time: time.length ? time.map(span).join(" and ") : slots.length ? "Not a usual class day" : "", before: step(-1), after: step(1), ...reg,
+    kind: "take", day, at: atNoon(day).toISOString(), today: day === now, time: time.length ? time.map(span).join(" and ") : slots.length ? "Not a usual class day" : "", before: step(-1), after: step(1), ...reg, students: reg.students.map((s) => ({ ...s, ...marked(s.mark) })),
     all: all.students.filter((s) => s.percent !== null).sort((a, b) => Number(needsCall(b)) - Number(needsCall(a)) || a.percent! - b.percent! || a.name.localeCompare(b.name)).map((s) => ({ id: s.id, name: s.name, photo: s.photo, percent: s.percent!, low: s.percent! < LOW, sub: s.missedInARow >= 3 ? `Missed the last ${s.missedInARow}` : `Came to ${s.attended} of ${s.held}` })),
   };
 }

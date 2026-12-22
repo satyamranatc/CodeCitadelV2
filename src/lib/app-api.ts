@@ -1,6 +1,10 @@
 /** What the phone app and the server agree on. Types only, so the app can import this file directly. */
 export type Role = "admin" | "management" | "teacher" | "student" | "tester" | "fellowship";
 export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
+/** Tech news Aethria found, twenty at a time. */
+export interface NewsPage { domains: { id: string; name: string }[]; more: boolean; list: { url: string; domain: string; about: string; art: string; title: string; summary: string; why: string; official: boolean; sites: { from: string; url: string }[]; at: string }[] }
+/** The institute at a glance, for management. Percents are null until there is something to count. */
+export interface Institute { came: number | null; practise: number | null; score: number | null; todo: { count: number; title: string; sub: string; href: string; bad: boolean }[]; teachers: { id: string; name: string; photo?: string; classes: number; students: number; came: number | null; practise: number | null; score: number | null }[] }
 export type Tone = "brand" | "warn" | "danger" | "neutral";
 type At = string | null;
 
@@ -44,10 +48,10 @@ export interface TodayRow { key: string; id: string; name: string; teacher: stri
 export interface TeacherDay { next: NextUp; today: TodayRow[]; timed: boolean; away: { student: string; classId: string; name: string; photo?: string; className: string; missed: number }[] }
 export interface Timetable { days: { day: string; at: string; items: { key: string; id: string; name: string; time: string; sub: string }[] }[]; without: { id: string; name: string }[]; classes: number }
 export type Mark = "offline" | "online" | "absent" | "off" | "present" | "late";
-export interface MyAttendance { kind: "mine"; held: number; attended: number; late: number; absent: number; percent: number | null; days: { day: string; at: string; mark: Mark | null; note: string }[] }
+export interface MyAttendance { kind: "mine"; held: number; attended: number; late: number; absent: number; percent: number | null; days: { day: string; at: string; mark: Mark | null; /** The exact mark. Newer servers only. */ how?: Mark | null; note: string }[] }
 export interface TakeAttendance {
   kind: "take"; day: string; at: string; today: boolean; time: string; before: string | null; after: string | null; taken: boolean; held: boolean; note: string;
-  students: { id: string; name: string; photo?: string; roll: string; mark: Mark | null }[]; all: { id: string; name: string; photo?: string; percent: number; low: boolean; sub: string }[];
+  students: { id: string; name: string; photo?: string; roll: string; mark: Mark | null; how?: Mark | null }[]; all: { id: string; name: string; photo?: string; percent: number; low: boolean; sub: string }[];
 }
 export type Attendance = MyAttendance | TakeAttendance;
 interface LabLook { lang: string; short: string; tint: string; href: string }
@@ -76,6 +80,10 @@ export interface Work {
   coding: { lang: string; tests: number } | null;
   /** Homework made of Practice questions. It hands itself in, so there is nothing to send. `done` is the student's own. */
   homework: { done: number; total: number; items: { key: string; title: string; about: string; href: string; state: "done" | "late" | "closed" | "tried" | "none" | "" }[]; solved: Record<string, number> } | null;
+  /** Written notes, kept in the notebook on the website. Newer servers only, like `course`. */
+  notebook?: { topics: string[]; criteria: string[]; first: { marks: number; max: number; summary: string } | null } | null;
+  /** Homework that is a whole course. It hands itself in with the last lesson. `finished` counts the class, for its teacher. */
+  course?: { id: string; title: string; done: number; total: number; all: boolean; finished: number } | null;
   mine: Submission | null; privateComments: Comment[];
   students: { id: string; name: string; photo?: string; submission: Submission | null; comments: Comment[] }[];
 }

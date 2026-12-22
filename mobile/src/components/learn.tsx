@@ -2,7 +2,7 @@ import type { CourseCard, LessonRow } from "@api";
 import { router } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { useView } from "@/lib/api";
-import { useMe } from "@/lib/auth";
+import { learns, useMe } from "@/lib/auth";
 import { plural } from "@/lib/format";
 import { go } from "@/lib/go";
 import { useColors } from "@/lib/theme";
@@ -36,14 +36,14 @@ export function Lessons({ course, sections, done, now, onPick }: { course: strin
 }
 
 /** Everything to learn with. The ones with their own screens open here, and the rest open on the website inside the app. */
-export const LEARN = [["/learn", "Courses", "rocket"], ["/problems", "Practice", "target"], ["/labs", "Labs", "browser"], ["/communication", "Speaking", "bubble"], ["/data-lab", "Data labs", "database"], ["/design", "Design", "palette"], ["/notes", "Notes", "books"], ["/roadmap", "Roadmap", "tree"], ["/projects", "Projects", "blocks"], ["/career", "Career", "cup"]] as const;
+export const LEARN = [["/learn", "Courses", "rocket"], ["/lectures", "Lectures", "editor"], ["/problems", "Practice", "target"], ["/labs", "Labs", "browser"], ["/communication", "Speaking", "bubble"], ["/data-lab", "Data labs", "database"], ["/design", "Design", "palette"], ["/notes", "Notes", "books"], ["/roadmap", "Roadmap", "tree"], ["/projects", "Projects", "blocks"], ["/career", "Career", "cup"], ["/news", "Tech news", "chip"]] as const;
 function Tile({ href, name, art, wide }: { href: string; name: string; art: string; wide?: boolean }) {
   const c = useColors();
   return <Press role="link" label={name} onPress={() => go(href)} style={{ width: wide ? undefined : 92, flexBasis: wide ? "30%" : undefined, flexGrow: wide ? 1 : 0, alignItems: "center", gap: 6, paddingVertical: 14, paddingHorizontal: 6, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}><Art name={art} size={52} /><T size="small" weight="medium" numberOfLines={1} maxFontSizeMultiplier={1.15}>{name}</T></Press>;
 }
-export const LearnGrid = () => <View style={[ui.wrap, { gap: 10 }]}>{LEARN.map(([href, name, art]) => <Tile key={href} wide {...{ href, name, art }} />)}<View style={{ flexBasis: "30%", flexGrow: 1 }} /><View style={{ flexBasis: "30%", flexGrow: 1 }} /></View>;
+export const LearnGrid = () => <View style={[ui.wrap, { gap: 10 }]}>{LEARN.map(([href, name, art]) => <Tile key={href} wide {...{ href, name, art }} />)}</View>;
 /** For the student's home: the course to go on with, and a row of everything else. */
 export function LearnRow() {
-  const next = goOn(useView<CourseCard[]>("courses", 0, 120_000).data), student = useMe().role === "student";
+  const next = goOn(useView<CourseCard[]>("courses", 0, 120_000).data), student = learns(useMe().role);
   return <>{student && next && <GoOn c={next} />}<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>{LEARN.map(([href, name, art]) => <Tile key={href} {...{ href, name, art }} />)}</ScrollView></>;
 }

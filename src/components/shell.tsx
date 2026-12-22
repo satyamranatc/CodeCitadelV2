@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -21,26 +21,27 @@ import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
+const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance", "Attendance", Hand], SHARE: Item = ["/share", "Share with students", Share];
 const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
-    ["", [TALK, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], ["/messages", "Messages", MessageSquare]]],
+    ["", [TALK, NEWS, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], ["/messages", "Messages", MessageSquare]]],
     ["Learn", [COURSES, NOTES, PRACTICE, IDEAS]],
   ],
-  tester: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  student: [["", [HOME, CLASSES, EXAMS, TALK]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
-  management: [["", [HOME, TRACK, TIMES]], ["Institute", [TALK, ["/messages", "Messages", MessageSquare], ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
+  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, ["/messages", "Messages", MessageSquare], NOTES, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
-    ["Students", [TRACK, BOARD, TALK]],
+    ["Students", [TRACK, BOARD, TALK, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
-    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/activity", "Activity log", ShieldCheck]]],
+    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, ["/messages", "Messages", MessageSquare]], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], TALK, ["/admin/people", "People", Users]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, ["/messages", "Messages", MessageSquare]], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
@@ -158,7 +159,7 @@ function SideMenu({ folded, onFold, role, news, name, photo }: { folded: boolean
       <button onClick={() => { setTip(null); onFold(); }} aria-expanded={!folded} aria-controls="side-menu" aria-label={folded ? "Open the menu" : "Fold the menu"} title={folded ? "Open the menu" : "Fold the menu"} className="absolute top-8 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-muted shadow-sm transition-colors before:absolute before:-inset-2 hover:border-brand hover:text-brand-strong"><ChevronLeft className={cx("size-4 transition-transform duration-300", folded && "rotate-180")} aria-hidden /></button>
       <Link href="/dashboard" aria-label="CodeCitadel home" className="relative mb-5 flex min-h-11 items-center overflow-hidden px-4 pt-2"><span className={words}><Wordmark /></span><Image src="/icon.svg" alt="" width={32} height={32} unoptimized className={cx("absolute left-1/2 size-8 -translate-x-1/2 transition-[opacity,scale] duration-300", !folded && "scale-75 opacity-0")} /></Link>
       <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} news={news} folded={folded} tip={setTip} /></m.nav>
-      {role !== "admin" && !folded && <GetApp />}
+      {role !== "admin" && role !== "management" && !folded && <GetApp />}
       <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
         {folded ? <Link href="/settings" aria-label={`${name}, settings`} className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div>}
         <ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forget}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form>

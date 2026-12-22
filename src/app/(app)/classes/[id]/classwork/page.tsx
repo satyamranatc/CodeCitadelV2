@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClassworkEditor } from "@/components/classwork-forms";
 import { CourseHomeworkModal } from "@/components/course-homework";
 import { ArrowRight } from "@/components/icons";
-import { NotebookAssignmentModal } from "@/components/notebook-ui";
+import { NotebookAssignmentModal } from "@/components/notebook-gallery";
 import { RoadArt } from "@/components/roadmap-art";
 import { Badge, DateTile, Empty, LinkButton, List, Meter, Panel, Row, Section } from "@/components/ui";
 import { KINDS, kindOf, WorkArt, type Kind } from "@/components/work-art";
@@ -13,6 +13,7 @@ import type { ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
 import { courseDoneIn } from "@/server/course-homework";
 import { doneIn } from "@/server/homework";
+import { syllabusOf } from "@/server/syllabus";
 export const metadata: Metadata = { title: "Homeworks & Assignments" };
 
 /** One thing a teacher can give. The whole tile opens its form. */
@@ -49,6 +50,7 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
       const n = handed(w).length, m = toMark(w), said = `${n} of ${here.size} ${w.practice?.length || w.courseId ? "finished" : "turned in"}`;
       return <span className="flex w-32 flex-col gap-1.5 text-sm text-muted sm:w-40"><span className="num flex justify-between gap-2"><span>{n} of {here.size}</span>{m > 0 && <span className="font-medium text-gold">{m} to mark</span>}</span><Meter value={(n / here.size) * 100} label={said} /></span>;
     };
+    const chapters = ((await syllabusOf([{ id, subjectId: batch.subjectId }])).get(id)?.parts ?? []).filter((p) => p.topics.length).map((p) => ({ title: p.title, topics: p.topics.map((t) => t.title) }));
     const groups = ["", ...topics].map((t) => [t, work.filter((w) => (w.topic || "") === t)] as const).filter(([, g]) => g.length);
     return (
       <div className="space-y-8 sm:space-y-10">
@@ -57,7 +59,7 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
             <ClassworkEditor homework classId={id} topics={topics} trigger={tile("practice", "Homework", "Pick questions from Practice. They mark themselves.")} />
             <ClassworkEditor notes={user.role === "admin"} classId={id} topics={topics} trigger={tile("assignment", "Assignment", "Write your own, or set a coding problem.")} />
             <CourseHomeworkModal classId={id} topics={topics} trigger={tile("course", "Course", "Students finish the lessons. You see how far they are.")} />
-            <NotebookAssignmentModal classId={id} topics={topics} trigger={tile("notebook", "Notebook", "Start from a ready template. AI checks the answers.")} />
+            <NotebookAssignmentModal classId={id} topics={topics} chapters={chapters} trigger={tile("notebook", "Notebook", "Written notes. Pick a template or a syllabus chapter.")} />
           </div>
         </section>
         {total > 0 && <Panel className="flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">

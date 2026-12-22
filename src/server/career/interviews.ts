@@ -61,7 +61,7 @@ export async function startInterview(user: ReadyUser, input: { role: string; foc
   if (input.focus === "resume" && !resume) throw new UserError("Choose a resume for this kind of interview.");
   if ((await Interview.countDocuments({ _id: allOf(user) })) >= MOST) throw new UserError("You have a lot of interviews saved. Delete a few old ones first.");
   const about = resume ? withoutContacts(resume.text).slice(0, ABOUT) : "", base = { ...input, name: user.name, about }, fence = `DOC_${crypto.randomUUID()}`;
-  const first = await askGroq(ask, system(base), `${setting(base, fence)}\n\n${ASK.opening}\nReturn ${SHAPE}`, { quick: true });
+  const first = await askGroq(ask, system(base), `${setting(base, fence)}\n\n${ASK.opening}\nReturn ${SHAPE}`, { quick: true, job: "Career" });
   const id = String(new Types.ObjectId());
   await Interview.create({ _id: ownId(user, id), ...base, turns: [turnOf({ ...first, followUp: false }, "opening")] } as object);
   return id;
@@ -97,14 +97,14 @@ export async function answerTurn(user: ReadyUser, id: string, n: number, said: {
   const judge = `Judge only answer ${n + 1}. "score" is 0 to 10: 0 nothing relevant, 3 vague or mostly wrong, 5 partly right, 7 good, 9 or more excellent and rare. ${HARDNESS[levelOf(d.level)].mark} "good" and "missing" speak to the student as "you", never "he" or "she". "good" is one sentence on what worked, or "" if nothing did. "missing" is one sentence on what was wrong or left out. "better" is what the student could have said instead, in the student's own voice as "I", in 2 to 4 spoken sentences${turn.kind === "technical" ? "" : ", with a [bracket] wherever it needs a fact you don't have"}.`;
   const prompt = `${setting(d, fence)}\n\nThe interview so far:\n${soFar(d.turns, fence)}\n\n${judge}\n`;
   let result: z.output<typeof verdict>, next: Turn | null = null;
-  if (last) result = await askGroq(verdict, system(d), `${prompt}Return {"score", "good", "missing", "better"}`, { quick: true });
+  if (last) result = await askGroq(verdict, system(d), `${prompt}Return {"score", "good", "missing", "better"}`, { quick: true, job: "Career" });
   else {
     const r = await askGroq(judgeAndAsk, system(d), `${prompt}
 Then write question ${n + 2} of ${d.length}. Start with a short human reaction to something they actually said, then ask. Don't say whether it was right, don't praise emptily, and don't start the same way twice.
 ${turn.followUp ? "Move on to a new topic." : `If the answer was interesting, vague or half right, ask a follow-up that digs into what they just said (if it stopped mid-thought, invite them to finish), and set "followUp" to true. Otherwise move on:`}
 ${ASK[kind]}
 Adjust to them within the level: harder after a strong answer, simpler after a weak one. If they said they don't know, reassure them in two or three words and move on. Never repeat a question or topic already covered, except in a follow-up.
-Return {"score", "good", "missing", "better", "next": ${SHAPE}}`, { quick: true });
+Return {"score", "good", "missing", "better", "next": ${SHAPE}}`, { quick: true, job: "Career" });
     result = r; next = turnOf({ ...r.next, followUp: r.next.followUp && !turn.followUp }, r.next.followUp && !turn.followUp ? turn.kind : kind);
   }
   const mark = said.text || turn.answer ? result.score : 0, { good, missing, better } = result;

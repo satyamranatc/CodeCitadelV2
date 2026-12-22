@@ -4,7 +4,7 @@ import { testsKey } from "@/lib/checks";
 import { Batch, Classwork, DataLab, Design, Solve, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { ClassworkDoc, Role } from "@/lib/types";
-import { joinClass, returnWork, saveClasswork, saveWork } from "@/server/actions/classes";
+import { joinClass, keepNotebook, returnWork, saveClasswork, saveWork, unsubmitWork } from "@/server/actions/classes";
 import { judgeDataWork } from "@/server/actions/data-lab";
 import { markBySolved, practiceCatalogue } from "@/server/actions/homework";
 import { judge } from "@/server/actions/logic";
@@ -103,4 +103,20 @@ test("designs and data questions count by their own record, and drafts stay priv
   await DataLab.create({ _id: `${asha.id}:${idIn(sql)}`, user: asha.id, track: "sql", task: idIn(sql), tries: 3, best: 100, solvedAt: new Date(), at: new Date() } as object);
   expect(await c.sub(w, asha)).toBeNull();
   await c.give([design, sql], { classworkId: w }); expect(await c.sub(w, asha)).toMatchObject({ auto: true, grade: 30 });
+});
+
+test("a notebook keeps itself, is handed in and taken back, and an older app can't empty it", async () => {
+  const asha = await make("student"), ravi = await make("student"), c = await room([asha]), w = await c.give([], { notebook: { topics: ["Loops: for and while"], criteria: [], templateId: "", theme: "classic" } }), key = { id: c.id, classworkId: w };
+  const keep = (notebookHtml: string) => keepNotebook({ ...key, notebookHtml, paper: "grid", links: [] });
+  me = ravi; expect(await keep("<p>Hi</p>")).toMatchObject({ ok: false });
+  me = asha; expect(await keep("<h2>Loops</h2><p>Again</p><script>x</script>")).toMatchObject({ ok: true });
+  expect(await c.sub(w, asha)).toMatchObject({ status: "draft", paper: "grid", notebookHtml: "<h2>Loops</h2><p>Again</p>" });
+  // An older phone app sends the words only.
+  expect(await saveWork({ ...key, text: "One <b>\nTwo", links: [], turnIn: true })).toMatchObject({ ok: true });
+  expect(await c.sub(w, asha)).toMatchObject({ status: "turned_in", notebookHtml: "<p>One &lt;b></p><p>Two</p>" });
+  expect(await keep("<p>Late change</p>")).toMatchObject({ ok: false }); expect((await c.sub(w, asha))!.text).toContain("Two");
+  expect(await unsubmitWork(key)).toMatchObject({ ok: true }); expect(await keep("<p>Better</p>")).toMatchObject({ ok: true });
+  expect(await saveWork({ ...key, notebookHtml: "<p>Better</p>", links: [], turnIn: true })).toMatchObject({ ok: true });
+  me = c.teacher; expect(await returnWork({ ...key, studentId: asha.id, grade: 25, feedback: "Good" })).toMatchObject({ ok: true });
+  expect(await c.sub(w, asha)).toMatchObject({ status: "returned", grade: 25, notebookHtml: "<p>Better</p>" });
 });

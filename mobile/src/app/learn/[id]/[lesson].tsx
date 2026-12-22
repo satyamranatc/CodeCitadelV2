@@ -9,7 +9,7 @@ import { Pieces } from "@/components/pieces";
 import { Button, Empty, List, Muted, Ready, Row, Section, Sheet, T, ui, useAct } from "@/components/ui";
 import { Video } from "@/components/video";
 import { act, stale, useView } from "@/lib/api";
-import { useMe } from "@/lib/auth";
+import { learns, useMe } from "@/lib/auth";
 import { openLink } from "@/lib/go";
 import { useColors } from "@/lib/theme";
 
@@ -32,6 +32,6 @@ function Room({ l, id, set, staff }: { l: L; id: string; set: (f: (old: L) => L)
   </View>;
 }
 export default function LessonScreen() {
-  const { id, lesson } = useLocalSearchParams<{ id: string; lesson: string }>(), view = useView<L>(`courses/${id}/${lesson}`, 0, 600_000), staff = useMe().role !== "student", c = useColors();
+  const { id, lesson } = useLocalSearchParams<{ id: string; lesson: string }>(), view = useView<L>(`courses/${id}/${lesson}`, 0, 600_000), staff = !learns(useMe().role), c = useColors();
   return <><Stack.Screen options={{ title: view.data?.course.title ?? "" }} />{view.data ? <Room key={view.data.id} l={view.data} id={id} set={view.set} staff={staff} /> : <View style={{ flex: 1, backgroundColor: c.bg, padding: 16 }}><Ready view={view}>{() => null}</Ready></View>}</>;
 }

@@ -82,7 +82,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
     const sched = scheduleOf(slots, now, isLive);
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
-      teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subjectName.get(String(b.subjectId)) ?? "", students: b.students.length, live: isLive, plan: plans.get(String(b._id)) ?? null,
+      teacherId: String(b.teacherId), teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subjectName.get(String(b.subjectId)) ?? "", students: b.students.length, live: isLive, plan: plans.get(String(b._id)) ?? null,
       slots, scheduleLabel: sched.label, scheduleBucket: sched.bucket,
     };
   });

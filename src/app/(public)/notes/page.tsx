@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Buddy } from "@/components/exam-report";
+import { Buddy } from "@/components/buddy";
 import { HAND, Scribble } from "@/components/hand";
 import Link from "@/components/link";
 import { CarryOn, SubjectBar } from "@/components/notes-progress";

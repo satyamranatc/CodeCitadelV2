@@ -39,6 +39,7 @@ function Screens() {
           <Stack.Screen name="results" options={{ title: "Report card" }} />
           <Stack.Screen name="timetable" options={{ title: "Timetable" }} />
           <Stack.Screen name="practice" options={{ title: "Practice" }} />
+          <Stack.Screen name="news" options={{ title: "Tech news" }} />
           <Stack.Screen name="labs" options={{ title: "Labs" }} />
           <Stack.Screen name="leaderboard" options={{ title: "Leaderboard" }} />
           <Stack.Screen name="profile" options={{ title: "Your details" }} />

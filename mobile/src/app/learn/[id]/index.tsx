@@ -6,13 +6,13 @@ import { Check } from "@/components/icons";
 import { howLong, Lessons, openLesson } from "@/components/learn";
 import { Avatar, Badge, Button, Card, List, Meter, Muted, Page, Ready, Row, Section, T, ui } from "@/components/ui";
 import { useView } from "@/lib/api";
-import { useMe } from "@/lib/auth";
+import { learns, useMe } from "@/lib/auth";
 import { plural } from "@/lib/format";
 import { openWeb } from "@/lib/go";
 import { useColors } from "@/lib/theme";
 
 export default function Course() {
-  const { id } = useLocalSearchParams<{ id: string }>(), view = useView<CoursePage>(`courses/${id}`), c = useColors(), staff = useMe().role !== "student";
+  const { id } = useLocalSearchParams<{ id: string }>(), view = useView<CoursePage>(`courses/${id}`), c = useColors(), staff = !learns(useMe().role);
   return <Page view={view}><Ready view={view}>{(k) => { const first = k.mine?.next || k.sections[0]?.items[0]?.id; return <>
     <View style={{ gap: 16, padding: 20, borderRadius: 22, backgroundColor: c.brandSoft }}>
       <View style={{ flexDirection: "row", gap: 10 }}><View style={{ flex: 1, gap: 4 }}><T weight="medium" color={c.brandStrong}>{k.topic}</T><T size="h1">{k.title}</T>{!k.published && <Badge tone="warn">Draft, hidden from students</Badge>}</View><Art name={k.art} size={92} /></View>

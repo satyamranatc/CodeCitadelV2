@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { Citadel } from "@/components/citadel";
 import Link from "@/components/link";
-import { Look } from "@/components/landing/look";
 import { RoadArt } from "@/components/roadmap-art";
 import { Story } from "@/components/story";
 import { buttonClass, LinkButton } from "@/components/ui";
@@ -80,39 +79,39 @@ export default function Landing() {
       </Story>
 
       <section className={`${WIDE} pt-12 lg:pt-28`}>
-        <Look data-reveal className="rounded-[2rem] bg-brand-soft px-4 py-12 text-center sm:px-10 sm:py-16">
+        <div data-reveal className="rounded-[2rem] bg-brand-soft px-4 py-12 text-center sm:px-10 sm:py-16">
           <h2 className={H2}>Free notes, from friendly faces</h2>
           <p className="mx-auto mt-5 max-w-[46ch] text-balance text-lg text-muted sm:text-xl">{CHAPTERS} chapters in simple English, with drawings. No account needed.</p>
-          <ul className="mx-auto mt-10 flex max-w-5xl flex-wrap justify-center gap-y-5 md:flex-nowrap">{READY.map((s, i) => (
+          <ul className="mx-auto mt-10 flex max-w-5xl flex-wrap justify-center gap-y-5 md:flex-nowrap">{READY.map((s) => (
             <li key={s.slug} className="w-1/3 sm:w-1/4 md:w-auto md:flex-1"><Link href={`/notes/${s.slug}`} className="group block rounded-2xl px-1 pb-2">
-              <span data-look className="block" style={{ "--blink": `${i * 0.7}s` } as React.CSSProperties}><RoadArt name={LOOKS[s.slug]![0]} className="mx-auto w-full max-w-24 transition-transform duration-300 ease-out group-hover:-translate-y-1.5 sm:max-w-28" /></span>
+              <span className="block"><RoadArt name={LOOKS[s.slug]![0]} className="mx-auto w-full max-w-24 transition-transform duration-300 ease-out group-hover:-translate-y-1.5 sm:max-w-28" /></span>
               <span className="mt-1 block font-medium leading-tight group-hover:underline group-hover:underline-offset-4">{s.name.replace(/ for .*/, "").replace("Generative AI", "Gen AI")}</span>
             </Link></li>
           ))}</ul>
-        </Look>
+        </div>
       </section>
 
       <section className={`${WIDE} ${GAP}`}>
-        <Look data-reveal className="grid items-center gap-x-20 gap-y-12 lg:grid-cols-2">
+        <div data-reveal className="grid items-center gap-x-20 gap-y-12 lg:grid-cols-2">
           <div>
             <h2 className={H2}><span className="block">Don&rsquo;t just read it.</span> Play with it.</h2>
             <p className="mt-5 max-w-[44ch] text-lg text-muted sm:text-xl">Courses are made of small scenes you can touch. Pass a short test, and the next level opens.</p>
             <p className="mt-8"><LinkButton href="/login?as=student&returnTo=/learn" className="min-h-13! px-6! text-lg">Start a course</LinkButton></p>
           </div>
           <ul className="space-y-7">{PATHS.map((p) => (
-            <li key={p.id} className="flex items-center gap-5 sm:gap-7"><span data-look className="shrink-0"><RoadArt name={p.art} className="size-20 sm:size-24" /></span><div><h3 className="text-xl sm:text-2xl">{p.name}</h3><p className="mt-1 text-lg text-muted">{p.line}</p></div></li>
+            <li key={p.id} className="flex items-center gap-5 sm:gap-7"><span className="shrink-0"><RoadArt name={p.art} className="size-20 sm:size-24" /></span><div><h3 className="text-xl sm:text-2xl">{p.name}</h3><p className="mt-1 text-lg text-muted">{p.line}</p></div></li>
           ))}</ul>
-        </Look>
+        </div>
       </section>
 
       <section className={WIDE}>
-        <Look data-reveal>
+        <div data-reveal>
           <h2 className={H2}>A little every day</h2>
           <p className="mt-5 max-w-[46ch] text-lg text-muted sm:text-xl">Ten minutes is enough. Your answer is checked on the spot, and your homework comes from here too.</p>
           <ul className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-10 lg:grid-cols-4">{DAILY.map(([art, name, what]) => (
-            <li key={name}><span data-look className="block"><RoadArt name={art} className="-ml-2 size-20 sm:size-24" /></span><h3 className="mt-3 text-xl">{name}</h3><p className="mt-1 text-muted">{what}</p></li>
+            <li key={name}><span className="block"><RoadArt name={art} className="-ml-2 size-20 sm:size-24" /></span><h3 className="mt-3 text-xl">{name}</h3><p className="mt-1 text-muted">{what}</p></li>
           ))}</ul>
-        </Look>
+        </div>
       </section>
 
       <section className={`${WIDE} ${GAP}`}>

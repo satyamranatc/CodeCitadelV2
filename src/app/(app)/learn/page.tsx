@@ -26,7 +26,7 @@ export default async function Courses({ searchParams }: PageProps<"/learn">) {
   return (
     <>
       {staff && <BackToManage href="/learn" />}
-      <PageHeader title="Courses" lead="Pick a world and go through it level by level. You touch everything, a guide helps you, and a small test ends each chapter." />
+      <PageHeader title="Courses" art={<RoadArt name="browser" />} lead="Pick a world and go through it level by level. You touch everything, a guide helps you, and a small test ends each chapter." />
       <ul className="grid gap-5 lg:grid-cols-3">{worlds.filter((w) => !EDITORS.has.includes(w.id)).map((w) => <li key={w.id}><World w={w} on={w.id === now?.id} /></li>)}<li><ShelfCard list={worlds.filter((w) => EDITORS.has.includes(w.id))} /></li></ul>
       <section id="teachers" className="mt-14 scroll-mt-6"><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl">From your teachers</h2><p className="mt-1 text-muted">Lessons to watch or read, recorded at your institute.</p></div></div>
         <Videos list={all} topic={typeof sp.topic === "string" ? sp.topic : ""} staff={staff} /></section>

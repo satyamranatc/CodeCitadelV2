@@ -7,7 +7,7 @@ import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./
 import type { Types } from "mongoose";
 import type { Place } from "./speaking/rules";
 import type { PermissionOverrides, Role } from "./rbac";
-import type { NotebookAiReview, NotebookConfig } from "./notebook-templates";
+import type { NotebookAiReview, NotebookConfig, NotebookTheme } from "./notebook-templates";
 
 export type Id = Types.ObjectId;
 export type AnyId = Id | string;
@@ -265,6 +265,8 @@ export interface SubmissionDoc {
   auto?: boolean;
   /** Rich HTML content authored in the digital notebook (sanitized). */
   notebookHtml?: string;
+  /** The paper this student chose. Empty means the teacher's choice. */
+  paper?: NotebookTheme | "";
   /** AI evaluation of a notebook submission. */
   aiReview?: NotebookAiReview | null;
 }
@@ -326,3 +328,4 @@ export interface FeedbackDoc {
   startedAt: Date; tries: number; content?: FeedbackContent | null; withAnswers: boolean; basis: string; readyAt?: Date | null;
 }
 export interface DeletionRequestDoc { _id: Id; at: Date }
+export interface NewsDoc { _id: string; domain: string; title: string; summary: string; why: string; from: string; official: boolean; also: { from: string; url: string }[]; notes: string; at: Date; found: Date; posted: boolean }

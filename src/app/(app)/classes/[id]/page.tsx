@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
+import { RichInline } from "@/components/community";
 import { Comments, Composer, DeletePost } from "@/components/stream";
 import { Avatar, Badge, cx, DateTile, Empty, LinkButton, LiveDot, Panel } from "@/components/ui";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
@@ -52,7 +53,7 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
                   {canTeach && <DeletePost classId={id} id={String(p._id)} />}
                 </div>
                 {titled && <h2 className="mb-1">{p.title}</h2>}
-                <p className="prose-text">{p.message}</p>
+                <p className="prose-text"><RichInline text={p.message} /></p>
                 {isLivePost && (
                   <div className="mt-4">
                     <LinkButton href={`/classes/${id}/live`}>Join Live Class</LinkButton>

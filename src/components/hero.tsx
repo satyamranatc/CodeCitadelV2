@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CodeCube } from "./citadel";
 import { DayStage } from "./day-stage";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import "./hero.css";
 
 /** The blocks coming down the light: which language, how far from its middle, how big, how slow, and when. */

@@ -38,16 +38,8 @@ export const LESSONS: { topic: string; tags: string[]; url: string; from: string
   { topic: "Choosing the right chart for a question", tags: ["powerbi"], url: "https://www.data-to-viz.com/", from: "From Data to Viz" },
 ];
 
-export interface Story { title: string; about: string; url: string; from: string }
-const plain = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#0?39;|&apos;|&#8217;|&rsquo;/g, "'").replace(/&amp;/g, "&").replace(/<[^>]*>/g, " ").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ").trim();
-/** Reads an RSS or Atom feed. Only a link on the feed's own site is taken, so a broken or odd feed can't send students somewhere else. */
-export function readFeed(xml: string, site: string, from: string): Story[] {
-  return (xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/g) ?? []).slice(0, 12).flatMap((x) => {
-    const tag = (n: string) => plain(x.match(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`))?.[1] ?? "");
-    const url = onSite(tag("link") || x.match(/<link[^>]*\shref="([^"]+)"/)?.[1] || "", site), title = tag("title").slice(0, 160), about = (tag("content:encoded") || tag("description") || tag("summary") || tag("content")).slice(0, 2500);
-    return url && title && about.length >= 80 ? [{ title, about, url, from }] : [];
-  });
-}
+export const plainText = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#0?39;|&apos;|&#8217;|&rsquo;/g, "'").replace(/&amp;/g, "&").replace(/<[^>]*>/g, " ").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ").trim();
+/** The address without its tracking, and only when it is on the site it should be on. */
 export function onSite(link: string, site: string) {
   try { const u = new URL(link.trim().replace(/&amp;/g, "&")); return u.protocol === "https:" && (u.hostname === site || u.hostname.endsWith(`.${site}`)) ? `${u.origin}${u.pathname}` : ""; } catch { return ""; }
 }

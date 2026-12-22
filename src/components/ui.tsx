@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { Buddy } from "./buddy";
 import { CalendarClock, ChevronRight } from "./icons";
 import Link from "./link";
 import { Photo } from "./photo";
@@ -85,16 +86,17 @@ export function Steps({ value, total, className = "h-8", label }: { value: numbe
 export function PageHeader({ title, children, lead, art }: { title: string; children?: ReactNode; lead?: ReactNode; art?: ReactNode }) {
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className={cx("min-w-0", art && "flex items-center gap-3 sm:gap-5")}>{art && <span aria-hidden className="size-14 shrink-0 sm:size-18 print:hidden [&>svg]:size-full">{art}</span>}<div className="min-w-0"><h1 className="text-[1.75rem] break-words sm:text-[2rem]">{title}</h1>{lead && <p className="mt-1.5 max-w-[65ch] text-muted">{lead}</p>}</div></div>
+      <div className={cx("min-w-0", art && "flex items-center gap-3 sm:gap-5")}>{art && <span aria-hidden className={cx("size-14 shrink-0 sm:size-18 print:hidden [&>svg]:size-full", children && !lead && "max-sm:hidden")}>{art}</span>}<div className="min-w-0"><h1 className="text-[1.75rem] break-words sm:text-[2rem]">{title}</h1>{lead && <p className="mt-1.5 max-w-[65ch] text-muted">{lead}</p>}</div></div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
   );
 }
 export const Panel = ({ className, ...p }: ComponentProps<"section">) => <section className={cx("rounded-2xl border border-line bg-surface", className)} {...p} />;
+/** Nothing here yet. The little citadel says so, and the text says what fills it. */
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-line bg-surface px-6 py-12 text-center">
-      <svg viewBox="0 0 120 48" className="mx-auto mb-5 h-12" aria-hidden>{[14, 22, 30, 38, 46].map((h, i) => <path key={h} d={`M${i * 24} 48V${48 - h}h7v5h8v-5h7V48z`} className={cx("grow-y", i === 4 ? "fill-brand" : "fill-brand-pale")} style={{ animationDelay: `${i * 70}ms` }} />)}</svg>
+      <Buddy mood="good" className="mx-auto mb-4 size-20" />
       <h3 className="text-lg">{title}</h3>{children && <p className="mx-auto mt-1 max-w-[52ch] text-muted">{children}</p>}{action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );

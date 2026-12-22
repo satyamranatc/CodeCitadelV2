@@ -2,13 +2,13 @@ import type { Timetable } from "@api";
 import { View } from "react-native";
 import { Card, Empty, Muted, Page, Press, Ready, Section, T, ui, List, Row } from "@/components/ui";
 import { useView } from "@/lib/api";
-import { useMe } from "@/lib/auth";
+import { learns, useMe } from "@/lib/auth";
 import { parts } from "@/lib/format";
 import { go, openWeb } from "@/lib/go";
 import { colorOf, useColors } from "@/lib/theme";
 
 export default function TimetableScreen() {
-  const me = useMe(), staff = me.role !== "student", c = useColors(), view = useView<Timetable>("timetable");
+  const me = useMe(), staff = !learns(me.role), c = useColors(), view = useView<Timetable>("timetable");
   return <Page view={view}><Ready view={view}>{(t) => {
     const days = t.days.filter((d) => d.items.length);
     return <>

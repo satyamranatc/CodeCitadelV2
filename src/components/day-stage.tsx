@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { Code2, Layers, Mic, BarChart3, ClipboardList, Home, Check, MessageCircle, UsersRound, Video, type Icon } from "./icons";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { Button } from "./stage/controls/Button";
 import { Roll } from "./stage/motion/Roll";
 import { Stage } from "./stage/stage";

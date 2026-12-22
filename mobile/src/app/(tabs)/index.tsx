@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ClassRow, ClassTile, JoinClass } from "@/components/classes";
 import { AskReminders, CodingWeek, ComingUp, Hero, NewApp, NextStep, TodayCount, TodayList } from "@/components/today";
 import { DayBars, FeedCard } from "@/components/home";
+import { InstituteHome } from "@/components/institute";
 import { LearnRow } from "@/components/learn";
 import { Feed } from "@/components/posts";
 import { Avatar, Badge, Button, Card, DateTile, Empty, Link, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, T, ui } from "@/components/ui";
@@ -31,8 +32,9 @@ type Student = Extract<Home, { kind: "student" }>;
 type Teacher = Extract<Home, { kind: "teacher" }>;
 
 export default function HomeScreen() {
-  const me = useMe(), view = useView<Home>("home", 60_000), h = view.data;
+  const me = useMe(), view = useView<Home>(me.role === "management" ? null : "home", 60_000), h = view.data;
   if (h?.kind === "student") return <StudentHome h={h} closed={me.inExam || h.todo.some((t) => t.urgent === "In progress")} reload={() => void view.load()} />;
+  if (me.role === "management") return <Page top title={`${greeting()}, ${first(me.name)}`} lead="How the institute is doing, teacher by teacher."><InstituteHome /></Page>;
   const waiting = h?.review.reduce((n, r) => n + r.count, 0) ?? 0;
   return <Page top view={view} title={`${greeting()}, ${first(me.name)}`} lead={h ? (waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you.") : undefined}><Ready view={view}>{(d) => d.kind === "teacher" ? <TeacherHome h={d} waiting={waiting} /> : null}</Ready></Page>;
 }

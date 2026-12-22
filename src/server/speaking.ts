@@ -69,7 +69,7 @@ export function promptFor({ course, chapter: c, ask, goal, subject, lang, level,
   return { system: course === "english" ? ENGLISH_RULES : EXPLAIN_RULES, prompt: `Chapter: ${c.title}\n${course === "explain" ? `${subject ? `Subject: ${subject}. Every term is meant in this sense.\n` : ""}Shape taught: ${c.how.map(([a]) => a).join(" > ")}\n` : ""}Goals:\n${goals}\nAsked about: ${goal + 1}\n${language}\nQuestion: ${ask}\n${id}\n${message}\n${id}` };
 }
 export async function judge(a: Ask): Promise<Marked> {
-  const { system, prompt } = promptFor(a), got = onlySpeech(await askGroq(marked, system, prompt, { quick: true, budgetMs: 25_000, most: 900 }), a.message), r = { ...got, say: /[\u0900-\u097f]/.test(got.say) ? got.say : "" },
+  const { system, prompt } = promptFor(a), got = onlySpeech(await askGroq(marked, system, prompt, { quick: true, budgetMs: 25_000, most: 900, job: "Speaking practice" }), a.message), r = { ...got, say: /[\u0900-\u097f]/.test(got.say) ? got.say : "" },
     // A mistake has to be quoted from what was said. So "you left something out", or an accusation the AI made up, can't pass for one.
     quoted = Boolean(r.slip) && heard(a.message).includes(heard(r.slip)), shown = r.goals[a.goal] === 1 && !r.goals.includes(-1);
   if (r.wrong && (quoted || (a.course === "explain" && !shown))) return r;

@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ArtName } from "@/lib/roadmaps";
 
-/** Two eyes and a smile, for things that don't usually have them. The landing page moves `face` and `eye` (landing.css). */
+/** Two eyes and a smile, for things that don't usually have them. They follow the pointer everywhere (eyes.tsx). */
 const Face = ({ x, y, dark }: { x: number; y: number; dark?: boolean }) => (
   <g className={dark ? "face fill-[#1e1b4b] stroke-[#1e1b4b]" : "face fill-white stroke-white"}><circle cx={x - 7} cy={y} r="2.4" stroke="none" className="eye" /><circle cx={x + 7} cy={y} r="2.4" stroke="none" className="eye" /><path d={`M${x - 4} ${y + 5}q4 4 8 0`} fill="none" strokeWidth="2.2" strokeLinecap="round" /></g>
 );
@@ -35,4 +35,4 @@ const ART: Record<ArtName, ReactNode> = {
   keyboard: <><rect x="8" y="30" width="80" height="50" rx="10" className={S} /><rect x="8" y="26" width="80" height="48" rx="10" className={B} /><g className={P}>{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={15 + i * 13.6} y="33" width="10.6" height="9" rx="2.6" />)}</g><g className={W}><rect x="15" y="60" width="10.6" height="8" rx="2.6" /><rect x="28.6" y="60" width="38" height="8" rx="2.6" /></g><rect x="69.4" y="60" width="10.6" height="8" rx="2.6" className={G} /><rect x="69.4" y="46" width="10.6" height="11" rx="2.6" className={G} /><Face x={48} y={49} /></>,
   editor: <><rect x="12" y="18" width="72" height="60" rx="9" className={S} /><path d="M12 27a9 9 0 0 1 9-9h10v60H21a9 9 0 0 1-9-9z" className={B} /><g className={P}><circle cx="21.5" cy="30" r="3" /><circle cx="21.5" cy="41" r="3" /></g><circle cx="21.5" cy="67" r="3" className={G} /><path d="M39 28h16M39 36h28M45 60h22" strokeWidth="4" strokeLinecap="round" className={line("stroke-brand-mid")} /><path d="M61 28h9M39 60h1" strokeWidth="4" strokeLinecap="round" className={line("stroke-gold-mark")} /><Face x={57} y={46} /></>,
 };
-export const RoadArt = ({ name, className }: { name: ArtName; className?: string }) => <svg viewBox="0 0 96 96" className={className} aria-hidden><ellipse cx="48" cy="86" rx="32" ry="5" className="fill-brand-pale opacity-60" />{ART[name]}</svg>;
+export const RoadArt = ({ name, className }: { name: ArtName; className?: string }) => <svg viewBox="0 0 96 96" className={`looks ${className ?? ""}`} style={{ "--blink": `${(name.length * 7 + name.charCodeAt(0)) % 50 / 10}s` } as CSSProperties} aria-hidden><ellipse cx="48" cy="86" rx="32" ry="5" className="fill-brand-pale opacity-60" />{ART[name]}</svg>;

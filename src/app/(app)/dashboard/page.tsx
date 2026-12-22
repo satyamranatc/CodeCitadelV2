@@ -31,7 +31,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   if (user.role === "fellowship") redirect("/community");
   // The Architect has a home of their own, and reaches this one from the menu.
   const looksOver = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students"));
-  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : looksOver ? <ManagementHome user={user} tab={view === "students" ? "students" : "teachers"} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}</>;
+  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : looksOver ? <ManagementHome user={user} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}</>;
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {

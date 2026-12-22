@@ -16,7 +16,7 @@ const attrs = (list: string) => list.split(/\s+/).map((c) => {
   if (!COLOR[name!]) throw new Error(`No colour for ${c}`);
   return `${what}="{${COLOR[name!]}}"`;
 }).filter(Boolean).join(" ");
-const names: ArtName[] = [...new Set<ArtName>([...COURSE_ART, "bubble", "trophy", "cup", "plant", "panda"])];
+const names: ArtName[] = [...new Set<ArtName>([...COURSE_ART, "bubble", "trophy", "cup", "plant", "panda", "editor", "keyboard"])];
 const out = Object.fromEntries(names.map((name) => [name, renderToStaticMarkup(createElement(RoadArt, { name })).replace(/ class="([^"]*)"/g, (_, c: string) => ` ${attrs(c)}`).replace(' aria-hidden="true"', "")]));
 writeFileSync(new URL("../mobile/src/lib/art.ts", import.meta.url), `/** Made by \`npm run app:art\` from the website's drawings. Don't change it by hand. */\nexport const ART: Record<string, string> = ${JSON.stringify(out, null, 2)};\n`);
 console.log(`${names.length} drawings, ${Math.round(JSON.stringify(out).length / 1024)} KB`);

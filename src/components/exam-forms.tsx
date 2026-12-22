@@ -21,7 +21,7 @@ const Block = ({ title, children }: { title: string; children: React.ReactNode }
 const langIn = (s: string) => ([["dax", /\b(power\s?bi|dax)\b/i], ["javascript", /\b(java\s?script|js|react|node)\b/i], ["java", /\bjava\b/i], ["python", /\bpython\b/i], ["cpp", /c\+\+|\bcpp\b/i], ["sql", /\b(sql|dbms|database)\b/i], ["html", /\b(html|css)\b/i], ["c", /\bc (programming|language)\b/i]] as const).find(([, r]) => r.test(s))?.[0];
 const LANGS = ["python", "javascript", "java", "c", "cpp", "sql", "html", "dax"];
 
-export function ExamForm({ value, classes }: { value: ExamValues; classes: { id: string; name: string }[] }) {
+export function ExamForm({ value, classes, subjects = [] }: { value: ExamValues; classes: { id: string; name: string }[]; /** The institute's own subjects, offered while typing. */ subjects?: string[] }) {
   const { pending, run } = useAction(); const router = useRouter();
   const [v, setV] = useState(value);
   const set = (p: Partial<ExamValues>) => setV((x) => ({ ...x, ...p }));
@@ -32,7 +32,7 @@ export function ExamForm({ value, classes }: { value: ExamValues; classes: { id:
       <div className="grid gap-5 sm:grid-cols-2">
         <fieldset className="flex gap-7 sm:col-span-2"><legend className="mb-2 font-medium">What is this?</legend>{([["exam", "Exam", "One attempt, monitored"], ["quiz", "Quiz", "Practice, retakes allowed"]] as const).map(([k, l, h]) => <label key={k} className="flex gap-2.5"><input type="radio" name="kind" className="mt-1 size-4.5 accent-brand" checked={v.kind === k} onChange={() => pickKind(k)} /><span className="font-medium">{l}<span className="block text-sm font-normal text-muted">{h}</span></span></label>)}</fieldset>
         <Field className="sm:col-span-2" label="Title"><input className="field" required maxLength={200} value={v.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-        <Field label="Subject"><input className="field" required maxLength={100} value={v.subject} onChange={(e) => { const lang = langIn(e.target.value); set({ subject: e.target.value, ...(lang && lang !== langIn(v.subject) && { programmingLanguage: lang }) }); }} /></Field>
+        <Field label="Subject"><datalist id="subjects">{subjects.map((s) => <option key={s} value={s} />)}</datalist><input className="field" list="subjects" required maxLength={100} value={v.subject} onChange={(e) => { const lang = langIn(e.target.value); set({ subject: e.target.value, ...(lang && lang !== langIn(v.subject) && { programmingLanguage: lang }) }); }} /></Field>
         <Field label="Language for coding questions"><select className="field" value={v.programmingLanguage} onChange={(e) => set({ programmingLanguage: e.target.value })}>{[...new Set([v.programmingLanguage, ...LANGS])].map((l) => <option key={l}>{l}</option>)}</select></Field>
         <Field className="sm:col-span-2" label="Instructions for students (optional)"><textarea className="field" rows={3} maxLength={2000} value={v.description} onChange={(e) => set({ description: e.target.value })} /></Field>
       </div>
@@ -105,8 +105,9 @@ export function ImportQuestions({ examId }: { examId: string }) {
   );
 }
 interface Doubt { text: string; why: string }
-export function GenerateQuestions({ examId, language }: { examId: string; language: string }) {
-  const { pending, run } = useAction(), [at, setAt] = useState(""), [doubts, setDoubts] = useState<Doubt[] | null>(null);
+/** `parts` is the syllabus of the classes this exam is for, so nobody has to type its topics again. */
+export function GenerateQuestions({ examId, language, parts = [] }: { examId: string; language: string; parts?: { title: string; topics: string[] }[] }) {
+  const { pending, run } = useAction(), [topic, setTopic] = useState(""), [at, setAt] = useState(""), [doubts, setDoubts] = useState<Doubt[] | null>(null);
   /** Runs every drafted solution against its own tests, so a wrong expected output is found before a student meets it. */
   async function prove(lang: string, list: { text: string; solution: string; tests: { input: string; output: string }[] }[], close: () => void) {
     const found: Doubt[] = [], file = langOf(lang)!.files[0]!.name;
@@ -126,7 +127,8 @@ export function GenerateQuestions({ examId, language }: { examId: string; langua
       <div className="space-y-5"><p>The questions were added. {doubts.length === 1 ? "One of them needs" : `${doubts.length} of them need`} a look before you publish:</p><ul className="space-y-2">{doubts.map((d) => <li key={d.text} className="rounded-xl bg-warn-soft p-4"><p className="line-clamp-2 font-medium">{d.text}</p><p className="mt-1 text-warn">{d.why}</p></li>)}</ul><p className="text-muted">Press Edit on the question, then correct the test or the solution.</p><Button onClick={close}>Done</Button></div>
     ) : (
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => generateWithAi({ examId, topic: f.get("topic"), mcqCount: Number(f.get("mcq")), codeCount: Number(f.get("code")), difficulty: f.get("difficulty") }), (d) => void prove(d?.lang ?? "", d?.toRun ?? [], close)); }}>
-        <Field label="Topic or lecture notes" hint="The more detail you paste, the better the questions."><textarea className="field" name="topic" required rows={7} maxLength={12000} /></Field>
+        {parts.length > 0 && <Field label="From the syllabus" hint="Its topics are added below. Pick more than one if you like."><select className="field" value="" onChange={(e) => { const p = parts[Number(e.target.value)]; if (p) setTopic((t) => `${t.trim() ? `${t.trim()}\n` : ""}${p.title}: ${p.topics.join(", ")}`.slice(0, 12000)); }}><option value="">Choose a part</option>{parts.map((p, i) => <option key={p.title + i} value={i}>{p.title}</option>)}</select></Field>}
+        <Field label="Topic or lecture notes" hint="Short and exact works best. Name what the class has learned."><textarea className="field" name="topic" required rows={6} maxLength={12000} value={topic} onChange={(e) => setTopic(e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3"><Field label="Multiple choice"><input className="field" name="mcq" type="number" min={0} max={100} defaultValue={5} /></Field><Field label="Coding"><input className="field" name="code" type="number" min={0} max={5} defaultValue={2} /></Field><Field className="max-sm:col-span-2" label="Difficulty"><select className="field" name="difficulty" defaultValue="medium"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></Field></div>
         <p className="text-sm text-muted">Coding questions will be in {langOf(language)?.name ?? language}. You can change that in Settings.{CHECKED.includes(language) && " Each one is run before you get it."}</p>
         <Button type="submit" disabled={busy}>{at || (pending ? "Writing questions, up to a minute" : "Draft questions")}</Button>

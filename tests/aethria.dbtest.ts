@@ -1,10 +1,11 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Block, ChatMessage, Member, Notice, Post, RateLimit, Reply, User } from "@/lib/models";
+import { Block, ChatMessage, Member, Notice, Post, RateLimit, Reply, User, News } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/messages";
 import { aethriaAnswers, aethriaAnswersReply, aethriaPosts, aethriaReads, aethriaRound, ensureAethria } from "@/server/aethria";
+import { gatherNews, newsFor } from "@/server/news";
 import { aethriaFor, chatOf, chatRows, chatWith } from "@/server/messages";
 
 const ai = vi.hoisted(() => ({ said: null as unknown, asked: [] as string[] }));
@@ -77,6 +78,19 @@ test("two posts a day at most, even when asked together, and every teacher is fo
   expect(await aethriaPosts({ gapHours: 0 })).toBeTruthy(); expect(await aethriaPosts({ gapHours: 0 })).toBeNull(); expect(await Post.countDocuments({ author: bot })).toBe(2);
   expect(new Set((await Post.find({ author: bot }).lean()).map((p) => p.text.split("https://")[1])).size).toBe(2);
   await aethriaRound(); await aethriaRound(); expect((await Member.findById(bot).lean())!.following.map(String)).toContain(teacher.id); expect(await Notice.countDocuments({ to: teacher.id, from: bot, kind: "follow" })).toBe(1);
+  vi.unstubAllGlobals();
+});
+
+test("news is asked about once, told in the community once, and what the AI made up is left out", async () => {
+  const at = new Date(Date.now() - 3600_000).toUTCString(), about = "The React team released a compiler that skips work a page doesn't need. It is ready for every project from today.";
+  vi.stubGlobal("fetch", async (u: string) => (String(u).includes("react.dev") ? new Response(`<rss><item><title>React Compiler is ready for everyone</title><link>https://react.dev/blog/compiler</link><description>${about}</description><pubDate>${at}</pubDate></item></rss>`) : String(u).includes("nasa.gov") ? new Response(`<rss><item><title>NASA tests a new engine for the Moon</title><link>https://www.nasa.gov/engine</link><description>${"NASA fired a new engine at a test stand and it worked as planned. "}</description><pubDate>${at}</pubDate></item></rss>`) : new Response("", { status: 500 })));
+  ai.said = { stories: [{ n: 1, fit: true, title: "React can now skip work by itself", summary: "The React team released a compiler. It skips the work a page doesn't need.", why: "Your pages can feel faster without extra code." }, { n: 2, fit: true, title: "A new Moon engine passed its test", summary: "NASA fired a new engine 47 times at a test stand, and it worked.", why: "" }] };
+  expect(await gatherNews()).toBe(1); expect(ai.asked).toHaveLength(1);
+  expect((await News.find().lean()).map((n) => [n._id, n.official, n.posted])).toEqual([["https://react.dev/blog/compiler", true, false]]);
+  expect((await newsFor("web", 0)).list[0]).not.toHaveProperty("notes"); expect((await newsFor("space", 0)).list).toEqual([]);
+  ai.said = { text: "Imagine a tiffin that packs only what you eat. The new React compiler does that for a page, and leaves out the work nobody needs. Try it on one small project this week.", card: null };
+  await aethriaPosts({ gapHours: 0 }); expect(await aethriaPosts({ gapHours: 0 })).toBeTruthy();
+  expect((await Post.find({ author: bot, text: /react\.dev\/blog\/compiler/ }).lean())).toHaveLength(1); expect((await News.findById("https://react.dev/blog/compiler").lean())!.posted).toBe(true);
   vi.unstubAllGlobals();
 });
 

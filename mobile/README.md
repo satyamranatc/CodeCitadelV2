@@ -2,9 +2,9 @@
 
 One Expo (React Native) app for both. Students and teachers use it with the same account and data as the website.
 
-**In the app:** a home that starts with what is next, timetable, attendance, Labs, the practice workbook, the report card that joins everything, reminders, classes, announcements, classwork and marking, live class, syllabus, notes, exams with autosave, the exam monitor, results, leaderboard, Community, courses with their videos and notes, and messages.
-**Opens on the website, inside the app:** writing and running code in Labs, solving coding problems and practice questions, Speaking, Data labs, Design, Notes, Roadmap, Projects and Career. Making and editing a course also opens there.
-**On the website only:** batch timings, creating classes, exams and syllabuses, asking coding questions in a live class, and office work.
+**In the app:** a home that starts with what is next, timetable, attendance, Labs, the practice workbook, the report card that joins everything, reminders, classes, announcements, classwork and marking, live class, syllabus, notes, exams with autosave, the exam monitor, results, leaderboard, Community, courses with their videos and notes, tech news, messages, and the institute at a glance for management.
+**Opens on the website, inside the app:** writing and running code in Labs, solving coding problems and practice questions, Speaking, Data labs, Design, Notes, Lectures, Roadmap, Projects, Career, writing in a notebook, and the office pages (student progress, attendance, sharing, people, enquiries). Making and editing a course also opens there.
+**On the website only:** batch timings, creating classes, exams and syllabuses, and asking coding questions in a live class.
 
 ## Before anything else
 

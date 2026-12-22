@@ -12,8 +12,8 @@ interface RoleStyle {
 
 const LOOK: Record<Role, RoleStyle> = {
   admin: {
-    pill: "bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500/40 shadow-sm",
-    ring: "bg-gradient-to-tr from-indigo-500 via-violet-500 to-fuchsia-500",
+    pill: "bg-brand text-on-brand border-transparent",
+    ring: "bg-brand",
     logo: (cls) => (
       <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
         <path d="M3.5 17.5L5.5 8.5L10 12.5L12 6L14 12.5L18.5 8.5L20.5 17.5H3.5Z" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -23,7 +23,7 @@ const LOOK: Record<Role, RoleStyle> = {
   },
   management: {
     pill: "bg-amber-500/15 text-amber-800 border-amber-500/35 dark:bg-amber-400/15 dark:text-amber-200",
-    ring: "bg-gradient-to-tr from-amber-400 to-orange-500",
+    ring: "bg-amber-400",
     logo: (cls) => (
       <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
         <path d="M12 2.5L19.5 5.8V11.6C19.5 16.4 16.3 20.2 12 21.8C7.7 20.2 4.5 16.4 4.5 11.6V5.8L12 2.5Z" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -33,7 +33,7 @@ const LOOK: Record<Role, RoleStyle> = {
   },
   teacher: {
     pill: "bg-sky-500/15 text-sky-800 border-sky-500/35 dark:bg-sky-400/15 dark:text-sky-200",
-    ring: "bg-gradient-to-tr from-sky-400 to-blue-600",
+    ring: "bg-sky-500",
     logo: (cls) => (
       <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
         <path d="M2.5 9.5L12 4.5L21.5 9.5L12 14.5L2.5 9.5Z" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -44,7 +44,7 @@ const LOOK: Record<Role, RoleStyle> = {
   },
   fellowship: {
     pill: "bg-emerald-500/15 text-emerald-800 border-emerald-500/35 dark:bg-emerald-400/15 dark:text-emerald-200",
-    ring: "bg-gradient-to-tr from-emerald-400 to-teal-500",
+    ring: "bg-emerald-500",
     logo: (cls) => (
       <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
         <circle cx="9" cy="9" r="3.5" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.7" />
@@ -56,7 +56,7 @@ const LOOK: Record<Role, RoleStyle> = {
   },
   student: {
     pill: "bg-rose-500/12 text-rose-700 border-rose-500/30 dark:bg-rose-400/15 dark:text-rose-200",
-    ring: "bg-gradient-to-tr from-rose-400 to-pink-500",
+    ring: "bg-rose-400",
     logo: (cls) => (
       <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
         <path d="M12 20V11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -67,7 +67,7 @@ const LOOK: Record<Role, RoleStyle> = {
   },
   tester: {
     pill: "bg-fuchsia-500/15 text-fuchsia-800 border-fuchsia-500/35 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
-    ring: "bg-gradient-to-tr from-fuchsia-400 to-purple-500",
+    ring: "bg-fuchsia-500",
     logo: (cls) => (
       <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
         <path d="M9.5 4H14.5M10.5 4V9.2L5.8 17.2C5.2 18.2 5.9 19.5 7.1 19.5H16.9C18.1 19.5 18.8 18.2 18.2 17.2L13.5 9.2V4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -81,14 +81,14 @@ const LOOK: Record<Role, RoleStyle> = {
 
 /** The one exception to the roles below: Aethria, the AI, with a joke for a title. */
 export const AethriaBadge = ({ size = "md" }: { size?: "sm" | "md" }) => (
-  <span title={AETHRIA_TAGLINE} className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-indigo-500/30 bg-gradient-to-r from-indigo-500/15 via-sky-400/15 to-fuchsia-400/20 font-semibold whitespace-nowrap text-indigo-800 dark:text-indigo-200", size === "sm" ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm")}>
+  <span title={AETHRIA_TAGLINE} className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft font-semibold whitespace-nowrap text-brand-strong", size === "sm" ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-sm")}>
     <svg viewBox="0 0 24 24" fill="none" className={cx("shrink-0", size === "sm" ? "size-3.5" : "size-4")} aria-hidden><ellipse cx="12" cy="12" rx="10" ry="4" stroke="currentColor" strokeWidth="1.7" transform="rotate(-24 12 12)" /><path d="M12 6l1.8 4.2L18 12l-4.2 1.8L12 18l-1.8-4.2L6 12l4.2-1.8z" fill="currentColor" /></svg>
     <span>{AETHRIA_TITLE}</span>
   </span>
 );
-export const AETHRIA_RING = "bg-gradient-to-tr from-indigo-500 via-sky-400 to-fuchsia-400";
+export const AETHRIA_RING = "bg-brand-mid";
 
-/** Matching gradient avatar ring for a profile header. */
+/** Matching avatar ring for a profile header. */
 export const roleRing = (role: Role) => LOOK[role].ring;
 
 /** Cute branded role pill with a dedicated mini-logo and color palette for every CodeCitadel role. */

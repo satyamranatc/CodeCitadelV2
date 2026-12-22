@@ -51,7 +51,7 @@ export function GroupMembers({ groupId, count, members }: { groupId: string; cou
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                {!m.isMe && <FollowButton id={m.id} on={m.isFollowed} size="sm" />}
+                {!m.isMe && <FollowButton id={m.id} on={m.isFollowed} quiet />}
                 {m.canRemove && <ActionButton size="sm" variant="quiet" action={removeFromGroup.bind(null, { groupId, userId: m.id })} confirm={{ title: `Remove ${m.name} from this group?`, body: "They can still see the community, but won't be a member of this group.", cta: "Remove" }}>Remove</ActionButton>}
               </div>
             </li>

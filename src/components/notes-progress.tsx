@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import * as m from "motion/react-m";
 import { plural } from "@/lib/format";
 import { doneStore } from "./done-store";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { ArrowRight, BookOpen, Check, Clock, Copied, Copy } from "./icons";
 import Link from "./link";
 import { Road, Trail } from "./roadmap-view";

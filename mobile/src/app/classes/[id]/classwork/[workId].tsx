@@ -4,11 +4,11 @@ import { Link2, Plus, X } from "@/components/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { Comments } from "@/components/comments";
-import { Avatar, Badge, Button, Card, Code, Empty, Field, List, Muted, Note, Page, Press, Ready, Row, Section, Sheet, T, ui, useAct } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Code, Empty, Field, List, Meter, Muted, Note, Page, Press, Ready, Row, Section, Sheet, T, ui, useAct } from "@/components/ui";
 import { useView } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { dateTime, isPast, plural } from "@/lib/format";
-import { go, openLink } from "@/lib/go";
+import { go, openLink, openWeb } from "@/lib/go";
 import { useColors } from "@/lib/theme";
 
 function Links({ links }: { links: LinkItem[] }) { const c = useColors(); return links.map((l) => <Press key={l.url} role="link" label={l.label || l.url} onPress={() => openLink(l.url)} style={[ui.row, { gap: 10, minHeight: 40 }]}><Link2 size={17} color={c.brandStrong} /><T weight="medium" color={c.brandStrong} style={{ flex: 1 }} numberOfLines={2}>{l.label || l.url}</T></Press>); }
@@ -19,7 +19,7 @@ export default function WorkScreen() {
     <Page view={view}><Ready view={view}>{(w) => <>
       <View style={{ gap: 8 }}><T size="h1">{w.title}</T><Muted>{[w.draft && "Draft, only you can see it", w.points && `${w.points} points`, w.due && `Due ${dateTime(w.due)}`].filter(Boolean).join(". ") || `Posted ${dateTime(w.posted)}`}</Muted></View>
       {(Boolean(w.instructions) || w.links.length > 0) && <Card style={{ gap: 12 }}>{Boolean(w.instructions) && <T selectable>{w.instructions}</T>}<Links links={w.links} /></Card>}
-      {w.type === "assignment" && (w.canTeach ? <Marking w={w} reload={reload} /> : w.homework ? <Homework w={w} /> : w.coding ? <Solve w={w} /> : <Mine key={`${w.mine?.status}${w.mine?.at}`} w={w} reload={reload} />)}
+      {w.type === "assignment" && (w.canTeach ? <Marking w={w} reload={reload} /> : w.homework ? <Homework w={w} /> : w.course ? <Course w={w} /> : w.notebook ? <Notebook w={w} reload={reload} /> : w.coding ? <Solve w={w} /> : <Mine key={`${w.mine?.status}${w.mine?.at}`} w={w} reload={reload} />)}
       {!w.canTeach && w.type === "assignment" && <Section title="Ask your teacher privately"><Card><Comments classId={id} parent={workId} items={w.privateComments} canComment label="Write to your teacher" privateFor={me.id} onDone={reload} /></Card></Section>}
       <Section title="Class comments"><Card><Comments classId={id} parent={workId} items={w.comments} canComment={w.canComment} onDone={reload} /></Card></Section>
     </>}</Ready></Page>
@@ -33,6 +33,29 @@ function Homework({ w }: { w: Work }) {
     {m?.status === "returned" && <Card style={{ gap: 6 }}>{m.grade !== null && <T size="h2">{m.grade} out of {w.points}</T>}{Boolean(m.feedback) && <T>{m.feedback}</T>}</Card>}
     <Muted>{all ? "Every question is solved. There is nothing to turn in." : late && !w.allowLate ? "The due date has passed. What you solve now doesn't count here, but it is still good practice." : "Open a question and solve it. There is nothing to turn in."}</Muted>
     <List>{h.items.map((q) => <Row key={q.key} title={q.title} sub={q.about} onPress={() => go(q.href)} end={<Badge tone={q.state === "done" ? "brand" : q.state === "closed" ? "danger" : "warn"}>{q.state === "done" ? "Solved" : q.state === "late" ? "Solved late" : q.state === "closed" ? "Too late" : q.state === "tried" ? "Try again" : "To do"}</Badge>} />)}</List>
+  </Section>;
+}
+
+const Returned = ({ w }: { w: Work }) => w.mine?.status === "returned" && <Card style={{ gap: 6 }}>{w.mine.grade !== null && <T size="h2">{w.mine.grade} out of {w.points}</T>}{Boolean(w.mine.feedback) && <T>{w.mine.feedback}</T>}</Card>;
+/** Every lesson of a course. It hands itself in with the last one. */
+function Course({ w }: { w: Work }) {
+  const k = w.course!, late = isPast(w.due);
+  return <Section title="Your work" action={<Badge tone={k.all ? "brand" : late ? "danger" : "warn"}>{k.all ? "Finished" : `${k.done} of ${k.total} done`}</Badge>}>
+    <Returned w={w} />
+    <Card style={{ gap: 14 }}><T size="h3">{k.title}</T><Meter value={k.total ? (k.done / k.total) * 100 : 0} /><Muted>{k.all ? "You finished every lesson. There is nothing to turn in." : "Finish every lesson and this homework turns itself in."}</Muted><Button kind={k.all ? "secondary" : "primary"} onPress={() => go(`/learn/${k.id}`)}>{k.all ? "Open the course" : k.done ? "Go on" : "Start the course"}</Button></Card>
+  </Section>;
+}
+/** Written notes. The page to write on is the website's, and what is written shows up here. */
+function Notebook({ w, reload }: { w: Work; reload: () => void }) {
+  const { busy, run } = useAct(), n = w.notebook!, m = w.mine, sent = m?.status === "turned_in", closed = isPast(w.due) && !w.allowLate, write = () => void openWeb(`/classes/${w.classId}/classwork/${w.id}`).then(reload);
+  const topic = (x: string) => x.replace(/^\s*\d+[.)]\s*/, "").split(/:\s|\s—\s/);
+  return <Section title="Your notebook" action={<Badge tone={m && m.status !== "draft" ? "brand" : isPast(w.due) ? "danger" : "warn"}>{m?.status === "returned" ? "Returned" : sent ? "Turned in" : isPast(w.due) ? "Missing" : m?.text ? "Started" : "To do"}</Badge>}>
+    <Returned w={w} />
+    {n.first && <Card style={{ gap: 6 }}><T weight="semi">First look by AI: {n.first.marks} of {n.first.max}</T><T>{n.first.summary}</T><Muted size="small">Your teacher gives the final marks.</Muted></Card>}
+    <Card style={{ gap: 14 }}>
+      {m?.text ? <T selectable numberOfLines={12}>{m.text}</T> : n.topics.length > 0 && <View style={{ gap: 10 }}>{n.topics.map((x, i) => { const [name, ...rest] = topic(x); return <View key={i}><T weight="medium">{name}</T>{rest.length > 0 && <Muted size="small">{rest.join(" ")}</Muted>}</View>; })}</View>}
+      {sent ? <><Button kind="secondary" onPress={write}>See your notebook</Button><Button kind="quiet" busy={busy} onPress={() => void run("unsubmitWork", { id: w.classId, classworkId: w.id }, reload)}>Take it back to edit</Button></> : closed ? <Muted>The due date has passed and late work isn&apos;t accepted.</Muted> : <Button onPress={write}>{m?.text ? "Go on writing" : "Open the notebook"}</Button>}
+    </Card>
   </Section>;
 }
 
@@ -68,7 +91,7 @@ function Marking({ w, reload }: { w: Work; reload: () => void }) {
   const [picked, setPicked] = useState(""), pick = w.students.find((s) => s.id === picked);
   const order = (s: Submission | null) => (s?.status === "turned_in" ? 0 : s ? 2 : 1), list = [...w.students].sort((a, b) => order(a.submission) - order(b.submission)), waiting = w.students.filter((s) => s.submission?.status === "turned_in").length;
   return (
-    <Section title="Students" action={<Muted>{w.homework ? `${w.students.filter((s) => w.homework!.solved[s.id] === w.homework!.total).length} finished` : `${waiting} to mark`}</Muted>}>
+    <Section title="Students" action={<Muted>{w.homework ? `${w.students.filter((s) => w.homework!.solved[s.id] === w.homework!.total).length} finished` : w.course ? `${w.course.finished} finished` : `${waiting} to mark`}</Muted>}>
       {list.length ? <List>{list.map((s) => <Row key={s.id} lead={<Avatar name={s.name} photo={s.photo} size={40} />} title={s.name} sub={s.comments.at(-1)?.author === s.name ? "Sent you a private message" : undefined} end={s.submission ? <Badge tone={s.submission.status === "returned" ? "brand" : "warn"}>{s.submission.status === "returned" ? (s.submission.grade !== null ? `${s.submission.grade}/${w.points}` : "Returned") : s.submission.late ? "Late" : "To mark"}</Badge> : <Muted size="small">{w.homework ? `${w.homework.solved[s.id] ?? 0} of ${w.homework.total} solved` : "Not yet"}</Muted>} onPress={() => setPicked(s.id)} />)}</List> : <Empty title="No students in this class yet" />}
       <Sheet open={Boolean(pick)} onClose={() => setPicked("")} title={pick?.name ?? ""}>{pick && <Grade key={pick.id} w={w} s={pick} reload={reload} onDone={() => { setPicked(""); reload(); }} />}</Sheet>
     </Section>

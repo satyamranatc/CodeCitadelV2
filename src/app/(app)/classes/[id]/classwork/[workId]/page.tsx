@@ -8,7 +8,9 @@ import { ClassworkEditor, DeleteClasswork, GradeForm, YourWork } from "@/compone
 import { CourseHomeworkBoard, CourseHomeworkCard, CourseHomeworkModal } from "@/components/course-homework";
 import { HomeworkAnswers, HomeworkBoard, HomeworkList, HomeworkMeter } from "@/components/homework";
 import { MarkBySolved } from "@/components/homework-picker";
-import { NotebookAiReport, NotebookAssignmentModal, NotebookPreview, StudentNotebook } from "@/components/notebook-ui";
+import { NotebookAssignmentModal } from "@/components/notebook-gallery";
+import { NotebookPreview } from "@/components/notebook-paper";
+import { NotebookAiReport, StudentNotebook } from "@/components/notebook-ui";
 import { Comments } from "@/components/stream";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Facts, Panel } from "@/components/ui";
 import { KINDS, kindOf, WorkArt } from "@/components/work-art";
@@ -17,7 +19,7 @@ import { fmtDateTime, isPast, plural, toLocalInput } from "@/lib/format";
 import { langOf } from "@/lib/labs";
 import { connectDb } from "@/lib/db";
 import { Classwork, Submission, User } from "@/lib/models";
-import { sanitizeNotebookHtml } from "@/lib/notebook-templates";
+import { sanitizeNotebookHtml, topicParts } from "@/lib/notebook-templates";
 import { requirePageUser } from "@/lib/session";
 import { plain, type ClassworkDoc, type LinkItem, type SubmissionDoc, type UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
@@ -87,39 +89,13 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
           <DeleteClasswork classId={id} id={workId} />
         </div>
       )}</div>
-      <p className="mt-3 text-muted">{[courseIdStr && "Course completion · Auto-tracked", notebook && "Digital notebook · AI evaluated", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
-      {work.instructions && (notebook ? (
-        <div className="mt-5 text-[15px] leading-relaxed text-ink [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-2 [&_h3]:font-semibold [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-brand [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:rounded [&_code]:bg-sunken [&_code]:px-1 [&_mark]:rounded [&_mark]:bg-[#fef08a] [&_mark]:px-1" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} />
-      ) : (
-        <p className="prose-text mt-5">{work.instructions}</p>
-      ))}
-      {notebook && (notebook.topics?.length > 0 || notebook.criteria?.length > 0) && (
-        <div className="mt-5 grid gap-4 rounded-2xl border border-line bg-sunken/40 p-4 sm:grid-cols-2">
-          {notebook.topics?.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Topics to cover</p>
-              <ol className="space-y-1 text-sm text-ink">
-                {notebook.topics.map((t, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="num font-semibold text-brand-strong">{i + 1}.</span>
-                    <span>{t}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-          {notebook.criteria?.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Evaluation criteria</p>
-              <ul className="flex flex-wrap gap-1.5">
-                {notebook.criteria.map((c, i) => (
-                  <li key={i} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink/90">{c}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
+      <p className="mt-3 text-muted">{[courseIdStr && "Ticked by itself as lessons are finished", notebook && "Written in your own words", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      {work.instructions && (notebook ? <div className="writing mt-5 max-w-[70ch]" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} /> : <p className="prose-text mt-5">{work.instructions}</p>)}
+      {notebook && <div className="mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-5 sm:grid-cols-2">
+        {/* A student sees the topics beside the page they write on. */}
+        {canTeach && notebook.topics?.length > 0 && <div><h3 className="mb-2 text-base!">Topics</h3><ol className="list-decimal space-y-1.5 pl-5 marker:text-muted">{notebook.topics.map((x, i) => { const { name, hint } = topicParts(x); return <li key={i}><span className="font-medium">{name}</span>{hint && <span className="block text-sm text-muted">{hint}</span>}</li>; })}</ol></div>}
+        {notebook.criteria?.length > 0 && <div><h3 className="mb-2 text-base!">What your marks are for</h3><ul className="list-disc space-y-1 pl-5 marker:text-brand">{notebook.criteria.map((c, i) => <li key={i}>{c}</li>)}</ul></div>}
+      </div>}
       <LinkList links={work.links} /></Panel>
   );
   const classComments = <Panel className="mt-5 p-5 sm:p-7"><h3 className="mb-4">Class comments</h3><Comments classId={id} parent={workId} items={pub} canComment={canTeach || batch.studentsCanComment !== false} /></Panel>;
@@ -179,7 +155,8 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
               </div>
             )}
             <StudentNotebook
-              key={`${sub?.status ?? "draft"}-${sub?.updatedAt ? +new Date(sub.updatedAt) : 0}`}
+              key={sub?.status ?? "draft"}
+              me={user.id}
               classId={id}
               workId={workId}
               title={work.title}
@@ -187,6 +164,8 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
               status={sub?.status ?? "draft"}
               initialHtml={sub?.notebookHtml || (sub?.text ? `<p>${sub.text.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>")}</p>` : "")}
               initialLinks={plain(sub?.links ?? [])}
+              initialPaper={sub?.paper}
+              savedAt={sub?.updatedAt ? +new Date(sub.updatedAt) : 0}
               locked={late && !work.allowLate}
             />
             {(sub?.aiReview || sub?.status === "turned_in") && (
@@ -313,8 +292,8 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
                 <div className="space-y-5">
                   <NotebookPreview
                     html={theirs.notebookHtml || (theirs.text ? `<p>${theirs.text.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>")}</p>` : "")}
-                    theme={notebook.theme ?? "cream"}
-                    title={`${chosen.name}'s Notebook`}
+                    theme={theirs.paper || notebook.theme}
+                    title={work.title}
                   />
                   <LinkList links={theirs.links} />
                   <NotebookAiReport

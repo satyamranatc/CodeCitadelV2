@@ -58,7 +58,7 @@ export async function askGuide(input: unknown) {
     if (want !== "ask") { const kept = await GuideAnswer.findById(id).lean(); if (kept && Date.now() - +new Date(kept.at) < KEEP) return { data: kept.text }; }
     const asked = question.trim(); if (want === "ask" && asked.length < 2) throw new UserError("Type your question first.");
     await rateLimit("guide", user.id, 30, 3600);
-    const { answer } = await askGroq(z.object({ answer: z.string().trim().min(8).transform((s) => s.slice(0, 900)) }), RULES, `Course: ${p.name}\nChapter: ${chapter.title}\nScene:\n${text}\n\n${want === "ask" ? `The student asks: <<<${asked.replaceAll("<<<", "").replaceAll(">>>", "")}>>>` : WANT[want]}`, { quick: true, budgetMs: 25_000, most: 900 });
+    const { answer } = await askGroq(z.object({ answer: z.string().trim().min(8).transform((s) => s.slice(0, 900)) }), RULES, `Course: ${p.name}\nChapter: ${chapter.title}\nScene:\n${text}\n\n${want === "ask" ? `The student asks: <<<${asked.replaceAll("<<<", "").replaceAll(">>>", "")}>>>` : WANT[want]}`, { quick: true, budgetMs: 25_000, most: 900, job: "Course doubts" });
     if (want !== "ask") await GuideAnswer.updateOne({ _id: id }, { $set: { text: answer, at: new Date() } }, { upsert: true });
     return { data: answer };
   });

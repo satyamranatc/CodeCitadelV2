@@ -1,8 +1,0 @@
-/* The landing page's small pleasure. It is extra: without JavaScript, or with less motion, the page reads the same. */
-
-/* Characters that look at the pointer. Look sets --ex and --ey on each [data-look]. */
-[data-look] .face { translate: calc(var(--ex, 0) * 4.5px) calc(var(--ey, 0) * 4px); transition: translate 160ms ease-out; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-look] .eye { transform-box: fill-box; transform-origin: center; animation: blink 5.2s var(--blink, 0s) infinite; }
-}
-@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RoadArt } from "@/components/roadmap-art";
 import { notFound, redirect } from "next/navigation";
 import { CareerClosed, Points, ScoreRing, ScoreRow, Todo } from "@/components/career-bits";
 import { ProgressChart, QuestionChart } from "@/components/career-charts";
@@ -25,7 +26,7 @@ export default async function InterviewReport({ params }: PageProps<"/career/int
     const said = d.turns.filter((t) => t.score !== null).length, remove = <ActionButton variant="quiet" action={deleteInterview.bind(null, { id })} goTo="/career">Delete it</ActionButton>;
     return (
       <>
-        <PageHeader title={`${d.role} interview`} lead={fmtDate(d.createdAt)} />
+        <PageHeader title={`${d.role} interview`} art={<RoadArt name="bubble" />} lead={fmtDate(d.createdAt)} />
         <Panel className="max-w-2xl p-6 sm:p-8"><Badge tone="danger">Incomplete</Badge><h2 className="mt-4">You left before the end</h2><p className="mt-1.5 text-muted">You answered {said} of {plural(d.length, "question")}. It isn&rsquo;t counted in your progress, and it can&rsquo;t be continued.{said > 0 && " You can still get a report on what you said."}</p>
           <div className="mt-6 flex flex-wrap gap-3">{said > 0 && <ActionButton action={reportOnLeft.bind(null, { id })}>Get my report</ActionButton>}<LinkButton href="/career/interview" variant={said ? "secondary" : "primary"}>Start a new one</LinkButton>{remove}</div></Panel>
       </>
@@ -34,7 +35,7 @@ export default async function InterviewReport({ params }: PageProps<"/career/int
   const turns = d.turns.filter((t) => t.score !== null), pace = speaking(turns), here = presence(turns), past = progress(await myInterviews(user)), at = past.findIndex((p) => p.id === id), last = at > 0 ? past[at - 1]! : null, change = last ? r.overall - last.overall : 0;
   return (
     <>
-      <PageHeader title={`${d.role} interview`} lead={`${LEVELS[levelOf(d.level)].name} level, ${LANGS[d.lang ?? "english"].name}, ${FOCUS[d.focus].name.toLowerCase()}, ${fmtDate(d.createdAt)}, ${turns.length} of ${plural(d.length, "question")} answered`}><PrintButton /><LinkButton href={`/career/interview${d.resume ? `?resume=${d.resume}` : ""}`} className="print:hidden">Practise again</LinkButton></PageHeader>
+      <PageHeader title={`${d.role} interview`} art={<RoadArt name="bubble" />} lead={`${LEVELS[levelOf(d.level)].name} level, ${LANGS[d.lang ?? "english"].name}, ${FOCUS[d.focus].name.toLowerCase()}, ${fmtDate(d.createdAt)}, ${turns.length} of ${plural(d.length, "question")} answered`}><PrintButton /><LinkButton href={`/career/interview${d.resume ? `?resume=${d.resume}` : ""}`} className="print:hidden">Practise again</LinkButton></PageHeader>
       {d.status === "left" && <p className="mb-6 rounded-xl bg-danger-soft px-5 py-3.5 text-danger"><span className="font-semibold">Incomplete.</span> This interview ended early, so it isn&rsquo;t counted in your progress.</p>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-6">

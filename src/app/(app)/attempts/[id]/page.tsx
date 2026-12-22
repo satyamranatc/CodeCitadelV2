@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { RoadArt } from "@/components/roadmap-art";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { ExamFeedback, KeepFresh } from "@/components/feedback";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
-import { AnswerRing, Answers, Buddy, ExamBars, type Kind } from "@/components/exam-report";
+import { Buddy } from "@/components/buddy";
+import { AnswerRing, Answers, ExamBars, type Kind } from "@/components/exam-report";
 import { Badge, Facts, LinkButton, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { examPhase } from "@/lib/exam-core";
@@ -29,7 +31,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   if (r?.attempt.status === "in-progress") r = await attemptForPage(id, user);
   if (!r) notFound();
   const { attempt: a, exam, staff, showKey, items } = r, waiting = items.filter((x) => x.a.needsReview).length;
-  if (a.status === "in-progress") return <><PageHeader title={exam.title} lead={staff ? `${r.student?.name} is still writing.` : "You're still writing this exam."} /><LinkButton href={staff ? `/exams/${exam._id}/monitor` : `/exams/${exam._id}`}>{staff ? "Open monitor" : "Continue exam"}</LinkButton></>;
+  if (a.status === "in-progress") return <><PageHeader title={exam.title} art={<RoadArt name="target" />} lead={staff ? `${r.student?.name} is still writing.` : "You're still writing this exam."} /><LinkButton href={staff ? `/exams/${exam._id}/monitor` : `/exams/${exam._id}`}>{staff ? "Open monitor" : "Continue exam"}</LinkButton></>;
   if (waiting && !r.archived) after(() => gradeLeftover(a));
   const passed = a.score >= exam.passingMarks, name = r.student?.name.split(" ")[0] ?? user.name.split(" ")[0]!;
   const [feedback, all] = await Promise.all([feedbackFor(r), resultsForStudent(String(a.studentId))]);
@@ -40,7 +42,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   const [title, line] = waiting ? ["Almost there", `${plural(waiting, "answer")} still being marked. Your score can still go up.`] : mood === "great" ? [`Wonderful work, ${name}`, "You clearly know this. See what little is left to polish."] : mood === "good" ? [`Well done, ${name}`, "You passed. A few things below will take you further."] : [`Good that you tried, ${name}`, "This one was hard. Start with the first step of your plan, and it gets easier from there."];
   return (
     <>
-      <PageHeader title={exam.title} lead={staff ? `${r.student?.name}, submitted ${fmtDateTime(a.submittedAt!)}` : `Submitted ${a.submittedAt ? fmtDateTime(a.submittedAt) : ""}`}><LinkButton variant="secondary" href={staff ? `/exams/${exam._id}/results` : `/exams/${exam._id}`}>{staff ? "All results" : "Exam details"}</LinkButton></PageHeader>
+      <PageHeader title={exam.title} art={<RoadArt name="target" />} lead={staff ? `${r.student?.name}, submitted ${fmtDateTime(a.submittedAt!)}` : `Submitted ${a.submittedAt ? fmtDateTime(a.submittedAt) : ""}`}><LinkButton variant="secondary" href={staff ? `/exams/${exam._id}/results` : `/exams/${exam._id}`}>{staff ? "All results" : "Exam details"}</LinkButton></PageHeader>
       <Panel className="mb-6 overflow-hidden">
         {!staff && <div className="flex items-center gap-4 bg-brand-soft px-5 py-5 sm:gap-6 sm:px-7"><Buddy mood={mood} className="size-20 shrink-0 sm:size-24" /><div><h2 className="text-2xl">{title}</h2><p className="mt-1 max-w-[52ch]">{line}</p></div></div>}
         <div className="grid gap-x-12 gap-y-7 p-5 sm:p-7 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-center">

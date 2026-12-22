@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { GOALS, type Evidence } from "@/lib/knowledge";
 import type { RoadmapStep, RoadmapTrack } from "@/lib/roadmaps";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { ArrowRight, Check, ChevronRight, Clock } from "./icons";
 import Link from "./link";
 import { RoadArt } from "./roadmap-art";
@@ -15,8 +15,8 @@ import { cx, Panel } from "./ui";
 const useStops = doneStore("codecitadel:roadmap:done");
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
-export function RoadmapView({ tracks, evidence }: { tracks: RoadmapTrack[]; evidence: Evidence }) {
-  const [trackId, setTrackId] = useState(tracks[0]!.id), [open, setOpen] = useState<string | null>(null), tabs = useId();
+export function RoadmapView({ tracks, evidence, first }: { tracks: RoadmapTrack[]; evidence: Evidence; /** The path a shared link asks for. */ first?: string }) {
+  const [trackId, setTrackId] = useState(tracks.find((t) => t.id === first)?.id ?? tracks[0]!.id), [open, setOpen] = useState<string | null>(null), tabs = useId();
   const [done, toggle] = useStops();
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0]!, steps = track.steps, count = steps.filter((s) => done[s.id]).length;
   const here = steps.findIndex((s) => !done[s.id]), finished = here < 0;

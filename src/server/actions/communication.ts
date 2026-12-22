@@ -67,7 +67,7 @@ export async function coachRespond(input: unknown) {
     if (await inExam(user)) throw new UserError("The coach is closed to you until your exam ends.");
     await rateLimit("comm", user.id, 120, 3600);
     const answer = { topic: d.topic, subject: d.subject, lang: d.lang, message: d.message, asked: d.history.findLast((t) => t.role === "coach")?.text ?? "" };
-    const res: CommFeedback = onlySpeech(await askGroq(coachSchema, d.mode === "english" ? CHAT : TOPIC, promptOf(d.mode, answer), { quick: true, budgetMs: 25_000, most: 900 }), d.message);
+    const res: CommFeedback = onlySpeech(await askGroq(coachSchema, d.mode === "english" ? CHAT : TOPIC, promptOf(d.mode, answer), { quick: true, budgetMs: 25_000, most: 900, job: "Speaking practice" }), d.message);
     await keepAnswer(user.id, d.talk, { mode: d.mode, topic: d.topic, lang: d.lang }, { said: d.message.slice(0, 600), right: res.right, wrong: res.wrong, nicer: res.nicer, score: res.score });
     return { data: res };
   });

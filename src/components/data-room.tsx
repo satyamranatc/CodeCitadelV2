@@ -12,7 +12,7 @@ import { runnerFailed } from "./checks";
 import { CodeArea } from "./code-area";
 import { useCodeLook } from "./code-look";
 import { CodeLookButton } from "./code-look-button";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { FocusButton } from "./focus";
 import { ArrowLeft, ArrowRight, Bulb, Check, CloudOff, Database, Play, Plus, RefreshCw, Sparkle, Trash2, X } from "./icons";
 import { Busy, ReviewBody } from "./lab-panels";

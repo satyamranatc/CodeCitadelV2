@@ -47,7 +47,7 @@ test("the phone gets its own day, and nobody else's", async () => {
   const [teacher, other, asha, ravi] = await Promise.all([make("teacher"), make("teacher"), make("student"), make("student")]), today = dayKey(new Date());
   const c = idOf(await Batch.create({ name: "Java", code: "DAY123", teacherId: teacher.id, students: [asha.id], slots: [{ day: weekdayOf(today), start: "00:00", end: "23:59" }] } as object));
   expect((await see<A.Home & { kind: "teacher" }>(teacher, "home")).day).toMatchObject({ next: { cta: "Take attendance" }, timed: true, today: [{ name: "Java", phase: "now", register: null }] });
-  expect(await see<A.TakeAttendance>(teacher, `classes/${c}/attendance`)).toMatchObject({ kind: "take", today: true, taken: false, students: [{ id: asha.id, mark: "offline" }] });
+  expect(await see<A.TakeAttendance>(teacher, `classes/${c}/attendance`)).toMatchObject({ kind: "take", today: true, taken: false, students: [{ id: asha.id, mark: "present", how: "offline" }] });
   for (const who of [other, ravi]) expect(await see(who, `classes/${c}/attendance`)).toBeNull();
 
   await Register.create({ _id: `${c}:${today}`, held: true, by: teacher.id, marks: [{ student: asha.id, mark: "late" }, { student: ravi.id, mark: "absent" }] } as object);

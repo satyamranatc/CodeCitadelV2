@@ -310,7 +310,7 @@ export const Classwork = model<T.ClassworkDoc>("Classwork", new Schema({
 }, timestamps), "classwork");
 
 export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
-  classwork: ref("Classwork"), batch: ref("Batch"), student: ref("User"), text: str(), notebookHtml: str(), links: [link],
+  classwork: ref("Classwork"), batch: ref("Batch"), student: ref("User"), text: str(), notebookHtml: str(), paper: str(), links: [link],
   status: { type: String, enum: ["draft", "turned_in", "returned"], default: "draft" },
   turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
   grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
@@ -380,6 +380,12 @@ export const Device = model<T.DeviceDoc>("Device", new Schema({ _id: String, use
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
   _id: String, count: num(), expiresAt: Date,
 }), "ratelimits");
+
+/** Tech news Aethria chose. `_id` is the address of the story. `notes` is what the source wrote, kept only to write from, and never shown. */
+export const News = model<T.NewsDoc>("News", new Schema({ _id: String, domain: String, title: str(), summary: str(), why: str(), from: str(), official: Boolean, also: [new Schema({ from: String, url: String }, noId)], notes: str(), at: Date, found: Date, posted: { type: Boolean, default: false } }), "technews");
+/** What the AI said about one exact piece of work, so the same work is never paid for twice. */
+export const AiAnswer = model<{ _id: string; value: unknown; until: Date }>("AiAnswer", new Schema({ _id: String, value: Schema.Types.Mixed, until: Date }), "aianswers");
+export const AiUse = model<{ _id: string; day: string; job: string; calls: number; saved: number; input: number; cached: number; output: number }>("AiUse", new Schema({ _id: String, day: String, job: String, calls: num(), saved: num(), input: num(), cached: num(), output: num() }), "aiuse");
 
 /** Written by AI after an exam and kept for good, one per attempt. */
 export const Feedback = model<T.FeedbackDoc>("ExamFeedback", new Schema({

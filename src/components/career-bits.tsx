@@ -1,8 +1,9 @@
 import { band, type Check } from "@/lib/career";
 import { Check as Tick, X } from "./icons";
+import { RoadArt } from "./roadmap-art";
 import { cx, Empty, Meter, PageHeader, Ring } from "./ui";
 
-export const CareerClosed = () => <><PageHeader title="Career" /><Empty title="Career is closed during your exam">It opens again as soon as you submit.</Empty></>;
+export const CareerClosed = () => <><PageHeader title="Career" art={<RoadArt name="trophy" />} /><Empty title="Career is closed during your exam">It opens again as soon as you submit.</Empty></>;
 
 export const ScoreRing = ({ score, className = "size-36" }: { score: number; className?: string }) => <Ring value={score} className={className}><strong className="num block text-4xl font-semibold [font-stretch:112%]">{score}</strong><span className="block text-sm text-muted">out of 100</span></Ring>;
 export const tone = (score: number) => (score >= 65 ? "brand" : score >= 45 ? "gold" : "danger") as "brand" | "gold" | "danger";

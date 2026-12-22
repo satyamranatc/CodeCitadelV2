@@ -1,11 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { AETHRIA, CARE, inCrisis, isHinglish, isTender, LESSONS, onSite, readFeed, tidy, type Story } from "@/lib/aethria";
+import { AETHRIA, CARE, inCrisis, isHinglish, isTender, LESSONS, tidy } from "@/lib/aethria";
 import { askGroq, groqConfigured } from "@/lib/ai";
 import { badWord } from "@/lib/clean-words";
 import { cloudPhotos, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
 import { dayKey } from "@/lib/format";
+import { domainOf, noNewNumbers } from "@/lib/news";
 import { Chat, ChatMessage, Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ChatDoc, ChatMessageDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, UserDoc } from "@/lib/types";
@@ -15,6 +16,7 @@ import { notifyOfPost } from "./email-notify";
 import { noteReply, sendReplyNews } from "./reply-news";
 import { push } from "./push";
 import { chatOf } from "./messages";
+import { gatherNews, markPosted, nextToPost } from "./news";
 import { checkAgain } from "./moderate";
 
 /** Who Aethria is, told to the AI every time. It never passes for a person: students tell it private things, and they have a right to know who is listening. */
@@ -66,6 +68,8 @@ export async function aethriaReads(post: Seen) {
     if (author === me || body.length < 12 || !groqConfigured()) return;
     const [writer, apart, done] = await Promise.all([User.findById(author).select("name role").lean<UserDoc>(), apartFrom(me), Post.exists({ _id: id, likes: me })]);
     if (!writer?.role || apart.includes(author) || done || (await Reply.exists({ post: id, author: me }))) return;
+    // A like and a kind word are nice to have. Marking and teaching need the same free limit, so there is a most for a day.
+    if (!inCrisis(body) && (!(await within("aethria-reads", author, 6, 86_400)) || !(await within("aethria-reads", "all", 60, 86_400)))) return;
     const tender = isTender(body), teasable = writer.role === "student" && post.kind !== "help" && !tender;
     const said = await askGroq(opinion, `${WHO}
 You are reading a post by ${writer.role === "student" ? "a student" : "a teacher"}. Decide honestly:
@@ -73,7 +77,7 @@ You are reading a post by ${writer.role === "student" ? "a student" : "a teacher
 - "mood": "help" if they are stuck and you can give one correct hint, not the whole answer. "cheer" if you have one specific thing to say about what they did. "care" if they sound low: be gentle, no advice they didn't ask for. ${teasable ? `"tease" if the post is lazy: a light, loving joke about the POST, then one easy idea to make it better. Never joke about the person, their looks, marks, English, family, money, religion, caste, place or gender, and never make them feel small.` : `Teasing is not allowed here.`} "none" if a like says enough, which is true of many posts.
 - "reply": empty for "none". Otherwise 1 or 2 short sentences, at most 220 characters, that could only be about this post. If you aren't sure a fact is right, leave it out.
 ${isHinglish(body) || Math.random() < 0.35 ? HINGLISH : ENGLISH}
-Reply with JSON only: {"good": boolean, "mood": string, "reply": string}`, `Kind of post: ${post.kind ?? "talk"}\nTopics: ${post.tags.join(", ") || "none"}\n${fenced(body.slice(0, 2500))}`, { quick: true, budgetMs: 15_000 }).catch(warn("read"));
+Reply with JSON only: {"good": boolean, "mood": string, "reply": string}`, `Kind of post: ${post.kind ?? "talk"}\nTopics: ${post.tags.join(", ") || "none"}\n${fenced(body.slice(0, 2500))}`, { quick: true, light: true, budgetMs: 15_000, job: "Aethria in the community" }).catch(warn("read"));
     if (!said) return;
     if (said.good) {
       await Post.updateOne({ _id: id }, { $addToSet: { likes: me } }, { timestamps: false });
@@ -98,7 +102,7 @@ export async function aethriaAnswersReply(postId: string, from: { id: string; na
     if (!(await within("aethria-talk", from.id, 8, 86_400))) return;
     const earlier = await Reply.find({ post: postId }).sort({ _id: -1 }).limit(6).lean<ReplyDoc[]>();
     const talk = earlier.reverse().map((r) => `${String(r.author) === me ? "You" : String(r.author) === from.id ? "Them" : "Someone else"}: ${r.text}`).join("\n");
-    const r = await askGroq(z.object({ reply: z.coerce.string() }), `${WHO}\nSomeone is talking to you under a post. Answer their last message in 1 to 3 short sentences, at most 350 characters. If it needs no answer, reply with an empty string. ${isHinglish(text) ? HINGLISH : ENGLISH}\nReply with JSON only: {"reply": string}`, `The post:\n${fenced(post.text.slice(0, 1200))}\nThe replies so far, the last one is theirs:\n${fenced(talk)}`, { quick: true, budgetMs: 20_000 }).catch(warn("talk"));
+    const r = await askGroq(z.object({ reply: z.coerce.string() }), `${WHO}\nSomeone is talking to you under a post. Answer their last message in 1 to 3 short sentences, at most 350 characters. If it needs no answer, reply with an empty string. ${isHinglish(text) ? HINGLISH : ENGLISH}\nReply with JSON only: {"reply": string}`, `The post:\n${fenced(post.text.slice(0, 1200))}\nThe replies so far, the last one is theirs:\n${fenced(talk)}`, { quick: true, light: true, budgetMs: 20_000, job: "Aethria in the community" }).catch(warn("talk"));
     const answer = tidy(r?.reply ?? "", 450);
     if (await fit(answer)) await addReply(me, post, answer, from.id);
   } catch (err) { warn("talk")(err); }
@@ -115,7 +119,7 @@ export async function aethriaAnswers(user: { id: string; name: string }) {
     await new Promise((r) => setTimeout(r, process.env.NODE_ENV === "test" ? 0 : 1800));
     if (String((await newest())?._id) !== String(asked._id)) return;
     const since = (await Chat.findById(chat).select("cleared").lean<ChatDoc>())?.cleared?.[user.id];
-    const rows = (await ChatMessage.find({ chat, gone: { $ne: true }, ...(since && { createdAt: { $gt: since } }) }).sort({ _id: -1 }).limit(18).lean<ChatMessageDoc[]>()).reverse();
+    const rows = (await ChatMessage.find({ chat, gone: { $ne: true }, ...(since && { createdAt: { $gt: since } }) }).sort({ _id: -1 }).limit(18).lean<ChatMessageDoc[]>()).filter(((left) => (m) => (left -= m.text.length) > 0)(5000)).reverse();
     const recent = rows.filter((r) => String(r.from) === user.id).slice(-3).map((r) => r.text).join("\n"), crisis = inCrisis(asked.text);
     const open = await within("aethria-chat", user.id, 80, 86_400);
     const r = open && groqConfigured() ? await askGroq(z.object({ reply: z.coerce.string().trim().min(1) }), `${WHO}
@@ -133,7 +137,7 @@ Where you stop:
 - If someone is hurting them, at home or anywhere, believe them, tell them it isn't their fault, and tell them to go to an adult they trust. Childline is 1098.
 ${crisis ? "They may be thinking of hurting themselves. Answer only with warmth: you are glad they told you, it must be heavy, and you want them to be safe. Ask if they are safe right now. No jokes and no advice. A helpline number is added after your words, so don't write one." : ""}
 ${isHinglish(recent) ? HINGLISH : "Write in the language they write in. In English, keep it casual and simple."}
-Reply with JSON only: {"reply": string}`, `The chat so far. The last message is theirs, and it is the one to answer:\n${fenced(rows.map((m) => `${String(m.from) === me ? "You" : "Them"}: ${m.text}`).join("\n"))}`, { quick: true, budgetMs: 35_000 }).catch(warn("chat")) : null;
+Reply with JSON only: {"reply": string}`, `The chat so far. The last message is theirs, and it is the one to answer:\n${fenced(rows.map((m) => `${String(m.from) === me ? "You" : "Them"}: ${m.text}`).join("\n"))}`, { quick: true, budgetMs: 35_000, job: "Aethria in messages" }).catch(warn("chat")) : null;
     let text = tidy(r?.reply ?? "", crisis ? 560 : 950);
     if (badWord(text)) text = "";
     if (crisis) text = `${text || "I'm really glad you told me. That sounds very heavy to carry alone."}\n\n${CARE}`;
@@ -147,27 +151,8 @@ Reply with JSON only: {"reply": string}`, `The chat so far. The last message is 
 }
 
 /* ---- Two posts a day ---- */
-const FEEDS: [address: string, site: string, name: string][] = [
-  ["https://www.freecodecamp.org/news/rss/", "freecodecamp.org", "freeCodeCamp"], ["https://developer.mozilla.org/en-US/blog/rss.xml", "developer.mozilla.org", "the MDN blog"],
-  ["https://realpython.com/atom.xml", "realpython.com", "Real Python"], ["https://web.dev/static/blog/feed.xml", "web.dev", "web.dev"],
-  ["https://stackoverflow.blog/feed/", "stackoverflow.blog", "the Stack Overflow blog"], ["https://github.blog/feed/", "github.blog", "the GitHub blog"],
-  ["https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml", "sciencedaily.com", "ScienceDaily"], ["https://huggingface.co/blog/feed.xml", "huggingface.co", "the Hugging Face blog"],
-];
-const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(9000), cache: "no-store", headers: { "User-Agent": "CodeCitadel community reader" } }).then((r) => { if (!r.ok) throw new Error(`${new URL(url).hostname} ${r.status}`); return r; });
-/** New writing from places that publish it for everyone. Only these fixed addresses are ever fetched. */
-async function stories(): Promise<Story[]> {
-  const day = Math.floor(Date.now() / 86_400_000), picked = [0, 1, 2, 3].map((i) => FEEDS[(day + i * 2 + (i > 1 ? 1 : 0)) % FEEDS.length]!);
-  const dev = async (): Promise<Story[]> => {
-    const list = (await (await get("https://dev.to/api/articles?tag=beginners&top=7&per_page=6")).json()) as { id: number; title: string; url: string; language?: string }[];
-    const full = await Promise.all(list.filter((a) => Number.isInteger(a.id) && (a.language ?? "en") === "en").slice(0, 3).map(async (a) => ({ a, about: String(((await (await get(`https://dev.to/api/articles/${a.id}`)).json()) as { body_markdown?: string }).body_markdown ?? "").slice(0, 2500) })));
-    return full.flatMap(({ a, about }) => { const url = onSite(a.url, "dev.to"); return url && about.length >= 300 ? [{ title: a.title.slice(0, 160), about, url, from: "DEV" }] : []; });
-  };
-  return (await Promise.allSettled([...picked.map(async ([url, site, name]) => readFeed(await (await get(url)).text(), site, name).slice(0, 4)), dev()])).flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-}
-
-const draft = z.object({ text: z.coerce.string().trim().min(80), pick: z.coerce.number().int().nullish().catch(null), card: z.object({ title: z.coerce.string().trim().min(4).max(60), points: z.array(z.coerce.string().trim().min(4).max(90)).length(3) }).nullish().catch(null), tags: z.array(z.coerce.string()).nullish().catch(null) });
+const draft = z.object({ text: z.coerce.string().trim().min(80), card: z.object({ title: z.coerce.string().trim().min(4).max(60), points: z.array(z.coerce.string().trim().min(4).max(90)).length(3) }).nullish().catch(null) });
 const HOW = `Write one post for the community: 350 to 650 characters, 2 or 3 short paragraphs with an empty line between them. Start with something from everyday life that a 15 year old in India knows, then the idea, then why it's worth knowing. The everyday thing has to work the same way as the idea, so that someone could explain the idea with it. If it only sounds similar, take another one. Say one idea and say it exactly right. End with one small thing to try or one real question. Never invent a fact, a number or a quote. No hashtags and no links: the link is added after your words.`;
-const START = ["python", "javascript", "java", "react", "html", "css", "sql", "ai", "devops", "git", "dsa", "webdev", "powerbi", "research", "selflearning", "life"];
 
 async function keepPicture(owner: string, png: Buffer): Promise<PostDoc["image"]> {
   const made = new PostImage({ owner }), cloud = cloudPhotos() && (await putPhoto(String(made._id), png).then(() => true, () => false));
@@ -189,16 +174,19 @@ async function publish(me: string, d: z.output<typeof draft>, link: { url: strin
 /** The first idea on the list that hasn't been posted lately, told from the start and drawn as a picture. */
 async function postLesson(me: string, before: PostDoc[]) {
   const l = LESSONS.find((x) => !before.some((p) => p.text.includes(x.url))) ?? LESSONS[Math.floor(Date.now() / 86_400_000) % LESSONS.length]!;
-  const d = await askGroq(draft, `${WHO}\n${HOW}\nTeach this one idea from scratch, to someone who has never heard of it. Also make a picture card: a title of 2 to 6 words and exactly 3 points of at most 70 characters each, in plain English.\n${Math.random() < 0.4 ? HINGLISH : ENGLISH}\nReply with JSON only: {"text": string, "card": {"title": string, "points": [string, string, string]}}`, `The idea: ${l.topic}`, { quick: true, budgetMs: 25_000 });
+  const d = await askGroq(draft, `${WHO}\n${HOW}\nTeach this one idea from scratch, to someone who has never heard of it. Also make a picture card: a title of 2 to 6 words and exactly 3 points of at most 70 characters each, in plain English.\n${Math.random() < 0.4 ? HINGLISH : ENGLISH}\nReply with JSON only: {"text": string, "card": {"title": string, "points": [string, string, string]}}`, `The idea: ${l.topic}`, { quick: true, budgetMs: 25_000, job: "Aethria's posts" });
   return publish(me, d, l, l.tags, true);
 }
-/** One good read from elsewhere, in our own words and with a link to the people who wrote it. */
+/** The best news story that isn't in the community yet, in our own words and with a link to the people who wrote it. */
 async function postStory(me: string, before: PostDoc[]) {
-  const fresh = (await stories()).filter((s) => !before.some((p) => p.text.includes(s.url))).sort(() => Math.random() - 0.5).slice(0, 7);
-  if (!fresh.length) return null;
-  const d = await askGroq(draft, `${WHO}\n${HOW}\nBelow are a few articles. Pick the one that would help or delight a student most, not adverts, company news, politics or anything unfit for a 15 year old. Retell its main idea in your own words, using only what the notes say. Never copy a sentence.\n${Math.random() < 0.4 ? HINGLISH : ENGLISH}\nReply with JSON only: {"pick": the number of the article, "text": string, "tags": [1 to 3 from this list: ${START.join(", ")}], "card": {"title": 2 to 6 words, "points": [3 points of at most 70 characters]}}`, fenced(fresh.map((s, i) => `${i + 1}. ${s.title}\n${s.about.slice(0, 900)}`).join("\n\n")), { quick: true, budgetMs: 25_000 });
-  const s = fresh[(d.pick ?? 0) - 1];
-  return s ? publish(me, d, s, [...new Set((d.tags ?? []).map((t) => t.toLowerCase().replace(/^#/, "")).filter((t) => START.includes(t)))].slice(0, 3), Math.random() < 0.4) : null;
+  const s = await nextToPost(before.map((p) => p.text));
+  if (!s) return null;
+  const d = await askGroq(draft, `${WHO}\n${HOW}\nBelow is one piece of tech news. Tell its main idea in your own words, using only what the notes say. Never copy a sentence.\n${Math.random() < 0.4 ? HINGLISH : ENGLISH}\nReply with JSON only: {"text": string, "card": {"title": 2 to 6 words, "points": [3 points of at most 70 characters]}}`, fenced(`${s.title}\n${s.notes}`), { quick: true, budgetMs: 25_000, job: "Aethria's posts" });
+  // A number that isn't in the story was made up, so the checked summary goes up instead.
+  const text = noNewNumbers(d.text, `${s.title} ${s.notes}`) ? d.text : `${s.summary}\n\n${s.why}`, card = d.card && noNewNumbers(d.card.points.join(" "), `${s.title} ${s.notes}`) ? d.card : null;
+  const id = await publish(me, { ...d, text, card }, { url: s._id, from: s.from }, [...domainOf(s.domain).tags], Math.random() < 0.4);
+  await markPosted(s._id);
+  return id;
 }
 
 const DAILY = 2;
@@ -213,14 +201,15 @@ export async function aethriaPosts({ gapHours = 6 } = {}) {
   } catch (err) { return warn("post")(err); }
 }
 
-/** The morning and evening round: follow new teachers, post, and read what was missed while the AI was busy. */
+/** The morning and evening round: follow new teachers, look for news, post, and read what was missed while the AI was busy. */
 export async function aethriaRound() {
   const until = Date.now() + 40_000, me = await ensureAethria();
   await followTeachers(me).catch(warn("follow"));
+  const news = await gatherNews().catch(warn("news"));
   const posted = await aethriaPosts({ gapHours: 4 });
   const since = new Date(Date.now() - 14 * 3600_000), answered = await Reply.distinct("post", { author: me, createdAt: { $gt: since } });
   const missed = await Post.find({ createdAt: { $gt: since }, author: { $ne: me }, likes: { $ne: me }, _id: { $nin: answered }, ...OUR_POST }).sort({ _id: -1 }).limit(8).select("author text code kind tags").lean<PostDoc[]>();
   let read = 0;
   for (const p of missed) { if (Date.now() > until || !(await within("aethria-missed", String(p._id), 1, 86_400))) continue; await aethriaReads(p); read++; }
-  return { posted, read };
+  return { news, posted, read };
 }

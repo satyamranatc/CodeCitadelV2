@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { nameProblem } from "@/lib/person-name";
 import { updateProfile, uploadPhoto } from "@/server/actions/account";
-import { addTeacher, saveCertificate, updateCallback } from "@/server/actions/office";
+import { addTeacher, saveCertificate, setUserRole, updateCallback } from "@/server/actions/office";
 import { saveSubject } from "@/server/actions/syllabus";
 import { Modal, useAction } from "./client";
 import { ImagePlus } from "./icons";
@@ -31,6 +31,23 @@ export function AddTeacher({ canEmail }: { canEmail: boolean }) {
       <Field label="Name (optional)" hint="Used only if they don't have an account yet."><input className="field" name="name" maxLength={100} autoComplete="off" /></Field>
       {canEmail && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="invite" defaultChecked className="size-5 accent-brand" />Email them an invite</label>}
       <Button type="submit" disabled={pending}>Add teacher</Button></form>}</Modal>
+  );
+}
+const KINDS = [["student", "Learner", "Joins classes, takes exams and practises."], ["fellowship", "Fellowship", "Community, courses and practice, without classes."], ["tester", "Tester", "Sees what a learner sees. Can't be messaged or followed."], ["teacher", "Educator", "Runs classes and exams, and sees their own students."], ["management", "Management", "Sees every teacher and class, and shares with students."]] as const;
+/** Everything that can be done to one account, behind one button, so a list of people stays a list of people. */
+export function ManagePerson({ id, name, email, role, canChangeRole, children }: { id: string; name: string; email: string; role: string; canChangeRole: boolean; children: React.ReactNode }) {
+  const { pending, run } = useAction(), [next, setNext] = useState(role);
+  // A teacher leaves through Remove, which also ends their invite, and nobody jumps from learner to teacher here: Add a teacher checks the email first.
+  const open = KINDS.filter(([k]) => k === role || (k === "teacher" ? role === "management" : k !== "student" || role !== "teacher"));
+  return (
+    <Modal title={name || email} trigger={<Button size="sm" variant="secondary" aria-label={`Manage ${name || email}`}>Manage</Button>}>{(close) => <div className="space-y-5">
+      <p className="-mt-2 break-all text-muted">{email}</p>
+      {canChangeRole && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => setUserRole({ id, role: next }), close); }}>
+        <fieldset><legend className="mb-2 font-medium">Kind of account</legend><div className="space-y-2">{open.map(([k, label, about]) => <label key={k} className="flex cursor-pointer gap-3 rounded-xl border border-line px-4 py-3 transition-colors has-checked:border-brand has-checked:bg-brand-soft"><input type="radio" name="role" className="mt-1 size-4.5 shrink-0 accent-brand" checked={next === k} onChange={() => setNext(k)} /><span className="leading-snug"><span className="block font-medium">{label}</span><span className="block text-sm text-muted">{about}</span></span></label>)}</div></fieldset>
+        <Button type="submit" disabled={pending || next === role}>Save</Button>
+      </form>}
+      {role === "teacher" && <div className="flex flex-wrap gap-2 border-t border-line pt-5">{children}</div>}
+    </div>}</Modal>
   );
 }
 /** The same rule the server checks, shown while typing is done instead of after a round trip. */

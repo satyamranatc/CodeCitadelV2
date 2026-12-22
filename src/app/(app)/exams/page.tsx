@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { ManagementExams } from "@/components/management-dashboard";
 import { RoadArt } from "@/components/roadmap-art";
 import { SubjectCards, SubjectLevels, type LevelRow } from "@/components/self-practice";
 import { ShareExamButton } from "@/components/share-exam";
@@ -56,8 +57,8 @@ async function staffLines(user: ReadyUser, self: boolean): Promise<Line[]> {
 export default async function Exams({ searchParams }: PageProps<"/exams">) {
   const user = await requirePageUser(), sp = await searchParams, self = sp.tab === "self", subject = typeof sp.subject === "string" ? sp.subject.trim().slice(0, 100) : "";
   if (user.role === "fellowship") redirect("/community");
-  // Management reads how exams go on its own page. The papers belong to the teachers.
-  if (user.role === "management" && !can(user, "exams:manage")) redirect("/dashboard?view=teachers");
+  // Management reads how exams go, teacher by teacher. The papers belong to the teachers.
+  if (user.role === "management" && !can(user, "exams:manage")) return <ManagementExams user={user} teacher={typeof sp.teacher === "string" ? sp.teacher : ""} />;
   await connectDb();
   after(() => maybeCloseExams());
   const staff = isStaffRole(user.role), canCreate = staff && can(user, "exams:manage");

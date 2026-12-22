@@ -8,7 +8,7 @@ import { NEED, percentOf, type Chapter, type Course } from "@/lib/speaking/rules
 import { coachRespond, speakLesson } from "@/server/actions/communication";
 import type { LessonTurn } from "@/server/speaking";
 import { Modal } from "./client";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { Check, Mic, RefreshCw, Send } from "./icons";
 import { useRecorder } from "./use-media";
 import { Button, cx } from "./ui";

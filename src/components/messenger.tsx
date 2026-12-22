@@ -15,6 +15,7 @@ import Link from "./link";
 import { AvatarZoom } from "./avatar-zoom";
 import { AethriaMascot, AethriaMini } from "./aethria-mascot";
 import { AETHRIA_RING, AethriaBadge, RoleBadge, roleRing } from "./role-badge";
+import { RoadArt } from "./roadmap-art";
 import { Avatar, Button, cx, Field } from "./ui";
 
 /** Messages are fetched, not pushed, so an open chat asks often while people are talking and rarely once they stop. Asking costs one small read. */
@@ -124,12 +125,12 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
                     onClick={() => setFilter(f.id)}
                     className={cx(
                       "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-95",
-                      active ? "bg-ink text-bg shadow-2xs" : "bg-sunken/70 text-muted hover:bg-sunken hover:text-ink",
+                      active ? "bg-brand-soft text-brand-strong" : "bg-sunken/70 text-muted hover:bg-sunken hover:text-ink",
                     )}
                   >
                     <span>{f.label}</span>
                     {f.count ? (
-                      <span className={cx("num rounded-full px-1.5 text-[0.68rem]", active ? "bg-bg/20 text-bg" : "bg-brand text-on-brand")}>
+                      <span className={cx("num rounded-full px-1.5 text-[0.68rem]", active ? "bg-brand text-on-brand" : "bg-brand text-on-brand")}>
                         {f.count}
                       </span>
                     ) : null}
@@ -222,11 +223,9 @@ export function Messenger({ rows: given, chat, blocked, helper }: { /** The AI f
       ) : (
         <div className="hidden flex-1 place-items-center bg-sunken/25 p-8 text-center text-muted lg:grid">
           <div className="max-w-xs">
-            <div className="mx-auto mb-3 grid size-14 place-items-center rounded-3xl bg-surface text-brand-strong shadow-xs ring-1 ring-line">
-              <MessageCircle className="size-7" aria-hidden />
-            </div>
+            <RoadArt name="bubble" className="mx-auto mb-3 size-24" />
             <p className="font-semibold text-ink">{rows.length > 0 ? "Select a conversation" : "Start a conversation"}</p>
-            <p className="mt-1 text-sm text-muted">Pick a chat on the left or click + to message a classmate, teacher, or Aethria.</p>
+            <p className="mt-1 text-sm text-muted">Pick a chat on the left or press the plus to message a classmate, teacher, or Aethria.</p>
           </div>
         </div>
       )}

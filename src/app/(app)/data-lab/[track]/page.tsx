@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { Buddy } from "@/components/exam-report";
+import { Buddy } from "@/components/buddy";
 import { ArrowRight, Check, Lock, Play } from "@/components/icons";
 import Link from "@/components/link";
 import { BackToManage } from "@/components/manage-view";
@@ -27,9 +27,9 @@ export default async function DataTrackPage({ params }: PageProps<"/data-lab/[tr
   if (MOVED.has(track)) redirect("/data-lab/python");
   if (!isTrack(track)) notFound();
   const t = TRACKS[track], user = await openLabs();
-  if (!user) return <><PageHeader title={t.name} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  if (!user) return <><PageHeader title={t.name} art={<RoadArt name={track === "sql" ? "database" : "panda"} />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
-  if (unlock && !unlock.open) return <><PageHeader title={t.name} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
+  if (unlock && !unlock.open) return <><PageHeader title={t.name} art={<RoadArt name={track === "sql" ? "database" : "panda"} />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
   const staff = isStaffRole(user.role), p = pathOf(track, await dataLabRows(user.id), staff), current = p.next?.level ?? 1;
   return (
     <>

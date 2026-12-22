@@ -9,6 +9,8 @@ import { clearToken, readToken, saveToken } from "./store";
 type State = { phase: "loading" | "out" | "offline" } | { phase: "in"; me: Me };
 interface Auth { state: State; signIn: () => Promise<string>; signOut: () => Promise<void>; reload: () => Promise<void> }
 const Ctx = createContext<Auth>(null!);
+/** Students, and the testers who see the app as one. */
+export const learns = (role: Me["role"]) => role === "student" || role === "tester";
 export const useAuth = () => useContext(Ctx);
 export function useMe() { const { state } = useAuth(); if (state.phase !== "in") throw new Error("Not signed in"); return state.me; }
 

@@ -1,0 +1,31 @@
+# How CodeCitadel looks and talks
+
+One rule behind all of it: **a calm, white classroom with one friendly face in it.** The page does the work. The character says hello.
+
+## The balance
+- One character at the top of a page (`PageHeader art={<RoadArt …>}`), and one in an empty space (`Empty`). Never a crowd, and never beside marks, warnings or money.
+- Characters come only from `RoadArt` and `Buddy`. Both look at the pointer by themselves (`eyes.tsx`). To make a new drawing do the same, give its `svg` the class `looks` and its face the class `face`.
+- Exams stay plain and still.
+
+## Pieces to use, never to redraw
+| Need | Use |
+| --- | --- |
+| Page title | `PageHeader` with `art` and one short `lead` |
+| A box | `Panel`: white, one thin line, `rounded-2xl`, no shadow |
+| A list | `List` and `Row` |
+| Choosing between views | `Choices` for filters, underlined tabs only for the parts of one place (a class, the community) |
+| Progress | `Ring` for one number, `Meter` in a row |
+| A label | `Badge`, five tones |
+| Nothing here | `Empty`, and say what fills it |
+| Buttons | one `primary` on a screen. In a list, `quiet` |
+
+## Colour, type, shape
+- Only the names in `globals.css` (`brand`, `muted`, `line`, `gold`, `warn`, `danger`). No raw colours and no gradients. A person's role may have its own soft tint.
+- Text is `text-sm` or larger. Labels are written like sentences, never in capitals.
+- Things you press are at least 44 px tall on a phone.
+- Shadows only for what floats: menus, dialogs, tooltips.
+
+## Words
+- Simple English that a class 8 student understands. Short sentences, no dashes as pauses, no symbols standing in for words.
+- Say what happens: "Turn in", not "Submit submission".
+- A joke is welcome where nothing is at stake: waiting, empty, locked. Never next to a mistake or a mark.

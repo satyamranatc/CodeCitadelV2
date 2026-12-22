@@ -179,11 +179,12 @@ const zCode = z.object({
   tests: z.array(z.object({ input: z.string().max(2000).default(""), output: z.string().max(3000, "An expected output can be at most 3,000 characters."), hidden: z.boolean().default(false) })).min(1, "Add at least one test.").max(12)
     .refine((t) => t.every((x) => x.output.trim()), "Every test needs an expected output."),
 });
+const zPaper = z.enum(["classic", "cream", "grid", "sky"]);
 const zNotebook = z.object({
   topics: z.array(z.string().trim().min(1).max(240)).max(25).default([]),
   criteria: z.array(z.string().trim().min(1).max(200)).max(12).default([]),
   templateId: z.string().trim().max(80).default(""),
-  theme: z.enum(["classic", "cream", "grid", "sky"]).default("cream"),
+  theme: zPaper.default("cream"),
 });
 export async function listAssignableCourses() {
   return run([...STAFF], z.object({}).optional(), {}, async () => ({
@@ -285,10 +286,11 @@ export async function saveWork(input: unknown) {
     classworkId: zId,
     text: z.string().max(50_000).default(""),
     notebookHtml: z.string().max(120_000).optional(),
+    paper: zPaper.optional(),
     links: zLinks,
     turnIn: z.boolean(),
   });
-  return run(["student", "tester"], schema, input, async ({ id, classworkId, text, notebookHtml, links, turnIn }, user) => {
+  return run(["student", "tester"], schema, input, async ({ id, classworkId, text, notebookHtml, paper, links, turnIn }, user) => {
     await classForAction(id, user);
     const work = await Classwork.findOne({ _id: classworkId, batch: id, type: "assignment", status: "published" }).lean<ClassworkDoc>();
     if (!work) throw new UserError("This assignment is no longer available.");
@@ -297,7 +299,8 @@ export async function saveWork(input: unknown) {
     const late = Boolean(work.dueAt && Date.now() > +new Date(work.dueAt));
     if (turnIn && late && !work.allowLate) throw new UserError("The due date has passed and late work isn't accepted.");
     const isNotebook = Boolean(work.notebook);
-    const cleanHtml = isNotebook ? sanitizeNotebookHtml(notebookHtml ?? "") : undefined;
+    // An older phone app sends plain text only. It becomes the page, so notes never end up empty.
+    const cleanHtml = isNotebook ? sanitizeNotebookHtml(notebookHtml ?? text.split(/\n+/).filter((l) => l.trim()).map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("")) : undefined;
     const finalText = isNotebook ? (notebookHtmlToText(cleanHtml ?? "") || text) : text;
     if (turnIn && !finalText.trim() && !links.length) {
       throw new UserError(isNotebook ? "Write your notes in the notebook before turning in." : "Add your answer or a link before turning in.");
@@ -308,7 +311,7 @@ export async function saveWork(input: unknown) {
     await Submission.updateOne(key, {
       $set: {
         text: finalText,
-        ...(isNotebook ? { notebookHtml: cleanHtml, aiReview: null } : {}),
+        ...(isNotebook ? { notebookHtml: cleanHtml, aiReview: null, ...(paper && { paper }) } : {}),
         links,
         ...(turnIn ? { status: "turned_in", turnedInAt: new Date(), late } : { status: "draft" }),
       },
@@ -320,7 +323,18 @@ export async function saveWork(input: unknown) {
       });
     }
     refresh(id);
-    return { message: turnIn ? (isNotebook ? "Notebook turned in! AI evaluation is running." : "Turned in") : "Draft saved" };
+    return { message: turnIn ? (isNotebook ? "Turned in. A first look is on its way." : "Turned in") : "Draft saved" };
+  });
+}
+/** Saves a notebook quietly while it is being written. It never touches work that is turned in or already marked. */
+export async function keepNotebook(input: unknown) {
+  return run(["student", "tester"], z.object({ id: zId, classworkId: zId, notebookHtml: z.string().max(120_000), paper: zPaper, links: zLinks }), input, async ({ id, classworkId, notebookHtml, paper, links }, user) => {
+    await classForAction(id, user);
+    if (!(await Classwork.exists({ _id: classworkId, batch: id, status: "published", notebook: { $ne: null } }))) throw new UserError("This notebook is no longer available.");
+    const key = { classwork: classworkId, student: user.id }, clean = sanitizeNotebookHtml(notebookHtml), kept = { notebookHtml: clean, text: notebookHtmlToText(clean), paper, links };
+    if ((await Submission.updateOne({ ...key, status: "draft" }, { $set: kept })).matchedCount) return {};
+    if ((await Submission.updateOne(key, { $setOnInsert: { ...kept, batch: id, status: "draft" } }, { upsert: true })).matchedCount) throw new UserError("This notebook is already turned in.");
+    return {};
   });
 }
 export async function unsubmitWork(input: unknown) {

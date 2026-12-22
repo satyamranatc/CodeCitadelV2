@@ -98,7 +98,7 @@ export async function createPost(input: unknown) {
     // The menu on every page shows what is locked, so it has to be drawn again.
     const opened = user.role === "student" && quality({ text, code, image }).ok;
     if (opened) revalidatePath("/", "layout");
-    return { message: opened ? "Posted 🎉 Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
+    return { message: opened ? "Posted. Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
   });
 }
 

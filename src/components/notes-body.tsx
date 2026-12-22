@@ -4,7 +4,7 @@ import { javaMain } from "@/lib/java-main";
 import type { Block } from "@/lib/notes-types";
 import { CopyCode } from "./notes-progress";
 import type { ArtName } from "@/lib/roadmaps";
-import { Buddy } from "./exam-report";
+import { Buddy } from "./buddy";
 import { Bubble, HAND, Scribble, Wave } from "./hand";
 import { Bookmark } from "./icons";
 import { RoadArt } from "./roadmap-art";

@@ -21,7 +21,7 @@ export default async function SpeakingCoursePage({ params }: Props) {
     <div className="mx-auto max-w-4xl">
       {staff && <BackToManage href="/communication" />}
       <Link href="/communication" className="inline-flex min-h-11 items-center gap-1.5 text-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" />Communication</Link>
-      <PageHeader title={title} lead={about} />
+      <PageHeader title={title} art={<RoadArt name="bubble" />} lead={about} />
       <ol className="space-y-5">{levels.map((l, i) => {
         const shut = !staff && !isOpen(course, l.chapters[0]!.id, passed), count = l.chapters.filter((c) => passed.has(keyOf(course, c.id))).length;
         return <li key={l.title} className={cx("overflow-hidden rounded-3xl border border-line bg-surface", shut && "opacity-75")}>

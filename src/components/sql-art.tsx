@@ -6,7 +6,7 @@ import { cx } from "./ui";
 /** The drawings made for the SQL notes: a tiny café called Chai Corner, where everything on the menu has a face. They stand still, so nobody is hurried while reading. */
 const DARK = "#1e1b4b";
 type Food = "chai" | "coffee" | "cold" | "samosa" | "poha" | "cookie" | "tea";
-const Smile = ({ x, y, light, sad }: { x: number; y: number; light?: boolean; sad?: boolean }) => <g fill={light ? "#fff" : DARK} stroke={light ? "#fff" : DARK}><circle cx={x - 6} cy={y} r="2.2" stroke="none" /><circle cx={x + 6} cy={y} r="2.2" stroke="none" /><path d={sad ? `M${x - 3.5} ${y + 7}q3.5 -3.500 7 0` : `M${x - 3.5} ${y + 4.5}q3.5 3.800 7 0`} fill="none" strokeWidth="2" strokeLinecap="round" /></g>;
+const Smile = ({ x, y, light, sad }: { x: number; y: number; light?: boolean; sad?: boolean }) => <g className="face" fill={light ? "#fff" : DARK} stroke={light ? "#fff" : DARK}><circle cx={x - 6} cy={y} r="2.2" stroke="none" className="eye" /><circle cx={x + 6} cy={y} r="2.2" stroke="none" className="eye" /><path d={sad ? `M${x - 3.5} ${y + 7}q3.5 -3.500 7 0` : `M${x - 3.5} ${y + 4.5}q3.5 3.800 7 0`} fill="none" strokeWidth="2" strokeLinecap="round" /></g>;
 const Steam = () => <path d="M24 13q-4-4 0-8M36 13q-4-4 0-8" fill="none" strokeWidth="2.4" strokeLinecap="round" className="stroke-brand-pale" />;
 const mug = (body: string, top: string) => <><Steam /><path d="M44 27h5a7 7 0 0 1 0 14h-6" fill="none" stroke={body} strokeWidth="4.5" /><path d="M14 20h32v22a10 10 0 0 1-10 10H24a10 10 0 0 1-10-10z" fill={body} /><ellipse cx="30" cy="20" rx="16" ry="4.2" fill={top} /></>;
 const FOOD: Record<Food, React.ReactNode> = {
@@ -18,7 +18,7 @@ const FOOD: Record<Food, React.ReactNode> = {
   poha: <><path d="M9 28c2-11 10-16 21-16s19 5 21 16z" fill="#fbd65a" /><g fill="#5f9a57"><circle cx="20" cy="21" r="2.200" /><circle cx="33" cy="17" r="2.200" /><circle cx="42" cy="23" r="2.200" /></g><path d="M5 28h50c0 14-9 24-19 25H24C14 52 5 42 5 28z" fill="#6366f1" /><Smile x={30} y={37} light /></>,
   cookie: <><circle cx="30" cy="31" r="22" fill="#dba063" /><g fill="#5b3520"><circle cx="18" cy="21" r="3.200" /><circle cx="39" cy="17" r="2.800" /><circle cx="45" cy="33" r="3" /><circle cx="17" cy="42" r="2.800" /><circle cx="36" cy="46" r="3" /></g><Smile x={30} y={30} /></>,
 };
-const Bite = ({ kind, className }: { kind: Food; className?: string }) => <svg viewBox="0 0 60 60" aria-hidden className={className}>{FOOD[kind]}</svg>;
+const Bite = ({ kind, className }: { kind: Food; className?: string }) => <svg viewBox="0 0 60 60" aria-hidden className={`looks ${className ?? ""}`}>{FOOD[kind]}</svg>;
 
 /** The menu, so the reader knows the shop before meeting its data. */
 const Menu = ({ items }: Items<[kind: Food, name: string, price: string][]>) => <ul className="mx-auto grid max-w-2xl grid-cols-2 gap-x-3 gap-y-6 min-[480px]:grid-cols-4">{items.map(([kind, name, price]) => <li key={name} className="text-center"><Bite kind={kind} className="mx-auto size-18 sm:size-20" /><p className="mt-1.5 text-base font-semibold">{name}</p><p className="num text-base text-muted">{price}</p></li>)}</ul>;

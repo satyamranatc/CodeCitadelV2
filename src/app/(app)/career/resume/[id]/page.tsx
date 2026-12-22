@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RoadArt } from "@/components/roadmap-art";
 import { notFound } from "next/navigation";
 import { CareerClosed, Change, Checks, Mark, Points, ScoreRing, ScoreRow, Todo } from "@/components/career-bits";
 import { ActionButton } from "@/components/client";
@@ -22,7 +23,7 @@ export default async function ResumeReport({ params }: PageProps<"/career/resume
   const r = doc.report, s = r.scores, failed = r.checks.filter((c) => !c.ok).length;
   return (
     <>
-      <PageHeader title={doc.role} lead={`${doc.file}, checked on ${fmtDate(doc.createdAt)}`}><PrintButton /><LinkButton href="/career/resume" variant="secondary" className="print:hidden">Check another</LinkButton></PageHeader>
+      <PageHeader title={doc.role} art={<RoadArt name="books" />} lead={`${doc.file}, checked on ${fmtDate(doc.createdAt)}`}><PrintButton /><LinkButton href="/career/resume" variant="secondary" className="print:hidden">Check another</LinkButton></PageHeader>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-6">
           <Panel className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:gap-8 sm:p-7"><ScoreRing score={r.overall} /><p className="text-lg">{r.summary}</p></Panel>
