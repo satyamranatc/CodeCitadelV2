@@ -12,7 +12,8 @@ concurrency:
   group: mac-app
 jobs:
   publish:
-    runs-on: macos-latest
+    # The Intel machines have a shorter queue than the Apple ones. The app is built for both kinds of Mac either way.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     defaults:
       run: { working-directory: desktop, shell: bash }
