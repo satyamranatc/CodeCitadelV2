@@ -3,12 +3,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vi
 import { POST as act } from "@/app/api/app/do/route";
 import type * as A from "@/lib/app-api";
 import { dropToken, hashOf } from "@/lib/app-token";
-import { AppSession, Attempt, Batch, Block, Course, Device, Exam, Member, Post, Reply, User } from "@/lib/models";
+import { AppSession, Attempt, Batch, Block, Course, Device, Exam, Member, Notice, Post, Question, RateLimit, Reply, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { postAnnouncement, returnWork, saveClasswork } from "@/server/actions/classes";
-import { deleteReply, replyTo } from "@/server/actions/community";
+import { deleteReply, follow, likePost, replyTo } from "@/server/actions/community";
 import { publishCourse } from "@/server/actions/courses";
+import { setExamStatus } from "@/server/actions/exams";
 import { sendMessage } from "@/server/actions/messages";
 import { view } from "@/server/app-views";
 import { activity, newsSince } from "@/server/community";
@@ -22,7 +23,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }))
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   const who = async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; };
-  return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", needsName: () => false, requirePageUser: who, getUser: async () => me, requireUser: who, requirePollingUser: who };
+  return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", needsName: () => false, requirePageUser: who, getUser: async () => me, requireUser: who, requirePollingUser: who, requirePermission: async () => me };
 });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -100,7 +101,9 @@ test("a reply reaches the person whose post it is, and nobody else: page, phone 
     const post = String(((await Post.create({ author: asha.id, text: "My <b>first</b> page is live" } as object)) as unknown as { _id: Types.ObjectId })._id), before = new Date(Date.now() - 1000);
     const said = await as(ravi, () => replyTo({ id: post, text: "So good! How did you <i>centre</i> it?" })); expect(said.ok).toBe(true); await settle();
     const owner = (await User.findById(asha.id).lean<{ email: string }>())!.email;
-    expect(mails.map((m) => m.to)).toEqual([[owner]]); expect(mails[0]!.subject).toBe(`${ravi.name} replied to your post`);
+    expect(mails).toEqual([]); // The phone said it already.
+    const session = await AppSession.find({ user: asha.id }).lean(); await AppSession.deleteMany({ user: asha.id }); await RateLimit.deleteMany({}); await as(teacher, () => replyTo({ id: post, text: "So good! How did you <i>centre</i> it?" })); await settle(); await AppSession.insertMany(session as never); await Reply.deleteMany({ author: teacher.id }); await Notice.deleteMany({ from: teacher.id });
+    expect(mails.map((m) => m.to)).toEqual([[owner]]); expect(mails[0]!.subject).toBe(`${teacher.name} replied to your post`);
     expect(mails[0]!.html).toContain("&lt;i&gt;centre&lt;/i&gt;"); expect(mails[0]!.html).not.toContain("<i>"); expect(mails[0]!.text).toContain(`/community/${post}`);
     expect(sent.map((s) => [s.to, s.title, s.data.href, s.channelId])).toEqual([[phone("asha"), `${ravi.name} replied to your post`, `/community/${post}`, "community"]]);
     expect(await newsSince(asha, before)).toMatchObject({ unread: 1, news: [{ kind: "reply", mine: true, post, text: "So good! How did you <i>centre</i> it?", from: { id: ravi.id } }] });
@@ -116,5 +119,22 @@ test("a reply reaches the person whose post it is, and nobody else: page, phone 
     await as(ravi, () => deleteReply({ id: ids[0] })); expect((await activity(asha))[0]!.text).toMatch(/^So good/); await as(ravi, () => deleteReply({ id: ids[1] })); expect(await activity(asha)).toEqual([]);
     // Two who keep apart hear nothing of each other.
     await Block.create({ _id: `${asha.id}:${teacher.id}`, by: asha.id, who: teacher.id } as object); sent = []; await as(teacher, () => replyTo({ id: post, text: "Well done, keep going" })); await settle(); expect(sent).toHaveLength(0); expect((await newsSince(asha, before)).news).toEqual([]);
+  } finally { vi.unstubAllEnvs(); }
+});
+
+test("marks, exams and class news are emailed to those without the app, once, and likes to nobody", async () => {
+  vi.stubEnv("RESEND_API_KEY", "test"); const expo = globalThis.fetch, mails: { to: string[]; subject: string; html: string }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => (String(url).includes("resend") ? (mails.push(...[JSON.parse(init.body)].flat()), Response.json({})) : expo(url, init)));
+  try {
+    const [noah, mute] = [await make("student"), await make("student")], mail = async (u: ReadyUser) => (await User.findById(u.id).lean<{ email: string }>())!.email, N = await mail(noah), subjects = () => mails.map((m) => [m.to[0], m.subject]);
+    await Batch.updateOne({ _id: batch }, { $addToSet: { students: { $each: [noah.id, mute.id] } } }); await Member.updateOne({ _id: mute.id }, { $set: { emailMuted: true } }, { upsert: true });
+    await as(teacher, () => postAnnouncement({ id: batch, message: "No class tomorrow" })); await settle(); expect(subjects()).toEqual([[N, "Python: No class tomorrow"]]); mails.length = 0;
+    const made = await as(teacher, () => saveClasswork({ id: batch, type: "assignment", title: "Loops", points: 10, status: "published", links: [] })), work = made.ok ? made.data!.id : ""; await settle(); expect(mails).toEqual([]);
+    for (const grade of [7, 8]) await as(teacher, () => returnWork({ id: batch, classworkId: work, studentId: noah.id, grade, feedback: "Neat" })); await settle();
+    expect(subjects()).toEqual([[N, "teacher checked your work: Loops"]]); expect(mails[0]!.html).toContain("Neat"); mails.length = 0;
+    const exam = String(((await Exam.create({ title: "Mid-term", subject: "Python", duration: 45, startDate: new Date(Date.now() + 86_400_000), teacherId: teacher.id, status: "draft", batches: [batch], class: "x" } as object)) as unknown as { _id: Types.ObjectId })._id);
+    await Question.create({ examId: exam, type: "mcq", question: "?", text: "?", marks: 1 } as object); for (const status of ["published", "draft", "published"] as const) expect(await as(teacher, () => setExamStatus({ id: exam, status }))).toMatchObject({ ok: true }); await settle();
+    expect(subjects()).toEqual([[N, expect.stringMatching(/^Mid-term: opens /)]]); mails.length = 0;
+    const post = String(((await Post.create({ author: noah.id, text: "Hello" } as object)) as unknown as { _id: Types.ObjectId })._id); await as(ravi, () => likePost({ id: post, on: true })); await as(ravi, () => follow({ id: noah.id, on: true })); await settle(); expect(mails).toEqual([]);
   } finally { vi.unstubAllEnvs(); }
 });

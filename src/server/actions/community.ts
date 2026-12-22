@@ -12,7 +12,7 @@ import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { quality } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
-import { notifyFollow, notifyLike, notifyOfPost } from "../email-notify";
+import { mailTeacherPost } from "../email-notify";
 import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
 import { checkAgain, checkPost } from "../moderate";
 import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
@@ -90,7 +90,7 @@ export async function createPost(input: unknown) {
     const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved });
     after(async () => {
       // A teacher's post goes to every student, unless it was meant for one group.
-      await notifyOfPost(user, String(post._id), text, isStaff(user) && !group);
+      if (isStaff(user) && !group) await mailTeacherPost(user, String(post._id), text);
       await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags });
       await aethriaPosts();
     });
@@ -108,7 +108,7 @@ async function setMark(input: unknown, field: "likes" | "saves") {
     await rateLimit("react", user.id, 120, 600);
     const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author text").lean<PostDoc>();
     if (!before) throw new UserError("That post has been removed.");
-    if (field === "likes" && on && (await tell(before.author, user, "like", id))) after(() => notifyLike(before.author, user.name, id, before.text));
+    if (field === "likes" && on) await tell(before.author, user, "like", id);
   });
 }
 export async function likePost(input: unknown) { return setMark(input, "likes"); }
@@ -204,7 +204,6 @@ export async function follow(input: unknown) {
     if (on && (await apartFrom(user.id)).includes(id)) throw new UserError("You can't follow this person.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
     if (on && (await tell(id, user, "follow"))) {
-      after(() => notifyFollow(id, user.id, user.name));
       push([id], { title: `${user.name} follows you`, body: "See their profile, or follow them back.", href: `/community/people/${user.id}`, channel: "community" });
     }
     refresh();

@@ -12,7 +12,6 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ChatDoc, ChatMessageDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, UserDoc } from "@/lib/types";
 import { CARD, drawCard } from "./aethria-card";
 import { apartFrom } from "./community";
-import { notifyOfPost } from "./email-notify";
 import { noteReply, sendReplyNews } from "./reply-news";
 import { push } from "./push";
 import { chatOf } from "./messages";
@@ -168,7 +167,6 @@ async function publish(me: string, d: z.output<typeof draft>, link: { url: strin
   const image = card && (await drawCard(tidy(card.title, 60), card.points.map((p) => tidy(p, 90))).then((png) => keepPicture(me, png)).catch(warn("card")));
   const text = `${said}\n\nFrom ${link.from}: ${link.url}`;
   const post = await Post.create({ author: me, kind: "found", text, code: "", group: null, checkedAt: new Date(), tags, image: image ?? null });
-  await notifyOfPost({ id: me, name: AETHRIA.name }, String(post._id), said);
   return String(post._id);
 }
 /** The first idea on the list that hasn't been posted lately, told from the start and drawn as a picture. */

@@ -98,7 +98,7 @@ export async function toggleEmailNotifications(input: unknown) {
   return run([], z.object({ muted: z.boolean() }), input, async ({ muted }, user) => {
     await Member.updateOne({ _id: user.id }, { $set: { emailMuted: muted } }, { upsert: true });
     revalidatePath("/settings");
-    return { message: muted ? "Community emails turned off" : "Community emails turned on" };
+    return { message: muted ? "Emails turned off" : "Emails turned on" };
   });
 }
 
@@ -108,7 +108,7 @@ export async function askDeletion() {
     if (user.role === "admin") throw new UserError("An admin account can't be deleted from here.");
     await rateLimit("ask-deletion", user.id, 5, 86_400);
     const first = (await DeletionRequest.updateOne({ _id: user.id }, { $setOnInsert: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
-    if (first) after(async () => { for (const to of adminEmails()) await sendEmail({ to, subject: "Someone asked to delete their account", heading: "An account is waiting to be deleted", body: `${user.name} asked for their CodeCitadel account to be deleted. Please finish it within ${DELETE_WITHIN} days.`, ctaLabel: "Open People", ctaPath: "/admin/people" }); });
+    if (first) after(async () => { for (const to of adminEmails()) await sendEmail({ to, subject: `${user.name} asked to delete their account`, preview: `Please finish it within ${DELETE_WITHIN} days.`, art: "bubble", heading: "An account is waiting to be deleted", body: `${user.name} asked for their account to be deleted. Please finish it within ${DELETE_WITHIN} days.`, why: "You get this because you are an admin.", ctaLabel: "Open People", ctaPath: "/admin/people" }); });
     revalidatePath("/settings"); revalidatePath("/admin/people");
     return { message: `We'll delete your account within ${DELETE_WITHIN} days` };
   });

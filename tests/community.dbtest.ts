@@ -265,17 +265,17 @@ test("photos go to Cloudinary when it is set up, and stay in the database when i
   } finally { delete process.env.CLOUDINARY_URL; vi.unstubAllGlobals(); }
 });
 
-test("a teacher's post is emailed to every student, anyone else's only to their followers", async () => {
+test("a teacher's post is emailed to every student, once a day, and nobody else's post is", async () => {
   later = true; const sent: { to: string; subject: string }[] = [], mail = async (u: ReadyUser) => (await User.findById(u.id).lean<{ email: string }>())!.email;
   vi.stubEnv("RESEND_API_KEY", "test"); vi.stubGlobal("fetch", async (_: string, o: { body: string }) => { sent.push(...[JSON.parse(o.body)].flat().map((m: { to: string[]; subject: string }) => ({ to: m.to[0]!, subject: m.subject }))); return new Response("{}"); });
   try {
-    const [muted, blocked, A, R, O] = [await make("student"), await make("student"), await mail(asha), await mail(ravi), await mail(other)];
+    const [muted, blocked, A, R] = [await make("student"), await make("student"), await mail(asha), await mail(ravi)];
     await Member.updateOne({ _id: muted.id }, { $set: { emailMuted: true } }, { upsert: true }); await Block.create({ _id: `${blocked.id}:${teacher.id}`, by: blocked.id, who: teacher.id } as object);
     await Member.updateOne({ _id: other.id }, { $set: { following: [teacher.id, asha.id] } }, { upsert: true });
-    await postAs(teacher); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(2)); let to = sent.map((m) => m.to);
-    expect(to).toEqual(expect.arrayContaining([A, R, O])); expect(new Set(to).size).toBe(to.length);
-    for (const u of [muted, blocked, teacher, admin]) expect(to).not.toContain(await mail(u));
-    sent.length = 0; await postAs(asha); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0)); to = sent.filter((m) => m.subject.includes("posted")).map((m) => m.to); expect(to).toEqual([O]);
+    await postAs(teacher); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(2)); const to = sent.map((m) => m.to);
+    expect(to).toEqual(expect.arrayContaining([A, R])); expect(new Set(to).size).toBe(to.length);
+    for (const u of [muted, blocked, teacher, admin, other]) expect(to).not.toContain(await mail(u));
+    sent.length = 0; await postAs(asha); await postAs(teacher); await new Promise((r) => setTimeout(r, 300)); expect(sent).toEqual([]);
   } finally { later = false; vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
 });
 

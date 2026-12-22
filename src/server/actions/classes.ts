@@ -20,6 +20,7 @@ import { joinedCourseHomework, publishedCoursesCatalogue, syncCourseHomework } f
 import { joinedHomework, syncHomework, tidy } from "../homework";
 
 import { refuseBadWords } from "../moderate";
+import { mailAnnouncement, mailReturned } from "../email-notify";
 import { push } from "../push";
 import { startPlan } from "./plan";
 
@@ -136,6 +137,7 @@ export async function postAnnouncement(input: unknown) {
     // The original site requires a title, so the first line doubles as one there.
     await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student" });
     push(batch.students, { title: batch.name, body: message, href: `/classes/${id}`, channel: "reminders" });
+    mailAnnouncement(batch, user.name, message);
     refresh(id);
     return { message: "Announcement posted" };
   });
@@ -367,6 +369,7 @@ export async function returnWork(input: unknown) {
       $set: { grade, feedback, status: "returned", returnedAt: new Date(), auto: false }, $setOnInsert: { batch: id },
     }, { upsert: true });
     push([studentId], { title: "Your work was returned", body: work.title, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders", tag: `work:${classworkId}` });
+    mailReturned(studentId, user.name, id, work, feedback);
     refresh(id);
     return { message: "Returned to student" };
   });

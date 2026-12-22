@@ -63,9 +63,9 @@ export async function addTeacher(input: unknown) {
     await deed(user, `Made ${email} a teacher`);
     if (invite) await rateLimit("teacher-invite", user.id, 40, 86_400);
     const sent = invite && (await sendEmail({
-      to: email, subject: "You're a teacher on CodeCitadel", heading: "Your teacher account is ready",
-      body: `${user.name} at The Prime Step has given you a teacher account. Sign in with this email address (${email}) and you can create classes, homework and exams.`,
-      ctaLabel: "Sign in", ctaPath: "/login",
+      to: email, subject: `${user.name} added you as a teacher on CodeCitadel`, preview: "Sign in and set up your first class.", art: "rocket", heading: "Your teacher account is ready",
+      body: "You can now create classes, give homework and hold exams.", facts: [["Sign in with", email]],
+      ctaLabel: "Sign in", ctaPath: "/login", why: `You get this because ${user.name} at The Prime Step added you.`,
     }));
     revalidatePath("/admin/people");
     const who = known ? `${known.name} is a teacher now` : "Teacher added. The account opens when they sign in with this email";

@@ -1,98 +1,93 @@
 import "server-only";
-import { emailConfigured, sendEmail, sendEmailBatch } from "@/lib/email";
-import { Member, User } from "@/lib/models";
-import type { Id, MemberDoc, UserDoc } from "@/lib/types";
+import { after } from "next/server";
+import { emailConfigured, sendEmail, sendEmailBatch, type EmailMessage } from "@/lib/email";
+import { fmtDateTime } from "@/lib/format";
+import { Batch, Member, Online, User } from "@/lib/models";
+import { rateLimit } from "@/lib/rate-limit";
+import type { BatchDoc, ClassworkDoc, ExamDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom } from "./community";
+import { withPhone } from "./push";
 import type { ReplyNews } from "./reply-news";
 
-const clip = (s: string, n = 180) => {
-  const t = s.replace(/\s+/g, " ").trim();
-  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
-};
-
-async function recipientEmail(userId: string): Promise<string | null> {
-  const [user, member] = await Promise.all([
-    User.findById(userId).select("email").lean<UserDoc>(),
-    Member.findById(userId).select("emailMuted").lean<MemberDoc>(),
-  ]);
-  if (!user?.email || member?.emailMuted) return null;
-  return user.email;
-}
-
-/** Emails the post author when someone likes their post. */
-export async function notifyLike(toId: Id | string, actorName: string, postId: string, postText: string) {
-  if (!emailConfigured()) return;
-  const to = await recipientEmail(String(toId));
-  if (!to) return;
-  await sendEmail({
-    to,
-    subject: `${actorName} liked your post on CodeCitadel`,
-    heading: `${actorName} liked your post`,
-    body: "Someone appreciated what you shared in the community.",
-    quote: postText ? clip(postText) : undefined,
-    ctaLabel: "View post",
-    ctaPath: `/community/${postId}`,
-  });
-}
-
-/** Emails the person whose post it is, and nobody else, what someone wrote under it. */
-export async function notifyReply({ to, from, post, postText, text, answer }: ReplyNews, says: string) {
-  if (!emailConfigured()) return;
-  const email = await recipientEmail(String(to));
-  if (!email) return;
-  await sendEmail({
-    to: email,
-    subject: says,
-    heading: says,
-    from: from.name,
-    body: "",
-    quote: clip(text, 600),
-    about: postText.trim() ? { label: answer ? "The post" : "Your post", text: clip(postText, 140) } : undefined,
-    ctaLabel: `Reply to ${from.name.split(" ")[0]}`,
-    ctaPath: `/community/${post}`,
-  });
-}
-
-/** Emails a member when someone starts following them. */
-export async function notifyFollow(toId: Id | string, actorId: string, actorName: string) {
-  if (!emailConfigured()) return;
-  const to = await recipientEmail(String(toId));
-  if (!to) return;
-  await sendEmail({
-    to,
-    subject: `${actorName} started following you on CodeCitadel`,
-    heading: `${actorName} followed you`,
-    body: "They'll now see your updates and posts in their Community feed.",
-    ctaLabel: "View profile",
-    ctaPath: `/community/people/${actorId}`,
-  });
-}
-
 /**
- * Emails the followers of whoever posts. With `everyStudent`, for a teacher's post, every student gets it as well, following or not.
- * People who turned emails off, were removed from the community, or are blocked by the author (or block them) are left out.
+ * An email is sent only for what someone would open the app for: marks, a result, an exam, news of their class, an answer to
+ * something they wrote, and a teacher's post. Likes, follows and other people's posts wait under Activity.
+ * Nobody hears the same thing twice: whoever has the phone app got it there, and gets no email.
  */
-export async function notifyOfPost(author: { id: string; name: string }, postId: string, postText: string, everyStudent = false) {
+const DAY = 86_400, HERE_MS = 3 * 60_000;
+const clip = (s: string, n = 180) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+/** True the first time in this many seconds, so a changed mark or a busy post doesn't fill an inbox. */
+const once = (what: string, seconds: number) => rateLimit("email", what, 1, seconds).then(() => true, () => false);
+
+type Words = Omit<EmailMessage, "to" | "user">;
+/** Everyone of these who still wants emails. */
+async function inboxes(ids: string[]) {
+  const [users, muted] = await Promise.all([User.find({ _id: { $in: ids } }).select("email").lean<UserDoc[]>(), Member.distinct("_id", { _id: { $in: ids }, emailMuted: true })]), off = new Set(muted.map(String));
+  return users.flatMap((u) => (u.email && !off.has(String(u._id)) ? [{ to: u.email, user: String(u._id) }] : []));
+}
+/** Sent once the answer is on its way. An email that fails never breaks what caused it. */
+function mail(to: (Id | string)[] | (() => Promise<(Id | string)[]>), words: Words, only: () => Promise<boolean> = async () => true) {
   if (!emailConfigured()) return;
-  const [followers, silent, apart] = await Promise.all([
-    Member.find({ following: author.id }).select("_id").lean<MemberDoc[]>(),
-    Member.find({ $or: [{ emailMuted: true }, { removed: true }] }).select("_id").lean<MemberDoc[]>(),
-    apartFrom(author.id),
-  ]);
-  const follows = { _id: { $in: followers.map((m) => m._id) } }, skip = [...silent.map((m) => String(m._id)), ...apart, author.id];
-  const users = await User.find({ $and: [{ _id: { $nin: skip } }, everyStudent ? { $or: [follows, { role: "student" }] } : follows] }).select("email").lean<UserDoc[]>();
-  const quote = postText ? clip(postText, 220) : "Shared a new photo or code snippet.";
-  await sendEmailBatch(
-    users
-      .filter((u) => Boolean(u.email))
-      .map((u) => ({
-        to: u.email,
-        subject: `${author.name} posted on CodeCitadel`,
-        heading: `New post from ${author.name}`,
-        body: everyStudent ? `${author.name}, a teacher at The Prime Step, just shared something new.` : `${author.name}, who you follow on CodeCitadel, just shared something new.`,
-        quote,
-        ctaLabel: "Read post",
-        ctaPath: `/community/${postId}`,
-      })),
-  );
+  after(async () => {
+    try {
+      if (!(await only())) return;
+      const ids = [...new Set((typeof to === "function" ? await to() : to).map(String))], phones = await withPhone(ids);
+      await sendEmailBatch((await inboxes(ids.filter((id) => !phones.has(id)))).map((who) => ({ ...words, ...who })));
+    } catch (e) { console.warn("[email]", e instanceof Error ? e.message : e); }
+  });
+}
+
+/* ---- Studies ---- */
+export const mailReturned = (student: string, teacher: string, classId: string, work: ClassworkDoc, feedback: string) => mail([student], {
+  subject: `${first(teacher)} checked your work: ${clip(work.title, 60)}`, preview: feedback ? clip(feedback, 90) : "Open it to see how you did.", art: "editor",
+  heading: "Your work is checked", body: `${work.title} is back from ${teacher}.${feedback ? "" : " Open it to see how you did."}`, ...(feedback && { quote: clip(feedback, 400), from: teacher }),
+  ctaLabel: work.points === null ? "See your work" : "See your marks", ctaPath: `/classes/${classId}/classwork/${String(work._id)}`, why: "You get this because you turned in work on CodeCitadel.",
+}, () => once(`work:${String(work._id)}:${student}`, DAY));
+
+export const mailResult = (student: Id | string, attemptId: string, title: string) => mail([student], {
+  subject: `Your ${clip(title, 60)} result is ready`, preview: "See your score and go through every answer.", art: "trophy", heading: "Your result is ready",
+  body: `${title} is fully checked. See your score, and go through the answers you missed while the exam is still fresh.`,
+  ctaLabel: "See your result", ctaPath: `/attempts/${attemptId}`, why: "You get this because you took this exam.",
+}, () => once(`result:${attemptId}`, DAY));
+
+export function mailExam(exam: ExamDoc) {
+  const quiz = exam.kind === "quiz", opens = +new Date(exam.startDate), soon = opens > Date.now(), id = String(exam._id);
+  mail(async () => (await Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students), {
+    subject: `${clip(exam.title, 60)}: ${soon ? `opens ${fmtDateTime(opens)}` : "open now"}`, preview: `${exam.subject}, ${exam.duration} minutes. ${soon ? "Time to get ready." : "Take it when you have a quiet moment."}`, art: "target",
+    heading: soon ? `A new ${quiz ? "quiz" : "exam"} is coming` : `A new ${quiz ? "quiz" : "exam"} is open`, body: exam.title,
+    facts: [["Subject", exam.subject], [soon ? "Opens" : "Opened", fmtDateTime(opens)], ["Time you get", `${exam.duration} minutes`]],
+    ctaLabel: soon ? "See the details" : `Open the ${quiz ? "quiz" : "exam"}`, ctaPath: `/exams/${id}`, why: "You get this because your class has this exam.",
+  }, () => once(`exam:${id}`, DAY));
+}
+
+export const mailAnnouncement = (batch: Pick<BatchDoc, "_id" | "name" | "students">, teacher: string, message: string) => mail(batch.students, {
+  subject: `${batch.name}: ${clip(message, 70)}`, preview: `${teacher} wrote to your class.`, art: "bubble", heading: `News from ${batch.name}`, quote: clip(message, 600), from: teacher,
+  ctaLabel: "Open your class", ctaPath: `/classes/${String(batch._id)}`, why: `You get this because you are in ${batch.name}.`,
+});
+
+/* ---- Community ---- */
+/** What someone wrote under your post. Not while you have the site open, where it shows by itself, and at most one in six hours for each post. */
+export async function mailReply({ to, from, post, postText, text, answer }: ReplyNews, says: string) {
+  if (!emailConfigured()) return;
+  const id = String(to);
+  if ((await withPhone([id])).size || (await Online.exists({ _id: id, at: { $gt: new Date(Date.now() - HERE_MS) } }))) return;
+  const [who] = await inboxes([id]);
+  if (!who || !(await once(`reply:${post}:${id}`, DAY / 4))) return;
+  await sendEmail({
+    ...who, subject: says, preview: clip(text, 90), art: "bubble", heading: says, from: from.name, quote: clip(text, 600),
+    about: postText.trim() ? { label: answer ? "The post" : "Your post", text: clip(postText, 140) } : undefined,
+    ctaLabel: `Reply to ${first(from.name)}`, ctaPath: `/community/${post}`, why: answer ? "You get this because you wrote under this post." : "You get this because it is your post.",
+  });
+}
+
+/** A teacher's post, to every student: the first one of the day. Phones don't show posts, so people with the app get this too. */
+export async function mailTeacherPost(author: { id: string; name: string }, postId: string, text: string) {
+  if (!emailConfigured() || !text.trim() || !(await once(`post:${author.id}`, DAY))) return;
+  const [silent, apart, students] = await Promise.all([Member.find({ $or: [{ emailMuted: true }, { removed: true }] }).select("_id").lean<MemberDoc[]>(), apartFrom(author.id), User.find({ role: "student" }).select("email").lean<UserDoc[]>()]);
+  const skip = new Set([...silent.map((m) => String(m._id)), ...apart, author.id]);
+  await sendEmailBatch(students.filter((u) => u.email && !skip.has(String(u._id))).map((u) => ({
+    to: u.email, user: String(u._id), subject: `${first(author.name)}: ${clip(text, 70)}`, preview: "A new post from your teacher.", art: "books", heading: `${author.name} shared something`, quote: clip(text, 400), from: author.name,
+    ctaLabel: "Read the post", ctaPath: `/community/${postId}`, why: "You get this because you study at The Prime Step.",
+  })));
 }

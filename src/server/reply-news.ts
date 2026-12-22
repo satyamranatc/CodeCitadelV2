@@ -2,7 +2,7 @@ import "server-only";
 import { Member, Notice, Reply } from "@/lib/models";
 import type { Id, MemberDoc, ReplyDoc } from "@/lib/types";
 import { apartFrom } from "./community";
-import { notifyReply } from "./email-notify";
+import { mailReply } from "./email-notify";
 import { sendPush } from "./push";
 
 export interface ReplyNews { /** Whose post it is. Nobody else hears of the reply. */ to: Id | string; from: { id: string; name: string; photo?: string }; post: string; postText: string; text: string; /** They asked under someone else's post, and this is the answer. */ answer?: boolean }
@@ -19,7 +19,7 @@ export async function noteReply({ to, from, post, text }: ReplyNews) {
 /** The email and the phone, once the reply itself is saved. One that fails never stops the other. */
 export async function sendReplyNews(n: ReplyNews) {
   const me = await Member.findById(n.to).select("removed").lean<MemberDoc>(); if (me?.removed) return;
-  const all = await Promise.allSettled([notifyReply(n, saidOf(n)), sendPush([n.to], { title: saidOf(n), body: n.text, href: `/community/${n.post}`, channel: "community", tag: `reply:${n.post}` })]);
+  const all = await Promise.allSettled([mailReply(n, saidOf(n)), sendPush([n.to], { title: saidOf(n), body: n.text, href: `/community/${n.post}`, channel: "community", tag: `reply:${n.post}` })]);
   for (const r of all) if (r.status === "rejected") console.warn("[reply]", r.reason instanceof Error ? r.reason.message : r.reason);
 }
 /** A deleted reply also leaves Activity, or its words would stay readable there. If the person wrote another one, that one is shown. */

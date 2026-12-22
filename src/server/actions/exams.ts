@@ -17,6 +17,7 @@ import { LEVELS } from "@/lib/self-practice";
 import type { AttemptDoc, BatchDoc, QuestionDoc, SubjectDoc } from "@/lib/types";
 import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
 import { beginFeedback } from "../feedback";
+import { mailExam } from "../email-notify";
 import { push } from "../push";
 import { askedBefore, bankOf, withMisses } from "../question-bank";
 
@@ -72,7 +73,10 @@ export async function setExamStatus(input: unknown) {
       ...(closingNow && { endDate: new Date(now) }),
     });
     const opens = +new Date(exam.startDate);
-    if (status === "published" && exam.status !== "published" && exam.batches.length) push(async () => (await Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students), { title: `New ${exam.kind === "quiz" ? "quiz" : "exam"}: ${exam.title}`, body: opens > Date.now() ? `Opens ${fmtDateTime(opens)}.` : "It is open now.", href: `/exams/${id}`, channel: "reminders", tag: `exam:${id}` });
+    if (status === "published" && exam.status !== "published" && exam.batches.length) {
+      push(async () => (await Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students), { title: `New ${exam.kind === "quiz" ? "quiz" : "exam"}: ${exam.title}`, body: opens > Date.now() ? `Opens ${fmtDateTime(opens)}.` : "It is open now.", href: `/exams/${id}`, channel: "reminders", tag: `exam:${id}` });
+      mailExam(reopen ? { ...exam, startDate: new Date(now) } : exam);
+    }
     revalidatePath("/exams"); refresh(id);
     return { message: { draft: "Moved to drafts", published: "Published", expired: "Closed. No new attempts can start." }[status] };
   });

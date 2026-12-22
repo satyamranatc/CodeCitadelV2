@@ -33,6 +33,11 @@ async function stillThere(phones: DeviceDoc[]) {
   if (gone.size) await Device.deleteMany({ _id: { $in: [...gone] } });
   return phones.filter((p) => !gone.has(p._id));
 }
+/** Which of these people have the app with notifications on, so what a push says needs no email as well. */
+export async function withPhone(ids: string[]) {
+  const all = await Device.find({ user: { $in: ids } }).select("user session").lean<DeviceDoc[]>(), live = new Set((await AppSession.find({ _id: { $in: all.map((d) => d.session) }, kind: "token", expiresAt: { $gt: new Date() } }).select("_id").lean()).map((s) => s._id));
+  return new Set(all.filter((d) => live.has(d.session)).map((d) => String(d.user)));
+}
 export async function sendPush(to: (Id | string)[], p: Push) {
   const ids = [...new Set(to.map(String))]; if (!ids.length) return;
   const all = await Device.find({ user: { $in: ids } }).lean<DeviceDoc[]>(); if (!all.length) return;
