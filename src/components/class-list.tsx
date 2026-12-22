@@ -11,7 +11,14 @@ export function ClassList({ classes, showTeacher }: { classes: ClassCard[]; show
       {classes.map((c) => (
         <li key={c.id}><Link href={c.live ? `/classes/${c.id}/live` : `/classes/${c.id}`} className="lift flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
           <Cover id={c.id} className="flex min-h-32 flex-col justify-between p-5">
-            <span className="flex min-h-6 justify-end">{c.live && <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-sm font-semibold text-[#be123c]"><LiveDot />Live now</span>}</span>
+            <span className="flex min-h-6 items-center justify-between gap-2">
+              {c.scheduleLabel ? (
+                <span className={c.scheduleBucket === 0 ? "inline-flex items-center rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-strong" : "inline-flex items-center rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs"}>
+                  {c.scheduleLabel}
+                </span>
+              ) : <span />}
+              {c.live && <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-sm font-semibold text-[#be123c]"><LiveDot />Live now</span>}
+            </span>
             <span className="max-w-[85%] text-xl leading-tight font-semibold break-words [font-stretch:114%]">{c.name}</span>
           </Cover>
           <span className="flex flex-1 items-center gap-3 px-5 py-4">

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, clock, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, span, tally, type Mark } from "@/lib/attendance";
+import { addDays, clock, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, sortBySchedule, span, tally, type Mark } from "@/lib/attendance";
 
 test("timings are checked and read naturally", () => {
   const at = (day: number, start: string, end: string) => ({ day, start, end });
@@ -28,4 +28,25 @@ test("offline and online count as attended, while off is excluded from totals", 
   const res = tally(["offline", "online", "absent", "off", "offline"]);
   expect(res).toMatchObject({ held: 4, attended: 3, offline: 2, online: 1, absent: 1, off: 1, percent: 75, missedInARow: 0 });
   expect(tally(["off", "off"])).toMatchObject({ held: 0, attended: 0, off: 2, percent: null, missedInARow: 0 });
+});
+test("classes sort automatically by current India day and time", () => {
+  // Tuesday 2026-12-22 at 14:40 IST (09:10 UTC)
+  const now = new Date("2026-12-22T09:10:00Z");
+  const tue = (start: string, end: string) => [{ day: 2, start, end }];
+  const list = [
+    { name: "No Slots", slots: [] },
+    { name: "Python Morning", slots: tue("10:00", "10:45") },
+    { name: "SQL Evening", slots: tue("18:15", "19:00") },
+    { name: "React Now", slots: tue("14:30", "15:15") },
+    { name: "Spring Next", slots: tue("15:15", "16:00") },
+    { name: "Wednesday Only", slots: [{ day: 3, start: "10:00", end: "10:45" }] },
+  ];
+  expect(sortBySchedule(list, now).map((x) => x.name)).toEqual([
+    "React Now",
+    "Spring Next",
+    "SQL Evening",
+    "Python Morning",
+    "Wednesday Only",
+    "No Slots",
+  ]);
 });

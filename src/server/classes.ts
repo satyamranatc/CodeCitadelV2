@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { isValidObjectId } from "mongoose";
 import { UserError } from "@/lib/action";
 import { adminEmails } from "@/lib/admins";
+import { scheduleOf, sortBySchedule } from "@/lib/attendance";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Batch, LiveSession, Subject, User } from "@/lib/models";
@@ -65,14 +66,19 @@ export async function listClasses(user: ReadyUser, archived = false) {
     share("live", 5000, () => LiveSession.find({ batch: { $in: ids }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) } }).select("batch").lean<LiveSessionDoc[]>().exec()),
   ]);
   const subjectName = new Map(subjects.map((s) => [String(s._id), s.name])), liveIds = new Set(live.map((s) => String(s.batch)));
-  return batches.map((b) => {
+  const now = new Date();
+  const cards = batches.map((b) => {
     const teacher = teacherOf.get(String(b.teacherId));
+    const slots = (b.slots ?? []).map(({ day, start, end }) => ({ day, start, end }));
+    const isLive = liveIds.has(String(b._id));
+    const sched = scheduleOf(slots, now, isLive);
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
-      teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subjectName.get(String(b.subjectId)) ?? "", students: b.students.length, live: liveIds.has(String(b._id)), plan: plans.get(String(b._id)) ?? null,
-      slots: (b.slots ?? []).map(({ day, start, end }) => ({ day, start, end })),
+      teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subjectName.get(String(b.subjectId)) ?? "", students: b.students.length, live: isLive, plan: plans.get(String(b._id)) ?? null,
+      slots, scheduleLabel: sched.label, scheduleBucket: sched.bucket,
     };
   });
+  return sortBySchedule(cards, now);
 }
 export type ClassCard = Awaited<ReturnType<typeof listClasses>>[number];
 

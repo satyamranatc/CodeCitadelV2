@@ -80,3 +80,72 @@ export function tally(marks: Mark[]): Tally {
   };
 }
 export const needsCall = (t: Tally) => t.missedInARow >= 3 || (t.held >= 4 && t.percent !== null && t.percent < LOW);
+
+/** Current weekday (0=Sun..6=Sat) and "HH:MM" clock in India Standard Time (UTC+05:30). */
+export function indiaNow(now: Date = new Date()): { day: number; time: string } {
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  const hh = String(ist.getUTCHours()).padStart(2, "0");
+  const mm = String(ist.getUTCMinutes()).padStart(2, "0");
+  return { day: ist.getUTCDay(), time: `${hh}:${mm}` };
+}
+
+export interface ScheduleState {
+  /** 0 = live/in-session now, 1 = upcoming today, 2 = finished earlier today, 3 = other weekday, 4 = unscheduled */
+  bucket: 0 | 1 | 2 | 3 | 4;
+  dayGap: number;
+  start: string;
+  slot: Slot | null;
+  label: string;
+}
+
+/** Classifies a batch's slots relative to the current India day & time so classes sort automatically. */
+export function scheduleOf(slots: Slot[] | undefined, now: Date = new Date(), isLive = false): ScheduleState {
+  const list = slots ?? [];
+  const { day, time } = indiaNow(now);
+  const today = list.filter((s) => s.day === day).sort(byStart);
+
+  const active = today.find((s) => s.start <= time && time < s.end);
+  if (isLive || active) {
+    const slot = active ?? today[0] ?? null;
+    return { bucket: 0, dayGap: 0, start: slot?.start ?? "00:00", slot, label: slot ? `Now · ${span(slot)}` : "Live now" };
+  }
+
+  const upcoming = today.find((s) => s.start > time);
+  if (upcoming) {
+    return { bucket: 1, dayGap: 0, start: upcoming.start, slot: upcoming, label: `Today · ${span(upcoming)}` };
+  }
+
+  if (today.length) {
+    const first = today[0]!;
+    return { bucket: 2, dayGap: 0, start: first.start, slot: first, label: `Earlier · ${span(first)}` };
+  }
+
+  if (list.length) {
+    let best: { gap: number; slot: Slot } | null = null;
+    for (const s of list) {
+      const gap = (s.day - day + 7) % 7 || 7;
+      if (!best || gap < best.gap || (gap === best.gap && s.start < best.slot.start)) {
+        best = { gap, slot: s };
+      }
+    }
+    if (best) {
+      const shortDay = WEEKDAYS.find((w) => w.n === best.slot.day)?.short ?? "";
+      return { bucket: 3, dayGap: best.gap, start: best.slot.start, slot: best.slot, label: `${shortDay} · ${span(best.slot)}` };
+    }
+  }
+
+  return { bucket: 4, dayGap: 99, start: "99:99", slot: null, label: "" };
+}
+
+/** Sorts classes automatically by current India day & time: live/now -> upcoming today -> earlier today -> next weekday -> unscheduled. */
+export function sortBySchedule<T extends { name: string; slots?: Slot[]; live?: boolean }>(items: T[], now: Date = new Date()): T[] {
+  return [...items]
+    .map((item) => ({ item, sched: scheduleOf(item.slots, now, Boolean(item.live)) }))
+    .sort((a, b) =>
+      a.sched.bucket - b.sched.bucket ||
+      a.sched.dayGap - b.sched.dayGap ||
+      a.sched.start.localeCompare(b.sched.start) ||
+      a.item.name.localeCompare(b.item.name),
+    )
+    .map((x) => x.item);
+}
