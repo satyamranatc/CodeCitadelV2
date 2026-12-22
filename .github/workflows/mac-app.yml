@@ -1,0 +1,36 @@
+# Builds the Mac app and keeps it at one address that never changes:
+# https://github.com/satyamranatc/CodeCitadelV2/releases/download/mac-app/CodeCitadel.dmg
+name: Publish the Mac app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["desktop/**", .github/workflows/mac-app.yml]
+permissions:
+  contents: write
+concurrency:
+  group: mac-app
+jobs:
+  publish:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults:
+      run: { working-directory: desktop, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
+      - run: codesign --verify --deep --strict dist/mac-universal/CodeCitadel.app
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          shasum -a 256 CodeCitadel.dmg | tee CodeCitadel.dmg.sha256
+          # Never marked as the latest release: the Android link follows whichever one is.
+          gh release view mac-app >/dev/null 2>&1 || gh release create mac-app --latest=false --title "CodeCitadel for Mac" --notes "For Apple and Intel Macs. Open CodeCitadel.dmg and drag the app to Applications. The first time, macOS says it can't check the app: open System Settings, Privacy & Security, and choose Open Anyway."
+          gh release upload mac-app CodeCitadel.dmg CodeCitadel.dmg.sha256 --clobber

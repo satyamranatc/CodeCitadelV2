@@ -14,6 +14,14 @@ test("only web and mail links leave the app", () => {
 test("the camera and microphone are for our pages only", () => {
   assert.ok(r.mayUse("media", "https://www.codecitadel.in/interview")); assert.ok(!r.mayUse("media", "https://onecompiler.com/")); assert.ok(!r.mayUse("geolocation", "https://www.codecitadel.in/"));
 });
+test("the window comes back where it was, but never off the screen", () => {
+  const one = [{ x: 0, y: 0, width: 1440, height: 900 }], place = { x: 100, y: 50, width: 1200, height: 800 };
+  assert.deepEqual(r.lastPlace(place, one), place); assert.deepEqual(r.lastPlace({ ...place, x: 3000 }, one), { width: 1200, height: 800 });
+  for (const bad of [null, {}, { ...place, width: 10 }, { ...place, x: "1" }]) assert.deepEqual(r.lastPlace(bad, one), {});
+});
+test("the screen can be shared by our pages only", () => {
+  assert.ok(r.mayUse("display-capture", "https://www.codecitadel.in/live/1")); assert.ok(!r.mayUse("display-capture", "https://evil.com/"));
+});
 test("a sign-in sends out a hash and takes back only its own answer", () => {
   const s = r.newSignIn(), u = new URL(s.url);
   assert.equal(u.searchParams.get("challenge"), createHash("sha256").update(s.verifier).digest("base64url")); assert.ok(!s.url.includes(s.verifier));
