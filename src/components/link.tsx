@@ -4,9 +4,10 @@ import { useState, type ComponentProps } from "react";
 
 /**
  * Next's link loads every page whose link is on screen. Here each of those would be a server request
- * and several database reads, so this one waits until a finger or pointer is on the link.
+ * and several database reads, so this one waits until a finger or pointer is on the link, and stops when it leaves.
+ * One that stayed ready would be loaded again after every save on the page.
  */
 export default function Link(props: ComponentProps<typeof NextLink>) {
-  const [near, setNear] = useState(false), ready = () => setNear(true);
-  return <NextLink {...props} prefetch={near ? null : false} onPointerEnter={(e) => { ready(); props.onPointerEnter?.(e); }} onPointerDown={(e) => { ready(); props.onPointerDown?.(e); }} onFocus={(e) => { ready(); props.onFocus?.(e); }} />;
+  const [near, setNear] = useState(false), ready = () => setNear(true), away = () => setNear(false);
+  return <NextLink {...props} prefetch={near ? null : false} onPointerEnter={(e) => { ready(); props.onPointerEnter?.(e); }} onPointerLeave={(e) => { away(); props.onPointerLeave?.(e); }} onBlur={(e) => { away(); props.onBlur?.(e); }} onPointerDown={(e) => { ready(); props.onPointerDown?.(e); }} onFocus={(e) => { ready(); props.onFocus?.(e); }} />;
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth0 } from "@/lib/auth0";
+import { keepQuiet } from "@/lib/keep-quiet";
 
 /** Runs the Auth0 SDK: serves /auth/* and keeps the session fresh. Pages do their own role checks. */
 export async function proxy(request: NextRequest) {
@@ -10,6 +11,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
   const res = await auth0.middleware(request);
+  if (request.headers.has("next-action")) keepQuiet(res);
   if (!request.nextUrl.pathname.startsWith("/auth/") && res.headers.get("x-middleware-next") === "1") {
     const existing = res.headers.get("x-middleware-override-headers");
     if (existing) {
@@ -39,7 +41,7 @@ export async function proxy(request: NextRequest) {
  */
 export const config = {
   matcher: [{
-    source: "/((?!api/|_next/|callback$|privacy$|terms$|delete-account$|(?:practice|notes)(?:/|$)|opengraph-image|llms(?:\\.txt|/)|logo|email/|favicon.ico|icon.svg|icon-|\\.well-known|apple-icon|manifest.webmanifest|sitemap.xml|robots.txt).+)",
+    source: "/((?!api/|_next/|callback$|privacy$|terms$|delete-account$|(?:practice|notes)(?:/|$)|design/(?:face|photo)-|opengraph-image|llms(?:\\.txt|/)|logo|email/|favicon.ico|icon.svg|icon-|\\.well-known|apple-icon|manifest.webmanifest|sitemap.xml|robots.txt).+)",
     missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }],
   }],
 };
