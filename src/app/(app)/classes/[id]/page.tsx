@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
 import { Comments, Composer, DeletePost } from "@/components/stream";
-import { Avatar, cx, DateTile, Empty, Panel } from "@/components/ui";
+import { Avatar, Badge, cx, DateTile, Empty, LinkButton, LiveDot, Panel } from "@/components/ui";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { Announcement, Classwork, Exam, User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
@@ -34,9 +34,31 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
           const by = names.get(String(p.createdBy)), author = by?.name ?? "Teacher";
           // Posts from the original site have a separate title; ones written here start with it.
           const titled = !p.message.startsWith(p.title);
+          const isLivePost = p.liveMeta?.status === "live";
+          const isEndedLivePost = p.liveMeta?.status === "ended";
           return (
-            <Panel key={String(p._id)}>
-              <div className="p-5 sm:p-6"><div className="mb-3 flex items-center gap-3"><Avatar name={author} photo={by?.photo} /><div className="flex-1 leading-tight"><p className="font-medium">{author}</p><p className="text-sm text-muted" title={fmtDateTime(p.createdAt)}>{fmtAgo(p.createdAt)}</p></div>{canTeach && <DeletePost classId={id} id={String(p._id)} />}</div>{titled && <h2 className="mb-1">{p.title}</h2>}<p className="prose-text">{p.message}</p></div>
+            <Panel key={String(p._id)} className={isLivePost ? "border-danger/40" : undefined}>
+              <div className="p-5 sm:p-6">
+                <div className="mb-3 flex items-center gap-3">
+                  <Avatar name={author} photo={by?.photo} />
+                  <div className="flex-1 leading-tight">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium">{author}</p>
+                      {isLivePost && <Badge tone="danger"><LiveDot />Live now</Badge>}
+                      {isEndedLivePost && <Badge>Session ended</Badge>}
+                    </div>
+                    <p className="text-sm text-muted" title={fmtDateTime(p.createdAt)}>{fmtAgo(p.createdAt)}</p>
+                  </div>
+                  {canTeach && <DeletePost classId={id} id={String(p._id)} />}
+                </div>
+                {titled && <h2 className="mb-1">{p.title}</h2>}
+                <p className="prose-text">{p.message}</p>
+                {isLivePost && (
+                  <div className="mt-4">
+                    <LinkButton href={`/classes/${id}/live`}>Join Live Class</LinkButton>
+                  </div>
+                )}
+              </div>
               <div className="border-t border-line p-5 sm:px-6"><Comments classId={id} parent={String(p._id)} items={comments.get(String(p._id)) ?? []} canComment={canTeach || batch.studentsCanComment !== false} /></div>
             </Panel>
           );

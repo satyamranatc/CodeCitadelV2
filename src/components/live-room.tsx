@@ -10,7 +10,8 @@ import type { LiveRoom as Room, LiveState } from "@/server/live";
 import type { LiveCode, LiveCodes } from "@/server/live-lab";
 import { ActionButton, CodeInput, failed, useAction } from "./client";
 import { ThemeToggle } from "./theme-toggle";
-import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, X } from "./icons";
+import { ChevronLeft, ChevronRight, ClipboardList, Code2, MessageCircle, Plus, Send, Trash2, Video, X } from "./icons";
+import { LaunchMeetButton, MeetAttendancePanel } from "./google-meet-ui";
 import Link from "./link";
 import { LabTab, type Shared } from "./live-lab";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
@@ -82,11 +83,88 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
 }
 
 /** Before a class: the teacher starts it, and students wait. Both go to the room the moment it is live. */
-export function LiveLobby({ classId, canTeach, archived }: { classId: string; canTeach: boolean; archived: boolean }) {
+export function LiveLobby({
+  classId,
+  className,
+  teacherName,
+  schedule,
+  meetConfigured,
+  canTeach,
+  archived,
+}: {
+  classId: string;
+  className: string;
+  teacherName: string;
+  schedule: string;
+  meetConfigured: boolean;
+  canTeach: boolean;
+  archived: boolean;
+}) {
   const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000 }), live = data?.live;
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
-  if (!canTeach) return <Empty title="No live class right now">This page switches over on its own when your teacher starts.</Empty>;
-  return <Empty title="Start a live class" action={!archived && <StartForm classId={classId} refresh={() => void mutate()} />}>{archived ? "Restore this class first." : "It opens on its own page, with questions, a chat and a lab. Students are told on their home page, and attendance is taken as they join."}</Empty>;
+
+  if (!canTeach) {
+    return (
+      <Panel className="p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
+              <Video className="size-6" aria-hidden />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl text-ink">{className}</h2>
+                <Badge>Waiting for teacher</Badge>
+              </div>
+              <p className="mt-1 text-sm text-muted">
+                Instructor: <strong className="font-medium text-ink">{teacherName}</strong>
+                {schedule ? ` · ${schedule}` : ""}
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                Your teacher hasn&rsquo;t started today&rsquo;s live session yet. This page will switch over automatically the moment class begins.
+              </p>
+            </div>
+          </div>
+          <Button type="button" disabled>Join Live Class</Button>
+        </div>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel className="p-6 sm:p-8 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
+            <Video className="size-6" aria-hidden />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl text-ink">Start a live class</h2>
+              {meetConfigured ? (
+                <Badge tone="brand">Google Meet ready</Badge>
+              ) : (
+                <Badge tone="warn">Google Meet not configured</Badge>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              {schedule ? `Scheduled: ${schedule}` : "No schedule set yet"} · Reuses one dedicated meeting space and posts a live card in Stream automatically.
+            </p>
+          </div>
+        </div>
+        {!meetConfigured && (
+          <LinkButton variant="secondary" size="sm" href={`/classes/${classId}/settings#live-meeting`}>
+            Configure Google Meet
+          </LinkButton>
+        )}
+      </div>
+      {archived ? (
+        <p className="text-sm text-muted">Restore this class first to start a live session.</p>
+      ) : (
+        <StartForm classId={classId} meetConfigured={meetConfigured} refresh={() => void mutate()} />
+      )}
+    </Panel>
+  );
 }
 
 export type LiveTab = "discussion" | "lab";
@@ -122,7 +200,18 @@ export function LiveRoom({ classId, className, me, initial, canTeach, hasAi, tab
           <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-80">{tabs.map(([k, label, Icon, dot]) => (
             <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={tab === k} onClick={() => go(k)} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors", tab === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}><Icon className="size-4.5" aria-hidden />{label}{dot && <span className="inline-flex text-danger" title={dot}><LiveDot /><span className="sr-only">{dot}</span></span>}</button>
           ))}</div>
-          <div className="flex items-center justify-end gap-1"><ThemeToggle className="size-11!" />{canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: "End the live class?", body: "Any open question and the lab close. Attendance, answers and code are kept.", cta: "End class" }}>End class</ActionButton>}</div>
+          <div className="flex items-center justify-end gap-2">
+            {room.meetConfigured && (
+              <LaunchMeetButton
+                classId={classId}
+                label={canTeach ? "Open Google Meet" : "Join Google Meet"}
+                variant={canTeach ? "secondary" : "primary"}
+                size="sm"
+              />
+            )}
+            <ThemeToggle className="size-11!" />
+            {canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: "End the live class?", body: "Any open question and the lab close. Attendance, answers and code are kept. Your Google Meet space stays ready for next time.", cta: "End class" }}>End class</ActionButton>}
+          </div>
         </div>
       </header>
       <main id="main" className="min-h-0 flex-1">
@@ -162,7 +251,7 @@ const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, re
         <aside className={cx("flex min-h-0 flex-col gap-3", pane === "questions" && "max-lg:hidden")}>
           {canTeach && <div role="group" aria-label="Beside the questions" className="flex shrink-0 rounded-xl bg-line/70 p-1 max-lg:hidden">{names.slice(1).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => show(k)} className={choice(side === k)}>{label}</button>)}</div>}
           <div className={cx("min-h-0 flex-1", side !== "chat" && "hidden")}><Chat classId={classId} messages={room.messages} canTeach={canTeach} refresh={refresh} /></div>
-          {canTeach && side === "people" && <People room={room} />}
+          {canTeach && side === "people" && <People classId={classId} room={room} refresh={refresh} />}
         </aside>
       </div>
     </div>
@@ -198,12 +287,17 @@ function Earlier({ a, first, canTeach, children }: { a: Activity; first: boolean
 }
 
 /** Who is here, and how each of them is doing in this class's closed questions. */
-function People({ room }: { room: Room }) {
+function People({ classId, room, refresh }: { classId: string; room: Room; refresh: () => Promise<unknown> }) {
   const closed = room.activities.filter((a) => !a.open), here = room.roster.filter((s) => s.present), away = room.roster.filter((s) => !s.present);
   const score = (id: string) => { const own = closed.flatMap((a) => a.answers.filter((x) => x.student === id)); return { done: own.length, right: own.filter((x) => x.isCorrect).length }; };
   return (
     <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">{([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => { const r = score(s.id); return <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !s.present && "opacity-50")} /><span className="min-w-0 flex-1 truncate">{s.name}</span>{closed.length > 0 && (s.present || r.done > 0) && <span className="num shrink-0 text-sm text-muted">{r.right} of {closed.length} right</span>}</li>; })}</ul></section>)}</div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+        {room.meetConfigured && (
+          <MeetAttendancePanel classId={classId} joins={room.meetJoins} onSynced={() => void refresh()} />
+        )}
+        {([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => { const r = score(s.id); return <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !s.present && "opacity-50")} /><span className="min-w-0 flex-1 truncate">{s.name}</span>{closed.length > 0 && (s.present || r.done > 0) && <span className="num shrink-0 text-sm text-muted">{r.right} of {closed.length} right</span>}</li>; })}</ul></section>)}
+      </div>
     </Panel>
   );
 }
@@ -255,9 +349,31 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
   );
 }
 
-function StartForm({ classId, refresh }: { classId: string; refresh: () => void }) {
+function StartForm({ classId, meetConfigured, refresh }: { classId: string; meetConfigured?: boolean; refresh: () => void }) {
   const { pending, run } = useAction();
-  return <form className="flex max-w-xl flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); const title = String(new FormData(e.currentTarget).get("title")); run(() => startLive({ id: classId, title }), refresh); }}><input name="title" className="field" aria-label="Today's topic" placeholder="Today's topic (optional)" maxLength={120} /><Button type="submit" disabled={pending}>Start live class</Button></form>;
+  return (
+    <form
+      className="flex max-w-xl flex-col gap-2 sm:flex-row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const title = String(new FormData(e.currentTarget).get("title"));
+        run(
+          () => startLive({ id: classId, title }),
+          (data) => {
+            if (meetConfigured || data?.meetConfigured) {
+              window.open(`/api/classrooms/${classId}/live/join`, "codecitadel-meet", "noopener,noreferrer");
+            }
+            refresh();
+          },
+        );
+      }}
+    >
+      <input name="title" className="field" aria-label="Today's topic" placeholder="Today's topic (optional)" maxLength={120} />
+      <Button type="submit" disabled={pending}>
+        {meetConfigured ? "Start live class & Meet" : "Start live class"}
+      </Button>
+    </form>
+  );
 }
 
 /** Bars grow as votes land. Students only see them once the question has closed. */

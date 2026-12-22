@@ -78,7 +78,29 @@ export const Batch = model<T.BatchDoc>("Batch", new Schema({
   // new
   section: String, room: String, description: String, archivedAt: Date, studentsCanComment: Boolean,
   slots: { type: [new Schema({ day: Number, start: String, end: String }, noId)], default: undefined },
+  googleMeet: {
+    type: new Schema({
+      provider: str("google-meet"),
+      spaceName: str(),
+      meetingCode: str(),
+      meetingUri: str(),
+      connectedBy: { type: Ref, ref: "User", default: null },
+      configuredAt: { type: Date, default: null },
+      lastCheckedAt: { type: Date, default: null },
+    }, noId),
+    default: null,
+  },
 }, timestamps));
+
+export const GoogleMeetAuth = model<T.GoogleMeetAuthDoc>("GoogleMeetAuth", new Schema({
+  _id: Ref,
+  googleEmail: str(),
+  accessTokenEnc: str(),
+  refreshTokenEnc: str(),
+  expiresAt: { type: Date, default: null },
+  scope: str(),
+  connectedAt: { type: Date, default: Date.now },
+}, timestamps), "googlemeetauth");
 
 export const Subject = model<T.SubjectDoc>("Subject", new Schema({
   name: { type: String, required: true, trim: true }, class: str(), createdBy: ref("User"),
@@ -195,6 +217,19 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
   lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
   attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
+  meetingProvider: { type: String, enum: ["citadel", "google-meet"], default: "citadel" },
+  streamAnnouncementId: { type: Ref, ref: "Announcement", default: null },
+  conferenceRecordName: str(),
+  meetJoins: [new Schema({
+    student: ref("User"),
+    requestedAt: { type: Date, default: Date.now },
+    redirectedAt: { type: Date, default: null },
+    status: { type: String, enum: ["requested", "redirected", "verified_joined", "verified_left"], default: "requested" },
+    verifiedJoinedAt: { type: Date, default: null },
+    verifiedLeftAt: { type: Date, default: null },
+    participantName: str(),
+    source: str("google-meet"),
+  }, noId)],
   lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date,
 }, timestamps));
 export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
@@ -223,6 +258,14 @@ export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema(
   title: { type: String, required: true, maxlength: 200 }, message: { type: String, required: true },
   targetRole: { type: String, enum: ["all", "teacher", "student"], default: "all" },
   createdBy: ref("User"), batchId: ref("Batch", false),
+  liveMeta: {
+    type: new Schema({
+      sessionId: { type: Ref, ref: "LiveSession" },
+      status: { type: String, enum: ["live", "ended"], default: "live" },
+      timeLabel: str(),
+    }, noId),
+    default: null,
+  },
 }, timestamps));
 
 export const Certificate = model<T.CertificateDoc>("Certificate", new Schema({

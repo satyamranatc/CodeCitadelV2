@@ -36,6 +36,25 @@ export interface StudentProgress {
   completedAssignments: string[]; completedAssignmentTasks: string[];
   assignmentSubmissions: SyllabusSubmission[]; lastUpdated: Date;
 }
+export interface GoogleMeetSpaceConfig {
+  provider: "google-meet";
+  spaceName: string;
+  meetingCode?: string;
+  meetingUri?: string;
+  connectedBy?: Id | null;
+  configuredAt?: Date | null;
+  lastCheckedAt?: Date | null;
+}
+export interface GoogleMeetAuthDoc {
+  _id: Id;
+  googleEmail: string;
+  accessTokenEnc: string;
+  refreshTokenEnc: string;
+  expiresAt: Date | null;
+  scope: string;
+  connectedAt: Date;
+  updatedAt?: Date;
+}
 export interface BatchDoc {
   _id: Id; name: string; code: string; teacherId: Id; subjectId?: Id; students: Id[];
   lectures: Lecture[]; studentProgress: StudentProgress[]; createdAt: Date;
@@ -43,6 +62,7 @@ export interface BatchDoc {
   section?: string; room?: string; description?: string; archivedAt?: Date | null;
   studentsCanComment?: boolean;
   slots?: Slot[];
+  googleMeet?: GoogleMeetSpaceConfig | null;
 }
 
 export interface SyllabusAssignment {
@@ -150,10 +170,25 @@ export interface MonitorEventDoc {
   durationMs: number; detail: string;
 }
 
+export type MeetJoinStatus = "requested" | "redirected" | "verified_joined" | "verified_left";
+export interface MeetJoinRecord {
+  student: Id;
+  requestedAt: Date;
+  redirectedAt?: Date | null;
+  status: MeetJoinStatus;
+  verifiedJoinedAt?: Date | null;
+  verifiedLeftAt?: Date | null;
+  participantName?: string;
+  source: "google-meet";
+}
 export interface LiveSessionDoc {
   _id: Id; batch: Id; teacher: Id; title: string; status: "live" | "ended"; startedAt: Date;
   endedAt: Date | null; lastActivityAt: Date; endReason: string;
   attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
+  meetingProvider?: "citadel" | "google-meet";
+  streamAnnouncementId?: Id | null;
+  conferenceRecordName?: string;
+  meetJoins?: MeetJoinRecord[];
   /** A lab the teacher opened for this class. Everyone codes in their own copy, whose program id is `key`. `by` is the person whose copy the class sees. */
   lab?: { key: string; lang: string; task: string; openedAt: Date; by?: string } | null;
   /** When browsers were last introduced to each other, so the hub knows to look. */
@@ -177,6 +212,7 @@ export interface LiveResponseDoc {
 export interface AnnouncementDoc {
   _id: Id; title: string; message: string; targetRole: "all" | "teacher" | "student";
   createdBy: Id; batchId?: Id; createdAt: Date;
+  liveMeta?: { sessionId: Id; status: "live" | "ended"; timeLabel?: string } | null;
 }
 export interface CertificateDoc {
   _id: Id; certificateId: string; studentName: string; courseName: string; issueDate: Date;

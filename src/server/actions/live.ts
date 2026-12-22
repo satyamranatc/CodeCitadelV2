@@ -11,6 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc } from "@/lib/types";
 import { markLiveAttendance } from "../attendance";
 import { classForAction } from "../classes";
+import { publishLiveStreamAnnouncement } from "../google-meet";
 import { refuseBadWords } from "../moderate";
 import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
@@ -27,12 +28,20 @@ async function currentSession(id: string) {
 export async function startLive(input: unknown) {
   return run([...STAFF], z.object({ id: zId, title: zOptional(120) }), input, async ({ id, title }, user) => {
     const { batch } = await classForAction(id, user, true);
-    if (!(await activeSession(id))) {
-      await LiveSession.create({ batch: id, teacher: user.id, title: title || `${batch.name} live class` });
+    let session = await activeSession(id);
+    if (!session) {
+      const created = await LiveSession.create({
+        batch: id,
+        teacher: user.id,
+        title: title || `${batch.name} live class`,
+        meetingProvider: batch.googleMeet?.spaceName ? "google-meet" : "citadel",
+      });
+      session = created.toObject();
+      await publishLiveStreamAnnouncement(batch, session, user.id);
       push(batch.students, { title: "Your class is live", body: title ? `${title}, ${batch.name}` : batch.name, href: `/classes/${id}/live`, channel: "reminders", tag: `live:${id}` });
     }
     revalidatePath(`/classes/${id}`, "layout");
-    return { message: "Class is live" };
+    return { message: "Class is live", data: { sessionId: String(session._id), meetConfigured: Boolean(batch.googleMeet?.spaceName) } };
   });
 }
 export async function endLive(input: unknown) {
