@@ -24,9 +24,9 @@ import { markLiveAttendance } from "./attendance";
 
 /* ---- OAuth Token Management (Server-Only) ---- */
 
-export async function saveGoogleAuthForUser(userId: string, code: string) {
+export async function saveGoogleAuthForUser(userId: string, code: string, origin?: string) {
   await connectDb();
-  const tokens = await exchangeGoogleCode(code);
+  const tokens = await exchangeGoogleCode(code, origin);
   const googleEmail = await fetchGoogleEmail(tokens.access_token);
   const expiresAt = new Date(Date.now() + Math.max(60, (tokens.expires_in ?? 3600) - 60) * 1000);
   const existing = await GoogleMeetAuth.findById(userId).lean<GoogleMeetAuthDoc>();
@@ -89,11 +89,11 @@ export async function validGoogleAccessToken(userId: AnyId): Promise<{ accessTok
 
 /* ---- Classroom Meeting Space ---- */
 
-export function connectUrlForClassroom(userId: string, classId: string): string {
+export function connectUrlForClassroom(userId: string, classId: string, origin?: string): string {
   if (!googleMeetConfigured()) {
     throw new UserError("Google Meet OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).");
   }
-  return buildGoogleOAuthUrl(signOAuthState(userId, classId));
+  return buildGoogleOAuthUrl(signOAuthState(userId, classId), origin);
 }
 
 /** Safe status object for Classroom Settings and Live Class lobby — NEVER leaks meetingUri, meetingCode, or tokens. */

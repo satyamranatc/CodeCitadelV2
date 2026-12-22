@@ -26,8 +26,8 @@ export function googleMeetConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
 }
 
-export function googleCallbackUrl(): string {
-  const base = (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+export function googleCallbackUrl(origin?: string): string {
+  const base = (origin || process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
   return `${base}/api/integrations/google/callback`;
 }
 
@@ -94,12 +94,12 @@ export function verifyOAuthState(state: string): OAuthStatePayload | null {
 }
 
 /** Builds the Google OAuth 2.0 consent URL for connecting a teacher/admin account. */
-export function buildGoogleOAuthUrl(state: string): string {
+export function buildGoogleOAuthUrl(state: string, origin?: string): string {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   if (!clientId) throw new Error("GOOGLE_CLIENT_ID is not configured.");
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: googleCallbackUrl(),
+    redirect_uri: googleCallbackUrl(origin),
     response_type: "code",
     scope: GOOGLE_MEET_SCOPES.join(" "),
     access_type: "offline",
@@ -118,7 +118,7 @@ export interface GoogleTokenResponse {
   id_token?: string;
 }
 
-export async function exchangeGoogleCode(code: string): Promise<GoogleTokenResponse> {
+export async function exchangeGoogleCode(code: string, origin?: string): Promise<GoogleTokenResponse> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -126,7 +126,7 @@ export async function exchangeGoogleCode(code: string): Promise<GoogleTokenRespo
       code,
       client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
       client_secret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
-      redirect_uri: googleCallbackUrl(),
+      redirect_uri: googleCallbackUrl(origin),
       grant_type: "authorization_code",
     }),
   });

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     if (user.id !== state.userId) {
       return NextResponse.redirect(dest("?meetError=account_mismatch"));
     }
-    await saveGoogleAuthForUser(user.id, code);
+    await saveGoogleAuthForUser(user.id, code, req.nextUrl.origin);
     return NextResponse.redirect(dest("?meetConnected=1"));
   } catch (err) {
     console.error("[google-meet callback]", err);

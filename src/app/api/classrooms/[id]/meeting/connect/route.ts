@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { UserError } from "@/lib/action";
 import { AuthError, ForbiddenError, requireUser } from "@/lib/session";
 import { classForAction } from "@/server/classes";
@@ -12,12 +12,12 @@ function handleError(err: unknown) {
 }
 
 /** POST /api/classrooms/[id]/meeting/connect — Returns the signed Google OAuth 2.0 URL for an authorized teacher/admin. */
-export async function POST(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser("teacher", "admin");
     const { id } = await params;
     await classForAction(id, user, true);
-    const authUrl = connectUrlForClassroom(user.id, id);
+    const authUrl = connectUrlForClassroom(user.id, id, req.nextUrl.origin);
     return NextResponse.json({ authUrl });
   } catch (err) {
     return handleError(err);
