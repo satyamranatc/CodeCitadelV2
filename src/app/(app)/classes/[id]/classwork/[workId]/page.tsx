@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { RunAgain } from "@/components/checks";
 import { TestResults } from "@/components/test-results";
 import { ClassworkEditor, DeleteClasswork, GradeForm, YourWork } from "@/components/classwork-forms";
+import { CourseHomeworkBoard, CourseHomeworkCard, CourseHomeworkModal } from "@/components/course-homework";
 import { HomeworkAnswers, HomeworkBoard, HomeworkList, HomeworkMeter } from "@/components/homework";
 import { MarkBySolved } from "@/components/homework-picker";
 import { NotebookAiReport, NotebookAssignmentModal, NotebookPreview, StudentNotebook } from "@/components/notebook-ui";
@@ -20,6 +21,7 @@ import { requirePageUser } from "@/lib/session";
 import { plain, type ClassworkDoc, type LinkItem, type SubmissionDoc, type UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
 import { commentsFor } from "@/server/comments";
+import { courseProgressFor } from "@/server/course-homework";
 import { answersOf, progressOf } from "@/server/homework";
 export const metadata: Metadata = { title: "Homeworks & Assignments" };
 
@@ -38,11 +40,29 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
     canTeach ? User.find({ _id: { $in: batch.students } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>() : [], canTeach ? Submission.find({ classwork: workId }).lean<SubmissionDoc[]>() : [],
   ]), pub = comments.get(workId) ?? [];
   const notebook = work.notebook ?? null;
+  const courseIdStr = work.courseId ? String(work.courseId) : "";
   const head = (
-    <Panel className="p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl">{work.title}</h2>{notebook && <Badge tone="brand">Notebook Assignment</Badge>}</div></div>
+    <Panel className="p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl">{work.title}</h2>{notebook && <Badge tone="brand">Notebook Assignment</Badge>}{courseIdStr && <Badge tone="brand">Course Homework</Badge>}</div></div>
       {canTeach && (user.role === "admin" || work.type !== "material") && (
         <div className="flex gap-2">
-          {notebook ? (
+          {courseIdStr ? (
+            <CourseHomeworkModal
+              classId={id}
+              topics={[]}
+              trigger={<Button variant="secondary" size="sm">Edit</Button>}
+              value={{
+                classworkId: workId,
+                title: work.title,
+                instructions: work.instructions,
+                topic: work.topic,
+                points: work.points,
+                dueAt: toLocalInput(work.dueAt),
+                allowLate: work.allowLate,
+                status: work.status,
+                courseId: courseIdStr,
+              }}
+            />
+          ) : notebook ? (
             <NotebookAssignmentModal
               classId={id}
               topics={[]}
@@ -66,7 +86,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
           <DeleteClasswork classId={id} id={workId} />
         </div>
       )}</div>
-      <p className="mt-1 text-muted">{[notebook && "Digital notebook · AI evaluated", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      <p className="mt-1 text-muted">{[courseIdStr && "Course completion · Auto-tracked", notebook && "Digital notebook · AI evaluated", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
       {work.instructions && (notebook ? (
         <div className="mt-5 text-[15px] leading-relaxed text-ink [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-2 [&_h3]:font-semibold [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-brand [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:rounded [&_code]:bg-sunken [&_code]:px-1 [&_mark]:rounded [&_mark]:bg-[#fef08a] [&_mark]:px-1" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} />
       ) : (
@@ -104,10 +124,44 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   const classComments = <Panel className="mt-5 p-5 sm:p-7"><h3 className="mb-4">Class comments</h3><Comments classId={id} parent={workId} items={pub} canComment={canTeach || batch.studentsCanComment !== false} /></Panel>;
   if (work.type === "material") return <div className="max-w-3xl">{head}{classComments}</div>;
 
-  const homework = work.practice?.length ? await progressOf(work, canTeach ? students.map((s) => String(s._id)) : [user.id]) : null;
+  const [homework, courseHw] = await Promise.all([
+    work.practice?.length ? progressOf(work, canTeach ? students.map((s) => String(s._id)) : [user.id]) : Promise.resolve(null),
+    work.courseId ? courseProgressFor(work, canTeach ? students.map((s) => String(s._id)) : [user.id]) : Promise.resolve(null),
+  ]);
 
   if (!canTeach) {
-    const late = isPast(work.dueAt), hw = homework?.of(user.id);
+    const late = isPast(work.dueAt), hw = homework?.of(user.id), cw = courseHw?.of(user.id);
+    if (courseHw && cw) {
+      return (
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]">
+          <div className="space-y-5">
+            {head}
+            <CourseHomeworkCard course={courseHw.course} mine={cw} />
+            {classComments}
+          </div>
+          <div className="space-y-6">
+            <Panel className="p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3>Your progress</h3>
+                {cw.all ? <Badge tone="brand">{cw.late ? "Finished late" : "Finished"}</Badge> : sub?.status === "returned" ? <Badge tone="brand">Returned</Badge> : late ? <Badge tone="danger">{cw.done ? "Not finished" : "Missing"}</Badge> : <Badge tone="warn">In progress</Badge>}
+              </div>
+              {sub?.status === "returned" && (
+                <div className="mb-4 rounded-xl bg-brand-soft p-4">
+                  {sub.grade !== null && <p className="num text-2xl font-semibold">{sub.grade}<span className="text-base font-normal text-muted"> out of {work.points}</span></p>}
+                  {sub.feedback && <p className="prose-text mt-1">{sub.feedback}</p>}
+                </div>
+              )}
+              <p className="text-sm text-muted">
+                {cw.all
+                  ? "You finished every lesson in this course. Your homework is marked complete automatically."
+                  : "Open the course and mark each lesson as you complete it. Once you reach 100%, this homework turns itself in automatically."}
+              </p>
+            </Panel>
+            <Panel className="p-5"><h3 className="mb-4">Private comments</h3><Comments classId={id} parent={workId} items={mine?.get(workId) ?? []} canComment privateFor={user.id} label="Ask your teacher" /></Panel>
+          </div>
+        </div>
+      );
+    }
     if (notebook) {
       return (
         <div className="space-y-6">
@@ -170,6 +224,68 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
   const runnable = subs.filter((s) => s.status !== "draft" && s.text).map((s) => ({ studentId: String(s.student), code: s.text }));
   const pickedOne = !homework || chosenId !== undefined, answers = homework && chosen && pickedOne ? await answersOf(work, String(chosen._id)) : null, theirProgress = chosen && homework?.of(String(chosen._id));
   const theirs = chosen && byStudent.get(String(chosen._id)), priv = chosen ? (await commentsFor([work._id], viewer, String(chosen._id))).get(workId) ?? [] : [];
+  if (courseHw) {
+    const all = students.map((s) => courseHw.of(String(s._id)));
+    const theirCourse = chosen ? courseHw.of(String(chosen._id)) : null;
+    return (
+      <>
+        {head}
+        <div className="mt-5"><CourseHomeworkCard course={courseHw.course} /></div>
+        <div className="mt-7">
+          <Facts items={[
+            ["Finished", all.filter((p) => p.all).length],
+            ["In progress", all.filter((p) => !p.all && p.done > 0).length],
+            ["Not started", all.filter((p) => !p.done).length],
+            ["In the class", students.length],
+          ]} />
+        </div>
+        <div className="mt-6">
+          {students.length ? (
+            <CourseHomeworkBoard
+              chosen={chosen ? String(chosen._id) : undefined}
+              people={students.map((s) => {
+                const x = byStudent.get(String(s._id));
+                return {
+                  id: String(s._id),
+                  name: s.name,
+                  photo: s.photo,
+                  state: courseHw.of(String(s._id)),
+                  grade: x?.status === "returned" ? (x.grade === null ? "Done" : `${x.grade}${work.points === null ? "" : `/${work.points}`}`) : "",
+                };
+              })}
+            />
+          ) : (
+            <Empty title="No students in this class yet">Share the class code from the Stream page.</Empty>
+          )}
+        </div>
+        {chosen && theirCourse && (
+          <Panel className="mt-6 p-5 sm:p-7">
+            <h3 className="text-xl">{chosen.name}</h3>
+            <p className="mb-4 text-muted">
+              {theirCourse.done} of {theirCourse.total} lessons completed ({theirCourse.percent}%)
+              {theirCourse.late ? " · finished after the due date" : ""}
+            </p>
+            <div className="grid gap-8 border-t border-line pt-6 xl:grid-cols-2">
+              <GradeForm
+                key={`${chosen._id}${theirs?.returnedAt}`}
+                classId={id}
+                workId={workId}
+                studentId={String(chosen._id)}
+                points={work.points}
+                grade={theirs?.status === "returned" ? theirs.grade : theirCourse.marks}
+                feedback={theirs?.feedback ?? ""}
+              />
+              <div>
+                <h4 className="mb-3 font-medium">Private comments</h4>
+                <Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} />
+              </div>
+            </div>
+          </Panel>
+        )}
+        {classComments}
+      </>
+    );
+  }
   if (homework) {
     const all = students.map((s) => homework.of(String(s._id))), waiting = students.filter((s) => (byStudent.get(String(s._id))?.status ?? "draft") === "draft").length;
     return (

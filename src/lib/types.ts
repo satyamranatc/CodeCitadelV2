@@ -203,6 +203,8 @@ export interface ClassworkDoc {
   code?: CodeTask | null;
   /** Set for homework picked from Practice: what to solve, such as `logic:ID`, `data:ID` or `design:ID`. */
   practice?: string[];
+  /** Set for homework assigned from Courses: students finish all lessons in this course. */
+  courseId?: Id | null;
   /** Set for theory/writing notebook assignments with topics, criteria, and paper theme. */
   notebook?: NotebookConfig | null;
 }

@@ -11,6 +11,7 @@ import type { ArtName } from "@/lib/roadmaps";
 import type { ReadyUser } from "@/lib/session";
 import type { CourseDoc, Id, LessonDoc } from "@/lib/types";
 import { push } from "../push";
+import { syncCourseHomeworkForStudent } from "../course-homework";
 import { mayEditCourse, progressId, topicNames } from "../courses";
 
 /** Courses are the institute's own material, so only the admin makes or changes them. */
@@ -151,6 +152,7 @@ export async function markLesson(input: unknown) {
     await write().catch((e: { code?: number }) => { if (e.code !== 11000) throw e; return write(); });
     const p = await CourseProgress.findById(_id).lean<{ done: string[]; doneAt: Date | null }>(), percent = percentOf(p?.done ?? [], c.lessons);
     if (percent === 100 && !p?.doneAt) await CourseProgress.updateOne({ _id }, { $set: { doneAt: new Date() } });
+    await syncCourseHomeworkForStudent(id, user.id);
     refresh();
     return { data: { percent } };
   });

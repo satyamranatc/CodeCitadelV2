@@ -257,6 +257,7 @@ export const Classwork = model<T.ClassworkDoc>("Classwork", new Schema({
   status: { type: String, enum: ["draft", "published"], default: "published" },
   code: { type: new Schema({ lang: String, starter: str(), solution: str(), tests: [new Schema({ input: str(), output: str(), hidden: Boolean }, { _id: false })] }, { _id: false }) },
   practice: { type: [String], default: undefined },
+  courseId: { type: Ref, ref: "Course", default: null },
   notebook: { type: new Schema({ topics: [String], criteria: [String], templateId: str(), theme: str("classic") }, noId), default: null },
 }, timestamps), "classwork");
 
