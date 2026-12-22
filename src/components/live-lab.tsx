@@ -8,7 +8,8 @@ import { closeLiveLab, openLiveLab } from "@/server/actions/live";
 import type { LiveRoom } from "@/server/live";
 import type { LiveCode } from "@/server/live-lab";
 import { ActionButton, CopyButton, useAction } from "./client";
-import { ChevronLeft, ChevronRight, Code2, Grid } from "./icons";
+import { ChevronLeft, ChevronRight, Code2, Grid, Hand } from "./icons";
+import { useLiveVideo } from "./live-dock-store";
 import { LabRoom } from "./lab";
 import { LangMark } from "./lab-bits";
 import { Avatar, Button, cx, Empty, Field, LiveDot, Panel } from "./ui";
@@ -89,7 +90,7 @@ function StudentLab({ lab, classId, code, peers, opened }: { lab: Lab; classId: 
 
 /** The list on the left picks whose code is on screen: the teacher's own editor, one student, or everybody at once. */
 function TeacherLab({ lab, classId, me, roster, by, peers, opened, refresh }: { lab: Lab; classId: string; me: string; roster: Student[]; by: Shared["by"]; peers: Peers; opened: boolean; refresh: () => void }) {
-  const [who, setWho] = useState("me"), now = useNow(2000), student = roster.find((s) => s.id === who), host = lab.by === me, here = roster.filter((s) => s.present);
+  const { hands } = useLiveVideo(), [who, setWho] = useState("me"), now = useNow(2000), student = roster.find((s) => s.id === who), host = lab.by === me, here = roster.filter((s) => s.present);
   const started = roster.filter((s) => by[s.id]).length, item = (on: boolean) => cx("flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition-colors max-lg:w-auto max-lg:shrink-0", on ? "bg-brand-soft" : "hover:bg-sunken");
   // Absent students come last. Nobody moves while the class is typing, so a name is where it was a moment ago.
   const list = [...roster].sort((a, b) => Number(b.present) - Number(a.present));
@@ -106,7 +107,7 @@ function TeacherLab({ lab, classId, me, roster, by, peers, opened, refresh }: { 
             <button key={s.id} type="button" aria-pressed={who === s.id} onClick={() => setWho(s.id)} className={item(who === s.id)}>
               <Avatar name={s.name} photo={s.photo} className={cx("size-8 text-xs", !s.present && "opacity-50")} />
               <span className="min-w-0 flex-1 leading-tight"><span className="block truncate font-medium max-lg:max-w-32">{s.name}</span><span className={cx("block text-sm whitespace-nowrap", typing ? "text-brand-strong" : "text-muted")}>{typing ? "Typing" : c ? `${plural(countLines(c.files), "line")}, ${ago(c.at, now)}` : s.present ? "Not started" : "Not in class"}</span></span>
-              {typing && <span className="inline-flex text-brand"><LiveDot /></span>}
+              {hands.includes(s.id) ? <span title="Raised a hand" className="text-warn"><Hand className="size-4.5" aria-hidden /><span className="sr-only">Raised a hand</span></span> : typing && <span className="inline-flex text-brand"><LiveDot /></span>}
             </button>
           ); })}
         </div>

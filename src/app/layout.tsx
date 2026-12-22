@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Visits } from "@/components/visits";
 import { Eyes } from "@/components/eyes";
+import { LiveDock } from "@/components/live-dock";
 import { PageMotion } from "@/components/page-motion";
 import { Toasts } from "@/components/toasts";
 import { AUTHOR, DESCRIPTION, SITE_NAME } from "@/lib/site";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body className="min-h-dvh">
         <PageMotion>{children}</PageMotion>
+        <LiveDock />
         <Eyes />
         <SpeedInsights /><Visits />
         <Toasts />

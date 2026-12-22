@@ -24,3 +24,20 @@ export const newer = (next: Version, old: Version | undefined) => !old || (next.
 export type Wire = { t: "code"; key: string; rev: number; files: LabFile[]; out: string } | { t: "patch"; key: string; rev: number; from: number; p: Patch } | { t: "need" } | { t: "nudge" };
 /** An introduction passed through the server: the teacher's tab says it is here, a student's tab offers, the teacher's answers. `from` is set by the server. */
 export interface Signal { from: string; to: string; kind: "host" | "offer" | "answer"; sdp: string; at: number }
+
+const text = (x: unknown, most: number): x is string => typeof x === "string" && x.length <= most, whole = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
+/**
+ * What another browser sent, or null when it isn't something ours would send. These messages never pass our server,
+ * so a changed browser could put anything in them, and the teacher's screen must not break on it. The limits are the server's own.
+ */
+export function readWire(raw: unknown): Wire | null {
+  if (!text(raw, 400_000)) return null;
+  let w: Wire & Record<string, unknown>; try { w = JSON.parse(raw) as typeof w; } catch { return null; }
+  if (!w || typeof w !== "object") return null;
+  if (w.t === "need" || w.t === "nudge") return { t: w.t };
+  if (!text(w.key, 40) || !whole(w.rev)) return null;
+  if (w.t === "patch") return whole(w.from) && w.p && whole(w.p.f) && whole(w.p.s) && whole(w.p.d) && text(w.p.i, 200_000) ? w : null;
+  if (w.t !== "code" || !text(w.out, 8000) || !Array.isArray(w.files) || !w.files.length || w.files.length > 20) return null;
+  if (!w.files.every((f: Partial<LabFile> | null) => f && text(f.name, 100) && text(f.content, 200_000)) || w.files.reduce((n, f) => n + f.content.length, 0) > 200_000) return null;
+  return { t: "code", key: w.key, rev: w.rev, out: w.out, files: w.files.map(({ name, content }) => ({ name, content })) };
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LabFile } from "@/lib/labs";
-import { applyPatch, makePatch, type Signal, type Wire } from "@/lib/live-sync";
+import { applyPatch, makePatch, readWire, type Signal, type Wire } from "@/lib/live-sync";
 import type { LiveCode } from "@/server/live-lab";
 
 /**
@@ -38,11 +38,11 @@ export function usePeers({ classId, me, host, on, onCode, onNudge }: { classId: 
     ch.onopen = start; if (ch.readyState === "open") start();
     ch.onclose = () => { if (links.current.get(id) === l) { drop(id); if (!host) again(); } };
     ch.onmessage = (e: MessageEvent<string>) => {
-      let w: Wire; try { w = JSON.parse(e.data) as Wire; } catch { return; }
+      const w = readWire(e.data); if (!w) return;
       if (w.t === "nudge") return calls.current.onNudge();
       if (w.t === "need") { const all = whole(); if (all) tell(ch, JSON.stringify(all)); return; }
       if (w.t === "code") l.got = { key: w.key, rev: w.rev, files: w.files, out: w.out };
-      else if (w.t === "patch") { if (!l.got || l.got.key !== w.key || l.got.rev !== w.from) return tell(ch, JSON.stringify({ t: "need" } satisfies Wire)); l.got = { ...l.got, rev: w.rev, files: applyPatch(l.got.files, w.p) }; }
+      else if (w.t === "patch") { if (!l.got || l.got.key !== w.key || l.got.rev !== w.from) return tell(ch, JSON.stringify({ t: "need" } satisfies Wire)); const files = applyPatch(l.got.files, w.p); if (files.reduce((n, f) => n + f.content.length, 0) > 200_000) return; l.got = { ...l.got, rev: w.rev, files }; }
       else return;
       calls.current.onCode(l.got.key, { user: l.user, files: l.got.files, out: l.got.out, rev: l.got.rev, at: Date.now() });
     };

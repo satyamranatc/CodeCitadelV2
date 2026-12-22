@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applyPatch, makePatch, newer } from "@/lib/live-sync";
+import { applyPatch, makePatch, newer, readWire } from "@/lib/live-sync";
 const one = (content: string) => [{ name: "main.py", content }], two = (a: string, b: string) => [{ name: "a", content: a }, { name: "b", content: b }];
 
 test("any edit to one file survives being sent as a patch", () => {
@@ -20,4 +20,10 @@ test("a slower copy never undoes a newer one, but a later device does", () => {
   expect(newer({ at: 5000, rev: 3 }, { at: 6000, rev: 2 })).toBe(true);
   expect(newer({ at: 60_000, rev: 1 }, { at: 4000, rev: 2 })).toBe(true);
   expect(newer({ at: 5 }, undefined) && newer({ at: 5 }, { at: 5 }) && !newer({ at: 4 }, { at: 5 })).toBe(true);
+});
+test("a message from another browser is only used when ours could have sent it", () => {
+  const good = { t: "code", key: "k", rev: 5, files: one("a"), out: "" }, patch = { t: "patch", key: "k", rev: 6, from: 5, p: { f: 0, s: 1, d: 0, i: "b" } }, read = (x: unknown) => readWire(JSON.stringify(x));
+  expect(read(good)).toEqual(good); expect(read(patch)).toEqual(patch); expect(read({ t: "nudge", extra: 1 })).toEqual({ t: "nudge" });
+  for (const bad of [null, 3, "x", [], {}, { t: "code" }, { ...good, files: null }, { ...good, files: [] }, { ...good, files: [null] }, { ...good, files: [{ name: 1, content: "a" }] }, { ...good, out: {} }, { ...good, rev: "5" }, { ...good, files: Array(21).fill(one("a")[0]) }, { ...good, files: two("a".repeat(150_000), "b".repeat(150_000)) }, { ...patch, p: null }, { ...patch, p: { f: 0, s: -1, d: 0, i: "" } }, { ...patch, p: { f: 0, s: 0, d: 0, i: 7 } }]) expect(read(bad)).toBeNull();
+  expect(readWire("{")).toBeNull(); expect(readWire(new ArrayBuffer(4))).toBeNull();
 });

@@ -4,6 +4,8 @@
 @font-face { font-family: "Anek stand-in"; src: local(Arial); ascent-override: 95.76%; descent-override: 21.28%; line-gap-override: 0%; size-adjust: 93.99%; }
 @font-face { font-family: "Code stand-in"; src: local(Arial); ascent-override: 71.59%; descent-override: 17.57%; line-gap-override: 0%; size-adjust: 134.59%; }
 
+/* A phone on its side: every line of height counts. */
+@custom-variant short (@media (max-height: 480px));
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
