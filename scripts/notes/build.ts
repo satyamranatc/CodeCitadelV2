@@ -1,7 +1,7 @@
 /**
  * Turns the chapters in scripts/notes/<subject>/ into what the site shows: `npm run notes`. Write there, never in the JSON.
  * Every ```run block is really run. SQL goes through MySQL and its result is kept in results.json, so only new or changed ones run again.
- * Python, Java and the terminal of the Git and DevOps notes run on this computer. There, `file=name` after ``` also puts the block into the folder of every example below it. `in=Asha|20` after ```run is what the reader types. One subject only: `npm run notes python`.
+ * Python, Java and the terminal of the Git and DevOps notes run on this computer. There, `file=name` after ``` also puts the block into the folder of every example below it. `in=Asha|20` after ```run is what the reader types. The PySpark examples all begin with pyspark/start.py, which the page adds when somebody copies one, and `args=a,b` is what a script is started with. One subject only: `npm run notes python`.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,13 +11,14 @@ import { readRun, withTables } from "../../src/lib/sql-result";
 import { runMysql, type Ran } from "./mysql";
 import { runJava } from "./java";
 import { runPython } from "./python";
+import { runSpark } from "./pyspark";
 import { runShell, splitSetup } from "./shell";
 
-const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : "", keep = `${dir}/results.json`;
+const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isSpark = SUBJECT === "pyspark", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : isSpark ? readFileSync(`${dir}/start.py`, "utf8").trim() : "", keep = `${dir}/results.json`;
 const saved: Record<string, Ran> = existsSync(keep) ? JSON.parse(readFileSync(keep, "utf8")) : {};
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url").slice(0, 16);
 type Code = Extract<Block, { t: "code" }>;
-interface Job { at: string; code: Code; program: string; fails: boolean; files: Record<string, string> }
+interface Job { at: string; code: Code; program: string; fails: boolean; files: Record<string, string>; args: string[] }
 const jobs: Job[] = [];
 
 /** Curly quotes in the words, never inside code. */
@@ -35,8 +36,8 @@ function parse(text: string, at: string, files: Record<string, string> = {}): Bl
     if (l.startsWith("```")) {
       const [head = "", typed] = l.slice(3).split(" in="), [kind = "", ...flags] = head.trim().split(" "), from = ++i;
       while (i < L.length && L[i] !== "```") i++;
-      const typedIn = L.slice(from, i++).join("\n"), sql = isShell ? splitSetup(typedIn)[1] : typedIn, named = flags.find((f) => f.startsWith("file="))?.slice(5), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(flags.includes("away") && { away: true }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: isShell ? "bash" : isJava ? "java" : "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
-      if (kind === "run") jobs.push({ at: where, code, program: isShell ? typedIn : lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails"), files: { ...files } });
+      const typedIn = L.slice(from, i++).join("\n"), sql = isShell ? splitSetup(typedIn)[1] : typedIn, named = flags.find((f) => f.startsWith("file="))?.slice(5), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(flags.includes("away") && { away: true }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: isShell ? "bash" : isJava ? "java" : isSpark ? "pyspark" : "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
+      if (kind === "run") jobs.push({ at: where, code, program: isShell ? typedIn : lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails"), files: { ...files }, args: flags.find((f) => f.startsWith("args="))?.slice(5).split(",") ?? [] });
       if (named) files[named] = `${sql}\n`;
       out.push(code); continue;
     }
@@ -92,9 +93,9 @@ async function main() {
   finish(chapters, list, bad);
 }
 async function runHere() {
-  let bad = 0; const java = isJava ? await runJava(jobs.map((j) => ({ program: j.program, input: j.code.input ?? "" }))) : [];
+  let bad = 0; const ready = isJava ? await runJava(jobs.map((j) => ({ program: j.program, input: j.code.input ?? "" }))) : isSpark ? runSpark(setup, jobs.map((j) => ({ code: j.program, files: j.files, args: j.args }))) : [];
   for (const [i, j] of jobs.entries()) {
-    const { out, error } = java[i] ?? (isShell ? runShell(j.program, j.files) : undefined) ?? runPython(j.program, j.code.input ?? "", SUBJECT === "ai");
+    const { out, error } = ready[i] ?? (isShell ? runShell(j.program, j.files) : undefined) ?? runPython(j.program, j.code.input ?? "", SUBJECT === "ai");
     if (Boolean(error) !== j.fails) { bad++; console.error(`${j.at}: ${j.fails ? "should have failed but didn't" : error}`); }
     if (!out && !error) { bad++; console.error(`${j.at}: prints nothing`); }
     if (out) j.code.print = out;

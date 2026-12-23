@@ -14,7 +14,7 @@ export function notesText(blocks: Block[], lang: string): string {
       case "ul": return b.items.map((i) => `- ${i}`).join("\n");
       case "ol": return b.items.map((i, n) => `${n + 1}. ${i}`).join("\n");
       case "table": return grid(b);
-      case "code": return [fence(b.lang ?? lang, b.sql), ...(b.print ? ["Prints:", fence("", b.print)] : []), ...(b.out?.map(grid) ?? []), ...(b.error ? [`Error: ${b.error}`] : [])].join("\n\n");
+      case "code": return [fence(b.lang === "pyspark" ? "python" : b.lang ?? lang, b.sql), ...(b.print ? ["Prints:", fence("", b.print)] : []), ...(b.out?.map(grid) ?? []), ...(b.error ? [`Error: ${b.error}`] : [])].join("\n\n");
       case "note": return `**${{ class: "In class", mistake: "Common mistake", remember: "Remember" }[b.kind]}**\n\n${notesText(b.blocks, lang)}`;
       case "ask": case "try": return `**${b.t === "ask" ? "Question" : "Try it"}: ${b.q}**\n\n${notesText(b.blocks, lang)}`;
       default: return b.caption ? `(Diagram: ${b.caption})` : "";

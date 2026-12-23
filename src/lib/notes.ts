@@ -12,7 +12,7 @@ export const FOUNDATIONS = ["command-line", "networking", "git", "computer-archi
 export const GROUPS: [name: string, slugs: string[]][] = [
   ["Programming languages", ["python", "java", "java-advanced", "c", "cpp"]],
   ["Building for the web", ["html", "css", "javascript", "react", "webdev-internals", "spring-boot"]],
-  ["Data and AI", ["sql", "power-bi", "power-bi-dax", "ai", "genai"]],
+  ["Data and AI", ["sql", "power-bi", "power-bi-dax", "pyspark", "ai", "genai"]],
   ["For every programmer", FOUNDATIONS],
   ["Shipping and testing", ["devops", "api-testing"]],
 ];
@@ -20,7 +20,7 @@ export const GROUPS: [name: string, slugs: string[]][] = [
 export const LOOKS: Record<string, [art: ArtName, plain: string]> = {
   python: ["snake", "The friendliest first language. It reads almost like English."], java: ["cup", "The steady one that banks and big companies run on."], "java-advanced": ["rocket", "Everything between OOP and Spring Boot: strings, collections, threads and the web."], c: ["gear", "How a computer really works, one small step at a time."], cpp: ["blocks", "C with building blocks. Games and fast programs love it."],
   html: ["browser", "The bones of every web page."], css: ["palette", "The colours, the spacing and the beauty of a page."], javascript: ["bolt", "What makes a page move, answer and react."], react: ["network", "Build a big website out of small pieces you can use again."], "webdev-internals": ["server", "What really happens behind fetch(): APIs, the network under them, and the server inside."], "spring-boot": ["plant", "Java for the part of a website nobody sees."],
-  sql: ["database", "Ask a database a question and get the exact answer."], "power-bi": ["chart", "Turn a boring sheet into a picture your boss understands."], "power-bi-dax": ["table", "The formulas behind Power BI: totals, shares and growth, in plain words."], ai: ["robot", "How a machine learns from examples, without magic."], genai: ["bubble", "What happens inside ChatGPT, and how to build with it."],
+  pyspark: ["bolt", "Too much data for one computer? Let many of them share the work."], sql: ["database", "Ask a database a question and get the exact answer."], "power-bi": ["chart", "Turn a boring sheet into a picture your boss understands."], "power-bi-dax": ["table", "The formulas behind Power BI: totals, shares and growth, in plain words."], ai: ["robot", "How a machine learns from examples, without magic."], genai: ["bubble", "What happens inside ChatGPT, and how to build with it."],
   devops: ["server", "Take an app from your laptop to the whole world."], git: ["tree", "Save every version of your work, and never lose one."], "api-testing": ["target", "Check that two programs really understand each other."], "computer-architecture": ["chip", "Computer Organisation and Architecture: what sits inside the box, and why it makes your code fast or slow."],
   "command-line": ["bolt", "The black window, without fear. Work faster than any mouse."], networking: ["network", "What really happens between your app and the server, one packet at a time."], "operating-system": ["gear", "Processes, threads and memory: what runs underneath your program."],
 };

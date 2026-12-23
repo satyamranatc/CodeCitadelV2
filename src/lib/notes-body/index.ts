@@ -7,12 +7,13 @@ import git from "./git.json";
 import javaAdvanced from "./java-advanced.json";
 import networking from "./networking.json";
 import powerBiDax from "./power-bi-dax.json";
+import pyspark from "./pyspark.json";
 import python from "./python.json";
 import sql from "./sql.json";
 import webdevInternals from "./webdev-internals.json";
 
 /** The written chapters, kept apart from the chapter list so that only a chapter's own page loads them. */
-const BODIES: Record<string, Body> = { ai: ai as unknown as Body, devops: devops as unknown as Body, git: git as unknown as Body, genai: genai as unknown as Body, "java-advanced": javaAdvanced as unknown as Body, networking: networking as unknown as Body, "power-bi-dax": powerBiDax as unknown as Body, sql: sql as unknown as Body, python: python as unknown as Body, "webdev-internals": webdevInternals as unknown as Body };
+const BODIES: Record<string, Body> = { ai: ai as unknown as Body, devops: devops as unknown as Body, git: git as unknown as Body, genai: genai as unknown as Body, "java-advanced": javaAdvanced as unknown as Body, networking: networking as unknown as Body, "power-bi-dax": powerBiDax as unknown as Body, sql: sql as unknown as Body, python: python as unknown as Body, pyspark: pyspark as unknown as Body, "webdev-internals": webdevInternals as unknown as Body };
 export function bodyFor(subject: string, chapter: string) {
   const b = BODIES[subject], blocks = b?.chapters[chapter];
   return b && blocks ? { blocks, setup: b.setup, updated: b.updated, minutes: minutesOf(blocks) } : null;

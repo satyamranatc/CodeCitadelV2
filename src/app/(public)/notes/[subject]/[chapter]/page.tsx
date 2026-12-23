@@ -23,6 +23,7 @@ const RAN: Record<string, string> = {
   "java-advanced": "Every example that shows a result was really run, and its output is shown as it came.", "power-bi-dax": "The numbers were worked out from the sample orders, not inside Power BI.",
   git: "Every terminal that shows an answer was really run with Git 2.54, in a fresh folder, and is shown as it came. Your commit ids will be different.",
   devops: "Terminals that show an answer were really run: shell scripts, kubectl dry runs, docker compose config and terraform fmt. Nothing here was run on AWS or on a live cluster. Addresses, names and account numbers are examples. Versions and prices are from December 2026.",
+  pyspark: "Every example that shows a result was really run with Spark 4.3 on one computer, and its output is shown as it came. The copy button brings the café’s tables along. Kafka, Databricks and AWS steps were written from their guides in December 2026, not run.",
   ai: "Every example that shows a result was really run, with scikit-learn 1.9 and PyTorch 2.13, and its output is shown as it came. Another version can differ in the last digit.",
   "webdev-internals": "Every example that shows a result was really run on Python 3.12, and its output is shown as it came. Addresses such as api.shop.in are examples.",
   networking: "The Python examples were really run. The output of ping, dig, nslookup, curl, nc and lsof was recorded on a Mac in December 2026 and shortened. Yours will differ. Addresses such as 203.0.113.7 and shop.in are examples.",

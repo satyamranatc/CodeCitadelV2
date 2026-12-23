@@ -331,7 +331,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Partitions and shuffles", plain: "How the bags are shared out. Moving coins between friends is the slow part, so you learn to do it less." },
         ],
         outcome: "summarise a file too big to open on your own laptop.",
-        links: [{ label: "PySpark guide", href: "https://spark.apache.org/docs/latest/api/python/getting_started/index.html" }, { label: "Advanced SQL", href: "/notes/sql/ctes-and-window-functions" }],
+        links: [{ label: "PySpark Notes", href: "/notes/pyspark" }, { label: "Advanced SQL", href: "/notes/sql/ctes-and-window-functions" }],
       },
       {
         id: "de-5",

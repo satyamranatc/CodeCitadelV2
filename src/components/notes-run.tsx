@@ -4,11 +4,15 @@ import { hasMain, javaError, javaMain } from "@/lib/java-main";
 import { readRun, withTables } from "@/lib/sql-result";
 import { Play, X } from "./icons";
 import { Printed, Results } from "./notes-result";
+import { CopyCode } from "./notes-progress";
 import { Button } from "./ui";
 
 const Tables = createContext("");
 /** The practice tables travel with the page once, however many queries it has. */
 export const PracticeTables = ({ sql, children }: { sql: string; children: ReactNode }) => <Tables value={sql}>{children}</Tables>;
+
+/** Copies the practice tables along with the code, so that it works wherever it is pasted. */
+export const CopyWithTables = ({ text }: { text: string }) => <CopyCode text={`${useContext(Tables)}\n\n${text}\n`} />;
 
 /** Whether the last statement is a question, which always has an answer even when no row matches. */
 const asks = (sql: string) => /^\s*(select|with|\()/i.test(sql.replace(/--[^\n]*/g, "").split(";").filter((x) => x.trim()).at(-1) ?? "");

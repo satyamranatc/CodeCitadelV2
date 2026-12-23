@@ -2610,6 +2610,265 @@
   "minutes": 63
  },
  {
+  "slug": "pyspark",
+  "name": "PySpark",
+  "chapters": [
+   {
+    "slug": "what-is-pyspark",
+    "title": "What PySpark Is and When You Need It",
+    "about": "One computer is full. What now? How many computers can share one job, and when you shouldn’t bother.",
+    "covers": [
+     "When one computer isn’t enough",
+     "What it looks like",
+     "pandas or PySpark?",
+     "What companies use it for",
+     "How to use these notes",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "The idea",
+    "body": true
+   },
+   {
+    "slug": "how-spark-works",
+    "title": "How Spark Works Inside",
+    "about": "The driver, the executors, partitions, and why Spark does nothing until you really ask.",
+    "covers": [
+     "The people in the room",
+     "Partitions: the slices",
+     "Lazy, and proud of it",
+     "Shuffle: the expensive step",
+     "Job, stage, task",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "The idea",
+    "body": true
+   },
+   {
+    "slug": "set-up-pyspark",
+    "title": "Installing PySpark and Your First Program",
+    "about": "Three ways to begin, from “nothing to install” to your own laptop, and the errors everyone meets on day one.",
+    "covers": [
+     "The quickest way: a notebook in the browser",
+     "On your own laptop",
+     "The first program",
+     "The Spark UI",
+     "Errors of the first day",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "The idea",
+    "body": true
+   },
+   {
+    "slug": "dataframes-and-files",
+    "title": "DataFrames: Reading Files and Looking Inside",
+    "about": "What a DataFrame is, how to read CSV, JSON and Parquet, and why you should say the types yourself.",
+    "covers": [
+     "A table that lives in many places",
+     "Four questions for every new table",
+     "Reading a CSV file",
+     "CSV, JSON or Parquet?",
+     "Back to Python",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "rows-columns-and-new-values",
+    "title": "Choosing Rows and Making New Columns",
+    "about": "select, filter, withColumn and when: the four moves behind most of your daily work.",
+    "covers": [
+     "Pick columns with select",
+     "Pick rows with filter",
+     "New columns with withColumn",
+     "If this, then that: when",
+     "Text and dates",
+     "Rename, drop, sort",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "cleaning-messy-data",
+    "title": "Cleaning Messy Data",
+    "about": "Repeated rows, empty cells, “twenty” instead of 20, and four ways to spell Indore. How to fix it without losing anything.",
+    "covers": [
+     "What really arrives",
+     "Rule one: read everything as text",
+     "Repeated rows",
+     "Text that means the same",
+     "Text to number: cast or try_cast?",
+     "Empty is not zero",
+     "Never throw away silently",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "grouping-and-counting",
+    "title": "Grouping, Counting and Adding Up",
+    "about": "groupBy and agg: how twenty orders, or twenty crore, become five lines your boss understands.",
+    "covers": [
+     "From many rows to few",
+     "Several answers at once with agg",
+     "Three kinds of counting",
+     "Two groups, and filtering afterwards",
+     "Counting only some rows",
+     "Rows to columns with pivot",
+     "What happens inside",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "joining-tables",
+    "title": "Joining Tables",
+    "about": "Orders here, prices there. How to bring them together, and how not to lose or double anything on the way.",
+    "covers": [
+     "Why the facts live apart",
+     "Who may come in? The kinds of join",
+     "The two joins you’ll love: anti and semi",
+     "When rows multiply",
+     "Different names, same column twice",
+     "Small table, big table: broadcast",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "window-functions",
+    "title": "Window Functions: Ranks, Totals and the Row Before",
+    "about": "Each customer’s latest order, the running total, the difference to last time. All without losing a single row.",
+    "covers": [
+     "What groupBy can’t do",
+     "The window itself",
+     "Rank: who’s first?",
+     "The most useful trick: the latest row",
+     "The row before: lag",
+     "Running total",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "spark-sql-and-your-own-functions",
+    "title": "Spark SQL and Your Own Functions",
+    "about": "You know SQL? Then you know half of Spark. And what to do when no ready-made function fits.",
+    "covers": [
+     "The same thing, in SQL",
+     "Which one is faster?",
+     "A step with a name",
+     "Your own function: the UDF",
+     "Why you should avoid it",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Work with data",
+    "body": true
+   },
+   {
+    "slug": "build-a-payments-pipeline",
+    "title": "Project: A Payments Pipeline",
+    "about": "The main use of PySpark, start to finish: raw payments come in at night, a clean report is ready in the morning.",
+    "covers": [
+     "What the boss wants",
+     "The file that arrives",
+     "The whole program",
+     "Why it’s built this way",
+     "Run it twice. What happens?",
+     "Now with one lakh payments",
+     "Every night by itself",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "The real job",
+    "body": true
+   },
+   {
+    "slug": "streaming-data-that-never-ends",
+    "title": "Streaming: Data That Never Ends",
+    "about": "Orders keep coming all day. How the same code answers while they arrive, and never counts one twice.",
+    "covers": [
+     "Batch and stream",
+     "The trick: a table that grows",
+     "Try it with a folder",
+     "The checkpoint: Spark’s notebook",
+     "How often should it look?",
+     "Counting by time, and guests who come late",
+     "Where streams come from in real life",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "The real job",
+    "body": true
+   },
+   {
+    "slug": "making-spark-fast",
+    "title": "Making Spark Fast",
+    "about": "The job needs two hours. Where to look, what to change, and what everybody tries first and shouldn’t.",
+    "covers": [
+     "Look before you turn knobs",
+     "Read the plan with explain",
+     "Broadcast: see it happen",
+     "Cache: only if you use it twice",
+     "One worker does everything: skew",
+     "How many partitions?",
+     "The checklist",
+     "Check yourself"
+    ],
+    "part": "The real job",
+    "body": true
+   },
+   {
+    "slug": "spark-in-the-cloud",
+    "title": "PySpark in the Cloud",
+    "about": "From your laptop to Databricks for free, then to AWS. What it costs, what changes in the code, and how not to get a shock at the end of the month.",
+    "covers": [
+     "Why the cloud?",
+     "Where Spark runs",
+     "First stop: Databricks, for free",
+     "Second stop: AWS",
+     "What’s different from your laptop",
+     "A table that can do more: Delta Lake",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "The real job",
+    "body": true
+   },
+   {
+    "slug": "cheat-sheet-project-and-interview",
+    "title": "Cheat Sheet, Your Own Project and Interview Questions",
+    "about": "Everything on one page, a project for your resume, and the questions you’ll really be asked.",
+    "covers": [
+     "The cheat sheet",
+     "Three questions, one after another",
+     "A project for your resume",
+     "The big interview questions",
+     "Ten small traps",
+     "Check yourself"
+    ],
+    "part": "The real job",
+    "body": true
+   }
+  ],
+  "minutes": 59
+ },
+ {
   "slug": "ai",
   "name": "AI",
   "chapters": [

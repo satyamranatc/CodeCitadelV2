@@ -42,5 +42,10 @@ describe("written notes", () => {
     // Nothing from the computer the notes were made on.
     expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x/);
   });
+  it("show what Spark really printed for every PySpark example", () => {
+    const code = notesFor("pyspark")!.chapters.flatMap((c) => flat(bodyFor("pyspark", c.slug)!.blocks)).filter((b) => b.t === "code"), ran = code.filter((b) => b.print || b.error);
+    expect(ran.length).toBeGreaterThan(50);
+    expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x/);
+  });
   it("keep the SQL subject in its own order", () => expect(notesFor("sql")!.chapters[0]!.slug).toBe("relational-dbms-basics"));
 });

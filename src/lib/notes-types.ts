@@ -14,5 +14,5 @@ export type Block =
   | ({ t: "graph"; caption: string } & Graph)
   | { t: "pic"; id: string; caption: string }
   | { t: "art"; name: string; data: unknown; caption: string };
-/** `setup` is the practice tables for SQL, and empty for other subjects. */
+/** `setup` is the practice tables for SQL and PySpark, and empty for other subjects. */
 export interface Body { setup: string; updated: string; chapters: Record<string, Block[]> }
