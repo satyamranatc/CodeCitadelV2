@@ -6,6 +6,7 @@ import { AddTeacher, ManagePerson } from "@/components/office-forms";
 import { pageUrl } from "@/components/teacher-picker";
 import { Avatar, Badge, Button, Choices, Empty, FIRST, LinkButton, List, PageHeader, Panel, Row } from "@/components/ui";
 import { adminEmails, roleOf } from "@/lib/admins";
+import { AETHRIA } from "@/lib/aethria";
 import { connectDb } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
 import { fmtDate } from "@/lib/format";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "People" };
 type Group = "" | "student" | "teacher" | "management" | "fellowship" | "tester" | "unfinished";
 const GROUPS: [id: Group, name: string][] = [["", "Everyone"], ["student", "Learners"], ["teacher", "Educators"], ["management", "Management"], ["fellowship", "Fellowship"], ["tester", "Testers"], ["unfinished", "Not finished"]];
 const notYet = (u: UserDoc) => Boolean(u.addedAsTeacher && !u.auth0Id && !u.externalId);
-const kind = (u: UserDoc) => (u.role === "teacher" && !u.isApproved ? "Educator, paused" : u.role === "teacher" && notYet(u) ? "Educator, invited" : roleLabel(u.role));
+const kind = (u: UserDoc) => (u.email === AETHRIA.email ? "AI helper" : u.role === "teacher" && !u.isApproved ? "Educator, paused" : u.role === "teacher" && notYet(u) ? "Educator, invited" : roleLabel(u.role));
 /** One button for three cases: an old request, an added email nobody used yet, and a teacher who leaves. */
 function Remove({ u, label }: { u: UserDoc; label: string }) {
   const waiting = notYet(u);
@@ -31,7 +32,7 @@ export default async function AdminPeople({ searchParams }: PageProps<"/admin/pe
   const sp = await searchParams, q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 80), show = GROUPS.find(([id]) => id === sp.role)?.[0] ?? "", page = Math.max(1, Math.min(500, Number(sp.page) || 1));
   const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" }, named = q ? { $or: [{ name: rx }, { email: rx }] } : {}, others = { email: { $nin: adminEmails() } };
   // Every choice says how many it holds, counted with the same search, so nobody opens an empty one.
-  const within: Record<Group, object> = { "": {}, student: { role: "student", ...others }, teacher: { role: "teacher", ...others }, management: { role: "management", ...others }, fellowship: { role: "fellowship", ...others }, tester: { role: "tester", ...others }, unfinished: { role: null, ...others } };
+  const within: Record<Group, object> = { "": {}, /* Aethria has an account like everyone, but it is no learner. */ student: { role: "student", email: { $nin: [...adminEmails(), AETHRIA.email] } }, teacher: { role: "teacher", ...others }, management: { role: "management", ...others }, fellowship: { role: "fellowship", ...others }, tester: { role: "tester", ...others }, unfinished: { role: null, ...others } };
   const [waiting, people, counts] = await Promise.all([
     User.find({ role: "teacher", isApproved: false, email: { $nin: adminEmails() } }).sort({ createdAt: -1 }).lean<UserDoc[]>(),
     User.find({ $and: [within[show], named] }).select("name email photo role isApproved addedAsTeacher auth0Id externalId createdAt").sort({ createdAt: -1, _id: -1 }).skip((page - 1) * FIRST).limit(FIRST).lean<UserDoc[]>(),

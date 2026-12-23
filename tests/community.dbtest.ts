@@ -5,7 +5,7 @@ import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/community";
 import { setProgress } from "@/server/actions/syllabus";
-import { allTeachers, around, feed, onePost, PAGE, profile, reported } from "@/server/community";
+import { allTeachers, around, feed, mayReview, onePost, PAGE, profile, reported } from "@/server/community";
 import { groupFor, groupsFor } from "@/server/groups";
 import { insightsFor } from "@/server/home";
 import { unlockOf } from "@/server/unlock";
@@ -94,6 +94,10 @@ test("a report reaches staff only, says nothing about who sent it, and can be cl
   await as(ravi, () => act.report({ id: byTeacher, what: "post" }));
   expect((await reported(other)).posts.some((p) => p.id === byTeacher)).toBe(false);
   expect((await as(other, () => act.clearReports({ id: byTeacher, what: "post" }))).ok).toBe(false);
+});
+
+test("Reported posts is offered only to the people it opens for", () => {
+  expect((["student", "tester", "fellowship", "teacher", "management", "admin"] as const).filter((role) => mayReview({ role }))).toEqual(["teacher", "admin"]);
 });
 
 test("a paused student can read but not post, and can't lift it", async () => {

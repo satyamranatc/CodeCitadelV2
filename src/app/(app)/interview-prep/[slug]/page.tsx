@@ -4,6 +4,7 @@ import { InterviewList } from "@/components/interview-prep";
 import { RoadArt } from "@/components/roadmap-art";
 import { Choices, LinkButton, PageHeader } from "@/components/ui";
 import { getInterviewTrack, INTERVIEW_TRACKS } from "@/lib/interview-bank";
+import { isStaffRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function InterviewTrackPage({ params }: { params: Promise<{ slug: string }> }) {
-  await requirePageUser();
+  const user = await requirePageUser();
   const track = getInterviewTrack((await params).slug);
   if (!track) notFound();
 
@@ -35,7 +36,7 @@ export default async function InterviewTrackPage({ params }: { params: Promise<{
         />
       </div>
 
-      <InterviewList slug={track.slug} questions={track.questions} />
+      <InterviewList slug={track.slug} questions={track.questions} revise={!isStaffRole(user.role)} />
     </>
   );
 }

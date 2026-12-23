@@ -4,6 +4,7 @@ import { UserError } from "@/lib/action";
 import { aiConfigured, screenPhoto, screenText } from "@/lib/ai";
 import { badWord } from "@/lib/clean-words";
 import { lowEffort, plainThanks } from "@/lib/low-effort";
+import { isStaffRole } from "@/lib/rbac";
 import { Member } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { MemberDoc } from "@/lib/types";
@@ -21,11 +22,15 @@ ONTOPIC`;
 const POST_RULE = `Refuse as "off": posts with no link to technology, learning, research, self-learning, student life, projects, class, exams, jobs or the writer's own progress. That covers greetings alone ("hi", "good morning everyone"), random letters or words, asking for likes or follows, politics, religious messages, forwarded spam, and adverts.
 Never refuse as "off": a doubt, however basic or badly written, something learnt, built, finished or found, study plans, research notes, self-learning reflections, casual student life updates, results, interviews, nerves about exams or jobs, thanking a teacher, a tech joke, or a first post that says what the person is learning.`;
 const REPLY_RULE = `Refuse as "off": random letters, adverts, asking for likes or follows, and talk that has nothing to do with the community. Never refuse as "off" a short kind reply such as "thanks", "nice work", "same here" or "try restarting it".`;
+/** A teacher may share a good film or novel, which the rule for posts would turn away for not being about technology. */
+const PICK_RULE = `This is a teacher recommending a movie, video, book, PDF or website to students. It does not have to be about technology. Refuse as "off" only random letters and adverts. Never refuse a well known film, series, book or talk that suits students aged 15 and older because of its title or subject: a story about war, crime, loss or a hard life is fine. Refuse adult films, erotic books, and pirated copies of films or books, which count as "danger".`;
 const SAY = { abuse: "That reads as abuse or an insult, so it wasn't posted. Say it kindly and try again.", sexual: "Nudity and sexual content aren't allowed here, so it wasn't posted.", danger: "That isn't safe to share here, so it wasn't posted.", off: "The community is for tech and your progress. Say what you learnt, built or got stuck on, and post it again.", "": "That doesn't fit the community, so it wasn't posted. Change it and try again." };
 const STRIKES = 5, WEEK = 7 * 86_400_000;
 
-async function refuse(user: ReadyUser, why: Verdict["why"]): Promise<never> {
+async function refuse(user: ReadyUser, why: Verdict["why"], pick = false): Promise<never> {
   // Off topic is a mistake, not bad behaviour, so it never counts towards a pause.
+  if (why === "off" && pick) throw new UserError("That doesn't read like a recommendation. Say what it is and why it is worth it.");
+  if (why === "off" && isStaffRole(user.role)) throw new UserError("The community is for tech, classes and careers. Say how this helps the students, and post it again.");
   if (why === "off" || why === "") throw new UserError(SAY[why]);
   const m = await Member.findOneAndUpdate({ _id: user.id }, { $push: { strikes: { $each: [new Date()], $slice: -STRIKES } } }, { upsert: true, returnDocument: "after" }).select("strikes").lean<MemberDoc>();
   // Five refusals in a week is no accident. A teacher can allow posting again from the person's page.
@@ -41,7 +46,7 @@ async function refuse(user: ReadyUser, why: Verdict["why"]): Promise<never> {
  * Nothing goes up unread: if the AI can't be reached, the person is asked to try again in a minute. `own` is what they wrote when
  * `texts` has words of ours around it.
  */
-export async function checkPost(user: ReadyUser, { texts, photo, kind = "post", own }: { texts: string[]; photo?: Buffer | null; kind?: "post" | "reply" | "bio"; own?: string }) {
+export async function checkPost(user: ReadyUser, { texts, photo, kind = "post", own }: { texts: string[]; photo?: Buffer | null; kind?: "post" | "reply" | "bio" | "pick"; own?: string }) {
   const text = texts.filter((t) => t.trim()).join("\n\n");
   const openCommunity = user.role === "fellowship";
   if (texts.some(badWord)) await refuse(user, "abuse");
@@ -50,7 +55,7 @@ export async function checkPost(user: ReadyUser, { texts, photo, kind = "post", 
   if (kind === "reply" && !photo && plainThanks(text)) return;
   const topicRule = openCommunity
     ? `This member belongs to The Fellowship, so they have full freedom to share random thoughts, knowledge, projects, questions, and life experiences. Never refuse as "off".`
-    : kind === "post" ? POST_RULE : kind === "reply" ? REPLY_RULE : `This is a person's short profile, so "off" is only for random letters and adverts.`;
+    : kind === "post" ? POST_RULE : kind === "reply" ? REPLY_RULE : kind === "pick" ? PICK_RULE : `This is a person's short profile, so "off" is only for random letters and adverts.`;
   const rules = RULES.replace("ONTOPIC", topicRule);
   const photoRule = openCommunity
     ? `${rules}\nThis is a photo from a Fellowship member. Never refuse as "off". Only refuse nudity, underwear or sexual poses, sexual drawings, gore, obscene gestures, hateful symbols, or pictures made to mock someone.`
@@ -63,7 +68,7 @@ export async function checkPost(user: ReadyUser, { texts, photo, kind = "post", 
   if (photo && !picture) throw new UserError("We couldn't check that photo just now. Try again in a minute, or post without it.");
   if (text && !words && aiConfigured()) throw new UserError("We couldn't check that just now. Nothing was lost. Try again in a minute.");
   const bad = [words, picture].find((v) => v && !v.ok && !(openCommunity && (v.why === "off" || v.why === "")));
-  if (bad) await refuse(user, bad.why);
+  if (bad) await refuse(user, bad.why, kind === "pick");
 }
 /** A profile photo shows up beside every post, so it follows the same safety rules. A plain face is exactly what it should be, so nothing is off topic. */
 export async function checkFace(user: ReadyUser, photo: Buffer) {

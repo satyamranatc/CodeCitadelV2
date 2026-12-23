@@ -6,6 +6,7 @@ import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
 import { deed } from "@/lib/log";
 import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
+import { cleanLink, LIMIT, linkProblem, PICKS, wordsOf } from "@/lib/picks";
 import { rateLimit } from "@/lib/rate-limit";
 import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
@@ -99,6 +100,35 @@ export async function createPost(input: unknown) {
     const opened = user.role === "student" && quality({ text, code, image }).ok;
     if (opened) revalidatePath("/", "layout");
     return { message: opened ? "Posted. Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
+  });
+}
+
+const pickSchema = z.object({
+  /** Set when a recommendation is changed instead of added. */ id: zId.nullish(), type: z.enum(PICKS),
+  title: zText(LIMIT.title, "The title"), link: z.string().trim().max(LIMIT.link, "That link is too long.").default(""), why: zText(LIMIT.why, "Why it is worth it"),
+});
+/** A teacher recommends something, or changes what they recommended. Only its writer may change it; anyone who may delete posts can take it down. */
+export async function savePick(input: unknown) {
+  return run(["teacher", "management", "admin"], pickSchema, input, async ({ id, type, link, ...words }, user) => {
+    const problem = linkProblem(type, link);
+    if (problem) throw new UserError(problem);
+    const mine = { _id: id, author: user.id, kind: "pick" as const };
+    if (id && !(await Post.exists(mine))) throw new UserError("You can only change your own recommendations.");
+    await mayWrite(user);
+    await rateLimit(id ? "edit-post" : "post", user.id, id ? 30 : 12, 3600);
+    const pick = { type, title: words.title.replace(/\s+/g, " "), link: cleanLink(link) ?? "", why: words.why }, text = wordsOf(pick), tags = tagsIn(pick.why);
+    await checkPost(user, { texts: [text], kind: "pick" });
+    const set = { text, pick, tags, checkedAt: new Date() };
+    if (id) {
+      if (!(await Post.updateOne(mine, { $set: set })).matchedCount) throw new UserError("That post has been removed.");
+      refresh();
+      return { message: "Saved", data: await onePost(id, user) };
+    }
+    const post = await Post.create({ author: user.id, kind: "pick", ...set });
+    // No email: a teacher's posts are mailed once a day at most, and a movie shouldn't use up the one that tells students something they need.
+    after(async () => { await aethriaReads({ _id: post._id, author: user.id, text, code: "", kind: "pick", tags }); await aethriaPosts(); });
+    refresh();
+    return { message: "Shared", data: await onePost(String(post._id), user) };
   });
 }
 

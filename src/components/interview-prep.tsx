@@ -25,7 +25,7 @@ const subscribe = (fn: () => void) => {
   };
 };
 
-export function InterviewList({ slug, questions }: { slug: string; questions: InterviewQuestion[] }) {
+export function InterviewList({ slug, questions, revise }: { /** Staff only read the questions, so nothing is ticked off for them. */ revise: boolean; slug: string; questions: InterviewQuestion[] }) {
   const [query, setQuery] = useState("");
   const [diff, setDiff] = useState<"all" | Difficulty>("all");
   const [onlyLeft, setOnlyLeft] = useState(false);
@@ -44,11 +44,11 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
   const revised = useMemo(() => {
     try {
       const parsed = JSON.parse(raw) as unknown;
-      return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []);
+      return new Set(revise && Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []);
     } catch {
       return new Set<string>();
     }
-  }, [raw]);
+  }, [raw, revise]);
 
   function toggleRevised(id: string) {
     const next = new Set(revised);
@@ -91,12 +91,12 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
   return (
     <div className="space-y-6">
       <Panel className="p-4 sm:p-5">
-        <p className="mb-2 flex justify-between gap-3"><span className="font-medium">Revised</span><span className="num text-muted">{doneCount} of {questions.length}</span></p>
-        <Meter value={pct} label={`${pct}% revised`} />
-        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        {revise && <><p className="mb-2 flex justify-between gap-3"><span className="font-medium">Revised</span><span className="num text-muted">{doneCount} of {questions.length}</span></p>
+        <Meter value={pct} label={`${pct}% revised`} /></>}
+        <div className={cx(revise && "mt-5", "flex flex-wrap items-center gap-2.5")}>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a question or topic" aria-label="Search interview questions" className="field flex-1 basis-60" />
           <select aria-label="Difficulty" className="field w-auto!" value={diff} onChange={(e) => setDiff(e.target.value as typeof diff)}><option value="all">Any difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
-          <label className="flex min-h-11 items-center gap-2.5 px-1"><input type="checkbox" className="size-4.5 accent-brand" checked={onlyLeft} onChange={() => setOnlyLeft(!onlyLeft)} />Only what&rsquo;s left</label>
+          {revise && <label className="flex min-h-11 items-center gap-2.5 px-1"><input type="checkbox" className="size-4.5 accent-brand" checked={onlyLeft} onChange={() => setOnlyLeft(!onlyLeft)} />Only what&rsquo;s left</label>}
         </div>
       </Panel>
 
@@ -162,7 +162,7 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
                           </p>
                         </div>
                       )}
-                      <div className="mt-4 flex justify-end">
+                      {revise && <div className="mt-4 flex justify-end">
                         <button
                           type="button"
                           onClick={() => toggleRevised(item.id)}
@@ -176,7 +176,7 @@ export function InterviewList({ slug, questions }: { slug: string; questions: In
                           <Check className="size-4" aria-hidden />
                           {isDone ? "Revised" : "Mark as revised"}
                         </button>
-                      </div>
+                      </div>}
                     </div>
                   )}
                 </Panel>

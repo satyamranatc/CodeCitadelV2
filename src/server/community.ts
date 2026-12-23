@@ -5,6 +5,7 @@ import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
+import type { PickMeta } from "@/lib/picks";
 import { photoUrl } from "@/lib/cloud-photos";
 import { AETHRIA } from "@/lib/aethria";
 import { bioOf } from "@/lib/aethria-fun";
@@ -20,13 +21,13 @@ import { classesOf, facesOf, memberOf } from "./once";
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null;
+  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: PostView[]; next: string | null }
-export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; before?: string }
+export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; /** Which kind of recommendation. */ type?: string; before?: string }
 
 export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
@@ -34,6 +35,10 @@ const oid = (id: string) => new mongoose.Types.ObjectId(id);
 export const mayDelete = (user: ReadyUser, authorId: string) => authorId === user.id || isStaff(user);
 /** Reviewing reports and pausing people goes by rank: teachers look after students, and the admin looks after everyone. */
 export const canModerate = (user: ReadyUser, authorRole: Role | null) => user.role === "admin" || (user.role === "teacher" && authorRole === "student");
+
+/** Who may open Reported posts. The page and every link to it ask the same list, so nobody is shown a door that is shut. */
+export const REVIEWERS = ["teacher", "admin"] as const satisfies readonly Role[];
+export const mayReview = (user: { role: Role | null }) => REVIEWERS.some((r) => r === user.role);
 
 async function peopleById(ids: Id[]) {
   const map = new Map([...(await facesOf(ids)).values()].map((u) => [String(u._id), { id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo, ...(isAethria(u) && { ai: true }) } as Person]));
@@ -83,7 +88,7 @@ export async function mayWrite(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, pick: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
@@ -100,6 +105,7 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
     return {
       id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       placement: r.placement?.company || r.placement?.subject ? { company: r.placement.company ?? "", subject: r.placement.subject ?? "", ...(r.placement.link ? { link: r.placement.link } : {}) } : null,
+      pick: r.pick?.title ? { type: r.pick.type, title: r.pick.title, link: r.pick.link ?? "", why: r.pick.why ?? "" } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
       isOwn: author.id === user.id, followingAuthor: Boolean(author.id && followed.has(author.id)),
     };
@@ -118,6 +124,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
   if (q.tab === "placement") match.kind = "placement";
+  if (q.tab === "picks") { match.kind = "pick"; if (q.type) match["pick.type"] = q.type; }
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (q.company) match["placement.company"] = { $regex: `^${esc(q.company.trim().slice(0, 120))}$`, $options: "i" };
   if (q.subject) match["placement.subject"] = { $regex: `^${esc(q.subject.trim().slice(0, 100))}$`, $options: "i" };

@@ -24,7 +24,7 @@ export default async function Labs({ searchParams }: PageProps<"/labs">) {
   const user = await openLabs();
   if (!user) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} /><Empty title="Labs is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const sp = await searchParams, staff = isStaffRole(user.role);
-  if (staff && !asStudent(sp)) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} lead="Who is writing code, in which language, and how the coding problems you gave are going."><SeeAsStudent href="/labs" /></PageHeader><LabsReport user={user} sp={sp} /></>;
+  if (staff && !asStudent(sp)) return <><PageHeader title="Labs" art={<RoadArt name="robot" />} lead={`Who is writing code, in which language, and how the coding problems ${user.role === "management" ? "teachers" : "you"} gave are going.`}><SeeAsStudent href="/labs" /></PageHeader><LabsReport user={user} sp={sp} /></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) {
     const work = await labProblems(user);

@@ -10,6 +10,7 @@ import { AETHRIA_RING, AethriaBadge, RoleBadge, roleRing } from "@/components/ro
 import { SocialLinksBar } from "@/components/social-links";
 import { Empty, LinkButton } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
+import { isStaff } from "@/lib/session";
 import { feed, profile, openCommunity } from "@/server/community";
 import { unreadChats } from "@/server/messages";
 export const metadata: Metadata = { title: "Profile" };
@@ -44,11 +45,11 @@ export default async function ProfilePage({ params }: PageProps<"/community/peop
           </dl>
         </div>
         <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}{p.ai ? <AethriaBadge /> : <RoleBadge role={p.role} />}</h1>
-        {p.bio ? <p className="prose-text mt-1">{p.bio}</p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. Tell people what you’re learning.</p>}
+        {p.bio ? <p className="prose-text mt-1">{p.bio}</p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. {isStaff(user) ? "Tell people what you do." : "Tell people what you’re learning."}</p>}
         {p.ai && <div className="mt-3 flex justify-center rounded-3xl bg-brand-soft/60 pb-5"><AethriaMascot className="size-32" /></div>}
         <SocialLinksBar socials={p.socials} link={p.link} />
         <p className="mt-1.5 text-sm text-muted">Joined {fmtDate(p.since)}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">{p.isMe ? <>{!isTesterProfile && <LinkButton href="/messages" variant="secondary"><MessageCircle aria-hidden />{unread > 0 ? `Messages (${unread})` : "Messages"}</LinkButton>}<EditBio key={p.bio + p.link + JSON.stringify(p.socials)} bio={p.bio} link={p.link} socials={p.socials} cta={p.bio ? "Edit your bio" : "Add your bio"} /><PhotoPicker name={p.name} photo={p.photo} size="sm" /></> : p.blocked ? <><p className="text-muted">You blocked {p.name.split(" ")[0]}.</p><BlockButton id={p.id} name={p.name} on /></> : isTesterProfile ? <p className="text-sm text-muted">Testing account · Follow and messaging are disabled.</p> : <><FollowButton id={p.id} on={p.isFollowed} /><LinkButton href={`/messages/${p.id}`} variant="secondary"><MessageCircle aria-hidden />Message</LinkButton><BlockButton id={p.id} name={p.name} on={false} /></>}</div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">{p.isMe ? <>{!isTesterProfile && <LinkButton href="/messages" variant="secondary"><MessageCircle aria-hidden />{unread > 0 ? `Messages (${unread})` : "Messages"}</LinkButton>}<EditBio staff={isStaff(user)} key={p.bio + p.link + JSON.stringify(p.socials)} bio={p.bio} link={p.link} socials={p.socials} cta={p.bio ? "Edit your bio" : "Add your bio"} /><PhotoPicker name={p.name} photo={p.photo} size="sm" /></> : p.blocked ? <><p className="text-muted">You blocked {p.name.split(" ")[0]}.</p><BlockButton id={p.id} name={p.name} on /></> : isTesterProfile ? <p className="text-sm text-muted">Testing account · Follow and messaging are disabled.</p> : <><FollowButton id={p.id} on={p.isFollowed} /><LinkButton href={`/messages/${p.id}`} variant="secondary"><MessageCircle aria-hidden />Message</LinkButton><BlockButton id={p.id} name={p.name} on={false} /></>}</div>
       </header>
       {(p.canModerate || p.canRemove) && <div className="mb-5 flex flex-wrap items-center gap-3">{p.canModerate && <PauseButton key={String(p.paused)} p={p} />}{p.canRemove && <RemoveMemberButton key={String(p.removed)} p={p} />}{p.removed ? <p className="text-danger">Removed from the community.</p> : p.paused ? <p className="text-warn">Posting is paused for this person.</p> : null}</div>}
       <Feed key={p.id} grid first={first} query={{ by: p.id }} empty={<Empty title="No posts yet">{p.isMe ? "Your posts will collect here." : `${p.name.split(" ")[0]} hasn't posted anything.`}</Empty>} />

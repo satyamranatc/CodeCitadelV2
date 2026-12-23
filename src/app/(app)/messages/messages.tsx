@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Messenger } from "@/components/messenger";
 import { Empty } from "@/components/ui";
 import { connectDb } from "@/lib/db";
+import { isStaffRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 import { aethriaFor, blockedPeople, chatRows, chatWith, messagesShut } from "@/server/messages";
 
@@ -14,5 +15,5 @@ export async function Messages({ with: other, say }: { with?: string; say?: stri
   const soon = chatRows(user), [rows, chat, blocked, helper] = await Promise.all([soon, other ? chatWith(user, other) : null, blockedPeople(user), aethriaFor(user, soon)]);
   // Your own link, or someone who has left: the list is more use than a page that says nothing is here.
   if (other && !chat) redirect("/messages");
-  return <Messenger helper={helper} rows={rows} chat={chat} blocked={blocked} say={say} />;
+  return <Messenger helper={helper} rows={rows} chat={chat} blocked={blocked} say={say} staff={isStaffRole(user.role)} />;
 }

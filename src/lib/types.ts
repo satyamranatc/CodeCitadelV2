@@ -1,3 +1,4 @@
+import type { PickMeta } from "./picks";
 import type { Tally } from "./battle";
 import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
@@ -299,9 +300,9 @@ export interface CourseDoc { _id: Id; author: Id; topic: string; title: string; 
 export interface DeviceDoc { _id: string; user: Id; session: string; receipt: string; seenAt: Date }
 export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: string[]; last: string; place: number; doneAt: Date | null; at: Date }
 
-export type PostKind = "talk" | "built" | "found" | "help" | "win" | "placement";
+export type PostKind = "talk" | "built" | "found" | "help" | "win" | "placement" | "pick";
 export interface PlacementMeta { company: string; subject: string; link?: string }
-export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean } | null; group?: Id | null; placement?: PlacementMeta | null; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
+export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean } | null; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }

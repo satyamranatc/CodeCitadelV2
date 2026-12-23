@@ -32,6 +32,7 @@ export const MicOff = line("M9 5a3 3 0 0 1 6 0v5M9 9v2a3 3 0 0 0 4.5 2.6M5 11a7 
 export const VideoOff = line("M15.5 11V8a2 2 0 0 0-2-2H9.5M5 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8.5a2 2 0 0 0 1.8-1.1M16 11l5-3v8l-2-1.2M3 3l18 18");
 export const PopOut = line("M20.5 10V6.5a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H9", "M13 14.5a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 13 18v-3.5Z");
 export const ScreenShare = line("M4 4h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 16H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 4ZM8 20h8", "M12 12.5V7.5M9.8 9.5 12 7.3l2.2 2.2");
+export const Film = line("M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4Z", "M8 4v16M16 4v16M8 12h8M3.5 8.5H8M3.5 15.5H8M16 8.5h4.5M16 15.5h4.5"), Book = line("M12 6.5C10.3 5.2 7.8 4.6 4.5 4.6A1 1 0 0 0 3.5 5.6v11.6a1 1 0 0 0 1 1c3.3 0 5.8.6 7.5 1.9 1.7-1.3 4.2-1.9 7.5-1.9a1 1 0 0 0 1-1V5.6a1 1 0 0 0-1-1c-3.3 0-5.8.6-7.5 1.9Z", "M12 6.5v13.6");
 export const Globe = icon(P.GlobeIcon, P.GlobeSolidIcon);
 export const Bullets = line("M9 6h11M9 12h11M9 18h11", "M4.5 6h.01M4.5 12h.01M4.5 18h.01"), Numbers = line("M10 6h10M10 12h10M10 18h10", "M4 4.5 5.5 4v4M4 14.2c0-1.6 2.4-1.6 2.4 0 0 1.2-2.4 1.6-2.4 3h2.6");
 export const Marker = line("m9 15 8.5-8.5a2.1 2.1 0 0 0-3-3L6 12v3h3Z", "M4 20h16"), QuoteMark = line("M9.5 7C6.5 8 5 10 5 13.5V17h4.5v-4.5H7M18.5 7c-3 1-4.5 3-4.5 6.5V17h4.5v-4.5H16");

@@ -19,7 +19,7 @@ export default async function DataLabHub({ searchParams }: PageProps<"/data-lab"
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
   const staff = isStaffRole(user.role), sp = await searchParams;
-  if (staff && !asStudent(sp)) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} lead="SQL and Python questions for data students, level by level. Give them as homework inside a class."><SeeAsStudent href="/data-lab" /></PageHeader><ManageView user={user} area="data" path="/data-lab" sp={sp} thing="question" /></>;
+  if (staff && !asStudent(sp)) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} lead={`SQL and Python questions for data students, level by level. ${user.role === "management" ? "See how far each class is." : "Give them as homework inside a class."}`}><SeeAsStudent href="/data-lab" /></PageHeader><ManageView user={user} area="data" path="/data-lab" sp={sp} thing="question" /></>;
   const p = await dataPaths(user);
   return (
     <>

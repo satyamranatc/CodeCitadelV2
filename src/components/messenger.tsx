@@ -35,14 +35,15 @@ const EMOJI_GROUPS: { label: string; items: string[] }[] = [
   { label: "Moods", items: ["😄", "🥳", "🤩", "😌", "🤯", "😢", "😤", "💪", "👏", "🫶", "⭐", "🌟"] },
 ];
 
-const QUICK_HELLOS = ["Hey!", "I have a quick doubt", "Thanks a lot!"];
+/** What a first message often says. Students ask, staff look after them. */
+const HELLOS = { student: ["Hey!", "I have a quick doubt", "Thanks a lot!"], staff: ["Hello!", "How are your classes going?", "Do you need any help?"], staffToAi: ["Hello!", "Help me write a message", "Give me an idea"] };
 
 export function BlockButton({ id, name, on }: { id: string; name: string; on: boolean }) {
   return on ? <ActionButton variant="secondary" action={setBlock.bind(null, { id, on: false })}>Unblock</ActionButton>
     : <ActionButton variant="quiet" confirm={{ title: `Block ${first(name)}?`, body: "You won’t get messages from each other, and you won’t see each other’s posts and replies. They aren’t told. You can undo this whenever you like.", cta: "Block" }} action={setBlock.bind(null, { id, on: true })}>Block</ActionButton>;
 }
 
-export function Messenger({ rows: given, chat, blocked, helper, say = "" }: { /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
+export function Messenger({ rows: given, chat, blocked, helper, say = "", staff }: { /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
   const [rows, setRows] = useState(given), [from, setFrom] = useState(given), open = chat?.person.id;
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [search, setSearch] = useState("");
@@ -147,7 +148,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "" }: { /*
               <Avatar name={helper.name} photo={helper.photo} className="size-10 text-sm" />
               <span className="min-w-0 flex-1 leading-snug">
                 <span className="block text-sm font-semibold text-brand-strong">Talk to Aethria</span>
-                <span className="block truncate text-xs text-muted">AI study friend for doubts or plans</span>
+                <span className="block truncate text-xs text-muted">{staff ? "AI helper for ideas and writing" : "AI study friend for doubts or plans"}</span>
               </span>
             </Link>
           </div>
@@ -211,7 +212,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "" }: { /*
                 <MessageCircle className="size-6" aria-hidden />
               </div>
               <p className="font-semibold">No chats yet</p>
-              <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">Write to a classmate or a teacher. Only the two of you can read it.</p>
+              <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">{staff ? "Write to a student or a colleague." : "Write to a classmate or a teacher."} Only the two of you can read it.</p>
               <NewChat big />
             </div>
           </div>
@@ -219,13 +220,13 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "" }: { /*
       </section>
 
       {chat ? (
-        <Thread key={`${chat.person.id}${chat.blocked}`} chat={chat} onRows={setRows} say={say} />
+        <Thread key={`${chat.person.id}${chat.blocked}`} staff={staff} chat={chat} onRows={setRows} say={say} />
       ) : (
         <div className="hidden flex-1 place-items-center bg-sunken/25 p-8 text-center text-muted lg:grid">
           <div className="max-w-xs">
             <RoadArt name="bubble" className="mx-auto mb-3 size-24" />
             <p className="font-semibold text-ink">{rows.length > 0 ? "Select a conversation" : "Start a conversation"}</p>
-            <p className="mt-1 text-sm text-muted">Pick a chat on the left or press the plus to message a classmate, teacher, or Aethria.</p>
+            <p className="mt-1 text-sm text-muted">Pick a chat on the left or press the plus to message {staff ? "a student, a colleague" : "a classmate, teacher"}, or Aethria.</p>
           </div>
         </div>
       )}
@@ -233,7 +234,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "" }: { /*
   );
 }
 
-function Thread({ chat, onRows, say }: { say: string; chat: ChatView; onRows: (r: ChatRow[]) => void }) {
+function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; chat: ChatView; onRows: (r: ChatRow[]) => void }) {
   const { person } = chat, name = first(person.name), router = useRouter(), following = useAction();
   const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [sending, setSending] = useState<{ key: number; text: string }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false), [picked, setPicked] = useState<MessageView | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -367,11 +368,11 @@ function Thread({ chat, onRows, say }: { say: string; chat: ChatView; onRows: (r
                   ? "Students can write to each other when both follow. That way nobody gets messages from people they don’t know."
                   : chat.ai
                     ? "An AI you can talk to about studies, work or anything on your mind. Leave out passwords and private numbers."
-                    : "Ask a doubt or plan something together. Never send passwords, codes or bank details."}
+                    : `${staff ? "Ask how it’s going, or share something useful." : "Ask a doubt or plan something together."} Never send passwords, codes or bank details.`}
               </p>
               {!info.shut && (
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {QUICK_HELLOS.map((q) => (
+                  {HELLOS[staff ? (chat.ai ? "staffToAi" : "staff") : "student"].map((q) => (
                     <button
                       key={q}
                       type="button"

@@ -4,11 +4,11 @@ import { CheckOld, CloseReport, ReviewButtons } from "@/components/community";
 import Link from "@/components/link";
 import { Avatar, Badge, Empty, PageHeader, Panel } from "@/components/ui";
 import { fmtDateTime, plural } from "@/lib/format";
-import { reported, openCommunity } from "@/server/community";
+import { reported, openCommunity, REVIEWERS } from "@/server/community";
 import { reportedMessages } from "@/server/messages";
 export const metadata: Metadata = { title: "Reported posts" };
 export default async function Reports() {
-  const user = await openCommunity("teacher", "admin");
+  const user = await openCommunity(...REVIEWERS);
   if (!user) return null;
   const [{ posts, replies }, messages] = await Promise.all([reported(user), reportedMessages(user)]), rows = [...posts.map((p) => ({ ...p, what: "post" as const, post: p.id })), ...replies.map((r) => ({ ...r, what: "reply" as const, code: "", image: null }))].sort((a, b) => b.reports - a.reports);
   return (

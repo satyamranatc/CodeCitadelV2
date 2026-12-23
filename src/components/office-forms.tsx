@@ -112,10 +112,10 @@ export function ProfileForm({ name, className, bio = "", link = "", student }: {
   const [words, setWords] = useState(bio);
   return (
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => updateProfile({ name: f.get("name"), className: f.get("className") ?? className, bio: words, link: String(f.get("link") ?? "") })); }}>
-      <Field label="Name" hint={student ? "Your first and last name, in English letters only. It goes on your attendance, results and certificates." : "Shown to your students."}><input className="field" name="name" required maxLength={100} defaultValue={name} /></Field>
+      <Field label="Name" hint={student ? "Your first and last name, in English letters only. It goes on your attendance, results and certificates." : "Everyone on CodeCitadel sees you by this name."}><input className="field" name="name" required maxLength={100} defaultValue={name} /></Field>
       {student && <Field label="Class or course"><input className="field" name="className" maxLength={50} defaultValue={className} /></Field>}
-      <Field label="Bio" hint={<span className="flex justify-between gap-4"><span>Shown on your Community profile.</span><span className="num shrink-0">{160 - words.length}</span></span>}><textarea className="field" name="bio" rows={3} maxLength={160} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Write a short line about what you're learning or building." /></Field>
-      <Field label="Profile link (optional)" hint="GitHub, LinkedIn, or portfolio."><input className="field" type="url" name="link" maxLength={200} defaultValue={link} placeholder="https://github.com/" /></Field>
+      <Field label="Bio" hint={<span className="flex justify-between gap-4"><span>Shown on your Community profile.</span><span className="num shrink-0">{160 - words.length}</span></span>}><textarea className="field" name="bio" rows={3} maxLength={160} value={words} onChange={(e) => setWords(e.target.value)} placeholder={student ? "Write a short line about what you're learning or building." : "Write a short line about what you do."} /></Field>
+      <Field label="Profile link (optional)" hint={student ? "GitHub, LinkedIn, or portfolio." : "LinkedIn, or your own page."}><input className="field" type="url" name="link" maxLength={200} defaultValue={link} placeholder={student ? "https://github.com/" : "https://"} /></Field>
       <Button type="submit" disabled={pending}>Save profile</Button>
     </form>
   );

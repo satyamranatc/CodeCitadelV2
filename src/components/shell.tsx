@@ -102,7 +102,8 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "labs" && parts[1]) return ["/labs", "Labs"];
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "interview-prep" && parts[1]) return ["/interview-prep", "Interview prep"];
-  if (parts[0] === "interview-prep") return ["/career", "Career"];
+  // Management has it in its own menu, and Career is about your own resume.
+  if (parts[0] === "interview-prep") return role === "management" ? null : ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "messages" && parts[1]) return ["/messages", "Messages"];
   if (parts[0] === "certificates") return ["/students", "Student progress"];
