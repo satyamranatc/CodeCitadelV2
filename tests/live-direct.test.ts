@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cut, directPlan, isVideoTab, joiner, pace, readDown, readShow, readUp, STEPS } from "@/lib/live-direct";
+import { cut, DIRECT_MOST, directPlan, isVideoTab, joiner, pace, readDown, readShow, readUp, STEPS } from "@/lib/live-direct";
 
 const plain = { light: false, moving: false }, buf = (p: Uint8Array<ArrayBuffer>) => p.buffer;
 test("a picture of any size arrives as it was sent", () => {
@@ -44,3 +44,10 @@ test("what another browser says is only used when ours could have said it", () =
   for (const bad of [null, {}, { codec: "vp8", w: 0, h: 9 }, { codec: "vp8", w: 99_999, h: 9 }, { codec: 1, w: 9, h: 9 }]) expect(show(bad)).toBeNull();
 });
 test("a video's tab is told apart from the lab's, whoever it belongs to", () => { expect(isVideoTab("6b2ad695801b952135793752.v-1234")).toBe(true); expect(isVideoTab("6b2ad695801b952135793752.1234-v-5")).toBe(false); });
+
+test("claps and small words pass, anything else is dropped", () => {
+  expect(readUp('{"t":"cheer","k":"clap"}')).toEqual({ t: "cheer", k: "clap" }); expect(readUp('{"t":"cheer","k":"question"}')).toEqual({ t: "cheer", k: "question" });
+  for (const k of ["toString", "<b>", 3, null]) expect(readUp(JSON.stringify({ t: "cheer", k }))).toBeNull();
+  expect(readDown(JSON.stringify({ t: "cheer", k: "heart", name: "x".repeat(200) }))).toEqual({ t: "cheer", k: "heart", name: "x".repeat(80) }); expect(readDown('{"t":"cheer","k":"heart"}')).toBeNull();
+});
+test("a class of forty still fits a teacher's internet", () => { const p = directPlan(DIRECT_MOST, { light: false, moving: false }); expect(p.bitrate * DIRECT_MOST).toBeLessThanOrEqual(18_000_030); expect(p.width).toBeGreaterThanOrEqual(1600); });

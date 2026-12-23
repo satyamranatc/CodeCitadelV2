@@ -1,3 +1,6 @@
+/** A MacBook's screen and the space for it are rarely the same shape. Up to this much can be stretched away without letters looking odd; past it, bars at the sides are better. */
+const STRETCH = 1.25;
+export const canStretch = (picture: number, space: number) => picture > 0 && space > 0 && Math.max(picture / space, space / picture) <= STRETCH;
 /** The largest equal boxes of one shape that fit `n` pictures in a space, so nothing is cut or stretched on any screen. */
 export function fit(n: number, width: number, height: number, gap = 8, shape = 16 / 9) {
   let best = { columns: 1, width: 0, height: 0 };
@@ -8,12 +11,12 @@ export function fit(n: number, width: number, height: number, gap = 8, shape = 1
   return best;
 }
 
-export interface Taste { /** Uses less battery and leaves the processor to other programs. */ light: boolean; /** What is on the shared screen: code, or something that moves. */ moving: boolean; mic: string; cam: string; speaker: string }
-export const PLAIN: Taste = { light: false, moving: false, mic: "", cam: "", speaker: "" };
+export interface Taste { /** Uses less battery and leaves the processor to other programs. */ light: boolean; /** What is on the shared screen: code, or something that moves. */ moving: boolean; mic: string; cam: string; speaker: string; /** A small sound when a message comes in. */ ping: boolean }
+export const PLAIN: Taste = { light: false, moving: false, mic: "", cam: "", speaker: "", ping: true };
 export function readTaste(raw: string | null): Taste {
   let t: Partial<Record<keyof Taste, unknown>> | null; try { t = JSON.parse(raw ?? "null") as typeof t; } catch { t = null; }
   const id = (x: unknown) => (typeof x === "string" ? x.slice(0, 200) : "");
-  return { light: t?.light === true, moving: t?.moving === true, mic: id(t?.mic), cam: id(t?.cam), speaker: id(t?.speaker) };
+  return { light: t?.light === true, moving: t?.moving === true, mic: id(t?.mic), cam: id(t?.cam), speaker: id(t?.speaker), ping: t?.ping !== false };
 }
 
 /**

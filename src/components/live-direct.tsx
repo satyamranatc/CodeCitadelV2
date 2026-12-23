@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import CitadelLiveScreen, { handUp, type ScreenProps } from "./citadel-live-screen";
 import { directCall, type CallNews } from "./direct-call";
 import { HERE_MS, REFUSED, shareRefused, tellPresence, type Call } from "./live-call";
+import { showCheer } from "./live-cheer";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 
 const START: CallNews = { state: "connecting", why: "", weak: false, tiles: [], silent: false };
@@ -20,7 +21,7 @@ function useDirectCall({ classId, me, host, canTeach }: LiveClass): Call {
         const res = await fetch(`/api/classrooms/${classId}/live/token`, { method: "POST" }), d = (await res.json().catch(() => ({}))) as { ice?: RTCIceServer[]; name?: string; message?: string };
         if (gone) return;
         if (!res.ok || !d.ice) throw new Error(d.message ?? "The live screen didn’t open. Check your connection and try again.");
-        mine = call.current = directCall({ classId, me, name: d.name ?? "You", canTeach, host, ice: d.ice, hand: (name, id) => canTeach && handUp(name, id),
+        mine = call.current = directCall({ classId, me, name: d.name ?? "You", canTeach, host, ice: d.ice, hand: (name, id) => canTeach && handUp(name, id), stopped: (text) => toast(text), cheer: (k, name) => showCheer(k, name, canTeach),
           joined: () => { joined = true; if (!canTeach) tellPresence(classId, "joined", () => here.current?.told()); },
           news: (n) => { if (gone) return; if (n.state === "off" && n.why && !here.current) { toast(n.why); return closeLive(); } setNews(n); } });
         if (host) await mine.setMic(true).catch(() => toast("Allow the microphone when you’re ready to speak."));
@@ -35,7 +36,7 @@ function useDirectCall({ classId, me, host, canTeach }: LiveClass): Call {
   const flip = async (f: (c: ReturnType<typeof directCall>) => Promise<unknown>, refused: (err: unknown) => string) => { const c = call.current; if (!c || busy) return; setBusy(true); try { await f(c); } catch (err) { const text = refused(err); if (text) toast.error(text); } setBusy(false); };
   return {
     ...news, busy, cameras: false, cam: () => {}, mic: () => void flip((c) => c.setMic(!c.micOn()), () => REFUSED), share: () => void flip((c) => c.share(), shareRefused),
-    hand: () => call.current?.hand(), lower: (id) => call.current?.lower(id), mute: (id) => call.current?.mute(id), hear: () => call.current?.hear(), again: () => { setNews(START); setRound((n) => n + 1); },
+    hand: () => call.current?.hand(), lower: (id) => call.current?.lower(id), mute: (id) => call.current?.mute(id), cheer: (k) => call.current?.cheer(k), hear: () => call.current?.hear(), again: () => { setNews(START); setRound((n) => n + 1); },
     device: (kind, id) => call.current?.device(kind, id) ?? Promise.resolve(), light: () => call.current?.light(),
   };
 }

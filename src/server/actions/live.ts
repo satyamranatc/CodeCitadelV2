@@ -69,6 +69,14 @@ export async function joinLive(input: unknown) {
     ]);
   });
 }
+/** LiveKit couldn't be reached from the teacher's browser. The same class goes on from browser to browser. */
+export async function sendDirect(input: unknown) {
+  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user, true);
+    await LiveSession.updateOne({ _id: (await currentSession(id))._id }, { direct: true, lastActivityAt: new Date() });
+    poke(id);
+  });
+}
 /** Turns off one student's microphone, or everybody's. They can turn it on again when it's their turn. */
 export async function muteStudents(input: unknown) {
   return run([...STAFF], z.object({ id: zId, student: zId.optional() }), input, async ({ id, student }, user) => {
@@ -91,6 +99,8 @@ export async function askQuestion(input: unknown) {
     await LiveActivity.create({ ...d, session: session._id, batch: id });
     await touch(session._id);
     poke(id);
+    // A phone in a pocket or a tab behind others hears of it too. Whoever is looking at the class gets it over the video.
+    push(session.attendance.map((a) => a.student), { title: "Your teacher asked a question", body: d.question.slice(0, 140), href: `/live/${id}?tab=discussion`, channel: "reminders", tag: `ask:${id}` });
     return { message: "Question sent to the class" };
   });
 }

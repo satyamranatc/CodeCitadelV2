@@ -1,4 +1,5 @@
 "use client";
+import type { Cheer } from "@/lib/live-direct";
 import { PLAIN, readTaste, type Taste } from "@/lib/live-fit";
 
 /** A moving picture, wherever it comes from. */
@@ -8,7 +9,7 @@ export interface Tile { id: string; name: string; teacher: boolean; me: boolean;
 export interface Call {
   state: "connecting" | "on" | "again" | "off"; /** Why it stopped, or what is being waited for. */ why: string; weak: boolean; tiles: Tile[]; /** The browser wants a tap before it plays sound. */ silent: boolean; busy: boolean; /** Faces can be sent too. */ cameras: boolean;
   mic: () => void; cam: () => void; share: () => void; hand: () => void; lower: (id: string) => void; /** One student, or everybody but the teachers. */ mute: (id?: string) => void;
-  hear: () => void; again: () => void; device: (kind: MediaDeviceKind, id: string) => Promise<unknown>; light: (on: boolean) => void;
+  cheer: (k: Cheer) => void; hear: () => void; again: () => void; device: (kind: MediaDeviceKind, id: string) => Promise<unknown>; light: (on: boolean) => void;
 }
 
 const TASTE = "live-taste";

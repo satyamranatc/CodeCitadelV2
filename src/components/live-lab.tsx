@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Code2, Grid, Hand } from "./icons";
 import { useLiveVideo } from "./live-dock-store";
 import { LabRoom } from "./lab";
 import { LangMark } from "./lab-bits";
+import { RoadArt } from "./roadmap-art";
 import { Avatar, Button, cx, Empty, Field, LiveDot, Panel } from "./ui";
 import type { Peers } from "./use-peers";
 
@@ -36,21 +37,21 @@ export function LabTab({ room, classId, me, canTeach, shared, peers, shown, refr
   const [opened, setOpened] = useState(shown);
   if (shown && !opened) setOpened(true);
   const lab = room.lab;
-  if (!lab) return <div className="h-full overflow-y-auto px-4 py-8"><div className={cx("mx-auto", canTeach ? "max-w-3xl" : "max-w-xl")}>{canTeach ? <OpenLab classId={classId} refresh={refresh} /> : <Empty title="The lab isn’t open yet">When your teacher opens it, their code shows up here as they type, next to an editor of your own.</Empty>}</div></div>;
+  if (!lab) return <div className="h-full overflow-y-auto px-4 py-8"><div className={cx("mx-auto", canTeach ? "max-w-3xl" : "max-w-xl")}>{canTeach ? <OpenLab classId={classId} here={room.presentCount} refresh={refresh} /> : <Empty title="The lab isn’t open yet">When your teacher opens it, their code shows up here as they type, next to an editor of your own.</Empty>}</div></div>;
   const by = shared?.key === lab.key ? shared.by : {};
   return canTeach ? <TeacherLab key={lab.key} lab={lab} classId={classId} me={me} roster={room.roster} by={by} peers={peers} opened={opened} refresh={refresh} /> : <StudentLab key={lab.key} lab={lab} classId={classId} code={by[lab.by]} peers={peers} opened={opened} />;
 }
 
-function OpenLab({ classId, refresh }: { classId: string; refresh: () => void }) {
+function OpenLab({ classId, here, refresh }: { classId: string; here: number; refresh: () => void }) {
   const { pending, run } = useAction(), [lang, setLang] = useState("python"), [task, setTask] = useState("");
   return (
-    <Panel className="p-6 sm:p-8"><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => openLiveLab({ id: classId, lang, task }), refresh); }}>
-      <div><h2>Open a lab for the class</h2><p className="mt-1 text-muted">Everyone sees your code as you type it, and writes in an editor of their own. You can look at any student&rsquo;s code while they work.</p></div>
+    <Panel className="rounded-3xl! p-6 sm:p-8"><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(() => openLiveLab({ id: classId, lang, task }), refresh); }}>
+      <div className="flex items-center gap-5"><RoadArt name="editor" className="size-24 shrink-0 max-sm:hidden" /><div><h2>Open a lab for the class</h2><p className="mt-1 text-muted">Everyone sees your code as you type it, and writes in an editor of their own. You can look at any student&rsquo;s code while they work.</p></div></div>
       <fieldset><legend className="mb-2 font-medium">Language</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">{LANGS.map((l) => (
         <label key={l.key} className="flex min-h-13 cursor-pointer items-center gap-2.5 rounded-xl border border-line px-2.5 py-2 transition-colors hover:border-line-strong has-checked:border-brand has-checked:bg-brand-soft has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"><input type="radio" name="lab-lang" className="sr-only" checked={lang === l.key} onChange={() => setLang(l.key)} /><LangMark lang={l.key} className="size-8 text-xs" /><span className="truncate font-medium">{l.name}</span></label>
       ))}</div></fieldset>
       <Field label="Task (optional)"><textarea className="field" rows={2} maxLength={1000} placeholder="e.g. Ask for two numbers and print the larger one" value={task} onChange={(e) => setTask(e.target.value)} /></Field>
-      <Button type="submit" className="max-sm:w-full" disabled={pending}>Open {langOf(lang)?.name} lab</Button>
+      <div className="flex flex-wrap items-center gap-4"><Button type="submit" className="max-sm:w-full" disabled={pending}>Open {langOf(lang)?.name} lab</Button><p className="text-sm text-muted">{here ? `Opens for ${plural(here, "student")} in class now` : "Students get it as they join"}</p></div>
     </form></Panel>
   );
 }
@@ -79,7 +80,7 @@ function StudentLab({ lab, classId, code, peers, opened }: { lab: Lab; classId: 
     <div className="flex h-full flex-col gap-3 p-3 sm:p-4">
       <Task lab={lab} />
       <div role="group" aria-label="Show" className="flex shrink-0 rounded-xl bg-line/70 p-1 lg:hidden">{([["teacher", "Teacher’s code"], ["mine", "Your code"]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-10 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className={cx("min-h-0", side !== "teacher" && "max-lg:hidden")}><CodeView title="Teacher’s code" lang={lab.lang} sub={<LiveState code={code} />} code={code} empty="Your teacher hasn’t written anything yet. It shows up here as they type." /></div>
         <div className={cx("min-h-0", side !== "mine" && "max-lg:hidden")}>{opened && <MyEditor lab={lab} classId={classId} pace={peers.ready.includes(lab.by) ? RELAXED_PACE : STUDENT_PACE} push={peers.push} name="Your code" />}</div>
       </div>

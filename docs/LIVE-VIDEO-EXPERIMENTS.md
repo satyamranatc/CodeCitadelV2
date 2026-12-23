@@ -1,13 +1,13 @@
 # Live video: every road we looked at
 
-23 December 2026. **Classes of up to 15 students go browser to browser, larger ones through LiveKit.** To send every class through LiveKit again, set `DIRECT_MOST` to 0 in `src/lib/live-direct.ts`.
+23 December 2026. **Classes of up to 40 students go browser to browser, larger ones through LiveKit.** To send every class through LiveKit again, set `DIRECT_MOST` to 0 in `src/lib/live-direct.ts`.
 
 The need: 12 batches a day of 6 to 12 students, for free, inside CodeCitadel, screen and voice only. No faces, nothing recorded.
 That is about 1,87,000 participant minutes a month (10 people, 60 minutes, 12 classes, 26 days).
 
 | Road | Cost | Result |
 |---|---|---|
-| LiveKit Cloud, free plan | ₹0 | 5,000 minutes a month, less than one day of classes. **Used for classes of more than 15.** |
+| LiveKit Cloud, free plan | ₹0 | 5,000 minutes a month, less than one day of classes. **Used for classes of more than 40.** When it can’t be reached, the class moves to browser to browser by itself. |
 | LiveKit Ship plan | from $50 a month | Works as it is. Not tried. |
 | LiveKit on a free Oracle server | ₹0 | 2 cores, 12 GB, 10 TB a month. Oracle may take back an idle server. Not tried. |
 | LiveKit on Hostinger KVM 2 | ₹799 a month for 24 months paid at once, then ₹1,199 | 8 TB a month, server in India. Not tried. The best next step if browser to browser isn't enough. |
@@ -35,7 +35,7 @@ Percent of one core; the Mac has eight, so 800% is everything. The first three r
 - `screen-codec.ts` makes the picture once (H.264 on the chip, or VP8) and rebuilds it for students. `direct-call.ts` holds the connections, mixes the voices and connects again by itself. `live-direct.ts` has the rules: quality by class size, and checks on messages from other browsers.
 - A slow student is only sent less. When half the class is slow, everybody's picture gets smaller.
 - `live-kit.tsx` and `live-direct.tsx` feed the same screen, so the floating window, hands, Lab and Questions are shared.
-- A class of up to 15 goes direct, a larger one through LiveKit. It is decided when the class starts (`LiveSession.direct`).
+- A class of up to 40 goes direct, a larger one through LiveKit. It is decided when the class starts (`LiveSession.direct`).
 - Optional: `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` (Cloudflare, 1,000 GB free) for students whose network blocks direct connections.
 
 ## Tried in the real page

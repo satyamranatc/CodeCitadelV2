@@ -4,11 +4,11 @@ import { useSyncExternalStore } from "react";
 /** The live class someone is in. Each session is its own class: Tuesday's never opens in Monday's window. */
 export interface LiveClass { classId: string; sessionId: string; name: string; canTeach: boolean; me: string; /** Started this class, so everybody watches this person first. */ host: boolean; /** Sent from browser to browser, with no video company in between. */ direct: boolean }
 /** What the rest of the site may want to know about the video. Lists are user ids; hands are in the order they went up. */
-export interface LiveVideo { state: "connecting" | "on" | "again" | "off"; mic: boolean; hand: boolean; hands: string[]; mics: string[]; /** Somebody else's screen or camera can be seen. */ picture: boolean }
-export interface LivePage { back: () => void; told: () => void }
-interface Dock { at: LiveClass | null; /** Where the class's own page has room for the video. Without one it floats. */ slot: HTMLElement | null; page: LivePage | null; video: LiveVideo }
+export interface LiveVideo { state: "connecting" | "on" | "again" | "off"; mic: boolean; hand: boolean; hands: string[]; mics: string[]; /** Somebody else's screen or camera can be seen. */ picture: boolean; /** It is their screen. */ wide: boolean }
+export interface LivePage { back: () => void; chat: () => void; told: () => void }
+interface Dock { at: LiveClass | null; /** Where the class's own page has room for the video. Without one it floats. */ slot: HTMLElement | null; page: LivePage | null; video: LiveVideo; /** Messages that came in while the chat was out of sight. */ unread: number }
 
-const NONE: LiveVideo = { state: "connecting", mic: false, hand: false, hands: [], mics: [], picture: false }, EMPTY: Dock = { at: null, slot: null, page: null, video: NONE }, KEPT = "live-class";
+const NONE: LiveVideo = { state: "connecting", mic: false, hand: false, hands: [], mics: [], picture: false, wide: false }, EMPTY: Dock = { at: null, slot: null, page: null, video: NONE, unread: 0 }, KEPT = "live-class";
 let dock = EMPTY;
 const ears = new Set<() => void>();
 const set = (next: Partial<Dock>) => { dock = { ...dock, ...next }; for (const tell of [...ears]) tell(); };
@@ -19,13 +19,15 @@ export const liveDo: { mic: () => void; hand: () => void; lower: (id: string) =>
 
 /** Starts the video of a class, or changes nothing when it is on already. */
 export function openLive(at: LiveClass) {
-  if (dock.at?.sessionId === at.sessionId) return;
+  // A class that moves from LiveKit to direct is the same class, opened again.
+  if (dock.at?.sessionId === at.sessionId && dock.at.direct === at.direct) return;
   remember(at); set({ at, video: NONE });
 }
 export function closeLive() { if (dock.at) { remember(null); set({ at: null, video: NONE }); } }
 export const setSlot = (slot: HTMLElement | null) => { if (dock.slot !== slot) set({ slot }); };
 /** The class's page has gone, but the class goes on in a small window. A video that had stopped already isn't worth one. */
 export function setPage(page: LivePage | null) { if (!page && dock.video.state === "off") closeLive(); set({ page }); }
+export const setUnread = (unread: number) => { if (dock.unread !== unread) set({ unread }); };
 /** Everything on screen that listens is drawn again, so it only hears about real changes: not every time someone speaks. */
 export function setVideo(video: LiveVideo) { if (JSON.stringify(video) !== JSON.stringify(dock.video)) set({ video }); }
 /** After a reload, the class this tab was in. Another tab never picks it up, because one person can only be in the video once. */

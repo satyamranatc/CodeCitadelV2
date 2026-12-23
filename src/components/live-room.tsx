@@ -1,5 +1,5 @@
 "use client";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -12,7 +12,10 @@ import { ActionButton, CodeInput, failed, useAction } from "./client";
 import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, ChevronRight, ClipboardList, Code2, Hand, MessageCircle, Mic, MicOff, Plus, Send, Trash2, Video, X } from "./icons";
 import Link from "./link";
-import { closeLive, liveDo, openLive, setPage, setSlot, useLiveVideo } from "./live-dock-store";
+import { AskPop } from "./live-ask";
+import { WaitingRoom } from "./waiting-room";
+import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo } from "./live-dock-store";
+import { ping } from "./ping";
 import { LabTab, type Shared } from "./live-lab";
 import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
@@ -33,7 +36,8 @@ const DRAW_MS = 80;
 /**
  * While a class is live, one open stream brings every change, and the code in its lab as people type.
  * Browsers that can reach each other also send code directly, which is quicker and costs the server nothing.
- * If a network blocks streams it asks every 5 seconds instead. Hidden tabs do neither.
+ * If a network blocks streams it asks every 5 seconds instead. Hidden tabs do neither, except the
+ * teacher's: they show their code in another window, and still want to hear that someone has written.
  */
 function useLive(classId: string, me: string, canTeach: boolean, initial: LiveState) {
   const [streaming, setStreaming] = useState(false), [shared, setShared] = useState<Shared | null>(null);
@@ -67,7 +71,7 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
     let source: EventSource | undefined, silent: ReturnType<typeof setTimeout> | undefined, blocked = false;
     const stop = () => { clearTimeout(silent); source?.close(); source = undefined; setStreaming(false); };
     const start = () => {
-      if (source || blocked || document.hidden) return;
+      if (source || blocked || (document.hidden && !canTeach)) return;
       source = new EventSource(`/api/live/${classId}/stream?lab=1&tab=${tab}`);
       silent = setTimeout(() => { blocked = true; stop(); }, 10_000);
       source.onmessage = (e) => { clearTimeout(silent); clearTimeout(asking.current); asking.current = undefined; setStreaming(true); void mutate(JSON.parse(e.data) as LiveState, { revalidate: false }); };
@@ -75,18 +79,19 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
       source.addEventListener("peer", (e) => meet.current(JSON.parse((e as MessageEvent<string>).data) as Signal));
       source.onerror = () => setStreaming(false); // it reconnects by itself; asking covers the gap
     };
-    const visible = () => (document.hidden ? stop() : start());
+    const visible = () => (document.hidden && !canTeach ? stop() : start());
     start();
     document.addEventListener("visibilitychange", visible);
     return () => { document.removeEventListener("visibilitychange", visible); clearTimeout(asking.current); asking.current = undefined; stop(); };
-  }, [live, classId, mutate, take, tab]);
+  }, [live, classId, mutate, take, tab, canTeach]);
   return { data, error, mutate, shared, peers };
 }
 
 /** Before a class: the teacher starts it, and students wait. Both go to the room the moment it is live. */
-export function LiveLobby({ classId, teacherName, schedule, video, canTeach, archived }: { classId: string; teacherName: string; schedule: string; /** Whether there is video as well as questions and the lab. */ video: boolean; canTeach: boolean; archived: boolean }) {
+export function LiveLobby({ classId, teacherName, subject, schedule, video, canTeach, archived }: { classId: string; teacherName: string; /** The names of the class and what it teaches, for the quizzes. */ subject: string; schedule: string; /** Whether there is video as well as questions and the lab. */ video: boolean; canTeach: boolean; archived: boolean }) {
   const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000 }), live = data?.live;
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
+  if (!canTeach && !archived) return <WaitingRoom teacherName={teacherName} schedule={schedule} subject={subject} />;
   return (
     <Panel className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
       <RoadArt name="editor" className="size-20 shrink-0 sm:size-28" />
@@ -134,22 +139,28 @@ export function LiveRoom({
     joining.current = room.id; // opening the page is joining, so nobody forgets to press a button
     void joinLive({ id: classId }).then(() => mutate());
   }, [room, canTeach, classId, mutate]);
+  // Messages from others that came in while the chat was out of sight.
+  const theirs = room?.messages.filter((m) => !m.mine) ?? [], unread = tab === "discussion" ? 0 : theirs.length - 1 - theirs.findIndex((m) => m.id === read.last), rung = useRef(last), [wanted, setWanted] = useState(0);
+  useEffect(() => { setUnread(unread); return () => setUnread(0); }, [unread]);
+  useEffect(() => { if (last && last !== rung.current && (tab !== "discussion" || document.hidden)) ping(); rung.current = last; }, [last, tab]);
   const go = useCallback((t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); }, [classId]);
   // The video belongs to the whole site (live-dock.tsx). This page starts it and gives it a place, and it goes on when the page is left.
   const video = useLiveVideo(), session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
   useEffect(() => { if (!session) closeLive(); else if (livekitReady) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct }); }, [session, livekitReady, classId, className, canTeach, me, starter, direct]);
-  useEffect(() => { setPage({ back: () => go("screen"), told: () => void mutate() }); return () => setPage(null); }, [go, mutate]);
+  useEffect(() => { setPage({ back: () => go("screen"), chat: () => { setWanted((n) => n + 1); go("discussion"); }, told: () => void mutate() }); return () => setPage(null); }, [go, mutate]);
 
+  // The teacher's screen has the whole window, on anything but a phone held upright: there it is as wide as it can be already.
+  const roomy = useSyncExternalStore(onRoomy, () => matchMedia(ROOMY).matches, () => false), broad = Boolean(room) && roomy && tab === "screen" && on && video.wide, quiet = useQuiet(broad), [bar, height] = useHeight();
   if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
-  const news = current && current !== read.current ? "New question" : last !== read.last ? "New message" : "";
+  const news = current && current !== read.current ? "New question" : unread ? plural(unread, "new message") : "";
   const tabs = [
     ...(livekitReady ? [["screen", "Screen", Video, ""]] as const : []),
     ["discussion", "Questions", ClipboardList, tab !== "discussion" ? news : ""],
     ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""],
   ] as const;
   return (
-    <div className="app flex h-dvh flex-col">
-      <header className="shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
+    <div data-broad={broad || undefined} data-quiet={quiet || undefined} style={{ "--bar": `${height}px` } as React.CSSProperties} className="app group/live relative flex h-dvh flex-col overflow-hidden">
+      <header ref={bar} data-bar className={cx("shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)]", broad && "absolute inset-x-0 top-0 z-30 transition-[translate,opacity] duration-300 motion-reduce:transition-none", quiet && "pointer-events-none -translate-y-full opacity-0")}>
         <div className="flex flex-wrap items-center gap-x-3 px-3 sm:px-5 short:flex-nowrap lg:grid lg:min-h-16 lg:grid-cols-[1fr_auto_1fr]">
           <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 short:min-h-12">
             <Link href={`/classes/${classId}`} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to {className}</span></Link>
@@ -157,7 +168,7 @@ export function LiveRoom({
             <Badge tone="danger"><LiveDot />Live</Badge>
           </div>
           <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-96 short:order-none short:mb-0! short:w-80 short:shrink-0">{tabs.map(([k, label, Icon, dot]) => (
-            <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={tab === k} onClick={() => go(k)} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors", tab === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}><Icon className="size-4.5" aria-hidden />{label}{dot && <span className="inline-flex text-danger" title={dot}><LiveDot /><span className="sr-only">{dot}</span></span>}</button>
+            <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={tab === k} onClick={() => go(k)} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors", tab === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}><Icon className="size-4.5" aria-hidden />{label}{k === "discussion" && unread > 0 && !dot.startsWith("New question") ? <span title={dot} className="num grid h-5.5 min-w-5.5 place-items-center rounded-full bg-brand px-1.5 text-xs font-semibold text-on-brand">{unread > 9 ? "9+" : unread}<span className="sr-only"> new messages</span></span> : dot && <span className="inline-flex text-danger" title={dot}><LiveDot /><span className="sr-only">{dot}</span></span>}</button>
           ))}</div>
           <div className="flex items-center justify-end gap-2">
             {on && tab !== "screen" && <>
@@ -169,15 +180,43 @@ export function LiveRoom({
           </div>
         </div>
       </header>
+      {!canTeach && tab !== "discussion" && <AskPop classId={classId} a={room.activities[0]} refresh={refresh} open={() => go("discussion")} />}
       <main id="main" className="min-h-0 flex-1">
-        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full bg-[#101418]", tab !== "screen" && "hidden")}>{tab === "screen" && <Slot />}</div>}
-        <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} refresh={refresh} /></div>
+        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{tab === "screen" && <Slot />}</div>}
+        <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} wanted={wanted} refresh={refresh} /></div>
         <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
       </main>
     </div>
   );
 }
 
+const ROOMY = "(min-width: 1024px), (orientation: landscape)", onRoomy = (tell: () => void) => { const m = matchMedia(ROOMY); m.addEventListener("change", tell); return () => m.removeEventListener("change", tell); };
+/** How tall the bar at the top is, for what lies under it. It takes two rows on a small screen. */
+function useHeight() {
+  const ref = useRef<HTMLElement>(null), [height, setHeight] = useState(64);
+  useEffect(() => { const el = ref.current; if (!el) return; const eye = new ResizeObserver(() => setHeight(el.offsetHeight)); eye.observe(el); return () => eye.disconnect(); }, []);
+  return [ref, height] as const;
+}
+const REST_MS = 3000;
+/** True while someone only watches: nothing has moved for a moment, no bar is being used, and nothing on top is open. */
+function useQuiet(on: boolean) {
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const busy = () => document.querySelector(`[data-keep], dialog[open], [data-bar] :focus-visible${matchMedia("(hover: hover)").matches ? ", [data-bar]:hover" : ""}`);
+    const rest = () => { if (busy()) timer = setTimeout(rest, 1000); else setQuiet(true); };
+    const wake = (e?: Event) => {
+      // Chrome also says the pointer moved when only the page under it did.
+      if (e?.type === "pointermove" && !(e as PointerEvent).movementX && !(e as PointerEvent).movementY) return;
+      setQuiet(false); clearTimeout(timer); timer = setTimeout(rest, REST_MS);
+    };
+    const all = ["pointermove", "pointerdown", "keydown", "focusin"] as const;
+    for (const k of all) document.addEventListener(k, wake); timer = setTimeout(rest, REST_MS);
+    return () => { for (const k of all) document.removeEventListener(k, wake); clearTimeout(timer); setQuiet(false); };
+  }, [on]);
+  return on && quiet;
+}
 /** Where the video goes while the Screen tab is open. */
 function Slot() { return <div ref={(el) => { setSlot(el); return () => setSlot(null); }} className="size-full" />; }
 const Switch = ({ label, on, onClick, children }: { label: string; on: boolean; onClick: () => void; children: React.ReactNode }) =>
@@ -187,12 +226,13 @@ type Pane = "questions" | "chat" | "people";
 const percent = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 const marked = (a: Activity) => !a.answers.some((x) => x.pending);
 /** The question and how the class is doing have most of the room. The chat stays small beside them, and on a phone each gets the screen in turn. */
-const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, refresh }: { room: Room; classId: string; canTeach: boolean; hasAi: boolean; refresh: () => Promise<unknown> }) {
+const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, wanted, refresh }: { room: Room; classId: string; canTeach: boolean; hasAi: boolean; /** Goes up each time someone asks for the chat from the video. */ wanted: number; refresh: () => Promise<unknown> }) {
   const current = room.activities.find((a) => a.open), past = room.activities.filter((a) => a !== current);
   const [pane, setPane] = useState<Pane>("questions"), [side, setSide] = useState<Exclude<Pane, "questions">>("chat"), [asking, setAsking] = useState(false);
   const last = room.messages.findLast((m) => !m.mine)?.id ?? "", [read, setRead] = useState(last);
   if (pane === "chat" && read !== last) setRead(last);
   const show = (p: Pane) => { setPane(p); if (p !== "questions") setSide(p); };
+  const [given, setGiven] = useState(wanted); if (given !== wanted) { setGiven(wanted); show("chat"); }
   const names: [Pane, string][] = [["questions", "Questions"], ["chat", "Chat"], ...(canTeach ? [["people", `Students ${room.presentCount}/${room.roster.length}`] as [Pane, string]] : [])];
   const choice = (on: boolean) => cx("num inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (

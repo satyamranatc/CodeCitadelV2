@@ -7,7 +7,7 @@ import { fmtDateTime, plural } from "@/lib/format";
 import { User } from "@/lib/models";
 import { requirePageUser } from "@/lib/session";
 import type { UserDoc } from "@/lib/types";
-import { classForPage } from "@/server/classes";
+import { classForPage, subjectOf } from "@/server/classes";
 import { scheduleSummary } from "@/server/live-card";
 import { liveNow, pastSessions } from "@/server/live";
 export const metadata: Metadata = { title: "Live class" };
@@ -17,15 +17,17 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
   const { id } = await params;
   const [{ batch, canTeach }, live] = await Promise.all([classForPage(id, user), liveNow(id)]);
   if (live) redirect(`/live/${id}`);
-  const [past, teacher] = await Promise.all([
+  const [past, teacher, subject] = await Promise.all([
     pastSessions(id, user.id),
     User.findById(batch.teacherId).select("name").lean<UserDoc>(),
+    canTeach ? null : subjectOf(batch),
   ]);
   return (
     <div className="space-y-8">
       <LiveLobby
         classId={id}
         teacherName={teacher?.name ?? "Teacher"}
+        subject={`${subject?.name ?? ""} ${batch.name}`}
         schedule={scheduleSummary(batch.slots)}
         video
         canTeach={canTeach}

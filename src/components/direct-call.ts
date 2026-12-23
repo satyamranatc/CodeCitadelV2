@@ -1,15 +1,15 @@
 "use client";
-import { directPlan, pace, readDown, readUp, VIDEO_TAB, type Down, type Person, type Up } from "@/lib/live-direct";
+import { CHEER_GAP_MS, directPlan, pace, readDown, readUp, VIDEO_TAB, type Cheer, type Down, type Person, type Up } from "@/lib/live-direct";
 import type { Signal } from "@/lib/live-sync";
 import { MOVED, taste, type Call, type Picture, type Tile } from "./live-call";
 import { canWatch, ScreenReceiver, ScreenSender, streamPicture } from "./screen-codec";
 
 /** Someone watching, as the teacher's browser knows them. */
-interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout> }
+interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout>; cheerAt?: number }
 export type CallNews = Pick<Call, "state" | "why" | "weak" | "tiles" | "silent">;
-interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; joined: () => void }
+interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; /** The screen went away without the button here being pressed. */ stopped: (why: string) => void; cheer: (k: Cheer, name: string) => void; joined: () => void }
 
-const GATHER_MS = 1500, ANSWER_MS = 12_000, LATE_MS = 5000, TALK = 0.02;
+const GATHER_MS = 1500, ANSWER_MS = 20_000, LATE_MS = 5000, TALK = 0.02;
 /** More than this waiting to go out means the picture is falling behind the voice. */
 const FULL = 500_000, EMPTY = 64_000;
 const ENDED = "The live class has ended.";
@@ -109,10 +109,10 @@ export function directCall(o: Setup) {
     if (over) return stream.getTracks().forEach((t) => t.stop());
     if (!host) await claim();
     const track = stream.getVideoTracks()[0]!, noise = stream.getAudioTracks()[0]; track.contentHint = like.moving ? "motion" : "detail";
-    track.onended = stopShare;
+    track.onended = () => { if (!sender) return; stopShare(); o.stopped("Your screen is no longer shared. The window was closed, or sharing was stopped."); };
     if (noise) { screenSound = context().createMediaStreamSource(new MediaStream([noise])); for (const l of links.values()) if (l.ear) screenSound.connect(l.ear); }
     ownScreen = streamPicture(new MediaStream([track]));
-    sender = new ScreenSender(track, plan(), { show: (s) => { for (const l of watching()) l.pic!.send(JSON.stringify(s)); }, piece: spread, broke: () => { stopShare(); } });
+    sender = new ScreenSender(track, plan(), { show: (s) => { for (const l of watching()) l.pic!.send(JSON.stringify(s)); }, piece: spread, broke: () => { stopShare(); o.stopped("This computer couldn’t send the screen. Try again, or share a window instead."); } });
     sync();
   };
 
@@ -167,10 +167,12 @@ export function directCall(o: Setup) {
     if (!m) return;
     if (m.t === "key") return sender?.key();
     if (m.t === "mic") return hearAll(l, m.on);
+    if (m.t === "cheer") { const now = Date.now(); if (now - (l.cheerAt ?? 0) < CHEER_GAP_MS) return; l.cheerAt = now; return cheerAll(m.k, l.name); }
     if (m.t === "hand") { if (m.on === hands.has(l.id)) return; if (m.on) { hands.add(l.id); o.hand(l.name, l.id); } else hands.delete(l.id); return sync(); }
     // Who teaches is said by our server when it introduces them, so no student can do this to another.
     if (l.staff && (m.t === "lower" || m.t === "mute")) (m.t === "lower" ? lower : mute)(m.id || undefined);
   };
+  const cheerAll = (k: Cheer, name: string) => { for (const l of links.values()) tell(l, { t: "cheer", k, name }); o.cheer(k, name); };
   const lower = (id?: string) => { if (!id) return; if (!host) return tell(up, { t: "lower", id }); if (hands.delete(id)) for (const l of links.values()) if (l.id === id) tell(l, { t: "lower" }); sync(); };
   const mute = (id?: string) => { if (!host) return tell(up, { t: "mute", id: id ?? "" }); for (const l of links.values()) if (id ? l.id === id : !l.staff) { tell(l, { t: "mute" }); hearAll(l, false); } };
 
@@ -213,6 +215,7 @@ export function directCall(o: Setup) {
   let raisedByMe = false;
   const said = (m: Down) => {
     if (m.t === "all") people = m.people;
+    else if (m.t === "cheer") return o.cheer(m.k, m.name);
     else if (m.t === "slow") weak = m.on;
     else if (m.t === "mute") void setMic(false);
     else if (m.t === "lower") raisedByMe = false;
@@ -270,7 +273,7 @@ export function directCall(o: Setup) {
   else { why = "Waiting for your teacher’s screen."; listen(); sync(); }
 
   return {
-    close, share, lower, mute, setMic,
+    close, share, lower, mute, setMic, cheer: (k: Cheer) => (host ? cheerAll(k, o.name) : tell(up, { t: "cheer", k })),
     micOn: () => micOn, sharing: () => Boolean(sender),
     hand: () => { if (host || !up) return; raisedByMe = !people.find((p) => p.id === o.me)?.hand; tell(up, { t: "hand", on: raisedByMe }); },
     hear: () => { silent = false; void sound?.resume(); for (const el of bin.querySelectorAll("audio")) void el.play().catch(() => {}); sync(); },
@@ -278,7 +281,8 @@ export function directCall(o: Setup) {
       if (kind === "audioinput") { if (micTrack) await openMic(id); }
       else if (kind === "audiooutput") for (const el of bin.querySelectorAll("audio")) await (el as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId?.(id);
     },
-    light: fitScreen,
+    // The capture was asked for at one size, so a larger picture has to be asked for again.
+    light: () => { const p = plan(); void sender?.track.applyConstraints({ width: { max: p.width }, height: { max: p.height }, frameRate: { max: p.fps } }).catch(() => {}); fitScreen(); },
   };
 }
 const speaking = (r?: RTCRtpReceiver) => (r?.getSynchronizationSources?.()[0]?.audioLevel ?? 0) > TALK;

@@ -5,7 +5,7 @@ import { screenPlan, type Taste } from "./live-fit";
  * The picture is made once and the same copy goes to everybody. Letting the browser make one for each student was measured on a
  * MacBook Air: 12 students took all eight cores and arrived at 2 pictures a second. Made once, it takes about a tenth of one core.
  */
-export const DIRECT_MOST = 15;
+export const DIRECT_MOST = 40;
 /** Tabs that carry video introduce themselves under names of their own, so the lab's connections never answer them. */
 export const VIDEO_TAB = "v-";
 export const isVideoTab = (person: string) => person.split(".").at(-1)!.startsWith(VIDEO_TAB);
@@ -55,10 +55,17 @@ export function joiner() {
 }
 
 export interface Person { id: string; name: string; teacher: boolean; mic: boolean; speaking: boolean; /** Their turn among the raised hands, from 1. */ hand: number }
+/** What people can throw into the class with one tap: a picture that floats up, or a few words with their name. */
+export const CHEERS = { clap: "👏", heart: "❤️", laugh: "😂", party: "🎉", wow: "🤯", up: "👍" } as const;
+export const SAYS = { question: ["🙋", "I have a question"], slow: ["🐢", "A little slower, please"], again: ["🔁", "Please say that again"], got: ["💡", "Got it!"] } as const;
+export type Cheer = keyof typeof CHEERS | keyof typeof SAYS;
+export const isCheer = (x: unknown): x is Cheer => typeof x === "string" && (Object.hasOwn(CHEERS, x) || Object.hasOwn(SAYS, x));
+/** One person can't flood the class: anything faster than this is dropped. */
+export const CHEER_GAP_MS = 250;
 /** What a student's browser may say to the teacher's. `id` is only listened to from somebody who teaches the class. */
-export type Up = { t: "hand" | "mic"; on: boolean } | { t: "key" } | { t: "lower"; id: string } | { t: "mute"; id: string };
+export type Up = { t: "hand" | "mic"; on: boolean } | { t: "key" } | { t: "cheer"; k: Cheer } | { t: "lower"; id: string } | { t: "mute"; id: string };
 /** What the teacher's says back. `slow` means this one connection isn't keeping up. */
-export type Down = { t: "all"; people: Person[] } | { t: "lower" } | { t: "mute" } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" } | { t: "end" };
+export type Down = { t: "all"; people: Person[] } | { t: "cheer"; name: string; k: Cheer } | { t: "lower" } | { t: "mute" } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" } | { t: "end" };
 export type Show = { codec: string; w: number; h: number } | { off: true };
 
 const parse = (raw: unknown, most: number): Record<string, unknown> | null => {
@@ -70,6 +77,7 @@ const isId = (x: unknown): x is string => typeof x === "string" && x.length <= 4
 export function readUp(raw: unknown): Up | null {
   const m = parse(raw, 300);
   if (m?.t === "key") return { t: "key" };
+  if (m?.t === "cheer") return isCheer(m.k) ? { t: "cheer", k: m.k } : null;
   if ((m?.t === "hand" || m?.t === "mic") && typeof m.on === "boolean") return { t: m.t, on: m.on };
   return (m?.t === "lower" || m?.t === "mute") && isId(m.id) ? { t: m.t, id: m.id } : null;
 }
@@ -77,6 +85,7 @@ export function readDown(raw: unknown): Down | null {
   const m = parse(raw, 60_000);
   if (m?.t === "lower" || m?.t === "mute" || m?.t === "moved" || m?.t === "bye" || m?.t === "end") return { t: m.t };
   if (m?.t === "slow") return { t: "slow", on: m.on === true };
+  if (m?.t === "cheer") return isCheer(m.k) && typeof m.name === "string" ? { t: "cheer", k: m.k, name: m.name.slice(0, 80) } : null;
   if (m?.t !== "all" || !Array.isArray(m.people) || m.people.length > 200) return null;
   const people = (m.people as (Partial<Record<keyof Person, unknown>> | null)[]).flatMap((p) => (p && isId(p.id) && typeof p.name === "string" ? [{ id: p.id, name: p.name.slice(0, 80), teacher: p.teacher === true, mic: p.mic === true, speaking: p.speaking === true, hand: Number.isSafeInteger(p.hand) ? (p.hand as number) : 0 }] : []));
   return { t: "all", people };

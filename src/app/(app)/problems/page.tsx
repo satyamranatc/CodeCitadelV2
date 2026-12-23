@@ -23,11 +23,11 @@ export const metadata: Metadata = { title: "Practice" };
 
 export default async function Problems({ searchParams }: PageProps<"/problems">) {
   const user = await openLabs();
-  if (!user) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
+  if (!user) return <><PageHeader title="Practice" art={<RoadArt name="code" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
-  if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
+  if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="code" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const sp = await searchParams, { stage } = sp, staff = isStaffRole(user.role);
-  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="blocks" />} lead={`The workbook of small programs. ${user.role === "management" ? "See how far each class is." : "Give questions from it as homework inside a class."}`}><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
+  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="code" />} lead={`The workbook of small programs. ${user.role === "management" ? "See how far each class is." : "Give questions from it as homework inside a class."}`}><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
   const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user)]), now = b.stages[b.shown]!;
   const mine = staff ? [] : await Batch.find({ students: user.id, archivedAt: null }).select("subjectId").sort({ createdAt: -1 }).lean<BatchDoc[]>(), onNow = [...(await syllabusOf(mine.map((c) => ({ id: String(c._id), subjectId: c.subjectId })), user)).values()].flatMap((x) => partNow(x) ?? []).filter((p) => p.links.some((l) => l.label === "Practise"));
   // One level is unfolded when the page arrives: the one being worked on.
@@ -35,7 +35,7 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   return (
     <>
       {staff && <BackToManage href="/problems" />}
-      <PageHeader title="Practice" art={<RoadArt name="blocks" />} lead="Solve one small program at a time. Start anywhere: every section is open." />
+      <PageHeader title="Practice" art={<RoadArt name="code" />} lead="Solve one small program at a time. Start anywhere: every section is open." />
       {!staff && <div className={cx("mb-4 grid grid-cols-1 gap-4", mayBattle(user) && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
         <Panel className="flex flex-col overflow-hidden">
           <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-5 p-5 sm:p-7">

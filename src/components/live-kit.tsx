@@ -3,10 +3,12 @@ import { ConnectionQuality, ConnectionState, DisconnectReason, LocalVideoTrack, 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cameraPlan, screenPlan } from "@/lib/live-fit";
-import { muteStudents } from "@/server/actions/live";
+import { CHEER_GAP_MS, isCheer } from "@/lib/live-direct";
+import { muteStudents, sendDirect } from "@/server/actions/live";
 import CitadelLiveScreen, { handUp, type ScreenProps } from "./citadel-live-screen";
 import { useAction } from "./client";
 import { HERE_MS, MOVED, REFUSED, shareRefused, taste, tellPresence, type Call, type Tile } from "./live-call";
+import { showCheer } from "./live-cheer";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 
 const encode = (o: object) => new TextEncoder().encode(JSON.stringify(o));
@@ -27,7 +29,7 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
   useEffect(() => { here.current = page; });
 
   useEffect(() => {
-    let gone = false, joined = false, drawing = 0;
+    let gone = false, joined = false, drawing = 0, asking = false; const cheered = new Map<string, number>();
     const raised = hands.current, like = taste();
     // Voices live outside the picture, so moving that from window to window is never heard.
     const bin = document.createElement("div"); bin.hidden = true; document.body.append(bin);
@@ -57,7 +59,8 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
       .on(RoomEvent.AudioPlaybackStatusChanged, () => setSilent(!r.canPlaybackAudio))
       .on(RoomEvent.DataReceived, (bytes, p) => {
         if (!p) return;
-        let said: { hand?: unknown; lower?: unknown } | null; try { said = JSON.parse(new TextDecoder().decode(bytes)) as typeof said; } catch { return; }
+        let said: { hand?: unknown; lower?: unknown; cheer?: unknown } | null; try { said = JSON.parse(new TextDecoder().decode(bytes)) as typeof said; } catch { return; }
+        if (isCheer(said?.cheer)) { const now = Date.now(); if (now - (cheered.get(p.identity) ?? 0) >= CHEER_GAP_MS) { cheered.set(p.identity, now); showCheer(said.cheer, p.name || "Someone", canTeach); } return; }
         const on = said?.hand, mine = r.localParticipant.identity;
         // Who is a teacher is written in their pass, which our server signed, so no student can lower someone's hand.
         if (said?.lower === true && isTeacher(p) && raised.delete(mine)) { void tellHand(); return sync(); }
@@ -82,7 +85,7 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
         const res = await fetch(`/api/classrooms/${classId}/live/token`, { method: "POST" }), d = (await res.json().catch(() => ({}))) as { token?: string; url?: string; message?: string };
         if (gone) return;
         if (!res.ok || !d.token || !d.url) throw new Error(d.message ?? "The live screen didn’t open.");
-        await r.connect(d.url, d.token);
+        asking = true; await r.connect(d.url, d.token); asking = false;
         // Left while it was connecting: nobody may stay in the room as a ghost.
         if (gone) return void r.disconnect();
         joined = true; setState("on"); setSilent(!r.canPlaybackAudio); draw();
@@ -91,6 +94,9 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
       } catch (err) {
         if (gone) return;
         console.warn("[live video]", err);
+        // The free minutes are used up, or LiveKit is down. The class moves to the road that needs no company, for everybody.
+        if (asking && canTeach && (await sendDirect({ id: classId }).catch(() => null))?.ok) { setWhy("Opening the live screen another way."); return here.current?.told(); }
+        if (gone) return;
         setWhy(err instanceof Error && !("code" in err) ? err.message : "The live screen didn’t open. Check your connection and try again."); setState("off");
       }
     })();
@@ -124,11 +130,12 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
     setTiles((all) => all.map((t) => (t.me ? { ...t, hand: up ? hands.current.size : 0 } : t)));
     await r.localParticipant.publishData(encode({ hand: up }), { reliable: true });
   }, () => "That didn’t reach the class. Try again.");
+  const cheer: Call["cheer"] = (k) => { const p = room.current?.localParticipant; if (!p) return; showCheer(k, p.name || "You", false); void p.publishData(encode({ cheer: k }), { reliable: true }).catch(() => {}); };
   const lower = (id: string) => void room.current?.localParticipant.publishData(encode({ lower: true }), { reliable: true, destinationIdentities: [id] }).catch(() => {});
 
 
   return {
-    state, why, weak, tiles, silent, busy: busy || muting.pending, cameras: true, mic: () => void mic(), cam: () => void cam(), share: () => void share(), hand: () => void hand(), lower, mute: (student) => muting.run(() => muteStudents({ id: classId, ...(student && { student }) })),
+    state, why, weak, tiles, silent, busy: busy || muting.pending, cameras: true, mic: () => void mic(), cam: () => void cam(), share: () => void share(), hand: () => void hand(), cheer, lower, mute: (student) => muting.run(() => muteStudents({ id: classId, ...(student && { student }) })),
     hear: () => void room.current?.startAudio().then(() => setSilent(false)).catch(() => {}), again: () => { setState("connecting"); setRound((n) => n + 1); }, device: (kind, id) => room.current?.switchActiveDevice(kind, id) ?? Promise.resolve(),
     // Applies to the camera at once. A shared screen takes it the next time it is shared.
     light: (on) => { const plan = cameraPlan(canTeach, on), t = room.current?.localParticipant.getTrackPublication(Track.Source.Camera)?.track; if (t instanceof LocalVideoTrack) void t.restartTrack({ resolution: { width: plan.width, height: plan.height, frameRate: plan.fps } }).catch(() => {}); },

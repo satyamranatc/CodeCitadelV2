@@ -18,7 +18,7 @@ const STILL_MS = 220, SHARPEN = 3, KEY_GAP_MS = 1500;
 /** Turns the shared screen into one stream of small pictures, whoever is watching. */
 export class ScreenSender {
   private enc: VideoEncoder | null = null; private reader: ReadableStreamDefaultReader<VideoFrame> | null = null; private last: VideoFrame | null = null;
-  private codec = 0; private size = ""; private wantKey = true; private keyAt = 0; private due = 0; private timer: ReturnType<typeof setTimeout> | undefined; private left = 0; private time = 0; private closed = false; private setting = false;
+  private codec = 0; private size = ""; private wantKey = true; private keyAt = 0; private due = 0; private timer: ReturnType<typeof setTimeout> | undefined; private left = 0; private time = 0; private closed = false; private setting = false; private worked = false; private ever = false;
   show: Show | null = null;
   constructor(readonly track: MediaStreamTrack, private plan: Plan, private out: { show: (s: Show) => void; piece: (all: Uint8Array<ArrayBuffer>[], key: boolean) => void; broke: () => void }) { void this.run(); }
 
@@ -46,13 +46,19 @@ export class ScreenSender {
       const config: VideoEncoderConfig = { codec, width: w, height: h, framerate: this.plan.fps, bitrate: this.plan.bitrate, latencyMode: "realtime", hardwareAcceleration, ...(codec.startsWith("avc1") && { avc: { format: "annexb" } }) };
       if (!(await VideoEncoder.isConfigSupported(config).catch(() => null))?.supported) continue;
       if (this.closed) return false;
-      if (this.enc?.state !== "configured") this.enc = new VideoEncoder({ output: (k) => { const b = new Uint8Array(k.byteLength); k.copyTo(b); this.out.piece(cut(b, k.type === "key"), k.type === "key"); }, error: () => { this.enc = null; this.size = ""; this.codec++; this.wantKey = true; this.left = SHARPEN; this.wait(50); } });
+      if (this.enc?.state !== "configured") this.enc = new VideoEncoder({ output: (k) => { this.worked = this.ever = true; const b = new Uint8Array(k.byteLength); k.copyTo(b); this.out.piece(cut(b, k.type === "key"), k.type === "key"); }, error: (e) => {
+        // Chrome takes an encoder back when a screen behind other windows hasn't moved for a minute. There is nothing wrong with it, so the same one is opened again.
+        if (e.name !== "QuotaExceededError" && !this.worked) this.codec++;
+        this.enc = null; this.size = ""; this.worked = false; this.wantKey = true; this.left = SHARPEN; this.wait(50);
+      } });
       this.enc.configure(config); this.size = size; this.wantKey = true;
       const show = { codec, w, h };
       if (JSON.stringify(show) !== JSON.stringify(this.show)) { this.show = show; this.out.show(show); }
       return true;
     }
-    this.out.broke(); return false;
+    // It has worked on this computer, so it will again: a share only ends when the teacher ends it.
+    if (this.ever) { this.codec = 0; this.left = SHARPEN; this.wait(1000); } else this.out.broke();
+    return false;
   }
   private async send() {
     if (this.setting || !this.last || this.closed) return;

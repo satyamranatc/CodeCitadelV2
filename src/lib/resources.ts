@@ -11,7 +11,7 @@ export const RESOURCES: Resource[] = [
   ...notes.map((s): Resource => ({ href: `/notes/${s.slug}`, title: `${s.name} notes`, about: LOOKS[s.slug]?.[1] ?? "", kind: "Notes", art: LOOKS[s.slug]?.[0] ?? "books" })),
   ...INTERVIEW_TRACKS.map((t): Resource => ({ href: `/interview-prep/${t.slug}`, title: `${t.shortTitle} interview questions`, about: `${t.questions.length} questions with answers.`, kind: "Interview", art: t.art })),
   { href: "/career/interview", title: "Practice interview", about: "Talk with an interviewer and get a report.", kind: "Interview", art: "bubble" },
-  { href: "/problems", title: "Coding practice", about: "Small programs, from the first line up.", kind: "Practice", art: "blocks" },
+  { href: "/problems", title: "Coding practice", about: "Small programs, from the first line up.", kind: "Practice", art: "code" },
   { href: "/design", title: "Design practice", about: "Copy real designs in HTML and CSS.", kind: "Practice", art: "palette" },
   { href: "/data-lab/sql", title: "SQL practice", about: "Questions on a real database.", kind: "Practice", art: "database" },
   { href: "/data-lab/python", title: "pandas and charts practice", about: "Open a messy file and find the answer.", kind: "Practice", art: "panda" },
