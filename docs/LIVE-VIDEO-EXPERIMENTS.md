@@ -1,21 +1,21 @@
 # Live video: every road we looked at
 
-Branch `experiment/direct-screen-share`, 23 December 2026. **`main` stays on LiveKit.** Nothing here is live.
+23 December 2026. **Classes of up to 15 students go browser to browser, larger ones through LiveKit.** To send every class through LiveKit again, set `DIRECT_MOST` to 0 in `src/lib/live-direct.ts`.
 
 The need: 12 batches a day of 6 to 12 students, for free, inside CodeCitadel, screen and voice only. No faces, nothing recorded.
 That is about 1,87,000 participant minutes a month (10 people, 60 minutes, 12 classes, 26 days).
 
 | Road | Cost | Result |
 |---|---|---|
-| LiveKit Cloud, free plan | ₹0 | 5,000 minutes a month, less than one day of classes. **Used on `main`.** |
+| LiveKit Cloud, free plan | ₹0 | 5,000 minutes a month, less than one day of classes. **Used for classes of more than 15.** |
 | LiveKit Ship plan | from $50 a month | Works as it is. Not tried. |
 | LiveKit on a free Oracle server | ₹0 | 2 cores, 12 GB, 10 TB a month. Oracle may take back an idle server. Not tried. |
-| LiveKit on Hostinger KVM 2 | ₹799 a month for 24 months paid at once, then ₹1,199 | 8 TB a month, server in India. Not tried. The best next step if this branch isn't enough. |
+| LiveKit on Hostinger KVM 2 | ₹799 a month for 24 months paid at once, then ₹1,199 | 8 TB a month, server in India. Not tried. The best next step if browser to browser isn't enough. |
 | Cloudflare Realtime | 1,000 GB free, then $0.05 per GB | Needs new video code. Not tried. |
 | YouTube Live from the browser (DASH) | ₹0 | YouTube accepts WebM and its server answers a browser's request. No real stream was sent. About 10 to 30 seconds late (a guess), and students can't speak. |
 | Google Meet inside the site | ₹0 | Not possible: Meet refuses to open inside another site. Free meetings of 3 or more end at 60 minutes. |
 | Video through Vercel | 1 TB in Pro | Not tried. We would use 1 to 2 TB, on top of the website. |
-| **Browser to browser (this branch)** | ₹0 | **Works. Measured below.** |
+| **Browser to browser** | ₹0 | **Works. Measured below.** |
 
 ## Measured on the MacBook Air M2, 12 viewers on the same Mac
 
@@ -26,10 +26,10 @@ Percent of one core; the Mac has eight, so 800% is everything. The first three r
 | One video made for each student (the usual WebRTC way), 2560 x 1440 | 797% | 2 pictures a second at 6 students, and less at 12 |
 | Made once, VP8, same copy to all | 39% | all of it |
 | Made once, H.264 on the Mac's chip, same copy to all | 16% | all of it, about 1 Mbps for each student |
-| The real Live Class page on this branch, sharing, nobody watching | 18% | |
+| The real Live Class page, sharing, nobody watching | 18% | |
 | **The real Live Class page, 12 students** | **34%** | **2560 x 1440, 15 pictures a second for each of the 12** |
 
-## How this branch works
+## How browser to browser works
 
 - Vercel only introduces the browsers (`/api/live/[id]/peer`). Screen and voice then go straight from the teacher to each student, encrypted, and are never stored.
 - `screen-codec.ts` makes the picture once (H.264 on the chip, or VP8) and rebuilds it for students. `direct-call.ts` holds the connections, mixes the voices and connects again by itself. `live-direct.ts` has the rules: quality by class size, and checks on messages from other browsers.
@@ -62,4 +62,5 @@ Slow internet was made on the Mac itself, by leading the video through a small p
 
 - A real iPhone, a real Android phone, Windows, Firefox, mobile data, and a real home upload. The picture above needed 9 Mbps for 12 students; a video or fast scrolling may need 15 to 18.
 - The Cloudflare relay with a real key. Only our side is tested (`tests/turn.test.ts`). Without it, some students on mobile data or office networks may not get the video.
+- Several classes at the same time. Each uses its own teacher's upload, so teachers on one Wi-Fi share that upload.
 - Sharing from Safari or Firefox. Teachers need Chrome, Edge or our app.
