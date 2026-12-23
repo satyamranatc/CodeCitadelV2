@@ -22,6 +22,7 @@ export const Trophy = icon(P.TrophyIcon, P.TrophySolidIcon), Users = icon(P.User
 export const Briefcase = icon(P.BriefcaseJobIcon, P.BriefcaseJobSolidIcon), Mic = icon(P.MicOnIcon, P.MicOnSolidIcon), Video = icon(P.VideoCallIcon, P.VideoCallSolidIcon), Volume = icon(P.VolumeTwoIcon, P.VolumeTwoSolidIcon), Upload = icon(P.UploadUpIcon);
 export const Brush = icon(P.PaintBrushIcon, P.PaintBrushSolidIcon), Bulb = icon(P.BulbOnIcon, P.BulbOnSolidIcon);
 export const Dumbbell = icon(P.DumbbellIcon, P.DumbbellSolidIcon), Lock = icon(P.LockCloseIcon, P.LockCloseSolidIcon), Flame = icon(P.FireIcon, P.FireSolidIcon);
+export const Repeat = icon([["path", { d: "M17 3l3.5 3.5L17 10M20 6.5H8a4 4 0 0 0-4 4V12M7 21l-3.5-3.5L7 14M4 17.5h12a4 4 0 0 0 4-4V12", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }]]);
 export const Database = icon(P.DatabaseIcon), Share = icon(P.Share01Icon, P.Share01SolidIcon);
 
 /* Drawn here in the same line, because the free set has none of these. */

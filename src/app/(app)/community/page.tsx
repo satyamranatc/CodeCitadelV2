@@ -2,6 +2,8 @@ import { Bell, MessageCircle, Users } from "@/components/icons";
 import type { Metadata } from "next";
 import { isValidObjectId } from "mongoose";
 import { Feed, PeopleRow, TeacherList } from "@/components/community";
+import { WinnerRow } from "@/components/winners";
+import { winners } from "@/server/leaderboard";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { Choices, cx, Empty, PageHeader } from "@/components/ui";
@@ -40,11 +42,12 @@ export default async function Community({ searchParams }: PageProps<"/community"
   const query: Record<string, string> = tag ? { tag } : by ? { by } : kind ? { kind } : { tab, ...(tab === "placement" && company ? { company } : {}), ...(tab === "placement" && subject ? { subject } : {}), ...(type && { type }) };
   const listed = tab === "teachers" && !tag && !by && !kind;
   const isPlacementTab = tab === "placement" && !tag && !by && !kind;
-  const [first, following, teachers, pMeta] = await Promise.all([
+  const [first, following, teachers, pMeta, best] = await Promise.all([
     feed(user, query),
     followingPeople(user.id),
     listed ? allTeachers(user) : [],
     isPlacementTab || user.role === "management" || user.role === "admin" ? placementMeta() : Promise.resolve({ companies: [], subjects: [], allSubjects: [] }),
+    tab === "all" && !tag && !by && !kind ? winners().catch(() => null) : null,
   ]);
   const canPostPlacement = user.role === "management" || user.role === "admin";
   const staff = isStaffRole(user.role), empty = (staff && EMPTY_STAFF[tab]) || (canPostPlacement && tab === "placement" ? ["No placement updates yet", "Share the first hiring drive or selection."] : EMPTY[tab]);
@@ -61,6 +64,7 @@ export default async function Community({ searchParams }: PageProps<"/community"
       <PageHeader title={tag ? `#${tag}` : "Community"} art={<RoadArt name="network" />}><Link href="/community/groups" aria-label="Groups" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Users className="size-5" /></Link><Link href="/messages" aria-label="Messages" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><MessageCircle className="size-5" /></Link><Link href="/community/activity" aria-label="Activity" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Bell className="size-5" /></Link></PageHeader>
       {tag ? <p className="-mt-4 mb-5"><Link href="/community" className="font-medium text-brand-strong hover:underline">See all posts</Link></p>
         : <><PeopleRow me={{ id: user.id, name: user.name, photo: user.photo }} following={following} selectedBy={by} />
+          {best && <WinnerRow {...best} me={user.id} />}
           {chosen && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm"><span>Showing posts by <strong className="font-semibold">{chosen.name}</strong></span><span className="flex items-center gap-3"><Link href={`/community/people/${chosen.id}`} className="font-medium text-brand-strong hover:underline">View profile</Link><Link href="/community" className="font-medium text-muted hover:text-ink">Show all</Link></span></div>}
           <nav aria-label="Posts to show" className="mb-5 flex overflow-x-auto border-b border-line [scrollbar-width:none]">{TABS.map(([t, label]) => <Link key={t} href={t === "all" ? "/community" : `/community?tab=${t}`} aria-current={!by && t === shownTab ? "page" : undefined} className={cx("flex min-h-11 flex-1 shrink-0 items-center justify-center px-2 border-b-2 font-medium whitespace-nowrap transition-colors", !by && t === shownTab ? "border-brand text-brand-strong" : "border-transparent text-muted hover:text-ink")}>{label}</Link>)}</nav>
           {shownTab === "teachers" && !by && <div className="mb-5"><Choices label="From teachers" items={[{ href: "/community?tab=teachers", on: !isPicks, label: "Everything" }, { href: picksUrl(), on: isPicks, label: "Recommendations" }]} /></div>}

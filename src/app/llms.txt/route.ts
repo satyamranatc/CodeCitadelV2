@@ -41,6 +41,7 @@ ${ready.map((s) => `### ${s.name}\n\n${written(s).map((c) => `- [${c.title}](${S
 - [Home](${SITE_URL}/): what CodeCitadel does, and common questions
 - [Verify a certificate](${SITE_URL}/verify): check a certificate number
 - [Ask for a call](${SITE_URL}/callback): ask The Prime Step to call you
+- [Hire from CodeCitadel](${SITE_URL}/hire): companies say who they are looking for
 - [The Prime Step](${PRIME_STEP}): the institute, its courses and fees
 - [${AUTHOR.name}](${AUTHOR.url}): who built and manages CodeCitadel
 `;

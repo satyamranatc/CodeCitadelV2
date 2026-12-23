@@ -1,3 +1,4 @@
+import type { PostFile } from "./post-files";
 import type { PickMeta } from "./picks";
 import type { BattleKind, Tally } from "./battle";
 import type { Part } from "./design/compare";
@@ -227,7 +228,11 @@ export interface AnnouncementDoc {
   _id: Id; title: string; message: string; targetRole: "all" | "teacher" | "student";
   createdBy: Id; batchId?: Id; createdAt: Date;
   liveMeta?: { sessionId: Id; status: "live" | "ended"; timeLabel?: string } | null;
+  /** Photos and PDFs on it, in the order the teacher put them. */
+  files?: PostFile[];
 }
+/** One photo or PDF of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
+export interface ClassFileDoc { _id: Id; batch: Id; owner: Id; kind: PostFile["kind"]; name: string; bytes: number; width?: number; height?: number; cloud: boolean; posted: boolean; data?: Buffer; createdAt: Date }
 export interface CertificateDoc {
   _id: Id; certificateId: string; studentName: string; courseName: string; issueDate: Date;
   duration: string; grade: string; instituteName: string; remarks: string;
@@ -236,6 +241,7 @@ export interface CertificateDoc {
 export interface CallbackDoc {
   _id: Id; name: string; classOrSchool: string; contactNumber: string; address: string;
   message: string; status: "pending" | "contacted" | "resolved"; adminNotes: string; createdAt: Date;
+  kind?: "student" | "company"; email?: string; /** What a company is hiring for, and how many. */ roles?: string; openings?: number | null; /** Who in the office wrote it down. Missing when it came from the website. */ addedBy?: string;
 }
 export interface NoteDoc {
   _id: Id; batch: Id; teacher: Id; date: Date; title: string; summary: string; keyPoints: string[];
@@ -302,12 +308,12 @@ export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: st
 
 export type PostKind = "talk" | "built" | "found" | "help" | "win" | "placement" | "pick";
 export interface PlacementMeta { company: string; subject: string; link?: string }
-export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean } | null; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; createdAt: Date }
+export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean } | null; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** Came with a long list: on the profile and under Recommendations, not in the main feed. */ quiet?: boolean; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; /** The post this one passes on. */ repost?: Id | null; /** Passed on without a word of its own. */ plain?: boolean; /** How many people passed this one on. */ reposts?: number; createdAt: Date }
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface SocialLinks { github?: string; linkedin?: string; x?: string; instagram?: string }
-export interface MemberDoc { _id: Id; bio: string; link?: string; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+export interface MemberDoc { _id: Id; bio: string; link?: string; /** A heading for this person's own recommendations. */ picks?: { title: string; about: string }; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
 /** One for each pair of people. Its id is both ids in order, so a pair can never have two. `unread` and `cleared` are kept by person. */
 export interface ChatDoc {
   _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;
@@ -317,7 +323,7 @@ export interface ChatMessageDoc { _id: Id; chat: string; from: Id; text: string;
 export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }
 /** A copy of what was reported and the few messages before it. Taking a message back doesn't take it out of a report. */
 export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; before: { mine: boolean; text: string }[]; sentAt: Date; createdAt: Date }
-export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow"; post: Id | null; at: Date; /** The words of a reply. */ text?: string }
+export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow" | "repost"; post: Id | null; at: Date; /** The words of a reply. */ text?: string }
 
 /* ---- Exam feedback ---- */
 export interface FeedbackContent {

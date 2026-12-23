@@ -273,6 +273,7 @@ export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema(
     }, noId),
     default: null,
   },
+  files: { type: [new Schema({ id: { type: String, required: true }, kind: { type: String, enum: ["photo", "pdf"] }, name: str(), bytes: num(), width: Number, height: Number }, noId)], default: undefined },
 }, timestamps));
 
 export const Certificate = model<T.CertificateDoc>("Certificate", new Schema({
@@ -288,6 +289,8 @@ export const CallbackRequest = model<T.CallbackDoc>("CallbackRequest", new Schem
   name: { type: String, required: true }, classOrSchool: { type: String, required: true },
   contactNumber: { type: String, required: true }, address: str(), message: str(),
   status: { type: String, enum: ["pending", "contacted", "resolved"], default: "pending" }, adminNotes: str(),
+  // For a company, `classOrSchool` is the company and `name` is the person to call. Older rows have none of these and are students.
+  kind: { type: String, enum: ["student", "company"] }, email: String, roles: String, openings: Number, addedBy: String,
 }, timestamps));
 
 /** Read-only here for now. See docs/NOTES_MODULE_PLAN.md. */
@@ -345,21 +348,28 @@ export const Post = model<T.PostDoc>("CommunityPost", new Schema({
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
   placement: { type: new Schema({ company: str(), subject: str(), link: str() }, noId), default: null },
   pick: { type: new Schema({ type: { type: String, enum: PICKS }, title: str(), link: str(), why: str() }, noId), default: null },
+  repost: { type: Ref, default: undefined }, plain: { type: Boolean, default: undefined }, reposts: { type: Number, default: undefined }, quiet: { type: Boolean, default: undefined },
 }, timestamps), "communityposts");
 /** Another app sharing this database saves its own kind of post here, with `content` in place of `text`. Every list of posts asks for this, so only ours are read. */
-export const OUR_POST = { text: { $type: "string" as const } };
+export const OUR_POST = { text: { $type: "string" as const }, plain: { $ne: true } };
+/** The same, with reposts that have no words of their own. Only the feed shows those: nobody wrote anything, so nothing else counts them as a post. */
+export const FEED_POST = { text: OUR_POST.text };
+/** Leaves out what was added as part of a long list, so forty recommendations at once never bury what people wrote. */
+export const NOT_QUIET = { quiet: { $ne: true } };
 export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
   post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, reports: [Ref],
 }, timestamps), "communityreplies");
 /** Photos are small JPEGs made in the browser. Kept apart from posts so reading a feed never loads them. */
 export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false } }, timestamps), "communityimages");
+/** Photos and PDFs on class announcements. Kept apart from the shared announcements, so opening a class never loads them. */
+export const ClassFile = model<T.ClassFileDoc>("ClassFile", new Schema({ batch: ref("Batch"), owner: ref("User"), kind: { type: String, enum: ["photo", "pdf"], required: true }, name: str(), bytes: num(), width: Number, height: Number, cloud: { type: Boolean, default: false }, posted: { type: Boolean, default: false }, data: Buffer }, timestamps).index({ posted: 1, createdAt: 1 }), "classfiles");
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, strikes: [Date], seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), picks: { type: new Schema({ title: str(), about: str() }, noId), default: undefined }, socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, strikes: [Date], seenAt: Date,
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
-  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
+  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow", "repost"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
 }), "communitynotices");
 
 /* Private messages. Only the two people in a chat are ever sent its messages. Teachers see a message only when one of the two reports it. */

@@ -2610,6 +2610,340 @@
   "minutes": 63
  },
  {
+  "slug": "pandas",
+  "name": "NumPy, Pandas and Matplotlib",
+  "chapters": [
+   {
+    "slug": "three-friends-of-data",
+    "title": "NumPy, Pandas and Matplotlib: Who Does What",
+    "about": "Three libraries that every data job starts with, what each one is for, and your first answer and chart in ten lines.",
+    "covers": [
+     "Why not just Excel?",
+     "Three friends, three jobs",
+     "Meet the café",
+     "Your first answer",
+     "Your first chart",
+     "Where do I write this?",
+     "The road ahead",
+     "Check yourself"
+    ],
+    "part": "The idea",
+    "body": true
+   },
+   {
+    "slug": "numpy-arrays",
+    "title": "NumPy Arrays: Numbers in Bulk",
+    "about": "Why a normal list is too slow and too shy for maths, and how an array does a million sums in one line.",
+    "covers": [
+     "The trouble with lists",
+     "How much faster?",
+     "Making arrays",
+     "Ask an array who it is",
+     "Picking numbers out",
+     "One type for everybody",
+     "A slice is a window, not a copy",
+     "Changing the shape",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "NumPy",
+    "body": true
+   },
+   {
+    "slug": "numpy-maths-and-masks",
+    "title": "NumPy Maths: Totals, Conditions and Chance",
+    "about": "Adding up by row or by column, picking numbers by a condition, and the one word that confuses everybody: axis.",
+    "covers": [
+     "Two arrays, one sum",
+     "Numbers that describe numbers",
+     "Axis, once and for all",
+     "Picking by a condition: the mask",
+     "This or that: np.where",
+     "Broadcasting: small meets big",
+     "Chance that can be repeated",
+     "Missing numbers",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "NumPy",
+    "body": true
+   },
+   {
+    "slug": "dataframes-and-files",
+    "title": "DataFrames: Opening a File and Looking Around",
+    "about": "What a DataFrame is, how to open a CSV or an Excel file, and the five looks you take before you calculate anything.",
+    "covers": [
+     "A table with a memory",
+     "Opening a file",
+     "The five looks",
+     "Types decide what you can do",
+     "When the file is stubborn",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "choosing-rows-and-columns",
+    "title": "Choosing Rows and Columns",
+    "about": "Square brackets, loc, iloc and conditions: how to take exactly the part of a table you need.",
+    "covers": [
+     "Columns: by name",
+     "Rows: by a condition",
+     "The same in friendly words: query",
+     "Rows and columns together: loc",
+     "loc or iloc?",
+     "Sorting, and the best few",
+     "Name tags of your own",
+     "Changing only some cells",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "new-columns",
+    "title": "New Columns: Calculating With a Table",
+    "about": "Totals, labels and groups like “cheap” and “costly”, without a single loop.",
+    "covers": [
+     "A column out of columns",
+     "Several at once: assign",
+     "Look it up: map",
+     "If this, then that",
+     "Numbers into boxes: cut and qcut",
+     "apply: when nothing else helps",
+     "Ranks and shares",
+     "Renaming and tidying up",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "cleaning-messy-data",
+    "title": "Cleaning Messy Data",
+    "about": "Gaps, repeats, spelling and numbers that are really words. The least glamorous part of the job, and the biggest.",
+    "covers": [
+     "A typical Monday file",
+     "Step 1: words into one spelling",
+     "Step 2: words into numbers",
+     "Step 3: away with the repeats",
+     "Step 4: values that can’t be true",
+     "Step 5: the gaps",
+     "The gaps in our café",
+     "Strange numbers: the outliers",
+     "Lock the door behind you",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "text-and-dates",
+    "title": "Working With Text and Dates",
+    "about": "Two small keywords, .str and .dt, that take names, phone numbers and calendars apart.",
+    "covers": [
+     ".str: a tool for every word",
+     "Searching inside words",
+     "Taking out a pattern",
+     ".dt: a calendar for every date",
+     "The Indian date trap",
+     "Calculating with dates",
+     "Choosing a time",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "grouping-and-counting",
+    "title": "Grouping: Answers per Item, per Month, per Person",
+    "about": "Whenever a question has the word “per” or “each” in it, the answer is groupby.",
+    "covers": [
+     "Split, calculate, put together",
+     "Several answers at once",
+     "count or size?",
+     "Two groups",
+     "The gaps vanish",
+     "Only some groups",
+     "transform: the answer back to every row",
+     "Best in each group",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "joining-tables",
+    "title": "Joining Tables",
+    "about": "One table knows the order, another knows the category. merge brings them together, and shows you who was left alone.",
+    "covers": [
+     "Why data lives in pieces",
+     "Who may stay? Four kinds of join",
+     "Who has no partner?",
+     "The trap that doubles your money",
+     "When the names are different",
+     "Under each other: concat",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "pivot-tables-and-reshaping",
+    "title": "Pivot Tables: Rows Into Columns and Back",
+    "about": "The table your boss wants to read is rarely the table a computer wants to calculate with. Here you turn one into the other.",
+    "covers": [
+     "Long and wide",
+     "Your first pivot table",
+     "With totals at the edge",
+     "Only counting: crosstab",
+     "Back again: melt",
+     "stack and unstack",
+     "Which shape when?",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "time-series",
+    "title": "Time: Per Week, Per Month and the Trend",
+    "about": "Daily numbers jump up and down like a child on a sofa. resample, rolling and shift show where they are really going.",
+    "covers": [
+     "The date becomes the index",
+     "resample: groupby for time",
+     "Drawing the noise",
+     "rolling: the average that walks along",
+     "shift: compared with last month",
+     "cumsum: the till that fills up",
+     "Which weekday is strong?",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "first-charts",
+    "title": "Matplotlib: Your First Charts",
+    "about": "Figure, axes, and why there seem to be two ways to do everything. After this chapter, every example on the internet makes sense.",
+    "covers": [
+     "Paper and frame",
+     "Two ways that look alike",
+     "Several lines",
+     "Bars",
+     "Dots",
+     "Straight from Pandas",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Matplotlib",
+    "body": true
+   },
+   {
+    "slug": "choosing-the-right-chart",
+    "title": "Which Chart for Which Question?",
+    "about": "Not “which chart looks nice?” but “what do I want to know?”. Five questions, five charts, and one you’d better leave alone.",
+    "covers": [
+     "The question chooses the chart",
+     "Spread: the histogram",
+     "Comparing groups: the box plot",
+     "Two things together: the scatter",
+     "Two categories: the heatmap",
+     "The pie: better not",
+     "Four ways to lie with a chart",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Matplotlib",
+    "body": true
+   },
+   {
+    "slug": "charts-that-tell-a-story",
+    "title": "Charts That Tell a Story",
+    "about": "The same chart, before and after. How to clean up, point at what matters, put several on one sheet and save it sharp.",
+    "covers": [
+     "Before",
+     "After",
+     "An arrow says more than a legend",
+     "Nice numbers and dates on the scale",
+     "Several charts on one sheet",
+     "Colours for everyone",
+     "Your own style, once",
+     "Saving it sharp",
+     "What about Seaborn?",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Matplotlib",
+    "body": true
+   },
+   {
+    "slug": "statistics-for-analysts",
+    "title": "Just Enough Statistics",
+    "about": "Mean, spread, correlation and “is this real or luck?”, explained with a café and without a single Greek letter.",
+    "covers": [
+     "Which middle do you mean?",
+     "How far apart are they?",
+     "Do two things go together? Correlation",
+     "Why you must draw it, too",
+     "Real, or only luck?",
+     "How sure is an average?",
+     "Small groups shout the loudest",
+     "Pocket card",
+     "Check yourself"
+    ],
+    "part": "Put it together",
+    "body": true
+   },
+   {
+    "slug": "project-a-year-in-a-cafe",
+    "title": "Project: A Year in a Café",
+    "about": "From the first look to a one-page report: the whole path a data analyst walks, with 1,500 orders and one real recommendation.",
+    "covers": [
+     "The order",
+     "Step 1: look",
+     "Step 2: is it getting worse?",
+     "Step 3: what goes together with bad ratings?",
+     "Step 4: where does the waiting come from?",
+     "Step 5: what would it bring?",
+     "Step 6: one page",
+     "Your turn",
+     "Check yourself"
+    ],
+    "part": "Put it together",
+    "body": true
+   },
+   {
+    "slug": "cheat-sheet-and-interview",
+    "title": "Cheat Sheet and Interview Questions",
+    "about": "Everything on one page, the errors everyone googles, and the questions that really come up.",
+    "covers": [
+     "NumPy on a card",
+     "Pandas on a card",
+     "Matplotlib on a card",
+     "The same question in SQL and Pandas",
+     "The errors everyone googles",
+     "A small test under time pressure",
+     "Questions about ideas",
+     "Where to go from here"
+    ],
+    "part": "Put it together",
+    "body": true
+   }
+  ],
+  "minutes": 64
+ },
+ {
   "slug": "pyspark",
   "name": "PySpark",
   "chapters": [

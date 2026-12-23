@@ -10,7 +10,8 @@ import { labWeeks, langOf } from "@/lib/labs";
 import { gradeOf, kindsOf } from "@/lib/performance";
 import { GOAL, jokeFor } from "@/lib/unlock";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
-import { dayKey, isPast, youtubeId } from "@/lib/format";
+import { SITE_URL } from "@/lib/site";
+import { dayKey, isPast, plural, youtubeId } from "@/lib/format";
 import { Announcement, Attempt, ClassroomNote, Classwork, Comment, Exam, Submission, User } from "@/lib/models";
 import { UserError } from "@/lib/action";
 import { AuthError, getUser, isStaff, requireUser, type ReadyUser } from "@/lib/session";
@@ -164,7 +165,7 @@ async function classView(user: ReadyUser, id: string, q: URLSearchParams, part?:
     const names = new Map(people.map((u) => [String(u._id), u]));
     return {
       head: { id, name: batch.name, section: batch.section ?? "", room: batch.room ?? "", description: batch.description ?? "", code: canTeach ? batch.code : "", students: batch.students.length, canTeach, canComment: canTeach || batch.studentsCanComment !== false, archived: Boolean(batch.archivedAt), live: Boolean(live) },
-      posts: posts.map((p) => ({ id: String(p._id), author: names.get(String(p.createdBy))?.name ?? "Teacher", photo: names.get(String(p.createdBy))?.photo, at: at(p.createdAt), title: p.message.startsWith(p.title) ? "" : p.title, message: p.message, comments: comments.get(String(p._id)) ?? [] })),
+      posts: posts.map((p) => ({ id: String(p._id), author: names.get(String(p.createdBy))?.name ?? "Teacher", photo: names.get(String(p.createdBy))?.photo, at: at(p.createdAt), title: p.message.startsWith(p.title) ? "" : p.title, message: p.files?.length ? `${p.message}\n\n${plural(p.files.length, "file")} on this one. Open them here: ${SITE_URL}/classes/${id}` : p.message, comments: comments.get(String(p._id)) ?? [] })),
       soon: [
         ...exams.map((e) => { const later = +new Date(e.startDate) > +now; return { key: String(e._id), href: `/exams/${e._id}`, title: e.title, at: iso(later ? e.startDate : e.endDate), when: later ? "opens" as const : e.endDate ? "closes" as const : "open" as const }; }),
         ...due.map((w) => ({ key: String(w._id), href: `/classes/${id}/classwork/${w._id}`, title: w.title, at: iso(w.dueAt), when: "due" as const })),
@@ -324,10 +325,12 @@ async function community(user: ReadyUser, q: URLSearchParams, id?: string, sub?:
   await refuseInExam(user);
   if (!id) {
     const tab = q.get("tab") ?? "all", query = { tab, tag: q.get("tag")?.slice(0, 30) || undefined, by: q.get("by") ?? undefined, before: q.get("before") ?? undefined };
-    return feed(user, query) satisfies Promise<A.FeedPage>;
+    const page = await feed(user, query, false);
+    // The app shows words and nothing inside them, so what a post passes on is written under its words.
+    return { ...page, posts: page.posts.map((p) => (p.repost ? { ...p, text: `${p.text}\n\n${p.repost.author.name}: “${p.repost.text.slice(0, 280)}”` } : p)) } satisfies A.FeedPage;
   }
   if (id === "around") { const [near, unread] = await Promise.all([around(user), unreadChats(user)]); return { ...near, unread } satisfies A.Around; }
-  if (id === "activity") return (await activity(user)).map((r) => ({ ...r, at: at(r.at) })) satisfies A.Activity[];
+  if (id === "activity") return (await activity(user)).flatMap((r) => (r.kind === "repost" ? [] : [{ ...r, kind: r.kind, at: at(r.at) }])) satisfies A.Activity[];
   if (id === "reports") return isStaff(user) ? reported(user) : null;
   if (id === "people" && sub) { const p = await profile(sub, user); return p && ({ ...p, since: at(p.since) } satisfies A.Profile); }
   const post = await onePost(id, user);

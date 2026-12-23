@@ -11,7 +11,8 @@ import { blockedPeople, chatRows, chatWith, findPeople, messagesShut, reportedMe
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
-vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async () => ({ ok: true, why: "" }), screenPhoto: async () => ({ ok: true, why: "" }), askGroq: async () => null }));
+vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async () => ({ ok: true, why: "" }), screenPhoto: async () => ({ ok: true, why: "" }), askGroq: async () => ai }));
+let ai: { text: string } | null = null;
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; } };
@@ -36,6 +37,15 @@ test("a message reaches the other person, is counted once and is cleared by read
   const seen = (await chatWith(ravi, asha.id))!; expect(seen).toMatchObject({ asking: true, messages: [{ mine: false }] });
   await write(ravi, asha, "Hi!"); expect((await chatWith(ravi, asha.id, { after: seen.messages[0]!.id }))!.messages.map((m) => m.text)).toEqual(["Hi!"]);
   expect((await chatWith(ravi, asha.id))!.asking).toBe(false);
+});
+test("AI tidies a message for staff only, sends nothing, and may not change a number or a link", async () => {
+  const rough = "kal class 5 baje he, link https://meet.example.com/abc sab aana", tidy = (u: ReadyUser) => as(u, () => act.tidy({ text: rough }));
+  ai = { text: "Kal class 5 baje hai. Sab aana: https://meet.example.com/abc" };
+  expect(await tidy(teacher)).toMatchObject({ ok: true, data: ai.text }); expect(await ChatMessage.countDocuments({ from: teacher.id })).toBe(0);
+  expect((await tidy(asha)).ok).toBe(false);
+  const inHindi = "कल 4 बजे लिंक https://meet.example.com/ab-1 समय पर आना"; ai = { text: "कल 4 बजे, लिंक: https://meet.example.com/ab-1। समय पर आना।" };
+  expect(await as(teacher, () => act.tidy({ text: inHindi }))).toMatchObject({ ok: true, data: "कल 4 बजे, लिंक: https://meet.example.com/ab-1 । समय पर आना।" });
+  for (const text of ["Kal class 6 baje hai. https://meet.example.com/abc", "Kal class 5 baje hai.", "कल class 5 baje: https://meet.example.com/abc", "x".repeat(1001)]) { ai = { text }; expect((await tidy(teacher)).ok).toBe(false); }
 });
 test("nobody else can reach a chat", async () => {
   await write(asha, ravi, "Only for Ravi");

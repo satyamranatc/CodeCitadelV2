@@ -5,7 +5,7 @@ import { Avatar, cx, Empty, List, PageHeader, Row } from "@/components/ui";
 import { fmtAgo } from "@/lib/format";
 import { activity, openCommunity } from "@/server/community";
 export const metadata: Metadata = { title: "Activity" };
-const DID = { like: "liked your post", reply: "replied to your post", follow: "started following you" };
+const DID = { like: "liked your post", reply: "replied to your post", follow: "started following you", repost: "reposted your post" };
 export default async function Activity() {
   const user = await openCommunity();
   if (!user) return null;

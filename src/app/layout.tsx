@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Visits } from "@/components/visits";
+import { AethriaHome } from "@/components/aethria-home";
 import { Eyes } from "@/components/eyes";
 import { LiveDock } from "@/components/live-dock";
 import { PageMotion } from "@/components/page-motion";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <PageMotion>{children}</PageMotion>
         <LiveDock />
         <Eyes />
+        <AethriaHome />
         <SpeedInsights /><Visits />
         <Toasts />
       </body>

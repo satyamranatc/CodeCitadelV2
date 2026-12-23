@@ -1,0 +1,52 @@
+/** When Aethria may come out and walk about the site, and what it is in the mood for. The drawing and the walking are in aethria-roams.tsx. */
+
+/** Only pages people browse. Never where somebody writes, reads something long, takes an exam, is in a class or is talking to someone. */
+const OPEN = [
+  /^\/$/, /^\/(dashboard|classes|exams|community|news|practice|problems|roadmap|notes|learn|projects|leaderboard|results|timetable|career|communication|lectures|data-lab|settings|certificates|labs)$/,
+  /^\/classes\/[a-f\d]{24}(\/(classwork|people|grades|syllabus|lectures))?$/, /^\/notes\/[\w-]+$/, /^\/learn\/[\w-]+$/, /^\/community\/(groups|activity)$/,
+];
+export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
+
+export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock";
+export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock"];
+/** Kept in this browser only. `away` is the days it was sent home. */
+export interface Memory { last: number; day: string; count: number; scenes: Scene[]; away: string[] }
+export const FRESH: Memory = { last: 0, day: "", count: 0, scenes: [], away: [] };
+const MINUTE = 60_000, MOST_A_DAY = 7;
+
+/** How long until the next visit, or null for not today. Each visit in a day makes the next one rarer. `luck` is from 0 to 1. */
+export function nextVisit(m: Memory, now: number, today: string, luck: number): number | null {
+  // Sent home on three days: it understands, and stays home for a month.
+  if (m.away.includes(today) || (m.away.length >= 3 && now - Date.parse(m.away.at(-1)!) < 30 * 24 * 60 * MINUTE)) return null;
+  const count = m.day === today ? m.count : 0;
+  if (count >= MOST_A_DAY) return null;
+  return Math.max(0, m.last + (3 + count * 2) * MINUTE - now) + (25 + luck * 50) * 1000;
+}
+/** Something it hasn't done lately. */
+export function pickScene(m: Memory, luck: number, places: number): Scene {
+  const able = SCENES.filter((s) => places > 1 || !["hopper", "seek"].includes(s)), fresh = able.filter((s) => !m.scenes.slice(-4).includes(s)), from = fresh.length ? fresh : able;
+  return from[Math.min(from.length - 1, Math.floor(luck * from.length))]!;
+}
+export const visited = (m: Memory, now: number, today: string, scene: Scene): Memory => ({ ...m, last: now, day: today, count: (m.day === today ? m.count : 0) + 1, scenes: [...m.scenes, scene].slice(-6) });
+export const sentHome = (m: Memory, today: string): Memory => ({ ...m, away: [...m.away.filter((d) => d !== today), today].slice(-3) });
+
+const SAID: [RegExp, string[]][] = [
+  [/^\/$/, ["Psst. The good part is inside.", "I live here. Rent is one semicolon a month."]],
+  [/^\/(practice|problems|data-lab|labs|projects)/, ["Pick the one that scares you a little.", "I'll hold the brackets. You write the logic.", "Read it twice, code it once."]],
+  [/^\/(notes|learn|lectures|roadmap|communication)/, ["One chapter. Then chai.", "I dusted this shelf myself.", "This one is good. I read it in 0.2 seconds."]],
+  [/^\/(exams|results|leaderboard)/, ["Marks are a photo, not the film.", "Deep breath. You've got this.", "I'm not looking at your marks. Okay, one look."]],
+  [/^\/(community|news)/, ["Say something nice to someone today.", "So many people! I only have two arms.", "I came for the gossip. There is only code."]],
+  [/^\/classes/, ["Is the class starting? I saved a seat.", "First bench or last bench? I sit on buttons."]],
+  [/^\/timetable/, ["I made time. You made a timetable. Respect."]],
+];
+const ANYWHERE = ["Don't mind me, just checking the pixels.", "This button is very comfortable.", "Is this card load-bearing?", "I was never here.", "Drink some water, champion.", "Shh. I'm testing gravity."];
+export const linesFor = (path: string) => [...(SAID.find(([r]) => r.test(path))?.[1] ?? []), ...ANYWHERE];
+
+/** A jump from one place to another as a thrown ball flies: even steps in time, a curve in height. */
+export function arc(from: { x: number; y: number }, to: { x: number; y: number }, ceiling = -Infinity, steps = 16) {
+  const far = Math.hypot(to.x - from.x, to.y - from.y), top = Math.max(ceiling, Math.min(from.y, to.y) - 34 - far * 0.14);
+  // The height that makes the highest point of the curve stand at `top`.
+  const a = Math.max(0, from.y - top), b = Math.max(0, to.y - top), lift = a + b + 2 * Math.sqrt(a * b);
+  const points = Array.from({ length: steps + 1 }, (_, i) => { const t = i / steps; return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t - lift * t * (1 - t) }; });
+  return { points, ms: Math.round(Math.min(980, 430 + far * 0.65)) };
+}

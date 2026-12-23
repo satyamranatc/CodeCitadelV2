@@ -13,6 +13,7 @@ import { apartFrom, canModerate, mayWrite } from "../community";
 import { ASKS, chatOf, chatWith, findPeople, followGap, isAethria, messagesShut, reachable } from "../messages";
 import { refuseBadWords } from "../moderate";
 import { push } from "../push";
+import { tidyMessage } from "../tidy";
 
 const one = z.object({ id: zId });
 async function refuseShut(user: ReadyUser) {
@@ -51,6 +52,14 @@ export async function sendMessage(input: unknown) {
     if (!isAethria(other)) push([to], { title: user.name, body: "Sent you a message", href: `/messages/${user.id}`, channel: "messages", tag: `chat:${user.id}` });
     if (isAethria(other)) later(() => aethriaAnswers({ id: user.id, name: user.name }));
     return { data: await chatWith(user, to, { after }) };
+  });
+}
+/** Staff can have a rough message written neatly before they send it. They see it first, and sending stays a step of its own. */
+export async function tidy(input: unknown) {
+  return run(["teacher", "management", "admin"], z.object({ text: zText(1000, "Your message") }), input, async ({ text }, user) => {
+    refuseBadWords(text); await refuseShut(user);
+    await Promise.all([rateLimit("tidy", user.id, 10, 60), rateLimit("tidy-day", user.id, 200, 86_400)]);
+    return { data: await tidyMessage(text) };
   });
 }
 /** `quiet` is for a chat that is already on screen: its badge is gone, so the page around it needn't be drawn again for every message. */

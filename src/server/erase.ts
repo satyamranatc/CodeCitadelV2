@@ -32,6 +32,8 @@ export async function eraseStudent(id: string, admin: string) {
     Reply.aggregate<{ _id: unknown; n: number }>([{ $match: { author: new Types.ObjectId(id) } }, { $group: { _id: "$post", n: { $sum: 1 } } }]),
     Chat.find({ people: id }).select("_id").lean<ChatDoc[]>(),
   ]);
+  const passedOn = await Post.find({ author: id, plain: true }).select("repost").lean<PostDoc[]>();
+  if (passedOn.length) await Post.updateMany({ _id: { $in: passedOn.map((p) => p.repost!) } }, { $inc: { reposts: -1 } }, { timestamps: false });
   const postIds = posts.map((p) => p._id), chatIds = chats.map((c) => c._id);
   await Promise.all([
     Lab.deleteMany(mine), LabDay.deleteMany(mine), ReadDay.deleteMany(mine), Speaking.deleteMany(mine), Resume.deleteMany(mine), Interview.deleteMany(mine),
@@ -53,7 +55,7 @@ export async function eraseStudent(id: string, admin: string) {
   await Group.deleteMany({ owner: id, members: { $size: 0 } }); await Group.updateMany({ owner: id }, { $set: { owner: admin } });
   // Replies go together with the number each post shows, which is taken down only for the ones that were really there.
   if ((await Reply.deleteMany({ author: id })).deletedCount) await Post.bulkWrite(replied.map((r) => ({ updateOne: { filter: { _id: r._id }, update: { $inc: { replies: -r.n } }, timestamps: false } })) as never);
-  await Promise.all([Reply.deleteMany({ post: { $in: postIds } }), Post.deleteMany({ author: id }), Chat.deleteMany({ people: id })]);
+  await Promise.all([Reply.deleteMany({ post: { $in: postIds } }), Post.deleteMany({ $or: [{ author: id }, { repost: { $in: postIds }, plain: true }] } as object), Chat.deleteMany({ people: id })]);
   await User.deleteOne({ _id: id });
   await DeletionRequest.deleteOne({ _id: id });
 }

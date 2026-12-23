@@ -7,7 +7,7 @@ import { cloudPhotos, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
 import { dayKey } from "@/lib/format";
 import { domainOf, noNewNumbers } from "@/lib/news";
-import { Chat, ChatMessage, Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
+import { Chat, ChatMessage, Member, Notice, NOT_QUIET, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ChatDoc, ChatMessageDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, UserDoc } from "@/lib/types";
 import { CARD, drawCard } from "./aethria-card";
@@ -206,7 +206,7 @@ export async function aethriaRound() {
   const news = await gatherNews().catch(warn("news"));
   const posted = await aethriaPosts({ gapHours: 4 });
   const since = new Date(Date.now() - 14 * 3600_000), answered = await Reply.distinct("post", { author: me, createdAt: { $gt: since } });
-  const missed = await Post.find({ createdAt: { $gt: since }, author: { $ne: me }, likes: { $ne: me }, _id: { $nin: answered }, ...OUR_POST }).sort({ _id: -1 }).limit(8).select("author text code kind tags").lean<PostDoc[]>();
+  const missed = await Post.find({ createdAt: { $gt: since }, author: { $ne: me }, likes: { $ne: me }, _id: { $nin: answered }, ...OUR_POST, ...NOT_QUIET }).sort({ _id: -1 }).limit(8).select("author text code kind tags").lean<PostDoc[]>();
   let read = 0;
   for (const p of missed) { if (Date.now() > until || !(await within("aethria-missed", String(p._id), 1, 86_400))) continue; await aethriaReads(p); read++; }
   return { news, posted, read };

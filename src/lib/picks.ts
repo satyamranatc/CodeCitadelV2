@@ -12,7 +12,7 @@ export const PICK: Record<PickType, { name: string; many: string; example: strin
   pdf: { name: "PDF", many: "PDFs", example: "SQL joins on one page", open: "Open the PDF", none: "No PDFs yet" },
   link: { name: "Link", many: "Links", example: "A website or tool worth knowing", open: "Open the link", none: "No links yet" },
 };
-export const LIMIT = { title: 120, link: 500, why: 280 } as const;
+export const LIMIT = { title: 120, link: 500, why: 280, heading: 80, about: 400 } as const;
 /** A movie or a book can be found by its name. The others are nothing without their link. */
 export const needsLink = (type: PickType) => type !== "movie" && type !== "book";
 

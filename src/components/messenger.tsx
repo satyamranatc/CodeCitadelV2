@@ -1,16 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { fmtAgo, fmtDay, fmtTimeShort } from "@/lib/format";
 import { isStaffRole } from "@/lib/rbac";
 import type { Person } from "@/server/community";
 import type { ChatRow, ChatView, MessageView } from "@/server/messages";
 import { follow } from "@/server/actions/community";
-import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack } from "@/server/actions/messages";
+import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack, tidy } from "@/server/actions/messages";
 import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
-import { ArrowDown, Check, Flag, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Trash2, X } from "./icons";
+import { ArrowDown, Check, Flag, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Sparkle, Trash2, X } from "./icons";
 import Link from "./link";
 import { AvatarZoom } from "./avatar-zoom";
 import { AethriaMascot, AethriaMini } from "./aethria-mascot";
@@ -329,7 +329,7 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
         <Modal title={person.name} trigger={<button aria-label="Chat options" className={round}><MoreHorizontal className="size-5" /></button>}>
           {(close) => (
             <div className="space-y-5">
-              <p className="text-muted">{chat.ai ? "Aethria is an AI, not a person, and it can be wrong. What you write here is sent to an AI service so that it can answer. Staff see a message only if you report it. Messages are kept for a year." : <>Only you and {name} can read this chat. Staff see a message only if one of you reports it. Messages are kept for a year.</>}</p>
+              <p className="text-muted">{chat.ai ? "Aethria is an AI, not a person, and it can be wrong. What you write here is sent to an AI service so that it can answer. Staff see a message only if you report it. Messages are kept for a year." : <>Only you and {name} can read this chat. Staff see a message only if one of you reports it. Messages are kept for a year.{staff && " With AI message on, what you write goes to an AI service first."}</>}</p>
               <div className="flex flex-wrap gap-2">
                 <BlockButton id={person.id} name={person.name} on={info.blocked} />
                 <ActionButton variant="danger" goTo="/messages" confirm={{ title: "Delete this chat?", body: `It’s emptied for you. ${name} still has their copy.`, cta: "Delete for me" }} action={clearChat.bind(null, { id: person.id })}>Delete chat</ActionButton>
@@ -453,18 +453,42 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
           )}
         </div>
       ) : (
-        <Composer name={name} lost={lost} send={send} say={say} />
+        <Composer name={name} lost={lost} send={send} say={say} canTidy={staff && !chat.ai} />
       )}
       <Options m={picked} name={name} close={() => setPicked(null)} onGone={(id) => setMessages((x) => x.filter((y) => y.id !== id))} />
     </section>
   );
 }
 
+/* Whether AI writes a staff member's messages neatly, remembered on this device. */
+const TIDY = "ai-message", tidyListeners = new Set<() => void>();
+const onTidy = (f: () => void) => { tidyListeners.add(f); return () => { tidyListeners.delete(f); }; };
+const tidyOn = () => { try { return localStorage.getItem(TIDY) === "1"; } catch { return false; } };
+const setTidy = (on: boolean) => { try { localStorage.setItem(TIDY, on ? "1" : "0"); } catch { /* A private window forgets it. */ } tidyListeners.forEach((f) => f()); };
+/** "Ok sir" needs nobody to improve it. */
+const worthTidying = (text: string) => text.trim().split(/\s+/).length > 2;
+
 /** The box you write in. It keeps its own words, so typing never draws the conversation above it again. */
-function Composer({ name, lost, send, say }: { say: string; name: string; lost: boolean; send: (text: string) => Promise<boolean> }) {
+function Composer({ name, lost, send, say, canTidy }: { /** Staff may have AI write it neatly first. */ canTidy: boolean; say: string; name: string; lost: boolean; send: (text: string) => Promise<boolean> }) {
   const [draft, setDraft] = useState(say), [emojiOpen, setEmojiOpen] = useState(false), [emojiTab, setEmojiTab] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null), emojiRef = useRef<HTMLDivElement>(null);
-  const go = async () => { const text = draft; if (!text.trim()) return; setDraft(""); setEmojiOpen(false); if (!(await send(text))) setDraft((d) => d || text); };
+  const wanted = useSyncExternalStore(onTidy, tidyOn, () => false), ai = canTidy && wanted;
+  // `ready` is a message that has been through the AI, so the next Send really sends it. `own` is what the person typed.
+  const [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [own, setOwn] = useState("");
+  const change = (text: string) => { setDraft(text); if (!text.trim()) { setReady(false); setOwn(""); } };
+  const go = async () => {
+    const text = draft; if (!text.trim() || busy) return;
+    setEmojiOpen(false);
+    if (ai && !ready && worthTidying(text)) {
+      setBusy(true);
+      const r = await tidy({ text }).catch((e: unknown) => (isOldPage(e) ? failed(e) : { ok: false as const, message: "Couldn’t reach the AI. Your own words are still here." }));
+      setBusy(false); setReady(true); inputRef.current?.focus();
+      if (!r.ok) toast.error(r.message); else if (r.data) { setOwn(text); setDraft(r.data); }
+      return;
+    }
+    const was = ready; setDraft(""); setReady(false); setOwn("");
+    if (!(await send(text))) { setDraft((d) => d || text); setReady(was); }
+  };
 
   // Close emoji popover on outside click or Escape
   useEffect(() => {
@@ -532,6 +556,17 @@ function Composer({ name, lost, send, say }: { say: string; name: string; lost: 
         </div>
       )}
 
+      {canTidy && (
+        <div className="mb-2 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+          <button type="button" role="switch" aria-checked={ai} disabled={busy} onClick={() => { setTidy(!ai); setReady(false); setOwn(""); inputRef.current?.focus(); }} className={cx("inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors", ai ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:bg-sunken hover:text-ink")}>
+            <Sparkle filled={ai} className="size-4" aria-hidden />AI message
+            <span aria-hidden className={cx("relative h-4.5 w-8 rounded-full transition-colors", ai ? "bg-brand" : "bg-line-strong")}><span className={cx("absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white transition-transform", ai && "translate-x-3.5")} /></span>
+          </button>
+          {ai && <p role="status" className="min-w-0 flex-1 text-sm text-muted">{busy ? "Writing it neatly…" : own ? "Read it, then press Send." : ready ? "Press Send to send it as it is." : "Type it roughly. You see the neat version before it goes."}</p>}
+          {ai && own && !busy && <button type="button" onClick={() => { setDraft(own); setOwn(""); inputRef.current?.focus(); }} className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-medium text-brand-strong hover:underline">Use my words</button>}
+        </div>
+      )}
+
       <div className="flex items-end gap-2 rounded-2xl border border-line bg-bg px-2 py-1.5 transition-all focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
         <button
           type="button"
@@ -552,7 +587,8 @@ function Composer({ name, lost, send, say }: { say: string; name: string; lost: 
           rows={1}
           value={draft}
           maxLength={1000}
-          onChange={(e) => setDraft(e.target.value)}
+          readOnly={busy}
+          onChange={(e) => change(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void go(); } }}
           placeholder={`Message ${name}…`}
           className="max-h-36 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[0.95rem] leading-snug outline-none [field-sizing:content] placeholder:text-muted"
@@ -560,11 +596,11 @@ function Composer({ name, lost, send, say }: { say: string; name: string; lost: 
         {draft.length > 800 && <span className="num self-center text-xs text-muted">{1000 - draft.length}</span>}
         <Button
           type="submit"
-          aria-label="Send"
-          disabled={!draft.trim()}
+          aria-label={ai && !ready && worthTidying(draft) ? "Write it neatly" : "Send"}
+          disabled={!draft.trim() || busy}
           className="size-9! shrink-0 rounded-xl! px-0! transition-transform duration-150 active:scale-90 enabled:hover:scale-105"
         >
-          <Send className="size-4!" aria-hidden />
+          {ai && !ready && worthTidying(draft) ? <Sparkle className={cx("size-4!", busy && "animate-pulse")} aria-hidden /> : <Send className="size-4!" aria-hidden />}
         </Button>
       </div>
     </form>

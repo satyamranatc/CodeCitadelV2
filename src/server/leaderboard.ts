@@ -18,6 +18,15 @@ export async function leaderboard(user: ReadyUser, classId: string | undefined, 
   return { classes: classes.filter((c) => !c.archivedAt || String(c._id) === classId).map((c) => ({ id: String(c._id), name: c.name })), rows };
 }
 
+export interface Winner { id: string; name: string; photo?: string; points: number; rank: number }
+/** The ten who earned the most in the last 30 days, in the whole institute. A quiet month shows the best of all time instead. */
+export const winners = () => cached("winners", 5 * 60_000, async (): Promise<{ month: boolean; list: Winner[] }> => {
+  const scope = await Batch.find({ archivedAt: null }).select("name students archivedAt").lean<BatchDoc[]>(), ids = scope.map((c) => c._id);
+  const top = async (month: boolean) => (await count(scope, ids, false, month)).filter((r) => r.points > 0).slice(0, 10).map(({ id, name, photo, points, rank }) => ({ id, name, photo, points, rank }));
+  const list = await top(true);
+  return list.length >= 3 ? { month: true, list } : { month: false, list: await top(false) };
+});
+
 async function count(scope: BatchDoc[], batches: BatchDoc["_id"][], one: boolean, month: boolean): Promise<Standing[]> {
   const ids = [...new Set(scope.flatMap((c) => c.students.map(String)))].map((s) => new Types.ObjectId(s));
   const since = month ? new Date(Date.now() - 30 * 86_400_000) : new Date(0);

@@ -77,7 +77,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Grouping, merging, and handling missing values", plain: "Make groups, put two tables together, and decide what to do about empty cells." },
         ],
         outcome: "write a Python program that cleans a monthly report by itself.",
-        links: [{ label: "Python Notes", href: "/notes/python" }, { label: "Python Libraries Practice", href: "/data-lab/python" }],
+        links: [{ label: "NumPy, Pandas and Matplotlib Notes", href: "/notes/pandas" }, { label: "Python Libraries Practice", href: "/data-lab/python" }],
       },
       {
         id: "da-4",
@@ -143,7 +143,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Histograms, boxplots, scatter plots, and correlations", plain: "Different pictures show different things: how numbers are spread, which one is strange, and whether two things rise together." },
         ],
         outcome: "take a real public dataset and write a report on what you found in it.",
-        links: [{ label: "Python for Data Science", href: "/notes/ai/python-for-data-science" }, { label: "Python Libraries Practice", href: "/data-lab/python" }],
+        links: [{ label: "NumPy, Pandas and Matplotlib Notes", href: "/notes/pandas" }, { label: "Python Libraries Practice", href: "/data-lab/python" }],
       },
       {
         id: "ds-3",
@@ -303,7 +303,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "Reading data from an API", plain: "Ask another company's computer for data, politely and page by page, and save what comes back." },
         ],
         outcome: "turn three messy files into one clean table with a single command.",
-        links: [{ label: "Python Libraries", href: "/data-lab/python" }, { label: "Python Notes", href: "/notes/python" }],
+        links: [{ label: "Python Libraries", href: "/data-lab/python" }, { label: "NumPy and Pandas Notes", href: "/notes/pandas" }],
       },
       {
         id: "de-3",

@@ -3,7 +3,8 @@ import { createContext, useContext, useId, useState, type ReactNode } from "reac
 import { hasMain, javaError, javaMain } from "@/lib/java-main";
 import { readRun, withTables } from "@/lib/sql-result";
 import { Play, X } from "./icons";
-import { Printed, Results } from "./notes-result";
+import { cellScript, readCell, type CellOut } from "@/lib/notebook";
+import { Printed, Results, Shown } from "./notes-result";
 import { CopyCode } from "./notes-progress";
 import { Button } from "./ui";
 
@@ -12,7 +13,7 @@ const Tables = createContext("");
 export const PracticeTables = ({ sql, children }: { sql: string; children: ReactNode }) => <Tables value={sql}>{children}</Tables>;
 
 /** Copies the practice tables along with the code, so that it works wherever it is pasted. */
-export const CopyWithTables = ({ text }: { text: string }) => <CopyCode text={`${useContext(Tables)}\n\n${text}\n`} />;
+export const CopyWithTables = ({ text, before }: { text: string; before?: string[] }) => <CopyCode text={[useContext(Tables), ...(before ?? []), text].join("\n\n") + "\n"} />;
 
 /** Whether the last statement is a question, which always has an answer even when no row matches. */
 const asks = (sql: string) => /^\s*(select|with|\()/i.test(sql.replace(/--[^\n]*/g, "").split(";").filter((x) => x.trim()).at(-1) ?? "");
@@ -72,6 +73,33 @@ export function RunCode({ lang, code, input }: { lang: "python" | "java"; code: 
         {state.kind === "done" && !state.out && !state.error && !state.slow && <p className="mt-3 text-base text-muted">It ran, and printed nothing. Use {java ? "System.out.println()" : "print()"} to see a value.</p>}
       </div>
       {java && !hasMain(code) && <p className="mt-3 pl-1 text-sm text-muted">These lines run inside main. The copy button above gives you the complete Main.java.</p>}
+    </div>
+  );
+}
+
+type Cell = { kind: "idle" | "busy" | "lost" } | { kind: "done"; got: CellOut };
+/** One cell of a notebook. The café's tables and the cells above it run first, so it can always start fresh. */
+export function RunCell({ code, before }: { code: string; before?: string[] }) {
+  const start = useContext(Tables), id = useId(), [open, setOpen] = useState(false), [text, setText] = useState(code), [state, setState] = useState<Cell>({ kind: "idle" }), busy = state.kind === "busy", got = state.kind === "done" ? state.got : null;
+  async function run() {
+    if (busy || !text.trim()) return;
+    setState({ kind: "busy" });
+    const mark = `C${crypto.randomUUID().replaceAll("-", "")}`, { runPython } = await import("@/lib/runner"), r = await runPython(cellScript(start, before ?? [], text, mark)).catch(() => null), cell = r && readCell(r.stdout, mark);
+    setState(cell ? { kind: "done", got: cell } : { kind: "lost" });
+  }
+  if (!open) return <Button size="sm" variant="secondary" className="mt-3" onClick={() => setOpen(true)}><Play aria-hidden />Run it yourself</Button>;
+  return (
+    <div className="mt-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-3 pl-1"><label htmlFor={id} className="text-base font-medium">Change it and run it</label><Button size="sm" variant="quiet" onClick={() => setOpen(false)}><X aria-hidden />Close</Button></div>
+      <textarea id={id} value={text} autoFocus onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); void run(); } }} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off" rows={Math.min(18, Math.max(4, text.split("\n").length + 1))} className="field mt-2 resize-y overflow-x-auto font-mono text-base leading-[1.7] sm:text-[0.9375rem]" />
+      <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={() => void run()} disabled={busy}><Play aria-hidden />{busy ? "Running" : "Run"}</Button>{text !== code && !busy && <Button variant="quiet" onClick={() => { setText(code); setState({ kind: "idle" }); }}>Start over</Button>}<span className="text-sm text-muted max-sm:hidden">or press Shift with Enter, as in a notebook</span></div>
+      <div aria-live="polite">
+        {busy && <p className="mt-3 text-base text-muted">Opening the café. The first run takes a few seconds.</p>}
+        {state.kind === "lost" && <p className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-base text-warn">Python didn&rsquo;t answer. Check your connection and run it again.</p>}
+        {got && <Shown text={got.text} out={got.grids} note={got.note} error={got.error} chart={got.chart ? { src: `data:image/png;base64,${got.chart.data}`, w: got.chart.w, h: got.chart.h, alt: "The chart your code drew" } : undefined} />}
+        {got && !got.text && !got.error && !got.grids.length && !got.chart && <p className="mt-3 text-base text-muted">It ran, and showed nothing. Write a name on the last line to see it, such as sales.</p>}
+      </div>
+      <p className="mt-3 pl-1 text-sm text-muted">{before?.length ? "The tables and the code above are ready. " : "The café’s tables are ready: sales, menu, people and year. "}Every run starts fresh, so you can&rsquo;t break anything.</p>
     </div>
   );
 }

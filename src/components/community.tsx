@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
-import { Book, Bookmark, BookOpen, Briefcase, Check, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Link2, Marker, MessageCircle, MoreHorizontal, Play, Plus, Trash2, X, type Icon } from "./icons";
+import { Book, Bookmark, BookOpen, Briefcase, Check, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Link2, Marker, MessageCircle, MoreHorizontal, Play, Plus, Repeat, Trash2, X, type Icon } from "./icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import { inviteFor, kindFor, KINDS, PUBLIC_KINDS, tagsFor } from "@/lib/post-kin
 import type { PostKind, Role, SocialLinks } from "@/lib/types";
 import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
-import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follow, followList, likePost, markSeen, pausePosting, removeMember, replyTo, report, saveBio, savePick, savePost, type FollowPerson } from "@/server/actions/community";
+import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follow, followList, likePost, markSeen, pausePosting, removeMember, replyTo, report, repost, saveBio, savePicksHeading, savePick, savePost, type FollowPerson } from "@/server/actions/community";
 import { joinGroup } from "@/server/actions/groups";
 import { closeReport } from "@/server/actions/messages";
 import { colorOf, Rampart } from "./cover";
@@ -276,21 +276,59 @@ function JoinGroup({ id, joined }: { id: string; joined: boolean }) {
 const quietly = (on: boolean) => cx("inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold transition-colors", on ? "text-muted hover:text-ink" : "text-brand-strong hover:underline");
 
 const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn", placement: "bg-brand-soft text-brand-strong", pick: "bg-brand-soft text-brand-strong" };
+/** What a post passes on: small, framed, and one tap from the real one. */
+function Quoted({ post }: { post: PostView }) {
+  return (
+    <Link href={`/community/${post.id}`} className="mx-4 mt-2 mb-2 block overflow-hidden rounded-2xl border border-line transition-colors hover:border-brand-mid hover:bg-brand-soft/30">
+      <span className="flex items-center gap-2 px-3.5 pt-3 text-sm"><Avatar name={post.author.name} photo={post.author.photo} className="size-6 text-[0.625rem]" /><strong className="truncate font-semibold">{post.author.name}</strong><span className="shrink-0 text-muted">{fmtAgo(post.at)}</span></span>
+      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.pick?.title ?? (post.text || (post.image ? "A photo" : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
+      {post.code && <span className="block max-h-24 overflow-hidden bg-[#1e1b4b] px-3.5 py-2.5 font-mono text-sm leading-relaxed whitespace-pre text-[#e0e7ff]">{post.code.slice(0, 300)}</span>}
+    </Link>
+  );
+}
+/** Repost it as it is, or say something about it first. */
+function RepostButton({ post, className }: { post: PostView; className: string }) {
+  const { pending, run } = useAction(), router = useRouter(), [open, setOpen] = useState(false), [words, setWords] = useState<string | null>(null), [now, setNow] = useState({ on: post.reposted, count: post.reposts }), [hit, setHit] = useState(0);
+  const close = () => { setOpen(false); setWords(null); };
+  const pass = (on: boolean) => run(() => repost({ id: post.id, on }), () => { setNow({ on, count: Math.max(0, now.count + (on ? 1 : -1)) }); setHit(hit + 1); close(); });
+  const item = "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-3 text-left hover:bg-sunken disabled:opacity-55 [&>svg]:size-6 [&>svg]:shrink-0";
+  return (
+    <>
+      <Modal title={words === null ? "Share it again" : "Say something about it"} open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} trigger={<button type="button" aria-label={now.on ? "You reposted this" : "Repost"} className={cx(className, now.on ? "text-[#047857] dark:text-[#34d399]" : "text-ink hover:text-muted")}><Repeat key={hit} className={cx("size-6", hit > 0 && now.on && "animate-[burst_320ms_ease-out]")} /></button>}>
+        {words === null ? <div>
+          <button className={item} disabled={pending} onClick={() => pass(!now.on)}><Repeat aria-hidden /><span><span className="block font-semibold">{now.on ? "Undo repost" : "Repost"}</span><span className="block text-sm text-muted">{now.on ? "Take it off your profile and the feed" : "Everyone sees it again, with your name on top"}</span></span></button>
+          <button className={item} onClick={() => setWords("")}><Marker aria-hidden /><span><span className="block font-semibold">Quote</span><span className="block text-sm text-muted">Add your own words above it</span></span></button>
+        </div> : <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ text: words, quote: post.id }), (made) => { close(); if (made) router.push(`/community/${made.id}`); }); }}>
+          <textarea aria-label="Your words" autoFocus rows={3} maxLength={1000} value={words} onChange={(e) => setWords(e.target.value)} placeholder="What do you think about it?" className="field resize-none [field-sizing:content]" />
+          <div className="pointer-events-none -mx-4" inert><Quoted post={post} /></div>
+          <div className="mt-3 flex justify-end gap-2"><Button variant="quiet" onClick={() => setWords(null)}>Back</Button><Button type="submit" disabled={pending || !words.trim()}>{pending ? "Checking" : "Post"}</Button></div>
+        </form>}
+      </Modal>
+      {now.count > 0 && <span className="num mr-2 -ml-1 text-sm font-medium text-muted">{now.count}</span>}
+    </>
+  );
+}
 /** Every post of this kind. Recommendations have their own section. */
 const kindHref = (k: PostKind) => (k === "pick" ? "/community?tab=picks" : `/community?kind=${k}`);
-export function PostCard({ post: given, onGone, whole, eager, hideGroup, hideKind }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean; /** Where every post is of one kind, saying so on each is noise. */ hideKind?: boolean }) {
+/** A repost is the post itself, with who passed it on written above. */
+export function PostCard(p: Parameters<typeof Card>[0]) {
+  const { post } = p; if (!post.plain || !post.repost) return <Card {...p} />;
+  return <Card {...p} post={post.repost} above={<p className="-mb-1.5 flex items-center gap-2 px-4 pt-3 text-sm font-medium text-muted"><Repeat className="size-4 shrink-0" aria-hidden /><Link href={profileOf(post.author)} className="truncate hover:underline">{post.isOwn ? "You" : post.author.name} reposted</Link></p>} />;
+}
+function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean; /** Where every post is of one kind, saying so on each is noise. */ hideKind?: boolean; above?: ReactNode }) {
   /** What the writer just changed, until the page is loaded again. */
   const [changed, setChanged] = useState<PostView | null>(null), [editing, setEditing] = useState(false), post = changed ?? given;
   const router = useRouter(), long = !whole && post.text.length > 520, here = `/community/${post.id}`;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
   const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
   const yt = youtubeId(post.text), link = post.pick ? null : firstLink(post.text);
-  const isWall = !post.image && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
+  const isWall = !post.repost && !post.gone && !post.image && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
   const words = Boolean(post.text && !isWall && !post.pick);
   const icon = "grid size-11 place-items-center rounded-full transition-[color,scale] active:scale-90";
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
   return (
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
+      {above}
       <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:gap-x-2"><Link href={profileOf(post.author)} className="max-w-full truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
@@ -314,7 +352,7 @@ export function PostCard({ post: given, onGone, whole, eager, hideGroup, hideKin
           {post.placement.subject && <Link href={`/community?tab=placement&subject=${encodeURIComponent(post.placement.subject)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3.5 text-sm font-medium hover:underline">{post.placement.subject}</Link>}
         </p>
       )}
-      {post.pick ? <PickView key={post.pick.link} pick={post.pick} /> : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
+      {post.pick ? <PickView key={post.pick.link} pick={post.pick} /> : (post.repost || post.gone) && !post.image && !post.code && !yt ? null : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
       {(words || link || post.placement?.link || extraTags.length > 0) && (
         <div className={cx("px-4", post.image || post.code || yt ? "pt-3 pb-1" : "pt-1 pb-2")}>
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
@@ -328,27 +366,32 @@ export function PostCard({ post: given, onGone, whole, eager, hideGroup, hideKin
           {extraTags.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3 text-sm font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
         </div>
       )}
+      {post.repost && <Quoted post={post.repost} />}{post.gone && <p className="mx-4 my-2 rounded-2xl border border-dashed border-line px-4 py-3 text-muted">The post this was about isn’t here any more.</p>}
       <div className="mt-1 border-t border-line/70 px-4 pt-1 pb-3">
         <div className="-mx-2.5 flex items-center">
           <button type="button" aria-pressed={like.on} aria-label={like.on ? "Remove like" : "Like"} onClick={() => toggle(!like.on)} className={cx(icon, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx("size-6", hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} /></button>
           {like.count > 0 && <span className="num -ml-1 mr-2 text-sm font-semibold">{like.count}</span>}
           <Link href={here} aria-label="Reply" className={cx(icon, "text-ink hover:text-muted")}><MessageCircle className="size-6" /></Link>
           {post.replies > 0 && <Link href={here} className="num -ml-1 text-sm font-medium text-muted hover:text-ink">{post.replies}</Link>}
-          <span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
+          <RepostButton post={post} className={icon} /><span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
         </div>
         {!whole && <Link href={here} className="inline-flex min-h-7 items-center text-sm text-muted hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 reply" : `all ${post.replies} replies`}` : "Be the first to reply"}</Link>}
       </div>
     </Panel>
   );
 }
+/** Which post is really being shown: a repost is the one it passes on. */
+const inside = (p: PostView) => (p.plain && p.repost ? p.repost.id : p.id);
 /** A post in a grid, the way profiles and photos are browsed. */
-function Tile({ post }: { post: PostView }) {
+function Tile({ post: given }: { post: PostView }) {
+  const post = given.plain && given.repost ? given.repost : given;
   return (
     <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${post.text.slice(0, 60) || (post.image ? "a photo" : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
       {post.image ? <Picture image={post.image} alt="" sizes="(min-width: 640px) 192px, 33vw" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
         : post.code ? <pre className="size-full overflow-hidden bg-[#1e1b4b] p-3 font-mono text-[0.625rem] leading-relaxed text-[#e0e7ff] sm:text-xs">{post.code.slice(0, 400)}</pre>
         : post.pick ? <span className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base">{(() => { const I = PICK_ICON[post.pick.type]; return <I className="size-6 shrink-0 text-muted" aria-label={PICK[post.pick.type].name} />; })()}<span className="line-clamp-4">{post.pick.title}</span></span>
         : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{post.text}</span></span>}
+      {given.plain && <span role="img" aria-label="Reposted" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Repeat className="size-4" /></span>}
       <span aria-hidden className="num absolute inset-0 flex items-center justify-center gap-5 bg-[#020617]/55 font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><span className="flex items-center gap-1.5"><Heart filled className="size-5" />{post.likes}</span><span className="flex items-center gap-1.5"><MessageCircle filled className="size-5" />{post.replies}</span></span>
     </Link>
   );
@@ -365,7 +408,7 @@ export function Feed({ first, query, name, photo, role, canPost, start, lockedKi
       const r = await fetch(`/api/community/feed?${new URLSearchParams({ ...query, before: next })}`);
       if (!r.ok) throw new Error();
       const page = (await r.json()) as FeedPage;
-      setPosts((p) => [...p, ...page.posts.filter((x) => !p.some((y) => y.id === x.id))]); setNext(page.next); setState("idle");
+      setPosts((p) => [...p, ...page.posts.filter((x) => !p.some((y) => inside(y) === inside(x)))]); setNext(page.next); setState("idle");
     } catch { setState("failed"); }
     busy.current = false;
   }
@@ -469,6 +512,15 @@ const normalizeUrl = (v: FormDataEntryValue | null) => {
   if (!s) return "";
   return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 };
+/** Lets staff name their collection, change its words, or clear both to take the heading away. */
+export function EditPicksHeading({ title = "", about = "" }: { title?: string; about?: string }) {
+  const { pending, run } = useAction();
+  return <Modal title="Your collection" trigger={<Button variant="secondary" size="sm">{title ? "Edit title" : "Add a title"}</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => savePicksHeading({ title: f.get("title"), about: f.get("about") }), close); }}>
+    <Field label="Title" hint="Shown above your recommendations. Clear both boxes to remove it."><input name="title" className="field" maxLength={LIMIT.heading} defaultValue={title} placeholder="Books and films I like" /></Field>
+    <Field label="What it is about (optional)"><textarea name="about" className="field" rows={5} maxLength={LIMIT.about} defaultValue={about} placeholder="Say in a line or two what students will find here." /></Field>
+    <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
+  </form>}</Modal>;
+}
 export function EditBio({ bio, link = "", socials, cta = "Edit profile", variant = "secondary", staff }: { staff?: boolean; bio: string; link?: string; socials?: SocialLinks; cta?: string; variant?: "primary" | "secondary" }) {
   const { pending, run } = useAction(), [words, setWords] = useState(bio);
   return <Modal title="Your bio" trigger={<Button variant={variant}>{cta}</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => {

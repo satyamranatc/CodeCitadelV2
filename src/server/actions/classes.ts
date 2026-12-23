@@ -10,11 +10,13 @@ import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
 import { putOut, roomOf } from "@/lib/livekit";
 import { deed } from "@/lib/log";
-import { Announcement, Batch, Classwork, Comment, Course, LiveSession, Submission, Subject, User } from "@/lib/models";
+import { Announcement, Batch, ClassFile, Classwork, Comment, Course, LiveSession, Submission, Subject, User } from "@/lib/models";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
+import { filesInWords, MOST_FILES } from "@/lib/post-files";
 import { rateLimit } from "@/lib/rate-limit";
-import type { BatchDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
+import type { AnnouncementDoc, BatchDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
+import { dropFilesOf, filesToPost } from "../class-files";
 import { classForAction } from "../classes";
 import { joinedCourseHomework, publishedCoursesCatalogue, syncCourseHomework } from "../course-homework";
 import { joinedHomework, syncHomework, tidy } from "../homework";
@@ -132,10 +134,13 @@ export async function removeStudent(input: unknown) {
 
 /* ---- Stream ---- */
 export async function postAnnouncement(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, message: zText(4000, "Announcement") }), input, async ({ id, message }, user) => {
-    const { batch } = await classForAction(id, user, true);
+  return run([...STAFF], z.object({ id: zId, message: zOptional(4000), files: z.array(zId).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]) }), input, async ({ id, message: words, files: ids }, user) => {
+    const { batch } = await classForAction(id, user, true), files = await filesToPost(batch._id, user.id, [...new Set(ids)]);
+    if (!words && !files.length) throw new UserError("Write something, or add a photo or a PDF.");
+    const message = words || filesInWords(files);
     // The original site requires a title, so the first line doubles as one there.
-    await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student" });
+    await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student", ...(files.length && { files }) });
+    if (files.length) await ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true } });
     push(batch.students, { title: batch.name, body: message, href: `/classes/${id}`, channel: "reminders" });
     mailAnnouncement(batch, user.name, message);
     refresh(id);
@@ -145,8 +150,9 @@ export async function postAnnouncement(input: unknown) {
 export async function deleteAnnouncement(input: unknown) {
   return run([...STAFF], z.object({ id: zId, announcementId: zId }), input, async ({ id, announcementId }, user) => {
     await classForAction(id, user, true);
-    const gone = await Announcement.deleteOne({ _id: announcementId, batchId: id });
-    if (gone.deletedCount) await Comment.deleteMany({ parent: announcementId, batch: id });
+    const gone = await Announcement.findOneAndDelete({ _id: announcementId, batchId: id }).lean<AnnouncementDoc>();
+    after(() => dropFilesOf(gone));
+    if (gone) await Comment.deleteMany({ parent: announcementId, batch: id });
     refresh(id);
     return { message: "Announcement deleted" };
   });

@@ -27,5 +27,8 @@ test("every lesson has its own link", () => { expect(new Set(LESSONS.map((l) => 
 test("the bio changes every day, always says it is an AI, and fits", () => {
   expect(bioOf("2026-12-23")).toBe(bioOf("2026-12-23")); expect(bioOf("2026-12-23")).not.toBe(bioOf("2026-12-24"));
   expect(new Set(BIOS).size).toBe(BIOS.length); expect(new Set(SAYS).size).toBe(SAYS.length);
-  for (let d = 1; d <= BIOS.length; d++) { const bio = bioOf(`2027-01-${String(d).padStart(2, "0")}`); expect(bio).toMatch(/I'm an AI/); expect(bio.length).toBeLessThanOrEqual(200); }
+  const days = BIOS.map((_, i) => bioOf(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)));
+  // Every line gets its day before any comes back.
+  expect(new Set(days.map((b) => b.split(" (")[0])).size).toBe(BIOS.length);
+  for (const bio of days) { expect(bio).toMatch(/I'm an AI/); expect(bio.length).toBeLessThanOrEqual(200); }
 });

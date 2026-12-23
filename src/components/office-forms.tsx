@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { nameProblem } from "@/lib/person-name";
 import { updateProfile, uploadPhoto } from "@/server/actions/account";
-import { addTeacher, saveCertificate, setUserRole, updateCallback } from "@/server/actions/office";
+import { addTeacher, saveCertificate, setUserRole } from "@/server/actions/office";
 import { saveSubject } from "@/server/actions/syllabus";
 import { Modal, useAction } from "./client";
 import { ImagePlus } from "./icons";
@@ -119,10 +119,6 @@ export function ProfileForm({ name, className, bio = "", link = "", student }: {
       <Button type="submit" disabled={pending}>Save profile</Button>
     </form>
   );
-}
-export function EnquiryForm({ id, status, notes }: { id: string; status: string; notes: string }) {
-  const { pending, run } = useAction();
-  return <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(() => updateCallback({ id, ...Object.fromEntries(new FormData(e.currentTarget)) })); }}><select name="status" defaultValue={status} aria-label="Status" className="field sm:w-40"><option value="pending">To call</option><option value="contacted">Contacted</option><option value="resolved">Done</option></select><input name="adminNotes" defaultValue={notes} aria-label="Notes" placeholder="Notes from the call" maxLength={1000} className="field" /><Button type="submit" variant="secondary" disabled={pending}>Save</Button></form>;
 }
 interface Mod { id?: string; title: string; description: string; steps: string }
 export function SubjectEditor({ id, name: n0, modules: m0 }: { id?: string; name: string; modules: Mod[] }) {

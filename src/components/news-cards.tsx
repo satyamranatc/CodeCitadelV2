@@ -3,12 +3,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { News, NewsItem } from "@/server/community";
 import { AskCard, saidNo } from "./battle-bits";
-import { Heart, MessageCircle, UsersRound, X } from "./icons";
+import { Heart, MessageCircle, Repeat, UsersRound, X } from "./icons";
 import Link from "./link";
 import { ping } from "./ping";
 import { Avatar, cx } from "./ui";
 
-const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now" }, ICON = { like: Heart, reply: MessageCircle, follow: UsersRound };
+const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now", repost: "reposted your post" }, ICON = { like: Heart, reply: MessageCircle, follow: UsersRound, repost: Repeat };
 /** Where nothing may slide in: an exam or a battle needs quiet, and Activity already shows it. */
 const QUIET = /^\/(attempts\/|community\/activity|problems\/battle)/;
 /** Quick enough that a battle invitation still has a minute left when it arrives. */
@@ -24,7 +24,7 @@ export function NewsCard({ n, close }: { n: NewsItem; close: () => void }) {
         <span className="min-w-0 flex-1">
           <span className="block leading-snug"><strong className="font-semibold">{n.from.name}</strong> {n.kind === "reply" && !n.mine ? "answered you" : DID[n.kind]}</span>
           {n.text && <span className={cx("mt-1.5 block text-[0.9375rem] leading-snug", n.kind === "reply" ? "w-fit rounded-2xl rounded-tl-sm bg-brand-soft px-3 py-2" : "text-muted")}><span className="line-clamp-2 [overflow-wrap:anywhere]">{n.text}</span></span>}
-          {n.kind !== "like" && <span className="mt-2 block font-medium text-brand-strong group-hover:underline">{n.kind === "reply" ? "Reply" : "See profile"}</span>}
+          {n.kind !== "like" && n.kind !== "repost" && <span className="mt-2 block font-medium text-brand-strong group-hover:underline">{n.kind === "reply" ? "Reply" : "See profile"}</span>}
         </span>
       </Link>
       <button aria-label="Close" onClick={close} className="absolute top-1.5 right-1.5 grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4.5" aria-hidden /></button>
@@ -33,10 +33,10 @@ export function NewsCard({ n, close }: { n: NewsItem; close: () => void }) {
 }
 
 /** Asks now and then, only while someone is looking at the page, and slides in what is new. */
-export function NewsCards({ onNews }: { onNews: (unread: number) => void }) {
+export function NewsCards({ onNews }: { onNews: (now: { unread?: number; mail?: number }) => void }) {
   const quiet = QUIET.test(usePathname()), open = useRef<string[]>([]);
   const show = useEffectEvent(async (r: News) => {
-    if (r.unread !== null) onNews(r.unread);
+    onNews({ ...(r.unread !== null && { unread: r.unread }), ...(r.mail !== undefined && { mail: r.mail }) });
     const asks = (r.battles ?? []).filter((b) => !saidNo(b.id)), old = open.current.filter((id) => !asks.some((b) => b.id === id));
     if (!r.news.length && !asks.length && !old.length) return;
     const { toast } = await import("sonner");

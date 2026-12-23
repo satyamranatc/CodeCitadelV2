@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { Composer } from "@/components/announce";
 import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
 import { RichInline } from "@/components/community";
-import { Comments, Composer, DeletePost } from "@/components/stream";
+import { PostFiles, PostLinks } from "@/components/post-files";
+import { Comments, DeletePost } from "@/components/stream";
 import { Avatar, Badge, cx, DateTile, Empty, LinkButton, LiveDot, Panel } from "@/components/ui";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { Announcement, Classwork, Exam, User } from "@/lib/models";
+import { linksIn } from "@/lib/post-files";
 import { requirePageUser } from "@/lib/session";
 import type { AnnouncementDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
@@ -54,6 +57,8 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
                 </div>
                 {titled && <h2 className="mb-1">{p.title}</h2>}
                 <p className="prose-text"><RichInline text={p.message} /></p>
+                {p.files?.length ? <PostFiles classId={id} files={p.files.map(({ id, kind, name, bytes, width, height }) => ({ id, kind, name, bytes, width, height }))} /> : null}
+                <PostLinks links={linksIn(p.message)} />
                 {isLivePost && (
                   <div className="mt-4">
                     <LinkButton href={`/classes/${id}/live`}>Join Live Class</LinkButton>
@@ -64,7 +69,7 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
             </Panel>
           );
         })}
-        {!posts.length && <Empty title="No announcements yet">{canTeach ? "Use the box above for timings, links and reminders." : "Messages from your teacher will appear here."}</Empty>}
+        {!posts.length && <Empty title="No announcements yet">{canTeach ? "Write above, or drop a photo, a PDF or a link anywhere on this page." : "Messages from your teacher will appear here."}</Empty>}
       </div>
       <aside className="min-w-0 space-y-5 max-lg:order-first">
         {canTeach && <Panel className="flex items-center justify-between gap-3 p-3 pl-4 lg:block lg:p-5"><div className="max-lg:flex max-lg:items-baseline max-lg:gap-3"><h2 className="text-base! max-lg:font-medium! max-lg:text-muted">Class code</h2><p className="text-lg font-semibold tracking-[0.12em] lg:mt-2 lg:mb-4 lg:text-3xl">{batch.code}</p></div><CopyButton text={batch.code} label="Copy code" /></Panel>}

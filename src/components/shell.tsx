@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -22,26 +22,26 @@ import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance", "Attendance", Hand], SHARE: Item = ["/share", "Share with students", Share];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
-    ["", [TALK, NEWS, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], ["/messages", "Messages", MessageSquare]]],
+    ["", [TALK, NEWS, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], MAIL]],
     ["Learn", [COURSES, NOTES, PRACTICE, IDEAS]],
   ],
   tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  student: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
-  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, ["/messages", "Messages", MessageSquare], NOTES, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
+  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
-    ["Students", [TRACK, BOARD, TALK, NEWS]],
+    ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
     ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, ["/messages", "Messages", MessageSquare]], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
@@ -181,10 +181,13 @@ export function Shell({ name, photo, role, menu, news: counted, children }: { /*
   const [tool, setTool] = useState<string | null>(null), shutRef = useRef(false);
   const here = usePathname(), wide = isWide(useGoing() || here), [choice, setChoice] = useState(menu), folded = wide ? choice.wide : choice.rest;
   const fold = () => { const next = { ...choice, [wide ? "wide" : "rest"]: !folded }; setChoice(next); document.cookie = `${MENU_COOKIE}=${writeMenu(next)}; path=/; max-age=31536000; samesite=lax`; };
-  // A card that arrives also moves the number in the menu, until the server counts again.
+  // What an open page hears also moves the numbers in the menu, until the server counts again.
   const [newer, setNewer] = useState<{ of: News; news: News } | null>(null), news = newer?.of === counted ? newer.news : counted;
   // What the server sends isn't a whole promise: its own then() gives nothing back, so it is wrapped first.
-  const arrived = useCallback((unread: number) => startTransition(() => setNewer({ of: counted, news: Promise.resolve(counted).then((n) => ({ ...n, unread })) })), [counted]);
+  const arrived = useCallback(async (now: Partial<Pick<MenuNews, "unread" | "mail">>) => {
+    const old = await Promise.resolve(news), next = { ...old, ...now };
+    if (next.unread !== old.unread || next.mail !== old.mail) startTransition(() => setNewer({ of: counted, news: Promise.resolve(next) }));
+  }, [counted, news]);
   // One listener for every link on every page, so nothing new has to remember to ask.
   const stopLocked = (e: MouseEvent) => {
     const a = shutRef.current && (e.target as Element).closest?.("a"), to = a ? new URL(a.href, location.href) : null, name = to?.origin === location.origin && !isWork(to.pathname) ? lockedName(to.pathname) : null;

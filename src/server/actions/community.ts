@@ -29,13 +29,14 @@ const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}
 const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
 
 /** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. Says whether it is the first, because only that one is worth an email. */
-async function tell(to: Id | string, user: ReadyUser, kind: "like" | "follow", post: string | null = null) {
+async function tell(to: Id | string, user: ReadyUser, kind: "like" | "follow" | "repost", post: string | null = null) {
   if (String(to) === user.id || (await apartFrom(user.id)).includes(String(to))) return false;
   return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
 }
 
 const postSchema = z.object({
   kind: z.enum(KINDS).default("talk"), group: z.union([z.literal(""), zId]).nullish(),
+  /** The post these words are about. */ quote: zId.nullish(),
   text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   image: z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) }).nullish(),
@@ -46,7 +47,7 @@ const postSchema = z.object({
   }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image, placement }, user) => {
+  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image, placement, quote }, user) => {
     if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
     let placementDoc: { company: string; subject: string; link?: string } | null = null;
     if (kind === "placement") {
@@ -69,6 +70,8 @@ export async function createPost(input: unknown) {
       }
       placementDoc = { company, subject, ...(cleanLink ? { link: cleanLink } : {}) };
     }
+    const original = quote ? await toPassOn(quote, user) : null;
+    if (original && !text) throw new UserError("Add your words, or choose Repost to share it as it is.");
     await mayWrite(user);
     if (user.role !== "fellowship") await rateLimit("post", user.id, 12, 3600);
     if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
@@ -88,7 +91,8 @@ export async function createPost(input: unknown) {
       saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height, cloud };
     }
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
-    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved });
+    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(original && { repost: original._id }) });
+    if (original) await tell(original.author, user, "repost", String(original._id));
     after(async () => {
       // A teacher's post goes to every student, unless it was meant for one group.
       if (isStaff(user) && !group) await mailTeacherPost(user, String(post._id), text);
@@ -132,6 +136,19 @@ export async function savePick(input: unknown) {
   });
 }
 
+/** The heading over someone's own recommendations. Without a title there is no heading. */
+export async function savePicksHeading(input: unknown) {
+  return run(["teacher", "management", "admin"], z.object({ title: zOptional(LIMIT.heading), about: zOptional(LIMIT.about) }), input, async ({ title, about }, user) => {
+    if (!title && about) throw new UserError("Add a title too, or clear both.");
+    await mayWrite(user);
+    await rateLimit("bio", user.id, 10, 3600);
+    if (title) await checkPost(user, { texts: [title, about], kind: "bio" });
+    await Member.updateOne({ _id: user.id }, title ? { $set: { picks: { title, about } } } : { $unset: { picks: 1 } }, { upsert: true });
+    refresh();
+    return { message: "Saved" };
+  });
+}
+
 const toggle = z.object({ id: zId, on: z.boolean() });
 async function setMark(input: unknown, field: "likes" | "saves") {
   return run([], toggle, input, async ({ id, on }, user) => {
@@ -139,6 +156,30 @@ async function setMark(input: unknown, field: "likes" | "saves") {
     const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author text").lean<PostDoc>();
     if (!before) throw new UserError("That post has been removed.");
     if (field === "likes" && on) await tell(before.author, user, "like", id);
+  });
+}
+/** The post somebody wants to pass on. Passing on a repost passes on what is inside it, so credit always stays with the writer. */
+async function toPassOn(id: string, user: ReadyUser) {
+  const found = await Post.findById(id).select("author repost plain").lean<PostDoc>(), post = found?.plain ? await Post.findById(found.repost).select("author").lean<PostDoc>() : found;
+  if (!post || !(await onePost(String(post._id), user))) throw new UserError("That post has been removed.");
+  return post;
+}
+/** Shares a post again under this person's name, once, or takes that back. */
+export async function repost(input: unknown) {
+  return run([], toggle, input, async ({ id, on }, user) => {
+    if (!on) {
+      if ((await Post.deleteOne({ author: user.id, plain: true, repost: id })).deletedCount) await Post.updateOne({ _id: id }, { $inc: { reposts: -1 } }, { timestamps: false });
+      refresh(); return { message: "Repost removed" };
+    }
+    const post = await toPassOn(id, user), key = { author: user.id, plain: true, repost: post._id };
+    await mayWrite(user);
+    await rateLimit("repost", user.id, 30, 3600);
+    // Written in one step, so pressing twice can't make two.
+    if ((await Post.updateOne(key as object, { $setOnInsert: { text: "", code: "", tags: [], kind: "talk", checkedAt: new Date() } }, { upsert: true })).upsertedCount) {
+      await Post.updateOne({ _id: post._id }, { $inc: { reposts: 1 } }, { timestamps: false });
+      await tell(post.author, user, "repost", String(post._id));
+    }
+    refresh(); return { message: "Reposted" };
   });
 }
 export async function likePost(input: unknown) { return setMark(input, "likes"); }
@@ -170,6 +211,7 @@ export async function deletePost(input: unknown) {
     if (!post) return;
     refuseOthers(post.author, user);
     await Post.deleteOne({ _id: id });
+    await Post.deleteMany({ repost: id, plain: true });
     await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), post.image && PostImage.deleteOne({ _id: post.image.id }), post.image?.cloud && dropPhoto(String(post.image.id)).catch((err: Error) => console.warn("[photo]", err.message))]);
     refresh();
     return { message: "Post deleted" };

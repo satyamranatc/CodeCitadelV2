@@ -10,7 +10,7 @@ import { deed } from "@/lib/log";
 import { sendEmail } from "@/lib/email";
 import { CallbackRequest, Certificate, DeletionRequest, User } from "@/lib/models";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import type { UserDoc } from "@/lib/types";
+import type { CallbackDoc, UserDoc } from "@/lib/types";
 import { AETHRIA } from "@/lib/aethria";
 import { eraseStudent } from "../erase";
 
@@ -149,25 +149,46 @@ export async function finishDeletion(input: unknown) {
     return { message: "Account deleted" };
   });
 }
-export async function updateCallback(input: unknown) {
-  return runWithPermission(["users:manage", "users:manage:limited"], z.object({ id: zId, status: z.enum(["pending", "contacted", "resolved"]), adminNotes: zOptional(1000) }), input, async ({ id, ...d }) => {
-    await CallbackRequest.updateOne({ _id: id }, d);
+/** The office may write enquiries down, change them and take them away: it answers the phone. */
+const OFFICE = ["users:manage", "users:manage:limited"] as const;
+const zPhone = z.string().trim().regex(/^\+?[\d\s-]{10,16}$/, "Enter a 10-digit phone number.");
+const person = { name: zText(100, "The name"), classOrSchool: zText(150, "This"), contactNumber: zPhone, message: zOptional(500) };
+const company = { email: z.union([z.literal(""), z.email("Enter a correct email address.").max(200)]).default(""), roles: zOptional(200), openings: z.preprocess((v) => (v === "" || v === null || v === undefined ? null : Number(v)), z.number("Openings is a number.").int().min(1).max(5000).nullable()) };
+const statuses = z.enum(["pending", "contacted", "resolved"]);
+const gone = () => { throw new UserError("That enquiry isn't here any more. Reload the page."); };
+export async function saveEnquiry(input: unknown) {
+  return runWithPermission([...OFFICE], z.object({ id: z.union([zId, z.literal("")]).default(""), kind: z.enum(["student", "company"]), ...person, ...company, status: statuses, adminNotes: zOptional(1000) }), input, async ({ id, ...d }, user) => {
+    if (d.kind === "student") Object.assign(d, { roles: "", openings: null });
+    if (id) { if (!(await CallbackRequest.updateOne({ _id: id }, { $set: d })).matchedCount) gone(); }
+    else { await rateLimit("enquiry", user.id, 100, 3600); await CallbackRequest.create({ ...d, addedBy: user.name }); }
     revalidatePath("/admin/enquiries");
-    return { message: "Enquiry updated" };
+    return { message: id ? "Enquiry saved" : "Enquiry added" };
+  });
+}
+export async function markEnquiry(input: unknown) {
+  return runWithPermission([...OFFICE], z.object({ id: zId, status: statuses }), input, async ({ id, status }) => {
+    if (!(await CallbackRequest.updateOne({ _id: id }, { $set: { status } })).matchedCount) gone();
+    revalidatePath("/admin/enquiries");
+  });
+}
+export async function deleteEnquiry(input: unknown) {
+  return runWithPermission([...OFFICE], z.object({ id: zId }), input, async ({ id }, user) => {
+    const row = await CallbackRequest.findOneAndDelete({ _id: id }).lean<CallbackDoc>();
+    if (row) await deed(user, `deleted the enquiry from ${row.kind === "company" ? row.classOrSchool : row.name}`);
+    revalidatePath("/admin/enquiries");
+    return { message: "Enquiry deleted" };
   });
 }
 
 export async function requestCallback(_prev: Result | null, form: FormData): Promise<Result> {
   if (form.get("website")) return { ok: true, message: "sent" }; // hidden field that only bots fill in
-  const parsed = z.object({
-    name: zText(100, "Your name"), classOrSchool: zText(150, "Class or college"), message: zOptional(500),
-    contactNumber: z.string().trim().regex(/^\+?[\d\s-]{10,16}$/, "Enter a 10-digit phone number."),
-  }).safeParse(Object.fromEntries(form));
+  const hiring = form.get("kind") === "company", fields = Object.fromEntries(form);
+  const parsed = hiring ? z.object({ ...person, ...company, name: zText(100, "Your name"), classOrSchool: zText(150, "The company"), roles: zText(200, "Who you are looking for") }).safeParse(fields) : z.object({ ...person, name: zText(100, "Your name"), classOrSchool: zText(150, "Class or college") }).safeParse(fields);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]!.message };
   try {
     await connectDb();
     await rateLimit("callback", await clientIp(), 5, 3600);
-    await CallbackRequest.create(parsed.data);
+    await CallbackRequest.create({ ...parsed.data, kind: hiring ? "company" : "student" });
     return { ok: true, message: "sent" };
   } catch (err) {
     return { ok: false, message: err instanceof UserError ? err.message : "That didn't send. Try again in a moment." };

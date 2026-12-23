@@ -4,7 +4,7 @@ import { UserError } from "@/lib/action";
 import { cache } from "react";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Block, Exam, Group, Member, Notice, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
+import { Attempt, Block, Exam, FEED_POST, Group, Member, Notice, NOT_QUIET, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
 import type { PickMeta } from "@/lib/picks";
 import { photoUrl } from "@/lib/cloud-photos";
 import { AETHRIA } from "@/lib/aethria";
@@ -24,6 +24,8 @@ export interface PostView {
   id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
+  /** How many people passed it on, and whether the viewer did. */ reposts: number; reposted: boolean;
+  /** The post this one passes on. `plain` means it adds nothing to it. `gone` means it was deleted or is hidden from the viewer. */ repost?: PostView; plain?: true; gone?: true;
 }
 export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: PostView[]; next: string | null }
@@ -88,18 +90,23 @@ export async function mayWrite(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, pick: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, pick: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
 
-async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
-  const [who, groups, me] = await Promise.all([
+async function views(all: Shaped[], user: ReadyUser, inside = false): Promise<PostView[]> {
+  const wanted = inside ? [] : [...new Set(all.flatMap((r) => (r.repost ? [String(r.repost)] : [])))], hidden = wanted.length ? await hiddenFrom(user) : [];
+  const passed = new Map(wanted.length ? (await views(await Post.aggregate<Shaped>([{ $match: { _id: { $in: wanted.map(oid) }, ...OUR_POST, ...(hidden.length && { author: { $nin: hidden.map(oid) } }), ...notReported(user) } }, ...shape(user.id)]), user, true)).map((p) => [p.id, p]) : []);
+  // One post stands once on a page, at the highest place it has: a fresh repost lifts an old post up, and the old place goes.
+  const shown = new Set<string>(), rows = all.filter((r) => { const id = String(r.plain ? r.repost : r._id); if (shown.has(id) || (r.plain && !passed.has(id))) return false; shown.add(id); return true; });
+  const [who, groups, me, own] = await Promise.all([
     peopleById(rows.map((r) => r.author)),
     groupMeta(rows.flatMap((r) => r.group ?? []), user.id),
     memberOf(user.id),
+    Post.find({ author: user.id, plain: true, repost: { $in: rows.map((r) => r._id) } }).select("repost").lean<PostDoc[]>(),
   ]);
-  const followed = new Set((me?.following ?? []).map(String));
+  const followed = new Set((me?.following ?? []).map(String)), mine = new Set(own.map((r) => String(r.repost)));
   return rows.map((r) => {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = mayDelete(user, author.id);
     return {
@@ -108,14 +115,17 @@ async function views(rows: Shaped[], user: ReadyUser): Promise<PostView[]> {
       pick: r.pick?.title ? { type: r.pick.type, title: r.pick.title, link: r.pick.link ?? "", why: r.pick.why ?? "" } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
       isOwn: author.id === user.id, followingAuthor: Boolean(author.id && followed.has(author.id)),
+      reposts: r.reposts ?? 0, reposted: mine.has(String(r._id)), ...(r.plain && { plain: true as const }), ...(r.repost && !inside && (passed.has(String(r.repost)) ? { repost: passed.get(String(r.repost)) } : { gone: true as const })),
     };
   });
 }
 
 /** Reported by this many people, a post leaves the feed for everyone but staff and its writer until a teacher has looked. */
 const HIDE_AT = 3;
-export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
-  const match: Record<string, unknown> = isStaff(user) ? { ...OUR_POST } : { ...OUR_POST, $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] };
+const notReported = (user: ReadyUser): Record<string, unknown> => (isStaff(user) ? {} : { $or: [{ [`reports.${HIDE_AT - 1}`]: { $exists: false } }, { author: oid(user.id) }] });
+/** The phone app draws a post without looking inside it, so it is given none that are empty. */
+export async function feed(user: ReadyUser, q: FeedQuery, passedOn = true): Promise<FeedPage> {
+  const match: Record<string, unknown> = { ...(passedOn && !q.kind && !q.tag ? FEED_POST : OUR_POST), ...notReported(user) };
   if (q.before && isValidObjectId(q.before)) match._id = { $lt: oid(q.before) };
   const hidden = await hiddenFrom(user);
   if (q.by) { if (!isValidObjectId(q.by) || hidden.includes(q.by)) return { posts: [], next: null }; match.author = oid(q.by); }
@@ -125,6 +135,9 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
   if (q.tab === "placement") match.kind = "placement";
   if (q.tab === "picks") { match.kind = "pick"; if (q.type) match["pick.type"] = q.type; }
+  if (!q.by && q.tab !== "picks" && q.tab !== "saved") Object.assign(match, NOT_QUIET);
+  // Recommendations have a tab of their own on a profile.
+  if (q.tab === "posts") match.kind = { $ne: "pick" };
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (q.company) match["placement.company"] = { $regex: `^${esc(q.company.trim().slice(0, 120))}$`, $options: "i" };
   if (q.subject) match["placement.subject"] = { $regex: `^${esc(q.subject.trim().slice(0, 100))}$`, $options: "i" };
@@ -138,7 +151,7 @@ export async function feed(user: ReadyUser, q: FeedQuery): Promise<FeedPage> {
   }
   const rows = await Post.aggregate<Shaped>([{ $match: match }, { $sort: { _id: -1 } }, { $limit: PAGE + 1 }, ...shape(user.id)]);
   const posts = await views(rows.slice(0, PAGE), user);
-  return { posts, next: rows.length > PAGE ? posts.at(-1)!.id : null };
+  return { posts, next: rows.length > PAGE ? String(rows[PAGE - 1]!._id) : null };
 }
 /** People this user follows, for the circle DP filter bar at the top of Community. */
 export async function followingPeople(userId: string): Promise<(Person & { recent: boolean })[]> {
@@ -192,7 +205,7 @@ export async function profile(id: string, user: ReadyUser) {
   const [blocked, found, member, me, followers, posts] = await Promise.all([Block.exists({ _id: `${user.id}:${id}` }), User.findById(id).select("name role email photo isApproved createdAt").lean<UserDoc>(), Member.findById(id).lean<MemberDoc>(), Member.findById(user.id).select("following").lean<MemberDoc>(), Member.countDocuments({ following: id }), Post.countDocuments({ author: id, ...OUR_POST })]);
   const person = found && { ...found, role: roleOf(found) };
   if (!person?.role || (person.role === "teacher" && !person.isApproved)) return null;
-  return { id, name: person.name, photo: person.photo, role: person.role, ai: isAethria(person), since: person.createdAt, bio: isAethria(person) ? bioOf(dayKey(new Date())) : (member?.bio ?? ""), link: member?.link ?? "", socials: { github: member?.socials?.github ?? "", linkedin: member?.socials?.linkedin ?? "", x: member?.socials?.x ?? "", instagram: member?.socials?.instagram ?? "" }, paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, blocked: Boolean(blocked), canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
+  return { id, name: person.name, photo: person.photo, role: person.role, ai: isAethria(person), since: person.createdAt, bio: isAethria(person) ? bioOf(dayKey(new Date())) : (member?.bio ?? ""), link: member?.link ?? "", picks: member?.picks?.title ? { title: member.picks.title, about: member.picks.about ?? "" } : null, socials: { github: member?.socials?.github ?? "", linkedin: member?.socials?.linkedin ?? "", x: member?.socials?.x ?? "", instagram: member?.socials?.instagram ?? "" }, paused: Boolean(member?.paused), removed: Boolean(member?.removed), followers, following: member?.following.length ?? 0, posts, isFollowed: Boolean(me?.following.some((f) => String(f) === id)), isMe: id === user.id, blocked: Boolean(blocked), canModerate: id !== user.id && canModerate(user, person.role), canRemove: id !== user.id && isStaff(user) && person.role === "student" };
 }
 export type Profile = NonNullable<Awaited<ReturnType<typeof profile>>>;
 
@@ -226,7 +239,7 @@ export async function activity(user: ReadyUser) {
 }
 
 export interface NewsItem { id: string; kind: NoticeDoc["kind"]; from: Person; /** False for an answer under someone else's post. */ mine: boolean; post: string; text: string }
-export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[] }
+export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[]; /** Chats with something new in them. */ mail?: number }
 /** What an open page asks for now and then: whatever happened since it last asked. Usually nothing, and then it is one small look in the database. */
 export async function newsSince(user: ReadyUser, since: Date): Promise<News> {
   await connectDb();

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -29,7 +30,7 @@ describe("written notes", () => {
     c.covers.forEach((_, i) => expect(html).toContain(`id="topic-${i + 1}"`));
     for (const b of all) if (b.t === "art") { expect(ART).toContain(b.name); expect(b.caption.length).toBeGreaterThan(10); }
     // Marks of the writing format that were never turned into anything.
-    expect(html.replace(/<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>/g, "")).not.toMatch(/```|:::|\*\*|@art|@end|undefined|NaN/);
+    expect(html.replace(/<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<td[^>]*>NaN<\/td>/g, "")).not.toMatch(/```|:::|\*\*|@art|@end|undefined|NaN/);
   });
   it("show a result, an error or an empty answer for every query that was run", () => {
     for (const { at, s, c } of written) for (const b of flat(bodyFor(s.slug, c.slug)!.blocks)) if (b.t === "code" && b.out) for (const g of b.out) { expect(g.head.length, at).toBeGreaterThan(0); for (const r of g.rows) expect(r.length, `${at}: ${b.sql}`).toBe(g.head.length); }
@@ -46,6 +47,12 @@ describe("written notes", () => {
     const code = notesFor("pyspark")!.chapters.flatMap((c) => flat(bodyFor("pyspark", c.slug)!.blocks)).filter((b) => b.t === "code"), ran = code.filter((b) => b.print || b.error);
     expect(ran.length).toBeGreaterThan(50);
     expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x/);
+  });
+  it("show what pandas and Matplotlib really gave for every example, and every chart has its picture and words", () => {
+    const code = notesFor("pandas")!.chapters.flatMap((c) => flat(bodyFor("pandas", c.slug)!.blocks)).filter((b) => b.t === "code"), ran = code.filter((b) => b.print || b.error || b.out || b.chart), charts = ran.flatMap((b) => b.chart ?? []);
+    expect(ran.length).toBeGreaterThan(110); expect(charts.length).toBeGreaterThan(15);
+    expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x|Freq:/);
+    for (const c of charts) { expect(existsSync(`public${c.src}`), c.src).toBe(true); expect(c.alt.length).toBeGreaterThan(30); }
   });
   it("keep the SQL subject in its own order", () => expect(notesFor("sql")!.chapters[0]!.slug).toBe("relational-dbms-basics"));
 });

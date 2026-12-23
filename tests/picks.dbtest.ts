@@ -51,11 +51,26 @@ test("everyone in the community sees it, with its words whole for older apps", a
   for (const q of [{ tab: "all" }, { tab: "teachers" }, { tab: "picks" }]) expect((await feed(asha, q)).posts.map((x) => x.id)).toEqual([p.id]);
 });
 
+test("a long list stays on the profile and under Recommendations, out of the main feed", async () => {
+  const b = await share(teacher); await Post.updateOne({ _id: b.id }, { $set: { quiet: true } });
+  const ids = async (q: object) => (await feed(asha, q)).posts.map((p) => p.id);
+  for (const q of [{ tab: "picks" }, { by: teacher.id, tab: "picks" }, { by: teacher.id }]) expect(await ids(q)).toEqual([b.id]);
+  for (const q of [{ tab: "all" }, { tab: "teachers" }, {}]) expect(await ids(q)).toEqual([]);
+});
+
+test("staff name their own collection, change it and clear it", async () => {
+  const { profile } = await import("@/server/community"), seen = async () => (await profile(teacher.id, asha))!.picks, save = (u: ReadyUser, title: string, about = "") => as(u, () => act.savePicksHeading({ title, about }));
+  expect((await save(teacher, "Beyond the Code", "Books and films.")).ok).toBe(true); expect(await seen()).toEqual({ title: "Beyond the Code", about: "Books and films." });
+  expect((await save(teacher, "", "Only this")).ok).toBe(false); expect((await save(asha, "Mine")).ok).toBe(false);
+  expect((await save(teacher, "")).ok).toBe(true); expect(await seen()).toBe(null);
+});
+
 test("the filter shows one kind, only recommendations, and pages without repeats", async () => {
-  await as(teacher, () => act.createPost({ text: "Today we looked at #Python loops" }));
+  await as(teacher, () => act.createPost({ text: "Today we looked at #Python loops" })); const talk = (await feed(asha, { by: teacher.id })).posts[0]!.id;
   const b = await share(teacher), m = await share(other, { type: "movie", title: "The Imitation Game" });
   const ids = async (q: object) => (await feed(asha, q)).posts.map((p) => p.id);
   expect(await ids({ tab: "picks" })).toEqual([m.id, b.id]);
+  expect(await ids({ tab: "picks", by: teacher.id })).toEqual([b.id]); expect(await ids({ tab: "posts", by: teacher.id })).toEqual([talk]);
   expect(await ids({ tab: "picks", type: "book" })).toEqual([b.id]);
   expect(await ids({ tab: "picks", type: "pdf" })).toEqual([]);
   expect(await ids({ tab: "picks", before: m.id })).toEqual([b.id]);
