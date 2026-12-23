@@ -4,7 +4,7 @@ import Link from "@/components/link";
 import { ChevronLeft } from "@/components/icons";
 import { NotesRoad } from "@/components/notes-progress";
 import { RoadArt } from "@/components/roadmap-art";
-import { isReady, LOOKS, notesFor, SUBJECTS } from "@/lib/notes";
+import { isReady, listOf, LOOKS, notesFor, SUBJECTS } from "@/lib/notes";
 import { bodyFor } from "@/lib/notes-body";
 import { crumbs, JsonLd, PERSON, seo } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -25,7 +25,7 @@ export default async function SubjectNotes({ params }: PageProps<"/notes/[subjec
   if (!s) notFound();
   return (
     <div className="mx-auto max-w-5xl px-4 pt-4 pb-20 sm:px-8 sm:pt-6">
-      <div className="mb-3"><Link href="/notes" className="-ml-1 inline-flex min-h-11 items-center gap-1 pr-3 font-medium text-brand-strong"><ChevronLeft aria-hidden className="size-5.5" />All subjects</Link></div>
+      <div className="mb-3"><Link href={listOf(s)} className="-ml-1 inline-flex min-h-11 items-center gap-1 pr-3 font-medium text-brand-strong"><ChevronLeft aria-hidden className="size-5.5" />All subjects</Link></div>
       <header className="flex items-center gap-8 rounded-3xl bg-brand-soft p-5 sm:p-9"><div className="min-w-0 flex-1">
         <h1 className="text-4xl leading-[1.06] tracking-[-0.025em] sm:text-6xl">{s.name}{!s.name.includes(" for ") && " notes"}</h1>
         <p className="mt-4 max-w-[46ch] text-xl">{LOOKS[s.slug]![1]}</p>

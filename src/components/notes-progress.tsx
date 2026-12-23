@@ -43,10 +43,11 @@ export function NotesRoad({ subject, name, stops }: { subject: string; name: str
   );
 }
 
-/** How much of one subject is read, along the foot of its card. */
-export function SubjectBar({ keys }: { keys: string[] }) {
+/** The foot of a subject's card: how long it is, and once somebody has begun, how much of it is read. */
+export function SubjectBar({ keys, minutes }: { keys: string[]; minutes: number }) {
   const [done] = useRead(), n = keys.filter((k) => done[k]).length;
-  return <div className="mt-5 flex items-center gap-3"><span className="h-2 flex-1 overflow-hidden rounded-full bg-brand-soft"><span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(n / keys.length) * 100}%` }} /></span><span className="num text-sm text-muted">{n ? `${n} of ${keys.length} read` : plural(keys.length, "chapter")}</span></div>;
+  if (!n) return <p className="num mt-5 flex items-center gap-2 text-sm text-muted"><BookOpen aria-hidden className="size-4.5" />{plural(keys.length, "chapter")}, about {minutes < 60 ? plural(minutes, "minute") : plural(Math.round(minutes / 30) / 2, "hour")}</p>;
+  return <div className="mt-5 flex items-center gap-3"><span className="h-2 flex-1 overflow-hidden rounded-full bg-brand-soft"><span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(n / keys.length) * 100}%` }} /></span><span className="num text-sm text-muted">{n === keys.length ? "All read" : `${n} of ${keys.length} read`}</span></div>;
 }
 
 /** Remembers the open chapter, so the front page can offer it again. */

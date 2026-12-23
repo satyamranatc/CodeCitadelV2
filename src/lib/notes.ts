@@ -26,3 +26,9 @@ export const LOOKS: Record<string, [art: ArtName, plain: string]> = {
 };
 export const notesFor = (slug: string) => SUBJECTS.find((s) => s.slug === slug);
 export const isReady = (s: NotesSubject) => s.chapters.some((c) => c.body);
+/** Subjects for people who don't write programs. They have their own tab at NON_IT_PATH, which shows only once one of them is written. */
+export const NON_IT = ["excel", "tally"], NON_IT_PATH = "/notes/non-it";
+export const isNonIt = (s: NotesSubject) => NON_IT.includes(s.slug);
+export const NON_IT_READY = SUBJECTS.some((s) => isNonIt(s) && isReady(s));
+/** The list a subject stands in, for the way back from it. */
+export const listOf = (s: NotesSubject) => (isNonIt(s) && NON_IT_READY ? NON_IT_PATH : "/notes");

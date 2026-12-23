@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { LOOK_SCRIPT } from "@/lib/reading-look";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Visits } from "@/components/visits";
 import { AethriaHome } from "@/components/aethria-home";
@@ -43,7 +44,7 @@ const themeScript = `try{if(localStorage.theme==="dark"){document.documentElemen
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-IN" className={`${anek.variable} ${anekRupee.variable} ${code.variable} ${codeRupee.variable} antialiased`} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript + LOOK_SCRIPT }} /></head>
       <body className="min-h-dvh">
         <PageMotion>{children}</PageMotion>
         <LiveDock />

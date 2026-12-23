@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ART } from "@/components/notes-art";
 import { NotesBody } from "@/components/notes-body";
-import { FOUNDATIONS, GROUPS, LOOKS, notesFor, SUBJECTS } from "@/lib/notes";
+import { FOUNDATIONS, GROUPS, isNonIt, isReady, listOf, LOOKS, NON_IT_READY, notesFor, SUBJECTS } from "@/lib/notes";
 import { minutesOf } from "@/lib/reading-time";
 import { bodyFor } from "@/lib/notes-body";
 import type { Block } from "@/lib/notes-types";
@@ -18,6 +18,13 @@ describe("subjects", () => {
     for (const f of FOUNDATIONS) expect(notesFor(f)!.chapters.every((c) => c.about && c.covers.length > 2), f).toBe(true);
   });
   it("know how long their written chapters take", () => { for (const s of SUBJECTS) expect(s.minutes ?? 0, s.slug).toBe(s.chapters.filter((c) => c.body).reduce((n, c) => n + minutesOf(bodyFor(s.slug, c.slug)!.blocks), 0)); });
+});
+describe("the IT and Non-IT tabs", () => {
+  it("show Non-IT only when it has something to read, and lead back to the right one", () => {
+    expect(NON_IT_READY).toBe(SUBJECTS.some((s) => isNonIt(s) && isReady(s)));
+    for (const s of SUBJECTS) expect(listOf(s), s.slug).toBe(isNonIt(s) && NON_IT_READY ? "/notes/non-it" : "/notes");
+    expect(notesFor("non-it")).toBeUndefined();
+  });
 });
 describe("written notes", () => {
   it("have their text, and no text is left without a page", () => {

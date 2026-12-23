@@ -158,6 +158,22 @@
 @supports (animation-timeline: scroll()) { .read-line { display: block; animation-name: read-line; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(root); animation-duration: auto !important; } }
 @keyframes read-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
+/* The reader's own look for the notes. The size is a zoom, so drawings, tables and code grow with the words. */
+html[data-look-size="s"] [data-read-text] { zoom: 0.9; }
+html[data-look-size="l"] [data-read-text] { zoom: 1.12; }
+html[data-look-size="xl"] [data-read-text] { zoom: 1.25; }
+html[data-look-size="xxl"] [data-read-text] { zoom: 1.4; }
+html[data-look-gap="airy"] [data-read-text] > div { line-height: 2.05; }
+/* Fonts the device already has, so choosing one downloads nothing. The handwriting is the one the notes use in their margins. */
+html[data-look-font="book"] [data-read-text], [data-look-sample="book"] { font-family: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif", serif; }
+html[data-look-font="clear"] [data-read-text], [data-look-sample="clear"] { font-family: Verdana, "DejaVu Sans", Roboto, sans-serif; }
+html[data-look-font="clear"] [data-read-text] { letter-spacing: 0.015em; word-spacing: 0.08em; & :is(h2, h3) { letter-spacing: 0; } & :is(pre, code) { letter-spacing: normal; word-spacing: normal; } }
+html[data-look-font="hand"] [data-read-text], [data-look-sample="hand"] { font-family: var(--font-hand), var(--font-sans); }
+/* Warm paper, easier on the eyes in the evening. The dark theme wins over it. */
+html[data-look-page="paper"]:not(.dark):has([data-workspace="read"]) {
+  --bg: #fbf4e6; --surface: #fffaf0; --sunken: #f4ead6; --line: #e5d8bf; --line-strong: #8f7d62; --ink: #3b2f20; --muted: #66563f; --brand-soft: #f3e8d3; --brand-pale: #dccba8; --gold-soft: #fbe6b4;
+}
+
 /* A talk with the coach fills the window, and the menu behind it is out of reach. */
 html:has([data-talk]) { overflow: hidden; & [data-shell] { display: none; } }
 @keyframes halo { 0% { transform: scale(0.82); opacity: 0.55; } 100% { transform: scale(1.5); opacity: 0; } }

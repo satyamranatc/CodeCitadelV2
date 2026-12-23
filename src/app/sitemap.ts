@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { isReady, SUBJECTS } from "@/lib/notes";
+import { isReady, NON_IT_PATH, NON_IT_READY, SUBJECTS } from "@/lib/notes";
 import { PRACTICE } from "@/lib/practice";
 import { SITE_URL } from "@/lib/site";
 
@@ -9,7 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     at("", NOW),
     at("/practice", NOW), ...PRACTICE.map((p) => at(`/practice/${p.slug}`, p.updated)),
-    at("/notes", NOW), ...SUBJECTS.filter((s) => isReady(s) || s.chapters.some((c) => c.guides?.length)).map((s) => at(`/notes/${s.slug}`, NOW)),
+    at("/notes", NOW), ...(NON_IT_READY ? [at(NON_IT_PATH, NOW)] : []), ...SUBJECTS.filter((s) => isReady(s) || s.chapters.some((c) => c.guides?.length)).map((s) => at(`/notes/${s.slug}`, NOW)),
     ...SUBJECTS.flatMap((s) => s.chapters.filter((c) => c.body).map((c) => at(`/notes/${s.slug}/${c.slug}`, NOW))),
     at("/verify", NOW), at("/hire", "2026-12-23"), at("/privacy", "2026-12-18"), at("/terms", "2026-12-18"), at("/delete-account", "2026-12-18"),
   ];

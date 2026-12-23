@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "@/components/link";
 import { FocusButton } from "@/components/focus";
 import { ReadingTime } from "@/components/reading";
+import { ReadingLook } from "@/components/reading-look";
 import { FinishChapter, RememberChapter } from "@/components/notes-progress";
 import { RoadArt } from "@/components/roadmap-art";
 import { ArrowRight, ArrowLeft, Clock } from "@/components/icons";
@@ -50,18 +51,18 @@ export default async function ChapterNotes({ params }: PageProps<"/notes/[subjec
       {c.body && <><span aria-hidden className="read-line fixed inset-x-0 top-0 z-40 h-1 origin-left bg-brand" /><ReadingTime page={`${s.slug}/${c.slug}`} /><RememberChapter at={`${s.slug}/${c.slug}`} /></>}<NotesSide subject={s} at={c.slug} />
       <article className="min-w-0 pt-8 pb-20 lg:pt-6 lg:pb-16 lg:pl-10">
         <header className="relative flex items-center gap-8 rounded-3xl bg-brand-soft p-5 sm:p-9"><div className="min-w-0 flex-1">
-          <p className="num flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 pr-12 text-muted">Chapter {at + 1} of {s.chapters.length}{body && <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-4.5" />{body.minutes} minutes</span>}{c.part && <span className="max-sm:hidden">{c.part}</span>}</p>
+          <p className="num flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 pr-26 text-muted">Chapter {at + 1} of {s.chapters.length}{body && <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-4.5" />{body.minutes} minutes</span>}{c.part && <span className="max-sm:hidden">{c.part}</span>}</p>
           <h1 className="mt-2 max-w-[22ch] text-3xl leading-[1.1] tracking-[-0.02em] text-balance sm:text-[2.75rem]">{c.title}</h1>
           {c.about && <p className="mt-4 max-w-[56ch] text-lg text-muted">{c.about}</p>}
-        </div><RoadArt name={LOOKS[s.slug]![0]} className="size-36 shrink-0 max-md:hidden" />{body && <FocusButton className="absolute top-3 right-3 sm:top-4 sm:right-4" />}</header>
-        {body && talk && <Opening you={talk[0]} reply={talk[1]} art={LOOKS[s.slug]![0]} name={s.name} />}
+        </div><RoadArt name={LOOKS[s.slug]![0]} className="size-36 shrink-0 max-md:hidden" />{body && <div className="absolute top-3 right-3 flex gap-2 sm:top-4 sm:right-4"><ReadingLook /><FocusButton /></div>}</header>
+        <div data-read-text>{body && talk && <Opening you={talk[0]} reply={talk[1]} art={LOOKS[s.slug]![0]} name={s.name} />}
         {body ? <PracticeTables sql={body.setup}><NotesBody blocks={body.blocks} art={LOOKS[s.slug]![0]} /></PracticeTables> : (
           <div className="mt-6 rounded-3xl border-2 border-dashed border-line-strong px-6 py-10 sm:px-10 sm:py-12">
             <p className="text-3xl font-semibold tracking-[-0.02em] [font-stretch:118%] sm:text-4xl">Coming soon</p>
             <p className="mt-3 max-w-[52ch] text-lg text-muted">This chapter is still being written.{c.guides?.length ? " Part of it is ready in Deploybook:" : ""}</p>
             {c.guides && c.guides.length > 0 && <ul className="mt-5 grid gap-2">{c.guides.map(([name, url]) => <li key={name}><a href={url} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-lg font-medium text-brand-strong underline underline-offset-4">{name}</a></li>)}</ul>}
           </div>
-        )}
+        )}</div>
         {!c.body && c.covers.length > 0 && <section className="mt-12"><h2 className="text-xl">What it will cover</h2><ul className="mt-4 grid gap-x-12 sm:grid-cols-2">{c.covers.map((t, n) => <li key={t} id={`topic-${n + 1}`} className="scroll-mt-20 border-t border-line py-3 target:font-medium target:text-brand-strong">{t}</li>)}</ul></section>}
         {body && <FinishChapter subject={s.slug} name={s.name} at={c.slug} all={s.chapters.filter((x) => x.body).map((x) => x.slug)} next={after && { slug: after.slug, title: after.title }} />}
         {body && <div className="mt-10 max-w-[66ch] text-base"><Byline updated={body.updated} note={RAN[s.slug] ?? ""} /></div>}

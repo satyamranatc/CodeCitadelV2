@@ -17,8 +17,9 @@ function watch(changed: () => void) {
   window.addEventListener(EVENT, changed); document.addEventListener("fullscreenchange", left);
   return () => { window.removeEventListener(EVENT, changed); document.removeEventListener("fullscreenchange", left); };
 }
+export const useFocus = () => [useSyncExternalStore(watch, on, () => false), turn] as const;
 export function FocusButton({ className }: { className?: string }) {
-  const full = useSyncExternalStore(watch, on, () => false), label = full ? "Leave full screen" : "Full screen";
+  const [full] = useFocus(), label = full ? "Leave full screen" : "Full screen";
   useEffect(() => () => void setTimeout(() => { if (!document.querySelector("[data-workspace]")) turn(false); }, 1500), []);
   return <button type="button" onClick={() => turn(!full)} aria-pressed={full} aria-label={label} title={label} className={buttonClass("secondary", "md", `px-3! ${className ?? ""}`)}>{full ? <Minimize /> : <Maximize />}</button>;
 }
