@@ -6,10 +6,11 @@ import { AiBusy, aiConfigured, writeFeedback } from "@/lib/ai";
 import type { FeedbackView } from "@/lib/app-api";
 import { attemptsAllowed, deadlineOf, isOverdue } from "@/lib/exam-core";
 import { basisOf, feedbackMode } from "@/lib/feedback-core";
-import { Attempt, Batch, Exam, Feedback, User } from "@/lib/models";
+import { AethriaNote, Attempt, Batch, Exam, Feedback, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, BatchDoc, ExamDoc, FeedbackDoc, UserDoc } from "@/lib/types";
+import { examKey, writeExamNote } from "./aethria-notes";
 import { resultsForStudent } from "./dashboard";
 import { finalize, gradePendingCode } from "./exams";
 import { attemptForPage } from "./results";
@@ -66,9 +67,13 @@ async function stateOf(page: Page): Promise<FeedbackView> {
   return show(doc.status === "ready" || age(doc) > RETRY_MS ? "todo" : "failed");
 }
 
-/** Only one writer at a time per attempt, however many tabs or phones have the page open. */
 export async function beginFeedback(attemptId: string, user: ReadyUser) {
-  const page = await attemptForPage(attemptId, user);
+  const go = await claim(attemptId, user);
+  if (go) after(async () => { await go(); await tell(attemptId).catch(warn); });
+}
+/** Only one writer at a time per attempt, however many tabs or phones have the page open. Gives back the writing itself, or null when there is nothing to write. */
+async function claim(attemptId: string, user: Pick<ReadyUser, "id" | "role">): Promise<(() => Promise<void>) | null> {
+  const page = await attemptForPage(attemptId, user as ReadyUser);
   if (!page || page.staff) throw new UserError("That result isn't available.");
   const { exam, items } = page, mode = modeOf(page);
   if (!mode) throw new UserError("Feedback opens after the exam closes.");
@@ -76,18 +81,68 @@ export async function beginFeedback(attemptId: string, user: ReadyUser) {
   if (items.some((x) => x.a.needsReview)) throw new UserError("Feedback comes after all your answers are marked.");
   if (!aiConfigured()) throw new UserError("Feedback isn't switched on yet.");
   const existing = await Feedback.findById(attemptId).lean<FeedbackDoc>(), basis = basisOf(items), startedAt = new Date();
-  if (existing?.status === "ready" && existing.basis === basis) return;
+  if (existing?.status === "ready" && existing.basis === basis) return null;
   if (existing && !canTry(existing)) throw new UserError("This didn't work several times. Try again tomorrow.");
-  if (existing && ((existing.status === "working" && age(existing) < STUCK_MS) || resting(existing))) return;
+  if (existing && ((existing.status === "working" && age(existing) < STUCK_MS) || resting(existing))) return null;
   await rateLimit("feedback", user.id, 40, 3600);
   if (existing) {
     const claimed = await Feedback.updateOne({ _id: attemptId, startedAt: existing.startedAt, status: existing.status }, { $set: { status: "working", startedAt }, $inc: { tries: 1 } });
-    if (!claimed.modifiedCount) return; // another tab got there first
+    if (!claimed.modifiedCount) return null; // another tab got there first
   } else {
     try { await Feedback.create({ _id: attemptId, student: user.id, exam: exam._id, subject: exam.subject, status: "working", startedAt, tries: 1 } as object); }
-    catch (err) { if ((err as { code?: number }).code === 11000) return; throw err; }
+    catch (err) { if ((err as { code?: number }).code === 11000) return null; throw err; }
   }
-  after(() => write(page, mode === "full", startedAt, basis));
+  return () => write(page, mode === "full", startedAt, basis);
+}
+
+/* ---- Aethria tells the student ---- */
+const warn = (err: unknown) => console.warn("[report]", err instanceof Error ? err.message : err);
+/** Sends the report by private message, once the student may see it and it is written. `late` sends the marks without a report, for when the AI couldn't write one. Practice quizzes stay quiet: people take them many times a day. */
+async function tell(attemptId: string, late = false) {
+  const attempt = await Attempt.findById(attemptId).lean<AttemptDoc>(), exam = attempt && (await Exam.findById(attempt.examId).lean<ExamDoc>());
+  if (!attempt || !exam || exam.selfPractice || attempt.answers.some((a) => a.needsReview)) return;
+  const mode = feedbackMode(exam, attempt.status, (attempt.attemptNo ?? 1) < attemptsAllowed(exam)); if (!mode) return;
+  const doc = await Feedback.findById(attemptId).lean<FeedbackDoc>(), ready = doc?.status === "ready" && doc.content && (mode === "full" || !doc.withAnswers) ? doc : null;
+  if (ready || late || !aiConfigured()) await writeExamNote(attempt, exam, ready);
+}
+/** Writes the report of one attempt if it isn't there, then has Aethria send it. False when the AI is too busy to go on. */
+async function report(attemptId: string, late = false) {
+  const attempt = await Attempt.findById(attemptId).select("studentId examId status answers.needsReview").lean<AttemptDoc>();
+  if (!attempt || attempt.status === "in-progress" || attempt.answers.some((a) => a.needsReview) || (await AethriaNote.exists({ _id: examKey(attemptId) }))) return true;
+  if (!(await Exam.exists({ _id: attempt.examId, selfPractice: { $ne: true } }))) return true;
+  // "Not yet" and "not possible" are ordinary answers here. Whatever is there afterwards is what gets sent.
+  const go = await claim(attemptId, { id: String(attempt.studentId), role: "student" }).catch((err) => { if (!(err instanceof UserError)) warn(err); return null; });
+  await go?.(); await tell(attemptId, late);
+  return !go || (await Feedback.exists({ _id: attemptId, status: "busy" })) === null;
+}
+/** For after an exam is handed in: marks what is waiting, then the report. When this was the last one of a class, its results have just opened for everybody. */
+export async function finishExam(attemptId: string) {
+  const until = Date.now() + 30_000;
+  try {
+    await gradePendingCode(attemptId); await report(attemptId);
+    const a = await Attempt.findById(attemptId).select("examId").lean<AttemptDoc>();
+    if (a && (await Exam.exists({ _id: a.examId, answerVisibility: "after-close", status: "expired" }))) await reportRecent({ exam: String(a.examId), until });
+  } catch (err) { warn(err); }
+}
+const RECENT = 2 * DAY, LATE = 12 * 3600_000;
+/** Everybody who hasn't heard yet: results that opened when an exam closed, and those the AI was too busy for. Stops when time is up or the AI is full, and goes on next time. */
+export async function reportRecent({ exam, until = Date.now() + 10_000 }: { exam?: string; until?: number } = {}) {
+  try {
+    if (!(await rateLimit("aethria-reports", exam ?? "all", 1, 60).then(() => true, () => false))) return 0;
+    const since = new Date(Date.now() - RECENT), closed = exam ? [exam] : (await Exam.find({ status: "expired", updatedAt: { $gt: since } }).select("_id").lean<ExamDoc[]>()).map((e) => e._id);
+    const rows = await Attempt.find({ status: { $ne: "in-progress" }, submittedAt: { $gt: new Date(Date.now() - 30 * DAY) }, $or: [...(exam ? [] : [{ submittedAt: { $gt: since } }]), { examId: { $in: closed } }] }).select("examId status attemptNo submittedAt").sort({ submittedAt: 1 }).limit(1000).lean<AttemptDoc[]>();
+    const [told, exams] = await Promise.all([AethriaNote.distinct("_id", { _id: { $in: rows.map((r) => examKey(r._id)) } }), Exam.find({ _id: { $in: rows.map((r) => r.examId) }, selfPractice: { $ne: true } }).select("status startDate endDate duration answerVisibility maxAttempts selfPractice updatedAt").lean<(ExamDoc & { updatedAt: Date })[]>()]), had = new Set(told as string[]), by = new Map(exams.map((e) => [String(e._id), e]));
+    let done = 0;
+    for (const r of rows) {
+      const e = by.get(String(r.examId));
+      if (!e || had.has(examKey(r._id)) || !feedbackMode(e, r.status, (r.attemptNo ?? 1) < attemptsAllowed(e))) continue;
+      if (Date.now() > until) break;
+      const open = e.answerVisibility === "after-close" ? Math.max(+new Date(r.submittedAt ?? 0), +new Date(e.updatedAt)) : +new Date(r.submittedAt ?? 0);
+      if (!(await report(String(r._id), Date.now() - open > LATE))) break;
+      done++;
+    }
+    return done;
+  } catch (err) { warn(err); return 0; }
 }
 
 async function write({ attempt, exam, items }: Page, full: boolean, startedAt: Date, basis: string) {
@@ -118,5 +173,5 @@ export const closeOverdue = cache(async (studentId: string) => {
   const late = open.filter((a) => { const m = minutes.get(String(a.examId)); return m !== undefined && isOverdue(deadlineOf(a, m)); }).map((a) => String(a._id));
   if (!late.length) return;
   await Promise.all(late.map((id) => finalize(id, "time")));
-  after(() => Promise.all(late.map(gradePendingCode)));
+  after(() => Promise.all(late.map(finishExam)));
 });

@@ -28,7 +28,8 @@ async function fighters(all: (Id | null)[]) {
   return (id: Id | null): Fighter => map.get(String(id)) ?? { id: "", name: "Former member" };
 }
 const answerable = () => ({ state: "asked" as const, askUntil: { $gt: new Date() } });
-const askView = (b: BattleDoc, who: Fighter): AskView => ({ id: String(b._id), who, kind: kindOf(b), open: !b.b, count: b.count, minutes: b.minutes, left: Math.max(0, +new Date(b.askUntil) - Date.now()) });
+const aboutOf = (b: Pick<BattleDoc, "about">) => (b.about ? { name: b.about.name, one: b.about.one } : null);
+const askView = (b: BattleDoc, who: Fighter): AskView => ({ id: String(b._id), who, kind: kindOf(b), about: aboutOf(b), open: !b.b, count: b.count, minutes: b.minutes, left: Math.max(0, +new Date(b.askUntil) - Date.now()) });
 /** The battle this person is in right now, if any. One that ran out of time is not one any more. */
 export const liveBattle = (id: string) => Battle.findOne({ $or: [{ a: id }, { b: id }], state: "on", endsAt: { $gt: new Date() } }).select("_id").lean<Pick<BattleDoc, "_id">>();
 
@@ -106,6 +107,6 @@ export async function pastBattles(user: ReadyUser): Promise<{ won: number; playe
   const [rows, won, played] = await Promise.all([Battle.find(mine).sort({ _id: -1 }).limit(6).lean<BattleDoc[]>(), Battle.countDocuments({ ...mine, winner: user.id }), Battle.countDocuments(mine)]), who = await fighters(rows.flatMap((r) => [r.a, r.b]));
   return { won, played, rows: rows.map((r) => {
     const a = String(r.a) === user.id, w = r.winner && String(r.winner);
-    return { id: String(r._id), who: who(a ? r.b : r.a), kind: kindOf(r), mine: solvedIn(a ? r.am : r.bm), theirs: solvedIn(a ? r.bm : r.am), count: r.count, result: !w ? "draw" : w === user.id ? "won" : "lost", at: new Date(r.createdAt).toISOString() };
+    return { id: String(r._id), who: who(a ? r.b : r.a), kind: kindOf(r), about: aboutOf(r), mine: solvedIn(a ? r.am : r.bm), theirs: solvedIn(a ? r.bm : r.am), count: r.count, result: !w ? "draw" : w === user.id ? "won" : "lost", at: new Date(r.createdAt).toISOString() };
   }) };
 }

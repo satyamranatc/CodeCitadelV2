@@ -37,7 +37,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
-    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/activity", "Activity log", ShieldCheck]]],
+    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */

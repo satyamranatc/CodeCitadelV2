@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arc, FRESH, linesFor, mayRoam, nextVisit, pickScene, SCENES, sentHome, tilt, visited, WILD } from "@/lib/roam";
+import { arc, FRESH, linesFor, luckOf, mayRoam, nextVisit, pickScene, SCENES, sentHome, tilt, visited, WILD } from "@/lib/roam";
 
 const DAY = "2026-12-23", NOW = Date.parse(`${DAY}T10:00:00Z`), MIN = 60_000;
 test("Aethria never walks where somebody writes, reads, is examined or is in a class", () => {
@@ -28,4 +28,9 @@ test("a jump starts and ends where it should and never leaves the screen", () =>
   const { points, ms } = arc({ x: 0, y: 300 }, { x: 400, y: 120 }, 40);
   expect(points[0]).toEqual({ x: 0, y: 300 }); expect(points.at(-1)!.x).toBe(400); expect(points.at(-1)!.y).toBeCloseTo(120); expect(Math.min(...points.map((p) => p.y))).toBeGreaterThanOrEqual(39.9); expect(Math.min(...points.map((p) => p.y))).toBeLessThan(120); expect(ms).toBeLessThanOrEqual(980);
   for (const p of ["/", "/practice", "/admin"]) for (const l of linesFor(p)) expect(l.length).toBeLessThan(60);
+});
+
+test("the day for a recommendation is a different one for everybody, about one in three", () => {
+  let n = 0; for (let p = 0; p < 60; p++) for (let d = 1; d <= 28; d++) if (luckOf(`person${p}:2026-12-${d}`) < 1 / 3) n++;
+  expect(n / (60 * 28)).toBeGreaterThan(0.28); expect(n / (60 * 28)).toBeLessThan(0.39); expect(luckOf("a:1")).toBe(luckOf("a:1"));
 });

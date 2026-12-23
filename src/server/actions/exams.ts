@@ -15,8 +15,8 @@ import type { Permission } from "@/lib/rbac";
 import { rateLimit } from "@/lib/rate-limit";
 import { LEVELS } from "@/lib/self-practice";
 import type { AttemptDoc, BatchDoc, QuestionDoc, SubjectDoc } from "@/lib/types";
-import { examForStaff, finalize, gradePendingCode, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
-import { beginFeedback } from "../feedback";
+import { examForStaff, finalize, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
+import { beginFeedback, finishExam, reportRecent } from "../feedback";
 import { mailExam } from "../email-notify";
 import { push } from "../push";
 import { askedBefore, bankOf, withMisses } from "../question-bank";
@@ -72,6 +72,8 @@ export async function setExamStatus(input: unknown) {
       ...(reopen && { startDate: new Date(now), endDate: new Date(now + AUTO_CLOSE_MS) }),
       ...(closingNow && { endDate: new Date(now) }),
     });
+    // Results that waited for the exam to close are open now, so each student hears how it went.
+    if (status === "expired") after(() => reportRecent({ exam: id, until: Date.now() + 40_000 }));
     const opens = +new Date(exam.startDate);
     if (status === "published" && exam.status !== "published" && exam.batches.length) {
       push(async () => (await Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()).flatMap((b) => b.students), { title: `New ${exam.kind === "quiz" ? "quiz" : "exam"}: ${exam.title}`, body: opens > Date.now() ? `Opens ${fmtDateTime(opens)}.` : "It is open now.", href: `/exams/${id}`, channel: "reminders", tag: `exam:${id}` });
@@ -249,7 +251,7 @@ export async function superviseAttempt(input: unknown) {
     if (d.action === "message") { await Attempt.updateOne(target, { $push: { notices: { text: d.text, at: new Date() } } }); return { message: "Message sent. It appears on their screen within 30 seconds." }; }
     if (d.action === "extend") { await Attempt.updateOne(target, { $inc: { extraMinutes: d.minutes } }); return { message: `${d.minutes} minutes added` }; }
     await finalize(d.attemptId, "teacher");
-    after(() => gradePendingCode(d.attemptId));
+    after(() => finishExam(d.attemptId));
     return { message: "Exam submitted for the student" };
   });
 }

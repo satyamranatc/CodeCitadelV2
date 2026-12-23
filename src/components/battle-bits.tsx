@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { clock, KINDS, sizeLine, type AskView, type Fighter } from "@/lib/battle";
+import { aboutLine, clock, KINDS, sizeLine, type AskView, type Fighter } from "@/lib/battle";
 import { answerChallenge } from "@/server/actions/battle";
 import { useAction } from "./client";
 import { Avatar, Button, cx } from "./ui";
@@ -41,7 +41,7 @@ export function AskCard({ ask, onDone, className }: { ask: AskView; onDone?: () 
   if (!left) return null;
   return (
     <div role="group" aria-label={`${ask.who.name} wants a battle`} className={cx("rounded-2xl border border-line bg-surface p-4 text-ink", className)}>
-      <div className="flex items-center gap-4"><Calling who={ask.who} /><div className="min-w-0 flex-1"><p className="leading-snug"><strong className="font-semibold">{ask.who.name}</strong> {ask.open ? "wants to battle anyone" : "wants a battle"}</p><p className="mt-0.5 text-sm text-muted"><span className="font-medium text-ink">{KINDS[ask.kind].name}</span>, {sizeLine(ask)}</p>{ask.open && <p className="text-sm text-muted">The first one to accept plays.</p>}</div><span className="num shrink-0 text-sm text-muted">{clock(left)}</span></div>
+      <div className="flex items-center gap-4"><Calling who={ask.who} /><div className="min-w-0 flex-1"><p className="leading-snug"><strong className="font-semibold">{ask.who.name}</strong> {ask.open ? "wants to battle anyone" : "wants a battle"}</p><p className="mt-0.5 text-sm text-muted"><span className="font-medium text-ink">{KINDS[ask.kind].name}</span>, {sizeLine(ask)}</p>{ask.about && <p className="mt-1 text-sm font-medium break-words text-brand-strong">{aboutLine(ask.about)}</p>}{ask.open && <p className="text-sm text-muted">The first one to accept plays.</p>}</div><span className="num shrink-0 text-sm text-muted">{clock(left)}</span></div>
       <div className="mt-4 grid grid-cols-2 gap-2"><Button variant="secondary" disabled={pending} onClick={() => say(false)}>Not now</Button><Button disabled={pending} onClick={() => say(true)}>{pending ? "Starting" : "Accept"}</Button></div>
     </div>
   );

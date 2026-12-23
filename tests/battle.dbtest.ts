@@ -1,11 +1,12 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { testsKey } from "@/lib/checks";
-import { Battle, Block, DataLab, Design, Member, Online, Solve, User } from "@/lib/models";
+import { Battle, Block, DataLab, Design, Member, Online, RateLimit, Solve, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { answerChallenge, battleDataWork, battleDesign, battleSubmit, challenge, challengeAll, giveUp, showInBattles } from "@/server/actions/battle";
 import { battleView, here, lobby } from "@/server/battle";
+import { battleMenu } from "@/server/battle-menu";
 import { problemOf } from "@/server/logic";
 import { checkCount, findTask } from "@/server/data-lab";
 import { worthOf } from "@/lib/design/compare";
@@ -79,6 +80,22 @@ test("two yeses start one battle, and an old challenge can't be accepted", async
   expect(await as(ravi, () => answerChallenge({ id: late, yes: true }))).toMatchObject({ ok: false });
 });
 
+test("what was chosen is named before the yes, and the questions come from it", async () => {
+  const menu = await battleMenu(asha.id), t = menu.logic[2]!, accept = async (id: string) => { const y = await as(ravi, () => answerChallenge({ id, yes: true })); if (!y.ok) throw new Error(y.message); const items = (await Battle.findById(id).lean())!.items; await as(asha, () => giveUp({ id })); return items; };
+  const a = await as(asha, () => challenge({ id: ravi.id, size: 1, topic: t.id })); if (!a.ok) throw new Error(a.message);
+  expect((await here(ravi))[0]!.about).toEqual({ name: t.name, one: false }); expect((await lobby(asha)).sent!.about).toEqual({ name: t.name, one: false });
+  const many = await accept(a.data!.id); expect(many).toHaveLength(5); expect(many.every((id) => t.items.some((x) => x.id === id))).toBe(true);
+  for (const kind of ["logic", "design", "data"] as const) {
+    await RateLimit.deleteMany({}); const g = menu[kind][0]!, x = g.items[0]!, b = await as(asha, () => challenge({ id: ravi.id, kind, size: 0, topic: g.id, item: x.id })); if (!b.ok) throw new Error(b.message);
+    expect((await here(ravi))[0]).toMatchObject({ about: { name: x.title, one: true }, count: 1 }); expect(await accept(b.data!.id)).toEqual([x.id]);
+  }
+});
+test("only what is on this person's own menu can be chosen", async () => {
+  const menu = await battleMenu(asha.id), say = (over: object) => as(asha, () => challengeAll({ size: 0, ...over }));
+  expect(menu.data.map((t) => t.id)).toEqual(["sql-1", "python-1"]); expect(menu.design.some((t) => t.id === "html")).toBe(false);
+  for (const bad of [{ topic: "nope" }, { topic: "s0", item: menu.logic[1]!.items[0]!.id }, { kind: "data", topic: "sql-3" }]) expect(await say(bad)).toMatchObject({ ok: false });
+  expect(await say({ topic: "s0" })).toMatchObject({ ok: true }); expect((await here(ravi)).find((x) => x.who.id === asha.id)).toMatchObject({ open: true, about: { name: menu.logic[0]!.name } }); await Battle.deleteMany({ a: asha.id });
+});
 const begin = async (kind: "design" | "data") => {
   const r = await as(asha, () => challenge({ id: ravi.id, kind, size: 0 })); if (!r.ok) throw new Error(r.message);
   expect((await here(ravi))[0]).toMatchObject({ kind, open: false });

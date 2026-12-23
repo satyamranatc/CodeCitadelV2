@@ -16,6 +16,7 @@ import { requirePageUser, type ReadyUser } from "@/lib/session";
 import type { ExamDoc, SubjectDoc } from "@/lib/types";
 import { examsForStudent } from "@/server/dashboard";
 import { maybeCloseExams } from "@/server/exams";
+import { reportRecent } from "@/server/feedback";
 export const metadata: Metadata = { title: "Exams" };
 
 const when = (e: ExamDoc, p: ExamPhase) => {
@@ -60,7 +61,7 @@ export default async function Exams({ searchParams }: PageProps<"/exams">) {
   // Management reads how exams go, teacher by teacher. The papers belong to the teachers.
   if (user.role === "management" && !can(user, "exams:manage")) return <ManagementExams teacher={typeof sp.teacher === "string" ? sp.teacher : ""} cls={typeof sp.class === "string" ? sp.class : ""} />;
   await connectDb();
-  after(() => maybeCloseExams());
+  after(async () => { await maybeCloseExams(); await reportRecent(); });
   const staff = isStaffRole(user.role), canCreate = staff && can(user, "exams:manage");
   const [subjects, rows] = await Promise.all([
     self ? Subject.find().select("name").sort({ name: 1 }).lean<SubjectDoc[]>() : [],

@@ -7,9 +7,9 @@ const OPEN = [
 ];
 export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
 
-export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove";
+export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove" | "movie";
 /** The wild ones: it runs, vanishes, and plays with the cards and buttons themselves. */
-export const WILD: Scene[] = ["dash", "vanish", "surf", "wave", "tickle", "shove"];
+export const WILD: Scene[] = ["dash", "vanish", "surf", "wave", "tickle", "shove", "movie"];
 export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock", ...WILD];
 const NEEDS_TWO: Scene[] = ["hopper", "seek", "vanish", "wave", "shove"];
 /** How far a thing may tilt, in degrees, so that its corners never move more than `most` pixels, however wide it is. */
@@ -34,6 +34,12 @@ export function pickScene(m: Memory, luck: number, places: number): Scene {
 }
 export const visited = (m: Memory, now: number, today: string, scene: Scene): Memory => ({ ...m, last: now, day: today, count: (m.day === today ? m.count : 0) + 1, scenes: [...m.scenes, scene].slice(-6) });
 export const sentHome = (m: Memory, today: string): Memory => ({ ...m, away: [...m.away.filter((d) => d !== today), today].slice(-3) });
+
+/** Always the same number from 0 up to 1 for the same words, spread evenly. */
+export function luckOf(words: string) { let h = 2166136261; for (const c of words) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+/** She brings up a teacher's recommendation on about one day in this many, a different day for everybody. */
+export const REMIND_ONE_IN = 3;
+export const HEY = ["Hey, did you see this?", "Psst. Did you see this one?", "A teacher left this for you."];
 
 const SAID: [RegExp, string[]][] = [
   [/^\/$/, ["Psst. The good part is inside.", "I live here. Rent is one semicolon a month."]],

@@ -122,5 +122,11 @@ export const REACTS = {
   gold: ["You found the golden me. One tap in thirty. Tell nobody."],
   twin: ["Don't worry, one of us is a backup.", "Ctrl+C, Ctrl+V."],
   poof: ["Now you see me. Now you don't. Now you do.", "Teleporting is just moving with confidence."],
+  iron: ["Suit on. Bugs, you have ten seconds.", "Built this suit in a cave. With CSS."],
+  hulk: ["You won't like me when the build fails.", "AETHRIA SMASH BUG!"],
+  thor: ["The hammer lifts only for those who test their code.", "Thunder is just the sky compiling."],
+  wick: ["They deleted my semicolon. Now I'm back.", "Everything I need is one pencil."],
+  matrix: ["I can see the code now. It needs comments.", "Dodged every semicolon. Even the important ones."],
+  inter: ["One hour here is seven years of homework.", "Gravity is strong. Deadlines are stronger."],
   cool: ["Deal with it.", "My code worked the first time."],
 } as const;

@@ -2,12 +2,13 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { REACTS, SAYS } from "@/lib/aethria-fun";
 import { hourInIndia } from "@/lib/format";
+import { Behind, Costume, Effects, isMovie, MOVIES, SKIN, type Movie } from "./aethria-costumes";
 import { cx } from "./ui";
 
 /** `fly` is for the one that walks about the site: its face in the air, with the movement left to whoever carries it. */
-export type Mood = "fly" | "run" | "calm" | "hop" | "spin" | "sneeze" | "juggle" | "dizzy" | "sleep" | "think" | "held" | "love" | "wink" | "star" | "startled" | "cool" | "sing" | "peek" | "poof" | "gone" | "twin" | "bubble" | "gold";
+export type Mood = "fly" | "run" | "calm" | "hop" | "spin" | "sneeze" | "juggle" | "dizzy" | "sleep" | "think" | "held" | "love" | "wink" | "star" | "startled" | "cool" | "sing" | "peek" | "poof" | "gone" | "twin" | "bubble" | "gold" | Movie;
 /** Small things it does by itself, and how long each takes. */
-const ANTICS: [Mood, number][] = [["hop", 1100], ["spin", 1000], ["sneeze", 1500], ["juggle", 2600], ["cool", 2800], ["sing", 2800], ["peek", 2600], ["poof", 1700], ["twin", 2600], ["bubble", 2400], ["wink", 900], ["star", 1400]];
+const ANTICS: [Mood, number][] = [["hop", 1100], ["spin", 1000], ["sneeze", 1500], ["juggle", 2600], ["cool", 2800], ["sing", 2800], ["peek", 2600], ["poof", 1700], ["twin", 2600], ["bubble", 2400], ["wink", 900], ["star", 1400], ...MOVIES];
 const pick = <X,>(list: readonly X[]) => list[Math.floor(Math.random() * list.length)]!;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const never = () => () => {};
@@ -31,6 +32,8 @@ function Eyes({ mood }: { mood: Mood }) {
 }
 function Mouth({ mood }: { mood: Mood }) {
   if (["sneeze", "dizzy", "sing", "startled"].includes(mood)) return <ellipse className={mood === "sing" ? "ae-la" : undefined} cx="60" cy="77" rx="3.6" ry="4.4" fill={INK} />;
+  if (mood === "hulk" || mood === "iron") return null;
+  if (mood === "wick") return <path d="M55 77h10" stroke={INK} strokeWidth="2.8" strokeLinecap="round" />;
   if (mood === "sleep" || mood === "think" || mood === "bubble") return <circle cx="60" cy="76" r="2.2" fill={INK} />;
   if (mood === "held") return <path d="M53 78q3.5-4 7 0t7 0" fill="none" stroke={INK} strokeWidth="2.6" strokeLinecap="round" />;
   if (["love", "hop", "gold", "star", "fly", "run"].includes(mood)) return <><path d="M52.5 73.500h15q-1 8.5-7.5 8.500t-7.5-8.500z" fill={INK} /><path d="M56 80q4-3 8 0-4 3.4-8 0z" fill="#ff8fb5" /></>;
@@ -38,17 +41,19 @@ function Mouth({ mood }: { mood: Mood }) {
 }
 /** The drawing: a little crystal A with a ribbon for arms, like Aethria's picture. */
 export function AethriaBody({ mood, cap }: { mood: Mood; /** A sleeping cap instead of the crown. */ cap?: boolean }) {
-  const id = useId(), body = `url(#${id}b)`, wave = `url(#${id}w)`, bits = mood === "sneeze" || mood === "poof" || mood === "gone" || mood === "gold" || mood === "bubble";
+  const id = useId(), body = `url(#${id}b)`, wave = `url(#${id}w)`, movie = isMovie(mood) ? mood : null, bits = mood === "sneeze" || mood === "poof" || mood === "gone" || mood === "gold" || mood === "bubble";
   return (
     <svg viewBox="0 0 120 132" className="ae size-full overflow-visible" data-mood={mood} aria-hidden>
       <defs>
-        <linearGradient id={`${id}b`} x1="0" y1="0" x2="1" y2="1">{(mood === "gold" ? ["#fff0b3", "#f2c233", "#d98f1f"] : ["#9a8bff", "#6d5ef0", "#59c8f0"]).map((c, i) => <stop key={c} offset={i / 2} stopColor={c} />)}</linearGradient>
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2="1" y2="1">{(mood === "gold" ? ["#fff0b3", "#f2c233", "#d98f1f"] : (movie && SKIN[movie]) || ["#9a8bff", "#6d5ef0", "#59c8f0"]).map((c, i) => <stop key={c} offset={i / 2} stopColor={c} />)}</linearGradient>
         <linearGradient id={`${id}w`} x1="0" x2="1"><stop offset="0" stopColor="#4f46e5" /><stop offset="0.5" stopColor="#5cc9f5" /><stop offset="1" stopColor="#e3a6f5" /></linearGradient>
         <radialGradient id={`${id}g`}><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
       </defs>
       <ellipse className="ae-shadow" cx="60" cy="126" rx="26" ry="4" fill="#4338ca" opacity="0.16" />
+      {movie && movie !== "thor" && <Behind movie={movie} />}
       <g className="ae-lean"><g className="ae-all" id={`${id}all`}>
-        {cap ? <g className="ae-crown"><path d="M46 25Q58 0 84 10q7 3 8 13-8-7-15-4 0 3-3 7Q60 18 46 25z" fill="#4f46e5" /><path d="M45 27q15-9 30 0" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" /><circle cx="92" cy="25" r="4.5" fill="#fff" /></g>
+        {movie === "thor" && <Behind movie="thor" />}
+        {movie ? null : cap ? <g className="ae-crown"><path d="M46 25Q58 0 84 10q7 3 8 13-8-7-15-4 0 3-3 7Q60 18 46 25z" fill="#4f46e5" /><path d="M45 27q15-9 30 0" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" /><circle cx="92" cy="25" r="4.5" fill="#fff" /></g>
           : <g className="ae-crown"><ellipse cx="60" cy="13" rx="17" ry="4.5" fill="none" stroke="#e0b040" strokeWidth="2.6" /><path className="ae-star" d="M60 3l1.7 3.6 3.9.5-2.9 2.7.8 3.9-3.5-1.9-3.5 1.9.8-3.9-2.9-2.7 3.9-.5z" fill="#f2c94c" /></g>}
         <path className="ae-feet" d="M44 106q-2 12-9 13h16q3-5 3-13zM76 106q2 12 9 13H69q-3-5-3-13z" fill="#4f46e5" />
         <path d="M49 28Q60 17 71 28L99 96q4 14-11 15H32q-15-1-11-15z" fill={body} />
@@ -58,9 +63,11 @@ export function AethriaBody({ mood, cap }: { mood: Mood; /** A sleeping cap inst
         <g className="ae-wave"><path d="M99 87c12-1 15-10 12-18" fill="none" stroke="#e3a6f5" strokeWidth="7" strokeLinecap="round" /></g>
         <g className="ae-blush" fill="#ff9cc4"><ellipse cx="40" cy="74" rx="5.5" ry="3.2" /><ellipse cx="80" cy="74" rx="5.5" ry="3.2" /></g>
         <Eyes mood={mood} /><Mouth mood={mood} />
+        {movie && <Costume movie={movie} />}
         {mood === "cool" && <g className="ae-shades"><path d="M38 56h20v6q-1 9-10 9t-10-9zM62 56h20v6q0 9-10 9t-10-9z" fill={INK} /><path d="M57 58h6" stroke={INK} strokeWidth="3" /><path d="M42 59l5 8M66 59l5 8" stroke="#fff" strokeWidth="1.8" opacity="0.55" strokeLinecap="round" /></g>}
         {mood === "bubble" && <circle className="ae-gum" cx="60" cy="78" r="15" fill="#ff9cc4" opacity="0.85" />}
       </g></g>
+      {movie && <Effects movie={movie} />}
       {mood === "twin" && <use href={`#${id}all`} className="ae-twin" />}
       {mood === "sleep" && <g className="ae-zs" fill="#6d5ef0" fontWeight="700"><text x="88" y="36" fontSize="13">z</text><text x="98" y="24" fontSize="17">z</text></g>}
       {mood === "sing" && <g className="ae-zs" fill="#6d5ef0" fontWeight="700"><text x="92" y="50" fontSize="17">♪</text><text x="14" y="38" fontSize="21">♫</text></g>}
@@ -153,7 +160,7 @@ export function AethriaMascot({ className = "size-28", quiet = false }: { classN
     const [m, ms] = next(); act(m, ms); say(m in REACTS ? REACTS[m as keyof typeof REACTS] : SAYS);
   };
   return (
-    <span className="relative inline-flex flex-col items-center">
+    <span className="relative inline-flex flex-col items-center select-none">
       {!quiet && <span role="status" className="pointer-events-none flex min-h-14 w-60 items-end justify-center text-center text-sm">{line && <span key={line} className="relative z-10 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface px-3.5 py-2 text-ink shadow-sm">{line}</span>}</span>}
       <button ref={box} type="button" aria-label="Play with Aethria" onClick={tap} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
         onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); me.down = { x: e.clientX, y: e.clientY, id: e.pointerId }; me.dragged = false; me.hold = window.setTimeout(() => { if (me.down && !me.dragged) love(); }, 650); }}

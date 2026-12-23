@@ -2,9 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { REACTS } from "@/lib/aethria-fun";
 import { dayKey } from "@/lib/format";
-import { arc, linesFor, pickScene, sentHome, tilt, visited, WILD, type Scene } from "@/lib/roam";
+import { PICK } from "@/lib/picks";
+import { arc, HEY, linesFor, pickScene, sentHome, tilt, visited, WILD, type Scene } from "@/lib/roam";
 import { isBusy, recall, remember } from "./aethria-home";
+import type { Reminder } from "@/server/pick-reminder";
+import { MOVIES } from "./aethria-costumes";
 import { AethriaBody, type Mood } from "./aethria-mascot";
+import Link from "./link";
+import { known } from "./signed-in";
 import { X } from "./icons";
 import { cx } from "./ui";
 
@@ -53,6 +58,21 @@ function findPerches(size: number, most = 7): Perch[] {
   }
   return found;
 }
+/** What a teacher recommended, on the days there is something to mention. The server is asked once a day, and never for a stranger. It is kept until it has really been shown, because a visit can end early. */
+const ASKED = "aethria-pick", keep = (day: string, pick: Reminder | null) => { try { localStorage.setItem(ASKED, JSON.stringify({ day, pick })); } catch { /* Then it is asked for again. */ } };
+async function reminder(): Promise<Reminder | null> {
+  const today = dayKey(new Date());
+  try {
+    if (!known()) return null;
+    const had = JSON.parse(localStorage.getItem(ASKED) ?? "null") as { day: string; pick: Reminder | null } | null;
+    if (had?.day === today) return had.pick;
+    const r = await fetch("/api/aethria/pick", { signal: AbortSignal.timeout(4000) });
+    const pick = r.ok ? ((await r.json()) as { pick: Reminder | null }).pick : null;
+    // Teachers are told no. A server in trouble is asked again next time.
+    if (r.status < 500) keep(today, pick);
+    return pick;
+  } catch { return null; }
+}
 /** The logo is where it lives. */
 const home = () => { for (const el of document.querySelectorAll("svg[aria-label='CodeCitadel']")) { const r = el.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.top < innerHeight && r.left >= 0) return { el, x: r.left + r.width * 0.55 + scrollX, y: r.top + r.height / 2 + scrollY }; } return null; };
 
@@ -62,12 +82,12 @@ const home = () => { for (const el of document.querySelectorAll("svg[aria-label=
  * hears about a new face. It gives way at once when somebody scrolls far, types, opens something or needs what it stands on.
  */
 export default function AethriaRoams({ path, onHome }: { path: string; onHome: () => void }) {
-  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [side, setSide] = useState<"left" | "right">("left");
-  const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {});
+  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left");
+  const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {}), reading = useRef(false);
   useEffect(() => { done.current = onHome; });
   useEffect(() => {
     const M = mover.current!, R = rise.current!, S = star.current!, size = innerWidth < 640 ? 58 : 70, stop = new AbortController(), playing = new Set<Animation>();
-    const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0;
+    const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0, telling = false;
     M.style.width = `${size}px`; M.style.height = `${size * FEET}px`;
     const look = (m: Mood) => { face = m; setMood(m); };
     const talk = (text: string, ms = 3400) => { setLine(text); clearTimeout(hushed); hushed = window.setTimeout(() => setLine(""), ms); };
@@ -166,6 +186,12 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
         case "show": await act(pick(["juggle", "bubble", "twin"]), 2600); chat(); await nap(1800); await act("spin", 1000); break;
         case "dash": { const p = at!; talk("My star! Come back!", 1300); await act("startled", 1300); await dash(places[0] ?? p); talk("Got it. Cardio done."); await act("star", 2200); break; }
         case "vanish": talk(pick(["Watch closely.", "Abracadabra, npm run disappear."]), 1500); await nap(1500); for (const p of places.slice(0, 3)) { await vanish(p); await nap(500); } talk(pick(REACTS.poof)); await act("cool", 2600); break;
+        case "movie": {
+          const [m, ms] = pick(MOVIES); talk(pick(REACTS[m as keyof typeof REACTS]), 3600);
+          // When it lands, the page jumps a little too.
+          if (m === "hulk") for (const at of [1520, 2640]) for (const p of places) toy(whole(p), [{ translate: "0 0" }, { translate: "0 -5px" }, { translate: "0 2px" }, { translate: "0 0" }], 420, at);
+          await act(m, ms); await nap(700); break;
+        }
         case "surf": {
           const p = at!, el = whole(p), d = tilt(el.offsetWidth), sway = [0, -d, d, -d, d, -d * 0.5, 0], how = { duration: 2800, easing: "ease-in-out" }; talk("Surf's up!", 2400); look("cool");
           toy(el, sway.map((r) => ({ rotate: `${r}deg` })), how.duration);
@@ -182,29 +208,37 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       }
       return true;
     }
+    /** The recommendation, long enough to read, and for as long as a pointer rests on it. */
+    async function tell(what: Reminder) { await act("wink", 700); reading.current = false; setLine(""); telling = true; setTip({ ...what, low: at!.y - scrollY - ceiling < size + 190 }); look("star"); await nap(1400); look("calm"); await nap(2600); keep(dayKey(new Date()), null); await nap(6400); while (reading.current) await nap(400); setTip(null); telling = false; await act("love", 1100); }
     async function visit() {
+      const what = await reminder(); check();
       const places = findPerches(size);
       if (!places.length) return;
-      const today = dayKey(new Date()), scene = pickScene(recall(), Math.random(), places.length); remember(visited(recall(), Date.now(), today, scene));
+      const today = dayKey(new Date()), scene = what ? "show" : pickScene(recall(), Math.random(), places.length); remember(visited(recall(), Date.now(), today, scene));
+      
+      // The recommendation needs room above her, or it would be cut off by the top of the screen.
+      if (what) places.sort((a, b) => Number(b.y - scrollY - ceiling >= size + 190) - Number(a.y - scrollY - ceiling >= size + 190));
       const lines = linesFor(path), first = places.shift()!, h = home();
       const shy = scene === "peek" || scene === "seek";
       if (!shy && h && Math.random() < 0.6) { logoSmiles(h); await nap(180); await comet(h, { x: first.x, y: first.y - size / 2 }); stand(first); look("fly"); await play(R, [{ transform: "scale(0.1) rotate(-160deg)" }, { transform: still }], { duration: 300, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" }); look("calm"); await landing(first); }
       else await popUp(first, shy ? 0.72 : 1);
       await nap(700);
+      if (what) { await tell(what); await nap(500); return goHome(); }
       if (!(await perform(scene, places, lines))) return;
       // Often it isn't finished yet. The places are looked for again, because it stands somewhere else now.
-      if (Math.random() < 0.6) { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), wild = WILD.filter((s) => s !== scene && (more.length > 1 || s === "surf" || s === "dash")); await perform(pick(wild), more, lines); }
+      if (Math.random() < 0.6) { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), wild = WILD.filter((s) => s !== scene && (more.length > 1 || ["surf", "dash", "movie"].includes(s))); await perform(pick(wild), more, lines); }
       // While somebody plays with it, it stays.
       while (Date.now() - touchedAt < 6000 && touchedAt) await nap(500);
       await nap(700); await goHome();
     }
     /** Leaving early: out of the way in under half a second. */
-    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); S.style.opacity = "0"; look("startled"); behind(true); const end = R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
+    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); S.style.opacity = "0"; look("startled"); behind(true); const end = R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
 
     poke.current = () => {
       const now = Date.now(), again = now - touchedAt < 1500; touchedAt = now; poked = again ? poked + 1 : 1;
-      const [m, words]: [Mood, readonly string[]] = face === "sleep" ? ["startled", REACTS.woke] : poked >= 5 ? ["dizzy", REACTS.dizzy] : pick([["star", REACTS.star], ["love", REACTS.love], ["twin", REACTS.twin], ["spin", ["Wheee!"]], ["cool", REACTS.cool], ["bubble", ["Wait for it..."]]] as [Mood, readonly string[]][]);
-      look(m); talk(pick(words)); window.setTimeout(() => { if (!leaving && face === m) look("calm"); }, 2200);
+      const [m, words]: [Mood, readonly string[]] = face === "sleep" ? ["startled", REACTS.woke] : poked >= 5 ? ["dizzy", REACTS.dizzy] : pick([["star", REACTS.star], ["love", REACTS.love], ["twin", REACTS.twin], ["spin", ["Wheee!"]], ["cool", REACTS.cool], ["bubble", ["Wait for it..."]], ...MOVIES.map(([id]) => [id, REACTS[id]] as [Mood, readonly string[]])] as [Mood, readonly string[]][]);
+      if (telling) return;
+      look(m); talk(pick(words)); window.setTimeout(() => { if (!leaving && face === m) look("calm"); }, MOVIES.find(([id]) => id === m)?.[1] ?? 2200);
     };
     away.current = () => { remember(sentHome(recall(), dayKey(new Date()))); flee(); };
 
@@ -224,11 +258,12 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
   }, [path]);
   // Only for the eye: somebody who listens to the page is never interrupted by it.
   return (
-    <div aria-hidden data-aethria className="pointer-events-none absolute top-0 left-0 z-40 size-0 print:hidden">
+    <div aria-hidden data-aethria className="pointer-events-none absolute top-0 left-0 z-40 size-0 select-none print:hidden">
       <svg ref={star} viewBox="0 0 24 24" className="absolute top-0 left-0 size-6 opacity-0 drop-shadow-[0_0_6px_#f2c94c]"><path d={STAR} fill="#f2c94c" /></svg>
       <div ref={trail}>{["#f2c94c", "#e3a6f5", "#5cc9f5", "#8b7bff", "#ffb3d1"].map((c) => <span key={c} className="absolute top-0 left-0 size-1.5 rounded-full opacity-0" style={{ background: c }} />)}</div>
       <div ref={mover} className="group absolute top-0 left-0 opacity-0 will-change-transform">
         <div ref={rise} className="size-full origin-bottom will-change-transform"><button type="button" tabIndex={-1} onClick={() => poke.current()} className="pointer-events-auto block aspect-[120/132] w-full cursor-pointer outline-none"><AethriaBody mood={mood} /></button></div>
+        {tip && <Link href={`/community/${tip.id}`} tabIndex={-1} onPointerEnter={() => { reading.current = true; }} onPointerLeave={() => { reading.current = false; }} className={cx("pointer-events-auto absolute w-60 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface p-3.5 text-sm leading-snug text-ink shadow-md transition-colors hover:border-brand", tip.low ? "top-full mt-2" : "bottom-full mb-1.5", side === "right" ? "right-0" : "left-0")}><span className="block text-muted">{HEY[tip.title.length % HEY.length]}</span><span className="mt-1 line-clamp-3 block text-base font-semibold break-words">{tip.title}</span><span className="mt-1 block text-muted">{PICK[tip.type].name} from {tip.by}</span><span className="mt-2 block font-medium text-brand-strong">Take a look</span></Link>}
         {line && <span key={line} className={cx("absolute bottom-full mb-1.5 w-max max-w-52 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface px-3 py-1.5 text-sm leading-snug text-ink shadow-sm", side === "right" ? "right-0 rounded-br-md" : "left-0 rounded-bl-md")}>{line}</span>}
         <button type="button" tabIndex={-1} title="Not today, Aethria" onClick={() => away.current()} className="pointer-events-auto absolute -top-1 -right-3 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-ink pointer-coarse:opacity-70"><X className="size-3" /></button>
       </div>

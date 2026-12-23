@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
 import { draftNotes as askForNotes } from "@/lib/ai";
@@ -10,6 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ArtName } from "@/lib/roadmaps";
 import type { ReadyUser } from "@/lib/session";
 import type { CourseDoc, Id, LessonDoc } from "@/lib/types";
+import { cheerCourse } from "../aethria-notes";
 import { push } from "../push";
 import { syncCourseHomeworkForStudent } from "../course-homework";
 import { mayEditCourse, progressId, topicNames } from "../courses";
@@ -151,7 +153,7 @@ export async function markLesson(input: unknown) {
     // Two first marks at once both try to make the record. The one that came second finds it there.
     await write().catch((e: { code?: number }) => { if (e.code !== 11000) throw e; return write(); });
     const p = await CourseProgress.findById(_id).lean<{ done: string[]; doneAt: Date | null }>(), percent = percentOf(p?.done ?? [], c.lessons);
-    if (percent === 100 && !p?.doneAt) await CourseProgress.updateOne({ _id }, { $set: { doneAt: new Date() } });
+    if (percent === 100 && !p?.doneAt) { await CourseProgress.updateOne({ _id }, { $set: { doneAt: new Date() } }); after(() => cheerCourse(user.id, id)); }
     await syncCourseHomeworkForStudent(id, user.id);
     refresh();
     return { data: { percent } };

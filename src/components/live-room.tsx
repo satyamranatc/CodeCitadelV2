@@ -13,6 +13,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { ChevronLeft, ChevronRight, ClipboardList, Code2, Hand, MessageCircle, Mic, MicOff, Plus, Send, Trash2, Video, X } from "./icons";
 import Link from "./link";
 import { AskPop } from "./live-ask";
+import { LiveCheckIn } from "./live-check-in";
 import { WaitingRoom } from "./waiting-room";
 import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo } from "./live-dock-store";
 import { ping } from "./ping";
@@ -181,6 +182,7 @@ export function LiveRoom({
         </div>
       </header>
       {!canTeach && tab !== "discussion" && <AskPop classId={classId} a={room.activities[0]} refresh={refresh} open={() => go("discussion")} />}
+      {!canTeach && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || room.activities.some((a) => a.open && !a.mine)} />}
       <main id="main" className="min-h-0 flex-1">
         {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{tab === "screen" && <Slot />}</div>}
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} wanted={wanted} refresh={refresh} /></div>

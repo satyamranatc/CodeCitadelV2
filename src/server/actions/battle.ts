@@ -14,6 +14,7 @@ import type { BattleDoc, Role, UserDoc } from "@/lib/types";
 import { PARTS, type Part } from "@/lib/design/compare";
 import { taskOf } from "@/lib/design/tasks";
 import { battleView, BATTLERS, itemOf, liveBattle, settle } from "../battle";
+import { chosen, pickFrom } from "../battle-menu";
 import { apartFrom, inExam } from "../community";
 import { dataLabRows, findTask, keepData, markData, pickData } from "../data-lab";
 import { designsOf, keepDesign, markDesign, pickDesigns } from "../design";
@@ -23,9 +24,22 @@ import { memberOf } from "../once";
 import { isLocked, refuseLocked } from "../unlock";
 
 const DAY = 86_400_000, blank = (kind: BattleKind, items: string[]) => items.map((id) => ({ passed: 0, total: itemOf(kind, id)!.total, tries: 0, at: null }));
-const what = { kind: z.enum(KIND_IDS).default("logic"), size: z.number().int().min(0).max(1) };
+const what = { kind: z.enum(KIND_IDS).default("logic"), size: z.number().int().min(0).max(1), topic: z.string().max(40).default(""), item: z.string().max(80).default("") };
+/** How long, how many, and what about. The name is looked up here, so the other person always reads the real one. */
+async function terms(user: string, d: { kind: BattleKind; size: number; topic: string; item: string }) {
+  const { count, minutes } = KINDS[d.kind].sizes[d.size]!;
+  if (!d.topic) return { count, minutes, about: null };
+  const c = await chosen(user, d.kind, d.topic, d.item);
+  if (!c) throw new UserError("That isn't open for a battle. Choose something else.");
+  return { count: Math.min(count, c.pool.length), minutes, about: { name: c.about, one: c.one, pool: c.pool } };
+}
 /** The same number for both, and new to both when there are enough. */
-async function pick(kind: BattleKind, a: string, b: string, count: number) {
+async function pick(kind: BattleKind, a: string, b: string, count: number, pool?: string[]) {
+  if (pool) {
+    const done = async (id: string) => new Set(kind === "design" ? (await designsOf(id)).filter((r) => r.solvedAt).map((r) => r.task) : kind === "data" ? (await dataLabRows(id)).filter((r) => r.solvedAt).map((r) => r.task) : (await solvesOf(id)).filter((r) => r.solvedAt).map((r) => r.problem));
+    // A question can leave Practice between the challenge and the yes.
+    return pickFrom(pool.filter((id) => itemOf(kind, id)), await Promise.all([done(a), done(b)]), count);
+  }
   if (kind === "design") return pickDesigns(...(await Promise.all([designsOf(a), designsOf(b)])), count);
   if (kind === "data") return pickData(...(await Promise.all([dataLabRows(a), dataLabRows(b)])), count);
   return pickFor(...(await Promise.all([solvesOf(a), solvesOf(b)])), count);
@@ -51,9 +65,9 @@ export async function challenge(input: unknown) {
     if (theirs) throw new UserError(`${them.name} is in a battle. Try again in a few minutes.`);
     const other = { id: d.id, role, name: them.name } as ReadyUser;
     if ((await inExam(other)) || (await isLocked(other))) throw new UserError(away);
-    const { count, minutes } = KINDS[d.kind].sizes[d.size]!, now = Date.now();
+    const t = await terms(user.id, d), now = Date.now();
     await Battle.updateMany({ a: user.id, state: "asked" }, { $set: { state: "no" } });
-    const b = await Battle.create({ a: user.id, b: d.id, kind: d.kind, state: "asked", count, minutes, askUntil: new Date(now + ASK_SECONDS * 1000), goneAt: new Date(now + DAY) } as object) as unknown as BattleDoc;
+    const b = await Battle.create({ a: user.id, b: d.id, kind: d.kind, state: "asked", ...t, askUntil: new Date(now + ASK_SECONDS * 1000), goneAt: new Date(now + DAY) } as object) as unknown as BattleDoc;
     return { data: { id: String(b._id) } };
   });
 }
@@ -63,9 +77,9 @@ export async function challengeAll(input: unknown) {
   return run(BATTLERS, z.object(what), input, async (d, user) => {
     await Promise.all([rateLimit("battle-all", user.id, 4, 600), ready(user)]);
     if (await liveBattle(user.id)) throw new UserError("You are already in a battle. Finish that one first.");
-    const { count, minutes } = KINDS[d.kind].sizes[d.size]!, now = Date.now();
+    const t = await terms(user.id, d), now = Date.now();
     await Battle.updateMany({ a: user.id, state: "asked" }, { $set: { state: "no" } });
-    const b = await Battle.create({ a: user.id, b: null, learner: isLearnerRole(user.role), kind: d.kind, state: "asked", count, minutes, askUntil: new Date(now + ASK_SECONDS * 1000), goneAt: new Date(now + DAY) } as object) as unknown as BattleDoc;
+    const b = await Battle.create({ a: user.id, b: null, learner: isLearnerRole(user.role), kind: d.kind, state: "asked", ...t, askUntil: new Date(now + ASK_SECONDS * 1000), goneAt: new Date(now + DAY) } as object) as unknown as BattleDoc;
     return { data: { id: String(b._id) } };
   });
 }
@@ -79,10 +93,11 @@ export async function answerChallenge(input: unknown) {
     await ready(user);
     const b = await Battle.findOne(ask).lean<BattleDoc>();
     if (!b) throw new UserError("Someone was quicker, or the time ran out. Send a challenge of your own.");
-    const from = String(b.a), kind = b.kind ?? "logic", [mine, theirs, items, apart] = await Promise.all([liveBattle(user.id), liveBattle(from), pick(kind, from, user.id, b.count), apartFrom(user.id)]);
+    const from = String(b.a), kind = b.kind ?? "logic", [mine, theirs, items, apart] = await Promise.all([liveBattle(user.id), liveBattle(from), pick(kind, from, user.id, b.count, b.about?.pool), apartFrom(user.id)]);
     if (apart.includes(from)) throw new UserError("That challenge has run out.");
     if (mine) throw new UserError("You are already in a battle. Finish that one first.");
     if (theirs) throw new UserError("They have just started another battle.");
+    if (!items.length) throw new UserError("That challenge has run out.");
     const start = Date.now() + COUNTDOWN_SECONDS * 1000, end = start + b.minutes * 60_000;
     // Asked with the same conditions again, so pressing twice starts it once.
     const on = await Battle.findOneAndUpdate(ask, { $set: { state: "on", b: user.id, items, am: blank(kind, items), bm: blank(kind, items), startsAt: new Date(start), endsAt: new Date(end), goneAt: new Date(end + 180 * DAY) }, $inc: { rev: 1 } }).lean();

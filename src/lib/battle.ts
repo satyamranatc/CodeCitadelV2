@@ -31,9 +31,15 @@ export const along = (m: Tally[]) => (m.length ? (m.reduce((n, x) => n + (x.at !
 export const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 export interface Fighter { id: string; name: string; photo?: string }
-export interface AskView { id: string; who: Fighter; kind: BattleKind; /** Asked to everyone who is online. The first yes gets it. */ open: boolean; count: number; minutes: number; /** Milliseconds left to answer. */ left: number }
+/** Topics to choose from, each with its questions. */
+export interface BattleTopic { id: string; name: string; items: { id: string; title: string }[] }
+export type BattleMenu = Record<BattleKind, BattleTopic[]>;
+/** What was chosen: a topic, or one question by name. */
+export interface About { name: string; one: boolean }
+export const aboutLine = (a: About) => `${a.one ? "Question" : "Topic"}: ${a.name}`;
+export interface AskView { id: string; who: Fighter; kind: BattleKind; /** Null when the questions are a surprise. */ about: About | null; /** Asked to everyone who is online. The first yes gets it. */ open: boolean; count: number; minutes: number; /** Milliseconds left to answer. */ left: number }
 export interface Lobby { online: (Fighter & { busy: boolean })[]; asked: AskView[]; sent: AskView | null; live: string | null; visible: boolean }
-export interface PastBattle { id: string; who: Fighter; kind: BattleKind; mine: number; theirs: number; count: number; result: "won" | "lost" | "draw"; at: string }
+export interface PastBattle { id: string; who: Fighter; kind: BattleKind; about: About | null; mine: number; theirs: number; count: number; result: "won" | "lost" | "draw"; at: string }
 export interface BattleView {
   id: string; kind: BattleKind; v: number; state: "on" | "over"; me: Fighter; rival: Fighter; mine: Tally[]; theirs: Tally[];
   /** Counted from now, because the clock on a phone can be minutes off. */

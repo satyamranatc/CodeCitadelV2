@@ -1,6 +1,7 @@
 "use server";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after as later } from "next/server";
 import { z } from "zod";
 import { run, UserError } from "@/lib/action";
 import { askGroq } from "@/lib/ai";
@@ -8,6 +9,7 @@ import { chapterOpen, chaptersOf, levelKey, levelOpen, mixed, nextStop, passed, 
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
+import { cheerPath } from "../aethria-notes";
 import { inExam } from "../community";
 import { GuideAnswer, Journey, journeyId, journeyOf, pathOf } from "../path";
 
@@ -33,7 +35,7 @@ export async function finishTest(input: unknown) {
     const saved = await Journey.updateOne({ _id: journeyId(user.id, p.id), ...(round ? { [`tries.${key}`]: round } : { [`tries.${key}`]: { $exists: false } }) }, { $set: { [`tries.${key}`]: round + 1, at: new Date() }, $max: { [`done.${key}`]: score } }, { upsert: true }).catch((e: { code?: number }) => { if (e.code === 11000) return null; throw e; });
     if (!saved) throw new UserError("You took this test in another tab. Refresh the page for new questions.");
     // The day the last test was passed goes on the certificate. A test taken again later doesn't move it.
-    const next = nextStop(p, after); if (!next && nextStop(p, done)) await Journey.updateOne({ _id: journeyId(user.id, p.id), finishedAt: { $exists: false } }, { $set: { finishedAt: new Date() } });
+    const next = nextStop(p, after); if (!next && nextStop(p, done)) { await Journey.updateOne({ _id: journeyId(user.id, p.id), finishedAt: { $exists: false } }, { $set: { finishedAt: new Date() } }); later(() => cheerPath(user.id, p)); }
     revalidatePath("/learn", "layout");
     return { data: { rows, right: rows.filter((r) => r.ok).length, passed: passed(after, key), isNew: passed(after, key) && !passed(done, key), next } };
   });

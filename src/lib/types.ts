@@ -113,12 +113,14 @@ export interface DesignDoc { _id: string; user: Id; task: string; html: string; 
 export interface DesignReview { good: string[]; fix: { file: "html" | "css"; line: number | null; text: string } | null; next: string }
 export interface SolveDoc { _id: string; user: Id; problem: string; lang: string; code: string; tries: number; best: number; total: number; solvedAt: Date | null; at: Date }
 /** Two people solving the same questions. `a` sent the challenge. `rev` moves with every change, so an open page can ask "anything new?" cheaply. */
-export interface BattleDoc { _id: Id; a: Id; /** Empty while a challenge is open to everyone. */ b: Id | null; /** Missing on battles from before there were kinds: those are "logic". */ kind?: BattleKind; /** Which group an open challenge is for. */ learner?: boolean; state: "asked" | "on" | "over" | "no"; count: number; minutes: number; items: string[]; am: Tally[]; bm: Tally[]; askUntil: Date; startsAt: Date | null; endsAt: Date | null; winner: Id | null; quit: Id | null; rev: number; /** When the database clears it away. */ goneAt: Date; createdAt: Date }
+export interface BattleDoc { _id: Id; a: Id; /** Empty while a challenge is open to everyone. */ b: Id | null; /** Missing on battles from before there were kinds: those are "logic". */ kind?: BattleKind; /** What the challenger chose, and the questions it may come from. Missing when it is a surprise. */ about?: { name: string; one: boolean; pool: string[] } | null; /** Which group an open challenge is for. */ learner?: boolean; state: "asked" | "on" | "over" | "no"; count: number; minutes: number; items: string[]; am: Tally[]; bm: Tally[]; askUntil: Date; startsAt: Date | null; endsAt: Date | null; winner: Id | null; quit: Id | null; rev: number; /** When the database clears it away. */ goneAt: Date; createdAt: Date }
 /** _id is the person. The database forgets it by itself soon after they leave. */
 /** Something staff did that changes what another person can see or keep. */
 export interface DeedDoc { _id: Id; by: Id; name: string; did: string; at: Date }
 /** One kind of failure on the server, counted instead of repeated. The id is what an error page shows as its reference. */
 export interface FaultDoc { _id: string; place: string; message: string; count: number; first: Date; last: Date }
+/** Who is here and on which page, for The Architect. The id is the person. Forgotten an hour after they leave. */
+export interface PresenceDoc { _id: string; path: string; at: Date; since: Date }
 export interface OnlineDoc { _id: string; learner: boolean; at: Date }
 /** `best` is the share of the checks that passed, out of 100. `tries` stops counting once it is solved. */
 export interface DataLabDoc { _id: string; user: Id; track: string; task: string; code: string; best: number; tries: number; solvedAt: Date | null; review?: Review | null; at: Date }

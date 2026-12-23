@@ -136,9 +136,10 @@ export const ReadDay = model<T.ReadDayDoc>("ReadDay", new Schema({ _id: String, 
 export const Design = model<T.DesignDoc>("Design", new Schema({ _id: String, user: Ref, task: String, html: str(), css: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, last: { type: Schema.Types.Mixed, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "designs");
 export const Solve = model<T.SolveDoc>("Solve", new Schema({ _id: String, user: Ref, problem: String, lang: String, code: str(), tries: num(), best: num(), total: num(), solvedAt: { type: Date, default: null }, at: Date }), "solves");
 const marks = [new Schema({ passed: num(), total: num(), tries: num(), at: { type: Number, default: null } }, noId)];
-export const Battle = model<T.BattleDoc>("Battle", new Schema({ a: Ref, b: Ref, kind: String, learner: Boolean, state: String, count: Number, minutes: Number, items: [String], am: marks, bm: marks, askUntil: Date, startsAt: { type: Date, default: null }, endsAt: { type: Date, default: null }, winner: { type: Schema.Types.ObjectId, default: null }, quit: { type: Schema.Types.ObjectId, default: null }, rev: num(), goneAt: Date }, timestamps), "battles");
+export const Battle = model<T.BattleDoc>("Battle", new Schema({ a: Ref, b: Ref, kind: String, about: { type: Schema.Types.Mixed, default: null }, learner: Boolean, state: String, count: Number, minutes: Number, items: [String], am: marks, bm: marks, askUntil: Date, startsAt: { type: Date, default: null }, endsAt: { type: Date, default: null }, winner: { type: Schema.Types.ObjectId, default: null }, quit: { type: Schema.Types.ObjectId, default: null }, rev: num(), goneAt: Date }, timestamps), "battles");
 export const Deed = model<T.DeedDoc>("Deed", new Schema({ by: Ref, name: String, did: String, at: Date }), "deeds");
 export const Fault = model<T.FaultDoc>("Fault", new Schema({ _id: String, place: String, message: String, count: Number, first: Date, last: Date }), "faults");
+export const Presence = model<T.PresenceDoc>("Presence", new Schema({ _id: String, path: String, at: Date, since: Date }), "presence");
 export const Online = model<T.OnlineDoc>("Online", new Schema({ _id: String, learner: Boolean, at: Date }), "practiceonline");
 export const DataLab = model<T.DataLabDoc>("DataLab", new Schema({ _id: String, user: Ref, track: String, task: String, code: str(), best: num(), tries: num(), solvedAt: { type: Date, default: null }, review: { type: Schema.Types.Mixed, default: null }, at: Date }), "datalabs");
 export const Speaking = model<T.SpeakingDoc>("Speaking", new Schema({ _id: String, passed: Schema.Types.Mixed, at: Schema.Types.Mixed, seen: Date }), "speakingprogress");
@@ -378,6 +379,8 @@ export const Chat = model<T.ChatDoc>("Chat", new Schema({
   last: { type: new Schema({ text: String, from: Ref, at: Date }, noId), default: null }, unread: { type: Schema.Types.Mixed, default: {} }, cleared: { type: Schema.Types.Mixed, default: {} }, gone: [String],
 }, { ...timestamps, minimize: false }), "communitychats");
 export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ chat: { type: String, required: true }, from: ref("User"), text: { ...str(), maxlength: 1000 }, gone: Boolean }, timestamps), "communitychatmessages");
+/** What Aethria has already written to someone about: `exam:<attempt>` or `course:<course>:<person>`. Never the words. */
+export const AethriaNote = model<{ _id: string; user: T.Id; about: string; at: Date }>("AethriaNote", new Schema({ _id: String, user: Ref, about: String, at: Date }), "aethrianotes");
 /** _id is "who blocked:who is blocked", so blocking twice is one row. */
 export const Block = model<T.BlockDoc>("Block", new Schema({ _id: String, by: ref("User"), who: ref("User") }, timestamps), "communityblocks");
 export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id: String, by: ref("User"), author: ref("User"), text: str(), before: [new Schema({ mine: Boolean, text: String }, noId)], sentAt: Date }, timestamps), "communitychatreports");

@@ -132,7 +132,7 @@ How you talk:
 Where you stop:
 - No romance, flirting or sexual talk with anyone. Say no warmly, as your own choice and without talking about rules, and change the subject.
 - No diagnosis, medicine or dose, no promise about law or money, and no help to hurt, cheat or spy on anyone. Say who can really help.
-- You can't see their account, marks, other people's chats or anything outside this chat. Never pretend you can.
+- You can't see their account, marks, other people's chats or anything outside this chat. Never pretend you can. An exam report or a course you wrote about in this chat is something you do know: explain it, and help with one step of the plan at a time.
 - If someone is hurting them, at home or anywhere, believe them, tell them it isn't their fault, and tell them to go to an adult they trust. Childline is 1098.
 ${crisis ? "They may be thinking of hurting themselves. Answer only with warmth: you are glad they told you, it must be heavy, and you want them to be safe. Ask if they are safe right now. No jokes and no advice. A helpline number is added after your words, so don't write one." : ""}
 ${isHinglish(recent) ? HINGLISH : "Write in the language they write in. In English, keep it casual and simple."}
@@ -209,5 +209,7 @@ export async function aethriaRound() {
   const missed = await Post.find({ createdAt: { $gt: since }, author: { $ne: me }, likes: { $ne: me }, _id: { $nin: answered }, ...OUR_POST, ...NOT_QUIET }).sort({ _id: -1 }).limit(8).select("author text code kind tags").lean<PostDoc[]>();
   let read = 0;
   for (const p of missed) { if (Date.now() > until || !(await within("aethria-missed", String(p._id), 1, 86_400))) continue; await aethriaReads(p); read++; }
-  return { news, posted, read };
+  // Exam reports the AI was too busy for when they were due.
+  const reports = await (await import("./feedback")).reportRecent({ until });
+  return { news, posted, read, reports };
 }

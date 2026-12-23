@@ -15,7 +15,7 @@ export default function Privacy() {
   return (
     <article className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="text-3xl">Privacy policy</h1>
-      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 18 December 2026.</p>
+      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 24 December 2026.</p>
       <p className="mt-6">CodeCitadel is the online classroom of <a href={PRIME_STEP} className={a}>The Prime Step</a> Computer Classes, Indore, India. We keep what a classroom needs. We don&rsquo;t sell your information, and there are no ads.</p>
 
       <Part title="What we keep">
@@ -28,6 +28,7 @@ export default function Privacy() {
           ["What you share", "Community posts, photos, replies, likes, your bio and who you follow. Other signed-in people can see these."],
           ["Private messages", "Only you and the other person can read them. If one of you reports a message, our teachers see that message and a few before it. Messages are deleted after a year."],
           ["If you ask for a call", "Your name, phone number, and class or college, so we can call you back."],
+          ["When you are online", "That you are on CodeCitadel and what you are doing, such as writing an exam or reading notes. Only the person who runs CodeCitadel sees this. It never says who you write to, and it is forgotten an hour after you leave."],
           ["Technical details", "An address for your phone if you turn on notifications, and your internet address for a short time to stop misuse. We also measure how fast pages load."],
         ]} />
       </Part>

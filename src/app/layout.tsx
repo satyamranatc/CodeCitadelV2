@@ -7,6 +7,7 @@ import { AethriaHome } from "@/components/aethria-home";
 import { Eyes } from "@/components/eyes";
 import { LiveDock } from "@/components/live-dock";
 import { PageMotion } from "@/components/page-motion";
+import { PresenceBeat } from "@/components/presence-beat";
 import { Toasts } from "@/components/toasts";
 import { AUTHOR, DESCRIPTION, SITE_NAME } from "@/lib/site";
 import "./globals.css";
@@ -50,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <LiveDock />
         <Eyes />
         <AethriaHome />
-        <SpeedInsights /><Visits />
+        <PresenceBeat /><SpeedInsights /><Visits />
         <Toasts />
       </body>
     </html>

@@ -7,6 +7,7 @@ import { roleOf } from "./admins";
 import { hashOf, readToken } from "./app-token";
 import { auth0 } from "./auth0";
 import { cached } from "./cached";
+import { after } from "next/server";
 import { connectDb } from "./db";
 import { DEV_COOKIE, devAuthEnabled } from "./dev-auth";
 import { User } from "./models";
@@ -35,7 +36,7 @@ export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   };
 }
 
-type Lookup = { state: "anonymous" | "unverified" } | { state: "ok"; user: SessionUser; verified: boolean };
+type Lookup = { state: "anonymous" | "unverified" } | { state: "ok"; user: SessionUser; verified: boolean; /** From the phone app. */ app?: true };
 
 /**
  * Identity comes only from the encrypted Auth0 session cookie or, in the phone app, from the secret
@@ -52,7 +53,7 @@ const lookup = cache(async (recent = false): Promise<Lookup> => {
     await connectDb();
     const session = await (recent ? cached(`app:${hashOf(token)}`, 30_000, () => readToken(token)) : readToken(token));
     const user = session && (await read(String(session.user), () => User.findById(session.user).lean<UserDoc>().exec()));
-    return user ? { state: "ok", user: toSession(user, session.verified), verified: session.verified } : { state: "anonymous" };
+    return user ? { state: "ok", user: toSession(user, session.verified), verified: session.verified, app: true } : { state: "anonymous" };
   }
   if (devAuthEnabled) {
     const id = jar.get(DEV_COOKIE)?.value;
@@ -141,6 +142,7 @@ async function checkUser(roles: Role[], recent: boolean): Promise<ReadyUser> {
   if (!user) throw new AuthError("Your session has ended. Sign in again.");
   if (!user.role || !user.approved) throw new ForbiddenError("Your account is not active yet.");
   if (!roleAllowed(user.role, roles)) throw new ForbiddenError("You don't have access to do that.");
+  if (result.state === "ok" && result.app) after(async () => (await import("@/server/presence")).seenInApp(user.id));
   return user as ReadyUser;
 }
 /** For pages: requires one of the given RBAC permissions. */
