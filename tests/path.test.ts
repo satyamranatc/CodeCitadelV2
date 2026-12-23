@@ -8,8 +8,8 @@ import { ICON } from "@/components/net-icons";
 
 const all = PATHS.flatMap((p) => chaptersOf(p).map((x) => ({ ...x, p })));
 
-test("every course has levels of three chapters, Git one more than most, Shortcuts two, with addresses of their own", () => {
-  for (const p of PATHS) { expect(p.levels.length).toBe(p.id === "git" ? 5 : p.id === "shortcuts" ? 2 : 4); for (const l of p.levels) expect(l.chapters.length).toBe(3); const s = chaptersOf(p).map((x) => x.c.slug); expect(new Set(s).size).toBe(s.length); expect(s.some((x) => x.startsWith("level-") || /[.$]/.test(x))).toBe(false); }
+test("every course has levels of three chapters, Git one more than most, Shortcuts two, the maths of AI six of four, with addresses of their own", () => {
+  for (const p of PATHS) { expect(p.levels.length).toBe(p.id === "git" ? 5 : p.id === "ai-maths" ? 6 : p.id === "shortcuts" ? 2 : 4); for (const l of p.levels) expect(l.chapters.length).toBe(p.id === "ai-maths" ? 4 : 3); const s = chaptersOf(p).map((x) => x.c.slug); expect(new Set(s).size).toBe(s.length); expect(s.some((x) => x.startsWith("level-") || /[.$]/.test(x))).toBe(false); }
 });
 test("every question has four different answers and a reason", () => {
   for (const { c } of all) { expect(c.test.length, c.slug).toBe(5); for (const q of [...c.test, ...c.steps.filter((s) => s.kind === "check")]) { expect(new Set(q.a).size, q.q).toBe(4); expect(q.why.length).toBeGreaterThan(12); } }

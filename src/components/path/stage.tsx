@@ -9,6 +9,7 @@ const Moving = dynamic(() => import("./moving").then((x) => x.Moving), { loading
 const Machine = dynamic(() => import("./machines").then((x) => x.Machine), { loading: () => <Wait /> });
 const Pictures = dynamic(() => import("./pictures").then((x) => x.Pictures), { loading: () => <Wait /> });
 const KeyLesson = dynamic(() => import("./keyboard").then((x) => x.KeyLesson), { loading: () => <Wait /> });
+const Maths = dynamic(() => import("./maths").then((x) => x.Maths), { loading: () => <Wait /> });
 
 /** The part of a scene that can be touched. */
 export function Stage({ stage, onDone }: { stage: Data; onDone?: () => void }) {
@@ -17,6 +18,7 @@ export function Stage({ stage, onDone }: { stage: Data; onDone?: () => void }) {
     case "wire": case "net": case "envelope": case "speed": case "subnet": case "order": case "lanes": return <Moving stage={stage} />;
     case "pics": return <Pictures win={stage.win} mac={stage.mac} />;
     case "keys": return <KeyLesson ids={stage.ids} />;
+    case "fit": case "slope": case "descent": case "curve": case "wall": case "squash": case "matrix": case "mini": case "race": case "filter": case "focus": case "heat": case "work": case "code": return <Maths stage={stage} />;
     default: return <Machine stage={stage} />;
   }
 }

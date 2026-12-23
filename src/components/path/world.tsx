@@ -8,6 +8,7 @@ export const WORLD: Record<PathId, { ground: string; soft: string; way: string; 
   git: { ground: "bg-[#e3f6ec] dark:bg-[#071a13]", soft: "bg-[#dcf5ea] dark:bg-[#0a2c20]", way: "border-[#1f9d6b]", text: "text-[#0e6b47] dark:text-[#6fdcae]" },
   coa: { ground: "bg-[#fdf3d8] dark:bg-[#1c1505]", soft: "bg-gold-soft", way: "border-gold-mark", text: "text-gold" },
   vscode: { ground: "bg-[#e2f1ff] dark:bg-[#06182a]", soft: "bg-[#d6ebff] dark:bg-[#0a2540]", way: "border-[#1b7fd4]", text: "text-[#0b5394] dark:text-[#7cc0ff]" },
+  "ai-maths": { ground: "bg-[#f1ecff] dark:bg-[#150d28]", soft: "bg-[#e6dcff] dark:bg-[#26184a]", way: "border-[#7c4ddb]", text: "text-[#5b2fb8] dark:text-[#c4a8ff]" },
   shortcuts: { ground: "bg-[#ffebee] dark:bg-[#230b11]", soft: "bg-[#ffdfe5] dark:bg-[#3a121c]", way: "border-[#d1385c]", text: "text-[#a11d41] dark:text-[#ff9db2]" },
 };
 
