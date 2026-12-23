@@ -89,6 +89,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "question-bank" && parts[1]) return ["/question-bank", "Question bank"];
   if (parts[0] === "exams" && parts[1] && parts[1] !== "lectures") return ["/exams", "Exams"];
   if (parts[0] === "problems" && parts[1] === "battle" && parts[2]) return ["/problems/battle", "Battle"];
+  if (parts[0] === "problems" && parts[1] === "dsa" && parts[2]) return ["/problems/dsa", "DSA"];
   if (parts[0] === "problems" && parts[1]) return ["/problems", "Practice"];
   if (parts[0] === "data-lab" && parts[2]) return [`/data-lab/${parts[1]}`, parts[1] === "sql" ? "SQL" : "Python Libraries"];
   if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "Data labs"];

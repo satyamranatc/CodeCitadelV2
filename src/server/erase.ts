@@ -7,6 +7,7 @@ import {
   LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, PostDoc, PostImageDoc } from "@/lib/types";
+import { Journey } from "./path";
 
 /** Days the office gives itself to finish a request. The privacy page says the same number. */
 export const DELETE_WITHIN = 30;
@@ -36,7 +37,7 @@ export async function eraseStudent(id: string, admin: string) {
   if (passedOn.length) await Post.updateMany({ _id: { $in: passedOn.map((p) => p.repost!) } }, { $inc: { reposts: -1 } }, { timestamps: false });
   const postIds = posts.map((p) => p._id), chatIds = chats.map((c) => c._id);
   await Promise.all([
-    Lab.deleteMany(mine), LabDay.deleteMany(mine), ReadDay.deleteMany(mine), Speaking.deleteMany(mine), Resume.deleteMany(mine), Interview.deleteMany(mine),
+    Lab.deleteMany(mine), LabDay.deleteMany(mine), ReadDay.deleteMany(mine), Speaking.deleteMany(mine), Resume.deleteMany(mine), Interview.deleteMany(mine), Journey.deleteMany(mine),
     ...[Design, Solve, DataLab, Talk, ProjectBuild, CourseProgress, Watch].map((m) => (m as typeof Solve).deleteMany({ user: id })),
     Attempt.deleteMany({ studentId: id }), AttemptArchive.deleteMany({ studentId: id }), MonitorEvent.deleteMany({ studentId: id }), Feedback.deleteMany({ student: id }), AethriaNote.deleteMany({ user: id }), Battle.deleteMany({ $or: [{ a: id }, { b: id }] }), Online.deleteOne({ _id: id }), Presence.deleteOne({ _id: id }),
     Submission.deleteMany({ student: id }), Comment.deleteMany({ author: id }), LiveResponse.deleteMany({ student: id }), LiveMessage.deleteMany({ by: id }),

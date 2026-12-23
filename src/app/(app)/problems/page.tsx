@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, Brush, Check, Database } from "@/components/icons";
+import { ArrowRight, Brush, Check, Database, Tree } from "@/components/icons";
 import { InView } from "@/components/in-view";
 import Link from "@/components/link";
 import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
@@ -9,12 +9,14 @@ import { BattleDoor } from "@/components/battle-door";
 import { PartLinks } from "@/components/syllabus-road";
 import { UnlockCard } from "@/components/unlock";
 import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
+import { TOPICS } from "@/lib/dsa";
 import { Batch } from "@/lib/models";
 import { isStaffRole } from "@/lib/rbac";
 import type { BatchDoc } from "@/lib/types";
 import { mayBattle } from "@/server/battle";
 import { dataPaths } from "@/server/data-lab";
 import { designProgress } from "@/server/design";
+import { dsaProgress } from "@/server/dsa";
 import { openLabs } from "@/server/labs";
 import { logicSummary, workbook } from "@/server/logic";
 import { partNow, syllabusOf } from "@/server/syllabus";
@@ -27,8 +29,8 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="code" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const sp = await searchParams, { stage } = sp, staff = isStaffRole(user.role);
-  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="code" />} lead={`The workbook of small programs. ${user.role === "management" ? "See how far each class is." : "Give questions from it as homework inside a class."}`}><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
-  const [b, s, design, da] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user)]), now = b.stages[b.shown]!;
+  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="code" />} lead={`The workbook of small programs. ${user.role === "management" ? "See how far each class is." : "Give questions from it as homework inside a class."}`}><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/problems/dsa">DSA</LinkButton><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
+  const [b, s, design, da, dsa] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user), dsaProgress(user.id)]), now = b.stages[b.shown]!;
   const mine = staff ? [] : await Batch.find({ students: user.id, archivedAt: null }).select("subjectId").sort({ createdAt: -1 }).lean<BatchDoc[]>(), onNow = [...(await syllabusOf(mine.map((c) => ({ id: String(c._id), subjectId: c.subjectId })), user)).values()].flatMap((x) => partNow(x) ?? []).filter((p) => p.links.some((l) => l.label === "Practise"));
   // One level is unfolded when the page arrives: the one being worked on.
   const current = Math.max(0, b.levels.findIndex((l) => l.done < l.problems.length));
@@ -48,7 +50,8 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
         {mayBattle(user) && <BattleDoor name={user.name} photo={user.photo} />}
       </div>}
       {onNow.length > 0 && <Panel className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4"><p className="min-w-0 flex-1 basis-56 leading-snug"><span className="block text-sm text-muted">Your class is on</span><span className="font-semibold">{onNow[0]!.title}</span></p><PartLinks links={onNow[0]!.links} title={onNow[0]!.title} /></Panel>}
-      <nav aria-label="Other practice" className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-2">{([
+      <nav aria-label="Other practice" className="mb-10 grid grid-cols-1 gap-4 lg:grid-cols-3">{([
+        ["/problems/dsa", "DSA", "Watch every step", Tree, staff ? `${TOPICS.length} topics` : `${dsa.known.size} of ${TOPICS.length} known`],
         ["/design", "Web design", "Copy a design with HTML and CSS", Brush, staff ? `${DESIGN_TASKS.length} designs` : `${design.solved} of ${DESIGN_TASKS.length} solved`],
         ["/data-lab", "Data", "SQL first, then pandas and charts", Database, staff ? `${da.total} questions` : `${da.solved} of ${da.total} solved`],
       ] as const).map(([href, title, about, Icon, count]) => (
