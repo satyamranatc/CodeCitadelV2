@@ -5750,5 +5750,515 @@
     ]
    }
   ]
+ },
+ {
+  "slug": "excel",
+  "name": "Excel",
+  "chapters": [
+   {
+    "slug": "what-a-spreadsheet-is",
+    "title": "What a Spreadsheet Is, and Your First Look at Excel",
+    "about": "Never opened Excel before? Start here. What it is, how to open it free, and the name of everything you see.",
+    "covers": [
+     "A squared notebook that can count",
+     "Who uses it?",
+     "Open Excel, free",
+     "The screen, piece by piece",
+     "Every cell has an address",
+     "Workbook, worksheet, cell",
+     "Save, and give it a good name",
+     "The practice file",
+     "Check yourself"
+    ],
+    "part": "First steps",
+    "body": true
+   },
+   {
+    "slug": "typing-and-moving-around",
+    "title": "Typing, Fixing and Moving Around",
+    "about": "Enter words and numbers without fear, correct them, take back a mistake, and leave the mouse alone.",
+    "covers": [
+     "Your first small list",
+     "Two ways of changing a cell",
+     "Undo: the most friendly key",
+     "Selecting",
+     "Moving like the wind",
+     "Let Excel type for you",
+     "Copy, cut and paste",
+     "Practice"
+    ],
+    "part": "First steps",
+    "body": true
+   },
+   {
+    "slug": "rows-columns-and-neat-sheets",
+    "title": "Rows, Columns, and a Sheet That Is Easy to Read",
+    "about": "Put in a forgotten row, make columns wide enough, and use bold and colour with a reason.",
+    "covers": [
+     "Something is always forgotten",
+     "Help, it only shows #####",
+     "Bold and colour",
+     "When words are too long",
+     "One look for many cells",
+     "Keep the headings in sight",
+     "Several sheets in one file",
+     "The golden shape of data",
+     "Practice"
+    ],
+    "part": "First steps",
+    "body": true
+   },
+   {
+    "slug": "numbers-money-and-dates",
+    "title": "Number Formats: Money, Percent and Dates",
+    "about": "The same number can look like money, a percent or a date. What you see and what is inside are two things.",
+    "covers": [
+     "What you see is only the clothing",
+     "Where the clothes hang",
+     "Money, the Indian way",
+     "Percent without tears",
+     "A date is a number in disguise",
+     "Is it a real date?",
+     "Numbers that aren’t numbers",
+     "Practice"
+    ],
+    "part": "First steps",
+    "body": true
+   },
+   {
+    "slug": "your-first-formulas",
+    "title": "Your First Formula",
+    "about": "One small sign turns a cell into a calculator. Learn to read, write and repair formulas.",
+    "covers": [
+     "It starts with =",
+     "The five signs",
+     "Use the address, not the number",
+     "Type less: point and click",
+     "Two faces of a cell",
+     "What comes first?",
+     "Everyday money formulas",
+     "When it goes wrong",
+     "Practice"
+    ],
+    "part": "Formulas",
+    "body": true
+   },
+   {
+    "slug": "copying-formulas-and-the-dollar-sign",
+    "title": "Copying Formulas, and the Dollar Sign",
+    "about": "Write a formula once and use it a thousand times. And the $ that keeps one cell from running away.",
+    "covers": [
+     "Write once, pull down",
+     "Why did it not write 480 five times?",
+     "When moving goes wrong",
+     "The $ is a nail",
+     "The four kinds",
+     "One formula for a whole table",
+     "Another sheet, another file",
+     "Practice"
+    ],
+    "part": "Formulas",
+    "body": true
+   },
+   {
+    "slug": "sum-average-and-count",
+    "title": "SUM, AVERAGE, COUNT and Friends",
+    "about": "Five ready-made machines that do most of the daily work, and the small trap inside AVERAGE.",
+    "covers": [
+     "A function is a ready-made machine",
+     "Adding: SUM",
+     "The five you use every day",
+     "COUNT or COUNTA?",
+     "The trap in AVERAGE",
+     "Several places in one formula",
+     "Rounding",
+     "The largest three",
+     "The free peek",
+     "Practice"
+    ],
+    "part": "Formulas",
+    "body": true
+   },
+   {
+    "slug": "if-and-making-decisions",
+    "title": "IF: Let Excel Decide",
+    "about": "Pass or fail, big or small, pay or wait. How a formula asks a question and gives two different answers.",
+    "covers": [
+     "A question with two doors",
+     "Six ways to compare",
+     "Words in quotes, numbers without",
+     "More than two answers",
+     "Two conditions: AND, OR",
+     "Hide an ugly error",
+     "Practice"
+    ],
+    "part": "Formulas",
+    "body": true
+   },
+   {
+    "slug": "working-with-text",
+    "title": "Working With Text",
+    "about": "Clean names, cut codes into pieces and join words together, without typing anything again.",
+    "covers": [
+     "Words are data too",
+     "Capital letters, small letters",
+     "Spaces you can’t see: TRIM",
+     "Cutting a piece out",
+     "Where is the @?",
+     "Joining: &",
+     "Numbers inside a sentence: TEXT",
+     "Swapping pieces: SUBSTITUTE",
+     "No formula at all: Flash Fill",
+     "Practice"
+    ],
+    "part": "Formulas",
+    "body": true
+   },
+   {
+    "slug": "dates-and-times",
+    "title": "Dates and Times",
+    "about": "When is the bill due, how old is somebody, how many working days are left? Counting with days.",
+    "covers": [
+     "Once more: a date is a number",
+     "Today",
+     "Taking a date apart",
+     "Putting one together",
+     "Months are tricky",
+     "Only working days",
+     "How old is Asha?",
+     "Time is a piece of a day",
+     "When the date is only text",
+     "Practice"
+    ],
+    "part": "Formulas",
+    "body": true
+   },
+   {
+    "slug": "sorting-and-filtering",
+    "title": "Sorting and Filtering",
+    "about": "Sixty sales on one page. Put them in order, show only what you need, and lose nothing on the way.",
+    "covers": [
+     "Meet the shop",
+     "Sort: put them in order",
+     "Sort by two things",
+     "Filter: hide what you don’t need",
+     "Filter by a condition",
+     "Adding only what you see",
+     "The way back",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "tables",
+    "title": "Tables: One Click That Saves You Hours",
+    "about": "Turn a plain list into a real Excel table, and it grows, colours and names itself.",
+    "covers": [
+     "A list that doesn’t know it’s a list",
+     "Make one",
+     "Give it a name",
+     "What the table does for you",
+     "Formulas you can read",
+     "One formula for the whole column",
+     "A table is not a PivotTable",
+     "Back to a plain list",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "sumifs-and-countifs",
+    "title": "SUMIFS and COUNTIFS: Questions With Conditions",
+    "about": "How much did Palasia sell? How many tea sales were there? The functions that answer half of all office questions.",
+    "covers": [
+     "“How much, but only for...”",
+     "SUMIFS",
+     "More than one condition",
+     "Bigger, smaller, not",
+     "Between two dates",
+     "COUNTIFS: how many?",
+     "AVERAGEIFS, MAXIFS, MINIFS",
+     "The older brothers",
+     "A small report",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "vlookup-and-xlookup",
+    "title": "VLOOKUP and XLOOKUP: Find It in Another List",
+    "about": "You know the name, and the price stands in another list. The functions that every job interview asks about.",
+    "covers": [
+     "You do this every day",
+     "XLOOKUP: the new one",
+     "VLOOKUP: the famous one",
+     "The two side by side",
+     "#N/A: not available",
+     "Several columns at once",
+     "When “close enough” is right",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "index-match-and-filter",
+    "title": "INDEX and MATCH, and the New Functions That Spill",
+    "about": "The lookup that works in every Excel, and FILTER, SORT and UNIQUE, which answer with a whole list.",
+    "covers": [
+     "Two small helpers",
+     "Together",
+     "In two directions",
+     "Functions that answer with a list",
+     "The four you’ll love",
+     "Two conditions in FILTER",
+     "#SPILL!",
+     "Which one should I take?",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "drop-down-lists-and-protection",
+    "title": "Drop-Down Lists, and Locking What Matters",
+    "about": "Stop wrong entries before they happen, and keep other people’s fingers away from your formulas.",
+    "covers": [
+     "Three ways to write one place",
+     "Make a drop-down",
+     "What if someone types something else?",
+     "Other rules",
+     "A second list that depends on the first",
+     "Protect your formulas",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "conditional-formatting",
+    "title": "Conditional Formatting: Colours That Think",
+    "about": "Let the important cells light up by themselves, and let the colours change when the numbers do.",
+    "covers": [
+     "Where should I look?",
+     "Your first rule",
+     "A tour of the others",
+     "Paint the whole row",
+     "Less is more",
+     "When it gets slow or strange",
+     "Practice"
+    ],
+    "part": "Lists and lookups",
+    "body": true
+   },
+   {
+    "slug": "cleaning-messy-data",
+    "title": "Cleaning Messy Data",
+    "about": "Real files are dirty. A fixed order of steps that turns any mess into a table you can trust.",
+    "covers": [
+     "This is the real job",
+     "Rule zero: keep the original",
+     "Text",
+     "Numbers that are text",
+     "Dates that are text",
+     "One column into two",
+     "Doubles",
+     "Gaps",
+     "Strange values",
+     "Count before and after",
+     "Practice"
+    ],
+    "part": "Analysis",
+    "body": true
+   },
+   {
+    "slug": "your-first-chart",
+    "title": "Your First Chart",
+    "about": "From three numbers to a picture that everybody in the room understands. And how to make it say something.",
+    "covers": [
+     "Why a picture?",
+     "Three clicks",
+     "The parts have names",
+     "A title that says something",
+     "Four steps to a clean chart",
+     "A line, for time",
+     "Change it afterwards",
+     "Take it with you",
+     "Practice"
+    ],
+    "part": "Charts",
+    "body": true
+   },
+   {
+    "slug": "choosing-the-right-chart",
+    "title": "Choosing the Right Chart",
+    "about": "Excel offers dozens. You need six. Which one fits which question, and how charts lie.",
+    "covers": [
+     "First the question, then the chart",
+     "Compare: columns or bars",
+     "Change over time: a line",
+     "Parts of a whole: a pie, but carefully",
+     "Do two things belong together? A scatter",
+     "How are they spread? A histogram",
+     "Two scales in one chart",
+     "How charts lie",
+     "A small test before you show it",
+     "Practice"
+    ],
+    "part": "Charts",
+    "body": true
+   },
+   {
+    "slug": "pivottables",
+    "title": "PivotTables: The Best Thing in Excel",
+    "about": "Sixty rows become one small table, without a single formula. Turn it, and it answers the next question.",
+    "covers": [
+     "No formulas today",
+     "Make one",
+     "Four empty boxes",
+     "Question 1: how much did each branch sell?",
+     "Question 2: and by category?",
+     "Turn it",
+     "Not only sums",
+     "Dates into months",
+     "Look inside a number",
+     "Refresh",
+     "PivotTable or SUMIFS?",
+     "Practice"
+    ],
+    "part": "Analysis",
+    "body": true
+   },
+   {
+    "slug": "slicers-and-pivotcharts",
+    "title": "Slicers and PivotCharts: Reports You Can Click",
+    "about": "Buttons that filter, and a chart that answers. Now other people can play with your report without breaking it.",
+    "covers": [
+     "A PivotTable with a remote control",
+     "First, the chart",
+     "Then, the slicer",
+     "Look at the scale",
+     "A timeline for dates",
+     "One slicer for several PivotTables",
+     "Slicers for normal tables",
+     "Make it tidy",
+     "Practice"
+    ],
+    "part": "Analysis",
+    "body": true
+   },
+   {
+    "slug": "power-query",
+    "title": "Power Query: Clean Once, Never Again",
+    "about": "The same dirty file comes every month. Record your cleaning steps one time, and then only press Refresh.",
+    "covers": [
+     "The first Monday of every month",
+     "Where you find it",
+     "Your first query",
+     "The clicks for the usual dirt",
+     "Applied Steps: a time machine",
+     "Back to the sheet",
+     "A whole folder at once",
+     "Joining two tables",
+     "When is it worth it?",
+     "Practice"
+    ],
+    "part": "Analysis",
+    "body": true
+   },
+   {
+    "slug": "averages-and-spread",
+    "title": "Averages That Lie, and Basic Statistics",
+    "about": "Mean, median and spread. The few numbers every analyst looks at before they believe anything.",
+    "covers": [
+     "The average salary is 40,000",
+     "Which one do I take?",
+     "How far apart are they?",
+     "Four quarters",
+     "What is “strange”?",
+     "Percent, and percent of percent",
+     "Ranks",
+     "Is ten enough?",
+     "Practice"
+    ],
+    "part": "Analysis",
+    "body": true
+   },
+   {
+    "slug": "what-if-questions",
+    "title": "What If? Trying Out the Future",
+    "about": "What if the price goes up, the loan runs longer, the ads cost more? Let Excel answer before you spend the money.",
+    "covers": [
+     "The sheet as a playground",
+     "A loan of 50,000",
+     "Goal Seek: from the answer back to the question",
+     "Many answers at once",
+     "Best, normal, worst",
+     "Looking ahead with a line",
+     "Say what you assumed",
+     "Practice"
+    ],
+    "part": "Analysis",
+    "body": true
+   },
+   {
+    "slug": "building-a-dashboard",
+    "title": "Building a Dashboard",
+    "about": "One page, the most important numbers, two or three charts and a slicer. And the thinking that comes first.",
+    "covers": [
+     "What is it, really?",
+     "Paper first",
+     "Four sheets, four jobs",
+     "Build it, step by step",
+     "Big numbers at the top",
+     "Rules of the calm page",
+     "The last five minutes",
+     "Practice"
+    ],
+    "part": "Finish",
+    "body": true
+   },
+   {
+    "slug": "project-one-branch-earns-less",
+    "title": "Project: The Busiest Branch Earns the Least",
+    "about": "A real analysis from the raw file to the answer for the boss. Everything you have learned, in the right order.",
+    "covers": [
+     "The story",
+     "Step 1: look, and touch nothing",
+     "Step 2: clean",
+     "Step 3: add what is missing",
+     "Step 4: is it even true?",
+     "Step 5: look for the reason",
+     "Step 6: why does a discount hurt so much?",
+     "Step 7: what if?",
+     "Step 8: tell it",
+     "Check yourself"
+    ],
+    "part": "Finish",
+    "body": true
+   },
+   {
+    "slug": "shortcuts-mistakes-and-interview",
+    "title": "Shortcuts, Common Mistakes and Interview Questions",
+    "about": "One page for the wall, the ten mistakes that cost people their evening, and the questions you will be asked.",
+    "covers": [
+     "Shortcuts worth learning",
+     "Which function for which question?",
+     "Reading the errors",
+     "Ten mistakes that cost people their evening",
+     "Is Excel enough?",
+     "Interview questions: the basics",
+     "Interview questions: the middle",
+     "Interview questions: the analyst",
+     "A plan for the next four weeks"
+    ],
+    "part": "Finish",
+    "body": true
+   }
+  ],
+  "minutes": 113
  }
 ]

@@ -1,4 +1,4 @@
-import type { Block, Grid } from "./notes-types";
+import type { Block, Grid, Shot } from "./notes-types";
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const grid = (g: Grid) => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
@@ -14,9 +14,10 @@ export function notesText(blocks: Block[], lang: string): string {
       case "ul": return b.items.map((i) => `- ${i}`).join("\n");
       case "ol": return b.items.map((i, n) => `${n + 1}. ${i}`).join("\n");
       case "table": return grid(b);
-      case "code": return [fence(b.lang === "pyspark" || b.lang === "pandas" ? "python" : b.lang ?? lang, b.sql), ...(b.print ? ["Prints:", fence("", b.print)] : []), ...(b.out?.map(grid) ?? []), ...(b.chart ? [`(Chart: ${b.chart.alt})`] : []), ...(b.error ? [`Error: ${b.error}`] : [])].join("\n\n");
+      case "code": return [fence(b.lang === "pyspark" || b.lang === "pandas" ? "python" : b.lang ?? lang, b.sql), ...(b.print ? [b.lang === "excel" ? "Excel shows:" : "Prints:", fence("", b.print)] : []), ...(b.out?.map(grid) ?? []), ...(b.chart ? [`(Chart: ${b.chart.alt})`] : []), ...(b.error ? [`Error: ${b.error}`] : [])].join("\n\n");
       case "note": return `**${{ class: "In class", mistake: "Common mistake", remember: "Remember" }[b.kind]}**\n\n${notesText(b.blocks, lang)}`;
       case "ask": case "try": return `**${b.t === "ask" ? "Question" : "Try it"}: ${b.q}**\n\n${notesText(b.blocks, lang)}`;
+      case "art": if (b.name === "shot") { const { alt, marks = [] } = b.data as Shot; return [`(Screenshot: ${alt} ${b.caption})`, ...marks.map(([, , t], i) => `${i + 1}. ${t}`)].join("\n"); } return `(Diagram: ${b.caption})`;
       default: return b.caption ? `(Diagram: ${b.caption})` : "";
     }
   }).filter(Boolean).join("\n\n");

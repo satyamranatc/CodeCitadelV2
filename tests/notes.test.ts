@@ -7,7 +7,7 @@ import { NotesBody } from "@/components/notes-body";
 import { FOUNDATIONS, GROUPS, isNonIt, isReady, listOf, LOOKS, NON_IT_READY, notesFor, SUBJECTS } from "@/lib/notes";
 import { minutesOf } from "@/lib/reading-time";
 import { bodyFor } from "@/lib/notes-body";
-import type { Block } from "@/lib/notes-types";
+import type { Block, Shot } from "@/lib/notes-types";
 
 const flat = (l: Block[]): Block[] => l.flatMap((b) => ("blocks" in b ? [b, ...flat(b.blocks)] : [b]));
 const written = SUBJECTS.flatMap((s) => s.chapters.filter((c) => c.body).map((c) => ({ at: `${s.slug}/${c.slug}`, s, c })));
@@ -60,6 +60,14 @@ describe("written notes", () => {
     expect(ran.length).toBeGreaterThan(110); expect(charts.length).toBeGreaterThan(15);
     expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x|Freq:/);
     for (const c of charts) { expect(existsSync(`public${c.src}`), c.src).toBe(true); expect(c.alt.length).toBeGreaterThan(30); }
+  });
+  it("show the answer of every Excel formula, and every screenshot has its picture, its words and its marks inside it", () => {
+    const all = notesFor("excel")!.chapters.flatMap((c) => flat(bodyFor("excel", c.slug)!.blocks)), formulas = all.filter((b) => b.t === "code" && b.lang === "excel");
+    const shots = all.flatMap((b) => (b.t === "art" && b.name === "shot" ? [b.data as unknown as Shot] : []));
+    expect(formulas.length).toBeGreaterThan(100); expect(shots.length).toBeGreaterThan(50);
+    for (const b of formulas) if (b.t === "code") { expect(b.sql.startsWith("="), b.sql).toBe(true); expect(b.print, b.sql).toBeTruthy(); expect(b.at, b.sql).toBeTruthy(); }
+    for (const s of shots) { expect(existsSync(`public${s.src}`), s.src).toBe(true); expect(s.alt.length, s.src).toBeGreaterThan(30); for (const [x, y] of s.marks ?? []) for (const n of [x, y]) { expect(n, s.src).toBeGreaterThanOrEqual(0); expect(n, s.src).toBeLessThanOrEqual(100); } }
+    for (const file of ["practice.xlsx", "shop-project.xlsx"]) { expect(existsSync(`public/notes/excel/${file}`), file).toBe(true); expect(JSON.stringify(all), file).toContain(`/notes/excel/${file}`); }
   });
   it("keep the SQL subject in its own order", () => expect(notesFor("sql")!.chapters[0]!.slug).toBe("relational-dbms-basics"));
 });

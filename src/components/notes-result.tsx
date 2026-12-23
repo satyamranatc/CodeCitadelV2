@@ -16,6 +16,8 @@ export const Printed = ({ text, error, who = "Python" }: { text?: string; error?
   {text && <div className="mt-3"><Says>{`${who} prints`}</Says><pre tabIndex={0} className="mt-2 w-fit max-w-full overflow-x-auto rounded-xl border border-line bg-surface px-4 py-3 font-mono text-[0.875rem] leading-[1.7] sm:text-[0.9375rem]">{text}</pre></div>}
   {error && <div className="mt-3"><p className="text-base text-muted">{text ? "Then it stops" : `${who} stops`}</p><p className="mt-2 rounded-xl bg-danger-soft px-4 py-3 font-mono text-[0.875rem] leading-relaxed text-danger [overflow-wrap:anywhere]">{error}</p></div>}
 </>;
+/** What Excel puts in the cell. A formula that fills several cells has one line for each row. */
+export const ExcelShows = ({ text }: { text: string }) => <div className="mt-3"><Says>{text.includes("\n") ? "Excel fills these cells" : "Excel shows"}</Says><pre tabIndex={0} className="num mt-2 w-fit max-w-full overflow-x-auto rounded-xl border-2 border-[#217346] bg-surface px-4 py-2 font-sans text-base leading-[1.7] font-medium">{text}</pre></div>;
 /** What a cell of a notebook shows under itself, in the order Jupyter does: printed words, tables, then the chart. */
 export const Shown = ({ text, out, note, chart, error }: { text?: string; out?: Grid[]; note?: string; chart?: Chart; error?: string }) => <>
   <Printed text={text} error={error} />

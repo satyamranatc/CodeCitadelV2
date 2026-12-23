@@ -15,7 +15,7 @@ import { keepCharts, runCells } from "./pandas";
 import { runSpark } from "./pyspark";
 import { runShell, splitSetup } from "./shell";
 
-const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isSpark = SUBJECT === "pyspark", isPandas = SUBJECT === "pandas", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : isSpark || isPandas ? readFileSync(`${dir}/start.py`, "utf8").trim() : "", keep = `${dir}/results.json`;
+const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isSpark = SUBJECT === "pyspark", isPandas = SUBJECT === "pandas", isExcel = SUBJECT === "excel", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : isSpark || isPandas ? readFileSync(`${dir}/start.py`, "utf8").trim() : "", keep = `${dir}/results.json`;
 const saved: Record<string, Ran> = existsSync(keep) ? JSON.parse(readFileSync(keep, "utf8")) : {};
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url").slice(0, 16);
 type Code = Extract<Block, { t: "code" }>;
@@ -25,6 +25,16 @@ const jobs: Job[] = [], cells: string[] = [];
 /** Curly quotes in the words, never inside code. */
 const curl = (s: string) => s.replace(/`[^`]*`|"|'/g, (m, at: number) => (m.length > 1 ? m : /[\s(*]|^$/.test(s.slice(Math.max(0, at - 1), at)) && s[at + 1] !== undefined && /[^\s,.]/.test(s[at + 1]!) ? (m === '"' ? "“" : "‘") : m === '"' ? "”" : "’"));
 const curlAll = (b: Block): Block => b.t === "code" ? b : b.t === "ul" || b.t === "ol" ? { ...b, items: b.items.map(curl) } : b.t === "table" ? { ...b, head: b.head.map(curl), rows: b.rows.map((r) => r.map(curl)) } : b.t === "art" ? { ...b, caption: curl(b.caption), data: JSON.parse(JSON.stringify(b.data).replace(/(\p{L})'(?=\p{L})/gu, "$1’")) } : b.t === "ask" || b.t === "try" ? { ...b, q: curl(b.q) } : "text" in b ? { ...b, text: curl(b.text) } : b;
+
+/** The cuts of the screenshots, which scripts/notes/shots.ts makes. A chapter names one and marks places by their pixel in the raw picture. */
+const shots = isExcel ? (JSON.parse(readFileSync(`${dir}/shots.json`, "utf8")) as Record<string, [string, number, number, number, number]>) : {};
+function place(data: Record<string, unknown>, name: string) {
+  if (name !== "shot") return data;
+  const { shot, alt, marks = [] } = data as { shot: string; alt: string; marks?: [number, number, string][] }, cut = shots[shot];
+  if (!cut || !existsSync(`public/notes/${SUBJECT}/${shot}.webp`)) throw new Error(`there is no screenshot called ${shot}`);
+  const [, x0, y0, w, h] = cut, at = (v: number, from: number, size: number) => { const p = Math.round(((v - from) / size) * 1000) / 10; if (p < 0 || p > 100) throw new Error(`${shot}: a mark at ${v} is outside the picture`); return p; };
+  return { src: `/notes/${SUBJECT}/${shot}.webp`, w, h, alt: curl(alt), ...(marks.length && { marks: marks.map(([x, y, t]) => [at(x, x0, w), at(y, y0, h), curl(t)]) }) };
+}
 
 function parse(text: string, at: string, files: Record<string, string> = {}): Block[] {
   const L = text.split("\n"), out: Block[] = []; let i = 0;
@@ -41,6 +51,8 @@ function parse(text: string, at: string, files: Record<string, string> = {}): Bl
       // `more` goes on from the example above, as the next cell of a notebook does.
       if (isPandas && kind === "run") { code.before = flags.includes("more") ? [...cells] : undefined; if (!code.before) { cells.length = 0; delete code.before; } if (!flags.includes("fails")) cells.push(sql); if (alt) code.chart = { src: "", w: 0, h: 0, alt }; }
       if (kind === "run") jobs.push({ at: where, code, program: isShell ? typedIn : lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails"), files: { ...files }, args: flags.find((f) => f.startsWith("args="))?.slice(5).split(",") ?? [] });
+      // ```excel Sheet, the formula, then `>> what it shows`.
+      if (kind === "excel") { const L2 = sql.split("\n"), shows = L2.filter((x) => x.startsWith(">> ")).map((x) => x.slice(3)); code.sql = L2.filter((x) => !x.startsWith(">> ")).join("\n"); if (shows.length) code.print = shows.join("\n"); if (flags[0]) code.at = flags[0]; }
       if (named) files[named] = `${sql}\n`;
       out.push(code); continue;
     }
@@ -57,7 +69,7 @@ function parse(text: string, at: string, files: Record<string, string> = {}): Bl
     if (l.startsWith("@art ")) {
       const from = ++i; while (i < L.length && L[i] !== "@end") i++;
       const inner = L.slice(from, i++), caption = inner.pop() ?? "", json = inner.join("\n").trim();
-      try { out.push({ t: "art", name: l.slice(5).trim(), data: json ? JSON.parse(json) : null, caption }); } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); }
+      try { out.push({ t: "art", name: l.slice(5).trim(), data: json ? place(JSON.parse(json) as Record<string, unknown>, l.slice(5).trim()) : null, caption }); } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); }
       continue;
     }
     if (l.startsWith("|")) { const rows: string[][] = []; while (L[i]?.startsWith("|")) rows.push(L[i++]!.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.replaceAll("\\|", "|").trim())); out.push({ t: "table", head: rows[0]!, rows: rows.slice(2) }); continue; }

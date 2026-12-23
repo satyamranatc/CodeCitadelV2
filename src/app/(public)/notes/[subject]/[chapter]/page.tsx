@@ -28,6 +28,7 @@ const RAN: Record<string, string> = {
   pyspark: "Every example that shows a result was really run with Spark 4.3 on one computer, and its output is shown as it came. The copy button brings the café’s tables along. Kafka, Databricks and AWS steps were written from their guides in December 2026, not run.",
   ai: "Every example that shows a result was really run, with scikit-learn 1.9 and PyTorch 2.13, and its output is shown as it came. Another version can differ in the last digit.",
   "webdev-internals": "Every example that shows a result was really run on Python 3.12, and its output is shown as it came. Addresses such as api.shop.in are examples.",
+  excel: "The screenshots are from the free Excel for the web, December 2026. In Excel on a computer some buttons stand elsewhere, and Power Query and Goal Seek are explained without pictures, because the free version doesn’t show them. The shops, people and numbers are made up.",
   networking: "The Python examples were really run. The output of ping, dig, nslookup, curl, nc and lsof was recorded on a Mac in December 2026 and shortened. Yours will differ. Addresses such as 203.0.113.7 and shop.in are examples.",
 };
 export const dynamicParams = false;

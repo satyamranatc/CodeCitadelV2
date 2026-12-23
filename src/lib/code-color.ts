@@ -14,6 +14,8 @@ function rules(lang: string, file: string) {
   if (file.endsWith(".css")) return new RegExp(String.raw`(\/\*[\s\S]*?(?:\*\/|$))|(${STRING})|(-?\b\d[\w.%]*)|([\w-]+(?=\s*:))`, "g");
   // In DAX a column or a measure stands in square brackets, and they are what you look for first.
   if (lang.startsWith("dax")) return new RegExp(String.raw`(\/\/[^\n]*|--[^\n]*)|('[^'\n]*'(?:\[[^\]\n]*\])?|[A-Za-z_]\w*\[[^\]\n]*\]|\[[^\]\n]*\])|("[^"\n]*"|${NUMBER})|([A-Za-z_][\w.]*)`, "g");
+  // A cell or a range is what you look for first in an Excel formula.
+  if (lang === "excel") return new RegExp(String.raw`($^)|([A-Za-z_]\w*\[[^\n]*?\](?!\])|\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3})|("[^"\n]*"|${NUMBER})|([A-Za-z_][\w.]*)`, "g");
   // Output and plain text have no comments, and a // in them is part of an address.
   if (lang === "text") return new RegExp(`($^)|("[^"\\n]*")|(${NUMBER})|($^)`, "g");
   const note = HASH.has(lang) ? String.raw`#[^\n]*` : lang === "mysql" ? String.raw`--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)` : lang === "php" ? `${C_NOTE}|#[^\\n]*` : C_NOTE;
