@@ -1,10 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
-import { Book, Bookmark, BookOpen, Briefcase, Check, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Link2, Marker, MessageCircle, MoreHorizontal, Play, Plus, Repeat, Trash2, X, type Icon } from "./icons";
+import { Book, Bookmark, BookOpen, Briefcase, Check, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Link2, Marker, MessageCircle, MoreHorizontal, Play, Plus, Repeat, Trash2, Video, X, type Icon } from "./icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { shrink, type Photo } from "@/lib/shrink";
+import { clock, videoProblem } from "@/lib/video";
 import { fmtAgo, fmtDateTime, plural } from "@/lib/format";
 import { mix } from "@/lib/mix";
 import { videoOf } from "@/lib/courses";
@@ -13,7 +14,7 @@ import { inviteFor, kindFor, KINDS, PUBLIC_KINDS, tagsFor } from "@/lib/post-kin
 import type { PostKind, Role, SocialLinks } from "@/lib/types";
 import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile, ReplyView } from "@/server/community";
-import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, follow, followList, likePost, markSeen, pausePosting, removeMember, replyTo, report, repost, saveBio, savePicksHeading, savePick, savePost, type FollowPerson } from "@/server/actions/community";
+import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, dropDraftVideo, follow, followList, likePost, markSeen, pausePosting, removeMember, replyTo, report, repost, saveBio, savePicksHeading, savePick, savePost, startVideo, type FollowPerson } from "@/server/actions/community";
 import { joinGroup } from "@/server/actions/groups";
 import { closeReport } from "@/server/actions/messages";
 import { colorOf, Rampart } from "./cover";
@@ -78,19 +79,64 @@ function Picture({ image, alt, sizes, first, className }: { image: NonNullable<P
   return <img {...(image.url ? { src: at(720), srcSet: WIDTHS.map((w) => `${at(w)} ${w}w`).join(", "), sizes } : { src: `/api/community/image/${image.id}` })} alt={alt} width={image.width} height={image.height} loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : "auto"} decoding="async" draggable={false} className={className} />;
 }
 
+/** A community video. Nothing of it is fetched until somebody presses play. */
+function Film90({ image, by, first }: { image: NonNullable<PostView["image"]>; by: string; first?: boolean }) {
+  const [on, setOn] = useState(false), [wait, setWait] = useState(false), film = image.video!;
+  if (wait) return <button type="button" onClick={() => { setWait(false); setOn(true); }} className="grid size-full place-items-center bg-[#0b1020] p-6 text-center text-white"><span><strong className="block font-semibold">This video isn’t ready yet</strong><span className="mt-1 block text-sm text-white/80">New videos need a minute. Tap to try again.</span></span></button>;
+  if (on) return <video src={film.url} poster={`/api/community/image/${image.id}`} controls autoPlay playsInline controlsList="nodownload" onError={() => setWait(true)} aria-label={`Video by ${by}`} className="size-full bg-[#0b1020] object-contain" />;
+  return (
+    <button type="button" aria-label={`Play the video by ${by}, ${clock(film.seconds)}`} onClick={() => setOn(true)} className="group block size-full bg-[#0b1020]">
+      <Picture image={image} alt="" sizes="(min-width: 640px) 576px, 100vw" first={first} className="size-full object-contain" />
+      <span aria-hidden className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-[#020617]/70 text-white transition-transform group-hover:scale-105"><Play filled className="size-8" /></span>
+      <span aria-hidden className="num absolute right-3 bottom-3 rounded-md bg-[#020617]/75 px-2 py-0.5 text-sm font-medium text-white">{clock(film.seconds)}</span>
+    </button>
+  );
+}
+
 /* ---- Writing a post ---- */
+
+interface Clip { /** Set once it has arrived. */ id: string | null; seconds: number | null; /** For looking at it here. */ url?: string; /** From 0 to 1. */ sent: number }
+/** How long a video is, or null when this browser can't play its kind. */
+const lengthOf = (url: string) => new Promise<number | null>((ok) => {
+  const v = document.createElement("video"), late = setTimeout(() => ok(null), 6000), say = (n: number | null) => { clearTimeout(late); ok(n); };
+  v.preload = "metadata"; v.onloadedmetadata = () => say(Number.isFinite(v.duration) ? v.duration : null); v.onerror = () => say(null); v.src = url;
+});
+/** Sends a file straight to Cloudinary, saying how far it is. */
+function send(file: File, to: { url: string; fields: Record<string, string> }, x: XMLHttpRequest, far: (part: number) => void) {
+  return new Promise<void>((ok, no) => {
+    const form = new FormData(); for (const [k, v] of Object.entries(to.fields)) form.set(k, v); form.set("file", file);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) far(e.loaded / e.total); };
+    x.onload = () => (x.status < 300 ? ok() : no(new Error(x.status === 400 ? "This kind of video can’t be used. Try an MP4." : "The video couldn’t be sent. Try again."))); x.onerror = () => no(new Error("The video couldn’t be sent. Check your internet and try again."));
+    x.open("POST", to.url); x.send(form);
+  });
+}
 
 /** A post that couldn't be sent because the site was updated while this page was open. It waits here while the page refreshes. */
 const UNSENT = "unsent-post";
-interface Draft { text: string; code: string | null; photo: Photo | null; tags: string[]; kind: PostKind; group?: string }
+interface Draft { text: string; code: string | null; photo: Photo | null; clip?: Pick<Clip, "id" | "seconds"> | null; tags: string[]; kind: PostKind; group?: string }
 
 function Compose({ name, face, role, group, start, lockedKind, canPostPlacement, placementSubjects = [], onPosted }: { name: string; face?: string; role?: Role; group?: string; start?: PostKind; lockedKind?: PostKind; canPostPlacement?: boolean; placementSubjects?: string[]; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction();
   const initialKind: PostKind = lockedKind ?? start ?? "talk";
   const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start || lockedKind)), [kind, setKind] = useState<PostKind>(initialKind);
   const [company, setCompany] = useState(""), [subject, setSubject] = useState(""), [applyLink, setApplyLink] = useState("");
-  const picker = useRef<HTMLInputElement>(null);
-  const reset = () => { setText(""); setCode(null); setPhoto(null); setTags([]); setCompany(""); setSubject(""); setApplyLink(""); setOpen(Boolean(lockedKind)); setKind(initialKind); };
+  const picker = useRef<HTMLInputElement>(null), films = useRef<HTMLInputElement>(null), sending = useRef<XMLHttpRequest | null>(null), [clip, setClip] = useState<Clip | null>(null);
+  const reset = () => { setText(""); setCode(null); setPhoto(null); forget(); setTags([]); setCompany(""); setSubject(""); setApplyLink(""); setOpen(Boolean(lockedKind)); setKind(initialKind); };
+  function forget() { sending.current?.abort(); sending.current = null; setClip((c) => { if (c?.url) URL.revokeObjectURL(c.url); return null; }); }
+  async function film(file?: File) {
+    if (!file) return;
+    const url = URL.createObjectURL(file), seconds = await lengthOf(url), wrong = videoProblem(file, seconds);
+    if (wrong) { URL.revokeObjectURL(url); toast.error(wrong); return; }
+    forget(); setPhoto(null); setOpen(true); setClip({ id: null, seconds, url, sent: 0 });
+    const x = new XMLHttpRequest(); sending.current = x;
+    try {
+      const place = await startVideo();
+      if (!place.ok || !place.data) throw new Error(place.ok ? "The video couldn’t be sent. Try again." : place.message);
+      if (sending.current !== x) return;
+      await send(file, place.data, x, (sent) => { if (sending.current === x) setClip((c) => c && { ...c, sent }); });
+      if (sending.current === x) setClip((c) => c && { ...c, sent: 1, id: place.data!.id });
+    } catch (err) { if (sending.current === x) { forget(); toast.error(isOldPage(err) ? "CodeCitadel was just updated. Refresh this page, then add the video." : err instanceof Error ? err.message : "The video couldn’t be sent. Try again."); } }
+  }
   const allowedKinds = canPostPlacement ? KINDS : PUBLIC_KINDS;
   const isPlacement = kind === "placement";
   const toggleTag = (t: string) => setTags((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : prev.length < 10 ? [...prev, t] : prev);
@@ -98,23 +144,23 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
     let d: Draft | null = null;
     try { d = JSON.parse(sessionStorage.getItem(UNSENT) ?? "null"); if (d && d.group === group) sessionStorage.removeItem(UNSENT); else d = null; } catch { /* private window */ }
     if (!d) return;
-    const { text, code, photo, tags, kind } = d;
-    queueMicrotask(() => { setText(text); setCode(code); setPhoto(photo); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
+    const { text, code, photo, tags, kind, clip } = d;
+    queueMicrotask(() => { setText(text); setCode(code); setPhoto(photo); if (clip) setClip({ ...clip, sent: 1 }); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
   }, [group]);
   /** The page is too old for the server. It keeps what was written, refreshes by itself, and puts the words back. */
   function keep(e: unknown): never {
-    if (isOldPage(e)) { try { sessionStorage.setItem(UNSENT, JSON.stringify({ text, code, photo, tags, kind, group } satisfies Draft)); location.reload(); } catch { /* No room to keep it, so the person is asked to refresh. */ } }
+    if (isOldPage(e)) { try { sessionStorage.setItem(UNSENT, JSON.stringify({ text, code, photo, clip: clip?.id ? { id: clip.id, seconds: clip.seconds } : null, tags, kind, group } satisfies Draft)); location.reload(); } catch { /* No room to keep it, so the person is asked to refresh. */ } }
     throw e;
   }
   async function pick(file?: File) {
     if (!file) return;
     setBusy(true); setOpen(true);
-    try { setPhoto(await shrink(file)); } catch { toast.error("That photo couldn't be opened. Try a JPEG or PNG."); }
+    try { const p = await shrink(file); forget(); setPhoto(p); } catch { toast.error("That photo couldn't be opened. Try a JPEG or PNG."); }
     setBusy(false);
   }
   return (
     <Panel className="p-4 sm:p-5">
-      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) onPosted(p); reset(); }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) onPosted(p); reset(); }); }}>
         {isPlacement && (
           <div className="mb-4 grid gap-3 border-b border-line pb-4 sm:grid-cols-2">
             <Field label="Company"><input className="field" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Which company is hiring?" /></Field>
@@ -131,18 +177,29 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
         {open && <div role="group" aria-label="Topics" className="-mx-4 mt-2 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">{tagsFor(role).map((t) => { const on = tags.includes(t); return <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("min-h-10 shrink-0 rounded-full px-3 text-sm font-medium transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>#{t}</button>; })}</div>}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
-        {!photo && youtubeId(text) && (
+        {clip && (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-line">
+            {clip.url && <video src={clip.url} controls playsInline muted preload="metadata" aria-label="Your video" className="max-h-96 w-full bg-[#0b1020]" />}
+            <div className="flex items-center gap-3 py-2 pr-2 pl-4">
+              <div className="min-w-0 flex-1" role="status"><p className="text-sm font-medium">{clip.id ? "Video ready" : clip.sent >= 1 ? "Almost there" : `Sending the video, ${Math.round(clip.sent * 100)}%`}{clip.seconds ? <span className="num font-normal text-muted">{` (${clock(clip.seconds)})`}</span> : null}</p>{!clip.id && <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-sunken"><span className="block h-full origin-left rounded-full bg-brand transition-transform duration-300" style={{ transform: `scaleX(${clip.sent})` }} /></span>}</div>
+              <button type="button" aria-label="Remove video" onClick={() => { if (clip.id) void dropDraftVideo({ id: clip.id }).catch(() => {}); forget(); }} className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-5" /></button>
+            </div>
+          </div>
+        )}
+        {!photo && !clip && youtubeId(text) && (
           <div className="mt-3 aspect-video overflow-hidden rounded-2xl border border-line bg-black">
             <iframe src={`https://www.youtube-nocookie.com/embed/${youtubeId(text)}`} title="YouTube video preview" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
         )}
-        <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">
+        <div className="mt-3 flex items-center border-t border-line pt-3 sm:gap-1 [&_button]:max-sm:px-2.5">
           <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a photo" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="quiet" size="sm" disabled={busy} onClick={() => picker.current?.click()}><ImagePlus />{busy ? "Preparing" : "Photo"}</Button>
+          <input ref={films} type="file" accept="video/*" className="hidden" aria-label="Choose a video" onChange={(e) => { void film(e.target.files?.[0]); e.target.value = ""; }} />
+          <Button variant="quiet" size="sm" disabled={Boolean(clip && !clip.id)} onClick={() => films.current?.click()}><Video />Video</Button>
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
-          {open && <span className="ml-1 hidden text-sm text-muted sm:inline">Type # to add your own topic</span>}
+          {open && <span className="ml-1 hidden text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "Type # to add your own topic"}</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
-          <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || (!text.trim() && !code?.trim() && !photo) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
+          <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || Boolean(clip && !clip.id) || (!text.trim() && !code?.trim() && !photo && !clip) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
         </div>
       </form>
     </Panel>
@@ -156,6 +213,14 @@ const PICK_ICON: Record<PickType, Icon> = { movie: Film, video: Play, book: Book
 function PickForm({ post, start = "video", onSaved }: { post?: PostView; start?: PickType; onSaved: (p: PostView) => void }) {
   const { pending, run } = useAction(), was = post?.pick;
   const [type, setType] = useState<PickType>(was?.type ?? start), [title, setTitle] = useState(was?.title ?? ""), [link, setLink] = useState(was?.link ?? ""), [why, setWhy] = useState(was?.why ?? ""), [problem, setProblem] = useState("");
+  const [photo, setPhoto] = useState<Photo | null>(null), [kept, setKept] = useState(Boolean(post?.image)), [busy, setBusy] = useState(false), picker = useRef<HTMLInputElement>(null);
+  async function choose(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try { setPhoto(await shrink(file, 1080)); } catch { toast.error("That picture couldn't be opened. Try a JPEG or PNG."); }
+    setBusy(false);
+  }
+  const shown = photo?.url ?? (kept && post?.image ? (post.image.url?.replace("{w}", "320") ?? `/api/community/image/${post.image.id}`) : null);
   /** Once somebody chooses the kind, a pasted link no longer changes it. */
   const chosen = useRef(Boolean(was)), box = useRef<HTMLInputElement>(null);
   return (
@@ -163,7 +228,7 @@ function PickForm({ post, start = "video", onSaved }: { post?: PostView; start?:
       e.preventDefault();
       const wrong = linkProblem(type, link); setProblem(wrong);
       if (wrong) { box.current?.focus(); return; }
-      run(() => savePick({ id: post?.id, type, title, link, why }), (p) => { if (p) onSaved(p); });
+      run(() => savePick({ id: post?.id, type, title, link, why, ...(photo ? { image: { data: photo.data, width: photo.width, height: photo.height } } : post?.image && !kept ? { image: null } : {}) }), (p) => { if (p) onSaved(p); });
     }}>
       <div role="group" aria-label="What is it?" className="flex flex-wrap gap-1.5">{PICKS.map((t) => { const I = PICK_ICON[t]; return <button key={t} type="button" aria-pressed={t === type} onClick={() => { chosen.current = true; setType(t); setProblem(""); }} className={cx("inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors", t === type ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}><I className="size-4.5" aria-hidden />{PICK[t].name}</button>; })}</div>
       <div>
@@ -172,7 +237,13 @@ function PickForm({ post, start = "video", onSaved }: { post?: PostView; start?:
       </div>
       <Field label="Title"><input className="field" required maxLength={LIMIT.title} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={PICK[type].example} /></Field>
       <Field label="Why is it worth it?"><textarea className="field resize-none [field-sizing:content]" rows={2} required maxLength={LIMIT.why} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="One line is enough" /></Field>
-      <div className="flex justify-end"><Button type="submit" disabled={pending || !title.trim() || !why.trim()}>{pending ? "Checking" : post ? "Save" : "Share"}</Button></div>
+      <div className="flex items-center gap-4">
+        <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a picture" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
+        {shown ? <img src={shown} alt="The picture you chose" className="h-24 max-w-36 rounded-lg border border-line object-cover" /> : <span aria-hidden className="grid h-24 w-16 shrink-0 place-items-center rounded-lg border border-dashed border-line-strong text-muted"><ImagePlus className="size-6" /></span>}
+        <div className="min-w-0"><p className="font-medium">Picture <span className="font-normal text-muted">(optional)</span></p><p className="text-sm text-muted">{type === "movie" ? "The poster, or a scene from it" : type === "book" ? "Its cover" : "Anything that shows what it is"}</p>
+          <div className="mt-1.5 -ml-2 flex flex-wrap"><Button variant="quiet" size="sm" disabled={busy} onClick={() => picker.current?.click()}>{busy ? "Preparing" : shown ? "Change" : "Add a picture"}</Button>{shown && <Button variant="quiet" size="sm" onClick={() => { setPhoto(null); setKept(false); }}>Remove</Button>}</div></div>
+      </div>
+      <div className="flex justify-end"><Button type="submit" disabled={pending || busy || !title.trim() || !why.trim()}>{pending ? "Checking" : post ? "Save" : "Share"}</Button></div>
     </form>
   );
 }
@@ -185,30 +256,38 @@ function PickBox({ start, onPosted }: { start?: PickType; onPosted: (p: PostView
   );
 }
 
-/** What is recommended, with its kind clear at a glance. YouTube gives a picture, and nothing of YouTube's runs until someone presses play. */
-function PickView({ pick }: { pick: PickMeta }) {
+const aKind = (t: PickType) => (t === "pdf" ? "a PDF" : `a ${PICK[t].name.toLowerCase()}`);
+/**
+ * What is recommended, set on a warm shelf of its own so it never looks like an ordinary post: a tall poster or cover beside the
+ * words, or a wide picture above them. YouTube gives a picture, and nothing of YouTube's runs until someone presses play.
+ */
+function PickView({ pick, image, eager }: { pick: PickMeta; image: PostView["image"]; eager?: boolean }) {
   const video = videoOf(pick.link), [on, setOn] = useState(false), [bare, setBare] = useState(false), I = PICK_ICON[pick.type];
-  const shown = video && !bare;
+  const plays = video && (image || !bare), wide = plays || (image && image.width / image.height > 1.1), standing = pick.type === "movie" || pick.type === "book";
   /** For a video that is gone, YouTube answers with a grey picture 120 wide. It can arrive before the page is ready to hear about it, so it is also looked at once then. */
   const look = (el: HTMLImageElement | null) => { if (el?.complete && el.naturalWidth <= 120) setBare(true); };
+  const still = image && <Picture image={image} alt={wide ? "" : `${PICK[pick.type].name}: ${pick.title}`} sizes={wide ? "(min-width: 640px) 544px, 100vw" : "160px"} first={eager} className="size-full object-cover" />;
   return (
-    <>
-      {shown && <div className="relative aspect-video w-full bg-sunken">{on
+    <div className="mx-3 mb-2 overflow-hidden rounded-2xl bg-gold-soft/55 sm:mx-4">
+      {plays ? <div className="relative aspect-video w-full bg-sunken">{on
         ? <iframe src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&rel=0&playsinline=1`} title={pick.title} className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
         : <button type="button" aria-label={`Play ${pick.title}`} onClick={() => setOn(true)} className="group block size-full overflow-hidden">
-            <img src={`https://i.ytimg.com/vi/${video}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={480} height={360} onError={() => setBare(true)} onLoad={(e) => look(e.currentTarget)} ref={look} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
+            {still || <img src={`https://i.ytimg.com/vi/${video}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={480} height={360} onError={() => setBare(true)} onLoad={(e) => look(e.currentTarget)} ref={look} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" />}
             <span aria-hidden className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-[#020617]/70 text-white transition-transform group-hover:scale-105"><Play filled className="size-8" /></span>
-          </button>}</div>}
-      <div className={cx("px-4 pb-2", shown ? "pt-4" : "pt-1")}>
-        <div className="flex items-center gap-4">
-          {!shown && <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong"><I className="size-8" /></span>}
-          <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-sm font-medium text-muted">{shown && <I className="size-4" aria-hidden />}{PICK[pick.type].name}</p><h2 className="text-lg! leading-snug break-words">{pick.title}</h2></div>
+          </button>}</div>
+        : wide && <div className="aspect-video w-full bg-sunken">{still}</div>}
+      <div className={cx("grid gap-x-4 gap-y-3 p-4 sm:gap-x-5 sm:p-5", !wide && "grid-cols-[auto_1fr] sm:grid-rows-[auto_1fr]")}>
+        {!wide && (still ? <div className="aspect-2/3 w-28 overflow-hidden rounded-lg bg-sunken shadow-lg sm:row-span-2 sm:w-36">{still}</div>
+          : standing ? <div aria-hidden style={wall(pick.title)} className="relative isolate grid aspect-2/3 w-20 place-items-center overflow-hidden rounded-lg shadow-md sm:row-span-2 sm:w-24"><Rampart id={pick.title} fill={colorOf(pick.title)} strong={1.4} className="-z-10" /><I className="size-8 text-ink/70" /></div>
+          : <span aria-hidden className="grid size-14 place-items-center rounded-2xl bg-surface text-gold sm:row-span-2"><I className="size-7" /></span>)}
+        <div className={cx("min-w-0", !wide && "max-sm:self-center")}><p className="flex items-center gap-1.5 text-sm font-semibold text-gold"><I className="size-4" aria-hidden />{PICK[pick.type].name}</p><h2 className="mt-0.5 text-xl! leading-snug text-balance break-words">{pick.title}</h2></div>
+        <div className={cx("min-w-0", !wide && "max-sm:col-span-2")}>
+          <RichText text={pick.why} />
+          {/* Checked again on its way to the page, so nothing but https can ever be pressed. */}
+          {cleanLink(pick.link) && <a href={pick.link} target="_blank" rel="noopener noreferrer nofollow ugc" title={new URL(pick.link).hostname} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-ink shadow-xs transition-colors hover:text-brand-strong">{PICK[pick.type].open}<ExternalLink className="size-4 text-gold" aria-hidden /></a>}
         </div>
-        <RichText text={pick.why} className="mt-3" />
-        {/* Checked again on its way to the page, so nothing but https can ever be pressed. */}
-        {cleanLink(pick.link) && <LinkCard url={pick.link} label={PICK[pick.type].open} />}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -246,6 +325,7 @@ function Media({ post, whole, eager, onLike }: { post: PostView; whole?: boolean
   const yt = youtubeId(post.text);
   const love = { onDoubleClick: () => { getSelection()?.removeAllRanges(); setHit(hit + 1); onLike(); }, className: "relative touch-manipulation" };
   const heart = hit > 0 && <span key={hit} aria-hidden className="love pointer-events-none absolute inset-0 grid place-items-center text-white"><Heart filled className="size-28" /></span>;
+  if (post.image?.video) return <div className="relative bg-[#0b1020]" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><Film90 image={post.image} by={post.author.name} first={whole || eager} /></div>;
   if (post.image) return <div {...love} className="relative touch-manipulation bg-sunken" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><Picture image={post.image} first={whole || eager} sizes="(min-width: 640px) 576px, 100vw" alt={post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`} className="size-full object-cover" />{heart}</div>;
   if (post.code) return <div {...love}><pre className={cx("code-block rounded-none! bg-[#1e1b4b]! px-5! py-6! text-[0.9375rem]! text-[#e0e7ff]", !whole && "max-h-96")}>{post.code}</pre>{heart}</div>;
   if (yt) return <div className="aspect-video w-full bg-black"><iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title={`Video shared by ${post.author.name}`} loading="lazy" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
@@ -275,13 +355,13 @@ function JoinGroup({ id, joined }: { id: string; joined: boolean }) {
 }
 const quietly = (on: boolean) => cx("inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold transition-colors", on ? "text-muted hover:text-ink" : "text-brand-strong hover:underline");
 
-const CHIP: Record<PostKind, string> = { talk: "", built: "bg-brand-soft text-brand-strong", found: "bg-gold-soft text-gold", help: "bg-danger-soft text-danger", win: "bg-warn-soft text-warn", placement: "bg-brand-soft text-brand-strong", pick: "bg-brand-soft text-brand-strong" };
+const TONE: Record<PostKind, string> = { talk: "", built: "text-brand-strong", found: "text-gold", help: "text-danger", win: "text-warn", placement: "text-brand-strong", pick: "text-gold" };
 /** What a post passes on: small, framed, and one tap from the real one. */
 function Quoted({ post }: { post: PostView }) {
   return (
     <Link href={`/community/${post.id}`} className="mx-4 mt-2 mb-2 block overflow-hidden rounded-2xl border border-line transition-colors hover:border-brand-mid hover:bg-brand-soft/30">
       <span className="flex items-center gap-2 px-3.5 pt-3 text-sm"><Avatar name={post.author.name} photo={post.author.photo} className="size-6 text-[0.625rem]" /><strong className="truncate font-semibold">{post.author.name}</strong><span className="shrink-0 text-muted">{fmtAgo(post.at)}</span></span>
-      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.pick?.title ?? (post.text || (post.image ? "A photo" : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
+      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.pick?.title ?? (post.text || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
       {post.code && <span className="block max-h-24 overflow-hidden bg-[#1e1b4b] px-3.5 py-2.5 font-mono text-sm leading-relaxed whitespace-pre text-[#e0e7ff]">{post.code.slice(0, 300)}</span>}
     </Link>
   );
@@ -329,17 +409,21 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
   return (
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
       {above}
-      <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-4 sm:gap-3">
-        <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden><Avatar name={post.author.name} photo={post.author.photo} className="size-9 text-sm" /></Link>
-        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:gap-x-2"><Link href={profileOf(post.author)} className="max-w-full truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /><Link href={here} title={fmtDateTime(post.at)} className="shrink-0 text-sm text-muted hover:underline">{fmtAgo(post.at)}</Link></p>
+      <div className="flex items-center gap-3 py-3 pr-2 pl-4">
+        <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden className="shrink-0"><Avatar name={post.author.name} photo={post.author.photo} className="size-10 text-sm" /></Link>
+        <div className="min-w-0 flex-1 leading-snug">
+          <p className="flex items-center gap-1.5"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /></p>
+          <p className="truncate text-sm text-muted">
+            {post.pick ? <><Link href={kindHref("pick")} className={cx("font-medium hover:underline", TONE.pick)}>Recommends {aKind(post.pick.type)}</Link>{" · "}</> : post.kind !== "talk" && !hideKind ? <><Link href={kindHref(post.kind)} className={cx("font-medium hover:underline", TONE[post.kind])}>{kindFor(post.kind, post.author.role).name}</Link>{" · "}</> : null}
+            <Link href={here} title={fmtDateTime(post.at)} className="hover:underline">{fmtAgo(post.at)}</Link>
+          </p>
+        </div>
         {!post.isOwn && post.author.id && (post.followingAuthor
           ? <Link href={`/messages/${post.author.id}`} title={`Message ${post.author.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand-strong"><MessageCircle className="size-4" aria-hidden /><span className="max-sm:hidden">Message</span></Link>
           : <FollowButton id={post.author.id} on={false} quiet withMessage />)}
-        {post.kind !== "talk" && !hideKind && <Link href={kindHref(post.kind)} className={cx("hidden rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-80 sm:inline-flex", CHIP[post.kind])}>{kindFor(post.kind, post.author.role).name}</Link>}
         <Menu post={post} onGone={onGone ?? (() => router.push("/community"))} onEdit={post.pick && post.isOwn ? () => setEditing(true) : undefined} />
         {post.pick && post.isOwn && <Modal title="Change your recommendation" open={editing} onOpenChange={setEditing}><PickForm post={post} onSaved={(p) => { setChanged(p); setEditing(false); }} /></Modal>}
       </div>
-      {post.kind !== "talk" && !hideKind && <div className="-mt-1 px-4 pb-2 sm:hidden"><Link href={kindHref(post.kind)} className={cx("inline-flex rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap", CHIP[post.kind])}>{kindFor(post.kind, post.author.role).name}</Link></div>}
       {post.group && !hideGroup && (
         <div className="-mt-2 flex min-h-11 items-center justify-between gap-3 pr-2 pl-4 text-sm">
           <p className="truncate text-muted">In <Link href={`/community/groups/${post.group.id}`} className="font-semibold text-brand-strong hover:underline">{post.group.name}</Link></p>
@@ -352,9 +436,9 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
           {post.placement.subject && <Link href={`/community?tab=placement&subject=${encodeURIComponent(post.placement.subject)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3.5 text-sm font-medium hover:underline">{post.placement.subject}</Link>}
         </p>
       )}
-      {post.pick ? <PickView key={post.pick.link} pick={post.pick} /> : (post.repost || post.gone) && !post.image && !post.code && !yt ? null : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
+      {post.pick ? <PickView key={post.pick.link} pick={post.pick} image={post.image} eager={whole || eager} /> : (post.repost || post.gone) && !post.image && !post.code && !yt ? null : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
       {(words || link || post.placement?.link || extraTags.length > 0) && (
-        <div className={cx("px-4", post.image || post.code || yt ? "pt-3 pb-1" : "pt-1 pb-2")}>
+        <div className={cx("px-4", (post.image || post.code || yt) && !post.pick ? "pt-3 pb-1" : "pt-1 pb-2")}>
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
           {long && <Link href={here} className="mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
           {post.placement?.link && (
@@ -367,7 +451,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
         </div>
       )}
       {post.repost && <Quoted post={post.repost} />}{post.gone && <p className="mx-4 my-2 rounded-2xl border border-dashed border-line px-4 py-3 text-muted">The post this was about isn’t here any more.</p>}
-      <div className="mt-1 border-t border-line/70 px-4 pt-1 pb-3">
+      <div className={cx("px-4 pt-1 pb-3", !post.pick && "mt-1 border-t border-line/70")}>
         <div className="-mx-2.5 flex items-center">
           <button type="button" aria-pressed={like.on} aria-label={like.on ? "Remove like" : "Like"} onClick={() => toggle(!like.on)} className={cx(icon, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx("size-6", hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} /></button>
           {like.count > 0 && <span className="num -ml-1 mr-2 text-sm font-semibold">{like.count}</span>}
@@ -386,11 +470,12 @@ const inside = (p: PostView) => (p.plain && p.repost ? p.repost.id : p.id);
 function Tile({ post: given }: { post: PostView }) {
   const post = given.plain && given.repost ? given.repost : given;
   return (
-    <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${post.text.slice(0, 60) || (post.image ? "a photo" : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
+    <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${post.text.slice(0, 60) || (post.image ? (post.image.video ? "a video" : "a photo") : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
       {post.image ? <Picture image={post.image} alt="" sizes="(min-width: 640px) 192px, 33vw" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
         : post.code ? <pre className="size-full overflow-hidden bg-[#1e1b4b] p-3 font-mono text-[0.625rem] leading-relaxed text-[#e0e7ff] sm:text-xs">{post.code.slice(0, 400)}</pre>
         : post.pick ? <span className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base">{(() => { const I = PICK_ICON[post.pick.type]; return <I className="size-6 shrink-0 text-muted" aria-label={PICK[post.pick.type].name} />; })()}<span className="line-clamp-4">{post.pick.title}</span></span>
         : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{post.text}</span></span>}
+      {post.image?.video && <span aria-hidden className="absolute top-2 left-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Play filled className="size-4" /></span>}
       {given.plain && <span role="img" aria-label="Reposted" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Repeat className="size-4" /></span>}
       <span aria-hidden className="num absolute inset-0 flex items-center justify-center gap-5 bg-[#020617]/55 font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><span className="flex items-center gap-1.5"><Heart filled className="size-5" />{post.likes}</span><span className="flex items-center gap-1.5"><MessageCircle filled className="size-5" />{post.replies}</span></span>
     </Link>

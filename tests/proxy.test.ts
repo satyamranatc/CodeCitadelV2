@@ -25,4 +25,17 @@ describe("where the sign-in proxy runs", () => {
     expect(res2.headers.get("x-middleware-request-x-pathname")).toBe("/exams/6b23a885ba3279ce598c300f?from=share");
     mockAuth0 = null;
   });
+  test("a sign-in that breaks off lands on our own page, and signing out always clears the session", async () => {
+    const broken = async (path: string) => { mockAuth0 = { middleware: vi.fn(async () => { const r = new NextResponse("The state parameter is invalid.", { status: 500 }); r.cookies.set("__session", "", { maxAge: 0 }); return r; }) }; const res = await proxy(new NextRequest(`https://www.codecitadel.in${path}`)); mockAuth0 = null; return res; };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const [path, to] of [["/auth/callback?code=x&state=y", "/login?again=1"], ["/auth/login", "/login?again=1"], ["/auth/logout", "/"]] as const) {
+      const res = await broken(path);
+      expect(res.status).toBe(307); expect(res.headers.get("location")).toBe(`https://www.codecitadel.in${to}`); expect(res.headers.get("set-cookie")).toContain("__session=;");
+    }
+    expect((await broken("/auth/profile")).status).toBe(500); quiet.mockRestore();
+  });
+  test("no page signs out through a server action, which would leave the session in the browser", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    for (const f of readdirSync("src", { recursive: true, encoding: "utf8" }).filter((x) => /\.tsx?$/.test(x))) expect(readFileSync(`src/${f}`, "utf8"), f).not.toMatch(/redirect\("\/auth\//);
+  });
 });

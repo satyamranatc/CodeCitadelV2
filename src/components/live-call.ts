@@ -3,7 +3,7 @@ import type { Cheer } from "@/lib/live-direct";
 import { PLAIN, readTaste, type Taste } from "@/lib/live-fit";
 
 /** A moving picture, wherever it comes from. */
-export interface Picture { sid?: string | undefined; attach: (el: HTMLVideoElement) => unknown; detach: (el: HTMLVideoElement) => unknown }
+export interface Picture { /** This person's whole display, which has this very page on it: drawn here, it would show itself for ever. */ whole?: boolean; sid?: string | undefined; attach: (el: HTMLVideoElement) => unknown; detach: (el: HTMLVideoElement) => unknown }
 export interface Tile { id: string; name: string; teacher: boolean; me: boolean; speaking: boolean; mic: boolean; /** Their turn among the raised hands, from 1. 0 when it isn't up. */ hand: number; cam: Picture | null; screen: Picture | null }
 /** One live class as the screen sees it. A small class is sent straight from browser to browser, a large one through LiveKit, and both look the same. */
 export interface Call {

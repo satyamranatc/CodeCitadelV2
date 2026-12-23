@@ -25,6 +25,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
   return (
     <Gate title="Sign in">
       <p className="mt-2 text-muted">Use the email the institute knows you by.</p>
+      {sp.again === "1" && <p role="status" className="mt-6 rounded-2xl bg-warn-soft px-5 py-4 text-warn">That sign-in didn’t finish. Please try again.</p>}
       {auth0Configured ? (
         <div className="mt-8 grid gap-3">
           {/* Plain links: the Auth0 routes are full-page redirects, not app pages. */}

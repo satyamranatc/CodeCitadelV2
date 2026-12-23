@@ -1,7 +1,7 @@
 import "server-only";
 import { Types } from "mongoose";
 import { UserError } from "@/lib/action";
-import { dropPhoto } from "@/lib/cloud-photos";
+import { dropMedia } from "@/lib/cloud-photos";
 import {
   AethriaNote, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Chat, ChatMessage, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
   LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User, Watch,
@@ -21,8 +21,8 @@ export async function eraseStudent(id: string, admin: string) {
   if (teaches || wrote || made || idea) throw new UserError("They still own classes, exams, courses or project ideas. Give those to another teacher first.");
 
   // Photos kept outside our database come first. If that fails nothing else is touched, so none is left behind with no name on it.
-  const photos = await PostImage.find({ owner: id }).select("cloud").lean<PostImageDoc[]>();
-  try { await Promise.all(photos.filter((p) => p.cloud).map((p) => dropPhoto(String(p._id)))); }
+  const photos = await PostImage.find({ owner: id }).select("cloud video").lean<PostImageDoc[]>();
+  try { await Promise.all(photos.filter((p) => p.cloud).map((p) => dropMedia({ id: p._id, video: p.video }))); }
   catch (err) { console.error("[erase]", err); throw new UserError("Their photos couldn't be deleted just now, so nothing was. Try again in a minute."); }
 
   // Ids that start with the person's own id, such as "user:lab".

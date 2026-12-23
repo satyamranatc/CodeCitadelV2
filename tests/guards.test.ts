@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
  */
 const ASKS = /\b(run|runWithPermission)(<[\s\S]*?>)?\(|\b(requireUser|requirePollingUser|requirePermission|careerUser|coder|setMark)\(/;
 const OPEN_ACTIONS: Record<string, string> = {
-  startAsStudent: "somebody without a role yet, and only their own account", pickRole: "the same choice in the phone app", signOut: "ends only their own visit",
+  startAsStudent: "somebody without a role yet, and only their own account", pickRole: "the same choice in the phone app",
   devSignIn: "works only on a developer's own computer", requestCallback: "the public enquiry form, with a rate limit",
 };
 const OPEN_ROUTES: Record<string, string> = {

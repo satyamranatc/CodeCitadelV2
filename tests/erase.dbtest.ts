@@ -11,7 +11,7 @@ let me: ReadyUser, cloudDown = false;
 const dropped: string[] = [];
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void f }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/cloud-photos", () => ({ cloudPhotos: () => true, photoUrl: () => "", putPhoto: async () => {}, dropPhoto: async (id: string) => { if (cloudDown) throw new Error("down"); dropped.push(id); } }));
+vi.mock("@/lib/cloud-photos", () => ({ cloudPhotos: () => true, photoUrl: () => "", putPhoto: async () => {}, dropMedia: async ({ id }: { id: unknown }) => { if (cloudDown) throw new Error("down"); dropped.push(String(id)); } }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   return { AuthError, ForbiddenError: class extends AuthError {}, isStaff: (u: ReadyUser) => u.role !== "student", getUser: async () => me, requireUser: async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("No"); return me; } };

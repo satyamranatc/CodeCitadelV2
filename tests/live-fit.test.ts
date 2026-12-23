@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cameraPlan, canStretch, CORNER, fit, moveSpot, PLAIN, readTaste, screenPlan, spotAt } from "@/lib/live-fit";
+import { cameraPlan, canStretch, CORNER, fit, moveSpot, nearlyFits, PLAIN, readTaste, screenPlan, spotAt } from "@/lib/live-fit";
 
 test("pictures keep their shape and fit on every screen", () => {
   for (const [w, h] of [[1470, 700], [1920, 900], [1366, 560], [820, 1000], [390, 560], [844, 250], [360, 480]] as const) for (let n = 1; n <= 9; n++) {
@@ -34,3 +34,9 @@ test("a MacBook's screen may be stretched to fill, a phone held upright may not"
   expect(canStretch(1.6, 1470 / 830)).toBe(true); expect(canStretch(16 / 9, 16 / 9)).toBe(true); expect(canStretch(1.6, 390 / 700)).toBe(false); expect(canStretch(0, 1.6)).toBe(false); expect(canStretch(1.6, 0)).toBe(false);
 });
 test("the sound for messages is on until someone turns it off", () => { expect(readTaste(null).ping).toBe(true); expect(readTaste('{"ping":false}').ping).toBe(false); });
+
+test("a shared screen is only stretched by itself when nobody could see it", () => {
+  expect(nearlyFits(1.78, 1.76)).toBe(true);
+  expect(nearlyFits(1.6, 1.78)).toBe(false);
+  expect(nearlyFits(0, 1.78)).toBe(false);
+});

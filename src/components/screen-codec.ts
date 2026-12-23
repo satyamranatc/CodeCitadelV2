@@ -5,28 +5,71 @@ import type { Picture } from "./live-call";
 type Plan = ReturnType<typeof directPlan>;
 interface Processor { readable: ReadableStream<VideoFrame> }
 const processor = () => (globalThis as { MediaStreamTrackProcessor?: new (o: { track: MediaStreamTrack }) => Processor }).MediaStreamTrackProcessor;
-/** Sharing needs a browser that hands over a screen's pictures even while its tab is behind other windows: Chrome, Edge and our own app. Watching works everywhere. */
-export const canSendScreen = () => Boolean(processor() && typeof VideoEncoder !== "undefined" && navigator.mediaDevices?.getDisplayMedia);
+/** Any laptop browser of the last two years. Phones can't share their screen from a website, whichever browser they use. Watching works everywhere. */
+export const canSendScreen = () => Boolean(typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined" && navigator.mediaDevices?.getDisplayMedia);
 
-export const streamPicture = (stream: MediaStream): Picture => ({ sid: stream.id, attach: (el) => { el.srcObject = stream; void el.play().catch(() => {}); }, detach: (el) => { el.srcObject = null; } });
+interface Pictures { next: () => Promise<VideoFrame | null>; stop: () => void }
+/** Chrome and Edge hand over each picture of a screen, even while the class's tab is behind other windows. */
+function handed(track: MediaStreamTrack, Maker: NonNullable<ReturnType<typeof processor>>): Pictures {
+  const reader = new Maker({ track }).readable.getReader();
+  return { next: () => reader.read().then((r) => r.value ?? null, () => null), stop: () => void reader.cancel().catch(() => {}) };
+}
+/**
+ * Safari and Firefox don't, so there the screen plays in a hidden video and is looked at several times a second. The clock runs in a
+ * worker, because a page behind other windows gets a very slow one. Behind other windows the pictures come more slowly, but they come.
+ */
+function looked(track: MediaStreamTrack, fps: () => number): Pictures {
+  const video = document.createElement("video"), url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),30)"], { type: "text/javascript" })), clock = new Worker(url);
+  let due = 0, count = -1, over = false, give: ((f: VideoFrame | null) => void) | null = null;
+  URL.revokeObjectURL(url); video.muted = true; video.playsInline = true; video.srcObject = new MediaStream([track]);
+  Object.assign(video.style, { position: "fixed", width: "2px", height: "2px", opacity: "0.01", pointerEvents: "none", left: "0", bottom: "0" }); document.body.append(video); void video.play().catch(() => {});
+  clock.onmessage = () => {
+    const now = performance.now(); if (!give || now < due || video.readyState < 2 || !video.videoWidth) return;
+    // A screen where nothing moves needs no work. Out of sight a browser may stop counting, so there every look is taken.
+    const shown = video.getVideoPlaybackQuality?.().totalVideoFrames ?? -1; if (!document.hidden && shown >= 0 && shown === count) return;
+    try { const f = new VideoFrame(video, { timestamp: Math.round(now * 1000) }), to = give; count = shown; due = now + 1000 / (document.hidden ? Math.min(4, fps()) : fps()); give = null; to(f); } catch { /* The next look works. */ }
+  };
+  return { next: () => new Promise((ok) => { if (over) ok(null); else give = ok; }), stop: () => { over = true; clock.terminate(); video.srcObject = null; video.remove(); give?.(null); give = null; } };
+}
+
+/** Whether a whole display is shared, and not one window or tab. Safari and Firefox may not say. */
+export const wholeScreen = (t?: MediaStreamTrack) => (t?.getSettings() as { displaySurface?: string } | undefined)?.displaySurface === "monitor";
+export const streamPicture = (stream: MediaStream): Picture => ({ sid: stream.id, whole: wholeScreen(stream.getVideoTracks()[0]), attach: (el) => { el.srcObject = stream; void el.play().catch(() => {}); }, detach: (el) => { el.srcObject = null; } });
 
 /** Every Mac and nearly every Windows laptop has a chip for the first, which costs almost nothing. The rest is for those that don't. */
 const CODECS: [string, HardwareAcceleration][] = [["avc1.640033", "prefer-hardware"], ["avc1.640033", "no-preference"], ["vp8", "no-preference"]];
 /** After the screen stops moving, its last picture is sent a few more times, because that is when the encoder can afford to make it sharp. */
 const STILL_MS = 220, SHARPEN = 3, KEY_GAP_MS = 1500;
 
+let warmed = false;
+/**
+ * A laptop's encoder can take five seconds to wake up the first time, and the class would look at a black screen meanwhile. So it is
+ * woken with one empty picture when the teacher comes in, long before they share.
+ */
+export async function wakeEncoder() {
+  if (warmed || !canSendScreen()) return;
+  warmed = true;
+  try {
+    const [codec, hardwareAcceleration] = CODECS[0]!, config: VideoEncoderConfig = { codec, width: 1280, height: 720, framerate: 15, bitrate: 1_000_000, latencyMode: "realtime", hardwareAcceleration, avc: { format: "annexb" } };
+    if (!(await VideoEncoder.isConfigSupported(config)).supported) return;
+    const enc = new VideoEncoder({ output: () => {}, error: () => {} }), f = new VideoFrame(new Uint8Array(1280 * 720 * 4), { format: "RGBX", codedWidth: 1280, codedHeight: 720, timestamp: 0 });
+    enc.configure(config); enc.encode(f, { keyFrame: true }); f.close();
+    await enc.flush().catch(() => {}); if (enc.state !== "closed") enc.close();
+  } catch { /* It wakes up at the first share, as before. */ }
+}
+
 /** Turns the shared screen into one stream of small pictures, whoever is watching. */
 export class ScreenSender {
-  private enc: VideoEncoder | null = null; private reader: ReadableStreamDefaultReader<VideoFrame> | null = null; private last: VideoFrame | null = null;
+  private enc: VideoEncoder | null = null; private from: Pictures | null = null; private last: VideoFrame | null = null;
   private codec = 0; private size = ""; private wantKey = true; private keyAt = 0; private due = 0; private timer: ReturnType<typeof setTimeout> | undefined; private left = 0; private time = 0; private closed = false; private setting = false; private worked = false; private ever = false;
   show: Show | null = null;
   constructor(readonly track: MediaStreamTrack, private plan: Plan, private out: { show: (s: Show) => void; piece: (all: Uint8Array<ArrayBuffer>[], key: boolean) => void; broke: () => void }) { void this.run(); }
 
   private async run() {
-    const Pictures = processor()!; this.reader = new Pictures({ track: this.track }).readable.getReader();
+    const Maker = processor(); this.from = Maker ? handed(this.track, Maker) : looked(this.track, () => this.plan.fps);
     for (;;) {
-      const { value, done } = await this.reader.read().catch(() => ({ value: undefined, done: true }));
-      if (done || !value || this.closed) { value?.close(); return; }
+      const value = await this.from.next();
+      if (!value || this.closed) { value?.close(); return; }
       const now = performance.now();
       this.last?.close(); this.last = value; this.left = SHARPEN;
       // A screen can change 60 times a second. Only as many as were planned are worth sending; the newest is never lost, it goes out below.
@@ -78,7 +121,7 @@ export class ScreenSender {
     this.wait(Math.max(0, this.keyAt + KEY_GAP_MS - performance.now()));
   }
   use(plan: Plan) { this.plan = plan; this.left = SHARPEN; this.wait(0); }
-  close() { this.closed = true; clearTimeout(this.timer); void this.reader?.cancel().catch(() => {}); this.last?.close(); this.last = null; if (this.enc?.state !== "closed") this.enc?.close(); this.track.stop(); }
+  close() { this.closed = true; clearTimeout(this.timer); this.from?.stop(); this.last?.close(); this.last = null; if (this.enc?.state !== "closed") this.enc?.close(); this.track.stop(); }
 }
 
 /** The other end: pieces in, a picture out. */

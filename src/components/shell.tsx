@@ -11,13 +11,13 @@ import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
 import { roleLabel, isLearnerRole, isStaffRole } from "@/lib/rbac";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
-import { signOut } from "@/server/actions/account";
 import { Modal } from "./client";
 import { NewsCards } from "./news-cards";
 import { ThemeToggle } from "./theme-toggle";
 import { lockedName, type Unlock } from "@/lib/unlock";
-import { forgetMe, RememberMe } from "./reading";
-import { forgetUnlock, RememberUnlock, UnlockPopup } from "./unlock";
+import { RememberMe } from "./reading";
+import { SignOutForm } from "./sign-out";
+import { RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
@@ -69,8 +69,7 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
 const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
   <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted">{roleLabel(role)}</div></div></div>
 );
-const forget = () => { forgetUnlock(); forgetMe(); };
-const SignOut = () => <form action={signOut} onSubmit={forget}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></form>;
+const SignOut = () => <SignOutForm><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></SignOutForm>;
 
 /** The phone app, with its real home screen looking over the edge. Left out where a short window needs the room for the menu. */
 const GetApp = () => (
@@ -163,7 +162,7 @@ function SideMenu({ folded, onFold, role, news, name, photo }: { folded: boolean
       {role !== "admin" && role !== "management" && !folded && <GetApp />}
       <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
         {folded ? <Link href="/settings" aria-label={`${name}, settings`} className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div>}
-        <ThemeToggle className="shrink-0 rounded-full!" /><form action={signOut} onSubmit={forget}><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></form>
+        <ThemeToggle className="shrink-0 rounded-full!" /><SignOutForm><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></SignOutForm>
       </div>
       {folded && tip && <span aria-hidden style={{ top: tip.top }} className="pointer-events-none fixed left-25 z-40 -translate-y-1/2 animate-[fade_120ms_ease-out] rounded-lg bg-ink px-3 py-1.5 text-sm font-medium whitespace-nowrap text-bg shadow-lg">{tip.label}</span>}
     </aside>

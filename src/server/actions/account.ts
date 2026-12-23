@@ -140,10 +140,3 @@ export async function devSignIn(formData: FormData) {
   const raw = formData.get("returnTo");
   redirect(safeReturnTo(typeof raw === "string" ? raw : null));
 }
-export async function signOut() {
-  if (devAuthEnabled && (await cookies()).has(DEV_COOKIE)) {
-    (await cookies()).delete(DEV_COOKIE);
-    redirect("/");
-  }
-  redirect("/auth/logout");
-}

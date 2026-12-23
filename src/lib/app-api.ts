@@ -162,7 +162,7 @@ export interface Paper {
 export type PulseReply = { state: "ok"; deadline: number; serverNow: number; violations: number; leaves?: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
 
 export interface Person { id: string; name: string; role: Role; photo?: string; ai?: true }
-export interface Post { id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number } | null; likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number }
+export interface Post { id: string; author: Person; text: string; code: string; image: { id: string; width: number; height: number; video?: { url: string; seconds: number } } | null; likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface Reply { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
 export interface FeedPage { posts: Post[]; next: string | null }
 export interface Around { tags: { tag: string; count: number }[]; people: Person[]; paused: boolean; news: boolean; /** Chats with something new. Newer servers only. */ unread?: number }

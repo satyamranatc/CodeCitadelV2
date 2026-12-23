@@ -6,7 +6,7 @@ import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Block, Exam, FEED_POST, Group, Member, Notice, NOT_QUIET, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
 import type { PickMeta } from "@/lib/picks";
-import { photoUrl } from "@/lib/cloud-photos";
+import { photoUrl, videoUrl } from "@/lib/cloud-photos";
 import { AETHRIA } from "@/lib/aethria";
 import { bioOf } from "@/lib/aethria-fun";
 import { dayKey } from "@/lib/format";
@@ -21,7 +21,7 @@ import { classesOf, facesOf, memberOf } from "./once";
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
+  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string; /** When it is a video. The picture is then its first moment. */ video?: { url: string; seconds: number } } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
   /** How many people passed it on, and whether the viewer did. */ reposts: number; reposted: boolean;
@@ -110,7 +110,7 @@ async function views(all: Shaped[], user: ReadyUser, inside = false): Promise<Po
   return rows.map((r) => {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = mayDelete(user, author.id);
     return {
-      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
+      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.video ? { video: { url: videoUrl(String(r.image.id)) ?? "", seconds: r.image.video } } : r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       placement: r.placement?.company || r.placement?.subject ? { company: r.placement.company ?? "", subject: r.placement.subject ?? "", ...(r.placement.link ? { link: r.placement.link } : {}) } : null,
       pick: r.pick?.title ? { type: r.pick.type, title: r.pick.title, link: r.pick.link ?? "", why: r.pick.why ?? "" } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
@@ -142,7 +142,8 @@ export async function feed(user: ReadyUser, q: FeedQuery, passedOn = true): Prom
   if (q.company) match["placement.company"] = { $regex: `^${esc(q.company.trim().slice(0, 120))}$`, $options: "i" };
   if (q.subject) match["placement.subject"] = { $regex: `^${esc(q.subject.trim().slice(0, 100))}$`, $options: "i" };
   if (q.tab === "teachers") match.author = { $in: (await cached("community:teachers", 60_000, () => User.distinct("_id", { $or: [{ role: { $in: ["teacher", "admin"] } }, { email: { $in: adminEmails() } }] }))).filter((id) => !hidden.includes(String(id))) };
-  if (q.tab === "photos") match.image = { $ne: null };
+  // Posters of films have a tab of their own.
+  if (q.tab === "photos") { match.image = { $ne: null }; match.kind = { $ne: "pick" }; }
   if (q.tab === "saved") match.saves = oid(user.id);
   if (q.tab === "following") {
     const [me, myGroups] = await Promise.all([memberOf(user.id), Group.find({ members: user.id }).distinct("_id")]);

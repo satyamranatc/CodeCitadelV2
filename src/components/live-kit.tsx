@@ -9,11 +9,12 @@ import CitadelLiveScreen, { handUp, type ScreenProps } from "./citadel-live-scre
 import { useAction } from "./client";
 import { HERE_MS, MOVED, REFUSED, shareRefused, taste, tellPresence, type Call, type Tile } from "./live-call";
 import { showCheer } from "./live-cheer";
+import { wholeScreen } from "./screen-codec";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 
 const encode = (o: object) => new TextEncoder().encode(JSON.stringify(o));
 const isTeacher = (p: Participant) => { try { return (JSON.parse(p.metadata || "{}") as { role?: string }).role === "teacher"; } catch { return false; } };
-const shown = (p: Participant, source: Track.Source) => { const t = p.getTrackPublication(source); return t?.track && !t.isMuted ? t.track : null; };
+const shown = (p: Participant, source: Track.Source) => { const t = p.getTrackPublication(source); return t?.track && !t.isMuted ? (p.isLocal && source === Track.Source.ScreenShare ? Object.assign(t.track, { whole: wholeScreen(t.track.mediaStreamTrack) }) : t.track) : null; };
 /** Why the video stopped, in words for the person looking at it. */
 const WHY: Partial<Record<DisconnectReason, string>> = {
   [DisconnectReason.DUPLICATE_IDENTITY]: MOVED,

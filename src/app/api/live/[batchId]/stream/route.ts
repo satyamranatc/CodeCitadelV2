@@ -1,7 +1,7 @@
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { VIDEO_TAB } from "@/lib/live-direct";
-import { AuthError, requirePollingUser } from "@/lib/session";
+import { AuthError, ForbiddenError, requirePollingUser } from "@/lib/session";
 import { liveAccess } from "@/server/classes";
 import { viewLive } from "@/server/live";
 import { watchLive } from "@/server/live-hub";
@@ -43,7 +43,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
     });
     return new Response(body, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" } });
   } catch (err) {
-    const status = err instanceof AuthError ? 401 : err instanceof UserError ? 403 : 500;
+    const status = err instanceof ForbiddenError || err instanceof UserError ? 403 : err instanceof AuthError ? 401 : 500;
     if (status === 500) console.error("[live stream]", err);
     return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   }

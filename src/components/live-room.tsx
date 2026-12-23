@@ -165,7 +165,7 @@ export function LiveRoom({
         <div className="flex flex-wrap items-center gap-x-3 px-3 sm:px-5 short:flex-nowrap lg:grid lg:min-h-16 lg:grid-cols-[1fr_auto_1fr]">
           <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 short:min-h-12">
             <Link href={`/classes/${classId}`} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to {className}</span></Link>
-            <div className="min-w-0 leading-tight"><h1 className="truncate text-base!">{room.title}</h1><p className="truncate text-sm text-muted">{error ? "Reconnecting" : `${plural(room.presentCount, "student")} here, ${room.title.includes(className) ? `started ${fmtTimeShort(room.startedAt)}` : className}`}</p></div>
+            <div className="min-w-0 leading-tight"><h1 className="truncate text-base!">{room.title}</h1><p className="truncate text-sm text-muted">{error ? "Reconnecting" : `${plural(room.presentCount, "student")} joined, ${room.title.includes(className) ? `started ${fmtTimeShort(room.startedAt)}` : className}`}</p></div>
             <Badge tone="danger"><LiveDot />Live</Badge>
           </div>
           <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-96 short:order-none short:mb-0! short:w-80 short:shrink-0">{tabs.map(([k, label, Icon, dot]) => (

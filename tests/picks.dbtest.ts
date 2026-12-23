@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Member, Post, Reply, User } from "@/lib/models";
+import { Member, Post, PostImage, Reply, User } from "@/lib/models";
 import { isStaffRole } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
@@ -116,4 +116,16 @@ test("a paused teacher can't recommend, and nobody is emailed about a movie", as
   await share(teacher); await Promise.all(later); expect(read).toHaveBeenCalled(); expect(mailed).not.toHaveBeenCalled();
   await Member.updateOne({ _id: teacher.id }, { $set: { paused: true } }, { upsert: true });
   expect((await as(teacher, () => act.savePick(book))).ok).toBe(false);
+});
+
+test("a recommendation can have a picture, which stays, changes and goes when its writer says so", async () => {
+  const image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 600, height: 900 };
+  const p = await share(teacher, { image }), first = p.image!.id, change = (extra: object) => as(teacher, () => act.savePick({ ...book, id: p.id, ...extra }));
+  expect(p.image).toMatchObject({ width: 600, height: 900 });
+  expect(await change({ title: "Clean Code" })).toMatchObject({ ok: true, data: { image: { id: first } } });
+  const r = await change({ image: { ...image, width: 500 } }) as { data: { image: { id: string } } };
+  expect(r.data.image.id).not.toBe(first); expect(await PostImage.countDocuments({ owner: teacher.id })).toBe(1);
+  expect((await feed(asha, { tab: "photos" })).posts).toEqual([]);
+  verdict = { ok: false, why: "sexual" }; expect((await change({ image })).ok).toBe(false); verdict = { ok: true, why: "" };
+  expect(await change({ image: null })).toMatchObject({ ok: true, data: { image: null } }); expect(await PostImage.countDocuments({ owner: teacher.id })).toBe(0);
 });

@@ -345,7 +345,7 @@ export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new S
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
   author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement", "pick"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
-  image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean }, noId), default: null },
+  image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean, /** Seconds. Set when it is a video, and then the picture is its first moment. */ video: Number }, noId), default: null },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
   placement: { type: new Schema({ company: str(), subject: str(), link: str() }, noId), default: null },
   pick: { type: new Schema({ type: { type: String, enum: PICKS }, title: str(), link: str(), why: str() }, noId), default: null },
@@ -361,7 +361,7 @@ export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
   post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, reports: [Ref],
 }, timestamps), "communityreplies");
 /** Photos are small JPEGs made in the browser. Kept apart from posts so reading a feed never loads them. */
-export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false } }, timestamps), "communityimages");
+export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false }, video: Boolean, /** Sent, but not posted yet. */ waiting: Boolean }, timestamps), "communityimages");
 /** Photos and PDFs on class announcements. Kept apart from the shared announcements, so opening a class never loads them. */
 export const ClassFile = model<T.ClassFileDoc>("ClassFile", new Schema({ batch: ref("Batch"), owner: ref("User"), kind: { type: String, enum: ["photo", "pdf"], required: true }, name: str(), bytes: num(), width: Number, height: Number, cloud: { type: Boolean, default: false }, posted: { type: Boolean, default: false }, data: Buffer }, timestamps).index({ posted: 1, createdAt: 1 }), "classfiles");
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");

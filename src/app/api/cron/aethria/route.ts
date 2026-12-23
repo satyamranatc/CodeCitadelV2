@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { connectDb } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { aethriaRound } from "@/server/aethria";
+import { dropOldVideos } from "@/server/videos";
 
 /** Feeds, an AI answer and a picture can take most of a minute. */
 export const maxDuration = 60;
@@ -14,5 +15,6 @@ export async function GET(req: Request) {
   if (!secret && process.env.NODE_ENV === "production" && !req.headers.get("user-agent")?.startsWith("vercel-cron/")) return Response.json({ message: "Unauthorized" }, { status: 401 });
   await connectDb();
   if (!(await rateLimit("aethria-round", "all", 3, 3600).then(() => true, () => false))) return Response.json({ ok: true, skipped: true });
-  return Response.json({ ok: true, ...(await aethriaRound()) });
+  const [round] = await Promise.all([aethriaRound(), dropOldVideos().catch((err: Error) => console.warn("[video]", err.message))]);
+  return Response.json({ ok: true, ...round });
 }

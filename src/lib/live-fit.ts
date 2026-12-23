@@ -1,6 +1,8 @@
 /** A MacBook's screen and the space for it are rarely the same shape. Up to this much can be stretched away without letters looking odd; past it, bars at the sides are better. */
 const STRETCH = 1.25;
 export const canStretch = (picture: number, space: number) => picture > 0 && space > 0 && Math.max(picture / space, space / picture) <= STRETCH;
+/** So little that nobody can see it: it only hides a thin black line at the edge. Anything more is stretched only for whoever asks for it. */
+export const nearlyFits = (picture: number, space: number) => canStretch(picture, space) && Math.max(picture / space, space / picture) <= 1.03;
 /** The largest equal boxes of one shape that fit `n` pictures in a space, so nothing is cut or stretched on any screen. */
 export function fit(n: number, width: number, height: number, gap = 8, shape = 16 / 9) {
   let best = { columns: 1, width: 0, height: 0 };

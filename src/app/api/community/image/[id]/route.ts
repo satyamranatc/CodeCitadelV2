@@ -1,6 +1,6 @@
 import { isValidObjectId } from "mongoose";
 import { after } from "next/server";
-import { cloudPhotos, photoUrl, putPhoto } from "@/lib/cloud-photos";
+import { cloudPhotos, photoUrl, posterUrl, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
 import { Post, PostImage } from "@/lib/models";
 import { AuthError, requirePollingUser } from "@/lib/session";
@@ -12,9 +12,9 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/communit
     await requirePollingUser();
     const { id } = await params;
     await connectDb();
-    const row = isValidObjectId(id) ? await PostImage.findById(id).select("data cloud").lean<Omit<PostImageDoc, "data"> & { data?: { buffer: Uint8Array<ArrayBuffer> } }>() : null;
-    if (!row) return new Response(null, { status: 404 });
-    const url = row.cloud && photoUrl(id);
+    const row = isValidObjectId(id) ? await PostImage.findById(id).select("data cloud video waiting").lean<Omit<PostImageDoc, "data"> & { data?: { buffer: Uint8Array<ArrayBuffer> } }>() : null;
+    if (!row || row.waiting) return new Response(null, { status: 404 });
+    const url = row.video ? posterUrl(id) : row.cloud && photoUrl(id);
     if (url) return new Response(null, { status: 302, headers: { Location: url.replace("{w}", "1080"), "Cache-Control": "private, max-age=86400" } });
     if (!row.data) return new Response(null, { status: 404 });
     // Photos from before Cloudinary move over the first time they're asked for, after the reader has theirs.

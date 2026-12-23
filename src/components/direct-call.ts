@@ -2,7 +2,7 @@
 import { CHEER_GAP_MS, directPlan, pace, readDown, readUp, VIDEO_TAB, type Cheer, type Down, type Person, type Up } from "@/lib/live-direct";
 import type { Signal } from "@/lib/live-sync";
 import { MOVED, taste, type Call, type Picture, type Tile } from "./live-call";
-import { canWatch, ScreenReceiver, ScreenSender, streamPicture } from "./screen-codec";
+import { wakeEncoder, canWatch, ScreenReceiver, ScreenSender, streamPicture } from "./screen-codec";
 
 /** Someone watching, as the teacher's browser knows them. */
 interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout>; cheerAt?: number }
@@ -178,7 +178,7 @@ export function directCall(o: Setup) {
 
   /** Says to the class "watch this browser". The server writes down when, so the last to say it is the one. */
   const claim = async () => {
-    host = true; clearTimeout(retry); if (up) drop(up); receiver?.close(); receiver = null; people = []; hands.clear(); claimedAt = Infinity;
+    host = true; void wakeEncoder(); clearTimeout(retry); if (up) drop(up); receiver?.close(); receiver = null; people = []; hands.clear(); claimedAt = Infinity;
     for (let wait = 1000; !over && host; wait = Math.min(15_000, wait * 2)) {
       const at = await post("*", "host");
       if (at) { claimedAt = at; listen(); if (micTrack) void openMic().catch(() => {}); set("on"); return; }

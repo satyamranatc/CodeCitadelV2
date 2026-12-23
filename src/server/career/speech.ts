@@ -37,6 +37,19 @@ export async function hear(audio: File, hint: string, lang: Lang) {
   throw new (busy ? AiBusy : UserError)(busy ? "Too many people are speaking at once. Try again in a minute, or type your answer." : "Your answer couldn't be turned into text. Try again, or type it.");
 }
 
+/** What is said in a community video, in any language, so it can be checked like a post. Empty when nobody speaks. */
+export async function heardIn(mp3: Buffer) {
+  for (const model of ["whisper-large-v3-turbo", "whisper-large-v3"]) {
+    const form = new FormData();
+    form.set("file", new File([new Uint8Array(mp3)], "video.mp3", { type: "audio/mpeg" })); form.set("model", model); form.set("response_format", "verbose_json"); form.set("temperature", "0");
+    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, body: form, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    if (!res?.ok) { console.warn("[hear]", model, res?.status); continue; }
+    const r = (await res.json()) as { segments?: { text: string; no_speech_prob: number; avg_logprob: number }[] };
+    return (r.segments ?? []).filter((s) => !(s.no_speech_prob > 0.6 && s.avg_logprob < -0.4)).map((s) => s.text).join("").trim();
+  }
+  throw new Error("Nobody could listen to the video");
+}
+
 /** The main Cartesia key, then the backup. Each one rests on its own after it runs out of credit, so the other goes on speaking. */
 const voiceKeys = () => [...new Set([process.env.CARTESIA_API_KEY, process.env.CARTESIA_API_KEY_BACKUP].flatMap((v) => (v ?? "").split(",")).map((k) => k.trim()).filter(Boolean))];
 const restUntil = new Map<string, number>();

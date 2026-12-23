@@ -16,7 +16,8 @@ import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
 import { mailTeacherPost } from "../email-notify";
 import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
 import { checkAgain, checkPost } from "../moderate";
-import { cloudPhotos, dropPhoto, putPhoto } from "@/lib/cloud-photos";
+import { claimVideo, forgetVideo, placeForVideo, readVideo } from "../videos";
+import { cloudPhotos, dropMedia, putPhoto, readyVideo } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
 import { push } from "../push";
 import { apartFrom, canModerate, mayDelete, mayWrite, onePost, repliesTo } from "../community";
@@ -34,12 +35,47 @@ async function tell(to: Id | string, user: ReadyUser, kind: "like" | "follow" | 
   return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
 }
 
+const zPhoto = z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) });
+type SentPhoto = z.output<typeof zPhoto>;
+/** The photo as bytes, once it is sure to be one and there is room for it. */
+async function openPhoto(user: ReadyUser, image: SentPhoto) {
+  const data = Buffer.from(image.data, "base64");
+  if (data.length > MAX_PHOTO || data.length < 100 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new UserError("That photo couldn't be read. Try another one.");
+  // Teachers may add pictures to a whole list of recommendations in one sitting.
+  await rateLimit("photo", user.id, isStaff(user) ? 60 : 10, 86_400);
+  if (!cloudPhotos() && (await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
+  return data;
+}
+/** Keeps a photo that has been checked. */
+async function keepPhoto(user: ReadyUser, { width, height }: SentPhoto, data: Buffer): Promise<PostDoc["image"]> {
+  const made = new PostImage({ owner: user.id }), id = String(made._id);
+  // If Cloudinary is down the photo is kept here, and moves over the first time someone looks at it.
+  const cloud = cloudPhotos() && (await putPhoto(id, data).then(() => true, (err: Error) => { console.warn("[photo]", err.message); return false; }));
+  await PostImage.create({ _id: made._id, owner: user.id, cloud, ...(!cloud && { data }) } as object);
+  return { id: made._id as PostDoc["_id"], width, height, cloud };
+}
+async function dropImage(image: PostDoc["image"] | undefined) {
+  if (!image) return;
+  await Promise.all([PostImage.deleteOne({ _id: image.id }), (image.cloud || image.video) && dropMedia(image).catch((err: Error) => console.warn("[photo]", err.message))]);
+}
+
+/** Before a video: where the browser may send it. It goes straight to Cloudinary, and nobody can see it until it is posted. */
+export async function startVideo() {
+  return run([], z.object({}), {}, async (_, user) => {
+    await mayWrite(user);
+    await rateLimit("video", user.id, 8, 86_400);
+    return { data: await placeForVideo(user.id) };
+  });
+}
+/** Somebody changed their mind before posting. */
+export async function dropDraftVideo(input: unknown) { return run([], z.object({ id: zId }), input, async ({ id }, user) => { await forgetVideo(id, user.id); }); }
+
 const postSchema = z.object({
   kind: z.enum(KINDS).default("talk"), group: z.union([z.literal(""), zId]).nullish(),
   /** The post these words are about. */ quote: zId.nullish(),
   text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
-  image: z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) }).nullish(),
+  image: zPhoto.nullish(), /** From startVideo, after the video was sent. */ video: zId.nullish(),
   placement: z.object({
     company: z.string().trim().max(120).default(""),
     subject: z.string().trim().max(100).default(""),
@@ -47,8 +83,9 @@ const postSchema = z.object({
   }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image, placement, quote }, user) => {
-    if (!text && !code.trim() && !image) throw new UserError("Write something, or add a photo or some code.");
+  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image, video, placement, quote }, user) => {
+    if (!text && !code.trim() && !image && !video) throw new UserError("Write something, or add a photo, a video or some code.");
+    if (image && video) throw new UserError("Add a photo or a video, not both.");
     let placementDoc: { company: string; subject: string; link?: string } | null = null;
     if (kind === "placement") {
       if (user.role !== "management" && user.role !== "admin") {
@@ -75,22 +112,17 @@ export async function createPost(input: unknown) {
     await mayWrite(user);
     if (user.role !== "fellowship") await rateLimit("post", user.id, 12, 3600);
     if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
-    let saved: PostDoc["image"] = null, data: Buffer | null = null;
-    if (image) {
-      data = Buffer.from(image.data, "base64");
-      if (data.length > MAX_PHOTO || data.length < 100 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new UserError("That photo couldn't be read. Try another one.");
-      await rateLimit("photo", user.id, 10, 86_400);
-      if (!cloudPhotos() && (await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
-    }
-    await checkPost(user, { texts: [text, code], photo: data });
-    if (image && data) {
-      const made = new PostImage({ owner: user.id }), id = String(made._id);
-      // If Cloudinary is down the photo is kept here, and moves over the first time someone looks at it.
-      const cloud = cloudPhotos() && (await putPhoto(id, data).then(() => true, (err: Error) => { console.warn("[photo]", err.message); return false; }));
-      await PostImage.create({ _id: made._id, owner: user.id, cloud, ...(!cloud && { data }) } as object);
-      saved = { id: made._id as PostDoc["_id"], width: image.width, height: image.height, cloud };
-    }
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
+    const data = image ? await openPhoto(user, image) : null, clip = video ? await readVideo(video, user.id) : null;
+    // Everything people will be able to read is checked, so nothing can hide in a topic or a company's name.
+    const around = [tags.map((t) => `#${t}`).join(" "), placementDoc ? [placementDoc.company, placementDoc.subject, placementDoc.link].filter(Boolean).join("\n") : ""];
+    await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photo: data, video: clip });
+    let saved: PostDoc["image"] = image && data ? await keepPhoto(user, image, data) : null;
+    if (video && clip) {
+      await claimVideo(video, user.id);
+      saved = { id: video as unknown as PostDoc["_id"], width: clip.width, height: clip.height, cloud: true, video: Math.max(1, clip.seconds) };
+      after(() => readyVideo(video).catch((err: Error) => console.warn("[video]", err.message)));
+    }
     const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(original && { repost: original._id }) });
     if (original) await tell(original.author, user, "repost", String(original._id));
     after(async () => {
@@ -101,7 +133,7 @@ export async function createPost(input: unknown) {
     });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
-    const opened = user.role === "student" && quality({ text, code, image }).ok;
+    const opened = user.role === "student" && quality({ text, code, image: saved }).ok;
     if (opened) revalidatePath("/", "layout");
     return { message: opened ? "Posted. Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
   });
@@ -110,10 +142,11 @@ export async function createPost(input: unknown) {
 const pickSchema = z.object({
   /** Set when a recommendation is changed instead of added. */ id: zId.nullish(), type: z.enum(PICKS),
   title: zText(LIMIT.title, "The title"), link: z.string().trim().max(LIMIT.link, "That link is too long.").default(""), why: zText(LIMIT.why, "Why it is worth it"),
+  /** A poster or a cover. Left out it stays as it is, and null takes it away. */ image: zPhoto.nullish(),
 });
 /** A teacher recommends something, or changes what they recommended. Only its writer may change it; anyone who may delete posts can take it down. */
 export async function savePick(input: unknown) {
-  return run(["teacher", "management", "admin"], pickSchema, input, async ({ id, type, link, ...words }, user) => {
+  return run(["teacher", "management", "admin"], pickSchema, input, async ({ id, type, link, image, ...words }, user) => {
     const problem = linkProblem(type, link);
     if (problem) throw new UserError(problem);
     const mine = { _id: id, author: user.id, kind: "pick" as const };
@@ -121,10 +154,13 @@ export async function savePick(input: unknown) {
     await mayWrite(user);
     await rateLimit(id ? "edit-post" : "post", user.id, id ? 30 : 12, 3600);
     const pick = { type, title: words.title.replace(/\s+/g, " "), link: cleanLink(link) ?? "", why: words.why }, text = wordsOf(pick), tags = tagsIn(pick.why);
-    await checkPost(user, { texts: [text], kind: "pick" });
-    const set = { text, pick, tags, checkedAt: new Date() };
+    const data = image ? await openPhoto(user, image) : null;
+    await checkPost(user, { texts: [text], photo: data, kind: "pick" });
+    const picture = image && data ? await keepPhoto(user, image, data) : null, set = { text, pick, tags, checkedAt: new Date(), ...(image !== undefined && { image: picture }) };
     if (id) {
-      if (!(await Post.updateOne(mine, { $set: set })).matchedCount) throw new UserError("That post has been removed.");
+      const was = await Post.findOneAndUpdate(mine, { $set: set }).select("image").lean<PostDoc>();
+      if (!was) { await dropImage(picture); throw new UserError("That post has been removed."); }
+      if (image !== undefined) await dropImage(was.image);
       refresh();
       return { message: "Saved", data: await onePost(id, user) };
     }
@@ -212,7 +248,7 @@ export async function deletePost(input: unknown) {
     refuseOthers(post.author, user);
     await Post.deleteOne({ _id: id });
     await Post.deleteMany({ repost: id, plain: true });
-    await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), post.image && PostImage.deleteOne({ _id: post.image.id }), post.image?.cloud && dropPhoto(String(post.image.id)).catch((err: Error) => console.warn("[photo]", err.message))]);
+    await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), dropImage(post.image)]);
     refresh();
     return { message: "Post deleted" };
   });

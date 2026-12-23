@@ -269,6 +269,41 @@ test("photos go to Cloudinary when it is set up, and stay in the database when i
   } finally { delete process.env.CLOUDINARY_URL; vi.unstubAllGlobals(); }
 });
 
+test("a video is looked at and listened to before anyone sees it, can be used once, and goes with its post", async () => {
+  const sharp = (await import("sharp")).default, frame = await sharp({ create: { width: 270, height: 480, channels: 3, background: "#123" } }).jpeg().toBuffer();
+  const calls: string[] = []; let seconds = 62, said = "Today I built a calculator";
+  process.env.CLOUDINARY_URL = "cloudinary://1234:s3cret@demo";
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("groq.com")) return Response.json({ segments: [{ text: said, no_speech_prob: 0.01, avg_logprob: -0.1 }] });
+    if (url.startsWith("https://api.")) { calls.push(url.split("/").slice(-2).join("/")); return Response.json(url.endsWith("explicit") ? { width: 1080, height: 1920, bytes: 9e6, video_metadata: { duration: seconds, has_video: true, audio: { codec: "aac" } } } : {}); }
+    calls.push(url.endsWith(".mp3") ? "sound" : "frame"); return new Response(new Uint8Array(url.endsWith(".mp3") ? Buffer.from("mp3") : frame));
+  });
+  const begin = async (u = asha) => { const r = await as(u, () => act.startVideo()); if (!r.ok) throw new Error(r.message); return r.data!.id; };
+  const post = (video: string, text = "My first Python calculator, built today", u = asha) => as(u, () => act.createPost({ text, video }));
+  try {
+    const id = await begin(), r = await post(id);
+    expect(r).toMatchObject({ ok: true, data: { image: { id, width: 270, height: 480, video: { seconds: 62 } } } });
+    expect(calls.filter((c) => c === "frame").length).toBe(13); expect(calls).toContain("sound");
+    expect((await onePost((r as { data: { id: string } }).data.id, ravi))!.image!.url).toBeUndefined();
+    expect((await post(id)).ok).toBe(false);
+    // Nobody can post somebody else's, one that is too long, or one with abuse in its sound.
+    const next = await begin(); expect((await post(next, undefined, ravi)).ok).toBe(false);
+    seconds = 95; expect(await post(next)).toMatchObject({ ok: false, message: expect.stringContaining("1 minute 30") });
+    seconds = 20; said = "you are a bitch"; expect((await post(next)).ok).toBe(false);
+    said = "hello"; verdict = { ok: false, why: "sexual" }; expect((await post(next)).ok).toBe(false);
+    verdict = null; expect(await post(next)).toMatchObject({ ok: false, message: expect.stringContaining("Try again") }); verdict = { ok: true, why: "" };
+    // Starting another one clears what was never posted, and leaves the posted one alone.
+    await begin(); expect(await PostImage.countDocuments({ _id: next })).toBe(0); expect(await PostImage.countDocuments({ _id: id })).toBe(1);
+    calls.length = 0; await as(asha, () => act.deletePost({ id: (r as { data: { id: string } }).data.id }));
+    expect(calls).toEqual(["video/destroy"]); expect(await PostImage.countDocuments({ _id: id })).toBe(0);
+  } finally { verdict = { ok: true, why: "" }; delete process.env.CLOUDINARY_URL; vi.unstubAllGlobals(); }
+});
+
+test("nothing can hide in a topic", async () => {
+  expect((await as(asha, () => act.createPost({ text: "I learnt about loops in Python today", tags: ["chutiya"] }))).ok).toBe(false);
+  expect((await as(asha, () => act.createPost({ text: "I learnt about loops in Python today", tags: ["loops"] }))).ok).toBe(true);
+});
+
 test("a teacher's post is emailed to every student, once a day, and nobody else's post is", async () => {
   later = true; const sent: { to: string; subject: string }[] = [], mail = async (u: ReadyUser) => (await User.findById(u.id).lean<{ email: string }>())!.email;
   vi.stubEnv("RESEND_API_KEY", "test"); vi.stubGlobal("fetch", async (_: string, o: { body: string }) => { sent.push(...[JSON.parse(o.body)].flat().map((m: { to: string[]; subject: string }) => ({ to: m.to[0]!, subject: m.subject }))); return new Response("{}"); });

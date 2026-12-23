@@ -37,3 +37,5 @@ export const Film = line("M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5
 export const Globe = icon(P.GlobeIcon, P.GlobeSolidIcon);
 export const Bullets = line("M9 6h11M9 12h11M9 18h11", "M4.5 6h.01M4.5 12h.01M4.5 18h.01"), Numbers = line("M10 6h10M10 12h10M10 18h10", "M4 4.5 5.5 4v4M4 14.2c0-1.6 2.4-1.6 2.4 0 0 1.2-2.4 1.6-2.4 3h2.6");
 export const Marker = line("m9 15 8.5-8.5a2.1 2.1 0 0 0-3-3L6 12v3h3Z", "M4 20h16"), QuoteMark = line("M9.5 7C6.5 8 5 10 5 13.5V17h4.5v-4.5H7M18.5 7c-3 1-4.5 3-4.5 6.5V17h4.5v-4.5H16");
+export const ZoomIn = icon([["path", { d: "M20 20l-4.2-4.2M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM10.5 7.5v6M7.5 10.5h6", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }]]), ZoomOut = icon([["path", { d: "M20 20l-4.2-4.2M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM7.5 10.5h6", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }]]);
+export const Stretch = icon([["path", { d: "M3 5v14M21 5v14M7 12h10M9.5 9 6.5 12l3 3M14.5 9l3 3-3 3", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }]]);

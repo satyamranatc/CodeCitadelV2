@@ -2,7 +2,7 @@ import type { FeedPage, Person, Post } from "@api";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Bookmark, Ellipsis, Heart, MessageCircle, Plus } from "./icons";
+import { Bookmark, CirclePlay, Ellipsis, Heart, MessageCircle, Plus } from "./icons";
 import { memo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -46,7 +46,7 @@ function Media({ p, onOpen, onLike }: { p: Post; onOpen?: () => void; onLike: ()
   const inside = p.image ? <Image source={photoSource(p.image.id)} contentFit="cover" transition={160} cachePolicy="memory" accessibilityLabel={`Photo from ${p.author.name}`} style={{ width: "100%", aspectRatio: Math.max(0.8, p.image.width / p.image.height), backgroundColor: c.sunken }} />
     : p.code ? <View style={{ backgroundColor: "#1e1b4b" }}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 18, minWidth: "100%" }}><Text style={{ fontFamily: font.mono, fontSize: 14, lineHeight: 22, color: "#e0e7ff" }} onPress={press}>{p.code}</Text></ScrollView></View>
     : <View style={{ minHeight: 250, paddingHorizontal: 26, paddingVertical: 36, alignItems: "center", justifyContent: "center", backgroundColor: blend(hue, c.surface, 0.11) }}><Wall id={p.id} fill={hue} strong={1.1} /><Rich poster text={p.text} /></View>;
-  return <Pressable accessible={Boolean(p.image)} accessibilityLabel={p.image ? `Photo from ${p.author.name}` : undefined} onPress={press}>{inside}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, heart]}><Heart size={104} filled color="#ffffff" /></Animated.View></Pressable>;
+  return <Pressable accessible={Boolean(p.image)} accessibilityLabel={p.image ? `${p.image.video ? "Play the video" : "Photo"} from ${p.author.name}` : undefined} onPress={press}>{inside}{p.image?.video && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}><CirclePlay size={72} filled color="#ffffff" /></View>}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, heart]}><Heart size={104} filled color="#ffffff" /></Animated.View></Pressable>;
 }
 
 export const PostCard = memo(function PostCard({ p, full, onGone }: { p: Post; full?: boolean; onGone?: () => void }) {
@@ -63,7 +63,7 @@ export const PostCard = memo(function PostCard({ p, full, onGone }: { p: Post; f
   return (
     <View style={{ backgroundColor: c.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.line, marginHorizontal: -16 }}>
       <View style={[ui.row, { paddingLeft: 16, paddingRight: 6, paddingVertical: 8 }]}><Press label={`${p.author.name}'s profile`} onPress={() => openPerson(p.author.id)} style={[ui.row, { gap: 11, flex: 1 }]}><Avatar name={p.author.name} photo={p.author.photo} size={36} /><T weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>{p.author.name}</T>{p.author.role !== "student" && <View style={{ justifyContent: "center" }}><Role role={p.author.role} /></View>}<Muted size="small">{ago(p.at)}</Muted></Press><Press label="More actions" onPress={() => setMenu(true)} style={ui.icon}><Ellipsis size={20} color={c.ink} /></Press></View>
-      {media && <Media p={p} onOpen={p.image ? () => setBig(true) : open} onLike={() => { if (!p.liked) void toggle("likePost", true); else if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} />}
+      {media && <Media p={p} onOpen={p.image?.video ? () => openLink(p.image!.video!.url) : p.image ? () => setBig(true) : open} onLike={() => { if (!p.liked) void toggle("likePost", true); else if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} />}
       <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
         <View style={[ui.row, { marginHorizontal: -10 }]}>
           <Press label={`${p.liked ? "Unlike" : "Like"}, ${p.likes} likes`} selected={p.liked} onPress={() => void toggle("likePost", !p.liked)} style={ui.icon}><Animated.View style={heart}><Heart size={26} color={p.liked ? c.danger : c.ink} filled={p.liked} /></Animated.View></Press>

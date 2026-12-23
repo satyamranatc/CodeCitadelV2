@@ -5,6 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Visits } from "@/components/visits";
 import { AethriaHome } from "@/components/aethria-home";
 import { Eyes } from "@/components/eyes";
+import { OutOfDate } from "@/components/out-of-date";
 import { LiveDock } from "@/components/live-dock";
 import { PageMotion } from "@/components/page-motion";
 import { PresenceBeat } from "@/components/presence-beat";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head><script dangerouslySetInnerHTML={{ __html: themeScript + LOOK_SCRIPT }} /></head>
       <body className="min-h-dvh">
         <PageMotion>{children}</PageMotion>
+        <OutOfDate />
         <LiveDock />
         <Eyes />
         <AethriaHome />
