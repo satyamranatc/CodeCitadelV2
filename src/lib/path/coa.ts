@@ -2,16 +2,26 @@ import { ask, scene, type Path } from "./types";
 
 export const COA: Path = {
   id: "coa", name: "Computer Architecture", art: "chip", guide: "Chip", line: "Open the machine and build it again",
-  about: "From a single switch to a processor that runs your program. You flip the bits, wire the gates and step the CPU yourself.",
+  about: "It begins with two friends, two roofs and a torch. From there we build a whole computer, one small step after the other. You flip the switches, wire the parts and run the machine yourself. No knowledge needed.",
   levels: [
     { name: "Only on and off", goal: "How two states are enough for numbers, letters and pictures.", art: "blocks", chapters: [
-      { slug: "binary", title: "Counting with switches", hook: "A computer has no fingers. It has billions of switches, and each knows only on and off.", steps: [
-        scene("Why only two?", `Electricity is never exact. If ten voltages stood for ten digits, a little noise would turn a 6 into a 7.
+      { slug: "binary", title: "Counting with switches", hook: "The power is out, and all you have is a torch. That's enough to begin.", steps: [
+        scene("Two roofs and a torch", `The power is out in the whole neighbourhood. You stand on your roof, and your friend stands on hers, three houses away. Shouting doesn't help. But each of you has a torch.
 
-With only two, *low* and *high*, small disturbances don't matter. So a computer counts with two digits, 0 and 1. One of them is a *bit*.`, undefined, "Two states, because two are easy to tell apart."),
-        scene("Each place is worth double", `In 357, each place is worth ten times the one to its right. With switches, each place is worth *twice* as much: 1, 2, 4, 8, 16, 32, 64, 128.
+So you agree: *on* means yes, *off* means no. "Are you coming down?" On. "Now?" Off. You've just sent messages with nothing but light and no light.
 
-Add up the places that are on. Flip the switches and make the numbers below.`, { v: "bits", targets: [5, 12, 100, 255] }, "Eight bits are a byte: 0 to 255."),
+A computer does the same. There is nothing more mysterious in it than that, only much more of it, and much faster.`),
+        scene("More torches, more to say", `With one torch, there are only two messages. But if you put two torches side by side, there are four: both off, only the left, only the right, both on. You can agree on a meaning for each.
+
+One more torch always doubles it. Guess first, then turn the card.`, { v: "cards", items: [["1 torch", "2 messages: yes or no."], ["2 torches", "4 messages: north, south, east, west."], ["3 torches", "8 messages: enough for the days of the week."], ["8 torches", "256 messages: enough for every letter, digit and sign on your keyboard."]] }, "A few switches and an agreement are enough to say anything."),
+        scene("Why only two?", `Why not use the torch more cleverly: ten different brightnesses for the ten digits? Try it in the fog. Was that brightness 6, or 7? But on or off, everybody can see that.
+
+Inside a computer it isn't light but electricity, and that is never quite exact either. So it only asks: is there some, or none? We write *1* for on and *0* for off. One such switch is a *bit*.`, undefined, "Two states, because two are easy to tell apart."),
+        scene("Each place is worth double", `Think of money. To pay ₹357, you take three hundreds, five tens and seven ones. Each place is worth ten times the one to its right.
+
+Now imagine a country with other notes: 1, 2, 4, 8, 16, 32, 64 and 128, and you have exactly one of each. Each is worth *twice* the one before. With them you can still pay every amount up to 255.
+
+That's *binary*. A switch that's on means: I use this note. Flip the switches and make the numbers below.`, { v: "bits", targets: [5, 12, 100, 255] }, "Eight bits are a byte: 0 to 255."),
         ask("What is 1010 in our usual numbers?", ["10", "1010", "5", "12"], "The places 8 and 2 are on. 8 + 2 = 10."),
         scene("The quick way to binary", `You want 100. Which is the largest place that fits? 64. That leaves 36. Then 32, and 4 are left. Then 4, and nothing is left.
 
@@ -30,6 +40,11 @@ You already know it from CSS colours.`, { v: "cards", items: [["1111", "F, which
         ask("What is hex 1F in our usual numbers?", ["31", "15", "16", "115"], "1 times 16, plus F, which is 15."),
       ] },
       { slug: "negative", title: "Less than nothing", hook: "There is no minus sign in a switch. So how does a computer know what -5 is?", steps: [
+        scene("The canteen's little book", `You have ₹20 with you, and your lunch costs ₹25. The man at the canteen smiles and writes into his book: *5 to pay*. You now have less than nothing.
+
+On paper, that's easy: you put a small line in front, -5. But the computer has only its switches, on and off. There is no third kind for a minus.
+
+So people had to agree on something again. What they found is so clever that it's been used ever since.`),
         scene("Make the first place negative", `Here's a lovely trick. In eight bits, the first place is worth 128. Let's say it is worth *minus* 128. All the others stay as they are.
 
 Then -1 is \`11111111\`: -128 and 127 more. This is called *two's complement*. Make the numbers below.`, { v: "bits", signed: true, targets: [-1, -128, -5, 127] }, "Eight signed bits: -128 to 127."),
@@ -52,6 +67,9 @@ It isn't a joke. In 1996 a number that didn't fit into 16 bits caused the Ariane
         ask("What is an overflow?", ["The result needs more bits than there are", "The memory is full of files", "A program with too many lines", "Too much current"], "The bits that don't fit are lost, and the value jumps."),
       ] },
       { slug: "everything", title: "Everything is a number", hook: "A letter, a photo, 0.1. For the machine it's all the same: bits, and an agreement.", steps: [
+        scene("The secret code of two friends", `Did you ever have a secret code at school? A is 1, B is 2, C is 3. Then 8 - 9 on a slip of paper means *HI*. For the teacher it's only two numbers. For your friend, who knows the code, it's a greeting.
+
+Your phone is full of such slips. Every message, every photo and every song in it is a long row of numbers, and somebody has agreed on what they mean.`),
         scene("Letters are numbers with an agreement", `The bits \`01000001\` can be the number 65, or the letter A. It depends on what we agreed. For text that's *Unicode*, a list that gives each character a number: A, अ, and even emoji.
 
 *UTF-8* says how that number is stored, in one to four bytes.`, { v: "cards", items: [["A", "65, one byte"], ["a", "97, one byte. Exactly 32 more than A"], ["é", "233, two bytes"], ["अ", "2309, three bytes"]] }, "Bits mean nothing until we agree what they mean."),
@@ -79,7 +97,10 @@ A photo with 4,000 by 3,000 points is 36 million bytes. As a JPEG it's only abou
     ] },
     { name: "Switches that think", goal: "From a transistor to a circuit that adds and one that remembers.", art: "bolt", chapters: [
       { slug: "gates", title: "The smallest decisions", hook: "Two wires in, one wire out. Everything a computer does is built from this.", steps: [
-        scene("A switch without a finger", `A light switch needs a finger. A *transistor* is a switch that is pressed by electricity. So one switch can press the next one.
+        scene("Three rules you already know", `You've been using the rules of this chapter all your life. The bank locker opens only with *both* keys, yours and the bank's. The bell rings if somebody presses the button at the front door *or* the one at the back. And the light in the fridge is on when the door is *not* closed.
+
+Both, one of them, the opposite. That's all the logic a computer has. We only have to teach it to some wires.`),
+        scene("A switch without a finger", `The switch on your wall needs a finger. A *transistor* is a switch that is pressed by electricity. So one switch can press the next one, like dominoes.
 
 That's the whole secret. A modern chip has billions of them, each far smaller than a virus.`),
         scene("Three simple rules", `Put a few transistors together and you get a *gate*. Press the inputs A and B, and watch when the lamp goes on.
@@ -102,6 +123,11 @@ That's the whole secret. A modern chip has billions of them, each far smaller th
         ask("What is a transistor in a computer?", ["A switch worked by electricity", "A small battery", "A kind of memory card", "A wire"], "Because one can switch the next, they can be put together to make logic."),
       ] },
       { slug: "adder", title: "A machine that adds", hook: "You learned it at school: write one digit, carry the other. Now teach it to some wires.", steps: [
+        scene("The bill on the paper bag", `The vegetable seller adds up your bill on a paper bag, faster than you can take out your phone. 7 and 5 is 12: he writes the 2 and carries the 1. Then the next column.
+
+He isn't thinking about large numbers at all. He only knows a few small sums and one rule: what's too much goes one place to the left.
+
+A small rule, repeated for every column. That's something even wires can do.`),
         scene("One plus one", `Add two bits. 0 + 0 is 0, and 0 + 1 is 1. But 1 + 1 is 2, in binary \`10\`: write 0, carry 1.
 
 Look closely. The digit you write is an *XOR*, and the carry is an *AND*. Two gates can add.`, { v: "cards", items: [["0 + 0", "write 0, carry 0"], ["0 + 1", "write 1, carry 0"], ["1 + 0", "write 1, carry 0"], ["1 + 1", "write 0, carry 1"]] }, "Sum: XOR. Carry: AND."),
@@ -124,7 +150,12 @@ It's fed by *registers*, a handful of places right beside it.`, { v: "cards", it
         ask("How does a processor work out 9 - 4 with an adder?", ["It adds 9 and -4", "It counts down", "It needs a second machine", "It asks the GPU"], "That's the reason for two's complement."),
       ] },
       { slug: "remember", title: "A wire that remembers", hook: "So far the output forgets as soon as you let go. How can a circuit keep something?", steps: [
-        scene("A loop", `Lead the output of a circuit back to its own input. Now it holds itself up: once on, it stays on until somebody switches it off.
+        scene("The bell and the light", `Press the doorbell, and it rings. Let go, and it's silent. It has forgotten you at once. Now press the light switch, and go away. The light is still on when you come back.
+
+The bell only *reacts*. The light switch *remembers* what the last person did.
+
+All our circuits so far are like the bell. To build a computer, we need one like the light switch, but without a finger.`),
+        scene("A loop", `Two friends lean against each other, back to back. Each keeps the other from falling, and so they can stand like that for a long time. A circuit can hold itself up too: lead its output back to its own input. Once on, it stays on until somebody switches it off.
 
 Such a loop is a *latch*. It keeps one bit, as long as there's power.`, { v: "wire", actors: [["Set", "power"], ["Loop", "circuit"], ["Out", "eye"]], steps: [[0, 1, "1", "Somebody presses Set for a moment."], [1, 2, "1", "The output goes on."], [1, 1, "1 goes round", "The output feeds its own input."], [0, 1, "0", "Set is let go."], [1, 2, "still 1", "It stays on. The circuit remembers."]] }),
         scene("Everyone on the beat", `Signals need time to travel. If everybody read whenever they liked, some would read old values and some new ones.
@@ -148,10 +179,17 @@ Main memory, or *RAM*, holds billions of bits. It uses a tiny capacitor for each
     ] },
     { name: "The machine comes alive", goal: "Memory, a counter and one small loop: the processor runs your program.", art: "gear", chapters: [
       { slug: "cycle", title: "Fetch, decode, execute", hook: "A processor can do only one thing: the next instruction. It does that a few billion times a second.", steps: [
-        scene("Program and data live together", `In 1945, one idea changed everything: keep the *program* in the same memory as the *data*. To give a machine a new job, you no longer need to rewire it. You load other numbers.
+        scene("The cook who can't think", `Imagine a cook who knows nothing about food, but follows a recipe exactly. He keeps a finger on the line. He reads it: *chop the onion*. He understands it, does it, and moves his finger one line down. Then the next.
+
+He never asks why. He never skips a line. And he does it three billion times in a second.
+
+That's the processor in your phone. Everything that looks clever about it is in the recipe, and people write the recipes.`),
+        scene("Program and data live together", `Our cook has the recipe and the ingredients in the same cupboard. For computers that was a new idea in 1945, and it changed everything: keep the *program*, the recipe, in the same memory as the *data*, the ingredients. To give a machine a new job, you no longer need to rewire it. You load other numbers.
 
 Nearly every computer still works like this. It's called the *von Neumann* design.`, { v: "net", nodes: [["c", "Control", "switch", 70, 60], ["a", "ALU", "chip", 70, 170], ["m", "Memory", "database", 196, 115], ["k", "Input", "keyboard", 320, 60], ["s", "Output", "screen", 320, 170]], links: [["c", "a"], ["c", "m"], ["a", "m"], ["k", "m"], ["m", "s"]], zones: [[20, 10, 100, 216, "CPU"]], routes: [{ name: "Fetch an instruction", path: ["m", "c"], say: "Control reads what to do next." }, { name: "Fetch data", path: ["m", "a"], say: "The same memory, but this time it's a number to calculate with." }, { name: "Show the result", path: ["a", "m", "s"], say: "The result goes back to memory, and from there to the screen." }] }),
-        scene("The endless loop", `*Fetch*: read the instruction the counter points at. *Decode*: understand it. *Execute*: do it, and move the counter on.
+        scene("The endless loop", `The finger on the recipe is called the *program counter*. It holds the number of the next line.
+
+*Fetch*: read the instruction the counter points at. *Decode*: understand it. *Execute*: do it, and move the counter on.
 
 Step through this program. It adds the numbers in places 5 and 6.`, { v: "cpu", program: ["LOAD 5", "ADD 6", "STORE 7", "HALT", "", 12, 30, 0], names: { 5: "first", 6: "second", 7: "sum" } }, "Fetch, decode, execute. Again and again."),
         ask("What does the program counter hold?", ["The place of the next instruction", "The number of programs", "The result", "The time"], "That's how the processor knows where it is."),
@@ -169,7 +207,10 @@ Step through this program. It adds the numbers in places 5 and 6.`, { v: "cpu", 
         ask("What does a compiler do?", ["Translates your code into instructions", "Makes the screen brighter", "Checks your spelling", "Cools the CPU"], "The processor understands only its own small instruction set."),
       ] },
       { slug: "jumps", title: "If, and again", hook: "With only \"the next one\", a computer would be a cooking recipe. The jump makes it a computer.", steps: [
-        scene("Go somewhere else", `A *jump* changes the counter. The next instruction is then not the one below, but another one.
+        scene("Until the milk boils", `"Stir the milk. Is it boiling? If not, stir again. If yes, turn off the gas." You understand that at once. But look at what's happening: you don't read this recipe from top to bottom. You go *back* a line, again and again, until something is true.
+
+Our cook with the finger can only move it down so far. He would stir once and leave the kitchen. So we have to allow him one more thing: to put his finger on another line.`),
+        scene("Go somewhere else", `A *jump* puts the finger, the counter, on another line. The next instruction is then not the one below, but another one.
 
 A *conditional* jump does it only if something is true, for example if A is 0. That's all an \`if\` is.`, undefined, "if and while are jumps in nicer clothes."),
         scene("A loop, step by step", `This program counts down from 3. In place 1 stands the question: is A already 0? If so, jump to the end. If not, take away 1 and jump back.
@@ -191,6 +232,11 @@ These notes lie on a pile, the *stack*. The last one on top is the first one tak
         ask("In our machine, JZ 4 with A = 2 does what?", ["Goes on with the next instruction", "Jumps to place 4", "Stops", "Sets A to 4"], "JZ jumps only if A is 0."),
       ] },
       { slug: "pipeline", title: "The laundry trick", hook: "Why start the second wash only when the first one is dry and folded?", steps: [
+        scene("Sunday, three bags of clothes", `Three bags of dirty clothes, and only this one day. Each has to be washed, dried and folded, and each step takes an hour.
+
+You could finish the first bag completely, then begin the second, then the third. That's nine hours, and your Sunday is gone.
+
+Or you look at the washing machine: after one hour it's already free again. When would you put in the second bag?`),
         scene("Don't wait", `Washing, drying, folding: three machines. You'd never leave the washing machine empty while the first load is drying.
 
 The processor does the same. While one instruction is being carried out, the next is already being decoded, and the third fetched. That's a *pipeline*.`, { v: "pipe", ways: [{ name: "One after the other", say: "Three instructions need nine beats. Two of the three stations are always idle.", rows: [["1", 0, ["Fetch", "Decode", "Run"]], ["2", 3, ["Fetch", "Decode", "Run"]], ["3", 6, ["Fetch", "Decode", "Run"]]] }, { name: "Overlapping", say: "The same three are done after five beats. With many instructions, one is finished on every beat.", rows: [["1", 0, ["Fetch", "Decode", "Run"]], ["2", 1, ["Fetch", "Decode", "Run"]], ["3", 2, ["Fetch", "Decode", "Run"]]] }] }, "No instruction is faster. More of them are finished."),
@@ -216,6 +262,11 @@ Right: nothing is lost. Wrong: throw everything away and begin again, about 15 b
     ] },
     { name: "Why it's fast", goal: "Caches, cores and the line between your program and the hardware.", art: "rocket", chapters: [
       { slug: "memory", title: "The long way to memory", hook: "The processor is a fast cook. The ingredients are in a shop on the other side of town.", steps: [
+        scene("Where is the salt?", `You're cooking. The salt is right beside the stove: one second. The rice is in the cupboard: ten seconds. The big sack of flour is in the store room: a minute. And if there's no oil in the house, you have to go to the shop.
+
+Nobody keeps the whole shop beside the stove. There's no room. You keep near you what you need all the time.
+
+A computer is a kitchen like that. And its cook is so fast that even the cupboard feels far away.`),
         scene("If a beat were a second", `A third of a nanosecond means nothing to us. So let's stretch time: one beat of the clock becomes one second.
 
 Now see how long the processor waits for each kind of memory.`, { v: "times", items: [["Register", "0.3 ns", "1 second", 1], ["L1 cache", "1 ns", "3 seconds", 3], ["L2 cache", "4 ns", "13 seconds", 13], ["RAM", "100 ns", "5 and a half minutes", 333], ["SSD", "100 µs", "4 days", 333_333], ["Server in America", "240 ms", "25 years", 800_000_000]] }, "Calculating is cheap. Fetching is expensive."),
@@ -236,6 +287,11 @@ What you've just used, you'll soon use again: *temporal* locality. What lies bes
         ask("Which is the right order, fastest first?", ["Register, cache, RAM, SSD", "RAM, register, SSD, cache", "SSD, RAM, cache, register", "Cache, register, SSD, RAM"], "Each step is larger, cheaper and slower."),
       ] },
       { slug: "cache", title: "The pantry", hook: "Two loops, the same sum, the same numbers. One is many times faster.", steps: [
+        scene("One onion at a time", `Your little brother should bring ten onions from the store room. He brings one, and goes again. And again. Ten walks for ten onions.
+
+You'd have taken the whole basket the first time. Not because you needed them all at that moment, but because you knew: whoever takes one onion soon needs the next.
+
+The memory right beside the processor thinks like you. It's called a *cache*, and it's the pantry of the machine.`),
         scene("Never fetch just one", `If you go to the shop for one egg, you bring the whole box. The cache does the same. It never fetches one number but a whole *line*, usually 64 bytes.
 
 If what you need is already there, it's a *hit*. If not, it's a *miss*, and you wait.`, undefined, "Hit: it's here. Miss: take the long way."),
@@ -260,6 +316,11 @@ It's always the same: keep what's often needed close by, and know when it's out 
         ask("100 accesses, 90 hits of 1 ns, 10 misses of 100 ns. Who takes up the most time?", ["The 10 misses", "The 90 hits", "Both the same", "You can't tell"], "90 ns against 1,000 ns. A few misses decide everything."),
       ] },
       { slug: "cores", title: "Many hands, one boss", hook: "Since about 2005 the clock hardly gets faster. So we get more processors instead.", steps: [
+        scene("A kitchen for a wedding", `Four hundred guests, one cook: impossible. So you hire four. One chops, one fries, one makes the rotis, one the sweets. It goes much faster.
+
+But the big pot of dal needs an hour on the fire. With four cooks, it still needs an hour. And two of them have just reached for the same knife. Somebody has to say who may take it.
+
+A chip with several processors has exactly these problems.`),
         scene("The wall", `For decades, each new chip had a faster clock. Then it got too hot. Twice the clock needs far more than twice the power.
 
 So makers put several *cores* on a chip. Each is a complete processor. But a program only gets faster if it can share out its work.`),

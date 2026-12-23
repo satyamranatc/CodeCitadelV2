@@ -2,8 +2,10 @@
 import { useEffect } from "react";
 
 const KEY = "cc-in", IDLE_MS = 90_000, REPORT_S = 30;
-/** Notes pages are public and built ahead of time, so this browser remembers whether someone is signed in. */
-export function RememberMe() { useEffect(() => { try { localStorage.setItem(KEY, "1"); } catch { /* private window */ } }, []); return null; }
+/** Public pages are built ahead of time, so this browser remembers whether someone is signed in, and whether they teach. It only chooses what to show, never what is allowed. */
+export function RememberMe({ staff }: { staff: boolean }) { useEffect(() => { try { localStorage.setItem(KEY, staff ? "staff" : "1"); } catch { /* private window */ } }, [staff]); return null; }
+/** Who used this browser last: "staff", "1" for anyone else signed in, or nothing for a visitor. */
+export const readMe = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 export const forgetMe = () => { try { localStorage.removeItem(KEY); } catch { /* private window */ } };
 
 /** Counts the time someone really spends reading, for their report card. It stops when they stop scrolling or leave the tab, and sends nothing for visitors. */

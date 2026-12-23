@@ -15,5 +15,5 @@ test("the sign-in check runs for pages, not for the pictures in them", () => {
 });
 test("a counted visit says which page, never whose", () => {
   expect(plainAddress("https://x.in/community/people/6b2ad694801b952135793696?tab=a#b")).toBe("https://x.in/community/people/[id]");
-  expect(plainAddress("https://x.in/verify/ABC-123")).toBe("https://x.in/verify/[code]"); expect(plainAddress("https://x.in/notes/sql/joins")).toBe("https://x.in/notes/sql/joins");
+  expect(plainAddress("https://x.in/verify/ABC-123")).toBe("https://x.in/verify/[code]"); expect(plainAddress("https://x.in/join/PYEVE7")).toBe("https://x.in/join/[code]"); expect(plainAddress("https://x.in/notes/sql/joins")).toBe("https://x.in/notes/sql/joins");
 });

@@ -1,5 +1,4 @@
 "use server";
-import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { roleOf } from "@/lib/admins";
@@ -12,6 +11,7 @@ import { CallbackRequest, Certificate, DeletionRequest, User } from "@/lib/model
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import type { CallbackDoc, UserDoc } from "@/lib/types";
 import { AETHRIA } from "@/lib/aethria";
+import { newNumber } from "../certificates";
 import { eraseStudent } from "../erase";
 
 /** Certificates are the institute's own paper, so only the admin issues, changes or withdraws them. */
@@ -28,7 +28,7 @@ export async function saveCertificate(input: unknown) {
     const doc = { ...d, issueDate: new Date(issueDate) };
     if (id) await changeCertificate(id, doc);
     else {
-      const number = certificateId || `TPS-${new Date().getFullYear()}-${randomBytes(4).toString("hex").toUpperCase()}`;
+      const number = certificateId || newNumber();
       if (await Certificate.exists({ certificateId: number })) throw new UserError("That certificate number is already in use.");
       await Certificate.create({ ...doc, certificateId: number, issuedBy: user.id });
     }

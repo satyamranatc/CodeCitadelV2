@@ -1,4 +1,5 @@
 "use server";
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError } from "@/lib/action";
@@ -31,8 +32,10 @@ export async function finishTest(input: unknown) {
     // The old count is part of the search, so pressing twice can't count twice.
     const saved = await Journey.updateOne({ _id: journeyId(user.id, p.id), ...(round ? { [`tries.${key}`]: round } : { [`tries.${key}`]: { $exists: false } }) }, { $set: { [`tries.${key}`]: round + 1, at: new Date() }, $max: { [`done.${key}`]: score } }, { upsert: true }).catch((e: { code?: number }) => { if (e.code === 11000) return null; throw e; });
     if (!saved) throw new UserError("You took this test in another tab. Refresh the page for new questions.");
+    // The day the last test was passed goes on the certificate. A test taken again later doesn't move it.
+    const next = nextStop(p, after); if (!next && nextStop(p, done)) await Journey.updateOne({ _id: journeyId(user.id, p.id), finishedAt: { $exists: false } }, { $set: { finishedAt: new Date() } });
     revalidatePath("/learn", "layout");
-    return { data: { rows, right: rows.filter((r) => r.ok).length, passed: passed(after, key), isNew: passed(after, key) && !passed(done, key), next: nextStop(p, after) } };
+    return { data: { rows, right: rows.filter((r) => r.ok).length, passed: passed(after, key), isNew: passed(after, key) && !passed(done, key), next } };
   });
 }
 export type TestResult = NonNullable<Extract<Awaited<ReturnType<typeof finishTest>>, { ok: true }>["data"]>;
@@ -54,7 +57,8 @@ const KEEP = 14 * 86_400_000;
 export async function askGuide(input: unknown) {
   return run([...EVERYONE], z.object({ ...where, step: z.number().int().min(0).max(40), want: z.enum(["simple", "example", "quiz", "ask"]), question: z.string().max(400).default("") }), input, async ({ path, key, step, want, question }, user) => {
     const { p, chapter } = await open(user, path, key); if (!chapter?.steps[step]) throw new UserError("Open a chapter first.");
-    const text = textOf(chapter, step), id = `${p.id}:${key}:${step}:${want}`;
+    // The words are part of the name, so a rewritten scene, or a new one before it, never gets the old answer.
+    const text = textOf(chapter, step), id = `${p.id}:${key}:${createHash("sha256").update(text).digest("hex").slice(0, 12)}:${want}`;
     if (want !== "ask") { const kept = await GuideAnswer.findById(id).lean(); if (kept && Date.now() - +new Date(kept.at) < KEEP) return { data: kept.text }; }
     const asked = question.trim(); if (want === "ask" && asked.length < 2) throw new UserError("Type your question first.");
     await rateLimit("guide", user.id, 30, 3600);

@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, Suspense, use, useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
-import { roleLabel, isLearnerRole } from "@/lib/rbac";
+import { roleLabel, isLearnerRole, isStaffRole } from "@/lib/rbac";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { signOut } from "@/server/actions/account";
@@ -195,7 +195,7 @@ export function Shell({ name, photo, role, menu, news: counted, children }: { /*
   };
   return (
     <div onClickCapture={stopLocked} className={cx("app min-h-dvh transition-[grid-template-columns] duration-300 ease-out lg:grid print:block!", folded ? "lg:grid-cols-[5.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]")}>
-      <Going /><RememberMe /><NewsCards onNews={arrived} /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
+      <Going /><RememberMe staff={isStaffRole(role)} /><NewsCards onNews={arrived} /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <SideMenu folded={folded} onFold={fold} role={role} news={news} name={name} photo={photo} />
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">

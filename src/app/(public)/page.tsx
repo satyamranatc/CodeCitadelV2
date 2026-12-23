@@ -5,6 +5,7 @@ import { ArrowDown } from "@/components/icons";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { Story } from "@/components/story";
+import { Tour } from "@/components/tour";
 import { buttonClass, LinkButton } from "@/components/ui";
 import { TRACKS } from "@/lib/data-lab";
 import { TASKS } from "@/lib/design/tasks";
@@ -80,8 +81,15 @@ export default function Landing() {
         <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, courses you can play with, practice in the browser, and feedback that shows you what to learn next.</p>
         <div className="mt-8 grid gap-3 sm:flex">
           <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">Start learning</LinkButton>
+          <a href="#tour" className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>See how it works</a>
         </div>
       </Story>
+
+      <section className={`${WIDE} pt-16 lg:pt-28`}>
+        <h2 id="tour" className={`${H2} scroll-mt-20`}>See how it works</h2>
+        <p className="mt-5 max-w-[46ch] text-lg text-muted sm:text-xl">Follow the arrow through the real app, from your first sign in.</p>
+        <Tour />
+      </section>
 
       <section className={`${WIDE} pt-12 lg:pt-28`}>
         <div data-reveal className="rounded-[2rem] bg-brand-soft px-4 py-12 text-center sm:px-10 sm:py-16">

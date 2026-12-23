@@ -73,7 +73,7 @@ export async function resetCode(input: unknown) {
     await classForAction(id, user, true);
     await Batch.updateOne({ _id: id }, { code: await newCode() });
     refresh(id);
-    return { message: "New class code created. The old one no longer works." };
+    return { message: "New class code created. The old code and invite link no longer work." };
   });
 }
 export async function setArchived(input: unknown) {

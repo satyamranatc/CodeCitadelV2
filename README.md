@@ -69,6 +69,7 @@ scripts          indexes and demo data
 docs             plan for the notes module
 ```
 
+- **Invites.** `/join/<class code>` is the class code as a link and a QR code (`src/server/invite.ts`). Only the class's own teacher and The Architect see them. Opening the link shows the class; the student joins with the button. A new class code ends the old link.
 - **Identity** comes only from the Auth0 session cookie (`src/lib/session.ts`). Every write goes through `run()` in `src/lib/action.ts`, which checks the role and the input.
 - **Live class** is one open stream per person (`/api/live/[id]/stream`). Each server instance watches a class once, every 2 seconds, however many people are in it (`src/server/live-hub.ts`). If a network blocks streams, the screen asks every 5 seconds instead.
 - **The live room** is `/live/[id]`, a page of its own with two tabs. Class has questions and the class chat. Lab shows the teacher's code to the whole class as it is typed, and every student's code to the teacher only. Code is saved to each person's own program in `labs` (about twice a second for the teacher, every 1.5 seconds for students) and sent on the same stream, opened with `?lab=1`. Phone apps don't ask for it, because older ones would read a code update as the state of the class. Code saved through the same server instance is shown at once; other instances see it within a second.

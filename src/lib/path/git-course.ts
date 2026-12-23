@@ -9,24 +9,37 @@ const CASE = ["git init", 'echo "price * qty" > sum.js', "git add .", 'git commi
 
 export const GIT: Path = {
   id: "git", name: "Git", art: "tree", guide: "Branch", line: "Never lose your work again",
-  about: "Learn Git by typing it. Every chapter has a real terminal and a living picture of your history, so you see what each command does.",
+  about: "You make a website for a small computer class in Indore, and one night it breaks. From there we go step by step, from zero. You type everything yourself in a safe terminal, and a living picture shows what each command does.",
   levels: [
     { name: "Save points", goal: "Take a snapshot of your work, and find your way back to it.", art: "books", chapters: [
-      { slug: "first-commit", title: "Your first save point", hook: "final.zip, final2.zip, final-really.zip. There is a better way.", steps: [
-        scene("A game with save points", `In a game, you save before the big fight. If it goes wrong, you load, and nothing is lost.
+      { slug: "first-commit", title: "Your first save point", hook: "One night, one broken website, and four files that are all called final.", steps: [
+        scene("The night before the big day", `Meera ma'am runs a small computer class in Indore. She has asked you to make its website, and tomorrow she wants to show it to the parents.
 
-*Git* does that for a folder. A save point is called a *commit*: a picture of all your files at that moment, with a short note and your name.`, undefined, "Commit early, commit often. It costs nothing."),
-        scene("Wake Git up", `At first, Git knows nothing about your folder. One command changes that. It makes a hidden folder named \`.git\`, where all the save points will live.
+It's eleven at night, and the site works. You only want to change *one* small thing. Half an hour later nothing works any more, and you don't remember what you touched.
+
+This course begins on that night. By the end, a night like that won't scare you.`),
+        scene("What people do without Git", `You promise yourself: from now on I'll keep copies. A week later your folder looks like this.
+
+Which one did Meera ma'am like? Which one has the right phone number? Turn the cards.`, { v: "cards", items: [["site-final.zip", "It wasn't final."], ["site-final2.zip", "The one with the new colours. Or was that the other one?"], ["site-final-really.zip", "It works, but the phone number is wrong."], ["site-meera-new-OLD.zip", "Nobody knows. You don't dare to delete it."]] }, "Copies keep your files. They don't tell you what changed, when, or why."),
+        scene("The black window", `You'll talk to Git in a *terminal*. It looks like something from a film, but it's only a window in which you type an order, where you would normally click. You type one line, press Enter, and the computer answers.
+
+Four small orders are all you need here. Git's own orders always begin with the word \`git\`.`, { v: "lines", title: "The terminal, first words", rows: [["ls", "List: which files are in this folder?"], ["cat index.html", "Show me what is written in this file. index.html is the home page of a website."], ['echo "Hello" > hello.txt', "Write the word Hello into the file hello.txt. If there is no such file, make one."], ["rm hello.txt", "Remove this file."]] }, "You can't break anything here. This terminal is only for practice."),
+        scene("A game with save points", `You know a better way already, from games. You save before the big fight. If it goes wrong, you load, and nothing is lost.
+
+*Git* is a small program that does this for a folder on your computer. A save point is called a *commit*: a picture of all your files at that moment, with a short note and your name.`, undefined, "Commit early, commit often. It costs nothing."),
+        scene("Wake Git up", `You now sit in front of the folder with Meera ma'am's website. Git knows nothing about it yet. One command changes that: *init*, short for initialise, which means "begin here". It makes a hidden folder named \`.git\`, where all the save points will live.
+
+A folder that Git looks after is called a *repository*.
 
 Type it into the terminal, or press the hint.`, { v: "git", start: ['echo "<h1>My site</h1>" > index.html'], task: "Turn this folder into a Git repository.", goal: ["ready"], tips: ["git init"] }),
-        scene("Choose, then save", `Saving takes two steps. First you *choose* what belongs in the picture, with \`git add\`. Then you take it, with \`git commit\`.
+        scene("Choose, then save", `Think of a class photo. First you call the people who should be in it: that's \`git add\`. Then you press the button: that's \`git commit\`. The words after \`-m\` are the note on the back of the photo.
 
 Watch the file move through the three places above the terminal.`, { v: "git", start: ["git init", 'echo "<h1>My site</h1>" > index.html'], task: "Save index.html in your first commit.", goal: ["commits:1", "file:index.html", "clean"], tips: ["git add index.html", 'git commit -m "Add the home page"'] }, "add chooses, commit saves."),
         ask("What is a commit?", ["A picture of all your files at one moment, with a note", "A copy on GitHub", "A list of errors", "A zip file in your downloads"], "GitHub comes much later. A commit lives on your own computer."),
-        scene("Do it again, alone", `Now a second one, without help. A new file is already there. Choose it and save it with a message that says what it does.`, { v: "git", start: [...FIRST, 'echo "body { margin: 0 }" > style.css'], task: "Make a second commit that contains style.css.", goal: ["commits:2", "file:style.css", "clean"], tips: ["git add style.css", 'git commit -m "Add a stylesheet"'] }),
+        scene("Do it again, alone", `Now a second one, without help. A new file is already there: \`style.css\`, which gives the page its colours and spaces. Choose it and save it with a message that says what it does.`, { v: "git", start: [...FIRST, 'echo "body { margin: 0 }" > style.css'], task: "Make a second commit that contains style.css.", goal: ["commits:2", "file:style.css", "clean"], tips: ["git add style.css", 'git commit -m "Add a stylesheet"'] }),
         scene("The short way", "For files Git already knows, choosing and saving can be one command: `git commit -am \"…\"`. The `a` stands for all changed files.\n\nChange the home page and save it in one go.", { v: "git", start: FIRST, task: "Change index.html and commit it with a single Git command.", goal: ["commits:2", "clean"], tips: ['echo "<h1>My new site</h1>" > index.html', 'git commit -am "Give the site a new title"'] }),
         ask("You make a new file notes.txt and type git commit -am \"Add notes\". What happens?", ["The new file is left out, because Git doesn't know it yet", "It's saved like everything else", "Git deletes the file", "All older commits are lost"], "The a only takes files Git already follows. A new one needs git add once."),
-        scene("On your own computer", "Here it all works by itself. On your laptop, Git wants to know once who you are, because your name goes on every commit.", { v: "lines", title: "Once, in the terminal", rows: [['git config --global user.name "Asha Verma"', "The name on your commits."], ['git config --global user.email "asha@example.com"', "Use the address you have on GitHub, so that they're counted as yours."], ["git config --global init.defaultBranch main", "New projects start on main, as they do on GitHub."]] }),
+        scene("On your own computer", "Here it all works by itself. For your own laptop, download Git from git-scm.com. Then Git wants to know once who you are, because your name goes on every commit.", { v: "lines", title: "Once, in the terminal", rows: [['git config --global user.name "Asha Verma"', "The name on your commits."], ['git config --global user.email "asha@example.com"', "Use the address you have on GitHub, so that they're counted as yours."], ["git config --global init.defaultBranch main", "New projects start on main, as they do on GitHub."]] }),
       ], test: [
         ask("Which command turns a folder into a repository?", ["git init", "git add", "git start", "git commit"], "It creates the hidden .git folder."),
         ask("You typed git commit but your new file isn't in it. Why?", ["You didn't add it first", "Files need a number in their name", "Git only saves HTML", "You have no internet"], "Only what was chosen with add goes into the picture."),
@@ -35,7 +48,12 @@ Watch the file move through the three places above the terminal.`, { v: "git", s
         ask("How often should you commit?", ["After each small step that works", "Once, when the project is finished", "Every evening at eight", "Only when something is broken"], "Small save points are easy to understand and easy to undo."),
       ] },
       { slug: "three-places", title: "The three places", hook: "If you understand this one picture, Git stops being magic.", steps: [
-        scene("Table, box, shelf", `Imagine packing parcels. Your things lie on the *table*. You put some of them into a *box*. Then you close the box, write a label on it, and put it on the *shelf*.
+        scene("Two changes, one regret", `Meera ma'am calls: "Please correct the phone number. And could you make the page pink?" You do both and save them together, in one commit.
+
+The next day she calls again: "Pink was a mistake. Take it back." But if you take back that commit, the old, wrong phone number comes back too.
+
+If only you had saved the two things separately. Git has a place made exactly for that.`),
+        scene("Table, box, shelf", `Imagine you're packing parcels. Your things lie on the *table*. You put some of them into a *box*. Then you close the box, write a label on it, and put it on the *shelf*.
 
 The table is your folder. The box is the *staging area*. The shelf is the history.`, { v: "cards", items: [["Table", "The working directory: your files, as you see them in the editor."], ["Box", "The staging area: what will be in the next commit."], ["Shelf", "The repository: every commit you've ever made."]] }),
         scene("Ask where you are", `\`git status\` is the command you'll type most often. It tells you what lies on the table and what's in the box. It never changes anything, so ask as often as you like.
@@ -57,14 +75,19 @@ Look first, then make two separate commits, one for each file.`, { v: "git", sta
         ask("You fixed a login bug and changed a colour. What's best?", ["Two commits, one for each", "One commit called \"changes\"", "No commit, it's too small", "Two repositories"], "If the colour turns out wrong, you can undo it without losing the bug fix."),
       ] },
       { slug: "history", title: "A history worth reading", hook: "In six months you'll ask: who wrote this, and why? It was you.", steps: [
-        scene("Walk back in time", `\`git log\` shows the commits, newest first. Each has an *id*, a strange word such as \`3f9a1c2\`. It's worked out from the content, so it can't be faked by accident.
+        scene("A diary with empty pages", `Imagine a diary in which every day says only "did something". You'd never open it again.
+
+Six months have passed. Meera ma'am asks: "Why does the form ask for the parents' number? Who wanted that?" You look into your history, and there it stands: "update", "update 2", "changes".
+
+This chapter is about writing the diary so that it answers.`),
+        scene("Walk back in time", `\`git log\` opens the diary: all commits, newest first. Each has an *id*, a strange word such as \`3f9a1c2\`. It's like the number on a receipt: with it, you can ask for exactly this commit.
 
 With \`--oneline\` you get one line for each. *HEAD* marks where you are now.`, { v: "git", start: [...TWO, 'echo "<p>Call us</p>" > contact.html', "git add ."], task: "Save the staged file, then read the history in short form.", goal: ["exactly:3", "clean"], tips: ['git commit -m "Add a contact page"', "git log --oneline"] }),
         scene("Say what it does", `A good message finishes this sentence: "If I take this commit, it will…" *Add a contact page*. *Fix the login on phones*.
 
 Turn the cards: which messages would help you in six months?`, { v: "cards", items: [["\"update\"", "Useless. Every commit is an update."], ["\"Fix login on phones\"", "Good. You know what and where."], ["\"final final 2\"", "Please don't."], ["\"Stop double payments on slow lines\"", "Very good. It even says why."]] }, "Short, in the present tense, one topic."),
         ask("Which message is the most helpful?", ["Show an error when the email is empty", "changes", "Work from Tuesday", "asdf"], "It says what's different now. The date is saved by Git anyway."),
-        scene("Things Git must never see", `Passwords and keys don't belong in the history. Neither do folders you can rebuild at any time, such as \`node_modules\`.
+        scene("Things Git must never see", `Some things don't belong in a diary that others may read one day. Passwords, for example. They often lie in a file called \`.env\`. And folders you can get back at any time, such as \`node_modules\`, where downloaded packages lie.
 
 Write their names into a file called \`.gitignore\`, and Git looks past them.`, { v: "git", start: [...TWO, 'echo "DB_PASSWORD=mango" > .env'], task: "Make Git ignore .env, and commit the .gitignore file.", goal: ["ignored:.env", "file:.gitignore", "clean"], tips: ['echo ".env" > .gitignore', "git add .gitignore", 'git commit -m "Keep secrets out of the repository"'] }, "Ignore secrets before the first commit, not after."),
         ask("You pushed a password to GitHub, then deleted the file in a new commit. Are you safe?", ["No, it's still in the history, so change the password", "Yes, the file is gone", "Yes, after five minutes", "Only if the repository has no stars"], "Every old commit still contains it. Treat the password as known and replace it."),
@@ -80,6 +103,9 @@ Write their names into a file called \`.gitignore\`, and Git looks past them.`, 
     ] },
     { name: "Undo without fear", goal: "Three kinds of undo, and which one is safe when.", art: "gear", chapters: [
       { slug: "restore", title: "Take it back", hook: "You broke something a minute ago. Nothing is committed yet.", steps: [
+        scene("An elbow on the keyboard", `You're working on the home page. The phone rings, you turn round, and your elbow lands on the keyboard. Now there are forty strange letters in the file, and you've saved it.
+
+Nothing has been committed since then. That's good news: the last good version still lies safely on the shelf. You only have to take it down.`),
         scene("Throw away what's on the table", `You tried something, and now the page is broken. You want the file back as it was.
 
 \`git restore\` takes it from the box and puts it on the table. Careful: what you throw away here was never saved, so it's gone for good.`, { v: "git", start: [...TWO, 'echo "oops, everything is broken" > index.html'], task: "Bring index.html back to the saved version.", goal: ["clean", "exactly:2"], tips: ["git status", "git restore index.html", "cat index.html"] }, "restore is one of the few commands that can really lose work."),
@@ -101,13 +127,16 @@ Write their names into a file called \`.gitignore\`, and Git looks past them.`, 
         ask("Which of these can you not get back with Git?", ["Changes you never committed, staged or stashed", "The commit before last", "A merged branch", "An old version of a file"], "Git can only return what you once gave it."),
       ] },
       { slug: "rewind", title: "Rewind the last commit", hook: "A typo in the message, a forgotten file, or a commit that came too early.", steps: [
+        scene("The letter is closed, but not posted", `You've written a letter, closed the envelope, and then you see it: you forgot to put in the photo. No problem. It's still on your desk. You open it, add the photo, and close it again.
+
+A commit you haven't shared with anyone is just like that. It's yours alone, so you may still make it better.`),
         scene("Fix the last one", `You committed, and one second later you see the typo. Or a file is missing.
 
 \`git commit --amend\` replaces the last commit with a better one. Look at the picture: the old one isn't changed. A new one takes its place.`, { v: "git", start: [...FIRST, 'echo "<p>Call us</p>" > contact.html', 'echo "p { color: navy }" > style.css', "git add contact.html", 'git commit -m "Ad contcat page"'], task: "Add the forgotten style.css to the last commit and give it the message \"Add contact page\".", goal: ["exactly:2", "file:style.css", "has:Add contact page", "clean"], tips: ["git add style.css", 'git commit --amend -m "Add contact page"'] }),
-        scene("Move the pointer back", `A branch is only a pointer to a commit. \`git reset\` moves that pointer. \`HEAD~1\` means: one before now.
+        scene("Move the pointer back", `Think of a bookmark. It shows the page you're on, and you can put it one page back. Git has a bookmark too, named \`main\`, and it lies on your newest commit. \`git reset\` moves it. \`HEAD~1\` means: one before now.
 
 What happens to your work depends on one word. Try \`--soft\`: the commit is gone, and its content is back in the box.`, { v: "git", start: [...TWO, 'echo "<p>Half done</p>" > about.html', "git add .", 'git commit -m "Add about page"'], task: "Undo the last commit, but keep about.html staged.", goal: ["exactly:2", "staged:about.html"], tips: ["git reset --soft HEAD~1", "git status"] }),
-        scene("Soft, mixed, hard", `All three move the pointer. They differ in what else they clean up.`, { v: "cards", items: [["--soft", "Only the pointer moves. Your changes are in the box."], ["--mixed, the default", "Pointer and box. Your changes are on the table."], ["--hard", "Pointer, box and table. Your changes are gone from all three."]] }, "soft: box. mixed: table. hard: nowhere."),
+        scene("Soft, mixed, hard", `All three move the bookmark, also called the *pointer*. They differ in what else they clean up.`, { v: "cards", items: [["--soft", "Only the pointer moves. Your changes are in the box."], ["--mixed, the default", "Pointer and box. Your changes are on the table."], ["--hard", "Pointer, box and table. Your changes are gone from all three."]] }, "soft: box. mixed: table. hard: nowhere."),
         ask("You want to undo the last commit and keep working on its files. What don't you use?", ["git reset --hard HEAD~1", "git reset --soft HEAD~1", "git reset HEAD~1", "git commit --amend"], "--hard also takes the files off your table."),
         scene("Three small ones into one", "\"Try\", \"try again\", \"now it works\". Nobody wants to read that. As long as you haven't pushed, you can make one good commit out of it.\n\nGo back three steps with `--soft`. The content of all three then lies in the box, and you save it once.", { v: "git", start: [...FIRST, 'echo "<form></form>" > login.html', "git add .", 'git commit -m "try"', 'echo "<form>Name</form>" > login.html', 'git commit -am "try again"', 'echo "<form>Name, password</form>" > login.html', 'git commit -am "now it works"'], task: "Turn the last three commits into a single one.", goal: ["exactly:2", "file:login.html", "clean", "hasnt:try"], tips: ["git reset --soft HEAD~3", 'git commit -m "Add a login form"'] }, "Messy while you work, tidy before you share."),
         ask("You have changes that were never committed, and then you do a hard reset. What can the reflog bring back?", ["The commits, but not those changes", "Everything", "Nothing at all", "Only the changes, not the commits"], "The reflog knows places HEAD has been. What was never in a commit has no such place."),
@@ -122,6 +151,11 @@ The lost commit is still there, pale in the picture. Find its id and go back to 
         ask("Which undo keeps the changes staged?", ["git reset --soft HEAD~1", "git reset --hard HEAD~1", "git restore .", "git stash drop"], "Only the pointer moves, the box stays full."),
       ] },
       { slug: "revert", title: "Undo in public", hook: "Others already have your commit. You can't simply make it disappear.", steps: [
+        scene("The notice on the board", `Meera ma'am hung up a notice: *Class starts at 5.* Thirty students have already copied it into their notebooks. Then she sees that it should say 6.
+
+Taking the notice down doesn't help. The wrong time is in thirty notebooks. So she hangs a second one beside it: *Correction: class starts at 6.*
+
+As soon as others have your commit, you do the same.`),
         scene("Don't tear pages out", `Once a commit is shared, others have built on it. If you remove it, your history and theirs no longer fit together.
 
 So you do what a bookkeeper does. You don't tear out the page. You write a new line that cancels the wrong one. That's \`git revert\`.`, { v: "git", start: [...SHARED, 'echo "<marquee>SALE</marquee>" > banner.html', "git add .", 'git commit -m "Add a blinking banner"', "git push"], task: "Undo the banner with a new commit, and push it.", goal: ["exactly:4", "nofile:banner.html", "pushed:main"], tips: ["git revert HEAD", "git push"] }, "Private: reset. Public: revert."),
@@ -141,7 +175,12 @@ So you do what a bookkeeper does. You don't tear out the page. You write a new l
     ] },
     { name: "Parallel worlds", goal: "Try something big without touching what works, and bring it home.", art: "tree", chapters: [
       { slug: "branches", title: "A world of your own", hook: "Try a wild idea. If it fails, nobody will ever know.", steps: [
-        scene("A branch is a name tag", `Many think a branch is a copy of all files. It isn't. It's a name tag that sticks on one commit and moves along when you save.
+        scene("The rough notebook", `At school you had two notebooks. In the *fair* one stood only what was right. In the *rough* one you could cross out, try things and draw in the corner.
+
+Now you'd like to try a completely new menu for Meera ma'am's site. It may take three days, and it may fail. But the site has to work the whole time.
+
+So you need a rough notebook for your project. In Git, that's a *branch*.`),
+        scene("A branch is a name tag", `Our picture has one weak point: a second notebook has to be copied, and a branch doesn't. It's only a name tag that sticks on one commit and moves along when you save.
 
 That's why making one takes no time, even in a huge project. Watch the labels in the picture.`, { v: "git", start: TWO, task: "Make a branch named menu and switch to it.", goal: ["branch:menu", "on:menu"], tips: ["git switch -c menu", "git branch"] }, "git switch -c name: make it and go there."),
         scene("Save in the new world", `You're on \`menu\` now. Commit something, and look: only the tag \`menu\` moves on. \`main\` stays where it was.`, { v: "git", start: [...TWO, "git switch -c menu"], task: "Commit a new file menu.html on the branch menu.", goal: ["on:menu", "file:menu.html", "exactly:3", "clean"], tips: ['echo "<nav>Menu</nav>" > menu.html', "git add .", 'git commit -m "Add a menu"'] }),
@@ -159,6 +198,9 @@ That's why making one takes no time, even in a huge project. Watch the labels in
         ask("Why not simply work on main?", ["main should always work, so that it can go live", "main is read-only", "main is slower", "Git charges for main"], "Half-finished things stay in their own world until they're ready."),
       ] },
       { slug: "merge", title: "Two worlds become one", hook: "The idea worked. Bring it home.", steps: [
+        scene("From rough to fair", `The new menu is finished, and Meera ma'am loves it. At school you would now copy the answer from the rough notebook into the fair one, neatly, line by line.
+
+Git does the copying for you. It takes everything your branch has and brings it into \`main\`, the fair notebook of the project. That's a *merge*.`),
         scene("When nothing happened at home", `Your branch is ready, and nobody has touched \`main\` meanwhile. Then there's nothing to mix. Git just moves the tag \`main\` forward. It's called a *fast-forward*.
 
 Go to the branch that should *receive*, and name the one that should come in.`, { v: "git", start: SPLIT, task: "Bring the branch menu into main.", goal: ["on:main", "file:menu.html", "exactly:3", "straight"], tips: ["git merge menu"] }, "Stand on the receiver, name the giver."),
@@ -181,6 +223,11 @@ The result is a commit with *two parents*. You can see it in the picture.`, { v:
         ask("From where does Git compare both sides?", ["From the last commit they have in common", "From the very first commit", "From the newest one", "From GitHub"], "That's called the merge base."),
       ] },
       { slug: "conflicts", title: "When both are right", hook: "CONFLICT isn't an error. It's a question, and only you can answer it.", steps: [
+        scene("Seven or eight?", `Two sisters are writing the invitation to a wedding, each on her own copy. One writes: *Dinner at 7.* The other writes: *Dinner at 8.*
+
+Their brother should make one card out of both. He can't work out the right time by looking harder. And if he simply picks one, half of the guests may come too early. So he does the only sensible thing: he asks.
+
+Git is that brother.`),
         scene("Why Git asks", `Two people changed the *same place* in different ways. Git could guess, but a wrong guess would be worse than a question. So it stops and shows you both.`, { v: "lines", title: "index.html during a conflict", rows: [["<<<<<<< HEAD", "From here: what you have"], ["<h1>Welcome to Indore</h1>", "Your version"], ["=======", "The border"], ["<h1>Learn to code</h1>", "Their version"], [">>>>>>> title", "Up to here: what came in"]] }),
         ask("When does a conflict happen?", ["Both sides changed the same place differently", "Two people work on the same day", "Two files have the same size", "Someone forgot to push"], "Different files, or places far apart in one file, are joined without a question."),
         scene("Solve your first one", `Three steps: write the file the way it should be, without the markers. Say with \`git add\` that it's solved. Finish with \`git commit\`.
@@ -201,9 +248,14 @@ You decide what's right: yours, theirs, or something new made of both.`, { v: "g
     ] },
     { name: "Working together", goal: "Share your work, take in others', and never be afraid of a red message.", art: "rocket", chapters: [
       { slug: "remote", title: "A second home", hook: "Your laptop falls into the tea. Is your work gone?", steps: [
+        scene("Tea on the keyboard", `It took one second. The glass fell over, the tea ran between the keys, and the screen went dark.
+
+All your careful commits were on this laptop. Only on this laptop. If you're lucky, there's a second copy somewhere else.
+
+And there's more good news: your friend Riya wants to help with Meera ma'am's site. For that, too, the project needs a place both of you can reach.`),
         scene("Git isn't GitHub", `*Git* is the tool on your computer. *GitHub* is a website that keeps a second copy, so that others can reach it.
 
-Such a copy is a *remote*. The first one is usually named \`origin\`. Sending is *push*, fetching is *pull*.`, { v: "wire", actors: [["You", "laptop"], ["origin", "cloud"], ["Riya", "laptop"]], steps: [[0, 1, "push", "Your commits go up."], [1, 2, "clone", "Riya gets the whole project, with its full history."], [2, 1, "push", "She sends her commits."], [1, 0, "pull", "You bring them to your laptop."]] }),
+Think of a photo on your phone, and the same photo in the cloud. Such a second home is a *remote*. The first one is usually named \`origin\`. Sending is *push*, fetching is *pull*.`, { v: "wire", actors: [["You", "laptop"], ["origin", "cloud"], ["Riya", "laptop"]], steps: [[0, 1, "push", "Your commits go up."], [1, 2, "clone", "Riya gets the whole project, with its full history."], [2, 1, "push", "She sends her commits."], [1, 0, "pull", "You bring them to your laptop."]] }),
         scene("Connect and send", `Tell Git once where the second home is. Then push. With \`-u\` it remembers the connection, so afterwards a plain \`git push\` is enough.`, { v: "git", start: TWO, task: "Connect origin and push main.", goal: ["remote", "pushed:main"], tips: ["git remote add origin git@github.com:you/project.git", "git push -u origin main"] }, "-u only the first time."),
         ask("Your commit isn't on GitHub. Why?", ["You committed but didn't push", "GitHub is closed at night", "Commits need a week", "The message was too short"], "A commit lives on your computer until you push it."),
         scene("Look first, then take", `\`git fetch\` asks what's new and moves only the tag \`origin/main\`. Your own files stay as they are. \`git pull\` is fetch and merge in one.
@@ -220,6 +272,11 @@ Riya has sent something. Fetch it, look at the picture, then bring it in.`, { v:
         ask("What is origin?", ["The usual name of the first remote", "The first commit", "The main branch", "Your user name"], "Just a short name for a long address."),
       ] },
       { slug: "team", title: "The red word: rejected", hook: "You push, and GitHub says no. It's right, and you can fix it in one minute.", steps: [
+        scene("One register, two pens", `In Meera ma'am's office lies one attendance register. You copied the page this morning to add your students at home. In the evening you want to put your page back, but Riya has written new names into the register meanwhile.
+
+If you simply swap the page for yours, her names are gone. So first you add her names to your page, and then you put it back.
+
+GitHub makes sure that nobody forgets this.`),
         scene("Somebody was faster", `You both started from the same commit. Riya pushed first. If GitHub took yours now, hers would be lost. So it refuses.
 
 Bring her work in first, then push again.`, { v: "git", start: [...SHARED, 'teammate about.html "<p>About us</p>"', 'echo "<p>Call us</p>" > contact.html', "git add .", 'git commit -m "Add contact page"'], task: "Get your commit onto origin without losing Riya's.", goal: ["pushed:main", "file:about.html", "file:contact.html"], tips: ["git push", "git pull", "git push"] }, "Rejected? Pull, then push."),
@@ -238,7 +295,12 @@ Bring her work in first, then push again.`, { v: "git", start: [...SHARED, 'team
         ask("Two people work on two different files and both push. What does the second one do?", ["Pull, which merges without a conflict, then push", "Start from the beginning", "Delete the first one's file", "Wait a day"], "Different files are joined without a question."),
       ] },
       { slug: "clean-line", title: "A straight line", hook: "Rebase has a bad name. It's simply: pretend I started today.", steps: [
-        scene("Start again from here", `Your branch began last week, and \`main\` has moved on. *Merge* ties both lines together with a knot. *Rebase* lifts your commits and puts them on top of the newest \`main\`.
+        scene("How do you tell the story?", `Somebody asks about your trip to Goa. You could tell it exactly as it was: "First we took the train, no wait, before that Riya bought the tickets, and in between I was packing..." Or you tell it in a clean line, one thing after the other.
+
+Both are true. The second is easier to follow.
+
+With Git you have the same choice. *Merge* tells it as it was. *Rebase* tells it in a straight line.`),
+        scene("Start again from here", `Your branch \`menu\` began last week, and \`main\` has moved on. *Merge* ties both lines together with a knot. *Rebase* lifts your commits and puts them on top of the newest \`main\`.
 
 Look closely: they get new ids. They're copies. The old ones turn pale.`, { v: "git", start: [...SPLIT, 'echo "<p>Call us</p>" > contact.html', "git add .", 'git commit -m "Add contact page"', "git switch menu"], task: "Put the branch menu on top of the newest main.", goal: ["on:menu", "straight", "file:contact.html", "file:menu.html", "exactly:4"], tips: ["git rebase main", "git log --oneline"] }, "Merge keeps the story as it was. Rebase tells it more simply."),
         ask("What's the golden rule of rebase?", ["Never rebase commits that others already have", "Only rebase on Mondays", "Always rebase main", "Rebase needs the internet"], "They'd have the old ones, you the copies, and everything would exist twice."),
@@ -249,7 +311,9 @@ The branch \`redesign\` has two commits. Only the fix should go into \`main\`.`,
         scene("Pull without a knot", "You and Riya both have a new commit. A plain `git pull` would tie a knot for that. With `--rebase`, yours is simply put behind hers.", { v: "git", start: [...SHARED, 'echo "<footer>Indore</footer>" > footer.html', "git add .", 'git commit -m "Add a footer"', 'teammate team.html "<h1>Our team</h1>"'], task: "Bring in Riya's commit without a knot, and push yours.", goal: ["straight", "pushed:main", "file:team.html", "file:footer.html"], tips: ["git pull --rebase", "git push"] }),
         scene("Tidy up before you show it", "`git rebase -i HEAD~4` opens a list of your last four commits. You write a word before each, and Git carries it out. Only for commits nobody else has.", { v: "lines", title: "The list", rows: [["pick 1a2b3c4 Add a login form", "Keep it."], ["fixup 2b3c4d5 typo", "Melt it into the one above, without its message."], ["reword 3c4d5e6 stuff", "Keep it, but with a better message."], ["drop 4d5e6f7 print test", "Leave it out."]] }),
         ask("In the middle of a rebase there's a conflict and you want out. What do you type?", ["git rebase --abort", "git push --force", "git init", "rm -rf .git"], "Like with a merge, there's an emergency exit. Everything is then as it was before."),
-        scene("What you can do now", `You can save, undo, branch, merge, solve conflicts and work with others. That's nearly everything developers do with Git on a normal day.
+        scene("What you can do now", `Think back to the night with the broken website. Today you'd type one line and go to bed.
+
+You can save, undo, branch, merge, solve conflicts and work with others. That's nearly everything developers do with Git on a normal day.
 
 The rest you look up when you need it. And if something looks terrible: \`git status\`, breathe, \`git reflog\`.`),
       ], test: [
@@ -262,9 +326,12 @@ The rest you look up when you need it. And if something looks terrible: \`git st
     ] },
     { name: "In the real world", goal: "A real team, a robot that tests, and the calm way through a bad day.", art: "robot", chapters: [
       { slug: "pull-request", title: "Your first pull request", hook: "First day at work. “Could you fix the typing mistake on the home page?” Here we go.", steps: [
-        scene("One small task, the whole way", `The ticket says: *"Wellcome" on the home page, please repair.* One letter. But the way it goes live is the same as for a big feature, so it's perfect for learning.
+        scene("The site got you a job", `Meera ma'am's website has been online for some months. One of the parents runs a small company, liked it, and asked who made it. Today is your first day there, and Riya sits at the next desk.
 
-You never push to \`main\` yourself. You bring a branch, and you knock.`, { v: "wire", actors: [["You", "laptop"], ["GitHub", "cloud"], ["Riya", "user"]], steps: [[0, 1, "push the branch", "Your work lies next to main, not in it."], [0, 1, "open a pull request", "You ask: may this come in?"], [2, 1, "review", "Riya reads the changed lines and writes what she thinks."], [2, 1, "merge", "Now it's in main, with two pairs of eyes on it."]] }, "One task, one branch, one pull request."),
+Here, thousands of customers use the shop every day. A mistake isn't seen by one kind teacher, but by all of them. So nobody works on it alone, and every change is read by a second person before it goes out.`),
+        scene("One small task, the whole way", `In a company, each small job is written on a note, called a *ticket*. Yours says: *"Wellcome" on the home page, please repair.* One letter. But the way it goes live is the same as for a big feature, so it's perfect for learning.
+
+You never push to \`main\` yourself. You bring a branch, and you knock. That knock is a *pull request*: please pull my work in.`, { v: "wire", actors: [["You", "laptop"], ["GitHub", "cloud"], ["Riya", "user"]], steps: [[0, 1, "push the branch", "Your work lies next to main, not in it."], [0, 1, "open a pull request", "You ask: may this come in?"], [2, 1, "review", "Riya reads the changed lines and writes what she thinks."], [2, 1, "merge", "Now it's in main, with two pairs of eyes on it."]] }, "One task, one branch, one pull request."),
         scene("Branch, fix, push", "Do your part. The name of the branch says what it's about: `fix/typo`. Then repair `index.html`, commit, and push the branch.", { v: "git", start: ["git init", 'echo "<h1>Wellcome</h1>" > index.html', "git add .", 'git commit -m "Add the home page"', "git remote add origin git@github.com:team/shop.git", "git push -u origin main"], task: "Fix the word on a branch named fix/typo, and push that branch.", goal: ["on:fix/typo", "exactly:2", "clean", "pushed:fix/typo"], tips: ["git switch -c fix/typo", 'echo "<h1>Welcome</h1>" > index.html', 'git commit -am "Fix the spelling of Welcome"', "git push -u origin fix/typo"] }, "GitHub now shows a button: Compare and pull request."),
         scene("Say what, why and how to check", "Riya has six other things to do today. Three lines help her to say yes quickly.", { v: "lines", title: "The text of your pull request", rows: [["Fix the spelling of Welcome", "The title. What does it do?"], ["A customer wrote to us about it.", "Why? Nobody has to guess."], ["Open the home page and read the heading.", "How can she check it?"], ["Closes #128", "GitHub closes ticket 128 by itself when this is merged."]] }),
         ask("Riya asks for a small change. What do you do?", ["Commit on the same branch and push again", "Open a new pull request", "Delete the branch and start again", "Push it straight to main"], "The pull request belongs to the branch. New commits appear in it by themselves."),
@@ -282,7 +349,10 @@ Go to \`main\`, get the news, and delete the branch. With \`-d\` Git will hesita
         ask("How does new work from main get into your branch?", ["Fetch, then merge origin/main into your branch", "Merge your branch into main and back", "Make the branch again by hand", "It comes by itself every night"], "Then you see on your own branch whether everything still fits."),
       ] },
       { slug: "robot", title: "The robot that checks", hook: "“It works on my machine!” The robot has another machine. That's exactly why it's useful.", steps: [
-        scene("A helper who never gets tired", `After every push, a fresh computer somewhere fetches your code, installs everything, and runs the tests. If one fails, there's a red cross at your pull request, and it can't be merged.
+        scene("Somebody has to taste it", `Before the food goes out to two hundred wedding guests, one person tastes every pot. Not because the cook is bad. Because everyone forgets the salt some day.
+
+In your company, changes go out several times a day. Nobody wants to test everything by hand each time. So the tasting is done by a robot. It never gets bored, and it never says "it'll be fine".`),
+        scene("A helper who never gets tired", `A *test* is a small program that checks another one: "2 umbrellas for ₹300 must make ₹600." After every push, a fresh computer somewhere fetches your code, installs everything, and runs all the tests. If one fails, there's a red cross at your pull request, and it can't be merged.
 
 That's called *CI*, continuous integration. On GitHub the helper is named *Actions*, and it's free for public projects.`, { v: "order", items: ["You push your branch", "A fresh computer starts", "It fetches your code", "It installs the packages", "It runs the tests", "Green tick or red cross", "Riya can merge"] }, "The robot does every step, every time."),
         scene("Telling it what to do", "One file in your project is enough. It lies at `.github/workflows/check.yml`. Read it like a note to a helper.", { v: "lines", title: "check.yml", rows: [["on: pull_request", "When? With every pull request."], ["runs-on: ubuntu-latest", "Where? On a fresh Linux computer."], ["- uses: actions/checkout@v7", "Fetch the code."], ["- uses: actions/setup-node@v7", "Get Node ready."], ["- run: npm ci", "Install exactly what's in the lock file."], ["- run: npm test", "Run the tests. If they fail, it stops here."]] }),
@@ -304,6 +374,11 @@ But what if a bad version slips through? Then \`main\` gets a commit that does t
         ask("A bad version is live. Which way back keeps the history honest?", ["git revert, then push", "Delete the repository", "git reset --hard and push --force on main", "Wait until Monday"], "Revert adds the opposite. Nobody's copy breaks, and everyone sees what happened."),
       ] },
       { slug: "detective", title: "Detective work", hook: "Yesterday the sum was right. Today it isn't. 300 commits lie in between. Who was it?", steps: [
+        scene("One dead bulb", `It's Diwali. You plug in the long string of lights, and it stays dark. One of a hundred bulbs is broken, and on this old string that's enough to switch off all of them.
+
+Do you test all hundred? Better: test up to the middle. If the first half is fine, the mistake is in the second. Then take the middle of that. After seven tests, you're holding the bad bulb in your hand.
+
+Remember this trick. In a few minutes you'll find a bug with it.`),
         scene("Ask before you delete", `You find \`wait = 30\` in the payment code. Thirty seconds? That looks silly, so away with it?
 
 Stop. Somebody had a reason. \`git blame\` shows which commit wrote each line, and \`git show\` opens that commit. The name is unkind, the purpose isn't: you're looking for the *why*.`, { v: "git", start: ["git init", 'echo "price = 100\\nwait = 5" > pay.py', "git add .", 'git commit -m "Add payment"', 'echo "price = 100\\nwait = 30" > pay.py', 'git commit -am "Wait 30 seconds, the bank blocked us"', 'echo "<h1>Shop</h1>" > index.html', "git add .", 'git commit -m "Add the shop page"'], task: "Find the commit that wrote wait = 30, and put a tag named reason on it.", goal: ["tagged:reason=Wait 30 seconds, the bank blocked us"], tips: ["git blame pay.py", "git show HEAD~1", "git tag reason HEAD~1"] }, "A good message saves somebody two years later. Often yourself."),

@@ -6,7 +6,7 @@ import { cx, LinkButton, Ring } from "../ui";
 import { WORLD } from "./world";
 
 /** The map of a course: its levels on one winding way. Each row runs the other way round, so the way never breaks. */
-export function PathMapView({ p, children }: { p: PathMap; /** Something of its own, between the top and the levels. */ children?: React.ReactNode }) {
+export function PathMapView({ p, children, end }: { p: PathMap; /** Something of its own, between the top and the levels. */ children?: React.ReactNode; /** What waits at the end of the way. */ end?: React.ReactNode }) {
   const w = WORLD[p.id];
   return (
     <>
@@ -24,6 +24,7 @@ export function PathMapView({ p, children }: { p: PathMap; /** Something of its 
               <span className="min-w-0 pt-1 lg:pt-3"><span className={cx("block text-lg leading-snug font-semibold", s.open ? "group-hover:text-brand-strong" : "text-muted")}>{s.name}</span><span className="mt-1 block text-base text-muted">{s.about}</span>{now && <span className="mt-2 inline-block rounded-full bg-gold-soft px-3 py-0.5 text-sm font-semibold text-gold">You are here</span>}{s.best !== null && <span className="num mt-1 block text-sm font-medium">Best: {Math.round(s.best * 100)}%</span>}</span></>, cl = "flex gap-5 lg:flex-col lg:items-center lg:px-2 lg:text-center";
               return <li key={s.key} className={cx("relative", back && ["lg:order-4", "lg:order-3", "lg:order-2", "lg:order-1"][k])}>{s.open ? <Link href={`/course/${p.id}/${s.key}`} className={cx("group rounded-2xl", cl)}>{body}</Link> : <div className={cl}>{body}</div>}</li>; })}</ol></div>
         </li>; })}</ol>
+      {end}
     </>
   );
 }

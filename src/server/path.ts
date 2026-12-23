@@ -8,16 +8,16 @@ import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
 
 /** One record for each person and course. `tries` counts the tests taken, which also decides which questions come next time. */
-interface JourneyDoc { _id: string; done: Done; tries: Record<string, number>; at: Date }
+interface JourneyDoc { _id: string; done: Done; tries: Record<string, number>; at: Date; /** When the last test was passed. Missing for those who finished before this was kept. */ finishedAt?: Date }
 /** What the guide said about a scene. Everybody who presses the same button gets it, so the free AI limit lasts for a whole class. */
 interface GuideDoc { _id: string; text: string; at: Date }
 const model = <D>(name: string, schema: Schema, collection: string) => (mongoose.models[name] ?? mongoose.model(name, schema, collection)) as unknown as Model<D>;
-export const Journey = model<JourneyDoc>("Journey", new Schema({ _id: String, done: Schema.Types.Mixed, tries: Schema.Types.Mixed, at: Date }, { minimize: false }), "journeys");
+export const Journey = model<JourneyDoc>("Journey", new Schema({ _id: String, done: Schema.Types.Mixed, tries: Schema.Types.Mixed, at: Date, finishedAt: Date }, { minimize: false }), "journeys");
 export const GuideAnswer = model<GuideDoc>("GuideAnswer", new Schema({ _id: String, text: String, at: Date }), "guideanswers");
 
 export const pathOf = (id: string): Path | null => PATHS.find((p) => p.id === id) ?? null;
 export const journeyId = (user: string, path: PathId) => `${user}:${path}`;
-export const journeyOf = cache(async (user: string, path: PathId) => { const d = await Journey.findById(journeyId(user, path)).lean<JourneyDoc>(); return { done: d?.done ?? {}, tries: d?.tries ?? {} }; });
+export const journeyOf = cache(async (user: string, path: PathId) => { const d = await Journey.findById(journeyId(user, path)).lean<JourneyDoc>(); return { done: d?.done ?? {}, tries: d?.tries ?? {}, at: d?.at ?? null, finishedAt: d?.finishedAt ?? null }; });
 
 const clean = (p: Path) => ({ id: p.id, name: p.name, line: p.line, about: p.about, art: p.art, guide: p.guide });
 /** All courses, for the page that lists them. */

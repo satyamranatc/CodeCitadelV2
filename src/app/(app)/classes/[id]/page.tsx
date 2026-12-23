@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Composer } from "@/components/announce";
 import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
+import { InviteLink } from "@/components/invite";
 import { RichInline } from "@/components/community";
 import { PostFiles, PostLinks } from "@/components/post-files";
 import { Comments, DeletePost } from "@/components/stream";
@@ -13,6 +14,7 @@ import { requirePageUser } from "@/lib/session";
 import type { AnnouncementDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
 import { classForPage } from "@/server/classes";
 import { commentsFor } from "@/server/comments";
+import { inviteQr, inviteUrl } from "@/server/invite";
 export const metadata: Metadata = { title: "Stream" };
 
 export default async function Stream({ params }: PageProps<"/classes/[id]">) {
@@ -25,9 +27,12 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
     Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
   ]);
-  const [names, comments] = await Promise.all([
+  // An archived class takes nobody in, so it has no invite.
+  const invites = canTeach && !batch.archivedAt;
+  const [names, comments, qr] = await Promise.all([
     User.find({ _id: { $in: posts.map((p) => p.createdBy) } }).select("name photo").lean<UserDoc[]>().then((u) => new Map(u.map((x) => [String(x._id), x]))),
     commentsFor(posts.map((p) => p._id), { id: user.id, canTeach }),
+    invites ? inviteQr(batch.code) : "",
   ]);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
@@ -72,7 +77,8 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
         {!posts.length && <Empty title="No announcements yet">{canTeach ? "Write above, or drop a photo, a PDF or a link anywhere on this page." : "Messages from your teacher will appear here."}</Empty>}
       </div>
       <aside className="min-w-0 space-y-5 max-lg:order-first">
-        {canTeach && <Panel className="flex items-center justify-between gap-3 p-3 pl-4 lg:block lg:p-5"><div className="max-lg:flex max-lg:items-baseline max-lg:gap-3"><h2 className="text-base! max-lg:font-medium! max-lg:text-muted">Class code</h2><p className="text-lg font-semibold tracking-[0.12em] lg:mt-2 lg:mb-4 lg:text-3xl">{batch.code}</p></div><CopyButton text={batch.code} label="Copy code" /></Panel>}
+        {canTeach && <Panel className="p-3 pl-4 lg:p-5"><div className="flex items-center justify-between gap-3 lg:block"><div className="max-lg:flex max-lg:items-baseline max-lg:gap-3"><h2 className="text-base! max-lg:font-medium! max-lg:text-muted">Class code</h2><p className="text-lg font-semibold tracking-[0.12em] lg:mt-2 lg:mb-4 lg:text-3xl">{batch.code}</p></div><CopyButton text={batch.code} label="Copy code" /></div>
+          {invites && <div className="mt-3 border-t border-line pt-3 lg:mt-5 lg:pt-5"><h2 className="text-base!">Invite link</h2><p className="mt-1 mb-3 text-sm text-muted">Anyone who opens it can sign in and join this class.</p><InviteLink url={inviteUrl(batch.code)} qr={qr} code={batch.code} name={batch.name} /></div>}</Panel>}
         <section className={cx("lg:overflow-hidden lg:rounded-2xl lg:border lg:border-line lg:bg-surface", !exams.length && !due.length && "max-lg:hidden")}><h2 className="text-base! max-lg:mb-2 lg:px-5 lg:pt-5 lg:pb-2">Coming up</h2>{exams.length || due.length ? <ul className="max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:scroll-px-4 max-lg:gap-3 max-lg:overflow-x-auto max-lg:px-4 max-lg:[scrollbar-width:none] sm:max-lg:-mx-8 sm:max-lg:scroll-px-8 sm:max-lg:px-8 lg:pb-2">{[
           ...exams.map((e) => ({ key: String(e._id), href: `/exams/${e._id}`, title: e.title, at: +new Date(e.startDate) > +now ? e.startDate : e.endDate ?? null, when: +new Date(e.startDate) > +now ? `Opens ${fmtDateTime(e.startDate)}` : e.endDate ? `Closes ${fmtDateTime(e.endDate)}` : "Open now" })),
           ...due.map((w) => ({ key: String(w._id), href: `/classes/${id}/classwork/${w._id}`, title: w.title, at: w.dueAt, when: `Due ${fmtDateTime(w.dueAt!)}` })),
