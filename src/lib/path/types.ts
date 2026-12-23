@@ -33,7 +33,7 @@ export interface Scene { kind: "scene"; title: string; say: string[]; stage?: St
 export interface Check { kind: "check"; q: string; a: string[]; why: string }
 export interface Chapter { slug: string; title: string; hook: string; steps: (Scene | Check)[]; test: Check[] }
 export interface Level { name: string; goal: string; art: ArtName; chapters: Chapter[] }
-export interface Path { id: PathId; name: string; line: string; about: string; art: ArtName; guide: string; levels: Level[] }
+export interface Path { id: PathId; name: string; line: string; about: string; art: ArtName; levels: Level[] }
 
 /** Short to write: a scene, its paragraphs split by an empty line. */
 export const scene = (title: string, say: string, stage?: Stage, keep?: string): Scene => ({ kind: "scene", title, say: say.trim().split(/\n\s*\n/).map((p) => p.trim().replace(/\s*\n\s*/g, " ")), ...(stage && { stage }), ...(keep && { keep }) });

@@ -5,7 +5,7 @@ import { hourInIndia } from "@/lib/format";
 import { cx } from "./ui";
 
 /** `fly` is for the one that walks about the site: its face in the air, with the movement left to whoever carries it. */
-export type Mood = "fly" | "calm" | "hop" | "spin" | "sneeze" | "juggle" | "dizzy" | "sleep" | "think" | "held" | "love" | "wink" | "star" | "startled" | "cool" | "sing" | "peek" | "poof" | "gone" | "twin" | "bubble" | "gold";
+export type Mood = "fly" | "run" | "calm" | "hop" | "spin" | "sneeze" | "juggle" | "dizzy" | "sleep" | "think" | "held" | "love" | "wink" | "star" | "startled" | "cool" | "sing" | "peek" | "poof" | "gone" | "twin" | "bubble" | "gold";
 /** Small things it does by itself, and how long each takes. */
 const ANTICS: [Mood, number][] = [["hop", 1100], ["spin", 1000], ["sneeze", 1500], ["juggle", 2600], ["cool", 2800], ["sing", 2800], ["peek", 2600], ["poof", 1700], ["twin", 2600], ["bubble", 2400], ["wink", 900], ["star", 1400]];
 const pick = <X,>(list: readonly X[]) => list[Math.floor(Math.random() * list.length)]!;
@@ -33,7 +33,7 @@ function Mouth({ mood }: { mood: Mood }) {
   if (["sneeze", "dizzy", "sing", "startled"].includes(mood)) return <ellipse className={mood === "sing" ? "ae-la" : undefined} cx="60" cy="77" rx="3.6" ry="4.4" fill={INK} />;
   if (mood === "sleep" || mood === "think" || mood === "bubble") return <circle cx="60" cy="76" r="2.2" fill={INK} />;
   if (mood === "held") return <path d="M53 78q3.5-4 7 0t7 0" fill="none" stroke={INK} strokeWidth="2.6" strokeLinecap="round" />;
-  if (["love", "hop", "gold", "star", "fly"].includes(mood)) return <><path d="M52.5 73.500h15q-1 8.5-7.5 8.500t-7.5-8.500z" fill={INK} /><path d="M56 80q4-3 8 0-4 3.4-8 0z" fill="#ff8fb5" /></>;
+  if (["love", "hop", "gold", "star", "fly", "run"].includes(mood)) return <><path d="M52.5 73.500h15q-1 8.5-7.5 8.500t-7.5-8.500z" fill={INK} /><path d="M56 80q4-3 8 0-4 3.4-8 0z" fill="#ff8fb5" /></>;
   return <path d={mood === "cool" ? "M55 76q6 4 11-2" : "M54 74q6 7 12 0"} fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" />;
 }
 /** The drawing: a little crystal A with a ribbon for arms, like Aethria's picture. */

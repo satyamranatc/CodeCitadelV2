@@ -19,7 +19,7 @@ export const pathOf = (id: string): Path | null => PATHS.find((p) => p.id === id
 export const journeyId = (user: string, path: PathId) => `${user}:${path}`;
 export const journeyOf = cache(async (user: string, path: PathId) => { const d = await Journey.findById(journeyId(user, path)).lean<JourneyDoc>(); return { done: d?.done ?? {}, tries: d?.tries ?? {}, at: d?.at ?? null, finishedAt: d?.finishedAt ?? null }; });
 
-const clean = (p: Path) => ({ id: p.id, name: p.name, line: p.line, about: p.about, art: p.art, guide: p.guide });
+const clean = (p: Path) => ({ id: p.id, name: p.name, line: p.line, about: p.about, art: p.art });
 /** All courses, for the page that lists them. */
 export async function journeys(user: ReadyUser) {
   const rows = await Journey.find({ _id: { $in: PATHS.map((p) => journeyId(user.id, p.id)) } }).lean<JourneyDoc[]>(), by = new Map(rows.map((r) => [r._id, r]));

@@ -11,7 +11,7 @@ const code = (d: Omit<Code, "w">): Draw => ({ w: "code", ...d });
 const PAGE = ["<h1>My first page</h1>", "<p>Hello, world!</p>"], HELLO = ['name = "Asha"', 'print("Hello", name)'];
 
 export const VSCODE: Path = {
-  id: "vscode", name: "VS Code", art: "editor", guide: "Cody", line: "From a new laptop to your first program",
+  id: "vscode", name: "VS Code", art: "editor", line: "From a new laptop to your first program",
   about: "You have a laptop and have never written code? Start here. Every step has a picture, for Windows and for Mac. You install the editor, write a page, run Python and fix your own mistakes.",
   levels: [
     { name: "Set up your laptop", goal: "Files, folders, and VS Code on your computer.", art: "browser", chapters: [

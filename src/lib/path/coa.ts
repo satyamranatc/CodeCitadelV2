@@ -1,7 +1,7 @@
 import { ask, scene, type Path } from "./types";
 
 export const COA: Path = {
-  id: "coa", name: "Computer Architecture", art: "chip", guide: "Chip", line: "Open the machine and build it again",
+  id: "coa", name: "Computer Architecture", art: "chip", line: "Open the machine and build it again",
   about: "It begins with two friends, two roofs and a torch. From there we build a whole computer, one small step after the other. You flip the switches, wire the parts and run the machine yourself. No knowledge needed.",
   levels: [
     { name: "Only on and off", goal: "How two states are enough for numbers, letters and pictures.", art: "blocks", chapters: [

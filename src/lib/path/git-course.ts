@@ -8,7 +8,7 @@ const SPLIT = [...TWO, "git switch -c menu", 'echo "<nav>Menu</nav>" > menu.html
 const CASE = ["git init", 'echo "price * qty" > sum.js', "git add .", 'git commit -m "Count the sum"', "git tag v1.0", ...["Add a header", "Add a footer"].flatMap((m, i) => [`echo "${m}" > page${i}.html`, "git add .", `git commit -m "${m}"`]), 'echo "price + qty" > sum.js', 'git commit -am "Tidy up the code"', ...["Add contact", "New colours"].flatMap((m, i) => [`echo "${m}" > more${i}.html`, "git add .", `git commit -m "${m}"`])];
 
 export const GIT: Path = {
-  id: "git", name: "Git", art: "tree", guide: "Branch", line: "Never lose your work again",
+  id: "git", name: "Git", art: "tree", line: "Never lose your work again",
   about: "You make a website for a small computer class in Indore, and one night it breaks. From there we go step by step, from zero. You type everything yourself in a safe terminal, and a living picture shows what each command does.",
   levels: [
     { name: "Save points", goal: "Take a snapshot of your work, and find your way back to it.", art: "books", chapters: [

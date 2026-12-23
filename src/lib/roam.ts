@@ -3,16 +3,21 @@
 /** Only pages people browse. Never where somebody writes, reads something long, takes an exam, is in a class or is talking to someone. */
 const OPEN = [
   /^\/$/, /^\/(dashboard|classes|exams|community|news|practice|problems|roadmap|notes|learn|projects|leaderboard|results|timetable|career|communication|lectures|data-lab|settings|certificates|labs)$/,
-  /^\/classes\/[a-f\d]{24}(\/(classwork|people|grades|syllabus|lectures))?$/, /^\/notes\/[\w-]+$/, /^\/learn\/[\w-]+$/, /^\/community\/(groups|activity)$/,
+  /^\/classes\/[a-f\d]{24}(\/(classwork|people|grades|syllabus|lectures))?$/, /^\/notes\/[\w-]+$/, /^\/(learn|course)\/[\w-]+$/, /^\/community\/(groups|activity)$/,
 ];
 export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
 
-export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock";
-export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock"];
+export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove";
+/** The wild ones: it runs, vanishes, and plays with the cards and buttons themselves. */
+export const WILD: Scene[] = ["dash", "vanish", "surf", "wave", "tickle", "shove"];
+export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock", ...WILD];
+const NEEDS_TWO: Scene[] = ["hopper", "seek", "vanish", "wave", "shove"];
+/** How far a thing may tilt, in degrees, so that its corners never move more than `most` pixels, however wide it is. */
+export const tilt = (width: number, most = 5) => Math.min(3, (Math.asin(Math.min(1, (most * 2) / Math.max(1, width))) * 180) / Math.PI);
 /** Kept in this browser only. `away` is the days it was sent home. */
 export interface Memory { last: number; day: string; count: number; scenes: Scene[]; away: string[] }
 export const FRESH: Memory = { last: 0, day: "", count: 0, scenes: [], away: [] };
-const MINUTE = 60_000, MOST_A_DAY = 7;
+const MINUTE = 60_000, MOST_A_DAY = 15;
 
 /** How long until the next visit, or null for not today. Each visit in a day makes the next one rarer. `luck` is from 0 to 1. */
 export function nextVisit(m: Memory, now: number, today: string, luck: number): number | null {
@@ -20,11 +25,11 @@ export function nextVisit(m: Memory, now: number, today: string, luck: number): 
   if (m.away.includes(today) || (m.away.length >= 3 && now - Date.parse(m.away.at(-1)!) < 30 * 24 * 60 * MINUTE)) return null;
   const count = m.day === today ? m.count : 0;
   if (count >= MOST_A_DAY) return null;
-  return Math.max(0, m.last + (3 + count * 2) * MINUTE - now) + (25 + luck * 50) * 1000;
+  return Math.max(0, m.last + (1.5 + count) * MINUTE - now) + (10 + luck * 25) * 1000;
 }
 /** Something it hasn't done lately. */
 export function pickScene(m: Memory, luck: number, places: number): Scene {
-  const able = SCENES.filter((s) => places > 1 || !["hopper", "seek"].includes(s)), fresh = able.filter((s) => !m.scenes.slice(-4).includes(s)), from = fresh.length ? fresh : able;
+  const able = SCENES.filter((s) => places > 1 || !NEEDS_TWO.includes(s)), fresh = able.filter((s) => !m.scenes.slice(-4).includes(s)), from = fresh.length ? fresh : able;
   return from[Math.min(from.length - 1, Math.floor(luck * from.length))]!;
 }
 export const visited = (m: Memory, now: number, today: string, scene: Scene): Memory => ({ ...m, last: now, day: today, count: (m.day === today ? m.count : 0) + 1, scenes: [...m.scenes, scene].slice(-6) });

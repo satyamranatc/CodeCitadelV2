@@ -36,7 +36,7 @@ export function PathRoom({ v, from }: { v: PathRoomView; from: number }) {
       <header className="flex items-center gap-2 px-2 pt-2 sm:gap-4 sm:px-5 sm:pt-3"><Link href={home} aria-label={`Leave and go back to ${p.name}`} className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-surface"><X className="size-6" /></Link>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{v.title}<span className="ml-2 font-normal text-muted max-sm:hidden">Level {v.level.n}, {v.level.name}</span></p>
           <div role="progressbar" aria-label="Your place in this chapter" aria-valuemin={0} aria-valuemax={last + 1} aria-valuenow={result ? last + 1 : at + 1} className="mt-1.5 flex gap-1">{Array.from({ length: last + 1 }, (_, i) => <span key={i} className={cx("h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10", i === n && n > 0 && "ml-1.5")}><span className={cx("block h-full origin-left rounded-full transition-transform duration-500", i > n || !n ? "bg-gold-mark" : "bg-brand", i <= at || result ? "scale-x-100" : "scale-x-0")} /></span>)}</div></div>
-        {n > 0 && !testing && <Button variant="secondary" className="shrink-0 max-sm:px-3!" aria-expanded={g.open} onClick={() => g.setOpen(!g.open)}><MessageCircle aria-hidden className="size-5" />Ask {p.guide}</Button>}</header>
+        {n > 0 && !testing && <Button variant="secondary" className="shrink-0 max-sm:px-3!" aria-expanded={g.open} onClick={() => g.setOpen(!g.open)}><MessageCircle aria-hidden className="size-5" />Ask Aethria</Button>}</header>
       <main ref={main} className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-8">
         <AnimatePresence mode="wait" initial={false} custom={way}><m.div key={result ? "end" : at} initial={{ opacity: 0, x: way * 60, scale: 0.985 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: way * -40 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="grid min-h-full">
           {result ? <End r={result} v={v} home={home} again={() => { setResult(null); setAnswers([]); setAt(n); history.replaceState(null, "", `?step=${n}`); router.refresh(); }} /> : step?.kind === "scene" ? <Scene s={step} art={p.art} hook={at === 0 ? v.hook : undefined} onDone={() => setTasks((t) => [...t, at])} /> : step ? (
@@ -49,7 +49,7 @@ export function PathRoom({ v, from }: { v: PathRoomView; from: number }) {
         <Button variant="secondary" disabled={at === 0 || busy} onClick={() => go(at - 1)} aria-label="Back"><ArrowLeft aria-hidden className="size-5" /><span className="max-sm:hidden">Back</span></Button>
         <p role="alert" className="min-w-0 flex-1 text-center text-sm">{error ? <span className="text-danger">{error}</span> : <span className="text-muted max-md:hidden">{step?.kind === "check" || testing ? "Keys 1 to 4 choose an answer" : "The arrow keys work too"}</span>}</p>
         <Button disabled={!ready || busy} onClick={next} className="min-w-36">{busy ? "Checking…" : at === last ? "Finish" : at === n ? "Start the test" : at === n - 1 ? "To the test" : skip ? "Skip for now" : "Continue"}<ArrowRight aria-hidden className="size-5" /></Button></footer>}
-      {n > 0 && step && <Guide g={g} name={p.guide} art="robot" step={at} scene={step.kind === "scene" ? step.title : "Quick check"} />}
+      {n > 0 && step && <Guide g={g} step={at} scene={step.kind === "scene" ? step.title : "Quick check"} />}
     </div>
   );
 }

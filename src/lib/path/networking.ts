@@ -1,7 +1,7 @@
 import { ask, scene, type Path } from "./types";
 
 export const NETWORKING: Path = {
-  id: "networking", name: "Networking", art: "network", guide: "Packet", line: "Follow one packet across the world",
+  id: "networking", name: "Networking", art: "network", line: "Follow one packet across the world",
   about: "Asha needs an umbrella, types shop.in and presses Enter. Half a second later the page is there. Travel that half second with her question, stop by stop. We start from zero, with letters and post offices.",
   levels: [
     { name: "Leaving home", goal: "How your laptop gets an address and finds the door to the internet.", art: "network", chapters: [

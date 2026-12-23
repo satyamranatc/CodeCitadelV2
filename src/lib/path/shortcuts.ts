@@ -2,7 +2,7 @@ import { ask, scene, type Path, type Stage } from "./types";
 const keys = (ids: string): Stage => ({ v: "keys", ids: ids.split(" ") });
 
 export const SHORTCUTS: Path = {
-  id: "shortcuts", name: "Master Shortcuts", art: "keyboard", guide: "Tabby", line: "Windows and Mac, without the mouse",
+  id: "shortcuts", name: "Master Shortcuts", art: "keyboard", line: "Windows and Mac, without the mouse",
   about: "See every shortcut light up on a real keyboard. First the ones you need every day, then the ones for VS Code. Switch between Windows and Mac whenever you like.",
   levels: [
     { name: "Daily life", goal: "Copy, switch, search and take pictures in any app.", art: "bolt", chapters: [
