@@ -1,12 +1,20 @@
 /** Two people, the same questions, one clock. Everything here is plain sums, so it can be tested without a database. */
-export const SIZES = [{ count: 3, minutes: 10, name: "Quick" }, { count: 5, minutes: 20, name: "Long" }] as const;
-/** How long a challenge waits for an answer. Every open page asks for news within 25 seconds, so nobody misses one. */
+export const KINDS = {
+  logic: { name: "Questions", about: "Small programs, in the language you like", one: "question", sizes: [{ count: 3, minutes: 10, name: "Quick" }, { count: 5, minutes: 20, name: "Long" }] },
+  design: { name: "Web design", about: "Copy a design with HTML and CSS", one: "design", sizes: [{ count: 1, minutes: 10, name: "Quick" }, { count: 2, minutes: 20, name: "Long" }] },
+  data: { name: "Data", about: "SQL first, then pandas and charts", one: "question", sizes: [{ count: 3, minutes: 12, name: "Quick" }, { count: 5, minutes: 20, name: "Long" }] },
+} as const;
+export type BattleKind = keyof typeof KINDS;
+export const KIND_IDS = Object.keys(KINDS) as [BattleKind, ...BattleKind[]];
+/** "3 questions, 10 minutes". Battles from before there were kinds are all questions. */
+export const sizeLine = (b: { kind: BattleKind; count: number; minutes: number }) => `${b.count} ${KINDS[b.kind].one}${b.count === 1 ? "" : "s"}, ${b.minutes} minutes`;
+/** How long a challenge waits for an answer. Every open page asks for news within 20 seconds, so nobody misses one. */
 export const ASK_SECONDS = 90;
 /** Long enough for both screens to arrive before the questions do. */
 export const COUNTDOWN_SECONDS = 7;
 /** An answer sent on the last second still has to travel. */
 export const GRACE_MS = 6000;
-/** A page says it is there every few seconds, or every 25 outside Battle. */
+/** A page says it is there every few seconds, or every 20 outside Battle. */
 export const ONLINE_MS = 60_000;
 
 export interface Tally { passed: number; total: number; tries: number; /** Milliseconds from the start until it was solved. */ at: number | null }
@@ -23,11 +31,11 @@ export const along = (m: Tally[]) => (m.length ? (m.reduce((n, x) => n + (x.at !
 export const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 export interface Fighter { id: string; name: string; photo?: string }
-export interface AskView { id: string; who: Fighter; count: number; minutes: number; /** Milliseconds left to answer. */ left: number }
+export interface AskView { id: string; who: Fighter; kind: BattleKind; /** Asked to everyone who is online. The first yes gets it. */ open: boolean; count: number; minutes: number; /** Milliseconds left to answer. */ left: number }
 export interface Lobby { online: (Fighter & { busy: boolean })[]; asked: AskView[]; sent: AskView | null; live: string | null; visible: boolean }
-export interface PastBattle { id: string; who: Fighter; mine: number; theirs: number; count: number; result: "won" | "lost" | "draw"; at: string }
+export interface PastBattle { id: string; who: Fighter; kind: BattleKind; mine: number; theirs: number; count: number; result: "won" | "lost" | "draw"; at: string }
 export interface BattleView {
-  id: string; v: number; state: "on" | "over"; me: Fighter; rival: Fighter; mine: Tally[]; theirs: Tally[];
+  id: string; kind: BattleKind; v: number; state: "on" | "over"; me: Fighter; rival: Fighter; mine: Tally[]; theirs: Tally[];
   /** Counted from now, because the clock on a phone can be minutes off. */
-  startsIn: number; endsIn: number; minutes: number; result: "won" | "lost" | "draw" | null; /** Who gave up, when somebody did. */ quit: "me" | "rival" | null; items: { id: string; title: string }[];
+  startsIn: number; endsIn: number; minutes: number; result: "won" | "lost" | "draw" | null; /** Who gave up, when somebody did. */ quit: "me" | "rival" | null; items: { id: string; title: string; /** Where it lives in Practice. */ href: string }[];
 }

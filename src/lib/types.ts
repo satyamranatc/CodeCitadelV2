@@ -1,5 +1,5 @@
 import type { PickMeta } from "./picks";
-import type { Tally } from "./battle";
+import type { BattleKind, Tally } from "./battle";
 import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
 import type { Review } from "./review";
@@ -112,7 +112,7 @@ export interface DesignDoc { _id: string; user: Id; task: string; html: string; 
 export interface DesignReview { good: string[]; fix: { file: "html" | "css"; line: number | null; text: string } | null; next: string }
 export interface SolveDoc { _id: string; user: Id; problem: string; lang: string; code: string; tries: number; best: number; total: number; solvedAt: Date | null; at: Date }
 /** Two people solving the same questions. `a` sent the challenge. `rev` moves with every change, so an open page can ask "anything new?" cheaply. */
-export interface BattleDoc { _id: Id; a: Id; b: Id; state: "asked" | "on" | "over" | "no"; count: number; minutes: number; items: string[]; am: Tally[]; bm: Tally[]; askUntil: Date; startsAt: Date | null; endsAt: Date | null; winner: Id | null; quit: Id | null; rev: number; /** When the database clears it away. */ goneAt: Date; createdAt: Date }
+export interface BattleDoc { _id: Id; a: Id; /** Empty while a challenge is open to everyone. */ b: Id | null; /** Missing on battles from before there were kinds: those are "logic". */ kind?: BattleKind; /** Which group an open challenge is for. */ learner?: boolean; state: "asked" | "on" | "over" | "no"; count: number; minutes: number; items: string[]; am: Tally[]; bm: Tally[]; askUntil: Date; startsAt: Date | null; endsAt: Date | null; winner: Id | null; quit: Id | null; rev: number; /** When the database clears it away. */ goneAt: Date; createdAt: Date }
 /** _id is the person. The database forgets it by itself soon after they leave. */
 /** Something staff did that changes what another person can see or keep. */
 export interface DeedDoc { _id: Id; by: Id; name: string; did: string; at: Date }

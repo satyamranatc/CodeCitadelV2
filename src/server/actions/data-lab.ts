@@ -9,7 +9,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
-import { checkCount, dataLabId, dataLabRows, findTask, pathOf, pointsOf } from "../data-lab";
+import { dataLabId, dataLabRows, findTask, keepData, markData, pathOf, pointsOf } from "../data-lab";
 import { isHomework, solvedHomework } from "../homework";
 import { isLocked, refuseLocked } from "../unlock";
 
@@ -37,17 +37,11 @@ export async function saveDataWork(input: unknown) {
   });
 }
 
-/**
- * The code runs in the student's browser, on the same compiler as Labs, so the server can't see it run. It holds the result to what it can check:
- * the question is open, every check has an answer, and something was really written. This is practice, so it reaches a report card only when a teacher sets it as homework.
- */
+/** Marks an answer and writes it down. This is practice, so it reaches a report card only when a teacher sets it as homework. */
 export async function judgeDataWork(input: unknown) {
   return run([...EVERYONE], work.extend({ checks: z.array(z.boolean()).min(1).max(12) }), input, async ({ id, code, checks }, user) => {
     await rateLimit("datalab-check", user.id, 150, 600);
-    const { task, track, rows, old } = await ready(user, id), tight = (s: string) => s.replace(/\s+/g, "");
-    if (!tight(code) || tight(code) === tight(task.starter)) throw new UserError("Write your answer first, then check it.");
-    const passed = checks.filter(Boolean).length, total = Math.max(checks.length, checkCount(task)), score = Math.round((passed / total) * 100), solved = passed === total, isNew = solved && !old?.solvedAt, now = new Date(), tries = (old?.tries ?? 0) + (old?.solvedAt ? 0 : 1);
-    await DataLab.updateOne({ _id: dataLabId(user.id, id) }, { $set: { code, at: now, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: score }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user: user.id, track, task: id, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
+    const { task, track, rows, old } = await ready(user, id), { passed, total, score, solved } = markData(task, code, checks), tries = (old?.tries ?? 0) + (old?.solvedAt ? 0 : 1), now = new Date(), isNew = await keepData(user.id, track, id, code, { score, solved }, old);
     const staff = isStaffRole(user.role), before = pathOf(track, rows, staff), after = pathOf(track, [...rows.filter((r) => r.task !== id), { task: id, best: Math.max(score, old?.best ?? 0), tries, solvedAt: old?.solvedAt ?? (isNew ? now : null) }], staff), level = after.levels[task.level - 1]!;
     if (isNew) { for (const p of ["/problems", "/data-lab", `/data-lab/${track}`]) revalidatePath(p); for (const c of await solvedHomework(user, `data:${id}`)) revalidatePath(`/classes/${c}`, "layout"); }
     // The next question in this level, then the first unsolved one anywhere.

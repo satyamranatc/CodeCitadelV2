@@ -3,15 +3,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError } from "@/lib/action";
 import { groqConfigured, reviewDesign } from "@/lib/ai";
-import { honest, PARTS, PASS, pointsOf, type Part } from "@/lib/design/compare";
-import { checkMust } from "@/lib/design/measure";
-import { starterOf, taskOf, wordsOf } from "@/lib/design/tasks";
+import { PARTS, type Part } from "@/lib/design/compare";
+import { taskOf } from "@/lib/design/tasks";
 import { Design } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { DesignDoc } from "@/lib/types";
 import { inExam } from "../community";
-import { designId, nextDesign } from "../design";
+import { designId, keepDesign, markDesign, nextDesign } from "../design";
 import { isHomework, solvedHomework } from "../homework";
 import { isLocked } from "../unlock";
 
@@ -34,20 +33,13 @@ export async function saveDesign(input: unknown) {
 }
 
 const parts = z.array(z.object({ part: z.enum(Object.keys(PARTS) as [Part, ...Part[]]), got: z.number().finite() })).max(5);
-/**
- * The pages are measured in the browser, because a server can't draw them. So the server holds the result to what it can check itself:
- * no part above its worth, no points for words that aren't in the code, and none for CSS rules that aren't there.
- */
+/** Marks a page and writes it down. What the server checks for itself is in `markDesign`. */
 export async function checkDesign(input: unknown) {
   return run([...EVERYONE], page.extend({ parts, found: z.array(z.string().max(200)).max(8) }), input, async ({ task, html, css, found, ...d }, user) => {
     await rateLimit("design-check", user.id, 120, 3600);
-    const t = taskOf(task)!, old = await allow(user, task), squash = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/&[a-z]+;/g, "").replace(/\s+/g, " ").toLowerCase(), text = squash(html);
-    if (!text.trim() || (html === starterOf(t).html && !css.trim())) throw new UserError("Write something first, then check it.");
-    const words = wordsOf(`>${t.html}<`), there = words.filter((w) => text.includes(squash(w))).length / (words.length || 1), rules = checkMust(t.must.filter((m) => m.css), null, t.group === "html" ? t.css : css), tags = 1 - rules.filter((r) => !r.ok).length / t.must.length;
-    const own = honest(t.group, d.parts).map((p) => ({ ...p, got: Math.min(p.got, Math.round(p.of * (p.part === "tags" ? tags : there) * 100) / 100) })), points = pointsOf(own), solved = points >= PASS, isNew = solved && !old?.solvedAt, now = new Date();
-    await Design.updateOne({ _id: designId(user.id, task) }, { $set: { html, css, at: now, last: { points, parts: own, found }, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: points }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user: user.id, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
+    const old = await allow(user, task), m = markDesign(taskOf(task)!, { html, css, parts: d.parts }), { points, solved } = m, isNew = await keepDesign(user.id, task, { html, css, found }, m, old);
     if (isNew) { revalidatePath("/design"); for (const c of await solvedHomework(user, `design:${task}`)) revalidatePath(`/classes/${c}`, "layout"); }
-    return { data: { points, parts: own, solved, isNew, best: Math.max(points, old?.best ?? 0), next: solved ? await nextDesign(user.id, task) : null } };
+    return { data: { points, parts: m.parts, solved, isNew, best: Math.max(points, old?.best ?? 0), next: solved ? await nextDesign(user.id, task) : null } };
   });
 }
 /** Reads the code that was just checked. The points are already fixed, so it can only explain. */

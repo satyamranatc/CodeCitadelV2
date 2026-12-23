@@ -1,7 +1,10 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
 import { cache } from "react";
-import { TASKS, type Task } from "@/lib/design/tasks";
+import { UserError } from "@/lib/action";
+import { honest, PASS, pointsOf, type Part } from "@/lib/design/compare";
+import { checkMust } from "@/lib/design/measure";
+import { starterOf, TASKS, wordsOf, type Task } from "@/lib/design/tasks";
 import { Batch, Design, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, DesignDoc, UserDoc } from "@/lib/types";
@@ -16,6 +19,30 @@ export async function designProgress(user: string) {
   const rows = await designsOf(user), by = new Map(rows.map((r) => [r.task, r])), open = (t: Task) => !by.get(t.id)?.solvedAt;
   const last = TASKS.findLastIndex((t) => !open(t)), half = [...rows].filter((r) => !r.solvedAt && r.tries).sort((a, b) => +new Date(b.at) - +new Date(a.at)).map((r) => TASKS.find((t) => t.id === r.task)).find(Boolean), next = half ?? [...TASKS.slice(last + 1), ...TASKS].find(open) ?? null;
   return { by, solved: rows.filter((r) => r.solvedAt).length, perfect: rows.filter((r) => r.best >= 9.5).length, next, half: Boolean(half) };
+}
+/**
+ * The pages are measured in the browser, because a server can't draw them. So the server holds the result to what it can check itself:
+ * no part above its worth, no points for words that aren't in the code, and none for CSS rules that aren't there.
+ */
+export function markDesign(t: Task, { html, css, parts }: { html: string; css: string; parts: { part: Part; got: number }[] }) {
+  const squash = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/&[a-z]+;/g, "").replace(/\s+/g, " ").toLowerCase(), text = squash(html);
+  if (!text.trim() || (html === starterOf(t).html && !css.trim())) throw new UserError("Write something first, then check it.");
+  const words = wordsOf(`>${t.html}<`), there = words.filter((w) => text.includes(squash(w))).length / (words.length || 1), rules = checkMust(t.must.filter((m) => m.css), null, t.group === "html" ? t.css : css), tags = 1 - rules.filter((r) => !r.ok).length / t.must.length;
+  const own = honest(t.group, parts).map((p) => ({ ...p, got: Math.min(p.got, Math.round(p.of * (p.part === "tags" ? tags : there) * 100) / 100) })), points = pointsOf(own);
+  return { parts: own, points, solved: points >= PASS };
+}
+export type DesignMark = ReturnType<typeof markDesign>;
+/** Writes down one try. True when this is the first time it was solved. */
+export async function keepDesign(user: string, task: string, d: { html: string; css: string; found: string[] }, m: DesignMark, old: Pick<DesignDoc, "solvedAt"> | null) {
+  const isNew = m.solved && !old?.solvedAt, now = new Date();
+  await Design.updateOne({ _id: designId(user, task) }, { $set: { html: d.html, css: d.css, at: now, last: { points: m.points, parts: m.parts, found: d.found }, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: m.points }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
+  return isNew;
+}
+/** Designs that fit in a race: the later CSS basics, easy pieces and easy sections. Medium pieces and sections join once both people have copied six. */
+export function pickDesigns(a: DesignDoc[], b: DesignDoc[], count: number, rand = Math.random) {
+  const done = (l: DesignDoc[]) => new Set(l.filter((r) => r.solvedAt).map((r) => r.task)), [da, db] = [done(a), done(b)], most = Math.min(da.size, db.size) >= 6 ? 2 : 1, fits = (t: Task) => (t.group === "css" ? t.step! >= 10 : (t.group === "components" || t.group === "sections") && t.level <= most);
+  const pool = TASKS.filter(fits).map((t) => ({ id: t.id, seen: Number(da.has(t.id)) + Number(db.has(t.id)), r: rand() })).sort((x, y) => x.seen - y.seen || x.r - y.r).slice(0, count).map((x) => x.id);
+  return TASKS.filter((t) => pool.includes(t.id)).map((t) => t.id);
 }
 /** The next design after this one that isn't solved yet, going round to the ones skipped. */
 export async function nextDesign(user: string, task: string) {

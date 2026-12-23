@@ -1,17 +1,18 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { News, NewsItem } from "@/server/community";
-import { AskCard } from "./battle-bits";
+import { AskCard, saidNo } from "./battle-bits";
 import { Heart, MessageCircle, UsersRound, X } from "./icons";
 import Link from "./link";
+import { ping } from "./ping";
 import { Avatar, cx } from "./ui";
 
 const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now" }, ICON = { like: Heart, reply: MessageCircle, follow: UsersRound };
 /** Where nothing may slide in: an exam or a battle needs quiet, and Activity already shows it. */
 const QUIET = /^\/(attempts\/|community\/activity|problems\/battle)/;
 /** Quick enough that a battle invitation still has a minute left when it arrives. */
-const EVERY = 25_000;
+const EVERY = 20_000;
 
 /** Someone did something with what you shared: their face, their words, and one tap to answer. */
 export function NewsCard({ n, close }: { n: NewsItem; close: () => void }) {
@@ -33,12 +34,17 @@ export function NewsCard({ n, close }: { n: NewsItem; close: () => void }) {
 
 /** Asks now and then, only while someone is looking at the page, and slides in what is new. */
 export function NewsCards({ onNews }: { onNews: (unread: number) => void }) {
-  const quiet = QUIET.test(usePathname());
+  const quiet = QUIET.test(usePathname()), open = useRef<string[]>([]);
   const show = useEffectEvent(async (r: News) => {
     if (r.unread !== null) onNews(r.unread);
-    if (!r.news.length && !r.battles?.length) return;
+    const asks = (r.battles ?? []).filter((b) => !saidNo(b.id)), old = open.current.filter((id) => !asks.some((b) => b.id === id));
+    if (!r.news.length && !asks.length && !old.length) return;
     const { toast } = await import("sonner");
-    for (const b of r.battles ?? []) toast.custom((id) => <AskCard ask={b} onDone={() => toast.dismiss(id)} className="w-full shadow-[0_12px_32px_-12px_rgb(15_23_42/0.35)] sm:w-92" />, { id: `battle:${b.id}`, duration: b.left, position: "top-right", unstyled: true, className: "news-card", style: { background: "none", border: 0 } });
+    // Taken by somebody else, or taken back: the card goes too.
+    for (const id of old) toast.dismiss(`battle:${id}`);
+    if (asks.some((b) => !open.current.includes(b.id))) ping();
+    open.current = asks.map((b) => b.id);
+    for (const b of asks) toast.custom((id) => <AskCard ask={b} onDone={() => toast.dismiss(id)} className="w-full shadow-[0_12px_32px_-12px_rgb(15_23_42/0.35)] sm:w-92" />, { id: `battle:${b.id}`, duration: b.left, position: "top-right", unstyled: true, className: "news-card", style: { background: "none", border: 0 } });
     for (const n of r.news) toast.custom((id) => <NewsCard n={n} close={() => toast.dismiss(id)} />, { id: n.id, duration: 9000, position: "top-right", unstyled: true, className: "news-card", style: { background: "none", border: 0 } });
   });
   useEffect(() => {

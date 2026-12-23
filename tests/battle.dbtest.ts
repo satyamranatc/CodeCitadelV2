@@ -1,12 +1,15 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { testsKey } from "@/lib/checks";
-import { Battle, Block, Member, Online, Solve, User } from "@/lib/models";
+import { Battle, Block, DataLab, Design, Member, Online, Solve, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
-import { answerChallenge, battleSubmit, challenge, giveUp, showInBattles } from "@/server/actions/battle";
+import { answerChallenge, battleDataWork, battleDesign, battleSubmit, challenge, challengeAll, giveUp, showInBattles } from "@/server/actions/battle";
 import { battleView, here, lobby } from "@/server/battle";
 import { problemOf } from "@/server/logic";
+import { checkCount, findTask } from "@/server/data-lab";
+import { worthOf } from "@/lib/design/compare";
+import { taskOf } from "@/lib/design/tasks";
 
 let me: ReadyUser;
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
@@ -74,4 +77,41 @@ test("two yeses start one battle, and an old challenge can't be accepted", async
   await as(asha, () => giveUp({ id }));
   const again = await as(asha, () => challenge({ id: ravi.id, size: 0 })), late = again.ok ? again.data!.id : ""; await Battle.updateOne({ _id: late }, { $set: { askUntil: new Date(Date.now() - 1) } });
   expect(await as(ravi, () => answerChallenge({ id: late, yes: true }))).toMatchObject({ ok: false });
+});
+
+const begin = async (kind: "design" | "data") => {
+  const r = await as(asha, () => challenge({ id: ravi.id, kind, size: 0 })); if (!r.ok) throw new Error(r.message);
+  expect((await here(ravi))[0]).toMatchObject({ kind, open: false });
+  const yes = await as(ravi, () => answerChallenge({ id: r.data!.id, yes: true })); if (!yes.ok) throw new Error(yes.message);
+  await Battle.updateOne({ _id: r.data!.id }, { $set: { startsAt: new Date(Date.now() - 5000) } });
+  return { id: r.data!.id, items: (await Battle.findById(r.data!.id).lean())!.items };
+};
+test("a design battle is won by the first page that matches, and it counts in Design practice", async () => {
+  const { id, items } = await begin("design"), t = taskOf(items[0]!)!, parts = Object.entries(worthOf(t.group)).map(([part, got]) => ({ part: part as "place", got })), page = { id, at: 0, html: t.html, css: t.css, found: [] };
+  expect(items).toHaveLength(1);
+  // Full marks claimed without the rules or the words are cut down here.
+  const poor = await as(asha, () => battleDesign({ ...page, html: "<p>x</p>", css: "p{}", parts })); expect(poor).toMatchObject({ ok: true, data: { solved: false } });
+  expect(await Design.countDocuments({ user: asha.id })).toBe(0);
+  expect(await as(ravi, () => battleDataWork({ id, at: 0, code: "select 1", checks: [true] }))).toMatchObject({ ok: false });
+  expect(await as(ravi, () => battleDesign({ ...page, parts }))).toMatchObject({ ok: true, data: { solved: true, battle: { state: "over", result: "won", kind: "design" } } });
+  expect(await Design.countDocuments({ user: ravi.id, solvedAt: { $ne: null } })).toBe(1);
+});
+test("a data battle is SQL first, then Python, and fewer checks than the question has never solve it", async () => {
+  const { id, items } = await begin("data"); expect(items.map((x) => findTask(x)!.track)).toEqual(["sql", "sql", "python"]);
+  const code = "-- my answer\nselect 42", all = (at: number) => Array.from({ length: checkCount(findTask(items[at]!)!.task) }, () => true);
+  expect(await as(asha, () => battleDataWork({ id, at: 0, code: findTask(items[0]!)!.task.starter, checks: all(0) }))).toMatchObject({ ok: false });
+  expect(await as(asha, () => battleDataWork({ id, at: 0, code, checks: [true] }))).toMatchObject({ ok: true, data: { solved: checkCount(findTask(items[0]!)!.task) === 1 } });
+  for (const at of [0, 1, 2]) expect(await as(asha, () => battleDataWork({ id, at, code, checks: all(at) }))).toMatchObject({ ok: true, data: { solved: true } });
+  expect(await battleView(asha, id)).toMatchObject({ state: "over", result: "won" }); expect(await DataLab.countDocuments({ user: asha.id, solvedAt: { $ne: null } })).toBe(3);
+});
+test("a challenge to everyone reaches everyone in the group, and only the first yes gets it", async () => {
+  const r = await as(asha, () => challengeAll({ kind: "data", size: 1 })); if (!r.ok) throw new Error(r.message);
+  const id = r.data!.id;
+  expect((await here(ravi)).map((a) => a.id)).toContain(id); expect((await here(zoya)).find((a) => a.id === id)).toMatchObject({ open: true, count: 5, who: { name: "Asha" } });
+  expect(await here(asha)).toEqual([]); expect((await here(fellow)).some((a) => a.id === id)).toBe(false); expect(await as(fellow, () => answerChallenge({ id, yes: true }))).toMatchObject({ ok: false });
+  expect((await lobby(asha)).sent).toMatchObject({ open: true });
+  // One person's no leaves it open for the others.
+  await as(ravi, () => answerChallenge({ id, yes: false })); expect((await here(zoya)).some((a) => a.id === id)).toBe(true);
+  const both = await Promise.all([ravi, zoya].map((u) => { me = u; return answerChallenge({ id, yes: true }); }));
+  expect(both.filter((x) => x.ok)).toHaveLength(1); expect((await here(ravi)).some((a) => a.id === id)).toBe(false); expect((await Battle.findById(id).lean())!.items).toHaveLength(5);
 });

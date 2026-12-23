@@ -95,7 +95,7 @@ function Hints({ hints }: { hints: string[] }) {
 }
 
 /** What there is to work with: the tables already in the database, or the file already loaded. */
-function Source({ room }: { room: DataTaskView["room"] }) {
+export function Source({ room }: { room: DataTaskView["room"] }) {
   // The tables a question needs come first and are already open. The others wait below, closed.
   const uses = (name: string) => room.kind === "sql" && new RegExp(`\\b${name}\\b`).test(room.task.want ?? room.task.ask);
   if (room.kind === "sql") return (

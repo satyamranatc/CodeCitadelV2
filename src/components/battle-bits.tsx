@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { clock, type AskView, type Fighter } from "@/lib/battle";
+import { clock, KINDS, sizeLine, type AskView, type Fighter } from "@/lib/battle";
 import { answerChallenge } from "@/server/actions/battle";
 import { useAction } from "./client";
 import { Avatar, Button, cx } from "./ui";
@@ -29,14 +29,19 @@ export const Calling = ({ who, className = "size-14" }: { who: Fighter; classNam
   </span>
 );
 
+/** A no to a challenge that went to everyone is this person's own, so it is remembered here and not on the server. */
+const NO = "codecitadel:battle:no", nos = () => { try { return JSON.parse(sessionStorage.getItem(NO) ?? "[]") as string[]; } catch { return []; } };
+export const saidNo = (id: string) => nos().includes(id);
+const sayNo = (id: string) => { try { sessionStorage.setItem(NO, JSON.stringify([id, ...nos()].slice(0, 20))); } catch { /* It may ask once more. */ } };
+
 /** Someone wants to battle: who, how long, and yes or no. */
 export function AskCard({ ask, onDone, className }: { ask: AskView; onDone?: () => void; className?: string }) {
   const router = useRouter(), { pending, run } = useAction(), left = useLeft(ask.left, ask.id);
-  const say = (yes: boolean) => run(() => answerChallenge({ id: ask.id, yes }), () => { onDone?.(); if (yes) router.push(`/problems/battle/${ask.id}`); });
+  const say = (yes: boolean) => { if (!yes) sayNo(ask.id); run(() => answerChallenge({ id: ask.id, yes }), () => { onDone?.(); if (yes) router.push(`/problems/battle/${ask.id}`); }); };
   if (!left) return null;
   return (
     <div role="group" aria-label={`${ask.who.name} wants a battle`} className={cx("rounded-2xl border border-line bg-surface p-4 text-ink", className)}>
-      <div className="flex items-center gap-4"><Calling who={ask.who} /><div className="min-w-0 flex-1"><p className="leading-snug"><strong className="font-semibold">{ask.who.name}</strong> wants a battle</p><p className="mt-0.5 text-sm text-muted">{ask.count} questions, {ask.minutes} minutes</p></div><span className="num shrink-0 text-sm text-muted">{clock(left)}</span></div>
+      <div className="flex items-center gap-4"><Calling who={ask.who} /><div className="min-w-0 flex-1"><p className="leading-snug"><strong className="font-semibold">{ask.who.name}</strong> {ask.open ? "wants to battle anyone" : "wants a battle"}</p><p className="mt-0.5 text-sm text-muted"><span className="font-medium text-ink">{KINDS[ask.kind].name}</span>, {sizeLine(ask)}</p>{ask.open && <p className="text-sm text-muted">The first one to accept plays.</p>}</div><span className="num shrink-0 text-sm text-muted">{clock(left)}</span></div>
       <div className="mt-4 grid grid-cols-2 gap-2"><Button variant="secondary" disabled={pending} onClick={() => say(false)}>Not now</Button><Button disabled={pending} onClick={() => say(true)}>{pending ? "Starting" : "Accept"}</Button></div>
     </div>
   );

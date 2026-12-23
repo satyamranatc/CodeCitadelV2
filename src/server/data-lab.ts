@@ -5,6 +5,7 @@ import { DATASETS } from "@/lib/data-lab/datasets";
 import { KITS, tablesOf } from "@/lib/data-lab/kits";
 import { PYTHON_TASKS } from "@/lib/data-lab/python-tasks";
 import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
+import { UserError } from "@/lib/action";
 import { DataLab } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { DataLabDoc } from "@/lib/types";
@@ -19,6 +20,22 @@ export const pointsOf = (track: TrackId, level: number) => TRACKS[track].levels[
 /** How many checks a question has, so a browser can't send fewer. Every SQL question also has to run, and an answer is compared in two or three ways. */
 export const checkCount = (t: SqlTask | PythonTask) => ("kit" in t ? 1 + t.checks.length + (t.want ? (t.ordered ? 3 : 2) : 0) : (t.check.match(/"label":/g) ?? []).length);
 
+const tight = (s: string) => s.replace(/\s+/g, "");
+/**
+ * The code runs in the student's browser, on the same compiler as Labs, so the server can't see it run. It holds the result to what it can check:
+ * every check has an answer, and something was really written.
+ */
+export function markData(task: SqlTask | PythonTask, code: string, checks: boolean[]) {
+  if (!tight(code) || tight(code) === tight(task.starter)) throw new UserError("Write your answer first, then check it.");
+  const passed = checks.filter(Boolean).length, total = Math.max(checks.length, checkCount(task));
+  return { passed, total, score: Math.round((passed / total) * 100), solved: passed === total };
+}
+/** Writes down one try. True when this is the first time it was solved. */
+export async function keepData(user: string, track: TrackId, task: string, code: string, m: { score: number; solved: boolean }, old: Pick<DataLabDoc, "solvedAt"> | undefined) {
+  const isNew = m.solved && !old?.solvedAt, now = new Date();
+  await DataLab.updateOne({ _id: dataLabId(user, task) }, { $set: { code, at: now, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: m.score }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user, track, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
+  return isNew;
+}
 export const dataLabId = (user: string, task: string) => `${user}:${task}`;
 export const dataLabRows = cache(async (user: string) => DataLab.find({ _id: { $gte: `${user}:`, $lt: `${user};` } }).select("task best tries solvedAt").lean<DataLabDoc[]>());
 export type Rows = Pick<DataLabDoc, "task" | "best" | "tries" | "solvedAt">[];
@@ -41,6 +58,20 @@ export async function dataPaths(user: Pick<ReadyUser, "id" | "role">) {
   return { sql, python, solved: sql.solved + python.solved, total: sql.total + python.total, points: sql.points + python.points, most: sql.most + python.most };
 }
 
+/** For two people: SQL first, then pandas and charts, from the newest levels both have open, and new to both if there are enough. */
+export function pickData(a: Rows, b: Rows, count: number, rand = Math.random) {
+  const python = Math.floor(count / 2), done = (l: Rows) => new Set(l.filter((r) => r.solvedAt).map((r) => r.task)), [da, db] = [done(a), done(b)];
+  return ([["sql", count - python], ["python", python]] as const).flatMap(([track, n]) => {
+    const [pa, pb] = [pathOf(track, a, false), pathOf(track, b, false)], pool = pa.levels.filter((l, i) => l.open && pb.levels[i]!.open).slice(-2).flatMap((l) => l.tasks.map((t) => t.id));
+    const mixed = pool.map((id) => ({ id, seen: Number(da.has(id)) + Number(db.has(id)), r: rand() })).sort((x, y) => x.seen - y.seen || x.r - y.r).slice(0, n).map((x) => x.id);
+    return TASKS[track].filter((t) => mixed.includes(t.id)).map((t) => t.id);
+  });
+}
+const roomOf = (task: SqlTask | PythonTask) => ("kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] });
+/** One question as a battle shows it. */
+export const battleData = (id: string) => { const f = findTask(id); return f && { id, title: f.task.title, ask: f.task.ask, starter: f.task.starter, room: roomOf(f.task) }; };
+export type BattleData = NonNullable<ReturnType<typeof battleData>>;
+
 /** One question with everything its room needs, "closed" while its level is locked, or null when it doesn't exist. */
 export async function openDataTask(user: ReadyUser, track: TrackId, id: string, homework = false) {
   const at = TASKS[track].findIndex((t) => t.id === id), task = TASKS[track][at];
@@ -49,6 +80,6 @@ export async function openDataTask(user: ReadyUser, track: TrackId, id: string, 
   const path = pathOf(track, rows, isStaffRole(user.role)), level = path.levels[task.level - 1]!;
   if (!level.open && !homework) return "closed" as const;
   const info = { id, track, title: task.title, ask: task.ask, hints: task.hints, number: at + 1, code: mine?.code || task.starter, starter: task.starter, review: mine?.review ?? null, level: { number: level.level, name: level.name, points: level.points, left: level.left, last: level.level === path.levels.length, read: level.read ?? null, tasks: level.tasks } };
-  return { info, path: { points: path.points, most: path.most }, room: "kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] } };
+  return { info, path: { points: path.points, most: path.most }, room: roomOf(task) };
 }
 export type DataTaskView = Exclude<Awaited<ReturnType<typeof openDataTask>>, null | "closed">;

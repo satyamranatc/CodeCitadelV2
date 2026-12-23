@@ -1,11 +1,13 @@
 import "server-only";
 import { Types } from "mongoose";
-import { GRACE_MS, ONLINE_MS, solvedIn, winnerOf, type AskView, type BattleView, type Fighter, type Lobby, type PastBattle } from "@/lib/battle";
+import { GRACE_MS, KINDS, ONLINE_MS, solvedIn, winnerOf, type AskView, type BattleKind, type BattleView, type Fighter, type Lobby, type PastBattle } from "@/lib/battle";
 import { Battle, Member, Online } from "@/lib/models";
 import { isLearnerRole } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
 import type { BattleDoc, Id, Role } from "@/lib/types";
+import { taskOf } from "@/lib/design/tasks";
 import { apartFrom, inExam, writersAmong } from "./community";
+import { battleData, checkCount, findTask } from "./data-lab";
 import { battleQuestion, problemOf } from "./logic";
 import { facesOf, memberOf } from "./once";
 
@@ -13,12 +15,20 @@ import { facesOf, memberOf } from "./once";
 export const BATTLERS: Role[] = ["student", "tester", "fellowship"];
 export const mayBattle = (user: Pick<ReadyUser, "role">) => BATTLERS.includes(user.role);
 
-async function fighters(ids: Id[]) {
-  const found = await facesOf(ids), map = new Map([...found.values()].map((u) => [String(u._id), { id: String(u._id), name: u.name, ...(u.photo && { photo: u.photo }) }]));
-  return (id: Id): Fighter => map.get(String(id)) ?? { id: "", name: "Former member" };
+const kindOf = (b: Pick<BattleDoc, "kind">): BattleKind => (b.kind && b.kind in KINDS ? b.kind : "logic");
+/** One question of any kind: its name, how many checks it has, and where it lives in Practice. A design is out of 100, the match. */
+export function itemOf(kind: BattleKind, id: string) {
+  if (kind === "design") { const t = taskOf(id); return t && { title: t.title, total: 100, href: `/design/${id}` }; }
+  if (kind === "data") { const f = findTask(id); return f && { title: f.task.title, total: checkCount(f.task), href: `/data-lab/${f.track}/${id}` }; }
+  const p = problemOf(id); return p && { title: p.title, total: p.tests.length, href: `/problems/${id}` };
+}
+
+async function fighters(all: (Id | null)[]) {
+  const ids = all.filter((id): id is Id => Boolean(id)), found = await facesOf(ids), map = new Map([...found.values()].map((u) => [String(u._id), { id: String(u._id), name: u.name, ...(u.photo && { photo: u.photo }) }]));
+  return (id: Id | null): Fighter => map.get(String(id)) ?? { id: "", name: "Former member" };
 }
 const answerable = () => ({ state: "asked" as const, askUntil: { $gt: new Date() } });
-const askView = (b: BattleDoc, who: Fighter): AskView => ({ id: String(b._id), who, count: b.count, minutes: b.minutes, left: Math.max(0, +new Date(b.askUntil) - Date.now()) });
+const askView = (b: BattleDoc, who: Fighter): AskView => ({ id: String(b._id), who, kind: kindOf(b), open: !b.b, count: b.count, minutes: b.minutes, left: Math.max(0, +new Date(b.askUntil) - Date.now()) });
 /** The battle this person is in right now, if any. One that ran out of time is not one any more. */
 export const liveBattle = (id: string) => Battle.findOne({ $or: [{ a: id }, { b: id }], state: "on", endsAt: { $gt: new Date() } }).select("_id").lean<Pick<BattleDoc, "_id">>();
 
@@ -29,7 +39,8 @@ export async function here(user: ReadyUser): Promise<AskView[]> {
   if (member?.noBattles || member?.removed) return [];
   const [, rows] = await Promise.all([
     Online.updateOne({ _id: user.id }, { $set: { at: new Date(), learner: isLearnerRole(user.role) } }, { upsert: true }),
-    Battle.find({ b: user.id, ...answerable() }).sort({ _id: -1 }).limit(5).lean<BattleDoc[]>(),
+    // Asked by name, or asked to everyone in the same group.
+    Battle.find({ $or: [{ b: user.id }, { b: null, learner: isLearnerRole(user.role), a: { $ne: user.id } }], ...answerable() }).sort({ _id: -1 }).limit(5).lean<BattleDoc[]>(),
   ]);
   if (!rows.length || (await inExam(user))) return [];
   const [who, apart] = await Promise.all([fighters(rows.map((r) => r.a)), apartFrom(user.id)]);
@@ -77,12 +88,17 @@ export async function battleView(user: ReadyUser, id: string, v?: number): Promi
   const side = sideOf(b, user.id)!, other = side === "a" ? "b" : "a", who = await fighters([b.a, b.b]), now = Date.now(), winner = b.winner && String(b.winner), quit = b.quit && String(b.quit);
   const marks = (s: "a" | "b") => (s === "a" ? b.am : b.bm).map(({ passed, total, tries, at }) => ({ passed, total, tries, at }));
   return {
-    id, v: b.rev, state: b.state === "over" ? "over" : "on", me: who(b[side]), rival: who(b[other]), mine: marks(side), theirs: marks(other), minutes: b.minutes,
+    id, v: b.rev, kind: kindOf(b), state: b.state === "over" ? "over" : "on", me: who(b[side]), rival: who(b[other]), mine: marks(side), theirs: marks(other), minutes: b.minutes,
     startsIn: +new Date(b.startsAt!) - now, endsIn: +new Date(b.endsAt!) - now, result: b.state !== "over" ? null : !winner ? "draw" : winner === user.id ? "won" : "lost", quit: quit ? (quit === user.id ? "me" : "rival") : null,
-    items: b.items.map((x) => ({ id: x, title: problemOf(x)?.title ?? "A question" })),
+    items: b.items.map((x) => { const it = itemOf(kindOf(b), x); return { id: x, title: it?.title ?? "A question", href: it?.href ?? "/problems" }; }),
   };
 }
-export const battleQuestions = (items: { id: string }[]) => items.flatMap(({ id }) => { const p = problemOf(id); return p ? [battleQuestion(p)] : []; });
+/** What the room needs to show and run each question. */
+export function battleWork({ kind, items }: Pick<BattleView, "kind" | "items">) {
+  const each = <T>(f: (id: string) => T | null) => items.flatMap(({ id }) => { const x = f(id); return x ? [x] : []; });
+  return kind === "design" ? { kind, list: each(taskOf) } : kind === "data" ? { kind, list: each(battleData) } : { kind, list: each((id) => { const p = problemOf(id); return p && battleQuestion(p); }) };
+}
+export type BattleWork = ReturnType<typeof battleWork>;
 
 /** Earlier battles, newest first, and how many were won. */
 export async function pastBattles(user: ReadyUser): Promise<{ won: number; played: number; rows: PastBattle[] }> {
@@ -90,6 +106,6 @@ export async function pastBattles(user: ReadyUser): Promise<{ won: number; playe
   const [rows, won, played] = await Promise.all([Battle.find(mine).sort({ _id: -1 }).limit(6).lean<BattleDoc[]>(), Battle.countDocuments({ ...mine, winner: user.id }), Battle.countDocuments(mine)]), who = await fighters(rows.flatMap((r) => [r.a, r.b]));
   return { won, played, rows: rows.map((r) => {
     const a = String(r.a) === user.id, w = r.winner && String(r.winner);
-    return { id: String(r._id), who: who(a ? r.b : r.a), mine: solvedIn(a ? r.am : r.bm), theirs: solvedIn(a ? r.bm : r.am), count: r.count, result: !w ? "draw" : w === user.id ? "won" : "lost", at: new Date(r.createdAt).toISOString() };
+    return { id: String(r._id), who: who(a ? r.b : r.a), kind: kindOf(r), mine: solvedIn(a ? r.am : r.bm), theirs: solvedIn(a ? r.bm : r.am), count: r.count, result: !w ? "draw" : w === user.id ? "won" : "lost", at: new Date(r.createdAt).toISOString() };
   }) };
 }
