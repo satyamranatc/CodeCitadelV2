@@ -2,6 +2,8 @@
 part: Browser Networking and Security
 > Three things that stand between two computers. One says no, one speaks for somebody else, and one digs a tunnel.
 ---
+The watchman at the gate of the colony. He has a list: the milkman yes, unknown vans no. And when you're away, a trusted neighbour takes your parcels. A firewall and a proxy, and you've known both since childhood.
+
 ## Firewall
 A **firewall** stands at the door with a list. For each packet, it looks: from whom, to which port? Then it lets it in, or not.
 
@@ -90,6 +92,9 @@ for ip, port, who in [("203.0.113.7", 22, "you, SSH"), ("198.51.100.9", 22, "str
 ```
 
 Swap the first two rules and you've locked yourself out of your own server. That happens to everybody once.
+
+### A "stupid" question: does a VPN make me invisible?
+No. It only moves the point where people can see you: away from the café's Wi-Fi, towards the VPN company. If you sign in to a website, it knows you as before.
 
 ## Check yourself
 ::: ask Is a load balancer a forward or a reverse proxy?

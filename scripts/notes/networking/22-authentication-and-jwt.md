@@ -2,6 +2,8 @@
 part: Browser Networking and Security
 > Two words that sound alike and mean quite different things. And what a JWT really is, opened up and read.
 ---
+At the airport they first look at your passport: is it you? Then at your boarding pass: may you go *here*? With a real passport and the wrong ticket you still don't get in. Two questions, and people keep mixing them up.
+
 ## Authentication vs Authorization
 @art compare
 {"left":{"title":"Authentication","sub":"Who are you?","points":["Password, OTP, fingerprint","Happens first","If it fails: 401"]},"right":{"title":"Authorization","sub":"What may you do?","points":["Role, owner, plan","Happens with every request","If it fails: 403"]}}
@@ -97,6 +99,9 @@ print(check(head + "." + b64(b'{"id": 7, "role": "admin"}') + "." + sig))
 ```
 
 In the last line Ravi made himself an admin. The text can be read, but the signature no longer fits, so the server says no. In your own project use a library for this. It also checks the time.
+
+### A "stupid" question: is the text in a JWT secret?
+No. Anyone can read it, it's only written in another alphabet. It's *signed*, not hidden: you can see whether somebody changed it. So never a password in there.
 
 ## Check yourself
 ::: ask Someone has a valid token, but no right to delete. Which status?

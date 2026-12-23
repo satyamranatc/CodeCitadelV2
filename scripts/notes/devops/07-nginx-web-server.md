@@ -135,6 +135,9 @@ Text shrinks to a third or less. Files with a number in their name, such as `app
 
 And the reason is nearly always written here: `sudo tail -f /var/log/nginx/error.log`.
 
+### A "stupid" question: my app already answers. Why do I need someone at the door?
+Because your app is a cook. It can open the door too, but then the onions burn. Nginx takes care of the lock, the pictures and the crowd, and it's much faster at that.
+
 ## Check yourself
 ::: ask What is a reverse proxy?
 A server in front of your app. It takes the requests, passes them on and brings back the answer. The visitor only ever sees the proxy.

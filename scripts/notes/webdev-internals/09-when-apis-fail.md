@@ -163,6 +163,9 @@ The same recipe works for a React app, a mobile app or a backend calling another
 Retrying everything, forever, with no delay. A small outage becomes a big one: every client hammers the server the moment it tries to stand up again. This has a name, a **retry storm**, and it has taken down very large companies.
 :::
 
+### A "stupid" question: I pressed "Pay" twice. Do I pay twice?
+If somebody forgot this chapter, yes. With an idempotency key both presses carry the same number, and the server says: "I've got that one already." Look out for it when you build one yourself.
+
 ## Check yourself
 ::: ask Which of these should a client retry automatically: 404, 503, a timeout, 422?
 503 and the timeout. 404 and 422 will fail the same way again.

@@ -132,6 +132,9 @@ Writing `TOTALYTD ( [Total Sales], Sales[Date] )`. In the sales table, days are 
 
 A time of day is a nasty trap: *5 Jan 2025 14:30* doesn't match *5 Jan 2025*. Cut off the time in Power Query.
 
+### A "stupid" question: why do I need a table with nothing but dates?
+So that days without sales exist as well. If your shop's closed on Sunday, `Sales` knows no Sunday. But the calendar does, and "compared with last year" needs a calendar without holes.
+
 ## Check yourself
 ::: ask Why does a date table need *all* the days?
 The time functions move through the calendar. A missing day is a hole, and then the same period last year doesn't fit any more.

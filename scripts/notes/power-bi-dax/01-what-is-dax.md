@@ -124,6 +124,9 @@ Three habits from day one:
 Writing `SUM ( Amount )` or `SUM ( [Total Sales] )`. SUM wants a *column*, with its table. A measure is already added up, so you use it as it is: `[Total Sales]`.
 :::
 
+### A "stupid" question: I can drag and drop. Why should I write formulas?
+Dragging answers "how much?". Your boss asks "how much *compared with*...?". That little word is where DAX begins.
+
 ## Check yourself
 ::: ask Why does one measure show different numbers in different rows of a table?
 Because it's calculated again for each cell, and each time only with the rows that belong to that cell.

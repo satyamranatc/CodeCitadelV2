@@ -2,6 +2,8 @@
 part: Advanced Networking Concepts
 > One address in three hundred cities, code that runs next door to the user, and a new answer to the question of whom you can trust.
 ---
+You dial 112. The same number everywhere, and still nobody in Chennai answers when you call from Indore. The nearest one picks up. On the internet, there are addresses like this too.
+
 ## Anycast Networking
 Normally an IP address belongs to exactly one machine. But `1.1.1.1` answers in Mumbai, in Delhi and in New York, each time in a few milliseconds. How can that be?
 
@@ -65,6 +67,9 @@ You can have the spirit of it for free: each service gets its own database user 
 ::: mistake
 "This API is only used internally, so it needs no login." Internal addresses become known, and a security hole in another program is enough to reach them. Many big data thefts happened exactly like this: one small way in, and behind it no more doors.
 :::
+
+### A "stupid" question: if I'm in the office network, why must I still prove who I am?
+Because somebody who has once climbed through the window is also "inside". Zero Trust means: each room asks for the key, not only the front door. Annoying, and right.
 
 ## Check yourself
 ::: ask How do the routers know which machine with 1.1.1.1 is meant?

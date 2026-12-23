@@ -151,6 +151,9 @@ It spreads the work over all processor cores. That only pays off for heavy calcu
 Cutting vegetables for four people with eight cooks. They spend more time handing out knives than cutting.
 :::
 
+### A "stupid" question: are streams faster than loops?
+Mostly not. Sometimes even a little slower. You take them because they read like the task: only those who passed, their names, sorted. If a plain loop is clearer, write the loop.
+
 ## Check yourself
 ::: ask What is the difference between a middle step and an end?
 Middle steps return a stream and are lazy. The end starts the work and gives a result. Without an end nothing runs at all.

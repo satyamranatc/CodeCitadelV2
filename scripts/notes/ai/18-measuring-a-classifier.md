@@ -120,6 +120,9 @@ When yes is very rare, as in fraud, ROC looks too friendly. Then use the **preci
 Precision: can I trust its yes? Recall: did it find them all? Decide which mistake costs more **before** you look at the scores.
 :::
 
+### A "stupid" question: 99% correct is an A plus. What's there to complain about?
+Ask what the lazy answer would get. If only one in a hundred is ill, "everyone's healthy" also gets 99%, and it has helped nobody.
+
 ## Check yourself
 ::: ask A model finds 45 of 50 fraud cases and raises 150 false alarms. Precision and recall?
 Recall is 45 of 50, 90%. Precision is 45 of 195, about 23%.

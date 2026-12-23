@@ -106,6 +106,9 @@ The trick is only this: keep the days with clouds, forget the rest, and count ag
 P(rain given clouds) is not P(clouds given rain). Every elephant is an animal, but not every animal is an elephant. In a hospital, mixing these two up leads to terrible decisions.
 :::
 
+### A "stupid" question: I failed maths. Shall I stop here?
+Please don't. Can you see whether a road goes uphill or downhill? Can you say how far apart two houses are? Then you have the two ideas everything here is built on. The rest is patience.
+
 ## Check yourself
 ::: ask An electricity bill is ₹120 fixed plus ₹7 for each unit. What are w and b?
 w is 7, because each unit adds that much. b is 120, the start.

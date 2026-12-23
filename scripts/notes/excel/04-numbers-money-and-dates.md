@@ -2,6 +2,8 @@
 part: First steps
 > The same number can look like money, a percent or a date. What you see and what is inside are two things.
 ---
+You have the same friend at a wedding and at the gym. Different clothes, the same person. Numbers in Excel are like that. Change the clothes as often as you like, the person inside stays the same.
+
 ## What you see is only the clothing
 Type `0.5` in a cell. Now make it a percent, and you see `50%`. Make it money, and you see `₹0.50`. The number inside is still 0.5. Only its clothes have changed.
 
@@ -95,6 +97,9 @@ No. The format only changes how the value is shown. Formulas still use the value
 ::: try Make a price list with five items: name, price in rupees, discount in percent, and the date of the price.
 Type plain numbers for the prices and give them Currency. Type the discounts with the sign, such as `10%`. Type the dates as `5-Jan-2026`.
 :::
+
+### A "stupid" question: it says 33, but the total is wrong by one! Why?
+Because it only *looks* like 33. Inside there's perhaps 33.4. Three of them show 33, 33, 33, and below it says 100. Excel adds up what's true, not what you see.
 
 ::: remember
 The format is clothing. Percent is a number out of one: **5% is 0.05**. A date is a number of days.

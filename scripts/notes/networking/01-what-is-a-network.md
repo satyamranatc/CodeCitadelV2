@@ -2,6 +2,8 @@
 part: Networking Fundamentals
 > Two computers that can talk are a network. Four billion people are one too. What a network really is, how big it can get, and who brings it to your home.
 ---
+In your lane there are two houses. You put a string between them and two tins at the ends, and you can talk. Then the neighbours want one too. And the next lane. At some point nobody has *tins* any more, but a plan for where all the strings run. That's a network. The internet is the same thing, only with more lanes.
+
 ## Introduction to Computer Networks
 You press Enter, and half a second later a page from a computer in Mumbai stands on your screen. Between the two lies no single long cable. Your request was handed on, from machine to machine, perhaps fifteen times.
 
@@ -50,6 +52,9 @@ Providers are connected to each other as well, at large meeting points called **
 ::: mistake
 "The Wi-Fi is full, but nothing loads, so the website is down." Full bars only mean that the way **to your router** is good. The way from there to the provider may be broken. In chapter 27 you'll find out in ten seconds where it really breaks.
 :::
+
+### A "stupid" question: is Wi-Fi the internet?
+No! Wi-Fi is only the last few metres, from the router to your phone. You can have full Wi-Fi and no internet, if the cable outside is cut. *Tab router ko mat maaro.*
 
 ## Check yourself
 ::: ask You send a file from your phone to a laptop in the same room over Wi-Fi. Do you need the internet?

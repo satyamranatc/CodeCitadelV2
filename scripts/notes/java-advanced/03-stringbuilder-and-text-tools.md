@@ -175,6 +175,9 @@ System.out.println(slug("Java & Spring: What's New?"));
 System.out.println(slug("  24 Chapters, One Goal! "));
 ```
 
+### A "stupid" question: so is + for strings forbidden?
+No! `"Hello " + name` is perfectly fine, and easier to read. Only in a loop that goes round thousands of times do you take the builder.
+
 ## Check yourself
 ::: ask Why is `+` in a loop slow, but `+` in one line not?
 In a loop, each round makes a new String and copies all the old text. In one line the compiler joins all the parts in one go.

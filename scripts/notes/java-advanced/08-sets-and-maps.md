@@ -183,6 +183,9 @@ System.out.println(c.keySet());
 
 It's called an **LRU cache** (least recently used) and is a favourite in interviews. "sql" had to go, because "java" was just used.
 
+### A "stupid" question: how can it find something without looking?
+It calculates where it must be. Like your shoes: you don't search the house for them, you know the shelf. The `hashCode` is the number of the shelf.
+
 ## Check yourself
 ::: ask Explain how `HashMap.get` works.
 It takes the key's `hashCode`, folds it into a bucket number, goes to that bucket and compares the entries there with `equals`. On average that's constant time.

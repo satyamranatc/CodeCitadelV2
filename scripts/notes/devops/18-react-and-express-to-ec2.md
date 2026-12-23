@@ -2,6 +2,8 @@
 part: Ship it automatically
 > Push, and three minutes later it's live. And if it's broken, it goes back by itself.
 ---
+Up to now you've been learning the instruments one by one. Tabla, harmonium, tanpura. Today they play together for the first time. It'll sound crooked at first. That's how it should be.
+
 ## What we're building
 A small shop: React in front, Express behind. After each push to `main`, GitHub tests it, packs two images, and puts them on your server.
 
@@ -283,6 +285,9 @@ Only using `latest` as tag. Then you can't go back, because the old `latest` is 
 | Green, but the old page | The browser kept it. Reload hard |
 
 **About port 22.** GitHub's computers have many changing addresses, so for SSH the port must be open widely. It's better without: with **AWS Systems Manager**, the server fetches its orders itself, and no door is open at all. Good as the next step when this one works.
+
+### A "stupid" question: what if it doesn't work the first time?
+It won't, for anybody. Red, read, one line, push again. My advice: write down each error with its cure. In the end this list is worth more than the project.
 
 ## Check yourself
 ::: ask Why are the images called after the commit?

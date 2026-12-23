@@ -59,6 +59,9 @@ Everything costs ₹10. Cold coffee too. There was no warning and no "Are you su
 SQL does exactly what you say, and not what you mean.
 @end
 
+### A "stupid" question: is there really no undo?
+After `COMMIT`, no. Before it, yes: `ROLLBACK`. So begin with `START TRANSACTION`, look, and only then commit. It costs five seconds, and once in your life it saves your job.
+
 ::: remember
 **Look before you touch.** First write `SELECT * FROM items WHERE name = 'Samosa';` and look at the rows. If they're right, change only the first part to UPDATE or DELETE, and keep the same WHERE.
 :::

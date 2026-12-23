@@ -126,6 +126,9 @@ Choosing the tool first. Teams argue for weeks about Jenkins or GitLab, and the 
 ## Which one should you learn?
 For yourself: GitHub Actions. In the interview, name the four and show that you know the idea. If the company uses Jenkins, you need a week for the rest. For Kubernetes jobs, look at ArgoCD as well.
 
+### A "stupid" question: which one should I learn now?
+The one you know, properly. In all of them there's a file that says: when this happens, do these steps. If you know one, you'll read the others in an afternoon.
+
 ## Check yourself
 ::: ask What's a Jenkinsfile?
 The pipeline as a file in the repository, so that it's reviewed and versioned with the code.

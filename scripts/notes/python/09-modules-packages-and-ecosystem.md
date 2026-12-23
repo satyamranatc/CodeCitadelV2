@@ -195,3 +195,7 @@ for a, b in combinations(["Asha", "Ravi", "Meera"], 2):
 ::: ask What is the difference between a module, a package and a library?
 A module is one `.py` file. A package is a folder of modules. A library is a loose word for code made for others to use, usually one or more packages.
 :::
+
+### A "stupid" question: I called my file random.py, and now nothing works!
+A classic. You write `import random`, and Python finds *your* file first. Rename it, and it's fine again. Everyone does this exactly once.
+

@@ -180,6 +180,9 @@ One more thing that surprises people: `@Transactional` undoes your database chan
 A waiter drops a plate. He doesn't stop and hold a meeting in the middle of the restaurant. He tells the manager, and the manager speaks to the guest. One person knows how to apologise properly. That's the advice class.
 :::
 
+### A "stupid" question: an exception is an error, so why do I have to throw one myself?
+Because staying silent is worse. If somebody pays in minus 500 rupees, you want to stop *here*, with a clear sentence, and not find a strange balance three weeks later.
+
 ## Check yourself
 ::: ask Checked or unchecked: what is the difference in one sentence?
 The compiler forces you to catch or declare a checked one, and leaves you alone with an unchecked one, which extends `RuntimeException`.

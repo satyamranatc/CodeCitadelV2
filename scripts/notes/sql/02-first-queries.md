@@ -84,6 +84,9 @@ FROM sales
 LIMIT 3;
 ```
 
+### A "stupid" question: why does everyone write SELECT in capital letters?
+Only for the eyes. `select` works just as well. Capitals show at one glance which words belong to SQL and which ones are yours. *Bas itna hi.*
+
 ::: remember
 Meeting a new table? Always say hello first: `SELECT * FROM table_name LIMIT 5;`
 :::

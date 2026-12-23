@@ -1,6 +1,8 @@
 # Project and Interview Questions
 > One small backend in plain Java that uses almost everything, the questions interviewers ask, and your first week with Spring Boot.
 ---
+You've learnt every note. You know the names of the strings. And now your cousin says: "Play something!" That's a different moment, and it only gets easier by playing. So let's play.
+
 ## Put it all together
 Reading is comfortable. Building shows you what you've really understood. Here's a fee desk for an institute, in layers, with rules, errors, streams and safe numbers. And without any framework.
 
@@ -172,6 +174,9 @@ You've spent weeks in the workshop: saw, plane, glue, joints. Now somebody opens
 ::: mistake
 Starting with microservices, Kafka and Kubernetes because they're in every job advert. One clean app with five endpoints, tests and a database shows more than ten half-finished services. Interviewers open your GitHub and read *one* class.
 :::
+
+### A "stupid" question: how large does my project have to be?
+Small, and finished. A fee desk that really runs, with three tests and a README, beats a half-built Amazon. In the interview they'll ask, "Why did you do it like this?" You need an answer, not more code.
 
 ::: remember
 Build one small thing, finish it, and explain it aloud. Then go on to Spring Boot. You're ready.

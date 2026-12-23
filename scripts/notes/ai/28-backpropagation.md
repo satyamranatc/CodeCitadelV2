@@ -116,6 +116,9 @@ Mixing up the two words. **Backpropagation** works out the slopes. **Gradient de
 Forward for the answer, backward for the blame, then one small step for everybody. The chain rule is multiplying along the way.
 :::
 
+### A "stupid" question: who tells the network what it did wrong?
+The right answer does. You know what should have come out, so you go backwards and ask each knob: how much did you have to do with it? Each one is turned a tiny bit.
+
 ## Check yourself
 ::: ask Why does it go backwards and not forwards?
 The blame of one layer is used for the layer before it. Going backwards, each piece is worked out only once.

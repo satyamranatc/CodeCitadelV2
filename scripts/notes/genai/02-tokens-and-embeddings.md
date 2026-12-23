@@ -142,6 +142,9 @@ Meaning says who you are. Position says where you stand.
 Token: a piece of text with a number. Embedding: the list of numbers that says what it means. Close lists, close meaning.
 :::
 
+### A "stupid" question: why can't it count the letters in a word properly?
+Because it doesn't see any letters! "Strawberry" arrives as two or three pieces with numbers on them. It's like being asked how many bricks are in a wall that you only know from its name.
+
 ## Check yourself
 ::: ask Why do models use parts of words instead of whole words?
 A list of whole words would be endless and would fail on new words and typing mistakes. Parts keep common words short and can still spell anything.

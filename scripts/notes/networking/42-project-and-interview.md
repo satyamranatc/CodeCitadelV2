@@ -2,6 +2,8 @@
 part: Advanced Networking Concepts
 > Build a web server from nothing but TCP, get everything on one page, and answer what interviewers really ask.
 ---
+You've read about swimming for forty-one chapters. The water's in front of you. It's only knee-deep, I promise. Come in.
+
 ## Project: a web server without Express
 You've read that HTTP is only text over TCP. Now prove it. Node's module `net` only knows TCP: bytes in, bytes out. Everything else you write yourself.
 
@@ -80,6 +82,9 @@ Seven steps. Express does exactly the same.
 | `ECONNRESET` | the other side hung up |
 | `EADDRINUSE` | the port is taken |
 | CORS | header in the server's answer |
+
+### A "stupid" question: what if I forget everything again?
+Then you'll forget the names and keep the pictures: the postman, the phone book, the crossing. From the picture you'll find your way back to the name in a minute. It was built like that.
 
 ## Interview questions
 Say your answer aloud before you open it.

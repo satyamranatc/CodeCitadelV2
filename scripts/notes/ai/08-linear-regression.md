@@ -133,6 +133,9 @@ It's still called linear, because it's still a sum of weights times features.
 A straight line can't see a bend, and it's easily bullied by one strange value. It also knows nothing outside the range it has seen: don't ask a line about a flat of 20,000 square feet.
 :::
 
+### A "stupid" question: why do we square the mistakes?
+So that too much and too little don't cancel out, and so that one big mistake hurts more than ten small ones. Being ₹10 off ten times is annoying. Being ₹100 off once is a problem.
+
 ## Check yourself
 ::: ask What does the model make as small as possible?
 The average of the squared gaps between the real values and the line, called MSE.

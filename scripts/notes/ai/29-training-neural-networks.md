@@ -107,6 +107,9 @@ Changing five things at once. It's better now, and you'll never know why. One ch
 Adam at 0.001, watch two curves, stop early, add dropout if needed. And first let it learn one single batch by heart.
 :::
 
+### A "stupid" question: my loss isn't falling. Am I too stupid?
+No, it's nearly always the step size. Try ten times smaller, then ten times larger. And check whether it can learn ten examples by heart. If it can't even do that, the mistake is in the code.
+
 ## Check yourself
 ::: ask 10,000 pictures, batch size 100, 20 epochs. How many steps?
 100 in an epoch, so 2,000.

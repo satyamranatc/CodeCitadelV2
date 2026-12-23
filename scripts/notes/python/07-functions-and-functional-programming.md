@@ -277,3 +277,7 @@ print(list(evens(10)))
 ::: ask What is the difference between a parameter and an argument?
 A parameter is the name in the `def`. An argument is the real value you send when calling. In `def bill(price)`, `price` is the parameter. In `bill(100)`, 100 is the argument.
 :::
+
+### A "stupid" question: what's the difference between print and return? My function shows the right number!
+`print` shouts the number into the room. `return` puts it into your hand. Only what's in your hand can be calculated with. If you see `None` somewhere, somebody shouted.
+

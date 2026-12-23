@@ -2,6 +2,8 @@
 > Why a business keeps many small tables, how ids connect them, and how JOIN brings matching rows together.
 part: More than one table
 ---
+Your phone has a contact called "Papa". In the call list it only says "Papa, 4 minutes". It doesn't repeat his number, his photo and his birthday at every call. It looks them up. That looking up is what a JOIN does.
+
 ## A small confession
 The `sales` sheet you've been using was made easy on purpose. Real databases don't keep everything in one sheet. Here's how Chai Corner really stores a sale:
 
@@ -109,6 +111,9 @@ Chai and cold coffee are now neck and neck. Cold coffee earns more money, but it
 ::: mistake
 Forgetting ON, or writing the wrong one, such as `ON c.id = o.id`. SQL won't complain. It happily puts the wrong people next to the wrong orders. After every join, take one row and check it by hand.
 :::
+
+### A "stupid" question: why don't we leave everything in one big table, then we'd never need a JOIN?
+Try it for one month. Then the price of chai changes, and you have to correct it in 4,000 places. You'll miss three. Those three are the reason JOIN exists.
 
 ::: remember
 **Write a join in three steps.** Which table do I start from? Which table has the missing fact? Which two columns hold the same number?

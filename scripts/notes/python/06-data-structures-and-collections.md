@@ -1,6 +1,8 @@
 # Lists, Tuples, Dictionaries and Sets
 > Keeping many values together, and choosing the right container for the job.
 ---
+Look into your school bag. A list of things to do, in order. Your date of birth, which never changes. A phone book, where you look for the name and find the number. And the stamps you collected, each one only once. Four containers, and you've used them all.
+
 ## Four containers
 One variable for one student is fine. For forty students you need a container. Python gives you four, and each has a different talent.
 
@@ -171,6 +173,9 @@ from collections import Counter
 votes = ["Asha", "Ravi", "Asha", "Meera", "Asha", "Ravi"]
 print(Counter(votes).most_common(2))
 ```
+
+### A "stupid" question: why do we count from 0? My first student isn't number zero!
+Think of it as "how many steps from the start?" To the first one it's zero steps. Floors work like that too: the ground floor, and then the first.
 
 ::: remember
 Looking something up in a dictionary takes about the same time whether it has ten keys or ten million. In a list, Python has to check the items one by one. When you search often, use a dictionary or a set.

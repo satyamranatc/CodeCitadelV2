@@ -2,6 +2,8 @@
 part: Save your work
 > init, status, add, commit and log: the five commands of every day.
 ---
+A photographer at a wedding. She doesn't press the button at every movement. She arranges the group: "You come in, you stay out", and then: click. Arranging is `git add`. Click is `git commit`.
+
 ## Starting a project
 Make a folder, go inside, and wake Git up. From then on it watches this folder:
 
@@ -151,6 +153,9 @@ Adding `.env` to `.gitignore` *after* it was committed. Git goes on watching it,
 | Save | `git commit -m "Say what it does"` |
 | Read the history | `git log --oneline` |
 | See one commit | `git show a1b2c3d` |
+
+### A "stupid" question: why two steps? Why isn't there just "save"?
+Because in three hours you've changed five things, and only two belong together. In the first step you choose who's in the photo. If you'd like, you can take everybody, too.
 
 ## Check yourself
 ::: ask git status says "nothing to commit, working tree clean". What does that mean?

@@ -180,6 +180,9 @@ Both give the position of a text inside another. FIND makes a difference between
 `="Member "&RIGHT(B3,3)&" from "&LEFT(B3,3)`
 :::
 
+### A "stupid" question: Asha and Asha are the same, but Excel says no!
+There's a space hiding behind one of them. You can't see it, Excel can. `TRIM` sweeps it away. Nine out of ten "but they ARE the same!" end like this.
+
 ::: remember
 **TRIM** first, always. **LEFT, MID, RIGHT** cut, **&** glues, **FIND** tells you where.
 :::

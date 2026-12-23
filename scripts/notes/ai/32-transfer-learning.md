@@ -98,6 +98,9 @@ Three lines for something that was a year of work in 2015.
 Take a trained body, put a new end on it, freeze first, fine-tune later with a tiny rate.
 :::
 
+### A "stupid" question: isn't it cheating to take a finished one?
+It's what nearly everyone does. You didn't invent the alphabet either before you wrote your first letter. Give credit, check the licence, and carry on.
+
 ## Check yourself
 ::: ask Why can layers that learned cats and cars help with X-rays?
 The early ones find edges and shapes, and every picture has those.

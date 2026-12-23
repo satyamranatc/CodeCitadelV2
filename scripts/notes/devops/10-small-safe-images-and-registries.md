@@ -101,6 +101,9 @@ docker push $REG/shop:1.0
 
 Set a *lifecycle policy* there, such as "keep only the last 20", otherwise the storage grows and grows. The **GitHub Container Registry** (`ghcr.io`) is a third good shop, right next to your code.
 
+### A "stupid" question: if it works, why should I care about its size?
+Because everything that lies inside can also have a hole. A shell, a compiler, forty tools you never use. What isn't there can't be broken into. *Kam saamaan, kam tension.*
+
 ## Check yourself
 ::: ask What's the gain of a multi-stage build?
 Tools that are only needed for building don't land in the final image. It's smaller, faster to send, and has fewer holes.

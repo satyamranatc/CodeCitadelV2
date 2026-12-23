@@ -174,3 +174,7 @@ With two lists of 10,000 names, the first does up to 100 million checks. The sec
 ::: ask Why can't a dictionary key be a list?
 The hash is worked out from the value. If the list changed later, its hash would point to another drawer, and the entry could never be found. So Python refuses anything that can change.
 :::
+
+### A "stupid" question: do I have to know this to write programs?
+No. You can drive for years without opening the bonnet. But the day it smokes, you'll be glad to know where the engine is. And interviewers love opening bonnets.
+

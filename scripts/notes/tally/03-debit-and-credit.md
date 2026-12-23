@@ -96,6 +96,9 @@ Two books, one event, two points of view. Remember this in the chapter about mat
 "Debit means minus, credit means plus." It feels right because of ATM messages. It breaks the moment you meet an expense or a loan. Ask which family, then grow or shrink.
 :::
 
+### A "stupid" question: is debit bad and credit good?
+Neither. They only mean left and right. The feeling comes from the bank's messages, and the bank writes from *its* side. Forget "good" and "bad" for one chapter, and it becomes easy.
+
 ## Check yourself
 ::: ask Asha pays 4,000 salary in cash. Which side is each account on?
 Salary is an expense and grows, so debit. Cash is an asset and shrinks, so credit.

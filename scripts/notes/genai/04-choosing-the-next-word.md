@@ -141,6 +141,9 @@ What helps: give it the facts (RAG, chapter 11), allow “I don't know” in the
 The model gives chances. The settings throw the dice. Temperature changes how brave the dice is, never how much the model knows.
 :::
 
+### A "stupid" question: I ask the same thing twice and get two answers. Is it broken?
+No, it rolls dice, on purpose. Not wildly: likely words come up more often. Turn the temperature down, and it becomes nearly always the same. Never rely on *exactly*, though.
+
 ## Check yourself
 ::: ask A bank wants account numbers taken out of letters. Which temperature?
 0, or close to it. There is one right answer, and it should be the same each time.

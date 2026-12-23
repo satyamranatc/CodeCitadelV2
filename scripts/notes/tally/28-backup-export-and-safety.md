@@ -69,6 +69,9 @@ On 1 April you don't need a new company. Press **Alt F2**, set the new period, a
 
 Bill numbers normally start again at 1. You set that in the voucher type. And take one backup on 31 March that you never overwrite.
 
+### A "stupid" question: my backup is on the same computer. That's all right, isn't it?
+If the computer's stolen, the thief has both. One copy on a USB stick at home or in the cloud. And try once to *restore* it. A backup that's never been tested is only a hope.
+
 ## Check yourself
 ::: ask Your backup is on the D: drive of the same computer. What is wrong?
 If the computer is stolen, breaks, or gets a virus, both copies are gone. The backup must be on another device, in another place.

@@ -67,6 +67,9 @@ Learning Kubernetes first, because it's in every job ad. Without Linux, networks
 - **A little networking**: IP address, port, DNS, HTTPS. The first chapters of our Networking notes are enough.
 - **One app of your own**, however small. Everything is more fun with something that's yours.
 
+### A "stupid" question: is DevOps a job, a tool or a feeling?
+At first a habit: those who build it also look after it. Then companies made a job out of it, and shops sold tools for it. The habit is the part that counts.
+
 ## Check yourself
 ::: ask Is DevOps a tool, a job or a way of working?
 First of all a way of working: the people who build also run it, and machines do the boring steps. There are jobs called "DevOps engineer" too. They build the road that the others drive on.

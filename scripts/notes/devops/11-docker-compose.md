@@ -123,6 +123,9 @@ For one server that's a perfectly good way to go live. Very many small companies
 
 Careful with the last one. `-v` removes the volumes, and with them your database.
 
+### A "stupid" question: why can't my app find the database at localhost?
+Because in a box, "localhost" means *this box*. The database lives next door. Call it by its name in the Compose file, `db` for instance.
+
 ## Check yourself
 ::: ask How does web find the database?
 By its service name, `db`. Compose gives all services a common network with name lookup.

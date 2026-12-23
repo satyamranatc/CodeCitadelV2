@@ -2,6 +2,8 @@
 part: Analysis
 > Sixty rows become one small table, without a single formula. Turn it, and it answers the next question.
 ---
+Diwali cleaning. All the clothes lie in one heap. First you sort them by person. Then you think again: by season! The clothes stay the same, only the piles are new. If that took one click, you'd have a PivotTable.
+
 ## No formulas today
 With SUMIFS you built a report with branches and categories. It took a while. Now you make the same one with four clicks. And when your boss says "and by month?", you need only one more.
 
@@ -111,6 +113,9 @@ Build the PivotTable on an Excel table, not on a fixed range, and refresh it.
 ::: try Find the item that brings the most money, and the item with the most sales. Is it the same one?
 Item in Rows, Amount in Values as Sum, and Item in Values as Count. Atta wins both: 12,720 rupees and 12 sales. But the second place differs. Tea has 10 sales and brings 3,840. Coffee brings 5,220 with only 6 sales.
 :::
+
+### A "stupid" question: am I breaking my data if I drag things around?
+No, never. The PivotTable is a mirror. Drag, throw out, turn it round. Your sheet behind it doesn't even notice.
 
 ::: remember
 Say the question as "**what** for each **which**". Which goes into Rows, what goes into Values. Then **Refresh**, always.

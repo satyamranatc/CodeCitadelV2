@@ -77,6 +77,9 @@ That's why good switches speak the **Spanning Tree Protocol**. They find circles
 Someone in the institute plugs both ends of a patch cable into the same small switch, "to tidy up". Ten seconds later nobody has internet. Now you know why.
 :::
 
+### A "stupid" question: does my router at home do that too?
+Yes, there's a small switch in it, those three or four sockets at the back. It learns who sits behind which one. It just never made a fuss about it.
+
 ## Check yourself
 ::: ask How does a switch find out who is at which port?
 It looks at the sender's MAC address of every frame that comes in, and notes the port.

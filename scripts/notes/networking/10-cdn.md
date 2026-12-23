@@ -2,6 +2,8 @@
 part: Internet and DNS
 > You can't make light faster. But you can put the file nearer. How a CDN works, what belongs in it, and what must never be in it.
 ---
+Amul doesn't deliver each packet of milk from Anand to your door. It's already at the shop on the corner. The internet does the same with pictures.
+
 ## CDN (Content Delivery Network)
 From chapter 3 you know: a round trip to the USA costs about 200 ms, and no tariff can change it. A **CDN** solves this in the simplest way there is. It has servers in hundreds of cities, and each keeps a **copy** of your files. The user gets the copy from next door.
 
@@ -65,6 +67,9 @@ for place, km in [("Mumbai", 600), ("Singapore", 3900), ("Frankfurt", 6700), ("N
 ```
 
 Real numbers are higher, as cables don't run straight and every router takes its time. A CDN can't make light faster. It only makes the way shorter.
+
+### A "stupid" question: I uploaded a new logo and still see the old one!
+The shop on the corner still has yesterday's milk. Give the file a new name, `logo-v2.png` for example. Nobody has that one yet, so it has to be fetched fresh.
 
 ## Check yourself
 ::: ask A user in Indore, the server in Mumbai. Is a CDN still worth it?

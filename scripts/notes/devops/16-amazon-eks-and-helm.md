@@ -2,6 +2,8 @@
 part: Kubernetes
 > Let AWS run the head office, let the cluster grow by itself, and install big things in one line.
 ---
+You've been cooking for friends at home. Now you're opening a canteen for a thousand people. The recipe is the same. But who holds the gas licence, who orders, who comes at night when the fridge fails? For Kubernetes, you can rent that part.
+
 ## Why pay for a head office?
 On your laptop the control plane is a toy. In real life it must run in three buildings, be backed up, and get updates without stopping. That's a full job for several people.
 
@@ -130,6 +132,9 @@ From the inside to the outside, like when you move out of a flat.
 8. All of it automatic after a push (next part).
 
 Do 1 to 3 and 5 to 7 on your laptop for free. Only 4 and 8 need the cloud.
+
+### A "stupid" question: what does EKS actually do for me?
+It runs the head office: three copies, updates, backups. Your cooks, so the pods and mostly the machines too, you still look after yourself.
 
 ## Check yourself
 ::: ask What does EKS take off your hands?

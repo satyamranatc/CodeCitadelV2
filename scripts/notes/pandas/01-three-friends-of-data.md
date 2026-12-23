@@ -79,9 +79,12 @@ Calling your own file `pandas.py` or `numpy.py`. Then `import pandas` opens *you
 
 ## The road ahead
 @art stairs
-{"items":[["NumPy","Numbers in bulk"],["Pandas","Tables that answer"],["Matplotlib","Pictures that explain"],["Project","A report of your own"]],"up":"small steps","over":"about three weeks"}
+{"items":[["NumPy","Numbers in bulk"],["Pandas","Tables that answer"],["Charts","Pictures that explain"],["Statistics","Is it true, or only luck?"],["Data from outside","Files, databases, the web"],["Projects","A report of your own"]],"up":"small steps","over":"about two months"}
 Half an hour a day is enough. Type the examples yourself. Fingers learn faster than eyes.
 @end
+
+### A "stupid" question: three libraries? Couldn't it be one?
+They grew up one after the other, and each one does its own thing well. In practice you write three import lines and forget about it.
 
 ## Check yourself
 ::: ask Which library would you use to join two tables?

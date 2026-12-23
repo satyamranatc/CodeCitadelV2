@@ -199,6 +199,9 @@ Patterns for the sake of patterns. An `AbstractSenderFactoryProvider` for two li
 - **I**nterface segregation: several small interfaces instead of one giant.
 - **D**ependency inversion: depend on interfaces, not on details. Chapter 1!
 
+### A "stupid" question: do I have to know all 23 by heart?
+No. Seven are enough for daily life, and you'll recognise the others when you meet them. Patterns are for *talking*. "It's a strategy" saves five minutes of explaining.
+
 ## Check yourself
 ::: ask How is a Spring singleton different from the pattern?
 The pattern allows only one object in the whole program, forced by the class itself. Spring keeps one per container, and your class stays perfectly normal.

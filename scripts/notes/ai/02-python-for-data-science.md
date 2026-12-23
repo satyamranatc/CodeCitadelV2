@@ -141,6 +141,9 @@ Correlation is one number for how closely two things move together along a strai
 "Ice cream sales and drowning go up together, so ice cream is dangerous." Both go up because it's summer. Two things moving together doesn't mean that one causes the other.
 :::
 
+### A "stupid" question: why do I need tables? I wanted to learn AI!
+Because AI *eats* tables. A picture, a voice, a whole book: before a model sees any of it, it's a table of numbers. Whoever can hold tables steadily will find everything after this easier.
+
 ## Check yourself
 ::: ask `X.shape` prints `(200, 5)`. What do the two numbers mean?
 200 examples, which are rows, and 5 features, which are columns.

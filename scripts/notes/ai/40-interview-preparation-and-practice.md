@@ -104,6 +104,9 @@ You began with six mangoes. Now you know what is inside ChatGPT. Go and build so
 One real project beats ten courses. Compare with a simple guess, be honest about the mistakes, and explain it so that your grandmother nods.
 :::
 
+### A "stupid" question: is it already too late to start?
+People asked that in 2016, and in 2020. The tools change each year. Cleaning data, testing honestly and asking "is that true?" don't. You've just learnt those.
+
 ## Check yourself
 ::: ask Explain gradient descent in two sentences, without the word "gradient".
 You stand on a hill in fog and want to go down, so you feel which way the ground falls and take a small step. You repeat that until it's flat, and the height is how wrong your model is.

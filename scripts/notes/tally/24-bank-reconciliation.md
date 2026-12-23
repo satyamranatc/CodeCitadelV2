@@ -80,6 +80,9 @@ Then you look only at what is left over. Those lines are the interesting ones an
 
 NEFT and UPI usually have the same date in both books. Cheques take their time. If a cheque is empty for three months, the bank won't pay it any more: a cheque in India is good for **three months** from its date. Call the person and ask.
 
+### A "stupid" question: the bank and I don't agree. Who's wrong?
+Mostly nobody. The cheque is still on its way, or the bank took a fee and you don't know yet. First tick off what's the same. What's left over tells its own story.
+
 ## Check yourself
 ::: ask The bank statement shows 500 that you don't know, "NEFT from R. Sharma". What do you do?
 Don't guess. Enter a receipt to the Suspense account, find out who it is, and then move it with a journal.

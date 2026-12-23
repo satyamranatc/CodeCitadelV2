@@ -98,6 +98,9 @@ It says the main message, not only the topic. "Sales fell by two thirds in Febru
 For the example: Rent 8000, Food 4500, Travel 1200, Fun 1000, Phone 299. The title could be "Rent takes more than half of my money", because 8000 of 14,999 is 53%.
 :::
 
+### A "stupid" question: must every table get a chart?
+No. Three numbers in one sentence are often better: "Vijay Nagar sells more than twice as much as Palasia." A chart earns its place when you can see in it what you'd overlook in the table.
+
 ::: remember
 Select names and numbers, Insert, chart. Then: no legend for one series, sorted, and a title that **answers**.
 :::

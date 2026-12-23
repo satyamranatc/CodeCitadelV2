@@ -2,6 +2,8 @@
 part: HTTP and HTTPS
 > What do you want to do, and how did it go? Five verbs and three-digit numbers that every web developer should be able to say in their sleep.
 ---
+At the library: "May I *see* this book?" "I'd like to *add* one." "This one has a mistake, please *correct* it." "This one can *go*." One and the same book, four quite different wishes. And the librarian nods, or says why not.
+
 ## HTTP Methods: GET, POST, PUT, PATCH, DELETE
 The **method** is the verb. The path says *what*, the method says *what to do with it*.
 
@@ -101,6 +103,9 @@ print("DELETE twice:", shop)
 ```
 
 Two pizzas. That's why payment services want an **idempotency key** with each POST: a number that you make up, so that they recognise the second one as the same.
+
+### A "stupid" question: 404 or 500, who's to blame?
+Begins with 4: something was wrong with the question. Begins with 5: something's broken at the server. Remember it like this: *4, main galat. 5, server galat.*
 
 ## Check yourself
 ::: ask A student opens the page of a teacher. They're signed in. 401 or 403?

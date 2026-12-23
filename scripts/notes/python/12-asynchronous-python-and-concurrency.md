@@ -178,3 +178,7 @@ asyncio.run(main())
 ::: ask What is the difference between concurrency and parallelism?
 Concurrency is **dealing** with many things at once: one cook, three dishes. Parallelism is **doing** many things at once: three cooks. asyncio and threads give you concurrency. Processes give you parallelism.
 :::
+
+### A "stupid" question: why isn't it eight times faster with eight cores?
+Because of the waiting for each other. Eight cooks in one kitchen don't make rice boil faster, and somebody has to hand out the onions. Only work that can be cut into independent pieces gains.
+

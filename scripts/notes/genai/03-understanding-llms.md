@@ -127,6 +127,9 @@ Ten times the text is a hundred times the pairs. Real systems use clever shortcu
 Attention: words share news. Feed-forward: each word thinks about it. One block is both, and a model is the same block many times over.
 :::
 
+### A "stupid" question: do I have to understand this to use it?
+No. But if you know that each word looks at all the others, you'll understand why long texts cost more, and why your most important sentence shouldn't be buried in the middle.
+
 ## Check yourself
 ::: ask Explain query, key and value to someone who has never coded.
 The query is what a word is looking for. The key is what each word has to offer. The value is what it hands over when the two match. Better matches hand over more.

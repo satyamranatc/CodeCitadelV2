@@ -84,6 +84,9 @@ Counting the GST you collected as your sales. A calculator for 590 brought the s
 ## Price with GST or without?
 In a shop, the price on the tag usually includes GST. To take it out of 590 at 18%, don't subtract 18%. Divide: 590 ÷ 1.18 = 500. The tax is 90.
 
+### A "stupid" question: does the shopkeeper earn from GST?
+No. It's never the shop's money. She collects it at the door and hands it on, less what she's paid herself. Whoever spends it in between will have a bad evening on the 20th.
+
 ## Check yourself
 ::: ask Asha buys a calculator for 400 plus 18% and sells it for 500 plus 18%, in Indore. What does she send to the government?
 Output 90, input 72. She sends 18: 9 as CGST and 9 as SGST.

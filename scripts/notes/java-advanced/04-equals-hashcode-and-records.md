@@ -179,6 +179,9 @@ System.out.println("copy: " + copy);
 
 `same = original` copies only the arrow, not the list. `new ArrayList<>(original)` makes a second list, but the objects *inside* are still shared. That's a **shallow** copy. If the things inside can't change, like strings and records, that is all you need.
 
+### A "stupid" question: why can't Java see that both are Asha?
+Are they? In your school there may be two girls called Asha. Java can't know what makes a person the same for *you*. The number? The email? So it asks you to write it down.
+
 ## Check yourself
 ::: ask Two objects have the same hash code. Are they equal?
 Not necessarily. There are about 4 billion hash codes and endlessly many objects. "Aa" and "BB" share one, for example. Only `equals` decides.

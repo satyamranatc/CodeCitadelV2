@@ -2,6 +2,8 @@
 part: Production and Deployment Networking
 > From "works on my laptop" to an address that the whole world can open. You rent a computer, enter it through the wire, and lock the door behind you.
 ---
+Until now you've lived at home. Mummy looked after the electricity, the water, the lock. Now you're getting your own flat. More freedom, and at night *you* have to get up when something drips. That's a VPS.
+
 ## Hosting and VPS
 | Kind | You look after | Good for |
 |---|---|---|
@@ -87,6 +89,9 @@ A private corridor to the database, without opening a door to the street.
 @end
 
 Only want to show a friend your project for a moment? Tools such as `cloudflared tunnel` or `ngrok` give you a public address for your localhost, without touching the router.
+
+### A "stupid" question: do I need my own server for my portfolio?
+No. Take a static host, it's free and never falls over. You need a server when a program of yours has to run all the time. Or because you want to learn it, and that's a very good reason.
 
 ## Check yourself
 ::: ask Which of the two keys goes to the server?

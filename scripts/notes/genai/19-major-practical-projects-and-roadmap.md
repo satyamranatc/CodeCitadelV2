@@ -120,6 +120,9 @@ Say it, and then think aloud: “I haven't used that yet. From the name I'd gues
 In an interview you are the model, the question is the prompt, and nobody has given you any documents. So do what we ask of every good system: say what you know, say how sure you are, and never invent a source.
 :::
 
+### A "stupid" question: will AI take my job before I've even got one?
+Some tasks, yes. But somebody has to know what to build, notice when it's nonsense, and answer for it. You've practised exactly that in these chapters. Show it with something finished.
+
 ::: remember
 One small project, finished, measured and online. Then the next.
 :::

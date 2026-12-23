@@ -2,6 +2,8 @@
 part: HTTP and HTTPS
 > HTTP forgets you after every answer. So how does a shop know what's in your cart? With a small note that the browser shows again each time.
 ---
+The cloakroom at the theatre. You give your coat, and they give you a number. The number itself is worth nothing. But whoever shows it gets the coat. Now you know cookies *and* sessions.
+
 ## Cookies
 The server writes a note and gives it to you. From then on your browser shows it **by itself** with every request to this website. That's a **cookie**.
 
@@ -62,6 +64,9 @@ Keeping sessions in the memory of the Node server (the default of `express-sessi
 
 ### Third-party cookies
 A page can load things from other websites, for example an ad. This other website can also set cookies, and recognises you on the next page that has the same ad. That's how you're followed across the web. Safari and Firefox block this, and other browsers let you switch it off.
+
+### A "stupid" question: are cookies spying on me?
+A cookie is only a slip of paper. The one that keeps you signed in is harmless. It becomes annoying when the *same* stranger has a slip lying in a thousand shops. That's what the banners are about.
 
 ## Check yourself
 ::: ask Someone copies your session number. What can they do?

@@ -2,6 +2,8 @@
 part: Production and Deployment Networking
 > It's 9 in the evening, the phone rings, nothing works. A calm plan from bottom to top, and the ten faults that are behind almost everything.
 ---
+It's 9 in the evening. The phone rings: "Your page isn't working!" Your heart beats, your fingers want to change *something*. Now the most important skill of all: hands off, and think.
+
 ## Production Network Troubleshooting
 The worst thing you can do is guess and change three settings at once. The best: follow the way of the request, and find the **first** stop at which it breaks.
 
@@ -64,6 +66,9 @@ Is Nginx running? What does it complain about? What does the app say? Who's list
 ::: mistake
 Changing five things at once, and suddenly it works. Now you don't know which one it was, and what you've broken with the other four. One change, one test, one note. It feels slower and is much faster.
 :::
+
+### A "stupid" question: may I just restart everything?
+If people are waiting, yes. But first save the logs, a minute's enough for that. Otherwise it's running again, you don't know why, and next Thursday it rings again.
 
 ## Check yourself
 ::: ask 502 from Nginx. Do you need to check DNS?

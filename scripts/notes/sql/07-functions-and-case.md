@@ -147,6 +147,9 @@ GROUP BY bill_no
 HAVING COUNT(*) > 1;
 ```
 
+### A "stupid" question: why don't they simply write it correctly the first time?
+Because they're people, on a phone, in a hurry. *Aap bhi aise hi likhte ho.* It won't get better by complaining. Make a form that helps them, and until then: clean.
+
 ::: remember
 Four checks for every new table: **empty cells** (`IS NULL`), **repeated rows** (`HAVING COUNT(*) > 1`), **strange spellings** (`DISTINCT`) and **strange numbers** (`MIN` and `MAX`).
 :::

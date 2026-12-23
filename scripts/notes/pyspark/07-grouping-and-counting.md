@@ -123,6 +123,9 @@ That's why sum and count are cheap even for crores of rows. collect_set is not: 
 | Only large groups | `.filter("revenue > 200")` after `agg` |
 | Columns out of values | `.pivot("pay_by", [...])` |
 
+### A "stupid" question: is it slow because I have too little data?
+Yes, funnily enough! With twenty rows Spark spends its time organising. Nobody hires a wedding caterer for two cups of chai.
+
 ## Check yourself
 ::: ask count("*") says 20, count("rating") says 16. Is something broken?
 No. Four orders have no rating. `count` of a column leaves out empty values.

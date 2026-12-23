@@ -156,6 +156,9 @@ First ask: is it waiting or working?
 
 Each normal thread also costs something, often up to 1 MB for its stack. Ten thousand of them is a bad idea. Chapter 16 shows two ways out: pools and virtual threads.
 
+### A "stupid" question: more threads, more speed?
+Up to the number of your cores, for calculating. After that they only push each other aside. If they mostly *wait*, for a database for example, many more make sense. More waiters don't cook faster, but they carry faster.
+
 ## Check yourself
 ::: ask `start()` or `run()`: what's the difference?
 `start()` creates a new thread that then calls `run()`. Calling `run()` yourself is a plain method call in the current thread.

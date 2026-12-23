@@ -2,6 +2,8 @@
 part: Web Application Networking
 > Your React app and your server are two programs that have never met. Two ways to agree on how they talk, and everything that can go wrong in between.
 ---
+Two people build a bridge from two sides. They never meet. If they haven't agreed on *exactly* where the middle is, there are two half bridges. Frontend and backend build like this. The agreement is called an API.
+
 ## Frontend-Backend Communication
 The frontend runs on the **user's** machine, the backend on yours. Between them lies the whole internet. So three things are always true: it takes time, it can fail, and you can't trust what arrives.
 
@@ -71,6 +73,9 @@ Start with REST. GraphQL pays off when a web app, an Android app and others need
 ::: mistake
 Trusting the frontend. "The button is hidden, so students can't delete." Anyone can send `curl -X DELETE` without your button. Each check in the frontend is for **comfort**, and each in the backend for **safety**. Write the second one always.
 :::
+
+### A "stupid" question: can I check the password in the frontend?
+You may *help* there: "too short". But everybody can change the frontend, it runs on their computer. The real check always stands on the server.
 
 ## Check yourself
 ::: ask What's wrong with `GET /api/notes/7/delete`?

@@ -136,6 +136,9 @@ Throw the container away, start a new one with the same `-v`, and the orders are
 Looking for another container at `localhost`. Inside a box, `localhost` is the box itself. Containers find each other *by name*, in a shared network. The chapter about Compose does this in one line.
 :::
 
+### A "stupid" question: is a container a small computer?
+It feels like one, but it isn't. It's an ordinary program on your computer that has been given blinkers: it only sees its own files and its own network. That's why it starts in a blink.
+
 ## Check yourself
 ::: ask What's the difference between an image and a container?
 The image is the packed, frozen box. The container is one that's open and running. From one image you can start many.

@@ -159,6 +159,9 @@ With SUMIFS and the date column twice: one condition ">=" and the start date, th
 `=SUMIFS(Sales[Amount],Sales[Area],"Rajwada",Sales[Category],"Drinks")` gives 4,560. Put COUNTIFS in front and take out the first part for the number of sales.
 :::
 
+### A "stupid" question: why "S" at the end? There's SUMIF too.
+SUMIF is the old one and can do only one condition, and the order inside is different. Learn only SUM*IFS*. It can do one condition as well, and you needn't remember two.
+
 ::: remember
 **SUMIFS(what to add, where to look, what for).** The sign in quotes, the cell outside. The parts must make the whole.
 :::

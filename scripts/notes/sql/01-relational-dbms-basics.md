@@ -90,6 +90,9 @@ The chapters climb slowly. Each one needs only the ones before it.
 
 Read a little, run the query, change one thing, run it again. Twenty minutes a day is better than five hours on Sunday.
 
+### A "stupid" question: if Excel can do it, why should I learn a new language?
+Learn it for the day Excel can't. When the file has ten lakh rows, or when the data lives in a company's system, nobody hands you a sheet. They hand you a database, and it understands SQL.
+
 ## Check yourself
 ::: ask In the sales sheet, is "Masala Chai" a row, a column or a cell?
 A cell. It's one value. The row is the whole sale, and the column is `item`.

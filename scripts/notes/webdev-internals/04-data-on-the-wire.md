@@ -130,6 +130,9 @@ JSON isn't the only way to write data down:
 
 Chapter 6 compares JSON with Protocol Buffers when we meet gRPC.
 
+### A "stupid" question: why did my date turn into a word?
+JSON knows only text, numbers, true and false, nothing, lists and objects. No dates! So it goes on the journey as text, and at the other end *you* have to make a date of it again.
+
 ## Check yourself
 ::: ask Your API returns the price as 19.99 and the frontend adds up a cart. What could go wrong, and what's better?
 Floating point errors: 0.1 + 0.2 isn't 0.3. Send whole paise (1999) and only format as ₹19.99 when showing it.

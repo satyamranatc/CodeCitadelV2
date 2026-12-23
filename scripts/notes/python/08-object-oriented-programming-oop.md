@@ -192,6 +192,9 @@ acc.balance = 1_000_000
 | `_name` | Please leave this alone. It's a request, not a lock |
 | `__name` | Python changes the name to `_Account__name`, so a child class can't overwrite it by accident |
 
+### A "stupid" question: why do I have to write self everywhere?
+Because a hundred students share one method. When you say "raise the marks", somebody has to say *whose*. `self` is the pointing finger. Python wants to see it, other languages hide it.
+
 ::: remember
 Python has no truly private data. `_name` works because programmers respect it.
 :::

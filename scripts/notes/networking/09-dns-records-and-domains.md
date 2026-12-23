@@ -2,6 +2,8 @@
 part: Internet and DNS
 > A, CNAME, MX and TXT, and what you type in when you connect a domain to your project. And why it sometimes takes hours until everybody sees it.
 ---
+You've rented a shop. Now the sign has to go up, the letter box, and a note for the postman: "Post for the first floor, please ring at the back." A domain is such a shop, and DNS records are the notes at the door.
+
 ## Domain Registration
 You don't buy a domain. You **rent** it, usually by the year. Three parties take part:
 
@@ -68,6 +70,9 @@ You have a new phone number. Whoever asks you today gets the new one. But whoeve
 ::: mistake
 Deleting the MX and TXT records while tidying up, because "the website doesn't need them". Right, but your e-mail does. From this moment on, no more mails arrive, and you only notice it days later. Take a picture of the table first.
 :::
+
+### A "stupid" question: why does it take so long until everyone sees the change?
+Because many people have written down the old address, and only look again when their note runs out. That time is the TTL. Lower it a day *before* you move, not afterwards.
 
 ## Check yourself
 ::: ask Which record do you need so that `mail@yourname.in` works?

@@ -101,6 +101,9 @@ It has two weak points. It is big and slower to answer than a single line. And l
 Many trees, each a bit different, voting. One tree's silly mistakes are outvoted by the rest.
 :::
 
+### A "stupid" question: how can a hundred bad trees make one good one?
+Because they're wrong in *different* places. One guesses too high, one too low, and together they're near it. If they all made the same mistake, the hundred would be worth no more than one.
+
 ## Check yourself
 ::: ask What makes the trees in a forest different from each other?
 Each gets its own random rows, and each question may look at only a few random columns.

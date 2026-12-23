@@ -2,6 +2,8 @@
 part: Networking Commands and Tools
 > The machine is there. But is the program running, and what does it say? The commands that professional developers use every day.
 ---
+The doctor puts the stethoscope on. She doesn't ask the shirt how it feels. She listens directly. `curl` is your stethoscope: without the browser, without its cache, without its opinions.
+
 ## curl
 **curl** is a browser without a window. It sends exactly what you tell it, and shows exactly what comes. No cache, no CORS, no JavaScript. That's why it's the best witness in every argument between frontend and backend.
 
@@ -103,6 +105,9 @@ How to do it without a password, with a key, comes in chapter 30, when you set u
 ::: mistake
 Looking for the mistake in the frontend for an hour, although the API is wrong. Send the same request with curl first. If the answer is already wrong there, you can close the React code. It takes ten seconds and cuts the problem in half.
 :::
+
+### A "stupid" question: do I have to learn all these switches?
+Three: `-i` shows the headers, `-X POST` changes the verb, `-d` sends something along. For the rest, right-click a request in the browser and take "Copy as cURL".
 
 ## Check yourself
 ::: ask In curl everything works, in the browser there's a CORS error. Who has to change something?

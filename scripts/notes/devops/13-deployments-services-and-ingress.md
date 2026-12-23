@@ -2,6 +2,8 @@
 part: Kubernetes
 > Three copies that stay alive, one address that never changes, and a new version without a break.
 ---
+You run a tiffin service. You tell the kitchen: "There must always be three cooks." One falls ill, and somebody else steps in, without your having to ring. You didn't say *who*. You said *how many*. That's a Deployment.
+
 ## Deployment: the standing order
 ```yaml file=deployment.yml
 apiVersion: apps/v1
@@ -142,6 +144,9 @@ kubectl get deploy,rs,pods,svc     # everything at a glance
 kubectl scale deployment/shop --replicas=5
 kubectl diff -f k8s/               # what would change?
 ```
+
+### A "stupid" question: why does the pod get a new address each time?
+Because it isn't repaired, it's replaced. A new one, a new address. That's why nobody talks to pods directly. They talk to the Service, whose number stays the same.
 
 ## Check yourself
 ::: ask Why doesn't your app call a pod by its address?

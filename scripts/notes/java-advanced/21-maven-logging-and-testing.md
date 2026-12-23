@@ -1,6 +1,8 @@
 # Maven, Logging and Testing
 > How a real project is laid out, what pom.xml says, logs instead of println, and tests with JUnit and Mockito.
 ---
+You want to build a cupboard. The boards come from one shop, the screws from another, the hinges must match both. Before the first screw is in, you've spent half a day running around. **Maven** is the friend who does the running for you.
+
 ## From one file to a project
 A real app has hundreds of files and uses other people's libraries. Somebody must fetch these, compile in the right order, run the tests and pack it all. That's a **build tool**: Maven or Gradle.
 
@@ -223,6 +225,9 @@ A test that uses today's date. It's green until the 11th of the month, and then 
 | `@WebMvcTest` | only the web part, for controllers |
 | `@DataJpaTest` | only the database part |
 | `@SpringBootTest` | everything. Slow, so only a few |
+
+### A "stupid" question: why not print with System.out.println?
+On your laptop, nobody minds. On a server at 3 at night you want to know *when*, *where* and *how bad*, and you want to switch the chatter off without touching the code. That's logging.
 
 ## Check yourself
 ::: ask What does `mvn package` do?

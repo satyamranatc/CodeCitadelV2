@@ -99,6 +99,9 @@ git status
 git switch main
 ```
 
+### A "stupid" question: may I, as a beginner, really touch other people's projects?
+Yes, that's what they're waiting for. Begin with a spelling mistake in a guide. The worst thing that can happen is a friendly "No, thank you".
+
 ## Interview questions
 ::: ask What happens when you run git commit?
 Git takes what's in the staging area, stores it as a tree of files, and makes a commit with that tree, the parent, author, time and message. Its id is a hash of all this. Then the current branch moves to the new commit.

@@ -195,6 +195,9 @@ Building with Terraform and then repairing by hand in the console. At the next `
 
 **OpenTofu** is a free twin of Terraform, split off in 2023 when Terraform changed its licence. Nearly all files work with both. Just write `tofu` instead of `terraform`.
 
+### A "stupid" question: clicking was faster!
+The first time, yes. The second time, the third, and when somebody asks who changed the firewall, no. The text file is the recipe, and you can see in Git who added the salt.
+
 ## Check yourself
 ::: ask What does terraform plan do?
 It compares your files, its notebook and reality, and shows what it would change. It doesn't change anything itself.

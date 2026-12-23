@@ -86,6 +86,9 @@ For this year you need **TallyPrime 7.1 or newer**. It's the release that brough
 
 The reports are due on 31 July, 31 October, 31 January and 31 May. Being late costs money: interest for each month the tax wasn't paid, and a fee for each day the report is missing.
 
+### A "stupid" question: why cut tax from somebody else's money?
+So that the government hears about it early and doesn't have to wait for the end of the year. For the one who's paid, it isn't lost: it's already paid tax, and is taken into account in their return.
+
 ## Check yourself
 ::: ask Malwa Prints pays a CA 60,000 in the year. How much TDS?
 10% of 60,000 is 6,000. The CA gets 54,000 and a certificate for 6,000.

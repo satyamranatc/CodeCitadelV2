@@ -79,6 +79,9 @@ In the second and third line nothing seems to change. One asset turned into anot
 Thinking that a full cash box means profit. After day one, Asha's shop holds 1,40,000 worth of things and has earned nothing. The money is hers and Gupta's.
 :::
 
+### A "stupid" question: the owner put money in. Why does the shop *owe* it?
+Because on paper the shop is somebody else. It says: "Asha gave me 50,000, that belongs to her." It sounds odd, until one day she closes the shop and wants to know what she gets back.
+
 ## Check yourself
 ::: ask Which family: a bank loan, a mobile phone for the shop, the electricity bill, commission received?
 A liability, a fixed asset, an expense, an income.

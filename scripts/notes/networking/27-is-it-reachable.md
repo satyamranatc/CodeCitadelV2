@@ -2,6 +2,8 @@
 part: Networking Commands and Tools
 > "It doesn't work" isn't an answer. With five small commands you find out where the way breaks off, in under a minute.
 ---
+The neighbour isn't opening. Is he out? Is the bell broken? Or are you standing at the wrong house? First you knock. Then you look at the name plate. In that order.
+
 ## ping
 **ping** asks one question: are you there? And it measures how long the answer takes. This is real:
 
@@ -108,6 +110,9 @@ hera.ns.cloudflare.com.
 {"nodes":["The website doesn't open","ping 1.1.1.1","Your Wi-Fi or provider","nslookup the name","DNS is the problem","On to the port: next chapter"],"links":[[0,1,""],[1,2,"no answer"],[1,3,"answers"],[3,4,"no address"],[3,5,"address"]]}
 1.1.1.1 is a good target, because it needs no DNS and practically always answers.
 @end
+
+### A "stupid" question: ping doesn't answer. So the server's dead?
+Not necessarily. Many simply refuse to answer pings, and are perfectly fine. Ask at the real door, with `curl`. Only if that's silent too does it get interesting.
 
 ## Check yourself
 ::: ask `ping 1.1.1.1` works, but `ping example.com` says "cannot resolve". What's broken?

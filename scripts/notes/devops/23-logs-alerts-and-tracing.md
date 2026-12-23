@@ -95,6 +95,9 @@ A pipe bursts in the kitchen. You don't first study which screw was too weak. Yo
 
 That report at the end is called a **blameless postmortem**: what happened, when, how did we notice, what helped, what will we change? Not: who. "Ravi typed the wrong command" isn't a reason. "One wrong command could delete everything, without being asked" is one.
 
+### A "stupid" question: shouldn't I set an alarm for everything, to be safe?
+Then your phone rings forty times a day, and on the forty-first you won't look. That one was real. Only ring for things that somebody must do something about *now*.
+
 ## Check yourself
 ::: ask Why logs as JSON?
 Then programs can filter and count them, by order, level or time, without guessing from sentences.

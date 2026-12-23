@@ -2,6 +2,8 @@
 part: Internet and DNS
 > The whole journey in one chapter: what happens between pressing Enter and seeing the page. It's also the most popular interview question of all.
 ---
+You ring a friend in Delhi and say "Hello?". In the same second, she hears it. Between you are a hundred boxes, and none of them knows both of you. Let's follow one such hello, slowly.
+
 ## How the Internet Works
 You type `https://codecitadel.in` and press Enter. Go through it once, step by step. You don't have to understand every word yet. Each step has a chapter of its own.
 
@@ -54,6 +56,9 @@ random.seed(4); random.shuffle(packets)
 print("arrives as:", packets)
 print("put right: ", "".join(piece for _, piece in sorted(packets)))
 ```
+
+### A "stupid" question: who owns the internet?
+Nobody. It's thousands of networks whose owners have agreed to pass on each other's packets. Everybody owns a piece of road, and nobody owns the traffic.
 
 ## Check yourself
 ::: ask Why isn't a file sent in one piece?

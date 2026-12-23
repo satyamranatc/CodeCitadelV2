@@ -145,3 +145,7 @@ ORDER BY stars DESC, item;
 ```
 Always show how many ratings there were. Poha looks perfect, but only one person rated it.
 :::
+
+### A "stupid" question: WHERE and HAVING both filter. Why two words?
+Because of *when*. `WHERE` checks each person at the door, before the groups are made. `HAVING` looks at the finished groups. Before the door there are no groups yet, so you can't ask about them.
+

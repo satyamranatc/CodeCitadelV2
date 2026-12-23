@@ -132,6 +132,9 @@ The same block also works for pictures, if you cut them into squares, and for so
 Query asks, key answers, value speaks. Everybody looks at everybody at once. Attention, small network, repeat.
 :::
 
+### A "stupid" question: "attention"... is it really paying attention?
+It calculates a weight for each word: how much does this one matter to me now? Nobody's sitting in there concentrating. It's a nice name for a table of percentages.
+
 ## Check yourself
 ::: ask What are query, key and value in your own words?
 What I'm looking for, what I offer on my badge, and what I hand over if we fit.

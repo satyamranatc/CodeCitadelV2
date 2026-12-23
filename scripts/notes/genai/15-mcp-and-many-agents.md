@@ -1,6 +1,8 @@
 # MCP and Teams of Agents
 > One common plug for tools, your own MCP server in fifteen lines, when several agents beat one, and how they work together.
 ---
+Remember the drawer with twelve chargers? Each phone had its own. Then came one plug for all of them, and the drawer was empty. For AI tools somebody has had the same idea.
+
 ## The plug problem
 You wrote a tool that finds fees. Now you want it in your chat app, in your code editor and in a colleague's agent. Each wants it in a different form. Three apps and four tools make twelve connections, and all of them break at different times.
 
@@ -154,6 +156,9 @@ When the job fits on one desk, when the steps depend on each other, or when ever
 ::: remember
 MCP is a plug for tools. A team is worth it when the parts are independent or the desk gets too full. Otherwise one good agent is cheaper and easier to understand.
 :::
+
+### A "stupid" question: is a team of agents always cleverer than one?
+No. They pass on misunderstandings, just like people, and it costs several times as much. One with good tools goes a long way. Take a second one when you want somebody to *check*.
 
 ## Check yourself
 ::: ask What is the difference between a tool and a resource in MCP?

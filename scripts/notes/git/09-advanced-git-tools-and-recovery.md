@@ -2,6 +2,8 @@
 part: Power tools
 > You deleted a branch or used reset --hard. It is probably still there.
 ---
+You've thrown away a paper, and in the evening you need it. You stand at the dustbin and hope. With Git, it's emptied only after weeks. So first breathe.
+
 ## Nothing is gone yet
 Git hardly ever deletes a commit. It only forgets its *name*. A commit without a name stays in the album for weeks. By default, what you could reach from your own diary is kept for 90 days, and lost commits for about 30.
 
@@ -113,6 +115,9 @@ Now `git lg` draws your whole history, and `git undo` takes back the last commit
 | All versions of a file | `git log -p file` |
 | Which commit broke it? | `git bisect` |
 | Mark a version | `git tag -a v1.0 -m "First release"`, then `git push --tags` |
+
+### A "stupid" question: if Git keeps everything, why is my password still a problem when I delete it?
+For exactly that reason! It's still in the old photos. Changing the password is the only real cure. Do that first, and tidy up the history afterwards.
 
 ## Check yourself
 ::: ask You deleted a branch that wasn't merged. How do you get it back?

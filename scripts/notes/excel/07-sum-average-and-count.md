@@ -150,6 +150,9 @@ It leaves out empty cells and text, but it includes zeros. So an empty cell and 
 `=SUM(B2:B6)` is 14999, `=AVERAGE(B2:B6)` is 2999.8, `=MAX(B2:B6)` is 8000 and `=MIN(B2:B6)` is 299.
 :::
 
+### A "stupid" question: the average is too low, although all the numbers are right!
+Look for zeros. A child who was ill didn't get 0 marks, but *none*. An empty cell is left out, and a 0 is counted. That's a big difference.
+
 ::: remember
 Colon means **to**, comma means **and**. Empty is not zero. When a total looks wrong, compare **COUNT** with **COUNTA**.
 :::

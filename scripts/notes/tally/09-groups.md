@@ -77,6 +77,9 @@ Leave the 28 ready ones alone. You can't delete them, and Tally's own help says 
 Putting Gupta Traders under Sundry Debtors, because "we do business with them". Ask who will pay whom. *We* will pay Gupta, so they are a creditor.
 :::
 
+### A "stupid" question: what happens if I choose the wrong group?
+The entry's right, but it stands on the wrong shelf. Rent under Fixed Assets, and suddenly your profit's too high. Change the group of the ledger, and all old entries move with it.
+
 ## Check yourself
 ::: ask Choose the group: a computer for the shop, HDFC Bank, the salary, Sunrise School, commission received, a loan from a friend.
 Fixed Assets, Bank Accounts, Indirect Expenses, Sundry Debtors, Indirect Incomes, Unsecured Loans.

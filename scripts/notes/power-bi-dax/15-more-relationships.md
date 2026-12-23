@@ -119,6 +119,9 @@ One student has several courses, and a course has several students. Don't connec
 The bridge is a fact table: "Asha joined the Java course". It may have a date and a fee too.
 @end
 
+### A "stupid" question: why may only one line between two tables be active?
+Because otherwise a click on "January" would have two meanings: ordered or delivered? Power BI wants one clear way. For the other one, you say `USERELATIONSHIP` inside the measure.
+
 ## Check yourself
 ::: ask Why may only one line between two tables be active?
 With two, a filter would have two ways, and the result wouldn't be clear.

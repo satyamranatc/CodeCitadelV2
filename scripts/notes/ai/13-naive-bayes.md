@@ -107,6 +107,9 @@ Its weakness: the chances it gives are often far too sure, like 0.999, because i
 Count how common each feature is in each group, multiply, and see which group explains the example better.
 :::
 
+### A "stupid" question: "naive" means a bit silly. Why use a silly model?
+It pretends that words have nothing to do with each other. That's wrong, everyone knows it, and still it finds spam very well. Useful and true are two different things.
+
 ## Check yourself
 ::: ask What is naive about it?
 It pretends that the features don't influence each other.

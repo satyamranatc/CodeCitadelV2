@@ -128,6 +128,9 @@ RNNs aren't dead. They are small, and they read a stream piece by piece. So you 
 RNN: one memory, handed from step to step, and it fades. LSTM: a notebook with gates, so notes survive.
 :::
 
+### A "stupid" question: if transformers are better, why learn this?
+Because then you'll understand *which problem* they solved. You'll have seen the forgetting with your own eyes. And small devices that listen to something continuously still use the idea.
+
 ## Check yourself
 ::: ask What does an RNN have that an ordinary network lacks?
 A memory. The result of one step goes into the next one, so order and earlier words count.

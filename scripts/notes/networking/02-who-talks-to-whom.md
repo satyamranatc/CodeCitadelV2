@@ -2,6 +2,8 @@
 part: Networking Fundamentals
 > One asks and one answers, or everybody does both. And the shapes in which computers can be wired together.
 ---
+In a restaurant one asks and one brings. At a picnic everybody brings something and everybody takes something. Both work, but quite differently. Computers know both kinds.
+
 ## Client-Server Architecture
 When you open a website, the roles are clear. Your browser **asks**. The other computer **answers**. The one who asks is the **client**, the one who answers is the **server**.
 
@@ -50,6 +52,9 @@ A star has a middle, and whoever destroys the middle destroys everything. The in
 ::: mistake
 Thinking that "serverless" means that there's no server. There is one. You just don't look after it, and it only runs when somebody asks.
 :::
+
+### A "stupid" question: is a server a special computer?
+Not at all. Your laptop becomes one as soon as a program on it waits for questions. "Server" is a role, like "host". The ones in the big halls are only stronger and never go to bed.
 
 ## Check yourself
 ::: ask Your Express app calls the Razorpay API. Who is the client?

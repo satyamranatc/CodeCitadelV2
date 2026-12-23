@@ -71,6 +71,9 @@ To correct the address or the name, press **Alt K** and choose **Alter**. To cha
 ## Where is my data?
 Each company is a folder on the computer, with a number for a name, such as `10000`. Below the company form, Tally shows the **data path**. Write it down. The day the computer is replaced, that folder, or better a backup, is the shop's whole memory. The last part of these notes shows how to [take a backup](/notes/tally/backup-export-and-safety).
 
+### A "stupid" question: I made a mistake in the company name. Start again?
+No. *Alter*, correct it, save. In Tally you can change nearly everything later. Only look twice at the date from which the books begin. That one's a nuisance.
+
 ## Check yourself
 ::: ask Asha opened on 15 October 2026. What goes in the two date boxes?
 Financial year beginning from: 1-Apr-2026. Books beginning from: 15-Oct-2026.

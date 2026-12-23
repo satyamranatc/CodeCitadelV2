@@ -174,6 +174,9 @@ Read from the outside to the inside, like unpacking a parcel:
 `ResponseEntity<Page<StudentDto>>`: an answer that holds a page that holds students.
 @end
 
+### A "stupid" question: where does this T come from? Is it a class?
+No, it's an empty name tag. "Type goes here." You could write `<Potato>`, and Java wouldn't mind. The rest of the world writes `T`, so do that.
+
 ## Check yourself
 ::: ask Why can't you write `List<int>`?
 Because of erasure, everything inside must be an object. Use `List<Integer>`.

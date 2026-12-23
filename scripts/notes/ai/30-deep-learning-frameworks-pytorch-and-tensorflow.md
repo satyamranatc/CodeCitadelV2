@@ -124,6 +124,9 @@ Learn PyTorch properly, and be able to read Keras. Then both worlds are open to 
 pred, loss, zero_grad, backward, step. Everything else is decoration.
 :::
 
+### A "stupid" question: why must I set the slopes to zero each time?
+PyTorch adds the new ones to the old ones, on purpose, because some people need it. If you forget, you're walking down the hill with yesterday's directions in your pocket as well.
+
 ## Check yourself
 ::: ask What does `loss.backward()` do, and what does `opt.step()` do?
 `backward` works out the slope for every weight. `step` uses these slopes to change the weights.

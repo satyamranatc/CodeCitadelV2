@@ -82,6 +82,9 @@ Using an LLM for everything because it's new. If you have labels and a clear tas
 An LLM predicts the next token. What is likely isn't always true, so give it the facts and check the answer.
 :::
 
+### A "stupid" question: why does it lie to me so politely?
+It isn't lying, because it doesn't know what's true. It writes what would *sound* right here. Mostly that's true as well. For everything that matters, look it up.
+
 ## Check yourself
 ::: ask Is an LLM supervised or unsupervised?
 Self-supervised. The text gives its own answers, since the next word is the label. Nobody has to mark anything by hand.

@@ -128,6 +128,9 @@ Put it into the title of a visual: Format, Title, then the fx button.
 Putting a table function alone into a measure: `Products = VALUES ( Products[Product] )`. A measure needs a single value. Power BI complains about "a table of multiple values", as soon as there's more than one. Count it, join it with CONCATENATEX, or take SELECTEDVALUE.
 :::
 
+### A "stupid" question: FILTER gives a table. Where is it? I don't see one!
+It exists only for a moment, in the head of the engine, like a sum on a slip of paper that you throw away. In DAX query view you can make it stand still and look at it.
+
 ## Check yourself
 ::: ask What does FILTER give back?
 A table with the rows that passed the test. Never a number.

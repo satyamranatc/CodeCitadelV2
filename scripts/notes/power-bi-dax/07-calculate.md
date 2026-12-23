@@ -112,6 +112,9 @@ This is refused. A simple condition needs a **column** on its left side, because
 The first part is calculated last. Read CALCULATE from the filters to the front.
 @end
 
+### A "stupid" question: everybody says CALCULATE is difficult. Is it?
+The idea isn't: "Work this out, but look through a different window." What's difficult is noticing which window you had *before*. Take a piece of paper. Really.
+
 ## Check yourself
 ::: ask What does CALCULATE do, in one sentence?
 It changes the filter context, and then calculates an expression in it.

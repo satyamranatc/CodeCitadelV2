@@ -94,6 +94,9 @@ A clear name, a comment with the *why*, variables, safe division. The website **
 Copying a formula of forty lines from the internet, or from an AI, and being happy because a number appears. Test it with a case you've worked out by hand. An AI doesn't know your model, and a wrong number looks just as convincing as a right one.
 :::
 
+### A "stupid" question: the number's wrong! Who's to blame, me or Power BI?
+Usually neither. The number answers another question than you thought. Put the measure into a simple table with one row per thing, and look *where* it starts to be different.
+
 ## Check yourself
 ::: ask Performance analyzer shows 5 seconds under "Visual display". Will better DAX help?
 No. The query is quick, but the drawing is slow. Show fewer rows or points.

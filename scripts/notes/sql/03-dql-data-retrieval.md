@@ -159,3 +159,7 @@ WHERE category = 'Drink'
 ```
 Three small questions, joined by AND. Build it one line at a time and run it after each line.
 :::
+
+### A "stupid" question: why one equals sign, when other languages use two?
+Because in SQL you ask, "Is it the same?", and nearly never "Put this in here". There was nothing to mix it up with, so one was enough.
+

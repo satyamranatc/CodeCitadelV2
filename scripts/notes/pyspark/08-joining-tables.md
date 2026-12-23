@@ -119,6 +119,9 @@ Spark does this by itself for tables it knows to be under 10 MB. You write `broa
 | Everybody | `"full"` |
 | Put one table below the other | `a.unionByName(b)`, that's no join |
 
+### A "stupid" question: why is a join so expensive?
+Because rows that belong together lie on different computers, and first have to travel. If one table is small, send a copy to everybody. Then nobody has to travel. That's called *broadcast*.
+
 ## Check yourself
 ::: ask 100 orders, a left join, and 130 rows come out. What happened?
 The right table has several rows for some keys. Find them with `groupBy(key).count().filter("count > 1")`.

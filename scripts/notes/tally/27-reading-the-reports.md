@@ -2,6 +2,8 @@
 part: Reports and finish
 > Entering is half the job. Now learn to answer the questions an owner really asks.
 ---
+You're driving at night. You don't look at the engine. You look at three small lights: petrol, speed, temperature. An owner needs the same from the books. Not everything. The three small lights.
+
 ## Which report answers which question?
 | The owner asks | Open |
 |---|---|
@@ -86,6 +88,9 @@ That is worth more than any print. And it is the reason why a person who underst
 ::: mistake
 Printing the balance sheet of 31 March on 2 April and calling it final. Bills are still coming in, the bank isn't matched, the stock isn't counted. First close the month: match the bank, check the dues, count the stock, enter what is payable. Then print.
 :::
+
+### A "stupid" question: I'm not an accountant. Which *one* should I look at?
+"Who owes me, and since when?" Most small shops don't fail for lack of customers. They fail because the money's with the customers.
 
 ## Check yourself
 ::: ask Sales 80,000, cost of goods 60,000, indirect expenses 12,000. Find the gross and the net margin.

@@ -71,6 +71,9 @@ Tally takes the average unless you change it in the item. Choose one way, and st
 Two friends share ten samosas from two shops, one plate cost 100 and one cost 120. "I ate the first plate, so I pay 100", says one. "Let's say 110 each", says the other. FIFO and average. Nobody is wrong, but decide before you eat.
 :::
 
+### A "stupid" question: why does Tally want to know the unit? A notebook is a notebook!
+Until you buy in boxes and sell in pieces. Then Tally must know that a box has 12 of them. Otherwise you sell a dozen for the price of one.
+
 ## Check yourself
 ::: ask Why does an item need a unit before you can create it?
 Because a quantity without a unit means nothing. "Five sugar" could be five kilos or five packets.

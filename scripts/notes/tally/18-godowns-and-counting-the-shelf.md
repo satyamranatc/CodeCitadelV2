@@ -62,6 +62,9 @@ To set it, open the list of stock items in the Chart of Accounts, choose the ite
 ## Goods with a date
 A medical shop must know which strips expire in March. In F11 there is a feature for **batches** with expiry dates. Each purchase then gets a batch number, and the older batch is sold first. For notebooks you don't need it.
 
+### A "stupid" question: if Tally knows my stock, why should I still count?
+Because Tally only knows what somebody told it. It doesn't know about the torn one, the gift for the neighbour, or the mouse. Count once a month, and correct it with a stock journal.
+
 ## Check yourself
 ::: ask A stock journal moves 50 pens to the store room. What changes in the Balance Sheet?
 Nothing. The pens still belong to the shop, at the same cost.

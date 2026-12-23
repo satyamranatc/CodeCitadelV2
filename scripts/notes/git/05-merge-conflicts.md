@@ -119,6 +119,9 @@ Does the same conflict come back again and again? `git config --global rerere.en
 | Take mine, take theirs | `git checkout --ours file`, `--theirs file` |
 | Any marks left? | `git diff --check` |
 
+### A "stupid" question: did I do something wrong if there's a conflict?
+No. It means that two people cared about the same line. Git is being polite and asks instead of guessing. *Jhagda nahi, sawaal hai.*
+
 ## Check yourself
 ::: ask Two people change different lines, far apart, in the same file. Conflict?
 No. Git puts both in. Only the same place, or lines right next to each other, lead to a question.

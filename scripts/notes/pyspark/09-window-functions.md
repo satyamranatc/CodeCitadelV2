@@ -2,6 +2,8 @@
 part: Work with data
 > Each customer's latest order, the running total, the difference to last time. All without losing a single row.
 ---
+Results day. The list hangs on the wall. You look for your marks, and right after that at the person above you. How far away is he? You want your own row *and* what's round it. That's exactly what a window is.
+
 ## What groupBy can't do
 `groupBy` presses many rows into one. Sometimes you want the group's number **and** the rows. "Show me each order, and next to it how much this customer spent in all."
 
@@ -119,6 +121,9 @@ A window without `partitionBy` on a big table. Then *all* rows belong together, 
 | Sum or average of the group | `F.sum("x").over(w)`, `F.avg("x").over(w)` |
 | Up to here | `.rowsBetween(Window.unboundedPreceding, Window.currentRow)` |
 | Last seven rows | `.rowsBetween(-6, 0)` |
+
+### A "stupid" question: a window in the wall? Why is it called that?
+Because each row looks through a small opening at its neighbours: at everybody in its group, or only at the three before. You decide how wide it's open.
 
 ## Check yourself
 ::: ask You want the three most expensive orders of each month. Which way?

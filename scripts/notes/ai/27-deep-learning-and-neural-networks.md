@@ -119,6 +119,9 @@ For a table with 2,000 rows, boosting is quicker, usually better, and easier to 
 Neuron: weigh, add, bend. Layer: many neurons side by side. Network: layers in a row. The hidden layers invent the features.
 :::
 
+### A "stupid" question: is that really like my brain?
+About as much as a paper aeroplane is like a bird. The idea came from there. After that it's multiplying, adding up and bending, nothing more.
+
 ## Check yourself
 ::: ask What would happen without activation functions?
 All the layers would melt into one weighted sum. The network could only draw straight borders.

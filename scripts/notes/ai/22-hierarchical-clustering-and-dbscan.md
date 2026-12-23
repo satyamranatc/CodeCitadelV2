@@ -80,6 +80,9 @@ Its own weak spot: if one crowd is dense and another thin, no single `eps` fits 
 Round and many: K-means. Few, and you want to see the family: a tree. Strange shapes and loners: DBSCAN.
 :::
 
+### A "stupid" question: what do I do with those who belong nowhere?
+Be pleased! DBSCAN tells you honestly: "I don't know where this one belongs." K-means would have pushed them in somewhere. The odd ones are often the most interesting.
+
 ## Check yourself
 ::: ask In a dendrogram two animals are joined very low down. What does that say?
 They're very similar. The height is the difference at the moment of joining.

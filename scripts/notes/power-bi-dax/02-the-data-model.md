@@ -68,6 +68,9 @@ Suppose an order has `ProductID` 9, but there is no product 9. Power BI doesn't 
 For a small report, it's fine. But DAX is made for stars. Formulas get shorter, "last year" works, and the file is often much smaller, because a name is stored once and not ten thousand times.
 :::
 
+### A "stupid" question: why shouldn't I put it all into one table? In Excel I do!
+It works, until you want to compare with a goal, or count customers who bought *nothing*. In one sales table, people without sales simply don't exist.
+
 ## Check yourself
 ::: ask Which of these are facts and which are dimensions: payments, students, courses, attendance, teachers?
 Facts: payments and attendance. They happen, with a date. Dimensions: students, courses and teachers.

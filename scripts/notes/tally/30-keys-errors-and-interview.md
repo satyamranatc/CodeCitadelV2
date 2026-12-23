@@ -2,6 +2,8 @@
 part: Reports and finish
 > One page to print, the messages that stop beginners, and the questions that decide about the job.
 ---
+The last page of a school notebook: phone numbers, formulas, a drawing of the teacher. That's always the page with the most use in it. This is that page, without the drawing.
+
 ## The keys on one page
 *Checked in Tally's help for TallyPrime, December 2026.*
 
@@ -109,6 +111,9 @@ F4 Contra, F5 Payment, F6 Receipt, F7 Journal, F8 Sales, F9 Purchase. If the exa
 
 ## Where to go from here
 Do the [project](/notes/tally/project-one-month-of-a-shop) again, without looking. Then learn [Excel](/notes/excel) well, because every accountant needs both: Tally to write it down, Excel to explain it. And read the news about GST once a month. The rules change, and the person who knows it first is the one they ask.
+
+### A "stupid" question: do I need all these keys?
+F4 to F9 and Alt with F2 for the dates. With them you can do a day's work. The others will come by themselves, when a click annoys you for the third time.
 
 ::: remember
 The keys make you fast. Understanding which account, and why, makes you an accountant.

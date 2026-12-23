@@ -148,6 +148,9 @@ A notebook with 80 cells that only works if you run them in a secret order. At t
 Question, look, split, pipeline, compare, choose the limit with money, test once, explain. Keep this page open during your first three projects.
 :::
 
+### A "stupid" question: why do we begin with money and not with the model?
+Because the model doesn't know that a wrong guess here costs 100 and there 1,500. You do. This one sentence changes the result more than any clever algorithm.
+
 ## Check yourself
 ::: ask Why did we choose the limit with cross-validation and not on the test rows?
 Choosing is a kind of learning. If the test rows help to choose, they can no longer give an honest mark.

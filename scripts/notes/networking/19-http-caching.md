@@ -2,6 +2,8 @@
 part: HTTP and HTTPS
 > The fastest request is the one that's never sent. Two questions decide everything: may I keep it, and is it still good?
 ---
+You've once looked up your friend's number, and wrote it on the fridge. Quicker than searching each time. Until she gets a new one. Caching is exactly that: wonderfully fast, and sometimes yesterday's.
+
 ## HTTP Caching
 A **cache** is a copy that lies closer. Between your user and your database there are several, and the first one that has an answer wins.
 
@@ -85,6 +87,9 @@ status, _, size = server(etag);     print("second visit:  ", status, size, "byte
 page["body"] += "<p>new</p>"
 status, etag, size = server(etag);  print("after a change:", status, size, "bytes")
 ```
+
+### A "stupid" question: how do I know whether what I see is old?
+Open the Network tab, tick "Disable cache", and reload. If it's right now, it was the cache. That saves you an hour of searching for a mistake that isn't there.
 
 ## Check yourself
 ::: ask What is faster: max-age or a 304?

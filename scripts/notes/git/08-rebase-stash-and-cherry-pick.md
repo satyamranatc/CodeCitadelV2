@@ -129,6 +129,9 @@ Rebasing to make it "beautiful" while a colleague works on the same branch. Thei
 | Tidy the last four | `git rebase -i HEAD~4` |
 | Pull without a knot | `git pull --rebase` |
 
+### A "stupid" question: merge or rebase, what's right?
+Both are. Merging tells what really happened. Rebasing tells it more neatly. Only one rule is holy: don't rebase what others already have.
+
 ## Check yourself
 ::: ask Why do ids change in a rebase?
 A commit's id is worked out from everything in it, also from its parent. New parent, new id. So they're copies.

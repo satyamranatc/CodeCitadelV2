@@ -157,6 +157,9 @@ A new flat with a missing floor goes in raw, and a price comes out. The pipeline
 Split, then put every step into a Pipeline. It's shorter, and it makes leakage nearly impossible.
 :::
 
+### A "stupid" question: red is 1, blue is 2, green is 3. What's wrong with that?
+You've just told the model that green is three times as much as red. It believes you! Colours have no order, so give each one its own column with yes or no.
+
 ## Check yourself
 ::: ask Why not write red = 1, green = 2, blue = 3?
 It tells the model that blue is more than red, and that green lies in the middle. Colours have no order, so use one-hot.

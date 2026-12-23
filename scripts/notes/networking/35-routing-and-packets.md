@@ -2,6 +2,8 @@
 part: Advanced Networking Concepts
 > No router knows the whole way. Each only knows the next step. And still it arrives. How that works, and why a packet may be at most 1,500 bytes long.
 ---
+At a crossing in a strange town, you ask: "To Ujjain?" "Left." At the next crossing you ask again. Nobody explains the whole way to you, and still you arrive. That's how each packet travels.
+
 ## Packet Switching
 In the old telephone network, a call got a line of its own, from end to end. While you were silent, it was still occupied. That's called **circuit switching**.
 
@@ -97,6 +99,9 @@ print("recalculated:", hex(checksum(bad)), "-> thrown away" if checksum(bad) != 
 ```
 
 On the wire itself Ethernet uses a stronger one, called **CRC**. It also finds several wrong bits next to each other.
+
+### A "stupid" question: who decides the best way, then?
+Nobody for all of it. Each router only knows the next step and tells its neighbours what it knows. If a cable breaks, word gets round, and the next packets take another way.
 
 ## Check yourself
 ::: ask A table has lines for 10.0.0.0/8 and 10.5.0.0/16. Which one counts for 10.5.7.9?

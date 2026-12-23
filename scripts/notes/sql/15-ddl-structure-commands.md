@@ -147,3 +147,7 @@ Do this with your real expenses for a week. Your own data is the best teacher.
 ::: ask Which type would you give to: a bill of ₹149.50, an Aadhaar number, a joining date?
 `DECIMAL(10,2)`, `VARCHAR(12)` and `DATE`. Aadhaar has only digits, but you'll never do a sum with it.
 :::
+
+### A "stupid" question: why must I say how long a name may be?
+It's a promise in both directions. You tell the database what to expect, and it stops the person who pastes a whole letter into the field "city". Choose generously. A surname has never become shorter.
+

@@ -10,17 +10,21 @@ import { minutesOf } from "../../src/lib/reading-time";
 import { readRun, withTables } from "../../src/lib/sql-result";
 import { runMysql, type Ran } from "./mysql";
 import { runJava } from "./java";
+import { runJs } from "./js";
 import { runPython } from "./python";
 import { keepCharts, runCells } from "./pandas";
 import { runSpark } from "./pyspark";
 import { runShell, splitSetup } from "./shell";
+import { lookAt, tailwind } from "./live";
+import { compileApp, tryApps, writeReact } from "./react";
+import { tidyCss, tidyHtml } from "./tidy";
 
-const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isSpark = SUBJECT === "pyspark", isPandas = SUBJECT === "pandas", isExcel = SUBJECT === "excel", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : isSpark || isPandas ? readFileSync(`${dir}/start.py`, "utf8").trim() : "", keep = `${dir}/results.json`;
+const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isSpark = SUBJECT === "pyspark", isPandas = SUBJECT === "pandas", isReact = SUBJECT === "react", isExcel = SUBJECT === "excel", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : isSpark || isPandas ? readFileSync(`${dir}/start.py`, "utf8").trim() : "", keep = `${dir}/results.json`;
 const saved: Record<string, Ran> = existsSync(keep) ? JSON.parse(readFileSync(keep, "utf8")) : {};
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url").slice(0, 16);
 type Code = Extract<Block, { t: "code" }>;
 interface Job { at: string; code: Code; program: string; fails: boolean; files: Record<string, string>; args: string[] }
-const jobs: Job[] = [], cells: string[] = [];
+const jobs: Job[] = [], cells: string[] = [], lives: { at: string; code: Code; bad: boolean; tw: boolean }[] = [], apps: { at: string; code: Code; steps: string[]; bad: boolean }[] = [];
 
 /** Curly quotes in the words, never inside code. */
 const curl = (s: string) => s.replace(/`[^`]*`|"|'/g, (m, at: number) => (m.length > 1 ? m : /[\s(*]|^$/.test(s.slice(Math.max(0, at - 1), at)) && s[at + 1] !== undefined && /[^\s,.]/.test(s[at + 1]!) ? (m === '"' ? "“" : "‘") : m === '"' ? "”" : "’"));
@@ -47,9 +51,13 @@ function parse(text: string, at: string, files: Record<string, string> = {}): Bl
     if (l.startsWith("```")) {
       const [head = "", typed] = l.slice(3).split(" in="), [kind = "", ...flags] = head.trim().split(" "), from = ++i;
       while (i < L.length && L[i] !== "```") i++;
-      const all = L.slice(from, i++), alt = isPandas && all[0]?.startsWith("#: ") ? all.shift()!.slice(3) : "", typedIn = all.join("\n"), sql = isShell ? splitSetup(typedIn)[1] : typedIn, named = flags.find((f) => f.startsWith("file="))?.slice(5), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(flags.includes("away") && { away: true }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: isShell ? "bash" : isJava ? "java" : isSpark ? "pyspark" : isPandas ? "pandas" : "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
+      const all = L.slice(from, i++), alt = isPandas && all[0]?.startsWith("#: ") ? all.shift()!.slice(3) : "", typedIn = all.join("\n"), sql = isShell ? splitSetup(typedIn)[1] : typedIn, named = flags.find((f) => f.startsWith("file="))?.slice(5), lone = flags.includes("lone"), code: Code = { t: "code", sql, ...(lone && { lone }), ...(flags.includes("away") && { away: true }), ...(kind !== "run" && kind !== "sql" && { lang: kind }), ...(kind === "run" && !isSql && { lang: isShell ? "bash" : isJava ? "java" : isSpark ? "pyspark" : isPandas ? "pandas" : isReact ? "javascript" : "python" }), ...(typed !== undefined && { input: typed.split("|").join("\n") }) };
       // `more` goes on from the example above, as the next cell of a notebook does.
       if (isPandas && kind === "run") { code.before = flags.includes("more") ? [...cells] : undefined; if (!code.before) { cells.length = 0; delete code.before; } if (!flags.includes("fails")) cells.push(sql); if (alt) code.chart = { src: "", w: 0, h: 0, alt }; }
+      // ```live, the HTML, then %% and the CSS. `raw` leaves out the calm font, `sizes` lets the reader choose a screen, `h=240` keeps one height, `bad` is wrong on purpose. With `tw` the classes are Tailwind's, and what stands after %% is for Tailwind.
+      if (kind === "live") { const [short = "", rules] = sql.split(/\n%%\n/), html = tidyHtml(short), css = rules === undefined ? undefined : tidyCss(rules), h = Number(flags.find((f) => f.startsWith("h="))?.slice(2)); code.sql = html; code.lang = "html"; code.live = { ...(css !== undefined && { css }), ...(flags.includes("raw") && { raw: true }), ...(flags.includes("sizes") && { sizes: true }), ...(h && { fixed: h }), tall: [h || 0, h || 0] }; lives.push({ at: where, code, bad: flags.includes("bad"), tw: flags.includes("tw") }); }
+      // ```app, a React example that really runs. After %% comes its CSS, if any, and after a second %% what the check presses and has to see: `click Add`, `type Name=Asha`, `see Hello`, `not Error`, `wait 500`. `bad` may warn, because the mistake is the point.
+      if (kind === "app") { const [jsx = "", css = "", steps = ""] = sql.split(/^%%$/m).map((x) => x.trim()); code.sql = jsx; code.lang = "jsx"; try { code.live = { app: compileApp(jsx), ...(css && { css: tidyCss(css) }), tall: [0, 0] }; } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); } apps.push({ at: where, code, steps: steps.split("\n").filter(Boolean), bad: flags.includes("bad") }); }
       if (kind === "run") jobs.push({ at: where, code, program: isShell ? typedIn : lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails"), files: { ...files }, args: flags.find((f) => f.startsWith("args="))?.slice(5).split(",") ?? [] });
       // ```excel Sheet, the formula, then `>> what it shows`.
       if (kind === "excel") { const L2 = sql.split("\n"), shows = L2.filter((x) => x.startsWith(">> ")).map((x) => x.slice(3)); code.sql = L2.filter((x) => !x.startsWith(">> ")).join("\n"); if (shows.length) code.print = shows.join("\n"); if (flags[0]) code.at = flags[0]; }
@@ -90,7 +98,7 @@ async function main() {
     chapters[slug] = blocks; list.push({ slug, title: curl(title), about: curl(about), covers: blocks.flatMap((b) => (b.t === "h2" ? [b.text] : [])), ...(part && { part }), body: true });
   }
   if (isPandas) return finish(chapters, list, runNotebook());
-  if (!isSql) return finish(chapters, list, await runHere());
+  if (!isSql) return finish(chapters, list, (await runHere()) + (await look()));
   const todo = [...new Map(jobs.filter((j) => !saved[hash(j.program)]).map((j) => [hash(j.program), { at: j.at, sql: j.program }]))];
   if (todo.length) { const ran = await runMysql(todo.map(([, p]) => p), (i, r) => { saved[todo[i]![0]] = r; writeFileSync(keep, JSON.stringify(saved, null, 1)); }); console.log(`${ran.length} ran.`); }
   const used = new Set(jobs.map((j) => hash(j.program)));
@@ -108,6 +116,17 @@ async function main() {
   }
   finish(chapters, list, bad);
 }
+/** Every live example is opened in Chrome once, so that a mistake in one never reaches a reader. */
+async function look() {
+  let bad = 0;
+  if (apps.length) { writeReact(); for (const [i, r] of (await tryApps(apps.map((a) => ({ js: a.code.live!.app!, css: a.code.live!.css, steps: a.steps, bad: a.bad })))).entries()) { const a = apps[i]!; a.code.live!.tall = r.tall; if (!a.bad) for (const w of r.wrong) { bad++; console.error(`${a.at}: ${w}`); } } }
+  for (const l of lives) if (l.tw) { const { css, unknown } = await tailwind(l.code.sql, l.code.live!.css); l.code.live!.made = css; for (const u of unknown) { bad++; console.error(`${l.at}: Tailwind doesn't know ${u}`); } }
+  for (const [i, r] of lookAt(lives.map(({ at, code }) => ({ at, html: code.sql, ...code.live }))).entries()) {
+    const l = lives[i]!; if (!l.code.live!.fixed) l.code.live!.tall = r.tall;
+    if (!l.bad) for (const w of r.wrong) { bad++; console.error(`${l.at}: ${w}`); }
+  }
+  return bad;
+}
 function runNotebook() {
   let bad = 0; const ran = runCells(setup, jobs.map((j) => ({ before: j.code.before ?? [], code: j.program }))), src = keepCharts(ran.map((r) => r.chart));
   for (const [i, j] of jobs.entries()) {
@@ -123,10 +142,20 @@ function runNotebook() {
   }
   return bad;
 }
+/** Without Spark on this computer the last results still count, but only while not one example has changed. */
+function spark() {
+  const seen: { sql: string; print?: string; error?: string }[] = [], walk = (x: unknown) => { if (!x || typeof x !== "object") return; const b = x as { t?: string; sql: string; print?: string; error?: string }; if (b.t === "code" && (b.print || b.error)) seen.push(b); Object.values(x).forEach(walk); };
+  try { return runSpark(setup, jobs.map((j) => ({ code: j.program, files: j.files, args: j.args }))); }
+  catch (e) {
+    const old = JSON.parse(readFileSync("src/lib/notes-body/pyspark.json", "utf8")) as Body; walk(old.chapters);
+    if (!(e as Error).message.includes("need a Python") || old.setup !== setup || seen.length !== jobs.length || jobs.some((j, i) => j.code.sql !== seen[i]!.sql)) throw e;
+    console.log("No Spark here. No example has changed, so the last results stay."); return seen.map((b) => ({ out: b.print ?? "", error: b.error ?? "" }));
+  }
+}
 async function runHere() {
-  let bad = 0; const ready = isJava ? await runJava(jobs.map((j) => ({ program: j.program, input: j.code.input ?? "" }))) : isSpark ? runSpark(setup, jobs.map((j) => ({ code: j.program, files: j.files, args: j.args }))) : [];
+  let bad = 0; const ready = isJava ? await runJava(jobs.map((j) => ({ program: j.program, input: j.code.input ?? "" }))) : isSpark ? spark() : [];
   for (const [i, j] of jobs.entries()) {
-    const { out, error } = ready[i] ?? (isShell ? runShell(j.program, j.files) : undefined) ?? runPython(j.program, j.code.input ?? "", SUBJECT === "ai");
+    const { out, error } = ready[i] ?? (isShell ? runShell(j.program, j.files) : isReact ? runJs(j.program, j.files) : undefined) ?? runPython(j.program, j.code.input ?? "", SUBJECT === "ai");
     if (Boolean(error) !== j.fails) { bad++; console.error(`${j.at}: ${j.fails ? "should have failed but didn't" : error}`); }
     if (!out && !error) { bad++; console.error(`${j.at}: prints nothing`); }
     if (out) j.code.print = out;
@@ -142,7 +171,7 @@ function finish(chapters: Body["chapters"], list: unknown[], bad: number) {
   mine.chapters = list; mine.minutes = Object.values(chapters).reduce((n, b) => n + minutesOf(b), 0);
   writeFileSync("src/lib/subjects.json", subjectsText(all));
   const words = JSON.stringify(chapters).split(/\s+/).length;
-  console.log(`${list.length} chapters, ${jobs.length} examples run, about ${words} words.`);
+  console.log(`${list.length} chapters, ${jobs.length + lives.length + apps.length} examples run, about ${words} words.`);
 }
 let subjectsText = (all: unknown) => JSON.stringify(all);
 { const raw = readFileSync("src/lib/subjects.json", "utf8"); const gap = [0, 1, 2].find((n) => JSON.stringify(JSON.parse(raw), null, n) === raw.trim()); if (gap) subjectsText = (all) => `${JSON.stringify(all, null, gap)}\n`; }

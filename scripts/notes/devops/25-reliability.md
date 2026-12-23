@@ -108,6 +108,9 @@ echo "Saved: $(( 100 - 100 * 60 / 168 )) percent"
 
 Put a label on everything (`team`, `project`, `environment`). Otherwise nobody can say whose 400 dollars those are.
 
+### A "stupid" question: 99.9 percent sounds perfect. Isn't it?
+It's about 43 minutes of silence a month. For a blog, wonderful. For a payment system on the evening before Diwali, a disaster. First ask what a minute costs.
+
 ## Check yourself
 ::: ask What's an error budget?
 What's left to 100 percent after the goal. With 99.9 percent, about 43 minutes a month may go wrong, and you may spend them on new things.

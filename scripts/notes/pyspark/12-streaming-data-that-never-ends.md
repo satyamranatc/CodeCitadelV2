@@ -114,6 +114,9 @@ This needs the extra package `spark-sql-kafka`, and a Kafka server. The rest is 
 | `update` | Rows that changed |
 | `complete` | The whole result, every time |
 
+### A "stupid" question: does streaming mean everything is live to the second?
+Mostly it's many small batches quickly one after another. For "samosas are running out", every ten seconds is enough. Real time to the millisecond costs a lot, and hardly anybody needs it.
+
 ## Check yourself
 ::: ask read or readStream: what else changes in the code?
 Surprisingly little. `writeStream` instead of `write`, a checkpoint, a trigger, and `start()`. select, filter and groupBy stay the same.

@@ -195,6 +195,9 @@ And all of it only over **HTTPS**. Without it, anyone in the same café network 
 ### CORS, the red message in the browser
 Your React app runs on `localhost:3000`, the API on `localhost:8080`. The browser refuses to show the answer, because it comes from another address. The *server* must say who is allowed to ask: `@CrossOrigin("http://localhost:3000")`. In Postman the same call works, because only browsers check this.
 
+### A "stupid" question: why do we need all these methods? GET and POST would do!
+They would, technically. But a `GET` promises that nothing changes, so browsers may repeat it without asking. A `DELETE` through `GET`, and one day a search engine clicks through all your links.
+
 ## Check yourself
 ::: ask What's the difference between PUT and PATCH?
 PUT replaces the whole thing, so what you leave out is gone. PATCH changes only the parts you send.

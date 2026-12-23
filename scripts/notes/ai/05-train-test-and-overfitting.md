@@ -99,6 +99,9 @@ Chapter 19 shows a smarter way, called cross-validation, that wastes fewer rows.
 Looking at the test score, changing the model, looking again, and again. Each look leaks a little of the test set into your choices. After fifty looks you have overfitted by hand.
 :::
 
+### A "stupid" question: why not simply use all the data for learning? More is better!
+Because then nobody's left to ask honestly. If you've shown the student every question, you can't set an exam any more. Keep some back. They're worth more than the bit of extra practice.
+
 ## Check yourself
 ::: ask A model scores 99% on training rows and 71% on test rows. What is happening, and what would you try first?
 Overfitting. Get more data if you can, or make the model simpler.

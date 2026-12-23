@@ -156,6 +156,9 @@ Here's the most surprising rule of HTTP: **every request stands alone.** The ser
 
 So how do you stay signed in? You **bring your identity every time**: in a cookie or an `Authorization` header. It feels wasteful, but it's the reason HTTP scales: any of 50 servers can answer your next request, because none of them needs to remember you. Chapter 8 is about this.
 
+### A "stupid" question: who invented these rules, and why does everybody keep to them?
+A few people around Tim Berners-Lee, about 1990, so that physicists could share papers. People keep to them because everyone else does. A road works because all drive on the same side.
+
 ## Check yourself
 ::: ask What separates the headers from the body?
 One empty line. Everything before it is about the message, everything after it is the message.

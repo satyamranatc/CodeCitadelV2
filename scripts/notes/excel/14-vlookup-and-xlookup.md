@@ -147,6 +147,9 @@ XLOOKUP is exact by default, looks in both directions, has its own "not found" t
 `=XLOOKUP("Soap",B2:B9,C2:C9)` and `=VLOOKUP("Soap",B2:D9,2,FALSE)`. Both say Home.
 :::
 
+### A "stupid" question: VLOOKUP is old. Why does everybody ask about it?
+Because it's in millions of files that were made before 2020, and somebody has to understand them. In the interview: explain VLOOKUP, then say why you'd take XLOOKUP. That's a very good answer.
+
 ::: remember
 What, where, bring back. With VLOOKUP, always **FALSE** at the end. **#N/A** means "not in the list", so look for spaces first.
 :::

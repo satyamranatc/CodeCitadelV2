@@ -69,6 +69,9 @@ If a customer is gone for good, their due becomes a **bad debt**. It's an expens
 ## A friendly reminder
 From the outstanding report of a customer, you can print or send a **reminder letter**. Keep it short and give the facts: number, date, amount, and how to pay. Most people simply forgot.
 
+### A "stupid" question: isn't it rude to remind people?
+No, if you're friendly and exact: "Bill 12, 4,980, due on the 10th." Most people have simply forgotten. *Yaad dilana udhaar maangna nahi hai.* The longer you wait, the harder it gets, for both.
+
 ## Check yourself
 ::: ask Sunrise School pays 20,000 for three bills of 8,000, 7,000 and 6,000. How do you split it?
 Ask them. If they don't say, take the oldest first: 8,000, 7,000, and 5,000 of the third. 1,000 stays open.

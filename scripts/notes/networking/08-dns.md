@@ -2,6 +2,8 @@
 part: Internet and DNS
 > Four machines are asked, one after the other, and all of it in the time of a blink. How the phone book of the internet really works.
 ---
+Do you know your mother's number by heart? Most people don't. They press "Mummy", and the phone looks it up. For the whole internet there's such a phone book too, and it's asked before every single page.
+
 ## Domain Names and IP Addresses
 Computers need numbers, and people remember names. So there's a name for the number:
 
@@ -82,6 +84,9 @@ print(q[12:])
 ```
 
 Look at the name. There are no dots in it. Before each part stands its length: 11 letters, then 2 letters, then 0 for the end.
+
+### A "stupid" question: why does it work with 1.1.1.1 but not with the name?
+Then your line's fine, but the phone book isn't answering. Enter another one, `1.1.1.1` or `8.8.8.8`. Now you've repaired something for which others call a technician.
 
 ## Check yourself
 ::: ask Does the root server know the address of codecitadel.in?

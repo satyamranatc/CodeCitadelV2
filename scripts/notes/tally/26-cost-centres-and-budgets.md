@@ -64,6 +64,9 @@ A budget that nobody looks at is only a wish.
 ## Can it stop me?
 A budget only reports. It doesn't block a payment. If you want a warning, a customer's ledger can have a **credit limit**: Tally then speaks up when a bill would take them above it. That's useful for shops that find it hard to say no.
 
+### A "stupid" question: two shops, two companies in Tally?
+Only if they really are two businesses before the law. Otherwise: *one* company and two cost centres. Then you see both of them singly *and* together, without adding up by hand.
+
 ## Check yourself
 ::: ask A delivery scooter needs petrol, a driver and repairs. How do you find out what the scooter costs in a month?
 Make a cost centre Scooter, and give each of these amounts that label. The Cost Centre Breakup shows the sum of all three.

@@ -92,6 +92,9 @@ For the paper, press **Alt G** and type **Single Pay Slip**. **F4** picks anothe
 Attendance, marks, report card. The teacher marks who came, the rule turns it into numbers, and at the end everyone gets a sheet with their own name. A payslip is the only report card people look forward to.
 :::
 
+### A "stupid" question: why does less arrive than what was promised?
+Because a part goes to PF, ESI or tax before it reaches you. PF isn't lost, though: it's your own money for later, and the employer puts something on top. Explain this to your people. Many have never been told.
+
 ## Check yourself
 ::: ask Why does the company write "Salary payable" and doesn't pay at once?
 Because December's work is December's cost, even if the money goes out in January.

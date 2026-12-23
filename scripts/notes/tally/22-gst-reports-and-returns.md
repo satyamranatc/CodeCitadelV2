@@ -91,6 +91,9 @@ GSTR-1 is the attendance list: every bill, by name. GSTR-3B is the summary at th
 
 Learning this doesn't make you a tax adviser. For a real business, let a CA or a GST practitioner look at the first few returns, and at everything unusual: reverse charge, exports, rent, goods used privately.
 
+### A "stupid" question: does Tally send the return by itself?
+It prepares it, and depending on your version it can also upload it. But the responsibility stays with you. Check it, or have it checked, *before* it goes off. Rules and dates change, so look at gst.gov.in.
+
 ## Check yourself
 ::: ask Output: CGST 500, SGST 500. Input: CGST 700, SGST 200. What is paid in cash?
 300 of SGST. The CGST credit of 700 covers the 500, and the 200 that are left wait for next month. They can't pay SGST.

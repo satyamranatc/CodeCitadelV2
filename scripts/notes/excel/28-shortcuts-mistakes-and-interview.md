@@ -2,6 +2,8 @@
 part: Finish
 > One page for the wall, the ten mistakes that cost people their evening, and the questions you will be asked.
 ---
+Watch somebody at the ticket counter who's been doing it for twenty years. She hardly looks at the keys. She doesn't know *more* than you. Her fingers do. That's what the first part of this page is for.
+
 ## Shortcuts worth learning
 Don't learn all of them. Take three this week, and three next week.
 
@@ -74,6 +76,9 @@ What you have learned is not lost. Filter, group, join and summarise have the sa
 @end
 
 On this site you can go on with [SQL](/notes/sql), [Power BI's formulas](/notes/power-bi-dax) and [pandas](/notes/pandas).
+
+### A "stupid" question: can I write "Excel" on my CV now?
+If you can take a messy file, clean it, and find an answer in it with a PivotTable, yes. Write down exactly *that*. "Advanced Excel" everybody writes.
 
 ## Interview questions: the basics
 ::: ask What is the difference between a formula and a function?

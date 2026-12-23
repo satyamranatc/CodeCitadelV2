@@ -156,6 +156,9 @@ And remember the work that follows. When a better base model comes out next year
 Prompt, then RAG, then tuning. Tuning teaches habits and not facts. Good examples matter more than any setting. Test the old skills too.
 :::
 
+### A "stupid" question: how many examples do I need?
+Often a few hundred really good ones are enough. A thousand sloppy ones teach it to be sloppy, very thoroughly. Read each one as if you had to sign it.
+
 ## Check yourself
 ::: ask Why is LoRA so much cheaper than full training?
 Only two thin tables next to each large one are trained, often below 1% of the numbers. The rest stays frozen, so it needs far less memory and the result is a small file.

@@ -1,6 +1,8 @@
 # Installing Python and Setting Up
 > Putting Python on your own computer, running your first file, and keeping every project's packages separate.
 ---
+You buy a new gas stove. It's still standing in its box, and you want to cook *now*. Fifteen dull minutes with the hose and the cylinder, and after that you'll never think about it again. This chapter is those fifteen minutes.
+
 ## Install Python
 You can follow these notes without installing anything. But when you build your own projects, you'll want Python on your computer.
 
@@ -107,6 +109,9 @@ source .venv/bin/activate
 ```
 
 Your prompt now starts with `(.venv)`. From here, `pip install` puts packages in this box only. Type `deactivate` to step out.
+
+### A "stupid" question: do I break something if I install it wrong?
+No. The worst that happens is two Pythons on one computer, and that's true of nearly everybody. If all goes wrong, delete the project's environment and make it again. That's what it's for.
 
 ::: remember
 A new terminal starts outside the box. If Python says "No module named requests" and you're sure you installed it, look for `(.venv)` at the start of the line first.

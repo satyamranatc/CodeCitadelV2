@@ -2,6 +2,8 @@
 part: Browser Networking and Security
 > Two attacks that every web developer must be able to explain, and the few lines that stop them. Seen through the eyes of a defender.
 ---
+Somebody writes on the notice board of your colony: "Everyone please leave your keys under the mat. Signed, the management." It looks real, because it hangs on *your* board. That's the trick behind XSS.
+
 ## XSS
 **Cross-Site Scripting** means: someone gets their JavaScript to run on **your** page. The browser can't tell that it isn't from you.
 
@@ -87,6 +89,9 @@ print("safe:     ", f"<p>{html.escape(comment)}</p>"[:60], "...")
 ```
 
 The browser shows `&lt;` as a `<` on the screen, but never runs it. React does this by itself with everything in curly brackets.
+
+### A "stupid" question: who'd write JavaScript into a comment field?
+Somebody who's bored, and after that everybody who finds out. React writes text safely by itself. It becomes dangerous where you switch that off, with `dangerouslySetInnerHTML`. It's called that for a reason.
 
 ## Check yourself
 ::: ask Does HttpOnly protect against XSS?

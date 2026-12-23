@@ -80,6 +80,9 @@ Two friends explain the way to the station. One says "third left, then right". T
 Making the debit "whoever gets the money" every time. For rent, the landlord gets the money, but you don't debit the landlord. You debit Rent, the reason. Only when the page is about a person does the receiver rule count.
 :::
 
+### A "stupid" question: which of the two ways should I learn?
+The one that's easier for you. They always bring you to the same place. In school and in interviews people ask for the golden rules, so know the names of the three.
+
 ## Check yourself
 ::: ask Which type: goodwill, electricity, a customer, a scooter?
 Goodwill is real, although you can't touch it, because the shop owns it. Electricity is nominal, a customer is personal, a scooter is real.

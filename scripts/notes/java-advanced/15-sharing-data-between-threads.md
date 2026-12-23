@@ -239,6 +239,9 @@ And if there are two servers? Then a lock in Java protects nothing, because each
 In a `ThreadLocal`: a variable where each thread sees only its own value. Like a coat pocket for each waiter. It must be emptied afterwards, because the thread comes back from the pool for the next visitor. Spring does that for you.
 :::
 
+### A "stupid" question: it worked a hundred times. So is it right?
+No, and that's what makes this chapter hard. Two threads only collide sometimes: in the evening, under load, at the customer's. You can't test it away. You have to *think* it away.
+
 ## Check yourself
 ::: ask What is a race condition?
 The result depends on which thread happens to be quicker. Usually two threads read, then both change, and one change is lost.

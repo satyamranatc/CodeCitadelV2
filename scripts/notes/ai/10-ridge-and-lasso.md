@@ -98,6 +98,9 @@ You will meet the same idea again and again: `C` in logistic regression and SVM,
 Ridge shrinks. Lasso also selects. Scale first, then let cross-validation choose alpha.
 :::
 
+### A "stupid" question: why punish a model? It didn't do anything!
+You're only taking away its excuses. Whoever has to pay for every reason keeps only the good ones. The red car goes, and Tuesday stays.
+
 ## Check yourself
 ::: ask What happens when alpha is 0? And when it's a million?
 At 0 there is no fine, so it's plain linear regression. At a million every weight is pressed to about zero, and the model answers with the average every time.

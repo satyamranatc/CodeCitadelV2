@@ -110,6 +110,9 @@ Going through a fact table with a measure inside. Go through something small, su
 Two questions. Is there a finger (a column, an X function, FILTER)? Is there a CALCULATE or a measure inside? Twice yes: there's a transition.
 :::
 
+### A "stupid" question: do I have to understand this chapter at the first go?
+No. Nearly nobody does. Read it, do the experiment, sleep on it, read it again. *Doosri baar mein click karega.* It's the point where most people who really know DAX were once stuck.
+
 ## Check yourself
 ::: ask What is context transition?
 CALCULATE turns the current row into filters. Every measure does that too, because it has an invisible CALCULATE around it.

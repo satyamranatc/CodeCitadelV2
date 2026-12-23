@@ -81,6 +81,9 @@ Two more papers exist around a sale. You can switch them on when you need them.
 - **Sales Order, Ctrl F8:** the school *wants* 500 notebooks in June. Nothing has moved. No account changes.
 - **Delivery Note, Alt F8:** the goods went out, and the bill comes later. The shelf changes, the accounts don't yet.
 
+### A "stupid" question: Tally says I have minus three notebooks. How's that possible?
+It isn't, on the shelf. In the books it is: you've sold before you entered the purchase. Look for the missing purchase bill. It's usually lying under the coffee cup.
+
 ## Check yourself
 ::: ask Which two books change when you save an item invoice?
 The accounts, with the customer and Sales, and the inventory, with the quantities.

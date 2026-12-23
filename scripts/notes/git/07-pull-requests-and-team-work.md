@@ -134,6 +134,9 @@ A branch that lives for six weeks. Every day `main` moves further away, and at t
 | Tidy up afterwards | `git switch main`, `git pull`, `git branch -d fix/...` |
 | Forget branches deleted on GitHub | `git fetch --prune` |
 
+### A "stupid" question: isn't it embarrassing when others correct my code?
+Only the first time. Then you notice that the best people in the team get comments too. They're about the code, not about you. And a mistake found by a colleague is far nicer than one found by a customer.
+
 ## Check yourself
 ::: ask You fixed what the reviewer asked for. Do you open a new pull request?
 No. Commit and push to the same branch. The pull request shows the new commits by itself.

@@ -1,6 +1,8 @@
 # Files and Errors
 > Keeping data after the program ends, and dealing calmly with things that go wrong.
 ---
+Load shedding. The computer goes dark in the middle of your work. What you saved is there tomorrow. What you hadn't isn't. That's the whole difference between a variable and a file.
+
 ## Why files
 Variables live in memory. Close the program and they're gone. A **file** stays on the disk.
 
@@ -224,3 +226,7 @@ print(load_settings())
 ::: ask What does `finally` do if there's a `return` inside `try`?
 It still runs, just before the function really returns. If `finally` has its own `return`, that one wins, which is confusing. So don't return from `finally`.
 :::
+
+### A "stupid" question: if I catch every error, does my program never crash?
+It never crashes, and it never tells you the truth either. An empty `except: pass` is like taking the battery out of the smoke alarm. Catch what you expect, and let the rest shout.
+

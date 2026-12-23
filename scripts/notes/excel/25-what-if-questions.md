@@ -136,6 +136,9 @@ It calculates the regular payment of a loan with constant payments and constant 
 `=PMT(15%/12,12,-30000)` gives about 2,707.75. Twelve of them minus 30,000 is about 2,493 rupees of interest.
 :::
 
+### A "stupid" question: can Excel see into the future?
+No. It can only calculate very quickly what would happen *if* you were right. If your guess is wrong, the answer is wrong too, with two decimals.
+
 ::: remember
 Every assumption gets its own cell. A rate **per month** goes with a number of **months**. And a line doesn't go on for ever.
 :::

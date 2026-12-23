@@ -178,6 +178,9 @@ You invite guests into your living room, and you don't hand them the key to your
 - Never load a whole table because it's easy. Ask for a page of 20.
 - Two loops inside each other over database rows are the usual reason for a slow page. Put one side into a map first. That's the next chapter.
 
+### A "stupid" question: I removed items in the loop and it exploded. Why?
+You're counting people in a queue, and somebody leaves while you count. Now you don't know any more where you were. Java prefers to stop. Say `removeIf`, and it does both properly.
+
 ## Check yourself
 ::: ask How does an ArrayList grow?
 It's an array inside. When it's full, it makes one that is 1.5 times as large and copies everything. So a single `add` can be slow, but on average it's constant.

@@ -76,6 +76,9 @@ Equal bars mean that the adding is right. Whether the story behind them is right
 "The trial balance matches, so the accounts are correct." An accountant who says this in an interview gets a small smile and no phone call. Say: the adding is correct, now I check the entries.
 :::
 
+### A "stupid" question: both sides are equal. Then everything's right?
+Not necessarily. If you wrote rent under electricity, both sides are still equal, and it's still wrong. The balance shows that you wrote *twice*, not that you wrote *truly*.
+
 ## Check yourself
 ::: ask On which side do you usually find these in a trial balance: purchases, a loan taken, drawings, commission earned?
 Purchases debit, loan credit, drawings debit, commission credit.

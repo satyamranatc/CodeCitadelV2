@@ -110,6 +110,9 @@ SELECT STR_TO_DATE('05/02/2026', '%d/%m/%Y') AS indian_way,
 
 Same text, three months apart. Always ask where a file came from.
 
+### A "stupid" question: why is a date written back to front, year first?
+Because then it sorts correctly by itself. `2026-02-01` comes before `2026-11-01`, letter by letter. With `01-02-2026` all the firsts would stand together, and nobody in the world agrees on which one is the month.
+
 ::: remember
 Other databases use other names for date functions. PostgreSQL writes `TO_CHAR` or `DATE_TRUNC` where MySQL writes `DATE_FORMAT`. The ideas are the same. Nobody remembers all the spellings. Everyone looks them up.
 :::

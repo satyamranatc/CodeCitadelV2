@@ -18,9 +18,11 @@ function rules(lang: string, file: string) {
   if (lang === "excel") return new RegExp(String.raw`($^)|([A-Za-z_]\w*\[[^\n]*?\](?!\])|\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3})|("[^"\n]*"|${NUMBER})|([A-Za-z_][\w.]*)`, "g");
   // Output and plain text have no comments, and a // in them is part of an address.
   if (lang === "text") return new RegExp(`($^)|("[^"\\n]*")|(${NUMBER})|($^)`, "g");
+  // In JSX an apostrophe is usually part of a sentence. The words between two tags are only words, and a tag is what you look for first.
+  if (lang === "jsx" || lang === "tsx") return new RegExp(`(${C_NOTE})|("[^"\\n]*"|\`(?:[^\`\\\\]|\\\\[\\s\\S])*\`?)|(${NUMBER})|((?<=[\\w"}/]>)[^<>{}=;()]*[a-z][^<>{}=;()]*(?=[<{])|(?<=})[^<>{}=;()\\n]*[a-z][^<>{}=;()\\n]*(?=<)|<\\/?[A-Za-z][\\w.]*(?=[\\s/>])|${NAME})`, "g");
   const note = HASH.has(lang) ? String.raw`#[^\n]*` : lang === "mysql" ? String.raw`--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)` : lang === "php" ? `${C_NOTE}|#[^\\n]*` : C_NOTE;
   // An apostrophe in Rust is usually a lifetime, not the start of text.
-  const text = lang === "python" ? String.raw`"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|${STRING}` : lang === "rust" ? String.raw`"(?:[^"\\]|\\.)*"?` : ["javascript", "typescript", "go", "html"].includes(lang) ? `\`(?:[^\`\\\\]|\\\\[\\s\\S])*\`?|${STRING}` : STRING;
+  const text = lang === "python" ? String.raw`"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|${STRING}` : lang === "rust" ? String.raw`"(?:[^"\\]|\\.)*"?` : ["javascript", "js", "typescript", "ts", "go", "html"].includes(lang) ? `\`(?:[^\`\\\\]|\\\\[\\s\\S])*\`?|${STRING}` : STRING;
   return new RegExp(`(${note})|(${text})|(${NUMBER})|(${NAME})`, "g");
 }
 
@@ -33,7 +35,7 @@ export function colorLines(code: string, lang: string, file = ""): Piece[][] {
   for (const m of code.matchAll(rules(lang, file))) {
     const [all, note, text, number, name] = m;
     put("", code.slice(at, m.index));
-    put(note ? "note" : text ? "text" : number ? "number" : name && (lang.startsWith("dax") ? name === name.toUpperCase() && DAX.has(name.toLowerCase()) : markup || WORDS.has(name) || (lang === "mysql" && SQL.has(name.toLowerCase()))) ? "word" : name && !markup && /^\s*\(/.test(code.slice(m.index + all.length, m.index + all.length + 3)) ? "call" : "", all);
+    put(note ? "note" : text ? "text" : number ? "number" : name && (lang.startsWith("dax") ? name === name.toUpperCase() && DAX.has(name.toLowerCase()) : markup || /^<\/?\w/.test(name) || WORDS.has(name) || (lang === "mysql" && SQL.has(name.toLowerCase()))) ? "word" : name && !markup && /^\s*\(/.test(code.slice(m.index + all.length, m.index + all.length + 3)) ? "call" : "", all);
     at = m.index + all.length;
   }
   put("", code.slice(at));

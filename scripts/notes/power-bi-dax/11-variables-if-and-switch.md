@@ -127,6 +127,9 @@ Step by step, you'll find the line where it goes wrong. It's the simplest and be
 ## Comments
 `//` for one line, `/* ... */` for several. Write *why*, not *what*: `// without March, because the shop was closed`.
 
+### A "stupid" question: I changed the filter, but my variable doesn't care. Why?
+A variable is a photo. It was taken when `VAR` was run. After that you may change whatever you like, the photo stays the same. Good for speed, surprising the first time.
+
 ## Check yourself
 ::: ask Why are variables good, apart from the readability?
 A part is calculated once instead of several times. And you can look at each step on its own.

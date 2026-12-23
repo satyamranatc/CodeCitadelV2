@@ -113,6 +113,9 @@ Look at the last line. Somebody tried to delete the kitchen, and the waiter simp
 Thinking "client" means the frontend and "server" means the backend, always. They're roles, not places. Your Express backend is a **server** for the browser, and a **client** when it calls Razorpay. One program can be both in the same second.
 :::
 
+### A "stupid" question: is an API something you can see?
+No, it's an agreement: "If you ask like this, I'll answer like that." The nearest thing to seeing one is opening its address in the browser and finding JSON there. Try it.
+
 ## Check yourself
 ::: ask In your own words: what does an API hide, and what does it promise?
 It hides how the work is done inside: the tables, the code, the machines. It promises a fixed way to ask and a fixed shape of answer, so the inside can change without breaking anyone.

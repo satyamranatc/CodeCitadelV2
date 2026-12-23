@@ -5,7 +5,7 @@ import { SUBJECTS } from "@/lib/notes";
 const hrefs = (...a: Parameters<typeof linksFor>) => linksFor(...a).map((l) => l.href);
 test("a part of a syllabus leads to the notes, practice and test of the same thing", () => {
   expect(hrefs("Python", "Control Flow & Loops", ["if", "for loops"])).toEqual(["/notes/python/control-flow-and-loops", "/problems?stage=1", "/exams?tab=self&subject=Python"]);
-  expect(hrefs("JavaScript", "CSS: Boxes and space", ["Padding"])).toEqual(["/design", "/exams?tab=self&subject=CSS"]);
+  expect(hrefs("JavaScript", "CSS: Boxes and space", ["Padding"])).toEqual(["/notes/css", "/design", "/exams?tab=self&subject=CSS"]);
   expect(hrefs("Java", "Classes and objects", ["Constructors"])[0]).toBe("/problems"); // Java Advanced is another subject.
   expect(linksFor("", "Anything", [])).toEqual([]);
 });

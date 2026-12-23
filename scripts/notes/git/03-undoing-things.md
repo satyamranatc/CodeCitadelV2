@@ -129,6 +129,9 @@ Three days of work, back in one line. What was committed once is very hard to lo
 | I want one file from an old commit | `git restore --source=a1b2c3d file` |
 | Everything is lost | `git reflog`, then `git reset --hard HEAD@{1}` |
 
+### A "stupid" question: what if I make it worse while undoing?
+As long as it was committed once, you can get it back, even after a wrong `reset`. Chapter 9 shows how. Only what was never committed can really be lost. So commit often.
+
 ## Check yourself
 ::: ask Which undo is safe for a commit that your team already has?
 `git revert`. It adds a commit and removes nothing, so nobody's copy breaks.

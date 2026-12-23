@@ -70,6 +70,9 @@ So why learn accounts first, if Tally does so much? Because Tally believes every
 Learning the keys of Tally by heart and skipping the accounts. In an interview, everyone knows that F5 is Payment. The next question is "which account do you debit, and why?", and there the room goes quiet.
 :::
 
+### A "stupid" question: I have a good memory. Must I really write everything down?
+Do you still know what you spent on the 9th of last month? See. And it isn't only about remembering. The bank, the tax office and your partner won't take your memory, only paper.
+
 ## Check yourself
 ::: ask Asha gives a customer a notebook as a free gift. Is it a transaction?
 Yes. Nobody paid, but goods left the shop, and they had cost her money. It's written as an expense, a kind of advertising.

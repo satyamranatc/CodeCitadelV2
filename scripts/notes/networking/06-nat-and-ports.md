@@ -2,6 +2,8 @@
 part: IP Addressing
 > How one house with a single address serves twenty devices, and how one computer keeps fifty conversations apart.
 ---
+A large block of flats has *one* address. But the letter says: "Flat 443". Without this number it would lie in the hall, and nobody would know whom it's for. In a computer, dozens of programs live behind one address.
+
 ## Ports and Port Numbers
 The IP address brings the packet to the right **computer**. But there run a browser, WhatsApp, a music player and your Node server. Who gets it?
 
@@ -85,6 +87,9 @@ back(55555)
 ```
 
 Two laptops use the same inner port, and there's still no mix-up. And the last line shows why nobody from outside can simply start talking to your laptop.
+
+### A "stupid" question: what does "port already in use" mean?
+Somebody already lives in this flat. Usually it's your own program from before, still running in a forgotten window. Stop that, or take the flat next door.
 
 ## Check yourself
 ::: ask Two tabs of your browser are open on the same website. How does your computer keep the answers apart?

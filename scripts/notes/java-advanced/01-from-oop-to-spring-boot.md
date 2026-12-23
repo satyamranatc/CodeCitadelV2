@@ -124,6 +124,9 @@ A variable can't be given another value. A method can't be overridden. A class c
 Write `class Email implements Sender { public void send(String t) { System.out.println("Email: " + t); } }` and then `new FeeService(new Email()).remind("Meera");`. If you had to change `FeeService`, look again.
 :::
 
+### A "stupid" question: can't I skip this and start with Spring Boot straight away?
+You can, and many do. It works until the first error. Then you read forty lines and understand none of them. These chapters are for that moment. *Neev pehle, building baad mein.*
+
 ::: remember
 Depend on an interface, and get it from outside. Everything else in Spring grows out of this.
 :::

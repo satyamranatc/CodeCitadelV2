@@ -118,6 +118,9 @@ This little picture can save you a month of collecting data that wouldn't have h
 Cross-validate to choose. Test once to report. And tune only after the features are good.
 :::
 
+### A "stupid" question: may I try until the test looks good?
+Each time you look, a little of the test leaks into your choice. After fifty tries you've found the luckiest one. Use cross-validation for trying, and open the real test once, at the very end.
+
 ## Check yourself
 ::: ask With 5 folds and 12 combinations, how many models does a grid search train?
 60, and one more at the end with the best knobs on all rows.

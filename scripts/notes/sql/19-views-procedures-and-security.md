@@ -98,3 +98,7 @@ SELECT * FROM customer_summary ORDER BY spent DESC, customer LIMIT 2;
 ::: ask A new sale is added to orders at 10:05. You open the view at 10:06. Is the sale there?
 Yes. A view keeps the question, not the answer.
 :::
+
+### A "stupid" question: does a view take up space?
+No, only the sentence is saved, not the answer. Each time you open the view, the question is asked again. That's why it's always fresh, and also why it isn't faster.
+

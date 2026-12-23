@@ -107,6 +107,9 @@ If one feature is in rupees and another in years, the valley is a long narrow di
 ## Many valleys
 For a line the loss is one round bowl, so you always end at the best place. The loss of a neural network has many valleys. You may end in one that isn't the deepest. In practice that is fine, because with many weights most valleys are about equally good.
 
+### A "stupid" question: why not calculate the lowest point directly?
+For a simple line, you can. For a network with millions of knobs there's no such formula. So you walk. Small steps, always downhill, and you arrive too.
+
 ## Check yourself
 ::: ask The slope is +8 and the rate is 0.1. What happens to w?
 It goes down by 0.8. A positive slope means uphill is to the right, so we go left.

@@ -145,6 +145,9 @@ It's probably a non-breaking space, character 160, common in text from websites.
 Names with PROPER and TRIM. Cities with PROPER and TRIM, then replace Indor. Amounts with SUBSTITUTE and VALUE. The first date with DATE. Then remove the double row. The cities are Indore, Bhopal and Ujjain.
 :::
 
+### A "stupid" question: can't I just correct it by hand?
+Ten cells, yes, do it. But next month the file comes again, just as dirty. Whoever cleans with formulas or Power Query does it *once*.
+
 ::: remember
 Keep **Raw**. Text, numbers, dates, doubles, gaps. Count before and after, and write down every decision.
 :::

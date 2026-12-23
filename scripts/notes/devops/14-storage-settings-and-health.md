@@ -150,6 +150,9 @@ kubectl get pods -n shop-test
 kubectl config set-context --current --namespace=shop-test
 ```
 
+### A "stupid" question: are Secrets really secret?
+Only a little. Without further settings they're merely written in another alphabet, base64, and everybody can read it back. The protection comes from who's *allowed* to look, and from encryption that you switch on.
+
 ## Check yourself
 ::: ask Is a Kubernetes Secret encrypted?
 Not by itself. It's base64, and anyone can read that back. Protection comes from access rights, encryption of etcd, or a vault.

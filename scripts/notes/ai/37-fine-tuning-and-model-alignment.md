@@ -89,6 +89,9 @@ The Gen AI notes have a full chapter on this, with the steps and costs.
 Prompt first, then RAG, then fine-tune. LoRA trains less than 1% of the weights. The examples decide nearly everything.
 :::
 
+### A "stupid" question: can I teach it our price list that way?
+Better not. Fine-tuning teaches a *manner*, not facts that change. Put the price list next to the question, then it's right tomorrow, too. That's RAG.
+
 ## Check yourself
 ::: ask Why is LoRA so much cheaper than normal fine-tuning?
 The big weights stay frozen. Only two thin tables next to each are trained, often less than 1% of the numbers.

@@ -151,6 +151,9 @@ Both check several conditions in order and stop at the first true one. Nested IF
 In E2 write `=IF(D2>=250,"Free",40)` and pull it down. Atta, rice and dal say Free, because they cost 480, 325 and 280. Tea and soap say 40.
 :::
 
+### A "stupid" question: why do words need quotation marks?
+So that Excel knows it's a *word* and not a name. Without them it looks for something called Pass, finds nothing, and says `#NAME?`. Numbers go without.
+
 ::: remember
 **IF(question, if yes, if no).** Words in quotes. Highest limit first. Test the number on the edge.
 :::

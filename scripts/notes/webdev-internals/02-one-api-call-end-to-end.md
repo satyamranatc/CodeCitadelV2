@@ -155,6 +155,9 @@ Make it physical. Twelve students stand in a line, each with a card: DNS, TCP, T
 Debugging at the wrong stop. "The API is broken!", and you start reading the handler code, while the real error was `ENOTFOUND`, at stop 2. Read the error first, find the stop, and only then open code.
 :::
 
+### A "stupid" question: all this for one click? Isn't that slow?
+All of it together takes less time than a blink. And most of it isn't thinking, it's *travelling*. That's why the largest gain is often a server that's nearer.
+
 ## Check yourself
 ::: ask Which stops are skipped on the second fetch to the same server?
 DNS (remembered), and the TCP and TLS greeting (the line stays open). It starts directly with sending the request.

@@ -99,6 +99,9 @@ for other in ["https://shop.in/pay?x=1", "https://shop.in:443/", "http://shop.in
 
 The path and the question after it don't count. And port 443 is the same as no port, as it's the normal one for https.
 
+### A "stupid" question: it works in Postman, but not in the browser. Is the browser broken?
+No, it's protecting your visitors. Postman has no visitors, so it doesn't ask. The *server* has to say that your page is allowed. In the frontend you can't cure it, however often you try.
+
 ## Check yourself
 ::: ask Does CORS protect your server from attackers?
 No. It protects your **users** in their browsers. An attacker with curl doesn't care about it. On the server you still need login and permissions.

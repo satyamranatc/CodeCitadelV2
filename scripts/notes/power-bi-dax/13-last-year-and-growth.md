@@ -127,6 +127,9 @@ AVERAGEX takes only months that have sales. Is an empty month a zero for you? Th
 A card without any year chosen shows a growth of 150%. Nobody filtered the year, so it compares *all* sales (4,000) with those "one year earlier" (1,600). Growth needs a time. Put a slicer for the year on the page and set it to *Single select*.
 :::
 
+### A "stupid" question: the growth is 400%. Should I open the champagne?
+First look at what it's 400% *of*. From one cake to five is 400% too. Always write the number itself next to the percentage.
+
 ## Check yourself
 ::: ask What does `Sales LY` show for 2025?
 Blank. There's no data from 2024, so there's nothing to compare with. And `Growth %` stays blank too, because we ask for that.

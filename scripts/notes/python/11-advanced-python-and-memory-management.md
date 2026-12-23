@@ -57,6 +57,9 @@ print(n, things)
 
 The function gets a label to the **same object** each time. `number + 1` makes a new number and moves the local label, so `n` stays. `append` changes the list itself, so everyone holding that list sees it.
 
+### A "stupid" question: if Python ignores type hints, why write them?
+For the readers. Your editor warns you before you run it, and in three months you'll know what goes in. A label on the jar doesn't stop anyone from filling in salt. But it helps.
+
 ::: remember
 Changing an object is seen by everyone who holds it. Giving a name a new value is seen by nobody else.
 :::

@@ -2,6 +2,8 @@
 part: Transport Layer
 > Sometimes late is worse than never. Why video calls don't want TCP, and how a million computers share the same cable without a policeman.
 ---
+A cricket commentator on the radio. If you miss one word, he doesn't repeat it. He carries on, because the next ball is already in the air. Some data has to be like this: better a gap than too late.
+
 ## UDP (User Datagram Protocol)
 **UDP** is the opposite of TCP. No greeting, no numbers, no confirming, no repeating. It puts ports on the packet and throws it out.
 
@@ -79,6 +81,9 @@ for trip in range(1, 15):
 ```
 
 This sawtooth is the shape of nearly every download in the world.
+
+### A "stupid" question: UDP loses things. Why would anyone want that?
+In a video call, a lost picture is gone in a blink. If everybody had to wait for it, all of you would stand still. For a bank transfer: TCP, please.
 
 ## Check yourself
 ::: ask Netflix uses TCP, a video call uses UDP. Both are video. Why?

@@ -111,6 +111,9 @@ Expecting it to predict a number because of the name. It has "regression" in it 
 Weighted sum, then sigmoid, then a limit. It's quick, it can be explained, and it's the first thing to try on any yes or no question.
 :::
 
+### A "stupid" question: why is it called regression when it says yes or no?
+A historical accident. Inside, it calculates a number, the chance, and that part is regression. The yes or no is only made at the end, by you, when you draw a line.
+
 ## Check yourself
 ::: ask The weighted sum comes to 0. What chance does the model give?
 0.5. It can't decide.

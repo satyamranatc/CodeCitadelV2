@@ -102,6 +102,9 @@ In the table above, none. But suppose a visual shows only products, without cate
 Ask the question in words first. Then the function is easy.
 @end
 
+### A "stupid" question: why does my percentage always say 100%?
+Because you're dividing Indore by Indore. Below the line you need *everybody*, so the filter has to go there. That's what `REMOVEFILTERS` is for.
+
 ## Check yourself
 ::: ask What does `REMOVEFILTERS ( Products )` do to a slicer on the year?
 Nothing. The year is in another table, so that filter stays.

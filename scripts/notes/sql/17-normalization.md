@@ -19,6 +19,9 @@ It looks handy. Live with it for a month, and three troubles arrive:
 
 The cure has a long name, **normalization**, and a short idea:
 
+### A "stupid" question: if splitting is so good, why not split everything?
+Because each split has to be joined again later. Stop when each fact stands in *one* place. A separate table for "yes" and "no" helps nobody.
+
 ::: remember
 **One fact, one place.** If one change in real life means changing many rows, split the table.
 :::

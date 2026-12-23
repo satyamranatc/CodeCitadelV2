@@ -2,6 +2,8 @@
 > How SQL fits with the other tools of a data analyst and a data scientist, and which tool to use when.
 part: At work
 ---
+In a wedding house nobody does everything. One brings the vegetables, one cooks, one serves. Whoever tries to do all three will serve cold food at midnight. Your data has such a team too.
+
 ## SQL is one friend in a group
 Nobody works with SQL alone. In a normal week, an analyst's data travels like this:
 
@@ -32,6 +34,9 @@ If you've used Excel, you've done all of this already:
 | SUMIFS | `SUM` with `WHERE` or `CASE` |
 
 ## Let the database do the heavy work
+### A "stupid" question: which of them do I learn first?
+SQL, then the tool your company uses, then Python. Because all the others ask for data, and the data lies behind SQL.
+
 ::: remember
 **Make it small in SQL, then make it beautiful elsewhere.** Don't bring a crore rows to your laptop to add them up. Add them up in SQL, and bring twelve numbers.
 :::

@@ -102,6 +102,9 @@ Because sorting, filtering, copying and PivotTables expect one value in each cel
 Type `Monday` in B1 and pull it to the right. Type `9:00` and `10:00` in A2 and A3, select both and pull down. Then bold and a pale fill for row 1 and column A.
 :::
 
+### A "stupid" question: does ##### mean I've broken it?
+No, the column's only too narrow. The number is still in there, unhurt. Double-click the line between the two letters at the top, and it breathes out.
+
 ::: remember
 Select first, then click. One header row, one row for one thing, no merged cells in the data.
 :::

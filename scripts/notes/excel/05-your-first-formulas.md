@@ -131,6 +131,9 @@ The formula points to a cell that no longer exists, usually because a row, colum
 `=B3*C3` gives 325. With tax: `=B3*C3*(1+5%)` gives 341.25.
 :::
 
+### A "stupid" question: why the equals sign at the front? In school it's at the end!
+It's a tap on the shoulder: "Excel, this is for *you*, calculate." Without it, Excel thinks you're only writing something down.
+
 ::: remember
 **=** means "work it out". Use addresses, not numbers. If the answer looks strange, read the formula bar.
 :::

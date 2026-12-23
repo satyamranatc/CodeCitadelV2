@@ -158,6 +158,9 @@ With the **AWS CDK** you write CloudFormation in TypeScript or Python. **Pulumi*
 One huge state for everything. Each plan takes ten minutes, two people always wait for each other, and one mistake reaches the database. Divide it: network, database, app. What lives long stays apart from what changes daily.
 :::
 
+### A "stupid" question: why shouldn't I open the state file and correct it by hand?
+Because Terraform believes it blindly. If you write in there that the server doesn't exist, it builds a second one, and you pay for both. There are commands for it, take those.
+
 ## Check yourself
 ::: ask Why doesn't the state file belong in Git?
 It can contain passwords in plain text, and two people would get in each other's way. It belongs in shared, encrypted storage with a lock.

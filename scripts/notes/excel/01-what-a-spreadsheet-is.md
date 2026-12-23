@@ -85,6 +85,9 @@ To open one in the free Excel, go to your OneDrive in the browser, upload the fi
 Opening Excel and trying to learn all the buttons first. Nobody knows them all, not even people who have used it for twenty years. You'll need about thirty, and you'll meet them one by one, each when it's useful.
 :::
 
+### A "stupid" question: do I have to be good at maths?
+No. Excel is good at maths, you don't have to be. You have to know *what* you want to know. "What did we spend on food?" is enough.
+
 ## Check yourself
 ::: ask Which cell is in the third column and the fifth row?
 C5. The columns are A, B, C, so the third is C. Then the row number.

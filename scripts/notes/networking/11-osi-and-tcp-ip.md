@@ -2,6 +2,8 @@
 part: Transport Layer
 > Seven floors that everyone has to learn by heart, and hardly anyone has really seen. Here you watch a request going down through them, and up again on the other side.
 ---
+You send your sister a rakhi. You put it into an envelope, write the address, and give it to the post office. How the train travels doesn't interest you. And the engine driver doesn't care what's inside. Everyone does *their* part. That's what layers are.
+
 ## Why layers?
 Sending a photo over Wi-Fi means: cut it up, number it, address it, turn it into radio waves, and check it. If one program did all that, every browser would have to be rewritten for each new kind of cable.
 
@@ -72,6 +74,9 @@ Whoever goes through it in this order finds the mistake, instead of guessing.
 ::: mistake
 Learning OSI as a list, and then not being able to say where HTTP, TCP and IP sit. That's exactly what they ask. Remember three: **3 is IP, 4 is TCP, 7 is HTTP.** You can work out the rest.
 :::
+
+### A "stupid" question: do I really have to learn all seven?
+For the exam, yes. For work, four are enough, and mostly you ask one question: does it hang at the cable, at the address, at the connection or in the app? From the bottom upwards.
 
 ## Check yourself
 ::: ask On which layer does a switch work, and on which a router?

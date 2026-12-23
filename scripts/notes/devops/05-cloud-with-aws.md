@@ -111,6 +111,9 @@ All commands have the same shape: `aws`, the service, the action, the details.
 ## Who looks after what?
 AWS calls it the **shared responsibility model**. AWS looks after the building, the electricity and the hardware. You look after what you put inside: updates, passwords, open ports, your data. If someone gets in through your password `admin123`, that isn't Amazon's fault.
 
+### A "stupid" question: where is the cloud, really?
+In large grey halls, for example in Mumbai and Hyderabad. With cables, fans and guards. "Cloud" only means: somebody else's computer, and you pay by the hour.
+
 ## Check yourself
 ::: ask What's the difference between a region and an availability zone?
 A region is a place such as Mumbai. An availability zone is one or more separate buildings in it, with their own power.

@@ -109,6 +109,9 @@ A key performance indicator: a number that shows how well an important goal is b
 School bags, with 38,430 rupees. Lunch boxes follow with 27,975.
 :::
 
+### A "stupid" question: how many charts belong on it?
+As many as somebody can take in during ten seconds. That's three or four. If you can't decide what to leave out, ask what your boss will *do* with it.
+
 ::: remember
 Who, which decision, which three numbers. Paper first. And the best chart is the one you **left out**.
 :::

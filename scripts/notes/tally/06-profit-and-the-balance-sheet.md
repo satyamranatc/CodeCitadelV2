@@ -79,6 +79,9 @@ It also goes the other way. A shop can earn well and have no cash, because all i
 Forgetting the closing stock. Without those 14,000, Asha's July would show a loss of 9,000, in a month when she really earned 5,000. When a profit looks strange, check the stock first.
 :::
 
+### A "stupid" question: we made a profit. Then where's the money?
+Perhaps it's lying on the shelf as notebooks, or the school hasn't paid yet. Profit is what you've *earned*. Cash is what you *have*. Shops have closed with a profit in the books.
+
 ## Check yourself
 ::: ask Where does each go: salary, a bank loan, bank interest received, a computer, auto fare to bring goods?
 Salary: profit and loss. Loan: balance sheet. Interest: profit and loss, as income. Computer: balance sheet. Auto fare to bring goods: profit and loss, in the upper half, because it is a direct expense.

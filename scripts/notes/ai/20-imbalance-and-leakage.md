@@ -1,6 +1,8 @@
 # Rare Cases and Leaks
 > Two traps that ruin real projects: when the interesting label is rare, and when the answer sneaks into the features. How to spot both, and what to do.
 ---
+A friend sells you a tip for cricket betting: "My system was right 100 percent last year!" You ask how. "I looked at the results first." Two traps are waiting in this chapter, and the second one is exactly that friend.
+
 ## Trap one: the needle in the haystack
 Out of 1,000 card payments, 5 are fraud. The model soon finds out that "never fraud" is right 99.5% of the time. From its point of view the job is done.
 
@@ -94,6 +96,9 @@ For each column, ask one question: **"On the day I need the answer, will I alrea
 ::: remember
 If it looks too good to be true, it's leaking. Look at the features before you open the sweets.
 :::
+
+### A "stupid" question: my model has 99.8%. Should I celebrate or worry?
+Worry first. Look at the most important column and ask: would I have known this *beforehand*? Nine times out of ten you'll find the friend there.
 
 ## Check yourself
 ::: ask Why is accuracy the wrong mark for fraud?

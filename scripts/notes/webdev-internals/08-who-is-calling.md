@@ -136,6 +136,9 @@ For a normal website, the safe default is an **HttpOnly cookie**.
 Give four students cards: a library card (API key), a cloakroom token (session), a sealed hall ticket (JWT) and a hotel key card (OAuth). Ask the class: which one can the office cancel instantly? Which one can a guard check without phoning anyone?
 :::
 
+### A "stupid" question: with "Sign in with Google", does the website get my password?
+No, and that's the beauty of it. You only type it at Google's. The website gets a slip: "Yes, that's Asha." You can take the slip back at any time, without changing your password.
+
 ## Check yourself
 ::: ask Authentication or authorization: "this user may edit only their own posts"?
 Authorization. Who they are is already known; this is about what they may do.

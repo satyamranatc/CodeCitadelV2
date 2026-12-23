@@ -139,6 +139,9 @@ Two good rows, four with a reason. Now you can call the shop and ask. And if som
 | Remove empty | `dropna(subset=["item"])` |
 | Replace | `df.replace("Bombay", "Mumbai", subset=["city"])` |
 
+### A "stupid" question: why is everything text at first? Spark can guess!
+It can, and to do so it must read the whole file once extra. And it guesses wrong as soon as someone types "ten". Read it as text, then decide yourself.
+
 ## Check yourself
 ::: ask filter("rating <> 5") loses the orders without a rating. How do you keep them?
 Say it: `filter("rating <> 5 OR rating IS NULL")`.

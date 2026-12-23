@@ -126,6 +126,9 @@ Three of four products bring in 85%. The tied ones count together.
 ## Window functions, in short
 Newer DAX has functions that look at neighbouring rows, as in SQL: `OFFSET` (the row before), `INDEX` (the first row) and `WINDOW` (from here to there). They're strong, but harder to read. Know that they exist. Everything in this chapter works without them.
 
+### A "stupid" question: why does everyone come first in my ranking?
+Because each one only competes against itself. In the row "Tea" the window shows only tea. `ALL` brings the others onto the field, and only then is it a race.
+
 ## Check yourself
 ::: ask All products have rank 1. Why?
 The ALL is missing. In each row, only one product is visible, and it wins against itself.

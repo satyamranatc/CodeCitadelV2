@@ -2,6 +2,8 @@
 > Window functions, made friendly: ranking, top item in each group, running totals, and comparing a row with the one before it.
 part: Think like an analyst
 ---
+At the end of a race everybody still stands on the field. Nobody was melted into an average. But now each one has a number on the chest: first, second, third. Window functions do this: everyone stays, and everyone *knows something about the group*.
+
 ## The problem with GROUP BY
 GROUP BY is like squeezing oranges. You get the juice, but the oranges are gone. What if you want to keep every row **and** see the total next to it?
 
@@ -133,6 +135,9 @@ ORDER BY sold_on;
 ```
 
 `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` is long, but read it slowly: the two rows before me, and me.
+
+### A "stupid" question: two people have the same marks. Who is second?
+It depends on whom you ask, that's why there are three functions. `RANK` says 1, 1, 3. `DENSE_RANK` says 1, 1, 2. `ROW_NUMBER` says 1, 2, and it tosses a coin unless you tell it how to decide.
 
 ::: remember
 Read any window function like this: **do this sum, OVER these rows, in this order.**

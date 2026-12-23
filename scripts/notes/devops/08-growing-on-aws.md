@@ -95,6 +95,9 @@ Route 53 can also ask if a target is alive, and send visitors to another region 
 
 Start small. Going from line 2 to line 3 is easy if your servers keep nothing themselves.
 
+### A "stupid" question: wouldn't one very large server be simpler?
+Simpler, yes, and for a long time perfectly right. But a big one can fall over too. Two small ones in two buildings survive a power cut. You change over when a breakdown costs more than the trouble.
+
 ## Check yourself
 ::: ask What makes a subnet public?
 Its route table sends 0.0.0.0/0 to an internet gateway. Without that line it's private.

@@ -2,6 +2,8 @@
 part: Vouchers
 > Everybody types wrong numbers. Learn where to look, how to correct safely, and what never to do.
 ---
+You're looking for your glasses. They're on your nose. An entry that's "gone" in Tally is mostly there as well: with a wrong date, in a wrong ledger. Today we learn to look for it, without panic.
+
 ## The Day Book shows every entry
 The **Day Book** lists all vouchers of a day, whatever their kind. It's Tally's diary, the journal from the paper chapters.
 
@@ -73,6 +75,9 @@ Rubbing out a wrong answer and drawing over it leaves a dirty page. Your teacher
 3. Are there customers with a credit balance? Perhaps a sale is missing.
 4. Is anything still in the Suspense account?
 5. Do the numbers of today's bills follow each other?
+
+### A "stupid" question: can I simply delete a wrong bill?
+Better not. Then number 14 is missing between 13 and 15, and somebody will ask about it. *Cancel* it: the number stays, the amount becomes nothing. Everybody can see that nothing's hidden.
 
 ## Check yourself
 ::: ask Tally shows 41,360 in cash, the box holds 41,000. What do you try first?

@@ -79,6 +79,9 @@ Payment and receipt hide the two words. The journal shows them. Here Tally can't
 In a race on a bicycle with side wheels, everyone looks good. Contra, payment and receipt have side wheels. The journal takes them off.
 :::
 
+### A "stupid" question: why do I need a journal if no money moves?
+Because something still happens. The rack gets older. The salary for March is due, and you pay it in April. Whoever only writes down cash tells half the story.
+
 ## Check yourself
 ::: ask Which voucher: interest from the bank, a loan arrives in the bank, furniture bought on credit, a customer pays in cash?
 F6, F6, F7, F6. Furniture on credit is a journal, because no money moved and it isn't goods for sale. In many offices F9 is used for it too.

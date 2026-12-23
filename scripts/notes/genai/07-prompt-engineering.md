@@ -120,6 +120,9 @@ Typing “VERY IMPORTANT!!! NEVER EVER” in capitals. If everything shouts, not
 Who is it for, what exactly, with which material, in which form. If a friend would have to ask you something, the model needs it too.
 :::
 
+### A "stupid" question: do I have to say please?
+You don't have to. What helps isn't politeness, it's clearness: for whom, how long, what it should look like. But *please* costs nothing, and it keeps you in practice for people.
+
 ## Check yourself
 ::: ask Improve this prompt: “Give feedback on my code.”
 For example: “I'm learning Python. Read the function below. First say whether it gives the right result for an empty list. Then name the one change that would help most, and show it. Don't rewrite everything.” It now has a reader, a task, an order and a limit.

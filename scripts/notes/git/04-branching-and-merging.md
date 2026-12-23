@@ -2,6 +2,8 @@
 part: Work side by side
 > Try an idea without breaking what works, then bring it back.
 ---
+You want to try a new recipe, but guests are coming tonight. So you don't touch the big pot. You take a spoonful into a small pan and try it there. If it's good, it goes into the pot. If not, nobody ever finds out. That small pan is a branch.
+
 ## A branch is only a sticky note
 The site is live and works. Now you want to rebuild the menu, and that takes three days. During that time it's broken, and on day two a customer finds a bug that has to be fixed *now*.
 
@@ -118,6 +120,9 @@ Git let `menu` go at once, but it protects `idea`: those commits are nowhere els
 | See the lines | `git log --oneline --graph --all` |
 | Which ones are done? | `git branch --merged` |
 | Delete | `git branch -d feature/menu` |
+
+### A "stupid" question: does a branch copy my whole project?
+No. It's a sticky note with a commit's number on it. That's why it takes no time at all, and you may make as many as you like.
 
 ## Check yourself
 ::: ask You're on main and type git merge menu. Which branch changes?

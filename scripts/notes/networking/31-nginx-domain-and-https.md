@@ -2,6 +2,8 @@
 part: Production and Deployment Networking
 > Your app runs on port 3000. At the end of this chapter it runs at https://shop.in. Four steps, and each one is something you already know.
 ---
+The flat's furnished. But there's no name at the door, no lock, and nobody knows the address. Today visitors come. Four things are missing, and we'll do them one after the other.
+
 ## The plan
 @art net
 {"nodes":[["u","Visitor","browser",36,96],["d","DNS","book",118,36],["n","Nginx :443","shield",196,96],["a","Node :3000","app",322,50],["f","Files","store",322,146]],"links":[["u","d"],["u","n"],["n","a","/api"],["n","f","/"]],"zones":[[150,18,206,172,"Your server, 203.0.113.7"]],"routes":[{"name":"1. Where is it?","path":["u","d"],"back":true,"say":"The DNS says: shop.in is 203.0.113.7."},{"name":"2. An API call","path":["u","n","a"],"back":true,"say":"Nginx opens the HTTPS envelope, and passes /api on to Node."},{"name":"3. A picture","path":["u","n","f"],"back":true,"say":"Nginx hands out files itself. Node doesn't even notice."}]}
@@ -124,6 +126,9 @@ You'll see it, so get to know it now. Nginx is running, but **behind it** nobody
 ::: mistake
 A slash too many. `proxy_pass http://127.0.0.1:3000;` passes `/api/notes` on as it is. `proxy_pass http://127.0.0.1:3000/;` cuts off the `/api/`, and Node only gets `/notes`. One character, and suddenly everything is 404.
 :::
+
+### A "stupid" question: everything's set, and it doesn't work! Where do I begin?
+From outside to inside. Does the name point to the right number? Is port 443 open? Is Nginx running? Is the app answering? Only one of them is broken, mostly the first or the last.
 
 ## Check yourself
 ::: ask Why doesn't Node simply listen on port 443 itself?

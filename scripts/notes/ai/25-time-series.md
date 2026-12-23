@@ -102,6 +102,9 @@ With many series at once, such as 500 shops, boosting on lag features often wins
 Keep the order. Beat the simple guess. Use only what you would have known on that day.
 :::
 
+### A "stupid" question: why can't I shuffle the rows? I've always done that!
+Because then you'd learn from next Tuesday to guess last Monday. Test only on days that come *after* what was learnt, as in real life.
+
 ## Check yourself
 ::: ask Why must you not shuffle before splitting?
 The model would learn from days after the ones it is tested on. It would know the future.

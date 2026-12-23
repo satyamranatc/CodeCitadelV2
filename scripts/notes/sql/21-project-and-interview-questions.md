@@ -233,3 +233,7 @@ On day one, you learned what a row is. Today you took a vague message, checked t
 Keep the café in mind when you get stuck: the guard at the door, the jars on the shelf, the two fingers that match, the cash box that never forgets. The spelling you can always look up.
 
 Now go and find some data you're curious about. And have a chai first. You've earned it.
+
+### A "stupid" question: in the interview, what if I don't know the answer?
+Say what you *do* know and think aloud: "I'd first group by customer, then I'm not sure how to pick the largest." They're looking for someone who thinks. The function name can be looked up in ten seconds.
+

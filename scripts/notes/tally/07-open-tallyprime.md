@@ -2,6 +2,8 @@
 part: Start with TallyPrime
 > Which computer you need, how to learn without paying, and the handful of keys that move you around.
 ---
+Your first day in a new kitchen. Where are the spoons, where's the gas? You don't cook a feast. You open every drawer once. Today we open Tally's drawers.
+
 ## What TallyPrime is
 **TallyPrime** is an accounting program made in Bengaluru by Tally Solutions. Lakhs of shops, factories and accountants in India use it. When a job advert in Indore says "Tally required", this is the one.
 
@@ -68,6 +70,9 @@ At the Gateway, Esc asks if you want to quit. Say no, or yes if it's lunch.
 ::: class
 Tally is like a big old house with many rooms. Alt G is a servant who takes you to any room you name. Esc is the way back through the door you came in by. You can't get lost for long.
 :::
+
+### A "stupid" question: do I have to buy it to learn?
+No. The educational mode is free. The catch: it only takes certain dates, the 1st, the 2nd and the last day of the month. For practising, that's enough.
 
 ## Check yourself
 ::: ask What is the difference between a master and a voucher?

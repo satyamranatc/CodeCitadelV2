@@ -165,6 +165,9 @@ Your program doesn't know what time it is. Something else has to start it: a job
 | **Idempotent** | Run twice, same result |
 | **Orchestrator** | Starts jobs at the right time and in the right order. Airflow is one |
 
+### A "stupid" question: why keep the raw file when I've cleaned it?
+Because in three months you'll find a mistake in your cleaning. With the raw file you simply run it again. Without it you apologise.
+
 ## Check yourself
 ::: ask With the big file: what will the program print?
 `arrived 100000, good 99900, rejected 100`. The 200 repeated rows are gone before counting, and every 1000th amount is the word "error".

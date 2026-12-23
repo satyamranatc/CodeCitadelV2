@@ -177,6 +177,9 @@ Typing all 36 entries in one go and checking only at the end. With one wrong ent
 
 The last answer: Salary payable is debited, HDFC Bank is credited. Salary itself stays as it is.
 
+### A "stupid" question: my balance sheet doesn't match yours. Start again?
+No! Look for the difference as a number. Is it an amount from the list? Then it's missing. Is it exactly double one? Then it's on the wrong side. Such detective work is what accountants are paid for.
+
 ::: remember
 If your trial balance shows 2,34,458 and the bank statement fits, you've done a month of real accounting. That's what the job is.
 :::

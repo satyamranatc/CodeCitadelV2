@@ -93,6 +93,9 @@ You may also see **implicit measures**: you drag *Amount* onto a chart, and Powe
 Making a column `Profit % = ...` and dragging it into a visual. Power BI then *adds* the percentages: 60% + 58% + 60%... and proudly shows you 703%.
 :::
 
+### A "stupid" question: column or measure, how do I decide?
+Ask: does each row have its own answer, once and for all? Then column. Does the answer change when somebody clicks a slicer? Then measure. When in doubt, measure.
+
 ## Check yourself
 ::: ask You change a slicer, and the number doesn't move. What did you probably build?
 A calculated column. It was calculated when the data was loaded, long before you touched the slicer.

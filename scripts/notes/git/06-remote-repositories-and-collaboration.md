@@ -125,6 +125,9 @@ Answering "rejected" with `git push --force`. Force means: throw away what's the
 
 The last one throws away your own commits that aren't pushed. Sometimes that's exactly what you want.
 
+### A "stupid" question: fetch, pull... why isn't one enough?
+Because sometimes you want to *look* before you let it in. `fetch` brings the post to the letter box. `pull` opens it as well and lays it on your desk.
+
 ## Check yourself
 ::: ask You committed, but GitHub doesn't show it. Why?
 You didn't push. A commit lives only on your computer until then.

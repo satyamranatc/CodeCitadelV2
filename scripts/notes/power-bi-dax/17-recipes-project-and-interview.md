@@ -1,6 +1,8 @@
 # Recipes, Project and Interview Questions
 > The twenty formulas you'll use again and again, one complete report to build, and the questions interviewers ask.
 ---
+Your grandmother has a recipe book. Next to the best ones there's a stain. She doesn't cook from the page any more, she only looks: "How much hing was it?" Get stains onto this page.
+
 ## The recipe book
 Change the names, and they'll fit your own model.
 
@@ -80,6 +82,9 @@ A doctor doesn't only say "on average, all the patients are fine". She looks at 
 :::
 
 Then use your own data: the fees of your institute, your mobile phone bills, the matches of your cricket team. With your own numbers you'll notice every mistake at once.
+
+### A "stupid" question: can I just copy the recipes?
+Yes, that's what they're there for. But read each one aloud before you use it, like a sentence: "Sales, but for last year." If you can say it, you've understood it.
 
 ## Interview questions
 Say the answer aloud before you open it.

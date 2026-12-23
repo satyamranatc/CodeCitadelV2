@@ -67,6 +67,9 @@ When Asha sends a debit note to Delhi Pen House, what does Delhi write? In *thei
 Like the bank and its "credited". Always ask in whose book you are standing.
 @end
 
+### A "stupid" question: why is it called a *credit* note when my customer brings something back?
+Because you *credit* the customer's account: they owe you less now. If you send something back yourself, you *debit* your supplier. The name always says what happens to the other one.
+
 ## Check yourself
 ::: ask A customer returns goods that were paid in cash, and gets the money back. Which vouchers?
 A credit note for the return, and a payment for the money you hand back. If Cash is the party of the credit note, one voucher is enough.

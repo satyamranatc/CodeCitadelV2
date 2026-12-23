@@ -100,6 +100,9 @@ It reads nothing and scores 90%. So if your clever spam model has 91%, it has le
 Reporting "90% accurate" without saying what a lazy guess gets. Always say both numbers together.
 :::
 
+### A "stupid" question: that was only three lines. Is that all there is to AI?
+The three lines, yes, those everybody can do. The rest of these chapters is about the question that comes after: is it *right*? *Asli kaam wahin se shuru hota hai.*
+
 ## Check yourself
 ::: ask What does `fit` do, and what does `predict` do?
 `fit` learns from examples that have answers. `predict` gives answers for new examples.

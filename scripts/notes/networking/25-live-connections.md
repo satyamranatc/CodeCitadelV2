@@ -2,6 +2,8 @@
 part: Web Application Networking
 > HTTP only answers when asked. So how does a new message show up without reloading the page? Three ways, and when to take which.
 ---
+You've ordered a parcel. You can run to the door every five minutes and look. Or there's a bell. For twenty years, web pages ran to the door. Then they got bells, three kinds of them.
+
 ## The problem: the server can't call you
 In HTTP the client always begins. If there's a new message for you, the server can't do anything. It has to wait until you ask.
 
@@ -78,6 +80,9 @@ pushed = people * minutes                   # the server speaks up once a minute
 print(f"polling:   {polling:>9,} requests an hour, {1 - pushed / polling:.0%} of them for nothing")
 print(f"WebSocket: {pushed:>9,} small messages an hour, over {people:,} open lines")
 ```
+
+### A "stupid" question: should I take WebSockets for everything, then?
+No. An open line costs something for every guest, even when nobody's talking. For "new message", yes. For a price list that changes once a day, asking is quite enough.
 
 ## Check yourself
 ::: ask ChatGPT writes its answer word by word. Which technique fits?

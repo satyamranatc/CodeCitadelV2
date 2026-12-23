@@ -96,6 +96,9 @@ The most useful question of all is: **what has changed?** Most failures come wit
 Repairing live with `kubectl edit`, and telling nobody. It works, until the next deploy brings back the old file, and the error is here again. In an emergency yes, but write the same change into Git straight after.
 :::
 
+### A "stupid" question: can't I just delete the pod, and it'll be fine?
+Sometimes it helps, and that's the trap. The new one has the same illness, and you've thrown away the diary that said why. First `describe` and `logs`, then delete.
+
 ## Check yourself
 ::: ask Status Pending. Do you look at the logs?
 No, there aren't any: nothing has started. `kubectl describe pod` shows why no node fits.

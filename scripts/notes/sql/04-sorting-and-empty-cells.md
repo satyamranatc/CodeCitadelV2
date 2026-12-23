@@ -2,6 +2,8 @@
 > Putting rows in order, finding the top few, and understanding NULL, the empty cell that confuses everyone once.
 part: First steps
 ---
+Morning assembly. The children stand in a line by height, and one boy says, "Sir, I don't know my height." Where does he stand? You'll meet exactly this boy today. In SQL his name is `NULL`.
+
 ## Put things in order
 The owner says, "Show me the menu, most expensive first." `ORDER BY` sorts the answer:
 
@@ -12,6 +14,9 @@ ORDER BY price DESC;
 ```
 
 `DESC` is short for *descending*: big to small. If you leave it out, you get small to big, which is called `ASC`. Text goes from A to Z, and dates from old to new.
+
+### A "stupid" question: if I don't write ORDER BY, in which order do the rows come?
+In whatever order was easiest for the database today. It often *looks* sorted, and that's the dangerous part. Tomorrow it may be different. If the order matters, say so.
 
 ::: remember
 If you don't write ORDER BY, the rows may come in **any** order. They may look sorted today and not tomorrow.

@@ -89,6 +89,9 @@ For public repositories, GitHub's own **CodeQL** is free. What neither of them s
 A scanner that reports 900 things, and nobody looks any more. Begin with *critical, repairable, in the live image*. If that's zero, close the door for it, and only then take the next step.
 :::
 
+### A "stupid" question: who would attack my little page?
+Nobody means you personally. Programs try *every* address on the internet, day and night. A bicycle without a lock doesn't get stolen because it's a special bicycle.
+
 ## Check yourself
 ::: ask What does "shift left" mean?
 Check early, while writing and in the pull request, not only before going live. Then repairing is cheap.

@@ -2,6 +2,8 @@
 part: Advanced Networking Concepts
 > The worst way to hear about a failure is a phone call from a customer. Logs, metrics and traces, and a small set-up that costs nothing.
 ---
+Your scooter has a fuel gauge. You could do without it: when it stops, you know the tank's empty. Only then you're standing on the highway. A page without monitoring drives like this.
+
 ## Network Monitoring and Observability
 **Monitoring** answers: *is something broken?* **Observability** answers: *why?* For that there are three sources, and each is good at something else.
 
@@ -92,6 +94,9 @@ print("p50:", p(50), "ms | p95:", p(95), "ms | p99:", p(99), "ms")
 ```
 
 Nobody ever waited 290 ms. Most waited 100, and three were close to leaving. p50 and p99 tell you that, and the average hides it.
+
+### A "stupid" question: what's the least I should set up?
+One free service that calls your page every five minutes and writes to you when nobody answers. Ten minutes of work, and you'll know before your customers do.
 
 ## Check yourself
 ::: ask The average is 120 ms and p99 is 8 seconds. What does this mean?

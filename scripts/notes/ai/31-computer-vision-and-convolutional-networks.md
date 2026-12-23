@@ -126,6 +126,9 @@ A model tells wolves from dogs with 95%. Then somebody finds out that it only lo
 One small window, the same weights everywhere. Slide, bend, pool, repeat. Edges become ears, ears become cats.
 :::
 
+### A "stupid" question: does it see an ear when it sees a cat?
+Nobody told it what an ear is. But the first layers find lines, the next ones curves, and further up there are places that answer to something like an ear. It invented that by itself.
+
 ## Check yourself
 ::: ask A picture is 28 × 28, the window 3 × 3, no padding, stride 1. How large is the result?
 (28 − 3) / 1 + 1 = 26, so 26 × 26.

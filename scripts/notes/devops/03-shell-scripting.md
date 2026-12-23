@@ -193,6 +193,9 @@ minute
 
 Cron has no idea of your folder or your settings. Always write full paths, and send the output into a file. Otherwise it fails silently for months. And servers usually run on UTC, so 2 o'clock there is half past seven in India.
 
+### A "stupid" question: why not write it in Python?
+For calling a few commands one after another, shell is shorter, and it's already on every server. When you need lists, calculations and nice errors, change over. About fifty lines is a good border.
+
 ## Check yourself
 ::: ask What does exit code 0 mean?
 Everything went well. Any other number is an error, and programs like GitHub Actions stop there.

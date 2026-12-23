@@ -124,6 +124,9 @@ Begin at the bottom of this list, and move up only when you have to.
 Pre-training gives knowledge. Instruction tuning gives the habit of answering. Preference training gives taste. Reasoning training gives patience.
 :::
 
+### A "stupid" question: does it learn from what I'm typing just now?
+Not in this moment. Its knowledge was fixed when the training ended. It only *reads* your conversation. Whether the company uses your chats for the next model is written in the settings. Have a look there.
+
 ## Check yourself
 ::: ask Why doesn't pre-training need people to label the data?
 The next token in the text is the label. Every sentence brings its own answers. This is called self-supervised learning.

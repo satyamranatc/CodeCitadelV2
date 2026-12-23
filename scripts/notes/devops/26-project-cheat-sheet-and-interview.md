@@ -74,6 +74,9 @@ Nobody gets a driving licence by reading about gears. You have to stall the car 
 | `Pending` | No room, or a disk is missing |
 | `no space left on device` | `df -h`, then `docker system prune` |
 
+### A "stupid" question: do I have to be able to do all of it before I apply?
+No. Nobody can do all of it, not even the people interviewing you. One project that you can explain from the first line to the last beats twenty logos on your CV.
+
 ## Interview questions
 ::: ask A user types your address. What happens until the page is there?
 DNS finds the load balancer's address. TCP and TLS connect. The load balancer picks a healthy server, Nginx hands it to the app, the app asks the database, and the answer goes back. At every point I can say what I'd check if it fails.

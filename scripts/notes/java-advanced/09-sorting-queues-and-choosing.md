@@ -1,6 +1,8 @@
 # Sorting, Queues and Choosing Well
 > Comparable and Comparator, sorting by several things, queues, stacks and priority queues, and a simple way to choose the right collection.
 ---
+The hospital, emergency ward. A man with a cut finger came first. A woman with a heart attack came just now. Who goes in? "First come, first served" is one rule. It isn't the only one, and today you'll learn to write down your own.
+
 ## How does Java know what comes first?
 For numbers and text it's clear. But which *student* comes first? By name, by marks, by date? You must say.
 
@@ -145,6 +147,9 @@ A kitchen has a drawer, a shelf and a hook. You *can* put the spoons on the shel
 You'll rarely sort big lists in Java. The database does it better: `findAll(Sort.by("marks").descending())`. Sort in Java when the data is already there, and small.
 
 And a queue in memory is gone when the server restarts. For work that mustn't get lost, use a table in the database, or a tool such as RabbitMQ or Kafka.
+
+### A "stupid" question: how do I remember which collection to use?
+Ask what you do most. In order and by position: `ArrayList`. Looking up by key: `HashMap`. Only once each: `HashSet`. Everything else is for special days.
 
 ## Check yourself
 ::: ask Comparable or Comparator: one sentence.

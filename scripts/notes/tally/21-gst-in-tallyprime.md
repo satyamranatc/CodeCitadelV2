@@ -105,6 +105,9 @@ Two bigger papers, for bigger bills:
 Setting up GST is like filling the first page of a new school diary: name, class, blood group. It's boring for ten minutes. After that nobody ever asks you again.
 :::
 
+### A "stupid" question: why do I have to set it in four places?
+Because four people know something different: you know your state, the customer theirs, the item its rate, and the ledger where it goes. When all four are right, each bill calculates itself.
+
 ## Check yourself
 ::: ask A bill to Bhopal shows IGST. What do you check first?
 The state in the customer's ledger. Bhopal is in Madhya Pradesh, so it should be CGST and SGST.

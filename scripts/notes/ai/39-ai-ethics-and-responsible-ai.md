@@ -100,6 +100,9 @@ Write the answers on one page and keep it with the model. This is known as a **m
 A model copies the past, fast and without doubt. Measure every group, be able to explain, and let people object.
 :::
 
+### A "stupid" question: numbers can't be unfair, can they?
+Numbers are written down by people. If only men were hired for ten years, "like before" means: men again. The machine repeats it faster and looks more objective while doing so. *Isliye poochhna zaroori hai.*
+
 ## Check yourself
 ::: ask You dropped the column with the caste, and the model is still unfair. How?
 Other columns stand in for it, such as the surname, the pin code or the school.

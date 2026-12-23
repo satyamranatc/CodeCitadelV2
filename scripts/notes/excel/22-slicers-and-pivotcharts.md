@@ -79,6 +79,9 @@ It's linked to a PivotTable. When you filter or turn the PivotTable, the chart c
 Area in Rows, Amount in Values, column chart, slicer for Category. Click Drinks. Rajwada is in front with 4,560.
 :::
 
+### A "stupid" question: I changed a number, and the report doesn't care!
+It isn't looking all the time. Right-click, *Refresh*. Like a newspaper: it's true as of printing.
+
 ::: remember
 List, PivotTable, chart, slicer. In this order. And before you send it: **clear all filters**.
 :::

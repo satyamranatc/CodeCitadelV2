@@ -106,6 +106,9 @@ Adding `+ 0` to every measure, "so that it looks nicer". Now nothing is blank an
 ## Give it a format
 Click the measure, and choose the format on the ribbon: whole number, currency ₹, percent. Do it once here, and every visual shows it properly. A percentage stays a number, for example 0.585, and is only *shown* as 58.5%. So don't multiply by 100.
 
+### A "stupid" question: why DIVIDE when there's a slash?
+Because one day a shop has no sales yet, and you're dividing by nothing. The slash then writes *Infinity* into your boss's report. `DIVIDE` quietly leaves the field empty.
+
 ## Check yourself
 ::: ask Why isn't the total of `Average Order` the average of the rows above?
 It's calculated again for all orders together: total amount divided by the number of all orders.

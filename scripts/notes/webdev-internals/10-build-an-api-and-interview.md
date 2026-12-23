@@ -112,6 +112,9 @@ Look at the last line. We never wrote a DELETE, so Python's server answered **50
 | **Limits** | A rate limit, and a maximum body size? |
 | **Docs** | Could a stranger use it from the docs alone? |
 
+### A "stupid" question: if nobody builds like this, why should I?
+Because afterwards you'll look at Express and see what it *does* instead of what it's called. You don't have to grow your own wheat for ever. But once, it makes you respect bread.
+
 ## Interview questions
 Say your answer aloud before you open each one.
 

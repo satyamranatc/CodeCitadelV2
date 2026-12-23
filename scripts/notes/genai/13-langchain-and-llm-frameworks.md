@@ -172,6 +172,9 @@ These libraries change fast. Write the versions into `requirements.txt`, and be 
 Learn it by hand, then let the framework save you the typing. It saves work. It doesn't save thinking.
 :::
 
+### A "stupid" question: do I need LangChain?
+Not to begin with. If you've built it once by hand, you'll see what a framework takes off your hands, and what it hides from you. Then decide. *Pehle haath se, phir machine se.*
+
 ## Check yourself
 ::: ask What does `prompt | model | parser` do?
 It builds one chain in which each part's output is the next part's input. With `invoke` the input runs through all three.

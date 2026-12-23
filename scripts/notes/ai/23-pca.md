@@ -90,6 +90,9 @@ Use them only to look. In those pictures the distance between islands and their 
 PCA turns many columns into a few that keep the most spread. Scale first, keep about 95%, and check that the score survives.
 :::
 
+### A "stupid" question: what does the new column mean?
+Usually nothing you can name. It's a mixture: a bit of height, a bit of weight, a bit of shoe size. You gain space and lose the names. If you have to explain it to a doctor, leave the old ones.
+
 ## Check yourself
 ::: ask What does the first principal component show?
 The direction in which the examples differ the most.

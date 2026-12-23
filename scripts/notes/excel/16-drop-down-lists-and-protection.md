@@ -2,6 +2,8 @@
 part: Lists and lookups
 > Stop wrong entries before they happen, and keep other people's fingers away from your formulas.
 ---
+At the ration shop there's a form with boxes to tick, not an empty sheet. Why? Because twenty people fill it in, and somebody has to be able to read it afterwards. Today you'll build such boxes.
+
 ## Three ways to write one place
 Give a form to three people. One writes `Vijay Nagar`, one `vijay nagar`, one `Vijaynagar`. For you it's the same place. For SUMIFS it's two different ones, because of the missing space.
 
@@ -98,6 +100,9 @@ No. It prevents accidental changes. To keep a file secret, encrypt it with a pas
 ::: try Build a small order form: item from a drop-down, quantity between 1 and 20, and a price that comes by itself.
 Item: List, with the source `=Items!$B$2:$B$9`. Quantity: Whole number between 1 and 20. Price: `=XLOOKUP(A2,Items!$B$2:$B$9,Items!$D$2:$D$9,"")`. Then unlock item and quantity, and protect the sheet.
 :::
+
+### A "stupid" question: does the password on a sheet protect my secrets?
+No. It protects from *mistakes*, not from people who want to get in. What nobody may see doesn't belong in the file. Lock the whole file, or better, don't send it.
 
 ::: remember
 A list is better than a rule, and a rule is better than cleaning up. **Unlock first, then protect.**

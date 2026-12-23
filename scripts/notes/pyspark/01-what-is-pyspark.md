@@ -78,6 +78,9 @@ Every example was really run, and you see what Spark printed. The **copy button*
 | **Cluster** | A group of computers that work together |
 | **ETL** | Fetch, clean, store. The daily work of a data engineer |
 
+### A "stupid" question: my data fits into Excel. Am I wrong here?
+Not wrong, only early. For your data pandas is quicker, honestly. But the job ads for data engineers say Spark, and you can learn it with twenty rows.
+
 ## Check yourself
 ::: ask You have an Excel file with 4,000 students. pandas or PySpark?
 pandas. 4,000 rows are tiny. Spark would need longer to start than pandas needs for everything.

@@ -2,6 +2,8 @@
 part: IP Addressing
 > Every machine on the network needs an address. What the four numbers mean, why there's a longer version, and which address your router keeps to itself.
 ---
+The postman stands in your lane with a letter that says: "To Rahul". Four Rahuls live here. He needs a number. Computers have the same problem, only that there are billions of them.
+
 ## What is an IP Address?
 To send a letter, you need an address. An **IP address** is that for computers: `172.66.147.243`. Four numbers, each from 0 to 255, with dots between them.
 
@@ -79,6 +81,9 @@ print("as one number:", int(ipaddress.ip_address("192.168.1.10")))
 ```
 
 The last line shows the secret: an IPv4 address is only one number with 32 bits. The dots are there for people.
+
+### A "stupid" question: everybody in our house has the same address outside. Then how does my film come to *me*?
+The router keeps a list: "This one asked, so this one gets the answer." It's called NAT, and it gets a chapter of its own.
 
 ## Check yourself
 ::: ask Your laptop has 192.168.1.10, and so does somebody's in Delhi. Why is there no conflict?

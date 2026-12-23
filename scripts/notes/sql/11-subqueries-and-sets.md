@@ -105,6 +105,9 @@ ORDER BY t.spent DESC, t.customer;
 
 One `WITH`, then a comma between the steps. `CROSS JOIN` puts every row of one table next to every row of the other. Here the second table has only one row, so it simply writes the average beside everybody.
 
+### A "stupid" question: why can't I just run two queries and copy the number?
+You can, and for trying things out it's fine. But tomorrow the average is different, and your copied number is old. A question inside the question always asks afresh.
+
 ::: remember
 **Stuck on a hard question? Write the steps in plain words first.** Step 1: total per customer. Step 2: average of those. Step 3: keep those above it. Each sentence becomes one block in WITH.
 :::

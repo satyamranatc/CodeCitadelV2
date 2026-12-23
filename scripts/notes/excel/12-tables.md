@@ -108,6 +108,9 @@ It grows by itself with new rows, formulas fill the whole column, you can use na
 Click into the list, Ctrl T, OK. Type the name on the Table Design tab. Add the new expense in the row under the last one *before* you switch on the total row, or press Tab in the last cell to get a new row.
 :::
 
+### A "stupid" question: my list is a table already, isn't it?
+It *looks* like one. Until you press Ctrl and T, Excel only sees full cells. After that it knows: "These belong together." And a new row at the bottom belongs too, by itself.
+
 ::: remember
 **Ctrl T** for every list, on the first day. Give it a name. Then your formulas read like sentences.
 :::

@@ -106,6 +106,9 @@ Every step uses the one before. If something feels hard later, the answer is usu
 
 Press "Run it yourself" under the examples and change the numbers. Reading about swimming doesn't make you wet.
 
+### A "stupid" question: does the machine understand what a mango is?
+No. It has never tasted one. It has seen numbers for softness and smell, and noticed which ones went with "sweet". That's clever counting, and it's surprising how far you get with it.
+
 ## Check yourself
 ::: ask What goes into training, and what comes out?
 Examples with their answers go in. A model comes out, which is a set of rules the computer found.

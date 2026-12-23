@@ -147,6 +147,9 @@ fee = 1500
 print(fee * 3)  # three months
 ```
 
+### A "stupid" question: is it really named after the snake?
+No! After *Monty Python*, a British comedy group. The inventor, Guido van Rossum, was reading their scripts and wanted a name that was short and a little mysterious. The snake only came with the logo.
+
 ::: remember
 A good comment says **why**, not what. `fee * 3  # multiply fee by 3` tells nobody anything.
 :::

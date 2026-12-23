@@ -2,6 +2,8 @@
 part: HTTP and HTTPS
 > The same words, but another way of carrying them. Why the web became faster three times, and what that changes in your code.
 ---
+One counter, one queue. In front of you is somebody with forty forms. You only want a stamp. At some point the bank has an idea: number tokens, and several people served side by side. HTTP had exactly this idea, twice.
+
 ## Persistent Connections
 In the first version of HTTP, every file needed its own connection. A page with 30 pictures: greet thirty times, say goodbye thirty times.
 
@@ -90,6 +92,9 @@ for name, s in [("one by one", old), ("HTTP/1.1, six lines", six), ("HTTP/2", tw
 ```
 
 A simple sum, without the size of the files and without losses. But the order is right, and the biggest step is from one to many at a time.
+
+### A "stupid" question: do I have to change my code for HTTP/2?
+No. Browser and server agree on it among themselves. You switch it on in Nginx or at the CDN, and you may forget a few old tricks, such as gluing all files together.
 
 ## Check yourself
 ::: ask Why do browsers open six connections with HTTP/1.1?

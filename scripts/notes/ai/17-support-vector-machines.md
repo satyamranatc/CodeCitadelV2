@@ -96,6 +96,9 @@ There is also a version for numbers, `SVR`. It builds a tube around the line and
 Widest street, held up by a few dots. C says how strict it is, and the kernel lets the street bend.
 :::
 
+### A "stupid" question: does anyone still use this?
+With a few hundred or thousand rows and many columns, yes, and with success. For pictures and language, others have taken over. The idea of the widest street has stayed beautiful, though.
+
 ## Check yourself
 ::: ask What are support vectors?
 The examples nearest to the border. They alone decide where it goes.

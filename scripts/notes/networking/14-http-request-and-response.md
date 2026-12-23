@@ -2,6 +2,8 @@
 part: HTTP and HTTPS
 > The language of the web is readable text. You'll read a real conversation line by line, and even speak it yourself, without a browser.
 ---
+You go to a counter. You say what you want, you get it, or you get a reason why not. Next, please! The man behind the counter has forgotten you already. The whole web works like that.
+
 ## Introduction to HTTP
 **HTTP** stands for HyperText Transfer Protocol. It's a very simple agreement: the client sends **one request**, the server sends **one response**. Then the matter is closed, and the server forgets you. It's called **stateless**.
 
@@ -109,6 +111,9 @@ print("body:", body, "| length fits:", len(body) == int(headers["content-length"
 ```
 
 The empty line in the middle is the border. Everything before it is about the message, and everything after it is the message.
+
+### A "stupid" question: why does the server forget me each time?
+That's on purpose. If it remembers nobody, any server can answer any question, and it can serve millions. If it's supposed to recognise you, you have to show something each time: a cookie.
 
 ## Check yourself
 ::: ask What separates the headers from the body?

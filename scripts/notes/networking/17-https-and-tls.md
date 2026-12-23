@@ -98,6 +98,9 @@ print("the server does: ", A ** server % p)
 
 Both get 2, and 2 was never sent. With such small numbers a spy could simply try. In reality the numbers are gigantic, and trying them all would take longer than the universe has existed.
 
+### A "stupid" question: the lock is there. So is the page honest?
+No! The lock only says: nobody can listen in on the way. A cheat can have a lock too, for free, in two minutes. Read the *name* in the address bar. That's where he gives himself away.
+
 ## Check yourself
 ::: ask In a café with open Wi-Fi you sign in on an HTTPS page. Can the person at the next table read your password?
 No. They see at most which website you're talking to.

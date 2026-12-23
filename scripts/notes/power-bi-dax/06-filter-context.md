@@ -1,6 +1,8 @@
 # Filter Context
 > The heart of DAX: why one formula gives a hundred different answers, where the filters come from, and how to read any number in any visual.
 ---
+Four people look at the same mango tree. One through the kitchen window, one from the roof, one from the gate, one through the keyhole. All tell the truth, and all count different mangoes. A measure is the tree. The visual is the window.
+
 ## The same formula, four answers
 ```dax-measure
 Total Sales = SUM ( Sales[Amount] )
@@ -83,6 +85,9 @@ Believing that a calculated column feels the filters of the row it's in. In `Pro
 4. Right-click the visual and choose **Show as a table**.
 
 Most "wrong" measures are right. They're only answering another question than you think.
+
+### A "stupid" question: why does the same formula show different numbers?
+Because the formula stays, and the window changes. In the row "Indore" it only sees Indore. If a number surprises you, ask first: *through which window am I looking?*
 
 ## Check yourself
 ::: ask What is the filter context of a card without slicers?

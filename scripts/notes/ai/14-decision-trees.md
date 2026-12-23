@@ -118,6 +118,9 @@ That second weakness is the reason for the next chapter. One tree is jumpy. A wh
 Try every question, keep the one that leaves the purest groups, repeat. And tell it when to stop.
 :::
 
+### A "stupid" question: if I let the tree ask long enough, won't it get everything right?
+Everything it has *seen*, yes. In the end it has a question for each single person: "Are you 34, from Dewas, with a blue scooter?" On the next person, that's no help.
+
 ## Check yourself
 ::: ask A group has 10 yes and 0 no. What is its Gini? And with 5 and 5?
 0 for the first, 0.5 for the second.

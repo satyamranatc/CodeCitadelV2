@@ -2,6 +2,8 @@
 part: IP Addressing
 > You type a password, and two seconds later everything works. In these two seconds your laptop learns five things about its new network.
 ---
+You arrive at a hostel. At the desk they give you a room number, tell you where the door is, and who knows the way round town. After two minutes you belong. Your phone goes through exactly that each time it says "Connected".
+
 ## DHCP
 Nobody typed an address into your phone, and still it has one. A small helper in the router gives them out: **DHCP**. The conversation has four lines, and every device in the world has it when it joins.
 
@@ -77,6 +79,9 @@ for target in ["192.168.1.77", "192.168.2.77", "142.250.183.14"]:
     near = ipaddress.ip_address(target) in me.network
     print(f"{target:<15}", "my own network: ask for its MAC, send directly" if near else f"somewhere else: give it to {gateway}")
 ```
+
+### A "stupid" question: why does "switch it off and on" help so often?
+Because it goes to the desk again and gets a fresh room number. If two had the same one, or the old one had run out, that repairs it. It isn't magic, only DHCP.
 
 ## Check yourself
 ::: ask Your laptop is 10.0.0.5 with the mask 255.255.255.0. It wants to reach 10.0.1.9. Who gets the packet first?

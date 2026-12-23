@@ -1,6 +1,8 @@
 # Pictures, Sound and Video
 > How diffusion turns noise into pictures, how a prompt steers it, how models see photos and hear speech, and how to use these tools with care.
 ---
+Lie on the grass and look at the clouds. For a while it's only white. Then somebody says "an elephant!", and suddenly you see the trunk. Picture models do exactly this: they look into noise until your words turn up in it.
+
 ## From noise to a picture
 A text model writes left to right. A picture has no left to right. So picture models use a different idea: begin with pure noise and clean it, a little at a time.
 
@@ -145,6 +147,9 @@ These tools can copy a face or a voice. So:
 ::: remember
 Diffusion: learn to remove noise, then start from nothing but noise. Seeing: cut the photo into squares and read them like words.
 :::
+
+### A "stupid" question: why do the hands look so strange?
+Hands are small in photos, always bent differently, half hidden. The model knows roughly what a hand looks like, but doesn't count. It has become much better. Look anyway.
 
 ## Check yourself
 ::: ask Why is the model trained on spoiled photos?

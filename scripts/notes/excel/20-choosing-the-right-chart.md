@@ -104,6 +104,9 @@ Correlation means that two things move together. Causation means that one brings
 Look at the left axis first. Does it start at 0? Then at the time shown, then at the size of the pictures. You'll find something sooner than you think.
 :::
 
+### A "stupid" question: who decides which chart is right?
+Your sentence does. Write down first what you want to say: "Sales are *falling*." There's a time in it, so take a line. If you can't find a sentence, you don't need a chart yet.
+
 ::: remember
 Compare: **columns**. Time: **line**. Together: **scatter**. Spread: **histogram**. Pie: only for two or three parts.
 :::

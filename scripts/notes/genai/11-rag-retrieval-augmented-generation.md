@@ -144,6 +144,9 @@ If everything fits into twenty pages, you don't need RAG at all. Just send the p
 Find first, then answer. Clean text, sensible pieces, sources, and permission to say “I don't know”.
 :::
 
+### A "stupid" question: why not just give it all our documents each time?
+For ten pages, do exactly that. For ten thousand it doesn't fit, it's expensive, and it overlooks things. You don't take the whole library into the exam either, only the right three pages.
+
 ## Check yourself
 ::: ask Why do chunks overlap?
 So that a sentence or rule standing on a border is complete in at least one chunk.

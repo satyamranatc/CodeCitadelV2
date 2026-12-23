@@ -148,6 +148,9 @@ Throwing out keyword search because meaning is newer. For codes, names and exact
 Same model for pages and questions. Nearest neighbours win. Filters are for facts and privacy. And there is always a nearest one, even when nothing fits.
 :::
 
+### A "stupid" question: why not simply search for the word?
+Do, whenever it's a name or an order number! Meaning helps when people say it differently from you: "won't turn on" and "will not boot". The best search does both.
+
 ## Check yourself
 ::: ask You switch to a better embedding model but only use it for new pages. What happens?
 The old and the new lists come from different maps, so comparing them means nothing. All pages must be embedded again.

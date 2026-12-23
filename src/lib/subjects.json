@@ -251,7 +251,7 @@
     "body": true
    }
   ],
-  "minutes": 89
+  "minutes": 96
  },
  {
   "slug": "java",
@@ -728,7 +728,7 @@
     "body": true
    }
   ],
-  "minutes": 140
+  "minutes": 142
  },
  {
   "slug": "c",
@@ -1056,53 +1056,238 @@
   "chapters": [
    {
     "slug": "html5-and-web-standards",
-    "title": "HTML5 & Web Standards",
-    "about": "Web servers, HTTP requests, browser rendering engine overview, and basic doctype layouts.",
-    "covers": []
+    "title": "What HTML Is",
+    "about": "What a tag is, what the browser does with it, and your first page in five minutes.",
+    "covers": [
+     "A page is only text",
+     "One element, piece by piece",
+     "Elements live inside each other",
+     "Your first real file",
+     "What happens between the text and the picture",
+     "Who decides what HTML is?",
+     "Check yourself"
+    ],
+    "part": "Your first page",
+    "body": true
    },
    {
     "slug": "document-structure",
-    "title": "Document Structure",
-    "about": "Meta description tags, title, link headers, script tags, and body hierarchy templates.",
-    "covers": []
+    "title": "The Skeleton of a Page",
+    "about": "Doctype, head and body: the lines on top of every page, and what goes wrong without them.",
+    "covers": [
+     "Every page starts the same way",
+     "Line by line",
+     "Bringing in CSS and JavaScript",
+     "The small picture in the tab",
+     "Notes to yourself",
+     "Letters with a second job",
+     "Check yourself"
+    ],
+    "part": "Your first page",
+    "body": true
    },
    {
-    "slug": "text-and-hyperlinks",
-    "title": "Text & Hyperlinks",
-    "about": "Headings, paragraphs, anchors, links target scopes, relative vs absolute URLs.",
-    "covers": []
+    "slug": "text-and-headings",
+    "title": "Text and Headings",
+    "about": "Headings in the right order, paragraphs, and small words inside a line that carry meaning.",
+    "covers": [
+     "Headings are a table of contents",
+     "Paragraphs and lines",
+     "Words with meaning",
+     "Quotes, time and code",
+     "Boxes without meaning: div and span",
+     "Check yourself"
+    ],
+    "part": "Your first page",
+    "body": true
    },
    {
-    "slug": "media-elements",
-    "title": "Media Elements",
-    "about": "Embedding audio, video with controls, img loading attributes, and responsive pictures.",
-    "covers": []
+    "slug": "links-and-paths",
+    "title": "Links and Paths",
+    "about": "Links to other pages, to a place on this page, to a phone number, and the paths that confuse everyone.",
+    "covers": [
+     "The element that made the web",
+     "Three kinds of addresses",
+     "Jumping inside a page",
+     "Phone, email and downloads",
+     "Opening in a new tab",
+     "Link or button?",
+     "Check yourself"
+    ],
+    "part": "Your first page",
+    "body": true
    },
    {
-    "slug": "lists-tables-and-semantics",
-    "title": "Lists, Tables & Semantics",
-    "about": "Semantic markup elements (header, footer, article, section), lists, and table column scopes.",
-    "covers": []
+    "slug": "images",
+    "title": "Images",
+    "about": "Pictures that load fast, don’t make the page jump, and still say something when nobody can see them.",
+    "covers": [
+     "One picture, five attributes",
+     "The words behind the picture",
+     "Why pages jump",
+     "Which format?",
+     "A different file for each screen",
+     "A picture with a caption",
+     "Check yourself"
+    ],
+    "part": "Pictures, lists and tables",
+    "body": true
+   },
+   {
+    "slug": "audio-video-and-embeds",
+    "title": "Audio, Video and Embeds",
+    "about": "Play sound and video without a library, and put a map or a YouTube video on your page.",
+    "covers": [
+     "Video",
+     "Subtitles are a text file",
+     "Audio",
+     "Somebody else’s page inside yours",
+     "Never a stretched video",
+     "Check yourself"
+    ],
+    "part": "Pictures, lists and tables",
+    "body": true
+   },
+   {
+    "slug": "lists-and-tables",
+    "title": "Lists and Tables",
+    "about": "Three kinds of lists, and tables that can still be understood when they’re read aloud.",
+    "covers": [
+     "Three lists",
+     "A table that makes sense",
+     "Cells over several places",
+     "Wide tables on small phones",
+     "Check yourself"
+    ],
+    "part": "Pictures, lists and tables",
+    "body": true
+   },
+   {
+    "slug": "semantic-layout",
+    "title": "Semantic Layout",
+    "about": "header, nav, main, article, section, aside and footer: a page whose rooms have names.",
+    "covers": [
+     "A house where every room is called “room”",
+     "Who is who",
+     "article, section or div?",
+     "The outline of a real page",
+     "What do you get for it?",
+     "Check yourself"
+    ],
+    "part": "Pictures, lists and tables",
+    "body": true
    },
    {
     "slug": "forms-and-inputs",
-    "title": "Forms & Inputs",
-    "about": "Form actions, input validation attributes (required, pattern), and modern input types.",
-    "covers": []
+    "title": "Forms and Inputs",
+    "about": "Fields, labels and buttons, the right keyboard on a phone, and what is really sent.",
+    "covers": [
+     "The smallest useful form",
+     "A label is not a placeholder",
+     "The right type brings the right keyboard",
+     "One of many, some of many",
+     "What is really sent?",
+     "Three kinds of buttons",
+     "Check yourself"
+    ],
+    "part": "Talking to the reader",
+    "body": true
    },
    {
-    "slug": "apis-and-graphics",
-    "title": "APIs & Graphics",
-    "about": "Introduction to canvas, SVG tags, geolocation basics, and client storage (local/session).",
-    "covers": []
+    "slug": "form-validation",
+    "title": "Checking a Form",
+    "about": "Required, pattern and friendly messages: checks the browser does for you, and the one it can’t.",
+    "covers": [
+     "The browser checks for you",
+     "Reading a pattern",
+     "When does it turn red?",
+     "A message that helps",
+     "Your own words",
+     "The check that counts is on the server",
+     "Check yourself"
+    ],
+    "part": "Talking to the reader",
+    "body": true
+   },
+   {
+    "slug": "details-dialog-and-popover",
+    "title": "Open, Close, Pop Up",
+    "about": "Accordions, menus and dialogs that the browser already knows, with little or no JavaScript.",
+    "covers": [
+     "Things you no longer have to build",
+     "details: an accordion",
+     "dialog: a real window on top",
+     "popover: menus and hints without JavaScript",
+     "Two small useful ones",
+     "Check yourself"
+    ],
+    "part": "Talking to the reader",
+    "body": true
    },
    {
     "slug": "accessibility-aria",
-    "title": "Accessibility (ARIA)",
-    "about": "Web accessibility standards, aria roles, screen reader optimization, and markup validations.",
-    "covers": []
+    "title": "Pages for Everyone",
+    "about": "Keyboard, screen reader, contrast: a page that nobody is shut out of, and how you test it.",
+    "covers": [
+     "Who are we talking about?",
+     "80 percent is good HTML",
+     "The keyboard test",
+     "tabindex",
+     "ARIA: words for what HTML can’t say",
+     "Text only for the ears",
+     "Contrast and size",
+     "Test it in ten minutes",
+     "Check yourself"
+    ],
+    "part": "A page that works for all",
+    "body": true
+   },
+   {
+    "slug": "head-seo-and-sharing",
+    "title": "Found and Shared",
+    "about": "What Google reads, what WhatsApp shows when you share a link, and structured data.",
+    "covers": [
+     "Two lines that decide about a click",
+     "What helps you to be found",
+     "One page, one address",
+     "The preview on WhatsApp",
+     "Structured data: facts for machines",
+     "The rest of a professional head",
+     "Check yourself"
+    ],
+    "part": "A page that works for all",
+    "body": true
+   },
+   {
+    "slug": "apis-and-graphics",
+    "title": "Drawing, Data and Memory",
+    "about": "SVG, canvas, data attributes, templates, and storage in the browser: where HTML meets JavaScript.",
+    "covers": [
+     "SVG: a drawing made of elements",
+     "canvas: a sheet you paint on",
+     "data-: your own attributes",
+     "Memory in the browser",
+     "Asking the device",
+     "template: HTML in the drawer",
+     "Check yourself"
+    ],
+    "part": "A page that works for all",
+    "body": true
+   },
+   {
+    "slug": "project-and-interview-questions",
+    "title": "Project, Cheat Sheet and Interview Questions",
+    "about": "A complete page for a small institute, every element on one sheet, and the questions you’ll be asked.",
+    "covers": [
+     "Project: a page for an institute",
+     "The cheat sheet",
+     "Interview questions"
+    ],
+    "part": "A page that works for all",
+    "body": true
    }
-  ]
+  ],
+  "minutes": 65
  },
  {
   "slug": "css",
@@ -1110,59 +1295,684 @@
   "chapters": [
    {
     "slug": "css3-introduction",
-    "title": "CSS3 Introduction",
-    "about": "Inline, internal, external style integrations, syntax, values, and color spaces (RGB, HSL).",
-    "covers": []
+    "title": "What CSS Does",
+    "about": "Rules, properties and values, three places to write them, and what the browser does when you make a mistake.",
+    "covers": [
+     "The same page in new clothes",
+     "Reading a rule",
+     "Three places to write it",
+     "CSS never shouts",
+     "Don’t learn 500 properties",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
    },
    {
     "slug": "selectors-and-specificity",
-    "title": "Selectors & Specificity",
-    "about": "Id, class, attribute selectors, pseudo-classes, pseudo-elements, and specificity cascade overrides.",
-    "covers": []
+    "title": "Selectors",
+    "about": "Point at exactly the element you mean: by name, class, place in the family, or attribute.",
+    "covers": [
+     "Who is meant?",
+     "By family",
+     "By attribute",
+     "Names you still understand in May",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
+   },
+   {
+    "slug": "pseudo-selectors",
+    "title": "Pseudo Selectors",
+    "about": "States like hover and focus, the third child, everything except this one, and a parent that knows its children.",
+    "covers": [
+     "A class you never wrote",
+     "The third one, and every second one",
+     "Not, is and where",
+     ":has() looks down",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
+   },
+   {
+    "slug": "cascade-specificity-and-inheritance",
+    "title": "Cascade and Specificity",
+    "about": "Two rules want the same thing. Who wins, and why your line is sometimes ignored.",
+    "covers": [
+     "The most common question of all",
+     "Four questions, in this order",
+     "Counting strength",
+     "Inheritance: like mother, like daughter",
+     "Four words that work everywhere",
+     "!important",
+     "@layer: say who’s stronger, once",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
    },
    {
     "slug": "css-box-model",
-    "title": "CSS Box Model",
-    "about": "Margin, padding, border sizing, box-sizing layout rules, and spacing techniques.",
-    "covers": []
+    "title": "The Box Model",
+    "about": "Every element is a box with four layers. Understand them, and half of all layout puzzles disappear.",
+    "covers": [
+     "Everything is a box",
+     "How wide is this box?",
+     "Why does width: 100% overflow?",
+     "Short forms",
+     "margin: auto",
+     "Margins that melt together",
+     "Padding or margin?",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
    },
    {
-    "slug": "typography-and-backgrounds",
-    "title": "Typography & Backgrounds",
-    "about": "Custom font families, text styling, background properties, linear and radial gradients.",
-    "covers": []
+    "slug": "units-and-measurements",
+    "title": "Units",
+    "about": "px, rem, em, %, vw, dvh, ch and fr: which one for what, and why.",
+    "covers": [
+     "Fixed or relative to something",
+     "The table for every day",
+     "rem or em?",
+     "What is a percentage a percentage of?",
+     "The phone and its address bar",
+     "Calculating with units",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
+   },
+   {
+    "slug": "colors-and-backgrounds",
+    "title": "Colours and Backgrounds",
+    "about": "HEX, RGB, HSL and OKLCH, colours you can see through, gradients, and pictures behind text.",
+    "covers": [
+     "One colour, five spellings",
+     "See-through colours",
+     "currentColor",
+     "Gradients",
+     "Pictures behind something",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
+   },
+   {
+    "slug": "borders-and-effects",
+    "title": "Borders, Corners and Shadows",
+    "about": "Frames, round corners, outlines and shadows that look like light and not like dirt.",
+    "covers": [
+     "Borders",
+     "Round corners",
+     "Shadows are light",
+     "Outline is not border",
+     "Border or shadow or colour?",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
+   },
+   {
+    "slug": "display-system",
+    "title": "The Display System",
+    "about": "block, inline, inline-block, none, flex and grid: the one property that decides how a box behaves.",
+    "covers": [
+     "Two characters",
+     "The link that won’t grow",
+     "Outside and inside",
+     "Four ways to disappear",
+     "The gap below a picture",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Foundations",
+    "body": true
+   },
+   {
+    "slug": "normal-document-flow",
+    "title": "Normal Document Flow",
+    "about": "What the browser does before you do anything: blocks, lines, melting margins, overflow and natural sizes.",
+    "covers": [
+     "First watch, then push",
+     "Width from outside, height from inside",
+     "Margins that melt",
+     "When something doesn’t fit",
+     "The natural size",
+     "Check yourself"
+    ],
+    "part": "Stage 2: Layout engineering",
+    "body": true
    },
    {
     "slug": "positioning-mechanics",
-    "title": "Positioning Mechanics",
-    "about": "Standard document flow, relative, absolute, fixed, and sticky coordinate systems.",
-    "covers": []
+    "title": "Positioning",
+    "about": "Lift something out of its place: badges, sticky headers, and why z-index 9999 sometimes loses.",
+    "covers": [
+     "The red dot on the bell",
+     "The five",
+     "Who is my anchor?",
+     "Sticky: normal, then glued",
+     "z-index: who lies on top?",
+     "Check yourself"
+    ],
+    "part": "Stage 2: Layout engineering",
+    "body": true
    },
    {
     "slug": "flexbox-layout",
-    "title": "Flexbox Layout",
-    "about": "Flex containers, direction, main and cross axes adjustments, align, justify properties.",
-    "covers": []
+    "title": "Flexbox",
+    "about": "Put things in a row, share the room between them, and build seven layouts you meet every day.",
+    "covers": [
+     "Five friends on a bench",
+     "Two axes, and everything follows",
+     "justify-content: how do they spread?",
+     "align-items: how do they stand?",
+     "Who gets the room that’s left?",
+     "A second bench",
+     "Seven layouts you’ll need this week",
+     "Check yourself"
+    ],
+    "part": "Stage 2: Layout engineering",
+    "body": true
    },
    {
     "slug": "css-grid-layout",
-    "title": "CSS Grid Layout",
-    "about": "Defining rows and columns grid templates, gap spaces, grid areas placement rules.",
-    "covers": []
+    "title": "CSS Grid",
+    "about": "Rows and columns at the same time: galleries, dashboards, bento boxes and magazine pages.",
+    "covers": [
+     "A thali has a plan",
+     "The words, once",
+     "fr: a share of what’s left",
+     "The most useful line in all of CSS",
+     "From line to line",
+     "Draw your page with words",
+     "Alignment",
+     "Subgrid: children who follow the big plan",
+     "Bento: the box with many compartments",
+     "Check yourself"
+    ],
+    "part": "Stage 2: Layout engineering",
+    "body": true
+   },
+   {
+    "slug": "modern-layout-techniques",
+    "title": "Modern Layout Techniques",
+    "about": "Which tool for which job, pictures that never look squeezed, and boxes that work in every language.",
+    "covers": [
+     "How a carpenter thinks",
+     "Boxes in boxes",
+     "Pictures that behave",
+     "Sizes that come from the content",
+     "start and end instead of left and right",
+     "Columns like in a newspaper",
+     "Check yourself"
+    ],
+    "part": "Stage 2: Layout engineering",
+    "body": true
    },
    {
     "slug": "responsive-web-design",
     "title": "Responsive Web Design",
-    "about": "Media queries breakpoints, mobile-first workflow, relative units (rem, em, vh, vw).",
-    "covers": []
+    "about": "One page for the ₹8,000 phone and the big monitor: mobile first, breakpoints and sizes that flow.",
+    "covers": [
+     "Water takes the shape of the glass",
+     "Mobile first is a way of thinking",
+     "Where does a breakpoint go?",
+     "Sizes that flow",
+     "The container for every page",
+     "Asking other things",
+     "Sharp screens",
+     "Check yourself"
+    ],
+    "part": "Stage 3: Responsive design",
+    "body": true
    },
    {
-    "slug": "transitions-and-keyframes",
-    "title": "Transitions & Keyframes",
-    "about": "Micro-interactions transition curves, keyframe animations, translate/scale transforms.",
-    "covers": []
+    "slug": "container-queries",
+    "title": "Container Queries",
+    "about": "A card that looks at its own parent and not at the whole screen.",
+    "covers": [
+     "The same shirt in two rooms",
+     "Two steps, no more",
+     "Rooms with names",
+     "Units that belong to the room",
+     "Who takes care of what?",
+     "Check yourself"
+    ],
+    "part": "Stage 3: Responsive design",
+    "body": true
+   },
+   {
+    "slug": "responsive-component-engineering",
+    "title": "Responsive Components",
+    "about": "Menu, table, form, dashboard and hero that adapt by themselves, each built step by step.",
+    "covers": [
+     "Stop thinking in phone, tablet, laptop",
+     "1. The menu: hide behind a button",
+     "2. Cards: flow",
+     "3. The form: stack",
+     "4. The table: scroll or become cards",
+     "5. The hero: stack and flow",
+     "6. The dashboard: everything together",
+     "Check yourself"
+    ],
+    "part": "Stage 3: Responsive design",
+    "body": true
+   },
+   {
+    "slug": "design-fundamentals",
+    "title": "Design Fundamentals",
+    "about": "Why one page looks professional and another doesn’t: thirteen words for what your eye already knows.",
+    "covers": [
+     "You already have taste",
+     "Hierarchy: what should I see first?",
+     "Proximity: who belongs to whom?",
+     "Alignment: invisible lines",
+     "Contrast: different, or the same. Never almost",
+     "Whitespace: room is not waste",
+     "Balance: does it tip over?",
+     "Repetition and consistency",
+     "Proportion, rhythm and density",
+     "Focal point: one star per scene",
+     "Gestalt: the brain tidies up",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "spacing-systems",
+    "title": "Spacing Systems",
+    "about": "Eight numbers instead of a hundred guesses, and why spacing is the quickest way from amateur to professional.",
+    "covers": [
+     "The page that was “somehow restless”",
+     "A ruler with only a few marks",
+     "From the inside to the outside",
+     "Padding: more at the sides than above",
+     "Vertical rhythm",
+     "The repair shop",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "typography",
+    "title": "Typography",
+    "about": "Most of a page is text. Fonts, sizes, line height and line length: small changes that people feel at once.",
+    "covers": [
+     "The voice of a page",
+     "Which family?",
+     "Bringing your own font",
+     "The size ladder",
+     "Line height: the air between the lines",
+     "Line length: the most forgotten rule",
+     "Letter spacing: up close, far apart",
+     "The last polish",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "color-theory",
+    "title": "Colour Theory",
+    "about": "One strong colour, many quiet ones, and a small system that makes every later decision easy.",
+    "covers": [
+     "The box with 48 crayons",
+     "Three words for every colour",
+     "Colours have a temperature",
+     "The wheel, and four safe ways through it",
+     "60, 30, 10",
+     "Grey isn’t boring, it’s the stage",
+     "Build your system",
+     "Can you read it?",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "ui-components",
+    "title": "Components: Buttons, Fields, Cards",
+    "about": "The small parts every page is made of, with all their states, and what makes them feel solid.",
+    "covers": [
+     "Look at a door handle",
+     "The button and its family",
+     "The field",
+     "The card: who speaks first?",
+     "Small helpers",
+     "The rule of the nested corner, once more",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "ui-patterns-and-states",
+    "title": "Patterns: Menus, Tabs, Empty and Loading",
+    "about": "What comes between the finished screens: waiting, nothing there yet, something went wrong.",
+    "covers": [
+     "The restaurant when it isn’t full",
+     "Empty states",
+     "Loading states",
+     "When something goes wrong",
+     "The navigation bar",
+     "Tabs and accordions",
+     "Menu, tooltip, dialog, toast",
+     "Pagination or endless?",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "visual-effects-and-motion",
+    "title": "Effects and Motion",
+    "about": "Movement that explains, not movement that shows off: transitions, transforms, keyframes and scroll.",
+    "covers": [
+     "The lift that doesn’t jerk",
+     "transition: from here to there",
+     "Four things you may move",
+     "Timing is taste",
+     "keyframes: a small film",
+     "Driven by scrolling",
+     "Glass, clay and other fashions",
+     "The person who gets sick from it",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "accessibility-and-design-quality",
+    "title": "Quality for Every Eye",
+    "about": "Contrast, focus, touch and dark mode: beautiful is only what also works for your grandmother in the sun.",
+    "covers": [
+     "The kitchen of a friend",
+     "1. Can everyone read it?",
+     "2. Can everyone find where they are?",
+     "3. Can a thumb hit it?",
+     "4. Does it work without colour?",
+     "5. Dark mode is not black",
+     "6. High contrast and large letters",
+     "The checklist",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "train-your-eye",
+    "title": "Train Your Eye: One Page, Eight Steps",
+    "about": "We take an ugly page and change one thing at a time, until it looks like a professional made it.",
+    "covers": [
+     "Nobody is born with it",
+     "Step 1: take everything off",
+     "Step 2: say something",
+     "Step 3: hierarchy",
+     "Step 4: room",
+     "Step 5: quiet the second row",
+     "Step 6: one colour, at one place",
+     "Step 7: let the content breathe differently",
+     "Step 8: the last five percent",
+     "The order, on one card",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "learn-from-the-best",
+    "title": "Learn from the Best",
+    "about": "How to read Stripe, Linear, Vercel and Apple like a book, rebuild a screen by eye, and avoid the look of everybody.",
+    "covers": [
+     "How musicians learn",
+     "Looking is a skill: the seven questions",
+     "Four teachers",
+     "Rebuild a screen: the method",
+     "From Figma to code",
+     "The look of everybody",
+     "Your gym plan",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Design taste",
+    "body": true
+   },
+   {
+    "slug": "css-architecture",
+    "title": "CSS Architecture",
+    "about": "Names, files and habits that let five people work on one stylesheet for five years.",
+    "covers": [
+     "The kitchen of five cooks",
+     "How stylesheets die",
+     "BEM: names with a surname",
+     "Let the machine do the naming",
+     "Files: from general to special",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "css-variables-and-tokens",
+    "title": "Variables and Design Tokens",
+    "about": "One place for each decision: colours, sizes and themes that change the whole page with one line.",
+    "covers": [
+     "The phone number on forty posters",
+     "They’re inherited, and that’s the magic",
+     "Tokens: from value to meaning",
+     "A theme is only a second list",
+     "With JavaScript and with a type",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "modern-css",
+    "title": "Modern CSS",
+    "about": "Nesting, :has(), @layer, @supports and more: what used to need a tool or JavaScript.",
+    "covers": [
+     "The old road and the new bridge",
+     "Nesting",
+     "@layer, in daily use",
+     "@supports: ask first",
+     "Colours that calculate",
+     "Things that appear",
+     "A short list of small gifts",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "advanced-selectors",
+    "title": "Advanced Selectors",
+    "about": "Elements that aren’t in the HTML, and selectors that are combined like sentences.",
+    "covers": [
+     "Writing on the wrapper, not in the letter",
+     "Four things people build with it",
+     "Composition: read selectors aloud",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "css-performance",
+    "title": "CSS Performance",
+    "about": "Why some pages feel heavy: layout, paint, jumping content, and how you measure instead of guessing.",
+    "covers": [
+     "Moving one chair, or the whole room",
+     "16 milliseconds",
+     "The three numbers Google looks at",
+     "Making it stop jumping",
+     "Less work for the browser",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "devtools-and-debugging",
+    "title": "DevTools and Debugging",
+    "about": "F12 as an X-ray machine, and a calm way to find any CSS mistake in a few minutes.",
+    "covers": [
+     "The mechanic who listens",
+     "The X-ray machine",
+     "Five questions, always in this order",
+     "The trick that finds nearly everything",
+     "The great classics",
+     "When nothing helps: halve it",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "design-systems",
+    "title": "Design Systems",
+    "about": "From forty single decisions to one language that a whole team speaks.",
+    "covers": [
+     "The uniform nobody planned",
+     "1. Principles: one sentence that hurts",
+     "2. Tokens: the scales together",
+     "3. Components: a contract",
+     "4. Patterns",
+     "How do you begin?",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Professional CSS",
+    "body": true
+   },
+   {
+    "slug": "tailwind-first-steps",
+    "title": "Tailwind: The Idea",
+    "about": "Why millions write classes like flex and p-6 in the HTML, how to install it, and how to read it.",
+    "covers": [
+     "Cooking with prepared spices",
+     "The same card, twice",
+     "What do you gain, what do you pay?",
+     "Installing it",
+     "How does it know what I need?",
+     "Preflight: the clean table",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Tailwind CSS",
+    "body": true
+   },
+   {
+    "slug": "tailwind-utilities",
+    "title": "Tailwind: The Words",
+    "about": "Spacing, type, colour, flexbox, grid and position: the vocabulary, always beside the CSS you know.",
+    "covers": [
+     "Learning a language with a friend",
+     "Numbers: times four",
+     "Type",
+     "Colour, line, corner, shadow",
+     "Flexbox",
+     "Grid",
+     "Position",
+     "Put it in a good order",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Tailwind CSS",
+    "body": true
+   },
+   {
+    "slug": "tailwind-variants-and-themes",
+    "title": "Tailwind: States, Screens, Themes",
+    "about": "Prefixes for hover, phones and dark mode, your own tokens with @theme, and patterns that you reuse.",
+    "covers": [
+     "A small word in front",
+     "States",
+     "Screens",
+     "Dark",
+     "Your own theme",
+     "When the same row comes for the fifth time",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Tailwind CSS",
+    "body": true
+   },
+   {
+    "slug": "tailwind-project",
+    "title": "Tailwind: A Complete Page",
+    "about": "From an empty file to a finished, responsive page, section by section, thinking aloud.",
+    "covers": [
+     "Thinking aloud",
+     "1. First the questions",
+     "2. Tokens",
+     "3. The hero",
+     "4. The courses",
+     "5. The form",
+     "6. Then do the checking",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Tailwind CSS",
+    "body": true
+   },
+   {
+    "slug": "five-projects",
+    "title": "Five Projects",
+    "about": "From a profile card to a premium landing page: what to build, what to watch, and when it’s done.",
+    "covers": [
+     "You learn swimming in the water",
+     "Project 1: the profile card",
+     "Project 2: the navigation bar",
+     "Project 3: a shop’s product list",
+     "Project 4: the admin dashboard",
+     "Project 5: the premium landing page",
+     "How you rate yourself",
+     "Check yourself"
+    ],
+    "part": "Stage 7: Prove it",
+    "body": true
+   },
+   {
+    "slug": "vocabulary-and-cheat-sheet",
+    "title": "Vocabulary and Cheat Sheet",
+    "about": "All the words of a frontend developer in plain language, and the lines you copy into every project.",
+    "covers": [
+     "Why words matter",
+     "Layout",
+     "Grid",
+     "Flexbox",
+     "Positioning",
+     "Sizes and screens",
+     "Type",
+     "Design",
+     "Colour",
+     "Components, effects, quality",
+     "The first twenty lines of every project",
+     "Lines you’ll need every week",
+     "The five famous questions"
+    ],
+    "part": "Stage 7: Prove it",
+    "body": true
+   },
+   {
+    "slug": "interview-questions",
+    "title": "Interview Questions",
+    "about": "Real questions with short answers, and how you think aloud when you don’t know one.",
+    "covers": [
+     "What they really want to know",
+     "Foundations",
+     "Layout",
+     "Responsive and modern",
+     "Design and team",
+     "Tasks at the whiteboard",
+     "Check yourself"
+    ],
+    "part": "Stage 7: Prove it",
+    "body": true
    }
-  ]
+  ],
+  "minutes": 213
  },
  {
   "slug": "javascript",
@@ -1380,225 +2190,733 @@
   "name": "React",
   "chapters": [
    {
-    "slug": "react-fundamentals",
-    "title": "React Fundamentals",
-    "about": "Core concepts of React library, single page applications, virtual DOM vs real DOM, and JSX syntax.",
+    "slug": "values-and-decisions",
+    "title": "JavaScript Again: Values and Decisions",
+    "about": "Variables, types, conditions and loops, just as much as you’ll need in React.",
     "covers": [
-     "Why We Need React",
-     "SPA vs MPA",
-     "Virtual DOM vs Real DOM",
-     "JSX Syntax & Expressions"
-    ]
+     "The student who began at the top",
+     "Boxes with names",
+     "What’s in the box?",
+     "Equal, and really equal",
+     "Deciding",
+     "True, and nearly true",
+     "Two shortcuts with a brain",
+     "Again and again",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
    },
    {
-    "slug": "project-setup-and-tooling",
-    "title": "Project Setup & Tooling",
-    "about": "Setting up a modern React development environment using Vite, Node.js, NPM, and scaffolding tools.",
+    "slug": "functions",
+    "title": "JavaScript Again: Functions",
+    "about": "Arrow functions, giving a function to somebody else, and functions that remember.",
     "covers": [
-     "Folder Structure Overview",
-     "Bundler Architecture",
-     "Node.js & NPM Fundamentals",
-     "Vite Setup (npm create vite@latest)"
-    ]
+     "The recipe and the dish",
+     "The same thing, shorter",
+     "Values if nobody says anything",
+     "Giving away the recipe",
+     "Functions that remember",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "objects-and-arrays",
+    "title": "JavaScript Again: Objects and Lists",
+    "about": "Keeping things together, unpacking them in one line, and why you change a copy and not the original.",
+    "covers": [
+     "The original on the wall",
+     "Together what belongs together",
+     "Unpacking",
+     "Two names, one thing",
+     "New sheets with three dots",
+     "Which ones write on the wall?",
+     "A box in a box",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "modern-syntax",
+    "title": "JavaScript Again: Small Signs",
+    "about": "Template strings, spread and rest, optional chaining, and how to read a line that looks like a secret code.",
+    "covers": [
+     "Like SMS in 2005",
+     "Text with holes",
+     "Three dots, two jobs",
+     "The careful question mark",
+     "Short ways of writing objects",
+     "Reading a real line",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "array-methods",
+    "title": "JavaScript Again: map, filter, reduce",
+    "about": "Working on whole lists by saying what you want, the way React shows everything.",
+    "covers": [
+     "The belt in the factory",
+     "map: something new from each one",
+     "filter: who may stay?",
+     "find: just the one",
+     "Built one after the other",
+     "reduce: from many, one",
+     "forEach, some, every, includes",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "waiting-with-promises",
+    "title": "JavaScript Again: Waiting",
+    "about": "Callbacks, promises, async and await, explained with a token at a food counter.",
+    "covers": [
+     "The token at the counter",
+     "What happens first?",
+     "The token",
+     "async and await: like normal reading",
+     "When there’s no batter left",
+     "One after another, or all together?",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "modules",
+    "title": "JavaScript Again: Modules",
+    "about": "One file for one thing, and how files lend each other what they need.",
+    "covers": [
+     "The drawer with everything in it",
+     "Lend and borrow",
+     "The main thing of a file",
+     "Where from?",
+     "How do you cut?",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "dom-events-and-fetch",
+    "title": "JavaScript Again: DOM, Events, fetch",
+    "about": "How a page changes without React, why that gets tiring, and how data comes from a server.",
+    "covers": [
+     "First the hard way",
+     "And now it grows",
+     "Events rise like bubbles",
+     "Asking a server",
+     "Check yourself"
+    ],
+    "part": "Stage 1: Before React",
+    "body": true
+   },
+   {
+    "slug": "react-introduction",
+    "title": "What React Is",
+    "about": "The problem it solves, the one idea behind it, and what happens between your code and the screen.",
+    "covers": [
+     "The painter and the photo",
+     "The one idea",
+     "What happens in between?",
+     "One page that never reloads",
+     "What React is *not*",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
+   },
+   {
+    "slug": "setup-with-vite",
+    "title": "Setting Up",
+    "about": "Node, npm and Vite: what each one does, and what all these files in the folder are for.",
+    "covers": [
+     "The workshop before the cupboard",
+     "Three names that confuse everybody",
+     "Let’s go",
+     "What is all this?",
+     "Where does it start?",
+     "The three commands",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
+   },
+   {
+    "slug": "jsx",
+    "title": "JSX",
+    "about": "HTML in JavaScript? What it really is, and the five rules that are different.",
+    "covers": [
+     "A form with blank spaces",
+     "It isn’t HTML",
+     "The five rules",
+     "What appears, and what doesn’t?",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
     "slug": "components",
     "title": "Components",
-    "about": "Understanding functional components and historical class components.",
+    "about": "Your own elements: how you cut a page into pieces, and why their names begin with a capital letter.",
     "covers": [
-     "Functional Components",
-     "Class Components (Legacy)"
-    ]
+     "The stamp",
+     "The capital letter matters",
+     "Cutting a page",
+     "Clean like a calculator",
+     "One file each",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
-    "slug": "props-and-component-data-flow",
-    "title": "Props & Component Data Flow",
-    "about": "Passing data down component trees using single values, arrays, objects, functions, and children props.",
+    "slug": "props",
+    "title": "Props",
+    "about": "How a parent tells a component what to show, and why the child may only read it.",
     "covers": [
-     "Single Value Props",
-     "Array & Object Props",
-     "Function Props",
-     "Children Props (props.children)"
-    ]
+     "The stamp with blank lines",
+     "If something is missing",
+     "What stands in between: children",
+     "Reading only",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
-    "slug": "state-management-usestate",
-    "title": "State Management (useState)",
-    "about": "Local component state management, state-prop interactions, and state lifting pattern.",
+    "slug": "events",
+    "title": "Events",
+    "about": "When somebody clicks, types or sends: handing React a function, and what comes back.",
     "covers": [
-     "useState Hook",
-     "State + Props Syncing",
-     "State Lifting Pattern"
-    ]
+     "The bell at the door",
+     "When you want to send something along",
+     "The letter that comes with it",
+     "Forms: please don’t reload",
+     "Bubbles",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
-    "slug": "event-handling",
-    "title": "Event Handling",
-    "about": "Handling user interactions and synthetic events in React.",
+    "slug": "conditional-rendering",
+    "title": "Showing or Not Showing",
+    "about": "if, ternary and &&: one page that looks different depending on what is true.",
     "covers": [
-     "onClick & onSubmit Events",
-     "onChange, onBlur & onFocus",
-     "Prevent Default (e.preventDefault())",
-     "JavaScript Event Differences"
-    ]
+     "The shop with one shutter",
+     "Whole different pages: if",
+     "This or that: ternary",
+     "There or not: &&",
+     "The zero that nobody ordered",
+     "Four faces of a list",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
-    "slug": "conditional-rendering-and-lists",
-    "title": "Conditional Rendering & Lists",
-    "about": "Dynamic rendering using conditionals and rendering lists of items using keys.",
+    "slug": "lists-and-keys",
+    "title": "Lists and Keys",
+    "about": "From a list of data to a list on the screen, and what the key is really for.",
     "covers": [
-     "if Conditionals",
-     "Ternary Operators (? :)",
-     "Logical AND (&&) Short-Circuit",
-     "Lists Rendering with map()",
-     "Importance of Unique Keys"
-    ]
+     "Roll call without names",
+     "From data to elements",
+     "See it with your own eyes",
+     "Which key?",
+     "The key as a switch",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
-    "slug": "forms-and-inputs",
-    "title": "Forms & Inputs",
-    "about": "Building interactive forms using controlled components and implementing client-side validation.",
+    "slug": "styling",
+    "title": "Styling in React",
+    "about": "Normal CSS, CSS Modules and Tailwind in components, and class names that depend on something.",
     "covers": [
-     "Controlled Components",
-     "Form State & Validation"
-    ]
+     "The same shirt, five ways to iron it",
+     "1. A normal file",
+     "2. CSS Modules",
+     "3. Tailwind",
+     "Classes that depend on something",
+     "A button with variants",
+     "Values that are calculated",
+     "Which one now?",
+     "Check yourself"
+    ],
+    "part": "Stage 2: First steps in React",
+    "body": true
    },
    {
-    "slug": "core-hooks",
-    "title": "Core Hooks",
-    "about": "Working with side effects, DOM references, and custom reusable hook abstractions.",
+    "slug": "state",
+    "title": "State: The Memory",
+    "about": "useState, snapshots, batching, and why a normal variable isn’t enough.",
     "covers": [
-     "useEffect Hook",
-     "useRef Hook",
-     "Custom Hooks Abstraction"
-    ]
+     "The friend who forgets everything",
+     "useState does both",
+     "The photo",
+     "Lists and objects: a new sheet",
+     "What belongs in the notebook?",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "component-lifecycle",
-    "title": "Component Lifecycle",
-    "about": "Understanding component mounting, updating, unmounting, and cleanup phases.",
+    "slug": "forms",
+    "title": "Forms",
+    "about": "Who owns what’s typed, you or the browser? Controlled fields, one function for all, and kind messages.",
     "covers": [
-     "Mounting Phase (Creation)",
-     "Updating Phase (State/Props Change)",
-     "Unmounting Phase (Cleanup)"
-    ]
+     "Who’s holding the pen?",
+     "Many fields, one function",
+     "Checking kindly",
+     "Leaving it to the paper",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "routing-and-client-side-navigation",
-    "title": "Routing & Client-Side Navigation",
-    "about": "Building multi-view SPA navigation with React Router DOM v6.",
+    "slug": "lifting-state-up",
+    "title": "Sharing State",
+    "about": "When two components need the same thing: move it up to the parent, and hand down a phone number.",
     "covers": [
-     "React Router DOM Integration",
-     "BrowserRouter, Routes & Route",
-     "Link & NavLink Components",
-     "useParams & useNavigate Hooks"
-    ]
+     "Two notebooks, one appointment",
+     "The problem",
+     "The fridge",
+     "One truth, two views",
+     "Where does it belong?",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "apis-and-data-fetching",
-    "title": "APIs & Data Fetching",
-    "about": "Fetching remote data using native Fetch API and Axios, managing loading state and error handling.",
+    "slug": "effects",
+    "title": "Effects",
+    "about": "useEffect: talking to the world outside React, cleaning up, and when you don’t need it.",
     "covers": [
-     "Fetch API",
-     "Axios Library",
-     "Loading State Management",
-     "Error Handling & Fallbacks"
-    ]
+     "Switch on the light, switch off the light",
+     "What’s “outside”?",
+     "The list at the end",
+     "You often don’t need it",
+     "The life of a component",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "styling-react-applications",
-    "title": "Styling React Applications",
-    "about": "Modern CSS strategies including CSS Modules, Tailwind CSS, component libraries, and animations.",
+    "slug": "fetching-data",
+    "title": "Getting Data",
+    "about": "Loading, errors, answers that arrive in the wrong order, and Axios.",
     "covers": [
-     "CSS Modules",
-     "Tailwind CSS",
-     "shadcn/ui & Material UI (MUI)",
-     "Framer Motion Animations"
-    ]
+     "Three things the postman can bring",
+     "With a real server",
+     "The answer that came too late",
+     "fetch or Axios?",
+     "Do I have to write that every time?",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "reducer-and-complex-state",
-    "title": "Reducer & Complex State",
-    "about": "Managing complex or multi-subvalue state logic using the useReducer hook.",
+    "slug": "rendering-and-stale-values",
+    "title": "Why Does It Draw Again?",
+    "about": "What makes a component render, old photos in new functions, and honest dependency lists.",
     "covers": [
-     "useReducer Hook",
-     "Action Dispatchers & Reducer Functions"
-    ]
+     "The old photo in the wallet",
+     "When does React draw?",
+     "Every photo has its own functions",
+     "When the old photo becomes a mistake",
+     "Four honest ways",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "global-state-management",
-    "title": "Global State Management",
-    "about": "Scaling state management using Context API, Zustand, and Redux Toolkit.",
+    "slug": "refs",
+    "title": "Refs",
+    "about": "useRef: a pocket that React doesn’t look into, and a hand on a real element.",
     "covers": [
-     "Context API",
-     "Zustand (Clean & Easy State)",
-     "Redux Toolkit (Store, Slices, Selectors)"
-    ]
+     "The note in your pocket",
+     "A hand on the real thing",
+     "Remembering a timer",
+     "Handing a ref to your own component",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "optimization-and-clean-code",
-    "title": "Optimization & Clean Code",
-    "about": "Optimizing React rendering performance and building error-resilient applications.",
+    "slug": "memo-and-callback",
+    "title": "useMemo, useCallback, memo",
+    "about": "Remembering results, when it helps, when it only gets in the way, and what the React Compiler changes.",
     "covers": [
-     "Component Composition Pattern",
-     "Lazy Loading (React.lazy & Suspense)",
-     "React.memo Memoization",
-     "useMemo & useCallback Hooks",
-     "Cleanup Functions",
-     "Error Boundaries"
-    ]
+     "Asking the same thing again",
+     "useMemo: remember a result",
+     "memo: don’t draw the child again",
+     "When?",
+     "The React Compiler",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "architecture-and-project-structure",
-    "title": "Architecture & Project Structure",
-    "about": "Designing scalable enterprise folder structures, reusable component libraries, and environment configs.",
+    "slug": "custom-hooks",
+    "title": "Your Own Hooks",
+    "about": "Taking logic out of a component and giving it a name, and the two rules all hooks have.",
     "covers": [
-     "Big Project Architectural Approach",
-     "Clean & Scalable Folder Structure",
-     "Reusable UI Components",
-     "Environment Variables (.env)"
-    ]
+     "“Make tea”",
+     "From two components, one habit",
+     "One that’s really useful",
+     "Waiting until somebody stops typing",
+     "The two rules",
+     "When is it worth it?",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "type-safety-with-typescript",
-    "title": "Type Safety with TypeScript",
-    "about": "Integrating TypeScript with React for static typing, prop interfaces, and type safety.",
+    "slug": "usereducer",
+    "title": "useReducer",
+    "about": "When a lot changes together: say what happened, and let one function decide what follows from it.",
     "covers": [
-     "TypeScript with React (Basics)",
-     "Prop & State Interfaces",
-     "Generic Event Handler Types"
-    ]
+     "The accountant",
+     "Read the reducer aloud",
+     "Good slips tell what happened",
+     "useState or useReducer?",
+     "Check yourself"
+    ],
+    "part": "Stage 3: State and hooks",
+    "body": true
    },
    {
-    "slug": "theory-and-internal-working",
-    "title": "Theory & Internal Working",
-    "about": "Deep dive into React core internals, Virtual DOM diffing algorithm, and the React Fiber architecture.",
+    "slug": "context",
+    "title": "Context",
+    "about": "Something the whole tree needs, without carrying it through every floor.",
     "covers": [
-     "Reconciliation Process",
-     "Diffing Algorithm",
-     "Rendering Mechanics",
-     "Hooks Internals & Execution Order",
-     "React Fiber Architecture (Intro)"
-    ]
+     "The announcement in the house",
+     "What belongs on the loudspeaker?",
+     "Often it’s enough to turn it round",
+     "Neatly packed",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
    },
    {
-    "slug": "interview-preparation-and-career-readiness",
-    "title": "Interview Preparation & Career Readiness",
-    "about": "Mastering React technical interviews, live coding rounds, debugging, and resume preparation.",
+    "slug": "state-management",
+    "title": "Zustand and Redux Toolkit",
+    "about": "A store outside the tree: how it works inside, and how you decide whether you need one.",
     "covers": [
-     "React Core Interview Questions",
-     "JavaScript Interview Questions for React",
-     "Coding Round Questions",
-     "Machine Coding Round Practice",
-     "React Debugging Techniques",
-     "React Best Practices",
-     "Common React Mistakes to Avoid",
-     "Performance Optimization Scenarios",
-     "Project Discussion & Resume Preparation",
-     "HR & Technical Mock Interviews"
-    ]
+     "The shop on the corner",
+     "Let’s build one ourselves",
+     "Zustand",
+     "Redux Toolkit",
+     "Do you need one at all?",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
+   },
+   {
+    "slug": "routing",
+    "title": "Routing and Navigation",
+    "about": "Many addresses in one page: routes, links, parameters and nested layouts with React Router.",
+    "covers": [
+     "One theatre, many plays",
+     "Looking inside first",
+     "React Router",
+     "Nested: the frame stays",
+     "Reading the ticket",
+     "The address is state too",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
+   },
+   {
+    "slug": "authentication",
+    "title": "Logging In",
+    "about": "Who are you, what may you do, protected pages, and why the browser is never the guard.",
+    "covers": [
+     "The curtain and the lock",
+     "Two questions",
+     "How does the page remember me?",
+     "Three states, not two",
+     "A protected area in the router",
+     "Don’t build it yourself",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
+   },
+   {
+    "slug": "api-layer-and-env",
+    "title": "Talking to the Server Tidily",
+    "about": "One file that knows the server, one place for errors, and environment variables.",
+    "covers": [
+     "One phone for the whole office",
+     "The one who makes the calls",
+     "Then one file for each topic",
+     "With Axios: an instance",
+     "Which error means what?",
+     "Different on each machine",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
+   },
+   {
+    "slug": "error-boundaries",
+    "title": "When Something Breaks",
+    "about": "Error boundaries: a fuse, so that one broken lamp doesn’t darken the whole house.",
+    "covers": [
+     "The fuse",
+     "What the fuse doesn’t notice",
+     "Where do the fuses go?",
+     "Then find out about it",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
+   },
+   {
+    "slug": "component-architecture",
+    "title": "Structure of a Real Project",
+    "about": "Folders, layers, and components that are easy to use, told by how a project grows.",
+    "covers": [
+     "The town that wasn’t planned",
+     "Three ages of a project",
+     "Brain and face",
+     "Components people like to use",
+     "When do you cut, when do you join?",
+     "Check yourself"
+    ],
+    "part": "Stage 4: Building an app",
+    "body": true
+   },
+   {
+    "slug": "suspense-and-code-splitting",
+    "title": "Suspense and Code Splitting",
+    "about": "Loading only what’s needed now, and describing waiting instead of programming it.",
+    "covers": [
+     "The suitcase for two days",
+     "Where is it worth it?",
+     "Suspense is more than that",
+     "Many small spinners are worse than one",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Modern React",
+    "body": true
+   },
+   {
+    "slug": "concurrent-features",
+    "title": "Keeping It Smooth",
+    "about": "useTransition, useDeferredValue and useId: urgent things first, and the rest when there’s time.",
+    "covers": [
+     "The ambulance",
+     "useDeferredValue: this one may come later",
+     "useTransition: this change isn’t urgent",
+     "useId: a number that’s right everywhere",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Modern React",
+    "body": true
+   },
+   {
+    "slug": "actions",
+    "title": "Actions",
+    "about": "Forms in React 19: useActionState, useFormStatus, and optimism with useOptimistic.",
+    "covers": [
+     "Every form tells the same story",
+     "A button that knows it by itself",
+     "Optimism",
+     "Without a server",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Modern React",
+    "body": true
+   },
+   {
+    "slug": "server-components-and-ssr",
+    "title": "SSR and Server Components",
+    "about": "Two things that are constantly mixed up: rendering on the server, and components that stay there.",
+    "covers": [
+     "Two different questions",
+     "Where we start: everything in the browser",
+     "Question 1: SSR",
+     "Question 2: Server Components",
+     "Side by side",
+     "The border",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Modern React",
+    "body": true
+   },
+   {
+    "slug": "performance",
+    "title": "Performance and React DevTools",
+    "about": "Measure, find, fix: the Profiler, the usual suspects, and long lists.",
+    "covers": [
+     "The doctor who prescribed before examining",
+     "First: slow *when*?",
+     "React DevTools",
+     "The usual suspects",
+     "Then once more",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Modern React",
+    "body": true
+   },
+   {
+    "slug": "accessibility",
+    "title": "Accessible React",
+    "about": "The keyboard, focus and announcements: what a single-page app breaks, and how you put it right.",
+    "covers": [
+     "The lift that says nothing",
+     "1. After changing the page",
+     "2. Saying what’s happening",
+     "3. Where does the focus go when something disappears?",
+     "4. Take what’s finished",
+     "5. Checking",
+     "Check yourself"
+    ],
+    "part": "Stage 5: Modern React",
+    "body": true
+   },
+   {
+    "slug": "typescript",
+    "title": "TypeScript with React",
+    "about": "Labels on the boxes: types for props, state, events and data, only what you need every day.",
+    "covers": [
+     "Labels on the spice jars",
+     "Props with labels",
+     "“Only these words”",
+     "State",
+     "Events",
+     "Building on real elements",
+     "What comes from outside",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
+   },
+   {
+    "slug": "libraries-worth-knowing",
+    "title": "Libraries Worth Knowing",
+    "about": "TanStack Query, forms, component libraries and shadcn/ui: what each takes off your hands, and how to choose.",
+    "covers": [
+     "Borrowed tools",
+     "TanStack Query: data from the server",
+     "React Hook Form: large forms",
+     "Buttons, menus, dialogs",
+     "How do you choose?",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
+   },
+   {
+    "slug": "testing",
+    "title": "Testing",
+    "about": "Vitest and React Testing Library: checking what people see, not how you built it.",
+    "covers": [
+     "Tasting before serving",
+     "Setting up",
+     "The first one: without React",
+     "A component, through a person’s eyes",
+     "How do you find something?",
+     "A pretend server",
+     "What do you test?",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
+   },
+   {
+    "slug": "git-and-deployment",
+    "title": "Git and Going Live",
+    "about": "From your laptop to a link that everyone can open: GitHub, Vercel, and the two usual traps.",
+    "covers": [
+     "The poem in the drawer",
+     "First into Git",
+     "Then onto the internet",
+     "Trap 1: the 404 when reloading",
+     "Trap 2: “It works on my machine”",
+     "Let a robot check",
+     "Before you send the link",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
+   },
+   {
+    "slug": "how-react-works-inside",
+    "title": "How React Works Inside",
+    "about": "Render and commit, how React compares, what Fiber is, and why hooks need an order.",
+    "covers": [
+     "Lifting the bonnet",
+     "Two phases",
+     "How does it compare?",
+     "Fiber",
+     "Why hooks need their order",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
+   },
+   {
+    "slug": "projects",
+    "title": "Projects",
+    "about": "Six apps, from a tip calculator to a small learning platform, with the traps you should walk into.",
+    "covers": [
+     "You know more than you think",
+     "The five steps",
+     "1. Tip calculator",
+     "2. To-do list",
+     "3. Film search",
+     "4. Expenses",
+     "5. A shop",
+     "6. A small learning platform",
+     "When you’re stuck",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
+   },
+   {
+    "slug": "interview-questions",
+    "title": "Interview Questions",
+    "about": "The questions that really come, short honest answers, and three tasks at the keyboard.",
+    "covers": [
+     "The two candidates",
+     "Foundations",
+     "Hooks",
+     "Architecture",
+     "Modern React",
+     "Find the mistake",
+     "At the keyboard",
+     "Check yourself"
+    ],
+    "part": "Stage 6: Professional React",
+    "body": true
    }
-  ]
+  ],
+  "minutes": 202
  },
  {
   "slug": "webdev-internals",
@@ -1766,7 +3084,7 @@
     "body": true
    }
   ],
-  "minutes": 67
+  "minutes": 69
  },
  {
   "slug": "spring-boot",
@@ -2299,7 +3617,7 @@
     "body": true
    }
   ],
-  "minutes": 88
+  "minutes": 96
  },
  {
   "slug": "power-bi",
@@ -2607,7 +3925,7 @@
     "body": true
    }
   ],
-  "minutes": 63
+  "minutes": 67
  },
  {
   "slug": "pandas",
@@ -2625,6 +3943,22 @@
      "Your first chart",
      "Where do I write this?",
      "The road ahead",
+     "Check yourself"
+    ],
+    "part": "The idea",
+    "body": true
+   },
+   {
+    "slug": "notebook-and-workflow",
+    "title": "Your Notebook and the Road of Data",
+    "about": "Jupyter, the nine steps from a messy file to a decision, and which library does which step.",
+    "covers": [
+     "Thirty thousand rows on a Monday",
+     "The road",
+     "Which vehicle for which stretch?",
+     "The notebook",
+     "The trap in every notebook",
+     "Two tricks that save time",
      "Check yourself"
     ],
     "part": "The idea",
@@ -2663,6 +3997,21 @@
      "Chance that can be repeated",
      "Missing numbers",
      "Pocket card",
+     "Check yourself"
+    ],
+    "part": "NumPy",
+    "body": true
+   },
+   {
+    "slug": "shapes-and-broadcasting",
+    "title": "NumPy: Shapes, Axes and Broadcasting",
+    "about": "Why axis=0 confuses everyone, how arrays of different sizes calculate together, and joining and splitting them.",
+    "covers": [
+     "The register",
+     "Reshape: the same peas, another tray",
+     "Broadcasting: how can this work?",
+     "The same thing in real life",
+     "Joining and cutting",
      "Check yourself"
     ],
     "part": "NumPy",
@@ -2833,6 +4182,39 @@
     "body": true
    },
    {
+    "slug": "advanced-pandas",
+    "title": "Pandas for Grown-Ups",
+    "about": "Several index levels, map and apply, joining by the nearest time, long chains, and tables that take up less room.",
+    "covers": [
+     "The second year in the same kitchen",
+     "Two names for one row",
+     "map, apply, and which is slow",
+     "Not the same time, but the nearest",
+     "A chain instead of ten names",
+     "Lighter luggage",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
+    "slug": "handing-over-your-work",
+    "title": "Handing Over Your Work",
+    "about": "CSV, Excel with several sheets, JSON and databases: saving so that others can use it.",
+    "covers": [
+     "The gift without wrapping",
+     "CSV: simple and everywhere",
+     "Excel with several sheets",
+     "JSON: for programs",
+     "Into a database",
+     "Which format when?",
+     "The covering letter",
+     "Check yourself"
+    ],
+    "part": "Pandas",
+    "body": true
+   },
+   {
     "slug": "first-charts",
     "title": "Matplotlib: Your First Charts",
     "about": "Figure, axes, and why there seem to be two ways to do everything. After this chapter, every example on the internet makes sense.",
@@ -2846,7 +4228,7 @@
      "Pocket card",
      "Check yourself"
     ],
-    "part": "Matplotlib",
+    "part": "Charts",
     "body": true
    },
    {
@@ -2864,7 +4246,7 @@
      "Pocket card",
      "Check yourself"
     ],
-    "part": "Matplotlib",
+    "part": "Charts",
     "body": true
    },
    {
@@ -2884,7 +4266,36 @@
      "Pocket card",
      "Check yourself"
     ],
-    "part": "Matplotlib",
+    "part": "Charts",
+    "body": true
+   },
+   {
+    "slug": "seaborn",
+    "title": "Seaborn",
+    "about": "Statistical charts in one line: which one to use when, and how it works together with Matplotlib.",
+    "covers": [
+     "The tailor and the shop",
+     "The words are always the same",
+     "Which chart for which question?",
+     "The same chart, once for each group",
+     "Check yourself"
+    ],
+    "part": "Charts",
+    "body": true
+   },
+   {
+    "slug": "plotly",
+    "title": "Plotly",
+    "about": "Charts you can touch: hover, zoom, choose, and when a still picture is better.",
+    "covers": [
+     "The menu behind glass",
+     "What does the small box say?",
+     "Changing something afterwards",
+     "Giving it to others",
+     "Three libraries side by side",
+     "Check yourself"
+    ],
+    "part": "Charts",
     "body": true
    },
    {
@@ -2902,7 +4313,196 @@
      "Pocket card",
      "Check yourself"
     ],
-    "part": "Put it together",
+    "part": "Statistics",
+    "body": true
+   },
+   {
+    "slug": "probability-and-distributions",
+    "title": "Probability and Distributions",
+    "about": "Dice, bell curves, and why the average of many is so reliable, by trying it out instead of with formulas.",
+    "covers": [
+     "The astrologer and the coin",
+     "Just try it out",
+     "Independent, or not?",
+     "Shapes that keep coming back",
+     "The bell, and its three numbers",
+     "The most beautiful thing in statistics",
+     "Check yourself"
+    ],
+    "part": "Statistics",
+    "body": true
+   },
+   {
+    "slug": "testing-an-idea",
+    "title": "Testing an Idea",
+    "about": "Is the difference real, or was it chance? Hypothesis tests, p-values and A/B tests without fear.",
+    "covers": [
+     "The lady and the tea",
+     "Let’s do it by hand",
+     "The words for it",
+     "With SciPy in one line",
+     "The A/B test: the same thing at work",
+     "Check yourself"
+    ],
+    "part": "Statistics",
+    "body": true
+   },
+   {
+    "slug": "relationships-and-regression",
+    "title": "Lines Through Dots: Regression",
+    "about": "How much does one thing change with another? SciPy and statsmodels, and why a connection isn’t a cause.",
+    "covers": [
+     "The storks and the babies",
+     "The best line",
+     "Several reasons at once",
+     "The dots that go astray",
+     "Cause or only connection?",
+     "Check yourself"
+    ],
+    "part": "Statistics",
+    "body": true
+   },
+   {
+    "slug": "files-and-databases",
+    "title": "Getting Data: Files and Databases",
+    "about": "Broken CSV files, Excel sheets with three headers, nested JSON, and asking a database directly.",
+    "covers": [
+     "The suitcase at the airport",
+     "The CSV that isn’t one",
+     "Too large? In portions",
+     "Excel with several sheets",
+     "JSON: boxes in boxes",
+     "Straight out of the database",
+     "Check yourself"
+    ],
+    "part": "Data from outside",
+    "body": true
+   },
+   {
+    "slug": "apis-and-web-pages",
+    "title": "Getting Data: APIs and Web Pages",
+    "about": "requests, JSON from a server, reading a page with Beautiful Soup, and what you may and may not take.",
+    "covers": [
+     "The waiter and the kitchen",
+     "Asking the waiter",
+     "The numbers at the top",
+     "Several pages, politely",
+     "Looking through the window",
+     "May I do that?",
+     "Check yourself"
+    ],
+    "part": "Data from outside",
+    "body": true
+   },
+   {
+    "slug": "polars",
+    "title": "Polars",
+    "about": "A faster table library that thinks before it works, and when switching from pandas is worth it.",
+    "covers": [
+     "The two errand boys",
+     "The same question, twice",
+     "What takes getting used to",
+     "Lazy is clever",
+     "When is switching worth it?",
+     "Check yourself"
+    ],
+    "part": "Modern tools",
+    "body": true
+   },
+   {
+    "slug": "duckdb",
+    "title": "DuckDB",
+    "about": "SQL directly on files and DataFrames, without a server, on your own laptop.",
+    "covers": [
+     "Asking the archive without moving it",
+     "And it sees your DataFrames too",
+     "Many files at once",
+     "A few pleasant extras",
+     "Which one when?",
+     "Check yourself"
+    ],
+    "part": "Modern tools",
+    "body": true
+   },
+   {
+    "slug": "parquet-and-arrow",
+    "title": "Parquet and Arrow",
+    "about": "Why the same data is ten times smaller in another file, and what all these tools have in common.",
+    "covers": [
+     "The bookshelf and the index cards",
+     "Reading only what you need",
+     "Folders as a filter",
+     "Arrow: the common language",
+     "Check yourself"
+    ],
+    "part": "Modern tools",
+    "body": true
+   },
+   {
+    "slug": "exploring-a-new-dataset",
+    "title": "Exploring a New Dataset",
+    "about": "EDA from the first look to the first findings, a checklist, and what an automatic report can’t do.",
+    "covers": [
+     "The new doctor in the village",
+     "1. How large, and what’s one row?",
+     "2. Types and gaps",
+     "3. Can that be true?",
+     "4. Each one by itself",
+     "5. In pairs",
+     "6. Write it down",
+     "The checklist",
+     "And the automatic report?",
+     "Check yourself"
+    ],
+    "part": "The analyst's day",
+    "body": true
+   },
+   {
+    "slug": "first-machine-learning",
+    "title": "First Machine Learning",
+    "about": "scikit-learn: splitting, learning, checking, and why a model that is always right is suspicious.",
+    "covers": [
+     "The student who knew the exam paper",
+     "What does it mean to learn?",
+     "The same four steps every time",
+     "Learnt by heart",
+     "Yes or no: will somebody be unhappy?",
+     "Preparing without cheating",
+     "Check yourself"
+    ],
+    "part": "The analyst's day",
+    "body": true
+   },
+   {
+    "slug": "dashboards",
+    "title": "Dashboards: Streamlit and Dash",
+    "about": "From a notebook to a page with buttons that your boss can use alone.",
+    "covers": [
+     "“Could you quickly...”",
+     "Streamlit: a page from top to bottom",
+     "The one thing you have to understand",
+     "Dash",
+     "What makes a dashboard good?",
+     "Putting it online",
+     "Check yourself"
+    ],
+    "part": "The analyst's day",
+    "body": true
+   },
+   {
+    "slug": "large-data-and-automation",
+    "title": "Large Data, Maps and Automation",
+    "about": "Dask, PySpark, GeoPandas and Airflow: special tools, what they’re for, and how to recognise the day you need one.",
+    "covers": [
+     "The hospital with specialists",
+     "1. Too large for memory",
+     "2. Data with places",
+     "3. Every night, by itself",
+     "4. Specialists for databases",
+     "Who for what?",
+     "Check yourself"
+    ],
+    "part": "The analyst's day",
     "body": true
    },
    {
@@ -2918,6 +4518,24 @@
      "Step 5: what would it bring?",
      "Step 6: one page",
      "Your turn",
+     "Check yourself"
+    ],
+    "part": "Put it together",
+    "body": true
+   },
+   {
+    "slug": "five-projects",
+    "title": "Five Projects",
+    "about": "Real problems with messy files, what to pay attention to, and what you can show at the end.",
+    "covers": [
+     "The clients",
+     "1. The shop that’s always busy",
+     "2. The people who leave",
+     "3. The online shop",
+     "4. The weather, every morning",
+     "5. The whole thing",
+     "The report, for all five",
+     "The road, once more",
      "Check yourself"
     ],
     "part": "Put it together",
@@ -2941,7 +4559,7 @@
     "body": true
    }
   ],
-  "minutes": 64
+  "minutes": 153
  },
  {
   "slug": "pyspark",
@@ -3200,7 +4818,7 @@
     "body": true
    }
   ],
-  "minutes": 59
+  "minutes": 64
  },
  {
   "slug": "ai",
@@ -3816,7 +5434,7 @@
     "body": true
    }
   ],
-  "minutes": 184
+  "minutes": 200
  },
  {
   "slug": "devops",
@@ -4245,7 +5863,7 @@
     "body": true
    }
   ],
-  "minutes": 121
+  "minutes": 132
  },
  {
   "slug": "git",
@@ -4412,7 +6030,7 @@
     "body": true
    }
   ],
-  "minutes": 47
+  "minutes": 51
  },
  {
   "slug": "api-testing",
@@ -4898,7 +6516,7 @@
     "body": true
    }
   ],
-  "minutes": 100
+  "minutes": 109
  },
  {
   "slug": "command-line",
@@ -5610,7 +7228,7 @@
     "body": true
    }
   ],
-  "minutes": 157
+  "minutes": 176
  },
  {
   "slug": "operating-system",
@@ -6259,7 +7877,7 @@
     "body": true
    }
   ],
-  "minutes": 113
+  "minutes": 123
  },
  {
   "slug": "tally",
@@ -6772,6 +8390,6 @@
     "body": true
    }
   ],
-  "minutes": 122
+  "minutes": 130
  }
 ]

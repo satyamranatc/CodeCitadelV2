@@ -1,6 +1,8 @@
 # Python and Databases
 > Saving data properly with SQLite, writing queries that can't be attacked, and what an ORM does for you.
 ---
+In your notebook you wrote down who has paid. With twelve students you find it in a second. With twelve hundred, you leaf through it all evening. The notebook isn't bad. It just can't answer questions.
+
 ## SQLite: a database in one file
 A text file is fine for a few notes. When you want to ask "which students in Indore have unpaid fees?", you want a database. Python comes with one. No installing, no password, no server.
 
@@ -159,6 +161,9 @@ Set `create_engine(..., echo=True)` while learning. It prints every query it sen
 ::: mistake
 The **N+1 problem**. You load 100 students, then read `student.course.name` in a loop. The ORM quietly sends one more query for each student, 101 in all. Ask for the courses together with the students, using `selectinload`.
 :::
+
+### A "stupid" question: a file or a database, when do I change over?
+When you want to *ask*, or when two people write at the same time. SQLite is already in Python and needs no server. The step is smaller than you think.
 
 ::: remember
 An ORM doesn't replace knowing SQL. When a page is slow, you'll be reading the SQL it made.

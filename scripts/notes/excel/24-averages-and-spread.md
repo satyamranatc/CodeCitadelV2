@@ -149,6 +149,9 @@ STDEV.S is for a sample and divides by n minus 1. STDEV.P is for the whole popul
 The average is 182.1. The median is 179, the middle between 164 and 194. They're close, so this class has no giant.
 :::
 
+### A "stupid" question: which one is the *right* average?
+The one that would surprise nobody in the room. If you say 40,000 and six out of seven earn less, that was calculated correctly and is still a fib. Take the median, and say so.
+
 ::: remember
 Always look at **average and median** together. Never average percents. Strange isn't the same as wrong.
 :::

@@ -2,6 +2,8 @@
 part: Transport Layer
 > The internet loses packets all the time, and you never notice. The reason is TCP. How two computers greet each other, count along, and say goodbye.
 ---
+On the phone with your grandfather: "Can you hear me?" "Yes, can you hear me?" "Yes!" Only then does the real talk begin. And if he misses a sentence, you say it again. TCP is that polite.
+
 ## TCP (Transmission Control Protocol)
 IP makes a weak promise: "I'll try." Packets can get lost, arrive twice, or in the wrong order. For a bank transfer that's not good enough. **TCP** sits on top of it, and makes a strong promise out of it: **everything arrives, once, and in the right order.**
 
@@ -82,6 +84,9 @@ print("the program reads:", " ".join(got[n] for n in sorted(got)))
 ```
 
 The text is complete and in order, although three packets never arrived. The program above sees nothing of it, only that it took a bit longer.
+
+### A "stupid" question: why three times? Wouldn't one hello do?
+With one, only the other side would know that it can hear *you*. Both have to know it about both directions. For that, three is the smallest number.
 
 ## Check yourself
 ::: ask Pieces 1, 2, 4 and 5 have arrived. What does the program above get?

@@ -202,3 +202,7 @@ class Order(BaseModel):
 ::: ask What is the difference between a path parameter and a query parameter?
 A path parameter is part of the address and says which thing: `/students/5`. A query parameter comes after `?`, is often optional, and says how to filter or sort: `/students?city=Indore`.
 :::
+
+### A "stupid" question: can't I simply put the password into the code? It's only my project!
+Until you push it to GitHub. There, programs look for keys day and night, and they often find them within minutes. Keep it in an environment variable from the first day, then it's a habit.
+

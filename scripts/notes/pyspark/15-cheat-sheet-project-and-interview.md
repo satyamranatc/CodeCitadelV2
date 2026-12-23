@@ -131,6 +131,9 @@ When the data fits into one computer, when the answer must come within milliseco
 9. A window without `partitionBy` puts everything on one machine.
 10. The first run is always with ten rows that you can check by hand.
 
+### A "stupid" question: can I get a job without ever having seen a real cluster?
+Yes, if you can explain what would happen on one. Build a project, run it on your laptop, and be able to say *why* you partitioned it like that. That's rarer than a certificate.
+
 ## Check yourself
 ::: ask You write result = df.groupBy("item").count().show() and then result.filter(...). What happens?
 An error: `'NoneType' object has no attribute 'filter'`. `show()` prints and gives back nothing. Make the DataFrame first, then call `show()` on it.

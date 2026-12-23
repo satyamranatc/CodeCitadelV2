@@ -104,6 +104,9 @@ Paste brings the formula and the look of the cell along. Paste Values brings onl
 Type `Monday` in A2, pull the fill handle down six cells, and the week is there. Then type the amounts, with Enter after each one.
 :::
 
+### A "stupid" question: what if I ruin something?
+Press Ctrl and Z. Once more. Once more. It goes back a hundred steps. With such a friend you may press *any* button, and you should.
+
 ::: remember
 Numbers right, words left. **F2** to fix, **Ctrl Z** to take back, **Ctrl and an arrow** to fly.
 :::

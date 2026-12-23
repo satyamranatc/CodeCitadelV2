@@ -171,6 +171,9 @@ Two traps with `@Async`. It does nothing when you call the method from *inside t
 Three questions are enough to choose.
 @end
 
+### A "stupid" question: virtual threads are so light, do I still need pools?
+For tasks that mostly wait: no, start one for each. For heavy calculating: yes, there are only as many cores as there are. And your database still has only ten connections, however many threads you start.
+
 ## Check yourself
 ::: ask Why a pool and not a new thread each time?
 Threads cost time and memory. A pool uses them again, and limits how many there are, so that the server slows down instead of falling over.

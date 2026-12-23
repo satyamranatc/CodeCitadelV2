@@ -103,6 +103,9 @@ The next chapter has two methods without these limits.
 Go to the nearest, move to the middle, repeat. Scale first, try several K, and give each group a name that a person understands.
 :::
 
+### A "stupid" question: who decides whether the groups are right?
+You do. The machine only says who stands near whom. Whether it's a *useful* pile, "comes often, spends little", only somebody who knows the shop can see.
+
 ## Check yourself
 ::: ask What are the two steps?
 Give each point to its nearest centroid. Move each centroid to the mean of its points.

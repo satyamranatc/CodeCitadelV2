@@ -111,6 +111,9 @@ git config user.email
 | **HEAD** | "You are here" |
 | **Remote** | A copy of the album somewhere else, such as on GitHub |
 
+### A "stupid" question: I have Google Drive. Isn't that the same?
+Drive keeps the *newest* version and a bit of history for each file. Git keeps the whole project as it was at one moment, with a sentence about why. And two people can work on the same file without treading on each other's toes.
+
 ## Check yourself
 ::: ask You changed two files but ran git add for only one. What's in the commit?
 The change of that one file. The other change still waits in your folder, and nothing happened to it.

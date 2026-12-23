@@ -2,6 +2,8 @@
 part: Production and Deployment Networking
 > AWS has forty words for things you already know. VPC, subnet, security group: translated, and put into one picture.
 ---
+A housing society is being built. First the wall, then the roads, then the gate. Then they decide which houses may be reached from the street and which only from inside. In the cloud you're the architect of such a society, with the mouse.
+
 ## Cloud Networking Basics
 In the cloud you build a network by clicking. Nothing about it is new: there are addresses, a gateway, routes and a firewall. They only have other names.
 
@@ -71,6 +73,9 @@ Opening `0.0.0.0/0` for all ports in the security group, "until it works". `0.0.
 
 ## And with Vercel?
 There you don't see any of this. Vercel gives you DNS, CDN, TLS and the load balancer ready-made, and your functions run without a machine of their own. Only with the database do you meet the network again: there you decide which addresses may reach it. MongoDB Atlas calls this the **IP access list**.
+
+### A "stupid" question: why does my database need a private place? I've got a password!
+Because then the whole world can knock and try passwords, day and night. If there's no door to the street, nobody can knock. Take both.
 
 ## Check yourself
 ::: ask Why does the database belong in a private subnet, when it has a password anyway?

@@ -87,6 +87,9 @@ Now the profit is 5,000. And from the next part on, Tally will count the shelf b
 This is the best lesson of the whole chapter. The computer was not wrong. It was missing a fact, and it didn't complain. Somebody who can do it on paper notices. Somebody who only knows the keys prints the loss and sends it to the owner.
 :::
 
+### A "stupid" question: somebody buys on credit and pays later. Two sales?
+One sale, two moments. The sale is today: F8. The money comes later: F6. If you wrote F8 again then, you'd have sold everything twice, on paper.
+
 ## Check yourself
 ::: ask Sunrise School buys for 6,000 and pays 2,000 at once. Which vouchers?
 First F8 with the full 6,000 on Sunrise School. Then F6 for the 2,000 they paid. Their page shows 4,000.

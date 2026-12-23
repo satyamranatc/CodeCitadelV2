@@ -184,6 +184,9 @@ Seeing `à¤¨à¤®` instead of नम. The text is fine. Somebody read UTF-8 b
 ## Passwords and strings
 Never print a password, and never save it as it is. It also shouldn't go into a log by accident through `toString()`. How to store one safely (with BCrypt) comes with Spring Security.
 
+### A "stupid" question: why does == work for my strings, and sometimes not?
+Because it asks: "Is it the *same object*?" Java shares texts that stand directly in your code, so it happens to be true. Text from a user is a new object, and it's false. `equals` asks what you mean.
+
 ## Check yourself
 ::: ask Why is String immutable? Give two reasons.
 It can be shared between threads without danger, and it's a safe key for a `HashMap` because its hash never changes. The string pool also only works because of it.

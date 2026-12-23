@@ -2,6 +2,8 @@
 part: Work with data
 > select, filter, withColumn and when: the four moves behind most of your daily work.
 ---
+At the sabzi mandi you say: "Only the red ones, and pack them in twos." You choose, and then you change. You don't touch the farmer's field while doing it. Neither does Spark.
+
 ## Pick columns with select
 ```run
 sales.select("customer", "item", "price").show(4)
@@ -130,6 +132,9 @@ sales.select(
 | Rename | `df.withColumnRenamed("old", "new")` |
 | Remove | `df.drop("a")` |
 | Sort | `df.orderBy(F.desc("a"))` |
+
+### A "stupid" question: I wrote withColumn, and the new column isn't there!
+You didn't catch it. The old table never changes, you get a *new* one. `df = df.withColumn(...)`. Everybody forgets that, at least once a week.
 
 ## Check yourself
 ::: ask You wrote sales.withColumn("x", F.lit(1)) and x isn't in sales. Why?

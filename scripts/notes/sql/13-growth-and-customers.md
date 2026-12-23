@@ -146,6 +146,9 @@ An analyst's job isn't finished when the query runs. Every finding needs three l
 2. **So what:** She's one of our two best customers, and we may lose her.
 3. **Now what:** Send her a free chai this week, and check again in a month.
 
+### A "stupid" question: how do I know which question to ask?
+Ask the owner what keeps them awake. "Do they come back?" is worth more than twenty clever queries. *Sawaal sahi ho, toh SQL chhoti cheez hai.*
+
 ::: remember
 **What, so what, now what.** If you can't fill in the third line, keep digging.
 :::

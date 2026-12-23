@@ -124,6 +124,9 @@ When it states something false as if it were a fact, we call it a **hallucinatio
 It predicts what is likely, one piece at a time. So use it where you can check the answer, or where you gave it the facts.
 :::
 
+### A "stupid" question: does it copy from the internet?
+Mostly not. It has read so much that it knows what usually comes next, and it writes anew each time. Sometimes it does repeat something famous word for word, though, and that's why rights are a real question.
+
 ## Check yourself
 ::: ask What is the difference between generative and discriminative AI? Give one example of each.
 Discriminative AI chooses a label or number for something that exists, such as a spam filter. Generative AI makes new content, such as a chatbot writing a reply.

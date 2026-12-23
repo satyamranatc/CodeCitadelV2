@@ -1,6 +1,8 @@
 # Decisions and Loops
 > Making a program choose with if, repeat with for and while, and stop at the right moment.
 ---
+Mummy says: "If it's raining, take the umbrella. Otherwise bring milk. And keep ringing the bell until somebody opens." An `if`, an `else` and a `while`. You've been following programs since you were four.
+
 ## if, elif, else
 So far every line ran, every time. Real programs choose. Pass or fail. Open or closed.
 
@@ -194,6 +196,9 @@ for row in range(1, 5):
 ```
 
 Row 1 prints one star, row 2 prints two. The empty `print()` at the end of each row starts a new line. All pattern questions are this idea: the outer loop is the rows, the inner one is what's in a row.
+
+### A "stupid" question: how does a while loop know when to stop?
+It doesn't. It asks the same question before every round, and *you* have to change something inside so that the answer becomes no one day. If you forget, it runs until you press Ctrl and C. It happens to everybody.
 
 ::: remember
 A loop of 1,000 inside another loop of 1,000 runs a million times. When a program is slow, look for a loop inside a loop first.

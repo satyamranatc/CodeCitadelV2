@@ -1,6 +1,8 @@
 # Variables and Data Types
 > Giving names to values, the basic types, changing one type to another, and working with text.
 ---
+Shaadi ka ghar. Twenty boxes in the kitchen, none with a label. You want sugar, and open salt, flour, washing powder. One pen and twenty labels, and the kitchen works. A variable is such a label.
+
 ## A variable is a name for a value
 You could write `1500` in ten places in your program. Next month the fee becomes 1800, and you must find all ten. Give the value a name instead:
 
@@ -67,6 +69,9 @@ print(type(None))
 ```
 
 There is also `complex`, for numbers such as `3 + 4j`. Engineers use it. Most programs never do.
+
+### A "stupid" question: why is 0.1 + 0.2 not 0.3?
+Your computer counts in twos, and in twos one tenth never ends, just as one third never ends for us: 0.3333... So it rounds, and at the very end a tiny bit is left over. For money, count in paise, or take `Decimal`.
 
 ::: remember
 A phone number is text, not a number. Will you ever add two phone numbers together? No. And as a number, `0731...` would lose its first zero.

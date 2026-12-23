@@ -31,6 +31,9 @@ WHERE place IN (FLOOR((total + 1) / 2), CEIL((total + 1) / 2));
 
 Twenty bills have two in the middle, numbers 10 and 11. We take the average of those two. With 21 bills, both formulas point to number 11.
 
+### A "stupid" question: why doesn't MySQL simply have a MEDIAN function?
+For an average, the database needs only a sum and a count. For the middle one, everybody must first stand in line, and that's a lot of work with crores of rows. So it makes you say it yourself.
+
 ::: remember
 For salaries, house prices and bills, ask for the **median**. A few very big numbers spoil the average.
 :::

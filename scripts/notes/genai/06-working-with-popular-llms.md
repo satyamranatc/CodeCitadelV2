@@ -129,6 +129,9 @@ A good app often uses several: a small one to sort the questions, a larger one f
 Choose the size before the family. Test on your own 20 questions. Take the cheapest one that passes.
 :::
 
+### A "stupid" question: shall I take the biggest, to be safe?
+Would you take a truck to buy milk? For sorting emails a small one is enough. It's faster and costs a fraction. Try the small one first, with twenty of your own examples.
+
 ## Check yourself
 ::: ask How much memory does a 7B model need at 4 bits, roughly?
 7 × 4 / 8 = 3.5 GB for the numbers, plus some room for the context. About 5 GB is a safe guess.

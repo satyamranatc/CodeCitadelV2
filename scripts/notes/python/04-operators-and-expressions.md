@@ -1,6 +1,8 @@
 # Operators and Expressions
 > Doing sums, comparing things, joining conditions, and the difference between "equal" and "the same".
 ---
+The bill comes: 1,340 rupees, six friends. How much each? What's left over? Is it more than the 200 in your pocket? You've just divided, taken a remainder and compared. You already know this chapter. You only don't know the signs yet.
+
 ## Arithmetic
 ```run
 print(17 + 5)
@@ -135,6 +137,9 @@ print(a is c)
 ::: class
 Two ₹100 notes are equal. You can buy the same things with either. But they aren't the same note: they have different numbers printed on them. `==` compares what they're worth. `is` compares the printed number.
 :::
+
+### A "stupid" question: who needs the remainder, that % thing?
+You, more often than you think. Is the number even? What time is it 50 hours from now? Every third row a different colour? Everything that goes round in circles is a remainder.
 
 ::: remember
 Use `is` for `None`: `if result is None:`. For everything else, use `==`.

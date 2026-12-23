@@ -116,6 +116,9 @@ Both are the same. `SUM ( Sales[Amount] )` is a short form of `SUMX ( Sales, Sal
 Building a column *Line Total* in a table of 50 million rows, only to add it up later. It costs memory for ever. A SUMX does the same, and stores nothing. A column is right if you want to filter by it.
 :::
 
+### A "stupid" question: why can't I simply multiply the two totals?
+3 teas at 20 and 1 cake at 100. Sum of pieces 4, sum of prices 120, makes 480? In truth it's 160. First each line, *then* add up. SUMX does exactly this.
+
 ## Check yourself
 ::: ask What is a row context?
 DAX stands in one particular row and can read its columns. You have it in calculated columns and inside the X functions.

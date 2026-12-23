@@ -2,6 +2,8 @@
 part: Networking Fundamentals
 > Router, switch, modem and hub, finally kept apart. And why a "100 Mbps" line can still feel slow.
 ---
+The internet's down, and the man on the phone says: "Please restart the modem." You look at the box. Is that the modem? Or the router? Or both? After this chapter you'll know what's in there.
+
 ## Network Devices: Router, Switch, Modem, Hub
 At home all of this sits in **one** box, which is why people mix them up. In an office they're separate.
 
@@ -70,6 +72,9 @@ for mbps in (20, 100, 500):
 ```
 
 For the film the line decides. For many small files it hardly matters, because the time goes into 80 round trips. That is bandwidth against latency in seven lines.
+
+### A "stupid" question: I pay for 100 Mbps. Why does the game still stutter?
+Because 100 Mbps says how *wide* the road is, not how *long*. A game sends hardly anything, but it needs the answer at once. What bothers it is latency, and no bigger plan cures that.
 
 ## Check yourself
 ::: ask A page loads 40 pictures. You move from a 50 to a 500 Mbps line, and it's hardly quicker. Why?

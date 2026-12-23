@@ -91,6 +91,9 @@ The idea is everywhere today. When an app shows "similar products", or a chatbot
 Few features, scaled, K around 5 to 15. Small K is jumpy, large K is dull.
 :::
 
+### A "stupid" question: does it learn anything at all?
+Hardly! It keeps everything and looks it up when asked, like a student who takes the whole library into the exam. Learning takes no time, but answering does.
+
 ## Check yourself
 ::: ask Why is KNN fast to train and slow to use?
 Training only stores the rows. All the work, measuring the distance to every row, happens for each question.

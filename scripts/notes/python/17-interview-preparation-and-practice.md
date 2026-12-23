@@ -1,6 +1,8 @@
 # Interview Questions and Practice
 > The questions that really come up, the output puzzles, the coding problems, and how to talk while you solve them.
 ---
+The night before the interview you know everything. In the chair opposite, your head is suddenly empty. It isn't because you don't know it. It's because you've never *said* it. So today we say it.
+
 ## Questions you should answer easily
 Say each answer aloud before you open it. Knowing it in your head and saying it to a person are two different skills.
 
@@ -269,6 +271,9 @@ Be ready for these four, for every project on your resume:
 - Why did you choose this tool and not another?
 - What was the hardest bug, and how did you find it?
 - What would you do differently today?
+
+### A "stupid" question: do they really want me to reverse a string by hand?
+They want to hear how you think. Say `s[::-1]`, smile, and then do it with a loop when they ask. Knowing both ways is the answer.
 
 ::: remember
 Only put on your resume what you can explain for five minutes. One project you know deeply is worth more than six you followed from a video.

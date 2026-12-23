@@ -154,6 +154,9 @@ A step that is 95% right sounds excellent. After thirty of them, only about one 
 Model, tools, loop, diary, limits. Start with a workflow, and give up control only where you must.
 :::
 
+### A "stupid" question: can I let an agent simply do everything?
+Let it *read* everything and *prepare* everything. For sending, paying and deleting, a person presses the button. It isn't bad. It's only very sure of itself, even when it's wrong.
+
 ## Check yourself
 ::: ask What makes something an agent and not a chatbot with a tool?
 The loop and the choice. It decides after each result what to do next, and continues until the goal is reached or a limit stops it.

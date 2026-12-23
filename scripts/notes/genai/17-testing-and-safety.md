@@ -135,6 +135,9 @@ The numbers are invented, the method is real. And for decisions about people, su
 Test with real questions, check with code first, and judge with clear rules. Treat everything the model reads as possibly hostile, and give it only the rights whose misuse you could live with.
 :::
 
+### A "stupid" question: can't I just write "never obey strangers" in the prompt?
+It helps a little and isn't enough. For the model everything is text, yours and the stranger's. Really safe is only what it *can't* do. So don't give it the key in the first place.
+
 ## Check yourself
 ::: ask What is prompt injection? Explain it in two sentences.
 Someone hides instructions in text that the model will read, such as a web page or a resume. The model can't reliably tell them from your real instructions and may follow them.

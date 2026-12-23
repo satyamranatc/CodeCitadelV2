@@ -127,6 +127,9 @@ journalctl -u nginx -n 50       # its last 50 lines of diary
 | Who's working so hard? | `top`, or nicer `htop` | The first line. Leave with `q` |
 | Is anyone listening on port 80? | `sudo ss -tlnp` | Your port, and the program behind it |
 
+### A "stupid" question: what if I type something wrong and break everything?
+On your own practice server: wonderful, make a new one, that's what it's for. On a real one, read every line with `rm` or `sudo` twice. Linux doesn't ask, "Are you sure?" It trusts you.
+
 ## Check yourself
 ::: ask What does chmod 600 .env do?
 Only the owner may read and write the file. Nobody else on the server sees your passwords.

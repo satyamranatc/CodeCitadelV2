@@ -144,6 +144,9 @@ You don't need to fight for each byte. Three habits are enough:
 2. Give every cache a limit. (Remember the LRU cache from chapter 8.)
 3. Read large things piece by piece: pages from the database, lines from a file.
 
+### A "stupid" question: the garbage collector cleans up, so how can memory run out?
+It only throws away what nobody is holding any more. If you put everything into a static list and never take it out, you're still holding it. *Pakad ke rakhoge toh safai kaise hogi?*
+
 ## Check yourself
 ::: ask When may the collector remove an object?
 When it can't be reached any more from a root: a running method's variables, a static field, a running thread. Two objects that only point to each other are garbage too.

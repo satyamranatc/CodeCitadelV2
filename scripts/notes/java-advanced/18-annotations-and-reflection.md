@@ -177,6 +177,9 @@ That's also why a Spring app needs some seconds to start: it looks at many class
 Almost never. An interface or a lambda is nearly always better. But you should *understand* it, because your frameworks live from it, and their error messages speak its language.
 :::
 
+### A "stupid" question: what does an annotation do, then?
+By itself: nothing at all. It's a sticker. Somebody has to come along and read it. In Spring that somebody runs through your classes at the start.
+
 ## Check yourself
 ::: ask What does an annotation do by itself?
 Nothing. It's information. The compiler or a program that reads it by reflection does something with it.

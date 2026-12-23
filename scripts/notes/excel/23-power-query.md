@@ -101,6 +101,9 @@ Append stacks tables with the same columns, so you get more rows. Merge joins ta
 Trim, Capitalize Each Word, Replace Values from Indor to Indore, Remove Duplicates, Close & Load. After the refresh, the new customer is in the clean table, already cleaned.
 :::
 
+### A "stupid" question: is this programming? I'm afraid of it.
+You click, and it writes down what you clicked. That's all. Next month it does it by itself. If that's programming, then you can program now. *Mubarak ho.*
+
 ::: remember
 Do it once: formulas. Do it twice: **Power Query**. The source is never touched, and every step is written down.
 :::

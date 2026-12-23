@@ -83,3 +83,7 @@ WHERE ordered_on >= '2026-02-01' AND ordered_on < '2026-03-01';
 ```
 Less than 1 March, so you never need to remember how many days February has.
 :::
+
+### A "stupid" question: if an index makes it fast, why isn't there one on everything already?
+Because somebody has to keep it up to date. Each new row must be written into every index too. Ten indexes: ten more notebooks to fill in for every single sale.
+

@@ -212,6 +212,9 @@ It looks harmless: a loop that prints `student.getBatch().getName()`. But each b
 ## Changing tables later
 `ddl-auto=update` lets Hibernate change your tables by itself. Nice for learning, dangerous for real data. In a real project, every change is a numbered SQL file that **Flyway** runs exactly once: `V1__create_students.sql`, `V2__add_phone.sql`.
 
+### A "stupid" question: if Spring does it all for me later, why learn JDBC?
+Because underneath it's still JDBC. When the message says "connection pool exhausted", those who've only seen the magic are helpless. You'll know which cable it is.
+
 ## Check yourself
 ::: ask Why `PreparedStatement` and not `Statement`?
 Values can never become commands, so SQL injection isn't possible. And the database can use its plan again.

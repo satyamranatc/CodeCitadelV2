@@ -105,6 +105,9 @@ Then nothing dramatic happens. Spark knows the recipe of every slice: which file
 | **Shuffle** | Rows travel, so that the same keys meet |
 | **Lineage** | The recipe to make a lost slice again |
 
+### A "stupid" question: why does nothing happen when I run my code?
+Because you've only given the plan. Spark nods and waits. Only when you want to *see* something, with `show()` or `count()`, does it get up. *Aalsi nahi, samajhdaar hai.*
+
 ## Check yourself
 ::: ask filter, filter, select, show. How many actions?
 One: `show`. The first three only write down what should be done.

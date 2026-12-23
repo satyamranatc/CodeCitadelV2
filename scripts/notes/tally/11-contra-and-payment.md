@@ -80,6 +80,9 @@ Using Payment for a cash deposit, because money "goes out" of the cash box. The 
 Moving money from your left pocket to your right pocket: contra. Buying a samosa: payment. Papa gives you money: receipt. Promising to pay for the samosa tomorrow: journal. You've been doing vouchers since class 3.
 :::
 
+### A "stupid" question: I took money from the bank. Isn't that a receipt?
+It *feels* like one. But the shop has just as much as before, only in a different pocket. From pocket to pocket: Contra. Only when it comes from outside is it a Receipt.
+
 ## Check yourself
 ::: ask Which key: ATM withdrawal for the shop, electricity bill by UPI, rack for cash, cash from the bank to a second bank account of the shop?
 F4, F5, F5, F4.

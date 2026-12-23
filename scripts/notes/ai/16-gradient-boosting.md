@@ -99,6 +99,9 @@ Turning fifteen knobs for a week to gain 0.2%. A single good new feature often g
 For a table with rows and columns, try boosting. For a first quick answer, a forest. For pictures and language, neural networks.
 :::
 
+### A "stupid" question: forest or boosting, I can't keep them apart!
+In the forest everyone guesses at the same time, and nobody listens to anybody. In boosting they stand in a queue, and each one repairs what the one before left over.
+
 ## Check yourself
 ::: ask What does the second tree in boosting learn?
 The gaps that are left after the first one, not the original answers.

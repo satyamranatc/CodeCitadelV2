@@ -162,6 +162,9 @@ System.out.println(p.getProperty("institute.city", "Indore"));
 
 That's the very same format as Spring's `application.properties`. Passwords come from environment variables (`System.getenv("DB_PASSWORD")`), and never into git.
 
+### A "stupid" question: why does the time in the database differ by five and a half hours?
+Because the server thinks in UTC, and you're in India. Neither is wrong. Store the moment (`Instant`), and dress it in local time only when showing it.
+
 ## Check yourself
 ::: ask Which type for: a date of birth, the moment of a payment, a train at 10:15 in Bhopal?
 `LocalDate`, `Instant`, `LocalTime` or `LocalDateTime`.

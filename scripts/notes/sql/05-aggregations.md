@@ -123,3 +123,7 @@ SELECT COUNT(DISTINCT sold_on) AS days FROM sales;
 ::: ask The average rating is 4.1. The owner says, "So all our customers are happy!" What do you reply?
 Two things. Four sales have no rating, and people who are upset often just leave. And an average hides the one who gave 2 stars. Show how many gave each number of stars. That's the next chapter.
 :::
+
+### A "stupid" question: why is COUNT(*) not the same as COUNT(phone)?
+`COUNT(*)` counts people in the room. `COUNT(phone)` counts people who gave you a number. Somebody without a phone is still in the room.
+

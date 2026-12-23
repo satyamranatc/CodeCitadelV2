@@ -163,6 +163,9 @@ APIs are also grouped by **who is allowed in**:
 | **Partner** | Chosen companies, with a contract | A bank's API for payment apps |
 | **Public** (open) | Any developer, often with a free key | Weather APIs, GitHub API |
 
+### A "stupid" question: which one should I learn first?
+REST. You'll meet it in nearly every job. Learn GraphQL when a project uses it. Of gRPC and SOAP it's enough to know what they are, until somebody pays you for it.
+
 ## Check yourself
 ::: ask What are over-fetching and under-fetching?
 Over-fetching: getting more fields than you need. Under-fetching: one request doesn't give enough, so you need several trips. GraphQL was made to fix both.

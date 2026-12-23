@@ -106,6 +106,9 @@ A relative reference such as A1 changes when the formula is copied. An absolute 
 Write 1 to 10 in A2:A11 and in B1:K1. In B2 write `=$A2*B$1`, pull it to the right, then down. In the corner, 10 times 10 gives 100.
 :::
 
+### A "stupid" question: do I have to type the dollars?
+No. Click into the address and press F4 (on a Mac, Cmd and T). Again, and it changes. Four times, and you're back at the beginning. *Taala lagao, taala kholo.*
+
 ::: remember
 Without **$** an address moves along. With **$** it stays. **F4** sets the nails for you.
 :::

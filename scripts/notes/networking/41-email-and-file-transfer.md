@@ -100,6 +100,9 @@ print("skip:", [f for f in here if f not in send])
 
 The real one even compares pieces **inside** a file. If one line changed in a file of 2 GB, only that piece travels.
 
+### A "stupid" question: why does my mail land in spam?
+Because anybody can write any sender on an envelope, and the post office has become suspicious. SPF, DKIM and DMARC are your signature and your stamp. Without them you look like a stranger.
+
 ## Check yourself
 ::: ask You read a mail on your phone, and it's marked as read on the laptop too. Which protocol is that?
 IMAP. The mail and its marks are on the server.

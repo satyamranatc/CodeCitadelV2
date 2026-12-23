@@ -203,3 +203,7 @@ A unit test checks one small piece alone, such as one function. An integration t
 ::: ask What is TDD?
 Test-driven development. You write a failing test first, then just enough code to make it pass, and then you tidy up. Red, green, refactor.
 :::
+
+### A "stupid" question: who tests the tests?
+You do, once: break the code on purpose and see whether the test turns red. A test that has never been red might be sleeping. *Chowkidaar bhi so sakta hai.*
+

@@ -28,9 +28,15 @@ test("in Explain, a weak answer gets the same question once more, then moves on"
   const a = await say(u, weak, more), b = await say(u, weak, more), c = await say(u, {}, more); expect(a.ask).toBe(b.ask); expect(c.ask).not.toBe(b.ask); expect(a.turn.reply).toContain("same question once more"); expect(b.turn.reply).not.toContain("once more");
   expect((await progressOf(u))!.at.explain_what!.subject).toBe("sql");
 });
+/** Two answers that have both read the same place before either is saved, however slow the computer is. */
+const together = (u: string) => {
+  let here = 0, open = () => {}; const both = new Promise<void>((r) => { open = r; });
+  const one = () => answerLesson(u, { course: "english", id: "hello", subject: "", lang: "english", message: "i am asha", staff: false }, async () => { if (++here === 2) open(); await both; return good; });
+  return Promise.allSettled([one(), one()]);
+};
 test("two answers at once count once", async () => {
-  const u = id(); await say(u); const r = await Promise.allSettled([say(u), say(u)]); expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1); expect((await progressOf(u))!.at.english_hello!.n).toBe(2);
-  const v = id(), first = await Promise.allSettled([say(v), say(v)]); expect(first.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  const u = id(); await say(u); const r = await together(u); expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1); expect((await progressOf(u))!.at.english_hello!.n).toBe(2);
+  const v = id(), first = await together(v); expect(first.filter((x) => x.status === "fulfilled")).toHaveLength(1); expect((await progressOf(v))!.at.english_hello!.n).toBe(1);
 });
 test("the fixed part of the prompt is the same for everyone", () => {
   const at = (course: "english" | "explain", chapter: string, message: string) => promptFor({ course, chapter: find(course, chapter)!.chapter, ask: "Q", goal: 0, lang: "english", level: 0, message });

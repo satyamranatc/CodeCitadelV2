@@ -1,6 +1,8 @@
 # Odd Ones Out, and You May Also Like
 > Two things you meet every day: how a bank spots a strange payment, and how an app knows which film you will like.
 ---
+Your grandmother sorts lentils. She doesn't look at every grain. She sees the one that's different, at once. And if you say you liked her kheer, she says: "Then you'll like this too." Two skills, one chapter.
+
 ## Part one: which one doesn't belong?
 Your card is used for ₹200 of groceries, ₹90 for an auto, ₹450 for dinner. Then at 3 in the morning ₹85,000 for phones, in a city where you have never been. The bank calls you. How did it know? It had never seen *that* fraud before.
 
@@ -90,6 +92,9 @@ The first weakness is called the **cold start**. That's why a new app asks you t
 ::: remember
 Anomalies: far from the crowd, or easily cut off. Recommendations: people with similar taste, or things with similar content.
 :::
+
+### A "stupid" question: how does the shop know what I want?
+It doesn't. It knows people who bought the same three things as you, and looks at what they took as the fourth. *Aap jaise log.* That's all, and it works frighteningly well.
 
 ## Check yourself
 ::: ask Why did the mean and spread fail to find ₹85,000?

@@ -2,6 +2,8 @@
 part: Networking Commands and Tools
 > Three magnifying glasses. One sees what the browser does, one lets you build requests, and one sees every single packet.
 ---
+"It's slow," says your friend. That's not enough. *What's* slow? The road, the kitchen or the waiter? In the browser there's a page that shows it to you in coloured bars. Most people never open it.
+
 ## Browser Developer Tools: Network Tab
 Press F12 (Mac: Cmd + Option + I), choose **Network**, and reload. Each line is one request. You already know every word in it.
 
@@ -72,6 +74,9 @@ Recording other people's traffic, for example in the Wi-Fi of the institute or a
 | What does my API answer? | curl, Postman |
 | Does it work without the browser? | curl |
 | Is a packet arriving at all? | Wireshark |
+
+### A "stupid" question: can others see what I see in Wireshark?
+In the same café, partly, yes. They see *whom* you talk to. With HTTPS, not *what* you say. That's why the lock was invented. And listen only to your own network. With other people's, it's forbidden.
 
 ## Check yourself
 ::: ask The waterfall shows 2 seconds of "waiting for server response". Will smaller pictures help?

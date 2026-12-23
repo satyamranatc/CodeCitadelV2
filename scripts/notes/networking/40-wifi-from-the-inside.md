@@ -92,6 +92,9 @@ Anyone can set up a Wi-Fi called "Cafe_Free". Your phone can't tell the real one
 
 And give guests their own network. They then have internet, but don't see your printer, your camera or your laptop.
 
+### A "stupid" question: would it help to put the router in the cupboard, so that it isn't ugly?
+It helps the furniture. The signal has to get through wood, and past the steel pots. Put it high up, in the middle, and free. *Wi-Fi ko bhi khuli hawa chahiye.*
+
 ## Check yourself
 ::: ask Thirty students, one access point, "300 Mbps". Why does each get only a few?
 The air is shared. Only one talks at a time, and waiting and repeating cost time as well.

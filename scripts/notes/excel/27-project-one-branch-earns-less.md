@@ -174,6 +174,9 @@ And the picture for it, from the dashboard chapter:
 One page. The orange columns tell the story.
 @end
 
+### A "stupid" question: how can the fullest shop earn the least?
+Because "full" counts people, and "earning" counts what's left over. Many small sales with large discounts keep everybody busy. *Bheed aur kamaai alag cheezein hain.*
+
 ## Check yourself
 ::: ask Why did we count the orders with more than 10% discount, although we already had the averages?
 An average can hide things. Perhaps only a few orders had huge discounts. The count shows that it was every order, so it's a rule of the branch and not an accident.

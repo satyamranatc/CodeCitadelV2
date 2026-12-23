@@ -162,6 +162,9 @@ Launching to everybody on the day it works for the first time. Start with ten fr
 Server in the middle, limits for each person, cache what repeats, stream, a plan B, and read real conversations each week.
 :::
 
+### A "stupid" question: what happens if somebody asks ten thousand questions in one night?
+You pay for them. So before the first guest comes: a limit per person, an upper limit for the month, an alarm. Set all of this up *before* you share the link.
+
 ## Check yourself
 ::: ask Why do fixed parts of the prompt go first?
 Prompt caching only works for the same beginning. If something changes early, everything after it must be worked out again.

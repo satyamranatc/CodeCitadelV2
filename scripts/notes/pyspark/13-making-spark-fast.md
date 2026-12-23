@@ -109,6 +109,9 @@ A good size for one partition is roughly 100 to 200 MB. So for 20 GB that's 100 
 | Thousands of tiny files | `coalesce` before writing, partition by fewer values |
 | `collect()` in the middle | Leave the data with the workers |
 
+### A "stupid" question: 199 tasks are done, and one runs for an hour. Why?
+One of them got all the work. If half of your orders come from one city, that city lies on *one* computer. It's called skew, and more computers don't help. Sharing out better does.
+
 ## Check yourself
 ::: ask You filter after the join. Is that slow?
 Often not, because Catalyst moves simple filters before the join by itself. But not through a UDF. So write it early anyway. It's also easier to read.

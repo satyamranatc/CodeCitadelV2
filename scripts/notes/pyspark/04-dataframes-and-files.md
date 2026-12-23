@@ -2,6 +2,8 @@
 part: Work with data
 > What a DataFrame is, how to read CSV, JSON and Parquet, and why you should say the types yourself.
 ---
+A book with 900 pages is too heavy for one bag. So nine friends each take a hundred pages. It's still *one* book, and if you ask, "What's on page 412?", the right friend answers. A Spark DataFrame is such a book.
+
 ## A table that lives in many places
 A **DataFrame** is a table with named columns, and every column has a type. It feels like a pandas table. The difference: its rows may lie on fifty computers, and you hold only the plan.
 
@@ -112,6 +114,9 @@ print([row.customer for row in few])
 | Min, max, average | `df.summary().show()` |
 | Read with types | `spark.read.csv(path, header=True, schema="a int, b string")` |
 | Save | `df.write.mode("overwrite").parquet(path)` |
+
+### A "stupid" question: why can't I look at row 5?
+Because nobody knows which one that is. The rows lie on many computers, and there's no first one until you sort. Ask for what you *mean* instead: the newest, the dearest.
 
 ## Check yourself
 ::: ask Your price column is suddenly a string. What probably happened?

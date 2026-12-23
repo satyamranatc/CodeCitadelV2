@@ -153,6 +153,9 @@ System.out.println();
 | 21 | virtual threads, patterns in `switch`, sequenced collections |
 | 25 | the newest LTS, with a shorter way to write `main` |
 
+### A "stupid" question: isn't Optional just null in a nice box?
+Exactly, and the box is the point. With `null` you forget to look. With the box you have to open it before you get anything, so you can't forget.
+
 ## Check yourself
 ::: ask Why `orElseGet` and not `orElse` for something expensive?
 The value for `orElse` is always worked out, even when nobody needs it. `orElseGet` takes a Supplier and runs it only when the box is empty.

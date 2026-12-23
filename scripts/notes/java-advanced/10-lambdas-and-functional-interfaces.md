@@ -147,6 +147,9 @@ Student s = repository.findById(id).orElseThrow(() -> new StudentNotFound(id));
 
 The first hands Spring Security a `Customizer`, a kind of `Consumer`: "Here is the setting, do what you want with it." The second is a `Supplier`: the exception is only made if it's needed.
 
+### A "stupid" question: is a lambda only a shorter way of writing?
+At first, yes. The real step is another one: you can now hand over *work* the way you hand over a number. "Here's the list, and here's what you do with each one."
+
 ## Check yourself
 ::: ask What is a functional interface?
 An interface with exactly one abstract method. It may have `default` and `static` methods as well. A lambda becomes an object of it.

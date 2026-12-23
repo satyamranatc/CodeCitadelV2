@@ -120,6 +120,9 @@ Each word has exactly one place. But "I sat on the **bank** of the river" and "t
 First TF-IDF and a simple model. Embeddings when the meaning matters and not the exact word. Language models when context matters.
 :::
 
+### A "stupid" question: does the computer know now what "good" means?
+It knows in whose company the word is found. "Good" stands where "great" stands. Whether that is meaning, philosophers have been discussing for a long time. For searching, it's enough.
+
 ## Check yourself
 ::: ask Why does TF-IDF give the word "the" so little weight?
 It comes in nearly every text, so it doesn't help to tell them apart.

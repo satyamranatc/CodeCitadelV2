@@ -2,6 +2,8 @@
 part: Advanced Networking Concepts
 > After forty years someone dared to replace TCP on the web. What QUIC does differently, and why you keep your video call when you leave the house.
 ---
+Two trucks behind each other on one lane. The first one has a flat tyre, and the second one, with ice cream, has to wait, although it has nothing to do with it. For thirty years, TCP drove like this.
+
 ## QUIC Protocol
 TCP has two weaknesses that nobody can repair, because it's built into every operating system and every router in the world:
 
@@ -78,6 +80,9 @@ for name in tcp: print(f"{name:<6} {tcp[name]:>8} {quic[name]:>10}")
 ```
 
 B2 and C2 were there long ago. With TCP they stand in the queue behind A2. With QUIC each file has a queue of its own.
+
+### A "stupid" question: why is something new built on UDP, of all things?
+Because UDP does so little! It only carries packets. So you can build your own rules on top, and change them with the next browser update. TCP sits deep inside each system, and nobody can touch it any more.
 
 ## Check yourself
 ::: ask Why was QUIC built on UDP, and not as something completely new beside TCP?

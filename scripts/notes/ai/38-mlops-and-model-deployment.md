@@ -136,6 +136,9 @@ You don't need all of this on day one. A saved pipeline, a FastAPI, a log of que
 Save the whole pipeline. Give it a door. Pack it. Open slowly. And keep watching, because the world moves and the model doesn't.
 :::
 
+### A "stupid" question: it was right for months, and now it isn't. What broke?
+Nothing in the code. The *world* changed: new prices, new habits, a festival. A model is a photo of yesterday. That's why you watch it, and take a new one.
+
 ## Check yourself
 ::: ask Why do you save the pipeline and not only the model?
 New data has to be filled, scaled and encoded in exactly the same way. Otherwise the model gets numbers that mean something else.

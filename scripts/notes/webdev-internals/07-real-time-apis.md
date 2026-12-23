@@ -119,6 +119,9 @@ Act it out. One student is the server, five are clients. Polling: every client a
 Running WebSockets on more than one server and forgetting that they don't share connections. Asha is connected to server 1, Ravi to server 2. Ravi's message reaches server 2, and Asha never hears it. The servers need a shared channel between them, such as Redis Pub/Sub, so that every message reaches every server.
 :::
 
+### A "stupid" question: asking every second works too. So what?
+For ten people, wonderful, leave it like that! With a hundred thousand, it's a hundred thousand questions a second, and nearly every answer is: "No, nothing new." *Itni baar toh bachche bhi nahi poochhte.*
+
 ## Check yourself
 ::: ask Why can't a server simply send a request to a user's phone?
 The phone isn't a server: it doesn't listen on a public address, it sits behind NAT and changes networks. Only a connection the phone opened itself can carry messages back.

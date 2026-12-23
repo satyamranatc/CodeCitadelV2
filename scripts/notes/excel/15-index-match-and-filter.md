@@ -151,6 +151,9 @@ Formulas that return several values and spill into the neighbouring cells, such 
 In L2 `=SORT(UNIQUE(Sales[Item]))`, in M2 `=SUMIFS(Sales[Amount],Sales[Item],L2#)`. Atta brings the most, 12,720.
 :::
 
+### A "stupid" question: do I still need INDEX and MATCH?
+To write new things, seldom. To *read* others' files, yes. And if your office has an old version, these two will save your day.
+
 ::: remember
 **MATCH** finds the place, **INDEX** fetches. New Excel can answer with a list, and **#** means all of it.
 :::

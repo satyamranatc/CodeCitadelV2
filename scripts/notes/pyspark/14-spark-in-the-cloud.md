@@ -120,6 +120,9 @@ On Databricks every table is a Delta table by default. *Apache Iceberg* is a sim
 | **Volume** | A folder for files in Databricks |
 | **Delta Lake** | Parquet with a diary |
 
+### A "stupid" question: what does it cost if I forget to switch it off?
+The whole night, times the number of computers. So before the first cluster, set the automatic stop and a budget alarm. Before. Not after.
+
 ## Check yourself
 ::: ask Your job runs on the laptop, but in the cloud it says "Path does not exist: raw/payments.csv". Why?
 The workers don't have your disk. The file must be in S3 or a volume, and the path must point there.

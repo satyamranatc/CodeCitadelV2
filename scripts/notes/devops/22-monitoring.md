@@ -165,6 +165,9 @@ The second one is lovely: *if it goes on like this, the disk is full in 24 hours
 
 `for: 5m` means: only if it lasts. One short hiccup wakes nobody.
 
+### A "stupid" question: if nobody complains, isn't all well?
+Most people don't complain. They leave. For every one who writes, many have quietly closed the tab. So look yourself, before they do.
+
 ## Check yourself
 ::: ask Does your app send its numbers to Prometheus?
 No. It shows them at `/metrics`, and Prometheus comes to fetch them. For short jobs that are over before anyone comes by, there's the Pushgateway.

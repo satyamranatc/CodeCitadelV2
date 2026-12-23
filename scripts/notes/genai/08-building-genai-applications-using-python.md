@@ -202,6 +202,9 @@ Do this sum *before* you build. One answer costs almost nothing, but many users 
 Keep the key on the server, send the history yourself, stream long answers, check every result, and always have a plan for when the model is down.
 :::
 
+### A "stupid" question: why does it forget what I said a minute ago?
+Because it's never remembered anything. A chat app sends the *whole* conversation along each time. If you call it yourself, you have to do that. Memory is your job.
+
 ## Check yourself
 ::: ask Why must the API key never be in frontend code?
 Everything in the browser can be read by the visitor. They could copy the key and use it on your bill. So the browser asks your server, and your server asks the model.

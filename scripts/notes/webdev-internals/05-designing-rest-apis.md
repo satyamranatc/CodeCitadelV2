@@ -157,6 +157,9 @@ An API nobody can read is an API nobody can use. The common way to describe one 
       "404": { description: No such student }
 ```
 
+### A "stupid" question: is it wrong if I name it /getStudents?
+It works. But `GET` already says "get". Next you'll have `/getStudentsNew` and `/getAllStudents2`, and nobody knows which one's true. Drawers instead of verbs, and it stays tidy.
+
 ## Check yourself
 ::: ask Design the addresses for attendance: list a class's attendance, mark one student present today.
 GET /classes/12/attendance?date=2026-12-18 to list. POST /classes/12/attendance with {"studentId": 7, "date": "2026-12-18", "present": true} to mark. Or PUT /classes/12/attendance/2026-12-18/students/7 if marking twice should be safe.

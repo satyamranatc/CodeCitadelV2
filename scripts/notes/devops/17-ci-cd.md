@@ -138,6 +138,9 @@ For public repositories the normal runners are free. Private ones get a number o
 | A test depends on your time zone | Use UTC in tests |
 | Sometimes green, sometimes red | A *flaky* test. Repair it now, or soon nobody will believe the red any more |
 
+### A "stupid" question: and if I have no tests?
+Then your pipeline delivers mistakes, only faster. Begin with a single one: "Does the page open?" It catches more than you think.
+
 ## Check yourself
 ::: ask What's the difference between a job and a step?
 Each job has its own fresh computer and runs side by side with others. Steps run one after another on the same computer.

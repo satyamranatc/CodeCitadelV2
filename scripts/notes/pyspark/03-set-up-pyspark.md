@@ -2,6 +2,8 @@
 part: The idea
 > Three ways to begin, from "nothing to install" to your own laptop, and the errors everyone meets on day one.
 ---
+You've bought a pressure cooker. In the shop it whistled at once. At home you first look for the rubber ring. Installing is always the least pretty part. So let's take the way with the fewest rings.
+
 ## The quickest way: a notebook in the browser
 You don't have to install anything to learn PySpark.
 
@@ -94,6 +96,9 @@ export PYSPARK_PYTHON=$(which python)
 | Run a file | `python hello.py` |
 | Run it the way a cluster does | `spark-submit hello.py` |
 | Try something quickly | `pyspark`, which gives you a prompt with `spark` ready |
+
+### A "stupid" question: why does it need Java if I write Python?
+Spark itself is written in Scala and runs on Java's engine. Your Python only passes on your wishes. No Java, no engine. That's why it's the first error everybody sees.
 
 ## Check yourself
 ::: ask Why does PySpark need Java?

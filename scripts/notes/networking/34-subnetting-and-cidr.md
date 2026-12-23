@@ -2,6 +2,8 @@
 part: Advanced Networking Concepts
 > /24, /26, /16: the numbers after the slash, once and for all. With a calculator you can play with, and a trick for doing it in your head.
 ---
+One long corridor with 256 rooms. The accounts department wants its own area, and so do the guests. You don't build a new house. You put in walls. The only question: where do they go?
+
 ## CIDR Notation
 `10.0.1.0/24` describes a whole **range**. The number after the slash says how many bits belong to the network. The rest is for the devices.
 
@@ -100,6 +102,9 @@ print("still free from", ipaddress.ip_address(start))
 ```
 
 Everything fits into one /24, and there's still some left. This exact question is asked in many exams and interviews.
+
+### A "stupid" question: why does the first subnet have 254 places and not 256?
+Two are reserved. The first number means the network itself, the last one means "to everybody". In AWS it's even five. *Kiraaya poora, kamre kam.*
 
 ## Check yourself
 ::: ask How many devices fit into a /27?

@@ -124,6 +124,9 @@ Several documents in one file are separated by a line `---`. Kubernetes uses tha
 | GitHub Actions | The free tool `actionlint` |
 | Terraform (own language, HCL) | `terraform validate` |
 
+### A "stupid" question: why does it break because of a space?
+Because in YAML the space *is* the grammar. Moving something in means "belongs to the line above". Two spaces, never the Tab key. Then you'll get along.
+
 ## Check yourself
 ::: ask Can you write a comment in JSON?
 No. That's one reason why people write settings in YAML.

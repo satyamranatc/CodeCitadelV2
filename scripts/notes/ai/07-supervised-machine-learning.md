@@ -99,6 +99,9 @@ Nearly all these models exist in two versions. One answers with a number, one wi
 
 Watch the odd one out: **logistic regression** is for classification, in spite of its name.
 
+### A "stupid" question: which model is the best?
+None. If one were always the best, the others would have been forgotten long ago. Try three simple ones. On tables, trees often win, and sometimes the plain straight line embarrasses everybody.
+
 ## Check yourself
 ::: ask Name the three parts that every supervised model has.
 A shape it can draw, a loss that says how wrong it is, and a way to make the loss smaller.

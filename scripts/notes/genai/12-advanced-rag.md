@@ -126,6 +126,9 @@ Adding reranking, three questions, a graph and an agent on the first day. Now it
 Both searches, then sort again, then rewrite the question. And measure the search alone before you blame the model.
 :::
 
+### A "stupid" question: my answers are bad. Shall I take a better model?
+First look at which pages it *found*. If the right one isn't there, the cleverest model can't help. Most of the time it's the search, not the thinking.
+
 ## Check yourself
 ::: ask Why isn't the reranker used for all chunks?
 It has to read the question with every chunk, which is far too slow for a hundred thousand. So a quick search first picks about fifty.

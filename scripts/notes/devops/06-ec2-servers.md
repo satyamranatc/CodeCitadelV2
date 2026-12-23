@@ -110,6 +110,9 @@ aws ec2 start-instances --instance-ids i-0abc123
 aws ec2 terminate-instances --instance-ids i-0abc123
 ```
 
+### A "stupid" question: I stopped it. Why do I still have to pay?
+The machine is off, but its disk is still there with your data, and so is a reserved address. Like a locked hotel room with your suitcase in it. If you don't need it any more: terminate.
+
 ## Check yourself
 ::: ask SSH hangs and ends in a timeout. What do you check first?
 The security group: is port 22 open for my address? At home your address can change overnight. Then whether the server has a public address at all.

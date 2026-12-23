@@ -2,6 +2,8 @@
 part: Web Application Networking
 > One server is enough for a start. And then ten thousand people come. Load balancers, gateways and microservices, in the order in which you'll need them.
 ---
+The chai stall is so popular that it becomes a hotel. Suddenly there's a reception, three kitchens, somebody for the bills, and somebody who only sends guests to the right door. Nobody planned it like that. It *grew*.
+
 ## Web Servers and Application Servers
 Two jobs that are often mixed up:
 
@@ -77,6 +79,9 @@ print("least busy first: ", share(lambda i, load: load.index(min(load))))
 ```
 
 Taking turns sounds fair, but here one server gets all the heavy jobs. **Least connections** looks at who has the least to do.
+
+### A "stupid" question: should I build microservices right from the start?
+Please don't. Begin with one app, neatly tidied inside. Cut something off when it really hurts. Most of those who began with twenty services wish they had one.
 
 ## Check yourself
 ::: ask After adding a second server, users are logged out again and again. Why?

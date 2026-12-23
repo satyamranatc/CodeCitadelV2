@@ -113,6 +113,9 @@ GROUP BY c.area
 ORDER BY customers DESC, orders_made DESC;
 ```
 
+### A "stupid" question: what about RIGHT JOIN? Nobody uses it!
+True. It's a LEFT JOIN with the tables the other way round. People read from left to right, so they put the important table on the left and never need the other one.
+
 ::: remember
 **Count the rows before and after every join.** More rows? Something was copied. Fewer rows? Something was dropped. Neither is always wrong, but you should know why.
 :::

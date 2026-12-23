@@ -119,6 +119,9 @@ Making single pods and wondering why a dead one doesn't come back. A lone pod ha
 ## Do you need it?
 Honestly: often not. For one app with a few hundred visitors, one server with Compose, or a service such as ECS, Cloud Run or Vercel, is cheaper and calmer. Kubernetes pays off with many services, many servers and a team that looks after it. But in job interviews it helps you either way.
 
+### A "stupid" question: do I need Kubernetes for my college project?
+No. Really not. One server with Compose is enough, and you'll sleep better. Learn it because it's exciting and because companies ask for it, not because your to-do app needs it.
+
 ## Check yourself
 ::: ask What's the difference between a pod and a container?
 The container is your app. The pod is the wrapper around one or more containers that live together, share an address and can share a disk.

@@ -165,6 +165,9 @@ Because it changes every day. Next week the bill would show next week's date. Pr
 `=B4+C4` gives 31 March 2026, and `=TEXT(B4+C4,"dddd")` says Tuesday.
 :::
 
+### A "stupid" question: I typed 5/1 and got a date. Can't I write anything?
+Excel means well and thinks of 5 January. If you want the text, write a `'` in front. If you want the sum, begin with `=`.
+
 ::: remember
 Plus days, minus dates. **TODAY()** is a clock, **Ctrl ;** is a stamp. **EDATE** for months, **NETWORKDAYS** for work.
 :::

@@ -93,6 +93,9 @@ Select all the data, make a new rule with a formula, and nail only the column, f
 Select B2:D11, Less Than, 35, red. For the row, select A2:F11 and use the formula `=$F2="Fail"`. Esha and Harsh light up. If you haven't built the Result column yet, use `=SUM($B2:$D2)<120`.
 :::
 
+### A "stupid" question: if colour helps, why not colour everything?
+Because then nothing stands out any more. If everyone at the party is shouting, you hear nobody. One rule, one colour, one question.
+
 ::: remember
 The rule is a yes-or-no question. **$G2**: nail the column, leave the row free. One colour, one message.
 :::

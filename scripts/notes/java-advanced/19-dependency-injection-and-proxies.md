@@ -198,6 +198,9 @@ The same is true for `@Async` and `@Cacheable`.
 Calling an annotated method from its own class. The proxy stands at the front door, and you're already in the house. Move the method into another bean.
 :::
 
+### A "stupid" question: why shouldn't I just write new? It's one word!
+For a list, do. But if your service makes its own database, you can't give it a pretend one for testing. Whoever gets things handed to them can be handed something else.
+
 ## Check yourself
 ::: ask What is inversion of control?
 Your code doesn't make and fetch its tools any more. A container makes the objects and hands them in. Dependency injection is how it does that.

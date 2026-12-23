@@ -114,6 +114,9 @@ If you really need Python, for example for a library, there's a middle way: `pan
 | Your own function | `@udf("string")` |
 | Faster, with whole columns | `@pandas_udf("string")` |
 
+### A "stupid" question: SQL or Python, which do professionals use?
+Both, in the same file. Joining and grouping often read more nicely in SQL, long chains of steps in Python. It becomes the same plan either way.
+
 ## Check yourself
 ::: ask You close the notebook. Is the view "sales" still there tomorrow?
 No. A temp view lives as long as the session. To keep a table, write it, for example with `df.write.saveAsTable("sales")`.

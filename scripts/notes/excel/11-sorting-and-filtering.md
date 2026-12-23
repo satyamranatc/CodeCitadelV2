@@ -94,6 +94,9 @@ SUBTOTAL works only on the rows that are visible after a filter. It also ignores
 Arrow at Amount, Number Filters, Greater than or equal to, 1000. The bottom line says 8 of 60.
 :::
 
+### A "stupid" question: does filtering delete the other rows?
+No, it only pulls a curtain. Look at the row numbers on the left: they jump, and they're blue. Take the filter away, and they're all back.
+
 ::: remember
 One cell, then sort. A filter **hides**, it never deletes. If row numbers jump, a filter is on.
 :::

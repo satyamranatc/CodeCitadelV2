@@ -77,6 +77,9 @@ Making the same customer three times: "Sunrise School", "Sunrise school Indore" 
 Everyone knows this from the phone. You've saved "Papa", "Papa new" and "Papa Jio", and you always call the wrong one. A ledger list needs one name for one person.
 :::
 
+### A "stupid" question: do I need a ledger for every customer?
+For everyone who may *owe* you something, yes. For the lady who buys one pen for cash, no. She goes under Cash, and you'll never have to chase her.
+
 ## Check yourself
 ::: ask Under which group do you create "Drawings", and why not under expenses?
 Under Capital Account. Drawings make the owner's capital smaller. They aren't a cost of the business.
