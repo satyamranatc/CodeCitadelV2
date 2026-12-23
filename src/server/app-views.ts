@@ -129,7 +129,7 @@ async function news(q: URLSearchParams): Promise<A.NewsPage> {
 async function institute(user: ReadyUser): Promise<A.Institute> {
   const [d, att] = await Promise.all([managementHome(user, ""), attendanceHome()]);
   const todo: [number, string, string, string, boolean][] = [
-    [d.waiting, "Teachers waiting to be let in", "Approve them to let them work", "/admin/people", false], [att.calls.length, "Students missing class", "Three in a row, or below 75%", "/attendance", true],
+    [d.waiting, "Teachers waiting to be let in", "Approve them to let them work", "/admin/people", false], [att.away, "Students missing class", "Three in a row, or below 75%", "/attendance", true],
     [d.low.length, "Students low in exams", "Below 50% over two exams or more", "/exams", true], [d.quiet.length, "Students who didn't practise", "Nothing in the last seven days", "/students?show=quiet", false],
   ];
   return {

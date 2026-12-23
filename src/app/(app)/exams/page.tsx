@@ -58,7 +58,7 @@ export default async function Exams({ searchParams }: PageProps<"/exams">) {
   const user = await requirePageUser(), sp = await searchParams, self = sp.tab === "self", subject = typeof sp.subject === "string" ? sp.subject.trim().slice(0, 100) : "";
   if (user.role === "fellowship") redirect("/community");
   // Management reads how exams go, teacher by teacher. The papers belong to the teachers.
-  if (user.role === "management" && !can(user, "exams:manage")) return <ManagementExams user={user} teacher={typeof sp.teacher === "string" ? sp.teacher : ""} />;
+  if (user.role === "management" && !can(user, "exams:manage")) return <ManagementExams teacher={typeof sp.teacher === "string" ? sp.teacher : ""} cls={typeof sp.class === "string" ? sp.class : ""} />;
   await connectDb();
   after(() => maybeCloseExams());
   const staff = isStaffRole(user.role), canCreate = staff && can(user, "exams:manage");

@@ -15,7 +15,7 @@ export async function trackStudents(user: ReadyUser, classId?: string, teacherId
     const own = classes.filter((c) => c.students.some((s) => String(s) === p.id)), at = classId ? own.find((c) => String(c._id) === classId) : own[0];
     if (!at) return [];
     const l = solved.get(p.id), d = drawn.get(p.id), last = [p.last, l?.last && dayKey(l.last), d && dayKey(d.last)].filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
-    return [{ id: p.id, name: p.name, photo: p.photo, classId: String(at._id), className: own.map((c) => c.name).join(", "), seconds: p.seconds, days: p.days, solved: l?.solved ?? 0, week: l?.week ?? 0, stage: l?.stage ?? "", designs: d?.solved ?? 0, last, quiet: !last || last < week }];
+    return [{ id: p.id, name: p.name, photo: p.photo, classId: String(at._id), className: own.map((c) => c.name).join(", "), classIds: own.map((c) => String(c._id)), seconds: p.seconds, days: p.days, solved: l?.solved ?? 0, week: l?.week ?? 0, stage: l?.stage ?? "", designs: d?.solved ?? 0, last, quiet: !last || last < week }];
   }).sort((a, b) => Number(b.quiet) - Number(a.quiet) || a.name.localeCompare(b.name));
-  return { classes: classes.map((c) => ({ id: String(c._id), name: c.name })), rows };
+  return { classes: classes.map((c) => ({ id: String(c._id), name: c.name, teacherId: String(c.teacherId) })), rows };
 }

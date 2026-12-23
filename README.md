@@ -166,6 +166,8 @@ Ids in `resumes` and `interviews` start with the owner's id. Career is closed wh
 
 A class's weekly timings live on the class (`slots`), and each day's register is one document in `registers` whose id is `class:yyyy-mm-dd`, so no extra index is needed. Rules are in `src/lib/attendance.ts`, reads in `src/server/attendance.ts`. Late counts as coming. A day marked as no class counts for nobody. Registers can be taken or corrected for 60 days. A student only ever reads their own marks.
 
+Management's page, `/attendance`, is `attendanceReport` in `src/server/management.ts`. Period, teacher, class and search all live in the address (`src/lib/attendance-view.ts`) and narrow every number. "Not marked" is worked out from each class's timings as they are now, so a class without timings can't show it.
+
 ## Student home, report card and photos
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.

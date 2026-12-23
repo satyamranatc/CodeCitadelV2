@@ -3,13 +3,14 @@ import { DayBars } from "@/components/home-cards";
 import { ArrowRight, Share } from "@/components/icons";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
-import { pageUrl, TeacherPicker } from "@/components/teacher-picker";
+import { Cards, Path, PlaceCard } from "@/components/institute";
+import { pageUrl } from "@/components/teacher-picker";
 import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Ring, Row, Section, type Tone } from "@/components/ui";
 import { plural } from "@/lib/format";
 import type { ReadyUser } from "@/lib/session";
 import { today } from "@/server/attendance";
 import { listClasses } from "@/server/classes";
-import { attendanceHome, managementHome, teacherList } from "@/server/management";
+import { attendanceHome, examsReport, managementHome, photosOf } from "@/server/management";
 
 const PHASE = { open: ["brand", "Open"], upcoming: ["gold", "Coming up"], closed: ["neutral", "Finished"], draft: ["neutral", "Draft"] } as const;
 type Home = Awaited<ReturnType<typeof managementHome>>;
@@ -48,8 +49,8 @@ export async function ManagementHome({ user, teacher }: { user: ReadyUser; teach
   // What somebody should do today, worst first. Nothing to do means nothing here.
   const missed = (await today(classes)).filter((x) => x.phase === "over" && !x.register && x.students > 0);
   const todo: [n: number, title: string, sub: string, href: string, tone: string][] = ([
-    [d.waiting, "Teachers waiting to be let in", "Approve them to let them work", "/admin/people", "bg-warn-soft text-warn"], [missed.length, "Classes without attendance today", missed.map((x) => `${x.name}, ${x.teacher}`).slice(0, 2).join("; "), "/attendance", "bg-warn-soft text-warn"],
-    [att.calls.length, "Students missing class", "Three in a row, or below 75%", "/attendance", "bg-danger-soft text-danger"], [d.low.length, "Students low in exams", "Below 50% over two exams or more", "/exams", "bg-danger-soft text-danger"], [d.quiet.length, "Students who didn't practise", "Nothing in the last seven days", "/students?show=quiet", "bg-brand-soft text-brand-strong"],
+    [d.waiting, "Teachers waiting to be let in", "Approve them to let them work", "/admin/people", "bg-warn-soft text-warn"], [missed.length, "Classes without attendance today", missed.map((x) => `${x.name}, ${x.teacher}`).slice(0, 2).join("; "), "/attendance?days=1&view=unmarked", "bg-warn-soft text-warn"],
+    [att.away, "Students missing class", "Three in a row, or below 75%", "/attendance?status=call", "bg-danger-soft text-danger"], [d.low.length, "Students low in exams", "Below 50% over two exams or more", "/exams", "bg-danger-soft text-danger"], [d.quiet.length, "Students who didn't practise", "Nothing in the last seven days", "/students?show=quiet", "bg-brand-soft text-brand-strong"],
   ] as [number, string, string, string, string][]).filter(([n]) => n > 0);
   return (
     <>
@@ -68,47 +69,34 @@ export async function ManagementHome({ user, teacher }: { user: ReadyUser; teach
   );
 }
 
-const ExamList = ({ exams, teacher }: { exams: Home["exams"]; teacher?: boolean }) => exams.length
-  ? <List>{exams.map((e) => <Row key={e.id} lead={<DateTile date={new Date(e.at)} />} title={e.title} sub={[teacher && e.teacher, e.subject, e.papers ? plural(e.papers, "paper") : "No papers in 30 days"].filter(Boolean).join(", ")} end={e.average === null ? <Badge tone={PHASE[e.phase][0]}>{PHASE[e.phase][1]}</Badge> : <span className="flex w-28 items-center gap-3 sm:w-40"><span className="flex-1"><Meter value={e.average} label={`${e.average}% average`} /></span><span className="num w-10 font-semibold">{e.average}%</span></span>} />)}</List>
+type Exams = Awaited<ReturnType<typeof examsReport>>;
+const ExamList = ({ exams }: { exams: Exams["exams"] }) => exams.length
+  ? <List>{exams.map((e) => <Row key={e.id} lead={<DateTile date={new Date(e.at)} />} title={e.title} sub={[e.subject, e.papers ? plural(e.papers, "paper") : e.phase !== "upcoming" && "no papers in 30 days"].filter(Boolean).join(", ")} end={e.average === null ? <Badge tone={PHASE[e.phase][0]}>{PHASE[e.phase][1]}</Badge> : <Score value={e.average} />} />)}</List>
   : <Empty title="No exams yet" />;
+const Score = ({ value }: { value: number }) => <span className="flex w-24 items-center gap-3 sm:w-40"><span className="flex-1 max-sm:hidden"><Meter value={value} tone={value < 50 ? "danger" : "brand"} label={`${value}% average`} /></span><span className={`num w-full text-right font-semibold sm:w-10 ${value < 50 ? "text-danger" : ""}`}>{value}%</span></span>;
 
-/** Exams for management: how they went, never the papers themselves. */
-export async function ManagementExams({ user, teacher }: { user: ReadyUser; teacher: string }) {
-  const [d, teachers] = await Promise.all([managementHome(user, teacher), teacherList()]), share = (n: number) => (d.papers ? Math.round((n / d.papers) * 100) : 0);
+/** Exams for management, one step at a time: every teacher, their classes, then one class with its exams and students. How they went, never the papers themselves. */
+export async function ManagementExams({ teacher, cls }: { teacher: string; cls: string }) {
+  const d = await examsReport(teacher, cls), share = (n: number) => (d.papers ? Math.round((n / d.papers) * 100) : 0), url = (t?: string, c?: string) => pageUrl("/exams", { teacher: t, class: c });
+  const foot = (p: { papers: number; open: number }) => `${p.papers ? `${plural(p.papers, "paper")} handed in` : "No papers yet"}${p.open ? `, ${p.open} open now` : ""}`;
+  const photos = await photosOf([...d.students, ...d.low.slice(0, 6)].map((s) => s.id));
   return (
     <>
-      <PageHeader title="Exams" art={<RoadArt name="target" />} lead="How exams went in the last 30 days, for everyone or one teacher." />
-      <div className="mb-6"><TeacherPicker teachers={teachers} on={d.one?.id ?? ""} url={(t) => pageUrl("/exams", { teacher: t })} /></div>
-      <div className="mb-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <Section title="How students score"><Panel className="p-5 sm:p-6">{d.papers ? <><p className="mb-6 flex items-center gap-4"><Ring value={d.average ?? 0} className="size-20 text-lg" /><span className="text-muted">Average of {plural(d.papers, "paper")}</span></p><ul className="space-y-4">{d.bands.map((b) => <li key={b.label}><p className="mb-1.5 flex justify-between gap-3 text-sm"><span>{b.label}</span><span className="num text-muted">{plural(b.count, "paper")}</span></p><Meter value={share(b.count)} label={`${b.label}: ${share(b.count)}%`} /></li>)}</ul></> : <p className="text-muted">Scores show up here once exams are handed in.</p>}</Panel></Section>
-        <Section title="Low in exams"><HelpList people={d.low.slice(0, 6).map((s) => ({ ...s, sub: `${s.className}, ${plural(s.exams, "exam")}`, mark: `${s.average}% average` }))} tone="danger" empty="Nobody is falling behind" about="A student shows up here when two or more exams average below 50%." /></Section>
-      </div>
-      <Section title="Exams"><ExamList exams={d.exams} teacher={!d.one} /></Section>
+      <PageHeader title="Exams" art={<RoadArt name="target" />} lead="How exams went in the last 30 days. Open a teacher, then a class." />
+      {d.teacher && <Path steps={[["All teachers", url()], [d.teacher.name, url(d.teacher.id)], ...(d.cls ? [[d.cls.name, url(d.teacher.id, d.cls.id)] as [string, string]] : [])]} />}
+      <Panel className="mb-10 grid gap-6 p-5 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-12">
+        <div className="flex items-center gap-5"><Ring value={d.average ?? 0} className="size-24 text-xl">{d.average === null ? <span className="text-muted">–</span> : undefined}</Ring><div><p className="font-medium">{d.average === null ? "No scores yet" : "Average score"}</p><p className="num text-sm text-muted">{plural(d.papers, "paper")} from {plural(d.given, "exam")}</p>{d.open > 0 && <p className="num text-sm text-brand-strong">{d.open} open now</p>}</div></div>
+        {d.papers > 0 && <ul className="grid gap-4 sm:grid-cols-3 sm:gap-6">{d.bands.map((b) => <li key={b.label}><p className="mb-1.5 flex justify-between gap-3 text-sm"><span>{b.label}</span><span className="num text-muted">{plural(b.count, "paper")}</span></p><Meter value={share(b.count)} label={`${b.label}: ${share(b.count)}%`} /></li>)}</ul>}
+      </Panel>
+      {!d.teacher ? <Section title="Teachers" className="mb-10">{d.teachers.length ? <Cards>{d.teachers.map((t) => <PlaceCard key={t.id} person id={t.id} name={t.name} photo={t.photo} href={url(t.id)} sub={`${plural(t.exams, "exam")} in 30 days`} foot={foot(t)}><Share100 label="Average score" value={t.average} /></PlaceCard>)}</Cards> : <Empty title="No teachers yet" />}</Section>
+        : !d.cls ? <>
+          <Section title="Classes" className="mb-10">{d.classes.length ? <Cards>{d.classes.map((c) => <PlaceCard key={c.id} id={c.id} name={c.name} href={url(d.teacher!.id, c.id)} sub={`${plural(c.students, "student")}, ${plural(c.exams, "exam")}`} foot={foot(c)}><Share100 label="Average score" value={c.average} /></PlaceCard>)}</Cards> : <Empty title="No classes yet" />}</Section>
+          {d.others.length > 0 && <Section title="Not for one class" className="mb-10"><ExamList exams={d.others} /></Section>}
+        </> : <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <Section title="Exams">{d.exams.length ? <ExamList exams={d.exams} /> : <Empty title="No exams for this class yet" />}</Section>
+          <Section title="Students">{d.students.length ? <List>{d.students.map((s) => <Row key={s.id} href={`/classes/${d.cls!.id}/people/${s.id}`} lead={<Avatar name={s.name} photo={photos.get(s.id)} />} title={s.name} sub={d.given ? `Took ${s.taken} of ${plural(d.given, "exam")}` : "No exam in 30 days"} end={s.average === null ? <span className="text-sm text-muted">No score</span> : <Score value={s.average} />} />)}</List> : <Empty title="No students yet" />}</Section>
+        </div>}
+      {!d.cls && <Section title="Low in exams"><HelpList people={d.low.slice(0, 6).map((s) => ({ ...s, photo: photos.get(s.id), sub: `${s.className}, ${plural(s.exams, "exam")}`, mark: `${s.average}% average` }))} tone="danger" empty="Nobody is falling behind" about="A student shows up here when two or more exams average below 50%." /></Section>}
     </>
   );
 }
-
-/** Attendance of the whole institute, by day, by teacher and by class. */
-export async function ManagementAttendance({ teacher }: { teacher: string }) {
-  const d = await attendanceHome(teacher), top = 100, last = d.days.length - 1;
-  return (
-    <>
-      <PageHeader title="Attendance" art={<RoadArt name="table" />} lead="Who comes to class, over the last 30 days." />
-      <div className="mb-6"><TeacherPicker teachers={d.teachers} on={d.one?.id ?? ""} url={(t) => pageUrl("/attendance", { teacher: t })} /></div>
-      {!d.held ? <Empty title="No attendance taken yet">Numbers show up here once teachers take attendance.</Empty> : <>
-        <Panel className="mb-10 grid gap-6 p-5 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-10">
-          <div className="flex items-center gap-4 lg:flex-col lg:justify-center lg:text-center"><Ring value={d.percent ?? 0} className="size-24 text-xl lg:size-32 lg:text-2xl" /><p className="text-muted">came, in {plural(d.held, "class", "classes")}</p></div>
-          <div><h2 className="mb-4 text-base!">Day by day</h2><ol className="flex h-36 items-end gap-1 border-b border-line sm:gap-2">{d.days.map((x, i) => <li key={x.at} tabIndex={0} aria-label={`${new Date(x.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}: ${x.percent === null ? "no class" : `${x.here} of ${x.of} came`}`} className="flex h-full flex-1 flex-col items-center justify-end">{x.percent !== null && <span className="num mb-1 text-xs text-muted max-sm:hidden">{x.percent}%</span>}<span className={`grow-y block w-full max-w-9 rounded-t-md ${x.percent === null ? "bg-line" : i === last ? "bg-brand" : "bg-brand-pale"}`} style={{ height: x.percent === null ? "2px" : `${Math.max(4, (x.percent / top) * 84)}%` }} /></li>)}</ol><p className="mt-2 flex justify-between text-sm text-muted"><span>Two weeks ago</span><span>Today</span></p></div>
-        </Panel>
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <div className="space-y-10">
-            {!d.one && <Section title="By teacher"><List>{d.byTeacher.map((t) => <Row key={t.id} href={`/attendance?teacher=${t.id}`} lead={<Avatar name={t.name} photo={t.photo} />} title={t.name} sub={plural(t.held, "class", "classes") + " marked"} end={<Bar value={t.percent} />} />)}</List></Section>}
-            <Section title="By class"><List>{d.byClass.map((c) => <Row key={c.id} href={`/classes/${c.id}/people`} title={c.name} sub={`${plural(c.students, "student")}, ${plural(c.held, "class", "classes")} marked`} end={<Bar value={c.percent} />} />)}</List></Section>
-          </div>
-          <Section title={d.calls.length ? `Give a call (${d.calls.length})` : "Give a call"}><HelpList people={d.calls.slice(0, 20).map((s) => ({ ...s, sub: s.className, mark: s.missed >= 3 ? `Missed last ${s.missed}` : `${s.percent}% came` }))} tone="warn" empty="Everyone is coming" about="A student shows up here after missing three classes in a row, or coming to less than 75%." /></Section>
-        </div>
-      </>}
-    </>
-  );
-}
-const Bar = ({ value }: { value: number | null }) => value === null ? <span className="text-sm text-muted">None yet</span> : <span className="flex w-28 items-center gap-3 sm:w-36"><span className="flex-1"><Meter value={value} label={`${value}% came`} /></span><span className="num w-10 font-semibold">{value}%</span></span>;

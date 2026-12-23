@@ -4,10 +4,11 @@ import { Announcement, Attempt, Batch, ChatMessage, Exam, Register, User } from 
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { registerId } from "@/server/attendance";
-import { attendanceHome, managementHome, teacherList } from "@/server/management";
+import { attendanceHome, attendanceReport, examsReport, managementHome, teacherList } from "@/server/management";
 import { shareResources } from "@/server/actions/share";
 import { dayKey } from "@/lib/format";
 import { addDays } from "@/lib/attendance";
+import { readView } from "@/lib/attendance-view";
 
 const session = vi.hoisted(() => ({ user: null as unknown }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -51,10 +52,41 @@ test("attendance is added up for each teacher, and only students who are still i
   await Promise.all([0, 1, 2].map((d) => save(py, d, [[asha, "absent"], [ravi, "offline"], [left, "absent"]])));
   await Promise.all([save(web, 0, [[ravi, "online"]]), save(web, 3, [], false), save(py, 45, [[ravi, "absent"]])]);
   const all = await attendanceHome();
-  expect(all).toMatchObject({ here: 4, of: 10, percent: 40, held: 4 }); expect(all.calls.map((c) => [c.name, c.missed])).toEqual([["Asha", 3]]);
-  expect(all.byTeacher.map((t) => [t.name, t.percent, t.held])).toEqual([["Kavita", 33, 3], ["Other", 100, 1]]); expect(all.days.at(-1)).toMatchObject({ here: 2, of: 4 });
-  expect(await attendanceHome(other.id)).toMatchObject({ percent: 100, calls: [], byClass: [{ name: "Web", percent: 100 }] });
+  expect(all).toMatchObject({ here: 4, of: 10, percent: 40, held: 4, away: 1 }); expect(all.calls.map((c) => [c.name, c.missed])).toEqual([["Asha", 3]]);
+  expect(await attendanceHome(other.id)).toMatchObject({ percent: 100, calls: [], away: 0 });
   expect((await teacherList()).map((t) => t.name)).toEqual(["Kavita", "Other"]);
+});
+
+test("the attendance page counts from saved registers, and every filter narrows every number", async () => {
+  await mongoose.connection.dropDatabase();
+  const [kavita, other, asha, ravi, left] = await Promise.all([make("teacher", "Kavita"), make("teacher", "Other"), make("student", "Asha Rao"), make("student", "Ravi (B)"), make("student", "Left")]);
+  await User.updateOne({ _id: ravi.id }, { $set: { rollNumber: "TPS102" } });
+  const now = new Date(), today = dayKey(now), every = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: "00:00", end: "00:01" }));
+  const klass = (name: string, who: ReadyUser, students: ReadyUser[], more: object = {}) => put(Batch, { name, code: name, teacherId: oid(who), students: students.map(oid), archivedAt: null, createdAt: new Date(+now - 200 * DAY), ...more });
+  const [py, web, , old] = await Promise.all([klass("Py", kavita, [asha, ravi], { slots: every, createdAt: new Date(+now - 5 * DAY) }), klass("Web", other, [ravi]), klass("Empty", other, []), klass("Old", kavita, [asha], { archivedAt: now })]);
+  const save = (c: Types.ObjectId, back: number, marks: [ReadyUser, string][], held = true) => Register.collection.insertOne({ _id: registerId(String(c), addDays(today, -back)), held, marks: marks.map(([w, mark]) => ({ student: oid(w), mark })) } as never);
+  await Promise.all([...[1, 2, 3].map((d) => save(py, d, [[asha, "absent"], [ravi, "offline"], [left, "absent"]])), save(py, 4, [], false), save(web, 1, [[ravi, "online"]]), save(web, 40, [[ravi, "absent"]]), save(web, 100, [[ravi, "absent"]]), save(old, 1, [[asha, "absent"]])]);
+  const see = (sp: Record<string, string> = {}) => attendanceReport(readView(sp, today), now), names = (d: { students: { name: string }[] }) => d.students.map((s) => s.name);
+
+  const all = await see();
+  // Marks of somebody who left still happened. The people listed are the ones in a class today. An archived class is not counted.
+  expect(all).toMatchObject({ here: 4, of: 10, percent: 40, held: 4, online: 1, change: 40, calls: 1, absent: 1, low: 1, untimed: 1 });
+  expect(all.students.map((s) => [s.name, s.call, s.missed, s.attended, s.held])).toEqual([["Asha Rao", true, 3, 0, 3], ["Ravi (B)", false, 0, 4, 4]]);
+  // Made five days ago: today and the first day were forgotten, and "no class" is not a forgotten day.
+  expect(all.unmarked.map((c) => [c.name, c.unmarked])).toEqual([["Py", [addDays(today, -5), today]]]); expect(all.missing).toBe(2);
+  expect(all.byTeacher.map((t) => [t.name, t.percent, t.held, t.unmarked])).toEqual([["Kavita", 33, 3, 2], ["Other", 100, 1, 0]]);
+  expect(all.chart).toHaveLength(30); expect(all.chart.at(-2)).toMatchObject({ here: 2, of: 4 }); expect(all.chart.at(-1)!.percent).toBeNull();
+
+  const web1 = await see({ teacher: other.id }); expect(web1).toMatchObject({ percent: 100, calls: 0, low: 0, missing: 0, teacher: { name: "Other" } }); expect(names(web1)).toEqual(["Ravi (B)"]); expect(web1.options.map((c) => c.name)).toEqual(["Empty", "Web"]);
+  // A class of another teacher is ignored instead of showing an empty page.
+  expect((await see({ teacher: other.id, class: String(py) })).cls).toBeNull(); expect((await see({ class: String(py) }))).toMatchObject({ cls: { name: "Py" }, held: 3, percent: 33 }); expect(await see({ teacher: "nobody", class: "x" })).toMatchObject({ percent: 40 });
+  for (const q of ["ravi (", "tps102"]) { const d = await see({ q }); expect(names(d)).toEqual(["Ravi (B)"]); expect(d).toMatchObject({ here: 4, of: 4, percent: 100, calls: 0, absent: 0 }); }
+  expect(await see({ q: ".*" })).toMatchObject({ students: [], of: 0, percent: null, missing: 0 });
+  expect(await see({ q: "ravi", class: String(web) })).toMatchObject({ here: 1, of: 1 });
+
+  const one = await see({ day: addDays(today, -1) }); expect(one).toMatchObject({ held: 2, here: 2, of: 4, calls: 0, absent: 1, missing: 0, change: null, chart: [] }); expect(one.students.map((s) => [s.name, s.mark])).toEqual([["Asha Rao", "absent"], ["Ravi (B)", null]]);
+  expect(await see({ days: "1" })).toMatchObject({ held: 0, percent: null, missing: 1 });
+  const long = await see({ days: "90" }); expect(long).toMatchObject({ held: 5, of: 11, change: null }); expect(long.chart).toHaveLength(13); expect(long.chart.reduce((n, w) => n + w.of, 0)).toBe(11); expect(long.chart[0]!.from).toBe(addDays(today, -89));
 });
 
 test("management shares by message or on a class stream, and nobody can send a false name or an unsafe link", async () => {
@@ -68,4 +100,25 @@ test("management shares by message or on a class stream, and nobody can send a f
   session.user = asha; expect((await shareResources({ students: [boss.id], items: ["/problems"] })).ok).toBe(false);
   session.user = kavita; expect((await shareResources({ students: [asha.id], items: ["/problems"] })).ok).toBe(false);
   expect(await ChatMessage.countDocuments()).toBe(1);
+});
+
+test("exams are counted for the institute, for one teacher and for one class, and a class only counts its own students", async () => {
+  await mongoose.connection.dropDatabase();
+  const [kavita, other, asha, ravi] = await Promise.all([make("teacher", "Kavita"), make("teacher", "Other"), make("student", "Asha"), make("student", "Ravi")]);
+  const batch = (name: string, code: string, who: ReadyUser, students: ReadyUser[]) => put(Batch, { name, code, teacherId: oid(who), students: students.map(oid), archivedAt: null });
+  const [py, web, his] = await Promise.all([batch("Py", "AAAAAA", kavita, [asha]), batch("Web", "BBBBBB", kavita, [ravi]), batch("His", "CCCCCC", other, [ravi])]);
+  const exam = (who: ReadyUser, batches: Types.ObjectId[]) => put(Exam, { title: "Test", subject: "Python", teacherId: oid(who), status: "published", startDate: new Date(Date.now() - DAY), endDate: null, duration: 30, batches });
+  const [both, open, theirs] = await Promise.all([exam(kavita, [py, web]), exam(kavita, []), exam(other, [his])]);
+  const paper = (examId: Types.ObjectId, who: ReadyUser, percentage: number, answers: object[] = []) => put(Attempt, { examId, studentId: oid(who), percentage, status: "submitted", submittedAt: new Date(), answers });
+  await Promise.all([paper(both, asha, 20), paper(both, asha, 40), paper(both, ravi, 90), paper(open, asha, 30), paper(theirs, ravi, 0, [{ needsReview: true }])]);
+
+  const all = await examsReport("", ""); expect(all).toMatchObject({ teacher: null, papers: 5, given: 3, average: 36 });
+  expect(all.teachers.map((t) => [t.name, t.exams, t.papers, t.average])).toEqual([["Other", 1, 1, 0], ["Kavita", 2, 4, 45]]);
+  const one = await examsReport(kavita.id, ""); expect(one.classes.map((c) => [c.name, c.exams, c.papers, c.average])).toEqual([["Py", 1, 2, 30], ["Web", 1, 1, 90]]);
+  expect(one.others.map((e) => e.id)).toEqual([String(open)]); expect(one.low).toMatchObject([{ name: "Asha", average: 35, className: "Py" }]);
+  // The class alone is enough to know the teacher, and Ravi's paper stays out of Asha's class.
+  const cls = await examsReport("", String(py)); expect(cls).toMatchObject({ teacher: { name: "Kavita" }, papers: 2, average: 30, given: 1, students: [{ name: "Asha", taken: 1, average: 40 }] });
+  // A paper that still waits for the teacher is nobody's score yet.
+  expect((await examsReport(other.id, String(his))).students).toMatchObject([{ name: "Ravi", taken: 1, average: null }]);
+  expect((await examsReport("nobody", "nothing")).teacher).toBeNull();
 });
