@@ -15,11 +15,12 @@ export const GROUPS: [name: string, slugs: string[]][] = [
   ["Data and AI", ["sql", "power-bi", "power-bi-dax", "pandas", "pyspark", "ai", "genai"]],
   ["For every programmer", FOUNDATIONS],
   ["Shipping and testing", ["devops", "api-testing"]],
-  ["Office and accounts", ["excel"]],
+  ["Office and accounts", ["excel", "tally"]],
 ];
 /** The little drawing each subject goes by, and what it is in words a beginner knows. */
 export const LOOKS: Record<string, [art: ArtName, plain: string]> = {
   excel: ["table", "From \"what is a cell?\" to finding out why a shop loses money. With real screenshots and a file to practise on."],
+  tally: ["books", "From \"why write it down?\" to a full month of a shop: accounts, vouchers, stock, GST and the balance sheet."],
   python: ["snake", "The friendliest first language. It reads almost like English."], java: ["cup", "The steady one that banks and big companies run on."], "java-advanced": ["rocket", "Everything between OOP and Spring Boot: strings, collections, threads and the web."], c: ["gear", "How a computer really works, one small step at a time."], cpp: ["blocks", "C with building blocks. Games and fast programs love it."],
   html: ["browser", "The bones of every web page."], css: ["palette", "The colours, the spacing and the beauty of a page."], javascript: ["bolt", "What makes a page move, answer and react."], react: ["network", "Build a big website out of small pieces you can use again."], "webdev-internals": ["server", "What really happens behind fetch(): APIs, the network under them, and the server inside."], "spring-boot": ["plant", "Java for the part of a website nobody sees."],
   pandas: ["panda", "Clean a messy table, find the answer in it and draw it. The first tools of every data analyst."], pyspark: ["bolt", "Too much data for one computer? Let many of them share the work."], sql: ["database", "Ask a database a question and get the exact answer."], "power-bi": ["chart", "Turn a boring sheet into a picture your boss understands."], "power-bi-dax": ["table", "The formulas behind Power BI: totals, shares and growth, in plain words."], ai: ["robot", "How a machine learns from examples, without magic."], genai: ["bubble", "What happens inside ChatGPT, and how to build with it."],

@@ -6260,5 +6260,518 @@
    }
   ],
   "minutes": 113
+ },
+ {
+  "slug": "tally",
+  "name": "Tally",
+  "chapters": [
+   {
+    "slug": "why-a-shop-writes-everything-down",
+    "title": "Why a Shop Writes Everything Down",
+    "about": "What accounting is, in the words of a small shopkeeper. No computer needed yet.",
+    "covers": [
+     "Meet Asha",
+     "What is a transaction?",
+     "The shop and the owner are two people",
+     "Why not just a notebook?",
+     "The road through these notes",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Accounts on paper",
+    "body": true
+   },
+   {
+    "slug": "what-a-shop-owns-and-owes",
+    "title": "What a Shop Owns, Owes, Earns and Spends",
+    "about": "Every account in the world falls into five families. Learn them once, and half of Tally is easy.",
+    "covers": [
+     "Five families",
+     "Assets: what the shop owns",
+     "Liabilities: what the shop owes",
+     "Capital and drawings",
+     "Income and expenses",
+     "The rule that never breaks",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Accounts on paper",
+    "body": true
+   },
+   {
+    "slug": "debit-and-credit",
+    "title": "Debit and Credit, Without Fear",
+    "about": "The two most feared words in commerce are only names for left and right. Here is what they really do.",
+    "covers": [
+     "Every story has two sides",
+     "Left is debit, right is credit",
+     "Which side goes up?",
+     "Three steps for every entry",
+     "So why does the bank say “credited”?",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Accounts on paper",
+    "body": true
+   },
+   {
+    "slug": "the-three-golden-rules",
+    "title": "The Three Golden Rules",
+    "about": "The old way to decide debit and credit. Teachers love it, interviewers ask for it, and it gives the same answer.",
+    "covers": [
+     "Two roads, one place",
+     "The rules",
+     "Use them on July",
+     "Do both roads always agree?",
+     "The words that confuse everyone",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Accounts on paper",
+    "body": true
+   },
+   {
+    "slug": "journal-ledger-and-trial-balance",
+    "title": "Journal, Ledger and Trial Balance",
+    "about": "Follow one month of entries on paper, from the diary to the final check. Tally does exactly this, only faster.",
+    "covers": [
+     "Three pages, one after the other",
+     "The journal is a diary",
+     "The ledger has one page per account",
+     "The trial balance is the check",
+     "What it can’t catch",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Accounts on paper",
+    "body": true
+   },
+   {
+    "slug": "profit-and-the-balance-sheet",
+    "title": "Profit, and the Balance Sheet",
+    "about": "Did the shop earn anything? And what is it worth today? Two reports answer these, and now you can make both.",
+    "covers": [
+     "Two questions, two reports",
+     "First, the goods still on the shelf",
+     "Gross profit, then net profit",
+     "The balance sheet",
+     "Profit isn’t cash",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Accounts on paper",
+    "body": true
+   },
+   {
+    "slug": "open-tallyprime",
+    "title": "Open TallyPrime, Free, and Find Your Way",
+    "about": "Which computer you need, how to learn without paying, and the handful of keys that move you around.",
+    "covers": [
+     "What TallyPrime is",
+     "Learn free, in Educational Mode",
+     "The Gateway of Tally",
+     "Around the screen",
+     "The mouse can sleep",
+     "Esc is your friend",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Start with TallyPrime",
+    "body": true
+   },
+   {
+    "slug": "create-a-company",
+    "title": "Create Your First Company",
+    "about": "A company in Tally is one set of books. Make one for Asha, box by box, and understand why each box is there.",
+    "covers": [
+     "A company is a new red book",
+     "Step by step",
+     "Passwords and the edit log",
+     "Features: press F11",
+     "Open, close, change",
+     "Where is my data?",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Start with TallyPrime",
+    "body": true
+   },
+   {
+    "slug": "groups",
+    "title": "Groups: the Right Shelf for Every Account",
+    "about": "Tally makes your reports by looking at groups. Choose the right one, and the profit is right.",
+    "covers": [
+     "Why a group matters so much",
+     "28 groups are ready",
+     "Direct or indirect?",
+     "All 28, for reference",
+     "Make a group of your own",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Start with TallyPrime",
+    "body": true
+   },
+   {
+    "slug": "ledgers",
+    "title": "Ledgers: Create Every Account You Need",
+    "about": "The ledger pages from the paper chapters, now in Tally. Make ten of them, one by one and then many at once.",
+    "covers": [
+     "A ledger is one account",
+     "The first one, step by step",
+     "The ten that Asha needs for July",
+     "Opening balance: when the shop is older than the software",
+     "Many at once",
+     "Forgot one in the middle of an entry?",
+     "Change and delete",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Start with TallyPrime",
+    "body": true
+   },
+   {
+    "slug": "contra-and-payment",
+    "title": "Vouchers: Contra F4 and Payment F5",
+    "about": "A voucher is one entry. Start with the two that move your own money and send it out.",
+    "covers": [
+     "What a voucher is",
+     "Which one do I need?",
+     "The date first",
+     "Contra: from one pocket to the other",
+     "Payment: money leaves",
+     "A good narration",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Vouchers",
+    "body": true
+   },
+   {
+    "slug": "receipt-and-journal",
+    "title": "Receipt F6 and Journal F7",
+    "about": "Money that comes in, and entries where no money moves at all.",
+    "covers": [
+     "Receipt: money comes in",
+     "Journal: nothing moves, but something is true",
+     "In a journal you must know Dr and Cr",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Vouchers",
+    "body": true
+   },
+   {
+    "slug": "purchase-and-sales",
+    "title": "Purchase F9 and Sales F8",
+    "about": "The two vouchers a shop uses most, first in their simplest form, without stock and without tax.",
+    "covers": [
+     "Sales is any sale, paid or not",
+     "Three faces of one voucher",
+     "Sell for cash",
+     "Sell on credit",
+     "Buy on credit",
+     "What belongs in Purchases, and what doesn’t",
+     "July is complete. Look at it!",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Vouchers",
+    "body": true
+   },
+   {
+    "slug": "returns-debit-and-credit-notes",
+    "title": "When Goods Come Back: Debit and Credit Notes",
+    "about": "The school returns four boxes, Asha returns bad pens. Two vouchers with confusing names, made simple.",
+    "covers": [
+     "A return is not a new sale",
+     "Credit note: a customer returns to us",
+     "Debit note: we return to a supplier",
+     "Enter them in Tally",
+     "Not only for returns",
+     "Two books, two names",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Vouchers",
+    "body": true
+   },
+   {
+    "slug": "finding-and-fixing-mistakes",
+    "title": "Find It, Fix It",
+    "about": "Everybody types wrong numbers. Learn where to look, how to correct safely, and what never to do.",
+    "covers": [
+     "The Day Book shows every entry",
+     "Look at one account",
+     "Drill down: from the total to the slip",
+     "Change, delete or cancel?",
+     "Who may change what?",
+     "Five checks before you go home",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Vouchers",
+    "body": true
+   },
+   {
+    "slug": "units-groups-and-stock-items",
+    "title": "Stock: Units, Groups and Items",
+    "about": "Teach Tally what is on your shelf, so it can count for you after every bill.",
+    "covers": [
+     "What stock means in Tally",
+     "A new company for this part",
+     "Units",
+     "Stock groups",
+     "Stock items",
+     "What does “cost” mean when the price changes?",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Stock and bills",
+    "body": true
+   },
+   {
+    "slug": "bills-with-items",
+    "title": "Bills With Items",
+    "about": "One bill, and the sales, the customer and the shelf are all up to date.",
+    "covers": [
+     "The item invoice",
+     "First, goods come in",
+     "Then, goods go out",
+     "A discount",
+     "Look at the shelf",
+     "Print it",
+     "Selling what you don’t have",
+     "Orders and challans",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Stock and bills",
+    "body": true
+   },
+   {
+    "slug": "godowns-and-counting-the-shelf",
+    "title": "Godowns, Counting and Ordering Again",
+    "about": "Where the goods are, whether they are really there, and when to buy more.",
+    "covers": [
+     "What is a godown?",
+     "Move goods from one place to another",
+     "Count the shelf for real",
+     "When should I buy more?",
+     "Goods with a date",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Stock and bills",
+    "body": true
+   },
+   {
+    "slug": "which-bill-is-unpaid",
+    "title": "Which Bill Is Unpaid?",
+    "about": "A customer pays 8,000. For which bill? Bill-by-bill keeps the answer, and tells you whom to call.",
+    "covers": [
+     "A balance is not enough",
+     "Four words for every amount",
+     "The list of dues",
+     "Old dues are dangerous dues",
+     "A friendly reminder",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Stock and bills",
+    "body": true
+   },
+   {
+    "slug": "what-gst-is",
+    "title": "GST, Explained With One Geometry Box",
+    "about": "Who pays this tax, why the shop only carries it, and how to read every word on a GST bill.",
+    "covers": [
+     "A tax that travels",
+     "Output tax and input tax",
+     "CGST, SGST, IGST",
+     "The rates",
+     "GSTIN, the 15 signs",
+     "Who has to register?",
+     "Price with GST or without?",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Tax",
+    "body": true
+   },
+   {
+    "slug": "gst-in-tallyprime",
+    "title": "GST in TallyPrime: Set It Up Once",
+    "about": "Four settings, and every bill works out its own tax. With a local bill and one to another state.",
+    "covers": [
+     "Four places to tell Tally about GST",
+     "1. The company",
+     "2. The tax ledgers",
+     "3. The items",
+     "4. The parties",
+     "A bill inside the state",
+     "A bill to another state",
+     "A purchase with GST",
+     "What a GST bill must show",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Tax",
+    "body": true
+   },
+   {
+    "slug": "gst-reports-and-returns",
+    "title": "GST Reports and Returns",
+    "about": "From a month of bills to the two forms, and how the tax is worked out to the last rupee.",
+    "covers": [
+     "What is a return?",
+     "Asha’s December, worked out",
+     "The order of the set-off",
+     "The entry at the end of the month",
+     "The reports in Tally",
+     "Three checks before the 11th",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Tax",
+    "body": true
+   },
+   {
+    "slug": "tds-basics",
+    "title": "TDS: Tax Cut Before You Pay",
+    "about": "Why a company pays a painter 49,500 for a bill of 50,000, and where the other 500 go.",
+    "covers": [
+     "The idea",
+     "Does Asha have to do this?",
+     "The common rates",
+     "The three steps in the books",
+     "In TallyPrime",
+     "The papers after that",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Tax",
+    "body": true
+   },
+   {
+    "slug": "bank-reconciliation",
+    "title": "Match Your Books With the Bank",
+    "about": "Tally says 89,318 and the bank says 87,676. Nobody is wrong. Find out why, line by line.",
+    "covers": [
+     "Two books about the same money",
+     "Four reasons for a difference",
+     "What do you do about each one?",
+     "In TallyPrime",
+     "The same December, in a table",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Bank, people and plans",
+    "body": true
+   },
+   {
+    "slug": "payroll-basics",
+    "title": "Payroll: Salary Without a Headache",
+    "about": "Three workers, one month, some days absent. From attendance to a payslip.",
+    "covers": [
+     "What is payroll?",
+     "Earned, taken off, in the hand",
+     "Three workers in December",
+     "The entries",
+     "In TallyPrime",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Bank, people and plans",
+    "body": true
+   },
+   {
+    "slug": "cost-centres-and-budgets",
+    "title": "Cost Centres and Budgets",
+    "about": "Two shops, one set of books. Which one earns? And are we spending more than we planned?",
+    "covers": [
+     "One total hides two stories",
+     "Use them",
+     "Budgets: a plan to compare with",
+     "Can it stop me?",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Bank, people and plans",
+    "body": true
+   },
+   {
+    "slug": "reading-the-reports",
+    "title": "Read the Reports Like an Owner",
+    "about": "Entering is half the job. Now learn to answer the questions an owner really asks.",
+    "covers": [
+     "Which report answers which question?",
+     "Make a report say more",
+     "Sales are up. Is that good?",
+     "Four numbers to know by heart",
+     "Where did the money go?",
+     "Tell it in three sentences",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Reports and finish",
+    "body": true
+   },
+   {
+    "slug": "backup-export-and-safety",
+    "title": "Backup, Export and Safety",
+    "about": "A computer can die tonight. Ten minutes of care, and the shop won’t even notice.",
+    "covers": [
+     "Why a backup?",
+     "Take one now",
+     "Restore it, at least once",
+     "Export to Excel",
+     "Who may see what?",
+     "A new financial year",
+     "Check yourself",
+     "Practice"
+    ],
+    "part": "Reports and finish",
+    "body": true
+   },
+   {
+    "slug": "project-one-month-of-a-shop",
+    "title": "Project: One Month of Asha’s Shop",
+    "about": "36 entries, from an empty company to the final balance sheet. Every answer is here to check yourself.",
+    "covers": [
+     "What you’ll do",
+     "Step 1: the company",
+     "Step 2: the ledgers",
+     "Step 3: the items",
+     "Step 4: the first half of the month",
+     "Step 5: the second half",
+     "Step 6: close the month",
+     "The answers",
+     "Now the real work",
+     "Go further"
+    ],
+    "part": "Reports and finish",
+    "body": true
+   },
+   {
+    "slug": "keys-errors-and-interview",
+    "title": "Keys, Errors and Interview Questions",
+    "about": "One page to print, the messages that stop beginners, and the questions that decide about the job.",
+    "covers": [
+     "The keys on one page",
+     "When something doesn’t work",
+     "Ten mistakes to forget",
+     "Interview: accounts",
+     "Interview: TallyPrime",
+     "Interview: GST and TDS",
+     "The test they give you",
+     "Practice",
+     "Where to go from here"
+    ],
+    "part": "Reports and finish",
+    "body": true
+   }
+  ],
+  "minutes": 122
  }
 ]

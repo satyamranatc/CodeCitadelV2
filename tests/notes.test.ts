@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ART } from "@/components/notes-art";
 import { NotesBody } from "@/components/notes-body";
+import { totalOf, type Line, type Side } from "@/components/tally-art";
 import { FOUNDATIONS, GROUPS, isNonIt, isReady, listOf, LOOKS, NON_IT_READY, notesFor, SUBJECTS } from "@/lib/notes";
 import { minutesOf } from "@/lib/reading-time";
 import { bodyFor } from "@/lib/notes-body";
@@ -68,6 +69,14 @@ describe("written notes", () => {
     for (const b of formulas) if (b.t === "code") { expect(b.sql.startsWith("="), b.sql).toBe(true); expect(b.print, b.sql).toBeTruthy(); expect(b.at, b.sql).toBeTruthy(); }
     for (const s of shots) { expect(existsSync(`public${s.src}`), s.src).toBe(true); expect(s.alt.length, s.src).toBeGreaterThan(30); for (const [x, y] of s.marks ?? []) for (const n of [x, y]) { expect(n, s.src).toBeGreaterThanOrEqual(0); expect(n, s.src).toBeLessThanOrEqual(100); } }
     for (const file of ["practice.xlsx", "shop-project.xlsx"]) { expect(existsSync(`public/notes/excel/${file}`), file).toBe(true); expect(JSON.stringify(all), file).toContain(`/notes/excel/${file}`); }
+  });
+  it("balance every Tally entry, statement and trial balance, and promise no screenshot", () => {
+    const arts = notesFor("tally")!.chapters.flatMap((c) => flat(bodyFor("tally", c.slug)!.blocks).flatMap((b) => (b.t === "art" ? [{ at: `${c.slug}: ${b.caption}`, name: b.name, data: b.data }] : [])));
+    const entries = arts.filter((a) => a.name === "entry"), sides = arts.filter((a) => a.name === "sides"), sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+    expect(entries.length).toBeGreaterThan(20); expect(sides.length).toBeGreaterThan(9);
+    for (const a of entries) { const { rows } = a.data as unknown as { rows: Line[] }; expect(sum(rows.map((r) => r[1])), a.at).toBe(sum(rows.map((r) => r[2]))); expect(rows.every((r) => !r[1] !== !r[2]), a.at).toBe(true); }
+    for (const a of sides) { const { left, right } = a.data as unknown as { left: Side; right: Side }; expect(totalOf(left), a.at).toBe(totalOf(right)); }
+    expect(arts.some((a) => a.name === "shot")).toBe(false);
   });
   it("keep the SQL subject in its own order", () => expect(notesFor("sql")!.chapters[0]!.slug).toBe("relational-dbms-basics"));
 });
