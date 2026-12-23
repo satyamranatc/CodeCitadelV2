@@ -78,6 +78,8 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
     <div ref={stage} className="relative flex h-full flex-col overflow-hidden bg-[#101418] text-white">
       <div className="flex min-h-13 shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:px-4 short:min-h-8 short:py-1">
         <span role="status" className={cx("flex items-center gap-2 text-sm", weak && on ? "text-[#f5c451]" : "text-white/75")}><Users className="size-4" aria-hidden />{status}</span>
+        {/* Up here and not over the picture, where it would hide the first lines of code. */}
+        {sharing && !sharing.me && <span className="flex min-w-0 items-center gap-1.5 truncate rounded-full bg-white/10 px-3 py-1 text-sm"><ScreenShare className="size-4 shrink-0" aria-hidden />{sharing.name.split(" ")[0]}’s screen</span>}
         {talking.length > 0 && <span className="flex min-w-0 items-center gap-1.5 truncate rounded-full bg-white/10 px-3 py-1 text-sm"><Volume className="size-4 shrink-0" aria-hidden />{talking.slice(0, 2).map((t) => t.name.split(" ")[0]).join(", ")}</span>}
         {raised.length > 0 && (canTeach ? raised.slice(0, 3).map((t) => <button key={t.id} type="button" title={`Lower ${t.name}’s hand`} onClick={() => lower(t.id)} className="flex min-w-0 cursor-pointer items-center gap-1.5 truncate rounded-full bg-[#f5c451] px-3 py-1 text-sm font-medium text-[#2b2005]"><Hand className="size-4 shrink-0" aria-hidden />{t.name.split(" ")[0]}<X className="size-3.5" aria-hidden /></button>)
           : <span className="flex min-w-0 items-center gap-1.5 truncate rounded-full bg-[#f5c451] px-3 py-1 text-sm font-medium text-[#2b2005]"><Hand className="size-4 shrink-0" aria-hidden />{raised.slice(0, 3).map((t) => (t.me ? "You" : t.name.split(" ")[0])).join(", ")}</span>)}
@@ -183,7 +185,6 @@ function Shared({ track, name }: { track: Moving; name: string }) {
   const [near, setNear] = useState(false), box = useRef<HTMLDivElement>(null);
   return <>
     <div ref={box} tabIndex={near ? 0 : undefined} aria-label={near ? `${name}’s screen` : undefined} className="size-full overflow-auto overscroll-contain" onDoubleClick={() => setNear(!near)}><div className={near ? "h-[220%] w-[220%]" : "size-full"}><Picture track={track} /></div></div>
-    <p className="pointer-events-none absolute top-2 left-3 max-w-[60%] truncate rounded-full bg-black/60 px-3 py-1 text-sm">{name}’s screen</p>
     <button type="button" aria-pressed={near} onClick={() => setNear(!near)} className="absolute top-2 right-3 min-h-8 cursor-pointer rounded-full bg-black/60 px-3 text-sm font-medium hover:bg-black/80">{near ? "Show all" : "Zoom in"}</button>
   </>;
 }

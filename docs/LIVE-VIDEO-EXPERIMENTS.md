@@ -40,11 +40,26 @@ Percent of one core; the Mac has eight, so 800% is everything. The first three r
 
 ## Tried in the real page
 
-12 students watching; raising and lowering a hand; a student's microphone; Mute everyone.
+All on one Mac, with test students in Chrome unless it says otherwise.
+
+| What | Result |
+|---|---|
+| Voices | The teacher is heard by all, a student is heard by the teacher and the others, nobody hears their own echo |
+| A cut connection, a reload, a second tab | The student is back in about 2 seconds. When the teacher reloads, students are told so and come back by themselves |
+| A second teacher shares, and the first takes it back | Works |
+| Floating window, its own window, Lab, Questions, chat | One connection all the time, the picture keeps moving on other pages |
+| End class | Everybody's video closes at once. Before this check, the teacher's screen stayed shared for some seconds |
+| A real Chrome tab with code, 12 students | 45% of one core, 9.1 Mbps upload in all, 2560 x 1306, 7 pictures a second |
+| One student on 500 kbps | That student gets 2 pictures a second and loses about 6% of the sound. The other three notice nothing |
+| 3% of everything lost | 5 to 6 pictures a second for the others, about 2% of the sound lost |
+| The teacher sends only 2.5 Mbps, 4 students | 3 to 5 sharp pictures a second, sound fine, "Your internet is weak" is shown. Normal again by itself |
+| Safari's engine on macOS 26.2, laptop and phone size | Watching works, 2560 x 1306 |
+| A class through LiveKit, after its code moved to `live-kit.tsx` | Sharing, camera circle, hands, Mute everyone, floating window and End class work |
+
+Slow internet was made on the Mac itself, by leading the video through a small program that limits speed and drops pieces.
 
 ## Not tried yet
 
-- Real phones, Safari, Firefox, Windows, mobile data, and a real home upload. 12 students may need 15 to 18 Mbps while code scrolls.
-- Hearing the voices by ear (only the switches were checked), lost connections, reloading, the floating window, and a second teacher.
-- LiveKit classes after its code moved to `live-kit.tsx`. **Check this before merging.**
-- The Cloudflare relay. Sharing needs Chrome, Edge or our app.
+- A real iPhone, a real Android phone, Windows, Firefox, mobile data, and a real home upload. The picture above needed 9 Mbps for 12 students; a video or fast scrolling may need 15 to 18.
+- The Cloudflare relay with a real key. Only our side is tested (`tests/turn.test.ts`). Without it, some students on mobile data or office networks may not get the video.
+- Sharing from Safari or Firefox. Teachers need Chrome, Edge or our app.

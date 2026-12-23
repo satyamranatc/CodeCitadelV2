@@ -12,6 +12,7 @@ interface Setup { classId: string; me: string; name: string; canTeach: boolean; 
 const GATHER_MS = 1500, ANSWER_MS = 12_000, LATE_MS = 5000, TALK = 0.02;
 /** More than this waiting to go out means the picture is falling behind the voice. */
 const FULL = 500_000, EMPTY = 64_000;
+const ENDED = "The live class has ended.";
 const gathered = (pc: RTCPeerConnection) => new Promise<void>((done) => {
   if (pc.iceGatheringState === "complete") return done();
   const t = setTimeout(done, GATHER_MS);
@@ -140,6 +141,7 @@ export function directCall(o: Setup) {
         ch.onopen = () => {
           clearTimeout(never);
           // One person is in the video once. The newest tab wins.
+          hands.delete(l.id);
           for (const x of [...links.values()]) if (x !== l && x.id === l.id) { tell(x, { t: "moved" }); setTimeout(() => drop(x), 300); }
           roster = ""; sync();
         };
@@ -215,6 +217,7 @@ export function directCall(o: Setup) {
     else if (m.t === "mute") void setMic(false);
     else if (m.t === "lower") raisedByMe = false;
     else if (m.t === "moved") return finish(MOVED);
+    else if (m.t === "end") return finish(ENDED);
     else if (m.t === "bye") { if (up) drop(up); target = ""; people = []; receiver?.close(); receiver = null; listen(); return set("connecting", "Your teacher stepped out of the video. It comes back by itself."); }
     sync();
   };
@@ -237,9 +240,11 @@ export function directCall(o: Setup) {
     if (events || over) return;
     const es = events = new EventSource(`/api/live/${o.classId}/stream?tab=${tab}`);
     es.addEventListener("peer", (e) => meet(JSON.parse((e as MessageEvent<string>).data) as Signal));
+    // Sent once, when the class is over. The teacher's browser hears it first and tells the rest, who have no stream open.
+    es.onmessage = (e: MessageEvent<string>) => { if (!(JSON.parse(e.data) as { live: boolean }).live) { if (host) for (const l of links.values()) tell(l, { t: "end" }); finish(ENDED); } };
     es.onerror = () => { if (es.readyState === EventSource.CLOSED && events === es) { events = null; setTimeout(() => { if (host || !up || state !== "on") listen(); }, 4000); } };
   };
-  const finish = (text = "") => { if (over) return; if (text) { set("off", text); draw(); } close(); };
+  const finish = (text = "") => { if (over) return; if (text) { people = []; set("off", text); clearTimeout(drawing); draw(); } close(); };
 
   /** Twice a second is enough to see who is speaking and who can't keep up. */
   let turn = 0;
@@ -250,7 +255,7 @@ export function directCall(o: Setup) {
     const all = watching(), next = pace(load, all.filter((l) => l.behind).length, all.length), changed = next.step !== load.step;
     load = next; if (changed) { weak = load.step > 0; fitScreen(); }
   }, 500);
-  const bye = () => { if (host) for (const l of links.values()) tell(l, { t: "bye" }); };
+  const bye = () => { if (host && why !== ENDED) for (const l of links.values()) tell(l, { t: "bye" }); };
   window.addEventListener("pagehide", bye);
   const close = () => {
     if (over) return;

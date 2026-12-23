@@ -58,7 +58,7 @@ export interface Person { id: string; name: string; teacher: boolean; mic: boole
 /** What a student's browser may say to the teacher's. `id` is only listened to from somebody who teaches the class. */
 export type Up = { t: "hand" | "mic"; on: boolean } | { t: "key" } | { t: "lower"; id: string } | { t: "mute"; id: string };
 /** What the teacher's says back. `slow` means this one connection isn't keeping up. */
-export type Down = { t: "all"; people: Person[] } | { t: "lower" } | { t: "mute" } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" };
+export type Down = { t: "all"; people: Person[] } | { t: "lower" } | { t: "mute" } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" } | { t: "end" };
 export type Show = { codec: string; w: number; h: number } | { off: true };
 
 const parse = (raw: unknown, most: number): Record<string, unknown> | null => {
@@ -75,7 +75,7 @@ export function readUp(raw: unknown): Up | null {
 }
 export function readDown(raw: unknown): Down | null {
   const m = parse(raw, 60_000);
-  if (m?.t === "lower" || m?.t === "mute" || m?.t === "moved" || m?.t === "bye") return { t: m.t };
+  if (m?.t === "lower" || m?.t === "mute" || m?.t === "moved" || m?.t === "bye" || m?.t === "end") return { t: m.t };
   if (m?.t === "slow") return { t: "slow", on: m.on === true };
   if (m?.t !== "all" || !Array.isArray(m.people) || m.people.length > 200) return null;
   const people = (m.people as (Partial<Record<keyof Person, unknown>> | null)[]).flatMap((p) => (p && isId(p.id) && typeof p.name === "string" ? [{ id: p.id, name: p.name.slice(0, 80), teacher: p.teacher === true, mic: p.mic === true, speaking: p.speaking === true, hand: Number.isSafeInteger(p.hand) ? (p.hand as number) : 0 }] : []));
