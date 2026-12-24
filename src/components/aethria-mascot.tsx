@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { REACTS, SAYS } from "@/lib/aethria-fun";
 import { hourInIndia } from "@/lib/format";
 import { Behind, Costume, Effects, isMovie, MOVIES, SKIN, type Movie } from "./aethria-costumes";
+import { chime } from "./chime";
+import { askTilt, onTilt } from "./tilt";
 import { cx } from "./ui";
 
 /** `fly` is for the one that walks about the site: its face in the air, with the movement left to whoever carries it. */
@@ -82,31 +84,45 @@ export function AethriaBody({ mood, cap }: { mood: Mood; /** A sleeping cap inst
 /** A still-standing one for small places, such as beside the dots while Aethria writes. */
 export const AethriaMini = ({ className }: { className?: string }) => <span className={cx("inline-block shrink-0", className)}><AethriaBody mood="think" /></span>;
 
+/** An act asked for from outside. It begins when `n` changes. */
+export interface Cue { n: number; mood: Mood; ms: number; line: string }
+
 /**
  * Aethria in person. It watches the pointer and leans towards it, gets up to small things by itself, and answers what is done to it: a tap
  * on the star, the eye or the belly, a stroke, being picked up, shaken or thrown. It hangs on a spring, so it always comes home.
  */
-export function AethriaMascot({ className = "size-28", quiet = false }: { className?: string; /** No speech bubble. */ quiet?: boolean }) {
+export function AethriaMascot({ className = "size-28", quiet = false, stage = false, cue = null }: { className?: string; /** No speech bubble. */ quiet?: boolean; /** On the landing page: it leans with the phone, and what is done to it makes a sound, unless something around it makes the sounds. */ stage?: boolean | "silent"; cue?: Cue | null }) {
   const [mood, setMood] = useState<Mood>("calm"), [line, setLine] = useState(""), box = useRef<HTMLButtonElement>(null), night = useSyncExternalStore(never, late, () => false);
   // Everything that changes many times a second stays out of React.
   const me = useRef({ mood: "calm" as Mood, back: 0, hush: 0, seen: 0, taps: [] as number[], bag: [] as [Mood, number][], x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, down: null as null | { x: number; y: number; id: number }, dragged: false, turns: [] as number[], way: 0, px: 0, py: 0, pt: 0, frame: 0, last: 0, scared: 0, hold: 0 }).current;
   const set = (m: Mood) => { me.mood = m; setMood(m); };
   const act = (m: Mood, ms: number) => { clearTimeout(me.back); set(m); me.back = window.setTimeout(() => set("calm"), ms); };
+  /** The same for something a person did, so it may be heard. What it does by itself is always silent. */
+  const answer = (m: Mood, ms: number) => { act(m, ms); if (stage === true) chime(m === "gone" ? "poof" : m); };
   const say = (list: readonly string[]) => { setLine((l) => (list.length > 1 ? pick(list.filter((s) => s !== l)) : list[0]!)); clearTimeout(me.hush); me.hush = window.setTimeout(() => setLine(""), 5000); };
   /** Every antic once, in a new order, before any comes back. */
   const next = () => { if (!me.bag.length) me.bag = [...ANTICS].sort(() => Math.random() - 0.5); return me.bag.pop()!; };
   function swing(now: number) {
     const b = box.current, dt = Math.min(0.032, (now - me.last) / 1000 || 0.016), pull = me.down ? 420 : 150, drag = me.down ? 30 : 8; me.last = now;
     me.vx += ((me.tx - me.x) * pull - me.vx * drag) * dt; me.vy += ((me.ty - me.y) * pull - me.vy * drag) * dt; me.x += me.vx * dt; me.y += me.vy * dt;
-    const rest = !me.down && Math.abs(me.x) + Math.abs(me.y) < 0.4 && Math.abs(me.vx) + Math.abs(me.vy) < 6;
-    if (rest) me.x = me.y = me.vx = me.vy = 0;
-    if (b) b.style.transform = rest ? "" : `translate(${me.x.toFixed(1)}px, ${me.y.toFixed(1)}px) rotate(${Math.max(-28, Math.min(28, me.vx * 0.035)).toFixed(1)}deg)`;
+    const rest = !me.down && Math.abs(me.x - me.tx) + Math.abs(me.y - me.ty) < 0.4 && Math.abs(me.vx) + Math.abs(me.vy) < 6;
+    if (rest) { me.x = me.tx; me.y = me.ty; me.vx = me.vy = 0; }
+    if (b) b.style.transform = rest && !me.x && !me.y ? "" : `translate(${me.x.toFixed(1)}px, ${me.y.toFixed(1)}px) rotate(${Math.max(-28, Math.min(28, me.vx * 0.035)).toFixed(1)}deg)`;
     me.frame = rest || !b ? 0 : requestAnimationFrame(swing);
   }
   /** How often the pointer has turned back in the last moments: a stroke when it hovers, a shake when it holds. */
   function turned(dx: number, now: number) { const way = Math.abs(dx) < 2 ? 0 : Math.sign(dx); if (way && way !== me.way) { me.way = way; me.turns = [...me.turns.filter((t) => now - t < 1400), now]; } return me.turns.length; }
 
-  const live = useRef({ act, say, next, set }); useEffect(() => { live.current = { act, say, next, set }; });
+  const live = useRef({ act, answer, say, next, set, swing }); useEffect(() => { live.current = { act, answer, say, next, set, swing }; });
+  useEffect(() => { if (!cue) return; me.seen = Date.now(); live.current.answer(cue.mood, cue.ms); live.current.say([cue.line]); }, [cue, me]);
+  // A tilted phone is a tilted floor: it looks, leans and slides that way.
+  useEffect(() => { if (!stage) return; return onTilt((x, y) => {
+    const b = box.current; if (!b || me.down) return;
+    if (Math.hypot(x, y) > 0.3) me.seen = Date.now();
+    b.style.setProperty("--lx", `${(x * 3).toFixed(1)}px`); b.style.setProperty("--ly", `${(y * 3.4).toFixed(1)}px`); b.style.setProperty("--lean", `${(x * 16).toFixed(1)}deg`);
+    me.tx = x * b.offsetWidth * 0.2; me.ty = y * b.offsetWidth * 0.05;
+    if (!me.frame && Math.abs(me.tx - me.x) + Math.abs(me.ty - me.y) > 0.6) { me.last = performance.now(); me.frame = requestAnimationFrame(live.current.swing); }
+  }); }, [stage, me]);
   useEffect(() => {
     me.seen = Date.now(); let timer = 0;
     const look = (e: PointerEvent) => {
@@ -130,13 +146,13 @@ export function AethriaMascot({ className = "size-28", quiet = false }: { classN
     return () => { clearTimeout(timer); clearTimeout(me.back); clearTimeout(me.hush); clearTimeout(me.hold); cancelAnimationFrame(me.frame); me.frame = 0; removeEventListener("pointermove", look); };
   }, [me]);
 
-  const love = () => { me.turns = []; act("love", 2400); say(REACTS.love); };
+  const love = () => { me.turns = []; answer("love", 2400); say(REACTS.love); };
   const move = (e: React.PointerEvent) => {
     const now = Date.now(), n = turned(e.movementX, now);
     if (!me.down) { if (n >= 5 && e.pointerType === "mouse" && me.mood !== "love") love(); return; }
     const dx = e.clientX - me.down.x, dy = e.clientY - me.down.y, far = Math.hypot(dx, dy);
     if (!me.dragged && far < 7) return;
-    if (!me.dragged) { me.dragged = true; me.turns = []; clearTimeout(me.hold); clearTimeout(me.back); set("held"); say(REACTS.held); }
+    if (!me.dragged) { me.dragged = true; me.turns = []; clearTimeout(me.hold); clearTimeout(me.back); set("held"); if (stage === true) chime("held"); say(REACTS.held); }
     if (still()) return;
     // It stretches less the further it is pulled, like something on elastic.
     const k = (170 * (1 - Math.exp(-far / 170))) / Math.max(1, far); me.tx = dx * k; me.ty = dy * k;
@@ -146,18 +162,19 @@ export function AethriaMascot({ className = "size-28", quiet = false }: { classN
     clearTimeout(me.hold); if (!me.down) return;
     me.down = null; me.tx = me.ty = 0; if (!me.dragged) return;
     const shaken = me.turns.length >= 5, fast = Math.hypot(me.vx, me.vy) > 900; me.turns = [];
-    if (shaken) { act("dizzy", 2600); say(REACTS.shaken); } else if (fast) { act("gone", 2300); say(REACTS.tossed); } else { act("hop", 1100); say(REACTS.dropped); }
+    if (shaken) { answer("dizzy", 2600); say(REACTS.shaken); } else if (fast) { answer("gone", 2300); say(REACTS.tossed); } else { answer("hop", 1100); say(REACTS.dropped); }
   };
   const tap = (e: React.MouseEvent) => {
+    if (stage) askTilt();
     if (me.dragged) { me.dragged = false; return; }
     if (me.mood === "love" && e.detail) return;
     const now = Date.now(), r = box.current!.querySelector("svg")!.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height, touched = e.detail > 0; me.seen = now; me.taps = [...me.taps.filter((t) => now - t < 2500), now];
-    if (me.taps.length >= 6) { me.taps = []; act("dizzy", 2600); return say(REACTS.dizzy); }
-    if (me.mood === "sleep") { act("startled", 900); return say(REACTS.woke); }
-    if (Math.random() < 1 / 30) { act("gold", 3200); return say(REACTS.gold); }
-    if (touched && fy < 0.2) { act("star", 1400); return say(REACTS.star); }
-    if (touched && fy > 0.4 && fy < 0.54 && fx > 0.33 && fx < 0.67) { act("wink", 1300); return say(REACTS.eye); }
-    const [m, ms] = next(); act(m, ms); say(m in REACTS ? REACTS[m as keyof typeof REACTS] : SAYS);
+    if (me.taps.length >= 6) { me.taps = []; answer("dizzy", 2600); return say(REACTS.dizzy); }
+    if (me.mood === "sleep") { answer("startled", 900); return say(REACTS.woke); }
+    if (Math.random() < 1 / 30) { answer("gold", 3200); return say(REACTS.gold); }
+    if (touched && fy < 0.2) { answer("star", 1400); return say(REACTS.star); }
+    if (touched && fy > 0.4 && fy < 0.54 && fx > 0.33 && fx < 0.67) { answer("wink", 1300); return say(REACTS.eye); }
+    const [m, ms] = next(); answer(m, ms); say(m in REACTS ? REACTS[m as keyof typeof REACTS] : SAYS);
   };
   return (
     <span className="relative inline-flex flex-col items-center select-none">

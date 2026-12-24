@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cableBetween, CABLES, PLACES, wayThrough, type Place } from "@/lib/packet";
+import { chime } from "./chime";
 import { cx } from "./ui";
 import "./packet-play.css";
 
@@ -31,6 +32,8 @@ export function PacketPlay() {
   const [cut, setCut] = useState<ReadonlySet<number>>(new Set()), [seen, setSeen] = useState(false);
   const root = useRef<SVGSVGElement>(null), packet = useRef<SVGGElement>(null);
   const trip = useRef<{ at: Place; to: Place | null; t: number; wait: number; back: boolean }>({ at: "you", to: null, t: 0, wait: 400, back: false });
+  /** A sound when the packet arrives, but only for the first time after a cable was touched. */
+  const listen = useRef(false);
   const way = wayThrough("you", "site", cut), used = new Set(way?.slice(1).map((p, n) => cableBetween(way[n]!, p)));
 
   useEffect(() => {
@@ -63,13 +66,18 @@ export function PacketPlay() {
       put(p.x, p.y - high * Math.abs(2 * t - 1) - Math.sin(t * Math.PI) * 16);
       if (s.t < 1) return;
       s.at = s.to; s.to = null; s.wait = s.at === "site" ? 900 : 120;
+      if (s.at === "site" && listen.current) { listen.current = false; chime("arrive"); }
       svg.querySelector(`[data-place="${s.at}"]`)?.animate([{ transform: "none" }, { transform: `translateY(${s.at === "site" ? -10 : 5}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [seen, still, cut]);
 
-  const flip = (n: number) => setCut((old) => { const now = new Set(old); if (!now.delete(n)) now.add(n); return now; });
+  const flip = (n: number) => {
+    const now = new Set(cut), mended = now.delete(n); if (!mended) now.add(n);
+    const open = wayThrough("you", "site", now); listen.current = Boolean(open);
+    setCut(now); chime(mended ? "mend" : open ? "cut" : "stuck");
+  };
   const says = !way ? "No way through. Tap a cut cable to mend it." : cut.size ? `The message still arrives, through ${LIST.format(way.slice(1, -1).map((p) => spot[p].name))}.` : "This is your message, on its way to a website. Tap a cable to cut it.";
 
   return (
@@ -95,7 +103,7 @@ export function PacketPlay() {
       </svg>
       <div className="mt-4 flex min-h-14 items-center justify-center gap-4 text-center">
         <p aria-live="polite" className="text-balance text-muted">{says}</p>
-        {cut.size > 0 && <button type="button" onClick={() => setCut(new Set())} className="min-h-11 shrink-0 rounded-lg px-3 font-medium text-brand-strong transition-colors hover:bg-brand-soft">Mend all</button>}
+        {cut.size > 0 && <button type="button" onClick={() => { setCut(new Set()); listen.current = true; chime("mend"); }} className="min-h-11 shrink-0 rounded-lg px-3 font-medium text-brand-strong transition-colors hover:bg-brand-soft">Mend all</button>}
       </div>
     </div>
   );

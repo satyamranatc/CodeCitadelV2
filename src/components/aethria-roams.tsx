@@ -10,6 +10,7 @@ import { MOVIES } from "./aethria-costumes";
 import { AethriaBody, type Mood } from "./aethria-mascot";
 import Link from "./link";
 import { known } from "./signed-in";
+import { onTilt } from "./tilt";
 import { X } from "./icons";
 import { cx } from "./ui";
 
@@ -86,7 +87,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
   const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {}), reading = useRef(false);
   useEffect(() => { done.current = onHome; });
   useEffect(() => {
-    const M = mover.current!, R = rise.current!, S = star.current!, size = innerWidth < 640 ? 58 : 70, stop = new AbortController(), playing = new Set<Animation>();
+    const M = mover.current!, R = rise.current!, S = star.current!, size = path === "/" ? (innerWidth < 640 ? 84 : 112) : innerWidth < 640 ? 58 : 70, stop = new AbortController(), playing = new Set<Animation>();
     const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0, telling = false;
     M.style.width = `${size}px`; M.style.height = `${size * FEET}px`;
     const look = (m: Mood) => { face = m; setMood(m); };
@@ -249,12 +250,14 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       if (frame) return;
       frame = requestAnimationFrame(() => { frame = 0; if (!at) return; const dx = e.pageX - at.x, dy = e.pageY - (at.y - size / 2), far = Math.max(50, Math.hypot(dx, dy)); M.style.setProperty("--lx", `${((dx / far) * 3).toFixed(1)}px`); M.style.setProperty("--ly", `${((dy / far) * 3.4).toFixed(1)}px`); M.style.setProperty("--lean", far < 260 ? `${((dx / 260) * 7).toFixed(1)}deg` : "0deg"); if (face === "sleep" && far < size) poke.current(); });
     };
+    // On the landing page it also leans with the phone.
+    const level = path === "/" ? onTilt((x, y) => { M.style.setProperty("--lx", `${(x * 3).toFixed(1)}px`); M.style.setProperty("--ly", `${(y * 3.4).toFixed(1)}px`); M.style.setProperty("--lean", `${(x * 16).toFixed(1)}deg`); }) : () => {};
     const press = (e: PointerEvent) => { if (!M.contains(e.target as Node)) { if (at?.el.contains(e.target as Node)) flee(); } }, key = (e: KeyboardEvent) => { if (e.key === "Escape" || isBusy()) flee(); };
     // The page can change under its feet: something opened, moved, or was scrolled away.
     const guard = setInterval(() => { if (leaving) return; if (isBusy()) return flee(); if (!at) return; const r = at.el.getBoundingClientRect(), y = at.y - scrollY; if (!at.el.isConnected || Math.abs(r.top - y) > 7 || y < ceiling + size * 0.5 || y > innerHeight - 6) flee(); }, 350);
     const o = { passive: true, signal: undefined } as const; addEventListener("pointermove", eyes, o); addEventListener("pointerdown", press, o); addEventListener("keydown", key); addEventListener("resize", flee);
     const begin = setTimeout(() => visit().then(() => done.current(), (e: unknown) => { if (!(e instanceof Gone)) { console.warn("[aethria]", e); done.current(); } }), 0);
-    return () => { clearTimeout(begin); stop.abort(); clearInterval(guard); clearTimeout(hushed); cancelAnimationFrame(frame); playing.forEach((a) => a.cancel()); removeEventListener("pointermove", eyes); removeEventListener("pointerdown", press); removeEventListener("keydown", key); removeEventListener("resize", flee); };
+    return () => { level(); clearTimeout(begin); stop.abort(); clearInterval(guard); clearTimeout(hushed); cancelAnimationFrame(frame); playing.forEach((a) => a.cancel()); removeEventListener("pointermove", eyes); removeEventListener("pointerdown", press); removeEventListener("keydown", key); removeEventListener("resize", flee); };
   }, [path]);
   // Only for the eye: somebody who listens to the page is never interrupted by it.
   return (

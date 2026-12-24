@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { AethriaShow } from "@/components/aethria-show";
 import { Citadel } from "@/components/citadel";
 import { ArrowDown, ArrowRight } from "@/components/icons";
 import Link from "@/components/link";
 import { PacketPlay } from "@/components/packet-play";
 import { RoadArt } from "@/components/roadmap-art";
+import { SoundButton } from "@/components/sound-button";
 import { Story } from "@/components/story";
 import { Tour } from "@/components/tour";
 import { buttonClass, LinkButton } from "@/components/ui";
@@ -135,6 +137,16 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className={`${WIDE} overflow-x-clip pt-20 sm:pt-28 lg:pt-32`}>
+        <div data-reveal>
+          <div className="text-center">
+            <h2 className={H2}>Meet Aethria</h2>
+            <p className="mx-auto mt-5 max-w-[46ch] text-balance text-lg text-muted sm:text-xl">An AI friend that lives in the app. Pick something it does, or just poke it.</p>
+          </div>
+          <AethriaShow />
+        </div>
+      </section>
+
       <section className={`${WIDE} ${GAP}`}>
         <div data-reveal className="rounded-[2rem] bg-sunken px-6 py-12 sm:px-14 sm:py-16">
           <h2 className={H2}>And a kind classroom</h2>
@@ -205,6 +217,7 @@ export default function Landing() {
           <LinkButton href="/verify" variant="secondary" className="shrink-0">Verify a certificate</LinkButton>
         </div>
       </section>
+      <SoundButton />
       <JsonLd graph={[
         { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, alternateName: ["CodeCitadel", "CodeCitadel The Prime Step"], description: DESCRIPTION, inLanguage: "en-IN", publisher: { "@id": `${SITE_URL}/#org` }, author: { "@id": `${SITE_URL}/#author` } },
         { "@type": "WebPage", "@id": `${SITE_URL}/#page`, url: `${SITE_URL}/`, name: SITE_NAME, isPartOf: { "@id": `${SITE_URL}/#website` }, about: { "@id": `${SITE_URL}/#org` }, inLanguage: "en-IN" },

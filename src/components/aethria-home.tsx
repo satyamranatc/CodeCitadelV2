@@ -14,8 +14,10 @@ export const remember = (m: Memory) => { try { localStorage.setItem(KEY, JSON.st
 
 const typing = (el: EventTarget | null) => el instanceof Element && Boolean(el.closest("input, textarea, select, [contenteditable='true'], .monaco-editor"));
 /** Somebody is busy with something that matters more: a window, a form, a video, a live class, or marking words to copy. */
-export const isBusy = () => document.hidden || typing(document.activeElement) || Boolean(document.querySelector("[role='dialog'], [role='alertdialog'], [role='menu'], [aria-busy='true']")) || [...document.querySelectorAll<HTMLMediaElement>("video, audio")].some((v) => !v.paused && !v.muted) || Boolean(getSelection()?.toString());
+export const isBusy = () => document.hidden || isHere() || typing(document.activeElement) || Boolean(document.querySelector("[role='dialog'], [role='alertdialog'], [role='menu'], [aria-busy='true']")) || [...document.querySelectorAll<HTMLMediaElement>("video, audio")].some((v) => !v.paused && !v.muted) || Boolean(getSelection()?.toString());
 
+/** On the landing page Aethria already stands on the tower and on its stage. While one of those is in view, no other comes out. */
+const isHere = () => [...document.querySelectorAll("[data-resident]")].some((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && el.checkVisibility({ visibilityProperty: true }); });
 /** Waits for a quiet moment, then lets Aethria out of the logo. Until then this is one timer. Typing "aethria" anywhere calls it. */
 export function AethriaHome() {
   const path = usePathname(), { at: live } = useLiveDock(), [out, setOut] = useState<string | null>(null);

@@ -7,3 +7,17 @@
 .rise + .rise > * { animation-delay: 110ms; }
 @keyframes screens { from { transform: translateY(56px) scale(0.86); } }
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { .screens { animation: screens linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; } } }
+
+/* Aethria on the tower. The square is the same one the castle's drawing fits itself into, so its feet stay on the top step at any size. */
+.guest-box { container-type: size; }
+.guest-square { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); pointer-events: none; }
+.guest-spot { position: absolute; left: 50%; bottom: 91.5%; width: clamp(6.5rem, 25%, 10rem); margin-left: calc(clamp(6.5rem, 25%, 10rem) / -2); }
+.guest-spot button { pointer-events: auto; }
+.guest-land { animation: guest-land 900ms cubic-bezier(0.5, 0, 0.3, 1) 2600ms backwards; }
+@keyframes guest-land { from { opacity: 0; transform: translateY(-46vh) scale(0.5, 1.5); } 25% { opacity: 1; } 72% { transform: translateY(6%) scale(1.14, 0.84); } 86% { transform: translateY(-5%) scale(0.96, 1.05); } }
+
+/* Its own stage further down: a light from above, and a ring that runs out when an act begins. */
+.show-stage { position: relative; display: grid; justify-items: center; padding-block: 1rem 2rem; isolation: isolate; }
+.show-light { position: absolute; z-index: -1; inset: -3.5rem 0 0; margin-inline: auto; width: min(100%, 26rem); background: linear-gradient(to bottom, transparent, var(--brand-pale) 88%, transparent); opacity: 0.6; clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%); mask-image: radial-gradient(75% 100% at 50% 100%, #000 30%, transparent); }
+.show-ring { position: absolute; z-index: -1; left: 50%; bottom: 2rem; width: 18rem; height: 5rem; margin-left: -9rem; border: 3px solid var(--brand-mid); border-radius: 50%; animation: show-ring 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes show-ring { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(1.35); } }
