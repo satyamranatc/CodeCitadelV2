@@ -131,7 +131,7 @@ export async function createPost(input: unknown) {
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
     const opened = user.role === "student" && quality({ text, code, image: saved }).ok;
-    if (opened) revalidatePath("/", "layout");
+    if (opened) revalidatePath("/(app)", "layout");
     return { message: opened ? "Posted. Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
   });
 }
@@ -400,6 +400,6 @@ export async function removeMember(input: unknown) {
 export async function markSeen() {
   return run([], z.object({}), {}, async (_d, user) => {
     await Member.updateOne({ _id: user.id }, { $set: { seenAt: new Date() } }, { upsert: true });
-    revalidatePath("/", "layout");
+    revalidatePath("/(app)", "layout");
   });
 }

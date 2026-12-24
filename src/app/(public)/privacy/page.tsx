@@ -46,7 +46,7 @@ export default function Privacy() {
         <p>They get only what their part of the job needs.</p>
         <Points of={[
           ["Auth0 and Google", "signing you in."],
-          ["Vercel and MongoDB", "running the website, storing its data and counting page visits. The count uses no cookies and never says whose page was opened."],
+          ["Vercel and MongoDB", "running the website and storing its data."],
           ["Cloudinary", "storing photos."],
           ["Groq and Google Gemini", "AI that gives feedback, answers questions, turns speech into text, and checks Community posts and photos before they go up."],
           ["Cartesia", "turning the AI interviewer’s words into a voice."],

@@ -57,7 +57,7 @@ export async function updateProfile(input: unknown) {
     if (d.bio !== undefined || d.link !== undefined) {
       await Member.updateOne({ _id: user.id }, { $set: { ...(d.bio !== undefined && { bio: d.bio }), ...(d.link !== undefined && { link: d.link }) } }, { upsert: true });
     }
-    revalidatePath("/", "layout");
+    revalidatePath("/(app)", "layout");
     return { message: "Profile saved" };
   });
 }
@@ -80,7 +80,7 @@ export async function uploadPhoto(input: unknown) {
     await User.updateOne({ _id: user.id }, { $set: { photo: url, photoCustom: true, photoHidden: false } });
     // The one it replaces is nobody's any more, so it doesn't stay behind. Only a photo of their own is ever removed.
     if (oldId) { const gone = await PostImage.findOneAndDelete({ _id: oldId, owner: user.id }).lean<{ cloud?: boolean }>(); if (gone?.cloud) await dropPhoto(oldId).catch((err: Error) => console.warn("[dp]", err.message)); }
-    revalidatePath("/", "layout");
+    revalidatePath("/(app)", "layout");
     return { message: "Profile photo updated", data: { url } };
   });
 }
@@ -89,7 +89,7 @@ export async function uploadPhoto(input: unknown) {
 export async function hidePhoto(input: unknown) {
   return run([], z.object({ hide: z.boolean() }), input, async ({ hide }, user) => {
     await User.updateOne({ _id: user.id }, { $set: { photoHidden: hide, ...(hide && { photo: "", photoCustom: false }) } });
-    revalidatePath("/", "layout");
+    revalidatePath("/(app)", "layout");
     return { message: hide ? "Your photo is hidden" : "Your photo is back" };
   });
 }

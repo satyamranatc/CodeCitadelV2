@@ -74,7 +74,7 @@ export async function tidy(input: unknown) {
 export async function readChat(input: unknown) {
   return run([], one.extend({ quiet: z.boolean().default(false) }), input, async ({ id, quiet }, user) => {
     const r = await Chat.updateOne({ _id: chatOf(user.id, id), people: user.id, [`unread.${user.id}`]: { $gt: 0 } }, { $set: { [`unread.${user.id}`]: 0 } }, { timestamps: false });
-    if (r.modifiedCount && !quiet) revalidatePath("/", "layout");
+    if (r.modifiedCount && !quiet) revalidatePath("/(app)", "layout");
   });
 }
 /** Takes back your own message, for both people. */
@@ -114,7 +114,7 @@ export async function setBlock(input: unknown) {
       await Block.updateOne({ _id: `${user.id}:${id}` }, { $setOnInsert: { by: user.id, who: id } }, { upsert: true });
       await Promise.all([Member.updateOne({ _id: user.id }, { $pull: { following: id } }), Member.updateOne({ _id: id }, { $pull: { following: user.id } }), Notice.deleteMany({ to: user.id, from: id }), Chat.updateOne({ _id: chatOf(user.id, id) }, { $set: { [`unread.${user.id}`]: 0 } })]);
     }
-    revalidatePath("/", "layout");
+    revalidatePath("/(app)", "layout");
     return { message: on ? "Blocked. They aren't told." : "Unblocked" };
   });
 }

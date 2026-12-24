@@ -1,7 +1,7 @@
 /** Who is on CodeCitadel and what they are doing, told from the address of the page alone. Pure, so it can be tested without a database. */
-export const BEAT_MS = 60_000;
+export const BEAT_MS = 120_000;
 /** Two beats and a little, so one lost request doesn't make somebody vanish. */
-export const HERE_MS = 150_000;
+export const HERE_MS = 270_000;
 /** How long someone stays in the "left a while ago" list. The database forgets them after that. */
 export const KEEP_SECONDS = 3600;
 export const APP_PATH = "app";

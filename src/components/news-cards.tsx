@@ -12,7 +12,9 @@ const DID = { like: "liked your post", reply: "replied to your post", follow: "f
 /** Where nothing may slide in: an exam or a battle needs quiet, and Activity already shows it. */
 const QUIET = /^\/(attempts\/|community\/activity|problems\/battle)/;
 /** Quick enough that a battle invitation still has a minute left when it arrives. */
-const EVERY = 20_000;
+const EVERY = 30_000;
+/** A page left open on a desk asks less often, until somebody touches it again. */
+const IDLE_MS = 3 * 60_000, IDLE_EVERY = 3 * 60_000, TOUCHES = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
 
 /** Someone did something with what you shared: their face, their words, and one tap to answer. */
 export function NewsCard({ n, close }: { n: NewsItem; close: () => void }) {
@@ -49,7 +51,7 @@ export function NewsCards({ onNews }: { onNews: (now: { unread?: number; mail?: 
   });
   useEffect(() => {
     if (quiet) return;
-    let since = "", timer: ReturnType<typeof setTimeout>, over = false, last = 0;
+    let since = "", timer: ReturnType<typeof setTimeout>, over = false, last = 0, touched = Date.now();
     const seen = new Set<string>();
     const look = async () => {
       clearTimeout(timer);
@@ -61,11 +63,13 @@ export function NewsCards({ onNews }: { onNews: (now: { unread?: number; mail?: 
         if (r?.status === 401 || r?.status === 403) return;
         if (r?.ok) { const d = (await r.json()) as News; if (over) return; since = d.at; const news = d.news.filter((n) => !seen.has(n.id)); news.forEach((n) => seen.add(n.id)); void show({ ...d, news }); }
       }
-      timer = setTimeout(look, EVERY);
+      timer = setTimeout(look, Date.now() - touched > IDLE_MS ? IDLE_EVERY : EVERY);
     };
     const back = () => { if (!document.hidden && Date.now() - last > EVERY / 2) void look(); };
+    const touch = () => { const slept = Date.now() - touched > IDLE_MS; touched = Date.now(); if (slept) back(); };
     timer = setTimeout(look, 4000); document.addEventListener("visibilitychange", back);
-    return () => { over = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
+    for (const t of TOUCHES) window.addEventListener(t, touch, { passive: true });
+    return () => { over = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); for (const t of TOUCHES) window.removeEventListener(t, touch); };
   }, [quiet]);
   return null;
 }

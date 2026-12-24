@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { fmtTimeShort, plural } from "@/lib/format";
-import { newer, type Signal } from "@/lib/live-sync";
+import { classSign, newer, type Signal } from "@/lib/live-sync";
 import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, sayLive, startLive, unsayLive } from "@/server/actions/live";
 import type { LiveRoom as Room, LiveState } from "@/server/live";
 import type { LiveCode, LiveCodes } from "@/server/live-lab";
@@ -24,6 +24,9 @@ import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
 import { usePeers } from "./use-peers";
 
+/** How long a student's direct line to the teacher must hold before the stream is let go, and how often the server is asked while it holds. */
+const HOLDS_MS = 3000, SURE_MS = 60_000, MARKS_MS = 8000;
+
 type Activity = Room["activities"][number];
 
 const fetcher = async (url: string) => { const r = await fetch(url, { signal: within(10_000) }); if (!r.ok) throw new Error(); return (await r.json()) as LiveState & { shared?: LiveCodes }; };
@@ -38,12 +41,14 @@ function merge(old: Shared | null, next: LiveCodes): Shared {
 const DRAW_MS = 80;
 /**
  * While a class is live, one open stream brings every change, and the code in its lab as people type.
- * Browsers that can reach each other also send code directly, which is quicker and costs the server nothing.
+ * Browsers that can reach each other also send code directly, which is quicker and costs the server nothing. A student whose
+ * line to the teacher's screen is open lets the stream go: an open stream keeps a server running for the whole class. That screen
+ * says when something changed, and the student's asks for it. If the line drops, the stream is opened again at once.
  * If a network blocks streams it asks every 5 seconds instead. Hidden tabs do neither, except the
  * teacher's: they show their code in another window, and still want to hear that someone has written.
  */
 function useLive(classId: string, me: string, canTeach: boolean, initial: LiveState) {
-  const [streaming, setStreaming] = useState(false), [shared, setShared] = useState<Shared | null>(null);
+  const [streaming, setStreaming] = useState(false), [direct, setDirect] = useState(false), [shared, setShared] = useState<Shared | null>(null);
   const inbox = useRef<LiveCodes[]>([]), drawing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const take = useCallback((next: LiveCodes) => {
     inbox.current.push(next);
@@ -57,20 +62,32 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
     if (!drawing.current) draw();
   }, []);
   useEffect(() => () => { clearTimeout(drawing.current); drawing.current = undefined; }, []);
-  const { data = initial, error, mutate } = useSWR(`/api/live/${classId}?lab=1`, fetcher, { refreshInterval: streaming ? 0 : 5000, fallbackData: initial, onSuccess: (d) => { if (d.shared) take(d.shared); } });
+  const { data = initial, error, mutate } = useSWR(`/api/live/${classId}?lab=1`, fetcher, { refreshInterval: streaming ? 0 : direct ? SURE_MS : 5000, fallbackData: initial, onSuccess: (d) => { if (d.shared) take(d.shared); } });
   const live = data.live, lab = data.live ? data.lab?.key ?? "" : "", host = data.live && data.host === me;
 
   const asking = useRef<ReturnType<typeof setTimeout>>(undefined), labNow = useRef(lab);
   // A student's screen says it has sent something. The stream usually brings it first, so this only asks when it hasn't.
-  const onNudge = useCallback(() => { asking.current ??= setTimeout(() => { asking.current = undefined; void mutate(); }, 500); }, [mutate]);
+  // To students the teacher's screen says the same, and they ask at slightly different times.
+  const onNudge = useCallback(() => { asking.current ??= setTimeout(() => { asking.current = undefined; void mutate(); }, canTeach ? 500 : 100 + Math.random() * 900); }, [mutate, canTeach]);
   // Only for the lab that is open now: a late message must not bring an old one back.
   const onCode = useCallback((key: string, c: LiveCode) => { if (key === labNow.current) take({ key, codes: [c] }); }, [take]);
   const peers = usePeers({ classId, me, host, on: live && (host || !canTeach), onCode, onNudge });
-  const meet = useRef(peers.meet), { tab } = peers;
+  const meet = useRef(peers.meet), { tab, nudge } = peers, lined = live && !canTeach && peers.ready.length > 0, sign = classSign(data);
+  useEffect(() => { if (host) nudge(); }, [host, nudge, sign]);
+  useEffect(() => {
+    if (!lined) return;
+    const t = setTimeout(() => setDirect(true), HOLDS_MS);
+    return () => { clearTimeout(t); setDirect(false); };
+  }, [lined]);
+  // Marks for code arrive a little after it is sent, and the teacher's screen doesn't say so while the question is open.
+  const marking = direct && data.live && data.activities.some((a) => a.mine?.pending);
+  useEffect(() => { if (!marking) return; const t = setInterval(() => void mutate(), MARKS_MS); return () => clearInterval(t); }, [marking, mutate]);
   useEffect(() => { meet.current = peers.meet; labNow.current = lab; });
 
   useEffect(() => {
     if (!live) return;
+    // One look after letting go, for anything that changed in between.
+    if (direct) return void mutate();
     let source: EventSource | undefined, silent: ReturnType<typeof setTimeout> | undefined, blocked = false;
     const stop = () => { clearTimeout(silent); source?.close(); source = undefined; setStreaming(false); };
     const start = () => {
@@ -86,7 +103,7 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
     start();
     document.addEventListener("visibilitychange", visible);
     return () => { document.removeEventListener("visibilitychange", visible); clearTimeout(asking.current); asking.current = undefined; stop(); };
-  }, [live, classId, mutate, take, tab, canTeach]);
+  }, [live, direct, classId, mutate, take, tab, canTeach]);
   return { data, error, mutate, shared, peers };
 }
 

@@ -145,7 +145,7 @@ export async function finishDeletion(input: unknown) {
     if (u && roleOf(u) !== "student" && u.role !== null) throw new UserError("Make this teacher a student first, then delete the account.");
     await eraseStudent(id, user.id);
     await deed(user, "Deleted an account whose owner asked for it"); // Without a name: they asked to be forgotten.
-    revalidatePath("/", "layout");
+    revalidatePath("/(app)", "layout");
     return { message: "Account deleted" };
   });
 }

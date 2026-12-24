@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applyPatch, makePatch, newer, readWire } from "@/lib/live-sync";
+import { applyPatch, classSign, makePatch, newer, readWire } from "@/lib/live-sync";
 const one = (content: string) => [{ name: "main.py", content }], two = (a: string, b: string) => [{ name: "a", content: a }, { name: "b", content: b }];
 
 test("any edit to one file survives being sent as a patch", () => {
@@ -26,4 +26,10 @@ test("a message from another browser is only used when ours could have sent it",
   expect(read(good)).toEqual(good); expect(read(patch)).toEqual(patch); expect(read({ t: "nudge", extra: 1 })).toEqual({ t: "nudge" });
   for (const bad of [null, 3, "x", [], {}, { t: "code" }, { ...good, files: null }, { ...good, files: [] }, { ...good, files: [null] }, { ...good, files: [{ name: 1, content: "a" }] }, { ...good, out: {} }, { ...good, rev: "5" }, { ...good, files: Array(21).fill(one("a")[0]) }, { ...good, files: two("a".repeat(150_000), "b".repeat(150_000)) }, { ...patch, p: null }, { ...patch, p: { f: 0, s: -1, d: 0, i: "" } }, { ...patch, p: { f: 0, s: 0, d: 0, i: 7 } }]) expect(read(bad)).toBeNull();
   expect(readWire("{")).toBeNull(); expect(readWire(new ArrayBuffer(4))).toBeNull();
+});
+test("students are told to look again when what they see changes, not at every vote", () => {
+  const open = { id: "q", open: true, responses: 1 }, d = { live: true, id: "s", title: "T", host: "t", presentCount: 3, lab: null, messages: [{ id: "m" }], activities: [open] };
+  expect(classSign({ ...d, presentCount: 4, activities: [{ ...open, responses: 2 }] } as typeof d)).toBe(classSign(d));
+  for (const next of [{ messages: [] }, { lab: { key: "k" } }, { activities: [{ ...open, open: false }] }, { activities: [] }, { host: "u" }, { live: false }]) expect(classSign({ ...d, ...next })).not.toBe(classSign(d));
+  const shut = { ...open, open: false }; expect(classSign({ ...d, activities: [{ ...shut, responses: 2 }] } as typeof d)).not.toBe(classSign({ ...d, activities: [shut] }));
 });

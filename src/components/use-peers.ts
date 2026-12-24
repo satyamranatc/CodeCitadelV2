@@ -10,7 +10,7 @@ import type { LiveCode } from "@/server/live-lab";
  * the road for anybody whose network refuses, so nothing here has to succeed.
  */
 const ICE: RTCConfiguration = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-const GATHER_MS = 1200, GIVE_UP_MS = 12_000, RETRY_MS = 15_000, TRIES = 4, BIG = 60_000;
+const GATHER_MS = 1200, GIVE_UP_MS = 12_000, RETRY_MS = 15_000, TRIES = 4, BIG = 60_000, /** By now the server has a program that was too large to send. */ SAVED_MS = 6000;
 interface Link { pc: RTCPeerConnection; ch?: RTCDataChannel; user: string; timer?: ReturnType<typeof setTimeout>; got?: { key: string; rev: number; files: LabFile[]; out: string } }
 
 /** The whole invitation in one message: waiting a moment for addresses costs less than posting each one. */
@@ -23,11 +23,11 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>((done) => {
 export function usePeers({ classId, me, host, on, onCode, onNudge }: { classId: string; me: string; /** This is the teacher's screen, which every student connects to. */ host: boolean; on: boolean; onCode: (key: string, c: LiveCode) => void; onNudge: () => void }) {
   const [tab] = useState(() => crypto.randomUUID()), [ready, setReady] = useState<string[]>([]);
   const links = useRef(new Map<string, Link>()), mine = useRef<{ key: string; rev: number; files: LabFile[]; out: string } | null>(null), calls = useRef({ onCode, onNudge });
-  const target = useRef(""), tries = useRef(0), retry = useRef<ReturnType<typeof setTimeout>>(undefined), connect = useRef<(to: string) => void>(() => {});
+  const target = useRef(""), /** When this screen last said it was the teacher's, by the server's clock. */ said = useRef(0), tries = useRef(0), retry = useRef<ReturnType<typeof setTimeout>>(undefined), big = useRef<ReturnType<typeof setTimeout>>(undefined), connect = useRef<(to: string) => void>(() => {});
   useEffect(() => { calls.current = { onCode, onNudge }; });
 
-  const count = useCallback(() => setReady([...new Set([...links.current.values()].filter((l) => l.ch?.readyState === "open").map((l) => l.user))]), []);
-  const post = useCallback((to: string, kind: Signal["kind"], sdp = "") => fetch(`/api/live/${classId}/peer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tab, to, kind, sdp }) }).then((r) => r.ok, () => false), [classId, tab]);
+  const count = useCallback(() => setReady([...new Set([...links.current.values()].filter((l) => l.ch?.readyState === "open" && l.pc.connectionState !== "disconnected").map((l) => l.user))]), []);
+  const post = useCallback((to: string, kind: Signal["kind"], sdp = "") => fetch(`/api/live/${classId}/peer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tab, to, kind, sdp }) }).then(async (r) => (r.ok ? ((await r.json()) as { at: number }).at : 0)).catch(() => 0), [classId, tab]);
   const drop = useCallback((id: string) => { const l = links.current.get(id); if (!l) return; links.current.delete(id); clearTimeout(l.timer); l.pc.close(); count(); }, [count]);
 
   const tell = (ch: RTCDataChannel | undefined, text: string) => { if (ch?.readyState === "open") try { ch.send(text); } catch { /* it is closing; the server's copy covers this */ } };
@@ -55,9 +55,9 @@ export function usePeers({ classId, me, host, on, onCode, onNudge }: { classId: 
     links.current.set(id, l);
     const gone = () => { if (links.current.get(id) !== l) return; drop(id); if (!host && target.current === id && tries.current++ < TRIES) { clearTimeout(retry.current); retry.current = setTimeout(() => connect.current(id), RETRY_MS); } };
     l.timer = setTimeout(gone, GIVE_UP_MS);
-    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") gone(); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") gone(); else count(); }; // gone quiet: the server brings everything until it is back
     return l;
-  }, [drop, host]);
+  }, [count, drop, host]);
 
   useEffect(() => {
     connect.current = (to) => void (async () => {
@@ -74,6 +74,8 @@ export function usePeers({ classId, me, host, on, onCode, onNudge }: { classId: 
   const meet = useCallback((s: Signal) => {
     if (!on || typeof RTCPeerConnection === "undefined") return;
     if (host) {
+      // The teacher has the class open on another screen too, and the last one opened is the one students follow. They go back to the stream, which tells them.
+      if (s.kind === "host" && said.current && s.at > said.current) for (const id of [...links.current.keys()]) drop(id);
       if (s.kind !== "offer" || s.to !== `${me}.${tab}`) return;
       return void (async () => {
         const l = make(s.from); // a student who reloaded has a new tab name; their old link ends by itself
@@ -95,13 +97,14 @@ export function usePeers({ classId, me, host, on, onCode, onNudge }: { classId: 
   useEffect(() => {
     if (!on || !host || typeof RTCPeerConnection === "undefined") return;
     // A hidden tab hears no introductions, so on coming back it says hello again. Students already connected ignore it.
-    const hello = () => { if (!document.hidden) void post("*", "host"); };
+    const hello = () => { if (!document.hidden) void post("*", "host").then((at) => { if (at) said.current = at; }); };
     hello();
     document.addEventListener("visibilitychange", hello);
     return () => document.removeEventListener("visibilitychange", hello);
   }, [on, host, post]);
-  useEffect(() => { const all = links.current; return () => { clearTimeout(retry.current); for (const id of [...all.keys()]) { const l = all.get(id)!; all.delete(id); clearTimeout(l.timer); l.pc.close(); } }; }, [on]);
+  useEffect(() => { const all = links.current; return () => { clearTimeout(retry.current); clearTimeout(big.current); for (const id of [...all.keys()]) { const l = all.get(id)!; all.delete(id); clearTimeout(l.timer); l.pc.close(); } }; }, [on]);
 
+  const nudge = useCallback(() => { for (const l of links.current.values()) tell(l.ch, JSON.stringify({ t: "nudge" } satisfies Wire)); }, []);
   /** Sends this person's code the moment it changes. Returns its version, for the copy that goes to the server. */
   const push = useCallback((key: string, files: LabFile[], out: string) => {
     const old = mine.current, rev = Math.max(Date.now(), (old?.rev ?? 0) + 1), p = old && old.key === key && old.out === out ? makePatch(old.files, files) : undefined;
@@ -110,9 +113,9 @@ export function usePeers({ classId, me, host, on, onCode, onNudge }: { classId: 
     const w: Wire = p && old ? { t: "patch", key, rev, from: old.rev, p } : { t: "code", key, rev, files, out }, text = JSON.stringify(w);
     // A very large program would hold up the small messages behind it. The server brings it instead.
     if (text.length < BIG) for (const l of links.current.values()) tell(l.ch, text);
+    else { clearTimeout(big.current); big.current = setTimeout(nudge, SAVED_MS); }
     return rev;
-  }, []);
-  const nudge = useCallback(() => { for (const l of links.current.values()) tell(l.ch, JSON.stringify({ t: "nudge" } satisfies Wire)); }, []);
+  }, [nudge]);
   return useMemo(() => ({ tab, ready, meet, push, nudge }), [tab, ready, meet, push, nudge]);
 }
 export type Peers = ReturnType<typeof usePeers>;

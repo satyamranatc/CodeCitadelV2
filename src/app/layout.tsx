@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { LOOK_SCRIPT } from "@/lib/reading-look";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Visits } from "@/components/visits";
 import { AethriaHome } from "@/components/aethria-home";
 import { Eyes } from "@/components/eyes";
 import { OutOfDate } from "@/components/out-of-date";
@@ -53,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <LiveDock />
         <Eyes />
         <AethriaHome />
-        <PresenceBeat /><SpeedInsights /><Visits />
+        <PresenceBeat />
         <Toasts />
       </body>
     </html>
