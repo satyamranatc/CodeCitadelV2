@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, Crystal, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -22,21 +22,21 @@ import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance", "Attendance", Hand], SHARE: Item = ["/share", "Share with students", Share];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], AETHRIA: Item = ["/companion", "Aethria", Crystal], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
     ["", [TALK, NEWS, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], MAIL]],
-    ["Learn", [COURSES, NOTES, PRACTICE, IDEAS]],
+    ["Learn", [AETHRIA, COURSES, NOTES, PRACTICE, IDEAS]],
   ],
-  tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS]]],
-  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
+  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
+  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
-    ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
+    ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER, AETHRIA]],
     ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/telegram", "Telegram", Send], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };

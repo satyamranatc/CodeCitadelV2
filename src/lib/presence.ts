@@ -47,6 +47,7 @@ export function doing(path: string): Doing {
     case "course": return look(c ? "Studying a chapter" : "Looking at a course", "learn", "path");
     case "notes": return { text: b ? `Reading notes: ${words(b)}${c ? `, ${words(c)}` : ""}` : "Choosing notes", area: "learn" };
     case "practice": return { text: b ? `Practising: ${words(b)}` : "Choosing practice", area: "practice" };
+    case "companion": return { text: "With Aethria", area: "practice" };
     case "communication": return { text: d || c ? "Practising speaking" : "In Communication", area: "practice" };
     case "interview-prep": return { text: "Preparing for an interview", area: "practice" };
     case "question-bank": return { text: "In the question bank", area: "work" };

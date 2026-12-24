@@ -11,6 +11,7 @@
     "predev": "npm run vision",
     "prebuild": "npm run vision",
     "dev": "next dev",
+    "dev:phone": "npm run vision && next dev --experimental-https --experimental-https-key certificates/phone-key.pem --experimental-https-cert certificates/phone.pem",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

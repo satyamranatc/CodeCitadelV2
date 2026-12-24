@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AethriaGuest, STRIKE } from "./aethria-guest";
 import { START, type View } from "./citadel-map";
 import { cx } from "./ui";
 import "./story.css";
@@ -20,7 +19,6 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
     if (saving || still) return;
     const view: View = { ...START }, stops: (() => void)[] = [];
     const strike = () => { view.strikes++; };
-    addEventListener(STRIKE, strike); stops.push(() => removeEventListener(STRIKE, strike));
     // Everything goes back to the start except the count of strikes, which only ever grows.
     const restart = () => { Object.assign(view, START, { strikes: view.strikes }); };
     let gone = false;
@@ -41,8 +39,8 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         tl.to(view, { turn: 0.5, tilt: -0.1, zoom: 1.32, rise: -0.9, duration: 1.1, ease: "power1.inOut" }, 0.15)
           .to(view, { turn: 1.05, tilt: -0.16, zoom: 1.4, rise: 1, duration: 1.1, ease: "power1.inOut" }, 1.35)
           .to(view, { turn: 0.4, tilt: 0.08, zoom: 1.12, rise: 1.6, duration: 1.2, ease: "power1.inOut" }, 2.55).to({}, { duration: 0.4 });
-        // Aethria flies off upwards, and the blocks ripple once more when the block reaches the top.
-        tl.to("[data-guest]", { autoAlpha: 0, y: -170, scale: 0.4, duration: 0.3, ease: "power2.in" }, 0.05).call(strike, [], 3.85);
+        // The blocks ripple once more when the block reaches the top.
+        tl.call(strike, [], 3.85);
         return restart;
       });
       // Phones scroll past it the normal way, and the block climbs meanwhile.
@@ -86,10 +84,9 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
             </div>
           ))}
         </div>
-        <div className="relative mx-auto guest-box mt-32 aspect-square w-full max-w-md lg:mt-0 lg:aspect-auto lg:h-[min(88dvh,52rem)] lg:max-w-none">
+        <div className="relative mx-auto mt-12 aspect-square w-full max-w-md lg:mt-0 lg:aspect-auto lg:h-[min(88dvh,52rem)] lg:max-w-none">
           <div className={cx("size-full transition-opacity duration-500", ready && "opacity-0")}>{castle}</div>
           <div ref={box} className={cx("pointer-events-none absolute inset-0 -inset-y-[32%] transition-opacity duration-500 lg:-inset-x-[22%] lg:-inset-y-[18%] lg:[mask-image:linear-gradient(to_right,transparent,black_12%)]", !ready && "opacity-0")} />
-          <AethriaGuest />
         </div>
       </div>
     </section>

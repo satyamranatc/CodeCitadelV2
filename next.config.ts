@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { createHash } from "node:crypto";
+import { lanAddresses } from "./src/lib/lan";
 import { ANDROID_APP } from "./src/lib/site";
 
 /**
@@ -45,6 +46,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lets a phone on the same Wi-Fi open the site while developing.
+  ...(!isProd && { allowedDevOrigins: lanAddresses() }),
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,

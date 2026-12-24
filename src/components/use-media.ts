@@ -32,6 +32,8 @@ interface RecorderCalls {
   part?: (audio: Blob) => void;
   /** Milliseconds until the answer is sent because they have stopped talking, or null when they go on. */
   ending?: (ms: number | null) => void;
+  /** How much silence means that they have finished, in milliseconds. A chat moves on sooner than an interview. */
+  patience?: number;
 }
 /** Records one answer at a time, and stops by itself when the person has finished talking. */
 export function useRecorder(wanted: RecorderCalls) {
@@ -54,7 +56,7 @@ export function useRecorder(wanted: RecorderCalls) {
     if (recorder.current || !(await ready()) || recorder.current) return;
     const s = mic.current!, sound = context.current!, type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
     s.getAudioTracks().forEach((t) => { t.enabled = true; });
-    const r = new MediaRecorder(s, { ...(type && { mimeType: type }), audioBitsPerSecond: 48_000 }), parts: Blob[] = [], began = Date.now(), listener = makeEar();
+    const r = new MediaRecorder(s, { ...(type && { mimeType: type }), audioBitsPerSecond: 48_000 }), parts: Blob[] = [], began = Date.now(), listener = makeEar(), end = calls.current.patience ?? QUIET.end;
     const all = () => new Blob(parts, { type: (r.mimeType || type || "audio/webm").split(";")[0] });
     ear.current = listener;
     const source = sound.createMediaStreamSource(s), meter = sound.createAnalyser(), data = new Uint8Array(1024); meter.fftSize = 2048; source.connect(meter);
@@ -68,8 +70,8 @@ export function useRecorder(wanted: RecorderCalls) {
       sent ||= Date.now();
       if (now.quiet < QUIET.pause) shown = false;
       if ((now.quiet >= QUIET.pause && !shown) || Date.now() - sent > 6000) { shown = now.quiet >= QUIET.pause; sent = Date.now(); if (parts.length) calls.current.part?.(all()); }
-      if (now.quiet >= QUIET.end) { if (r.state === "recording") r.stop(); }
-      else if (now.quiet >= QUIET.warn) { counting = true; calls.current.ending?.(QUIET.end - now.quiet); }
+      if (now.quiet >= end) { if (r.state === "recording") r.stop(); }
+      else if (now.quiet >= QUIET.warn) { counting = true; calls.current.ending?.(end - now.quiet); }
       else if (counting) { counting = false; calls.current.ending?.(null); }
     };
     const timer = setInterval(listen, 50), tick = setInterval(() => { const n = Math.floor((Date.now() - began) / 1000); setSeconds(n); if ((n >= SPEAK_SECONDS || (!spoke && n >= SILENT.end)) && r.state === "recording") r.stop(); }, 250);

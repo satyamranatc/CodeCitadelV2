@@ -53,12 +53,12 @@ export async function proxy(request: NextRequest) {
 /**
  * Left out because they don't need it, and each run costs CPU on the free plan:
  *  - /api routes read the encrypted session cookie themselves. Page visits keep that cookie fresh.
- *  - The landing page, practice, notes, the callback and hiring forms and llms.txt are the same for everybody and come from the CDN.
+ *  - The landing page, practice, notes, the callback and hiring forms, Aethria's room and llms.txt are the same for everybody and come from the CDN.
  *  - Prefetches, which are guesses about where someone may go next.
  */
 export const config = {
   matcher: [{
-    source: "/((?!api/|_next/|callback$|hire$|privacy$|terms$|delete-account$|(?:practice|notes)(?:/|$)|design/(?:face|photo)-|opengraph-image|llms(?:\\.txt|/)|logo|email/|favicon.ico|icon.svg|icon-|\\.well-known|apple-icon|manifest.webmanifest|sitemap.xml|robots.txt).+)",
+    source: "/((?!api/|_next/|callback$|hire$|aethria$|privacy$|terms$|delete-account$|(?:practice|notes)(?:/|$)|design/(?:face|photo)-|opengraph-image|llms(?:\\.txt|/)|logo|email/|favicon.ico|icon.svg|icon-|\\.well-known|apple-icon|manifest.webmanifest|sitemap.xml|robots.txt).+)",
     missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }],
   }],
 };

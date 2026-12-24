@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { AethriaMascot } from "@/components/aethria-mascot";
 import { AethriaShow } from "@/components/aethria-show";
 import { Citadel } from "@/components/citadel";
 import { ArrowDown, ArrowRight } from "@/components/icons";
@@ -37,6 +38,12 @@ const PROBLEMS = workbook.flatMap((s) => s.levels.flatMap((l) => l.problems)).le
 const SHOWN = ["python", "react", "sql", "genai", "devops", "excel"].flatMap((slug) => READY.filter((s) => s.slug === slug));
 
 /** A little of each, every day: a drawing, a name, one line and where it is. Programs are open to all; the rest need an account. */
+const IN_PERSON: [title: string, body: string][] = [
+  ["It teaches out loud", "Pick a topic. It explains one small step at a time, and writes code on a little board."],
+  ["It sees your fingers", "Answer a question with two fingers, show your palm to stop it, or nod for yes."],
+  ["Show it your notebook", "Hold up a diagram or an error, take one picture, and ask about it."],
+  ["It plays too", "Catch falling keywords, draw in the air, or let it stand on your hand."],
+];
 const signedIn = (path: string) => `/login?as=student&returnTo=${path}`;
 const DAILY: [art: ArtName, name: string, what: string, href: string][] = [
   ["snake", "Programs", `${PROBLEMS} questions, from printing your name to puzzles.`, "/practice"],
@@ -99,8 +106,9 @@ export default function Landing() {
         <Tour />
       </section>
 
-      <section className={`${WIDE} pt-12 lg:pt-28`}>
-        <div data-reveal className="rounded-[2rem] bg-brand-soft px-4 py-12 text-center sm:px-10 sm:py-16">
+      <section className={`${WIDE} pt-32 lg:pt-44`}>
+        <div data-reveal className="relative rounded-[2rem] bg-brand-soft px-4 py-12 text-center sm:px-10 sm:py-16">
+          <div data-resident className="card-guest"><AethriaMascot quiet stage className="w-full" /></div>
           <h2 className={H2}>Free notes, from friendly faces</h2>
           <p className="mx-auto mt-5 max-w-[46ch] text-balance text-lg text-muted sm:text-xl">{CHAPTERS} chapters in simple English, with drawings. No account needed.</p>
           <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-3 gap-y-6 md:grid-cols-6">{SHOWN.map((s, n) => (
@@ -144,6 +152,15 @@ export default function Landing() {
             <p className="mx-auto mt-5 max-w-[46ch] text-balance text-lg text-muted sm:text-xl">An AI friend that lives in the app. Pick something it does, or just poke it.</p>
           </div>
           <AethriaShow />
+          <p className="mt-10 text-center"><LinkButton href="/aethria" variant="secondary" className="min-h-13! px-6! text-lg">See Aethria in your room</LinkButton></p>
+        </div>
+        <div data-reveal className="mt-16 rounded-[2rem] bg-brand-soft px-6 py-12 sm:mt-24 sm:px-14 sm:py-16 lg:grid lg:grid-cols-[1fr_1.15fr] lg:items-center lg:gap-16">
+          <div>
+            <h2 className={H2}>Now talk to it, face to face</h2>
+            <p className="mt-5 max-w-[42ch] text-lg text-muted sm:text-xl">Open your camera and Aethria stands beside you. Ask a doubt out loud, in English or Hinglish, and it answers in its own voice.</p>
+            <p className="mt-8"><LinkButton href={signedIn("/companion")} className="min-h-13! px-6! text-lg">Sign in and say hi</LinkButton></p>
+          </div>
+          <dl className="mt-10 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:mt-0">{IN_PERSON.map(([title, body]) => <div key={title}><dt className="text-xl font-semibold">{title}</dt><dd className="mt-1.5 text-muted">{body}</dd></div>)}</dl>
         </div>
       </section>
 

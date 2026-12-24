@@ -121,7 +121,7 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   };
   addEventListener("pointermove", onMove, { passive: true });
 
-  // When Aethria last struck the tower. The blocks ripple half a second later, and one ripple runs out when the scene first appears.
+  // When the last strike was. The blocks ripple half a second later, and one ripple runs out when the scene first appears.
   let struck = -0.5, strikes = view.strikes, spin = 0;
   let frame = 0, last = 0, time = 0, shown = false, visible = true;
   const draw = (now: number) => {

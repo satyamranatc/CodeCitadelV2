@@ -15,7 +15,7 @@ export default function Privacy() {
   return (
     <article className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="text-3xl">Privacy policy</h1>
-      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 24 December 2026.</p>
+      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 25 December 2026.</p>
       <p className="mt-6">CodeCitadel is the online classroom of <a href={PRIME_STEP} className={a}>The Prime Step</a> Computer Classes, Indore, India. We keep what a classroom needs. We don&rsquo;t sell your information, and there are no ads.</p>
 
       <Part title="What we keep">
@@ -25,6 +25,7 @@ export default function Privacy() {
           ["How an exam was written", "In a watched exam we note things like leaving the exam screen, so a teacher can check it was fair."],
           ["Your practice", "Code you write, questions you solve, lessons and notes you read, and the time you spend learning. For class recordings, how much of each one you watched. Your teacher can see that."],
           ["Interviews, resumes and speaking", "The text of a resume you upload, your interview answers as text, and the reports made from them. Voice recordings are turned into text and not kept. If you turn the camera on in a practice interview, the video is looked at only inside your browser and is never sent to us."],
+          ["Talking with Aethria", "On the Aethria page your voice is turned into text to answer you, and the talk isn’t saved. The camera’s picture is looked at only on your device, to find your face, hands and body. A picture leaves your device only when you press the button to show Aethria something. An AI service reads it once, and we don’t keep it."],
           ["What you share", "Community posts, photos, replies, likes, your bio and who you follow. Other signed-in people can see these."],
           ["Private messages", "Only you and the other person can read them and see the photos in them. An AI service checks each photo for nudity, violence and abuse before it is sent. If one of you reports a message, our teachers see that message and a few before it. Messages are deleted after a year."],
           ["Telegram, if you connect it", "The number Telegram gives your chat with our bot, so we can send you news there. We don’t get your phone number. Send /stop to the bot, or disconnect it in Settings, and we forget it."],
@@ -49,7 +50,7 @@ export default function Privacy() {
           ["Vercel and MongoDB", "running the website and storing its data."],
           ["Cloudinary", "storing photos."],
           ["Groq and Google Gemini", "AI that gives feedback, answers questions, turns speech into text, and checks Community posts and photos before they go up."],
-          ["Cartesia", "turning the AI interviewer’s words into a voice."],
+          ["Cartesia", "turning the words of the AI interviewer, the speaking coach and Aethria into a voice."],
           ["Resend", "sending emails."],
           ["Telegram", "bringing you our messages, if you connect it."],
           ["Expo and Google Firebase", "carrying notifications to your phone."],

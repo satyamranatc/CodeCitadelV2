@@ -56,3 +56,6 @@ exam-expiry-backup.json
 
 # local generated docs / audits
 /PLATFORM_MAP.md
+
+# The https certificate for trying the site on a phone
+/certificates
