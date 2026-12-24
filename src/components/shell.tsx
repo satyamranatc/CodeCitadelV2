@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -37,7 +37,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER]],
-    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
+    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/telegram", "Telegram", Send], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */

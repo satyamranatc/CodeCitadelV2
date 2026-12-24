@@ -305,6 +305,9 @@ export interface ProjectBuildDoc { _id: string; idea: Id; user: Id; done: number
 export interface LessonDoc { id: string; section: string; title: string; video: string; seconds: number; notes: string; links: LinkItem[] }
 export interface CourseDoc { _id: Id; author: Id; topic: string; title: string; summary: string; level: 1 | 2 | 3; art: string; learn: string[]; published: boolean; told?: boolean; lessons: LessonDoc[]; createdAt: Date; updatedAt: Date }
 /** _id is "course:student". `last` is the lesson that was open and `place` how many seconds into it. */
+/** _id is the person. */
+export interface TelegramLinkDoc { _id: Id; chat: string; at: Date }
+export interface TelegramSendDoc { _id: Id; by: Id; name: string; to: string; text: string; people: number; sent: number; done: boolean; at: Date }
 export interface DeviceDoc { _id: string; user: Id; session: string; receipt: string; seenAt: Date }
 export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: string[]; last: string; place: number; doneAt: Date | null; at: Date }
 

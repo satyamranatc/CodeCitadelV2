@@ -396,6 +396,10 @@ export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; ki
 }, timestamps), "appsessions");
 /** _id is the address Expo gave this phone. `session` is the sign-in it belongs to, so signing out stops its notifications. `receipt` is asked about before the next one is sent. */
 export const Device = model<T.DeviceDoc>("Device", new Schema({ _id: String, user: ref("User"), session: String, receipt: { type: String, default: "" }, seenAt: Date }), "appdevices");
+/** Who pressed Start in our Telegram bot, what the office sent, and how much of each month ("2026-12") is used. */
+export const TelegramLink = model<T.TelegramLinkDoc>("TelegramLink", new Schema({ _id: Ref, chat: String, at: Date }), "telegramlinks");
+export const TelegramSend = model<T.TelegramSendDoc>("TelegramSend", new Schema({ by: Ref, name: String, to: String, text: String, people: num(), sent: num(), done: { type: Boolean, default: false }, at: Date }), "telegramsends");
+export const TelegramUse = model<{ _id: string; used: number }>("TelegramUse", new Schema({ _id: String, used: num() }), "telegramuse");
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({
   _id: String, count: num(), expiresAt: Date,
 }), "ratelimits");

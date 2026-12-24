@@ -20,6 +20,7 @@
     "email:art": "tsx scripts/email-art.ts",
     "app:art": "tsx scripts/app-art.ts",
     "db:indexes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/indexes.ts",
+    "telegram:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/telegram-setup.ts",
     "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts"
   },
   "engines": {
