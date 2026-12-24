@@ -50,13 +50,17 @@ test("an answer with no summary or no plan is refused", () => {
 });
 test("changed marks are noticed", () => { expect(basisOf([right, wrong])).not.toBe(basisOf([wrong, wrong])); });
 
-const row = (percentage: number, day: number, over: Partial<ReportRow> = {}): ReportRow => ({ id: String(day), title: `E${day}`, subject: "Python", kind: "Exam", percentage, score: percentage, total: 100, at: new Date(2026, 1, day).toISOString(), attemptNo: 1, pending: false, open: true, passed: percentage >= 40, correct: 5, wrong: 5, skipped: 0, seconds: 1200, minutes: 30, classAverage: null, feedback: false, ...over });
+const row = (percentage: number, day: number, over: Partial<ReportRow> = {}): ReportRow => ({ id: String(day), exam: String(day), practice: false, title: `E${day}`, subject: "Python", kind: "Exam", percentage, score: percentage, total: 100, at: new Date(2026, 1, day).toISOString(), attemptNo: 1, pending: false, open: true, passed: percentage >= 40, correct: 5, wrong: 5, skipped: 0, seconds: 1200, minutes: 30, classAverage: null, feedback: false, ...over });
 const me = { name: "A", roll: "", className: "" };
 test("the report leaves out unmarked exams and narrows to a subject", () => {
   const rows = [row(80, 3), row(40, 1), row(0, 4, { pending: true, passed: null }), row(90, 2, { subject: "Java" })], all = buildReport(me, rows, []), py = buildReport(me, rows, [], "Python");
   expect(all.totals).toMatchObject({ marked: 3, average: 70, best: 90, judged: 3 }); expect(all.rows[0]!.pending).toBe(true); expect(all.progress.map((p) => p.you)).toEqual([40, 90, 80]);
   expect(py.totals.average).toBe(60); expect(py.subjects).toEqual(["Java", "Python"]); expect(buildReport(me, rows, [], "Nope").subject).toBe("");
   expect(buildReport(me, [], []).totals).toMatchObject({ marked: 0, average: 0, best: 0 });
+});
+test("a second try never drags the average down, and practice exams stay out of it", () => {
+  const r = buildReport(me, [row(90, 3, { exam: "x", attemptNo: 2 }), row(30, 1, { exam: "x" }), row(10, 4, { practice: true })], []);
+  expect(r.totals).toMatchObject({ marked: 1, average: 90 }); expect(r.rows).toHaveLength(3); expect(r.progress.map((p) => p.you)).toEqual([30, 90]);
 });
 test("sentences need enough exams behind them", () => {
   expect(notesOn([row(20, 1)])).toEqual([]);

@@ -24,14 +24,25 @@ test("starters read what the question gives", () => {
 });
 
 const logic = (days: string[] = []): LogicSummary => ({ solved: days.length, total: 302, first: 0, tries: 0, week: 0, stages: [], langs: [], days });
-const base: PerformanceIn = { today: "2026-12-14", exams: [], waiting: 0, homework: [], missed: 0, came: null, cameDays: [], live: { answered: 0, right: 0, earned: 0, marks: 0 }, logic: logic(), code: [], read: [], pages: 0, interviews: [], posts: [], replies: [], lately: [] };
+const base: PerformanceIn = { today: "2026-12-14", exams: [], examDays: [], waiting: 0, tasks: [], lessonDays: [], homework: [], missed: 0, came: null, cameDays: [], live: { answered: 0, judged: 0, right: 0, earned: 0, marks: 0 }, logic: logic(), code: [], read: [], pages: 0, interviews: [], posts: [], replies: [], lately: [] };
 test("the overall score weighs only what has happened", () => {
   expect(PARTS.reduce((n, p) => n + p.weight, 0)).toBe(100);
   const none = buildPerformance(base); expect(none.overall).toBeNull(); expect(none.parts.find((p) => p.key === "exams")!.value).toBeNull();
-  // Exams 80 at 30, practice, study and community 0 at 25 in all.
-  expect(buildPerformance({ ...base, exams: [{ percentage: 80, at: "2026-12-01" }] }).overall).toBe(Math.round((80 * 30) / 55));
+  // Exams 80 at 30, practice, study and community 0 at 30 in all.
+  expect(buildPerformance({ ...base, exams: [{ percentage: 80 }], examDays: ["2026-12-01"] }).overall).toBe(Math.round((80 * 30) / 60));
   const p = buildPerformance({ ...base, homework: [{ score: 100, at: "2026-12-10" }], missed: 1, came: { held: 4, attended: 3 } }), of = (k: string) => p.parts.find((x) => x.key === k)!.value;
   expect(of("homework")).toBe(50); expect(of("attendance")).toBe(75); expect(p.next[0]!.key).toBe("practice");
+});
+test("designs, data tasks and practice exams count as practice, and interviews never touch the score", () => {
+  const tasks = [{ day: "2026-12-10", kind: "design" as const }, { day: "2026-12-11", kind: "data" as const }, { day: "2026-12-11", kind: "quiz" as const }, { day: "2026-10-01", kind: "quiz" as const }];
+  const p = buildPerformance({ ...base, tasks, logic: logic(["2026-12-12"]) }), of = (k: string) => p.parts.find((x) => x.key === k)!;
+  expect(of("practice")).toMatchObject({ value: Math.round((8 / 30) * 100), detail: "3 solved and 1 practice exam in 30 days" }); expect(of("study").value).toBe(15);
+  const spoken = buildPerformance({ ...base, tasks, logic: logic(["2026-12-12"]), interviews: [{ overall: 20, at: "2026-12-10", title: "Dev interview", href: "/x" }] });
+  expect(spoken.overall).toBe(p.overall); expect(spoken.interviews).toMatchObject({ count: 1, average: 20, best: 20 }); expect(p.interviews).toBeNull();
+});
+test("work still being marked is shown as turned in but not judged", () => {
+  const h = buildPerformance({ ...base, homework: [{ score: null, at: "2026-12-10" }, { score: 60, at: "2026-12-10" }] }).parts.find((x) => x.key === "homework")!;
+  expect(h).toMatchObject({ value: 60, detail: "2 of 2 turned in, 1 being marked" });
 });
 test("days add up from everything, and a run of days survives until tonight", () => {
   const p = buildPerformance({ ...base, code: [{ day: "2026-12-13", seconds: 600 }, { day: "2026-12-11", seconds: 30 }], read: [{ day: "2026-12-13", seconds: 120, pages: 2 }], logic: logic(["2026-12-12", "2026-12-12", "2026-11-01"]), posts: ["2026-12-13"] });

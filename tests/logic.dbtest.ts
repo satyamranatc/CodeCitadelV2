@@ -1,7 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { dayKey } from "@/lib/format";
-import { Attempt, Batch, Exam, Post, Register, Solve, User } from "@/lib/models";
+import { Attempt, Batch, Classwork, DataLab, Design, Exam, Post, Register, Solve, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { testsKey } from "@/lib/checks";
@@ -58,8 +58,42 @@ test("the report, the teacher's list and the leaderboard all read the same work"
   // A second report in the same second can't add a made-up hour.
   await addReading(asha.id, "python/loops", 120);
   const p = await performanceOf(asha), of = (k: string) => p.parts.find((x) => x.key === k)!.value;
-  expect([of("exams"), of("attendance"), of("practice"), of("study"), of("homework"), of("interviews")]).toEqual([80, 100, 3, 5, null, null]); expect(p.streak).toBe(1);
+  expect([of("exams"), of("attendance"), of("practice"), of("study"), of("homework")]).toEqual([80, 100, 3, 5, null]); expect(p.interviews).toBeNull(); expect(p.streak).toBe(1);
   const d = p.days.find((x) => x.day === today)!; expect(d).toMatchObject({ came: true, solved: 1, exams: 1, posts: 1 }); expect(d.read).toBeGreaterThanOrEqual(45); expect(d.read).toBeLessThan(51);
   expect(await logicStudents(kavita)).toMatchObject([{ name: "Asha", solved: 1 }]); expect(await logicStudents(other)).toEqual([]);
   expect((await leaderboard(kavita, String(c._id), true)).rows).toMatchObject([{ name: "Asha", points: 9, practice: 1 }]);
+});
+test("nothing a student did is left out: ended classes, the syllabus, designs, data tasks, practice exams and removed exams", async () => {
+  const [kavita, ravi] = await Promise.all([make("teacher", "Kavita"), make("student", "Ravi")]), at = (days: number) => new Date(Date.now() - days * 86_400_000), key = (days: number) => dayKey(at(days));
+  await User.collection.updateOne({ _id: new Types.ObjectId(ravi.id) }, { $set: { createdAt: at(90) } });
+  const evaluated = { score: 70, maxScore: 100, percentage: 70, grade: "B", summary: "", partScores: [], strengths: [], improvements: [] };
+  const batch = async (over: object) => (await Batch.create({ name: "B", code: String(new Types.ObjectId()).slice(-8), teacherId: kavita.id, students: [ravi.id], ...over } as object)) as unknown as { _id: Types.ObjectId };
+  const old = await batch({ archivedAt: at(1) }), now = await batch({ studentProgress: [{ studentId: ravi.id, assignmentSubmissions: [{ assignmentCode: "A1", status: "graded", evaluation: evaluated, submittedAt: at(2) }, { assignmentCode: "A2", status: "pending", submittedAt: at(1) }] }] });
+  const w = (await Classwork.create({ batch: old._id, createdBy: kavita.id, type: "assignment", title: "Old work", points: 10, status: "published", dueAt: at(3) } as object)) as unknown as { _id: Types.ObjectId };
+  await Submission.create({ classwork: w._id, batch: old._id, student: ravi.id, status: "returned", grade: 9, turnedInAt: at(4), returnedAt: at(3) } as object);
+  await Register.create({ _id: `${old._id}:${key(5)}`, held: true, marks: [{ student: ravi.id, mark: "present" }], by: kavita.id } as object);
+  await Design.create({ _id: `${ravi.id}:card`, user: ravi.id, task: "card", solvedAt: at(2), at: at(2) } as object); await DataLab.create({ _id: `${ravi.id}:sum`, user: ravi.id, track: "sql", task: "sum", solvedAt: at(2), at: at(2) } as object);
+  const exam = async (over: object) => (await Exam.create({ title: "E", subject: "Python", class: "x", teacherId: kavita.id, batches: [now._id], status: "published", startDate: at(9), totalMarks: 10, duration: 10, ...over } as object)) as unknown as { _id: Types.ObjectId };
+  const [level, gone] = await Promise.all([exam({ selfPractice: true, examType: "open", batches: [], level: 1 }), exam({})]);
+  const sat = (examId: Types.ObjectId, percentage: number) => Attempt.create({ studentId: ravi.id, examId, answers: [], score: percentage / 10, totalMarks: 10, percentage, status: "submitted", startedAt: at(2), submittedAt: at(2) } as object);
+  await sat(level._id, 10); await sat(gone._id, 60); await Exam.deleteOne({ _id: gone._id });
+  const p = await performanceOf(ravi), of = (k: string) => p.parts.find((x) => x.key === k)!;
+  expect(of("exams")).toMatchObject({ value: 60, detail: "1 result" }); expect(of("attendance").value).toBe(100);
+  // 9 of 10, and 70% from the syllabus. The one still being marked isn't judged.
+  expect(of("homework")).toMatchObject({ value: 80, detail: "3 of 3 turned in, 1 being marked" });
+  expect(of("practice")).toMatchObject({ value: 23, detail: "2 solved and 1 practice exam in 30 days" });
+  expect(Object.fromEntries(p.totals.map((t) => [t.name, t.value]))).toMatchObject({ "Exams finished": "1", "Practice exams": "1", "Assignments turned in": "3", "Designs made": "1", "Data Lab tasks": "1" });
+  // The Data Lab earns points on the board, like every other practice.
+  expect((await leaderboard(kavita, String(now._id), true)).rows).toMatchObject([{ name: "Ravi", practice: 2, designs: 1, tasks: 1, points: 2 }]);
+  // The best of all their classes: marks from the practice exam count, its percentage doesn't. The report says the same average.
+  expect((await leaderboard(kavita, undefined, false)).rows.find((r) => r.id === ravi.id)).toMatchObject({ exams: 1, levels: 1, examPoints: 1, average: null, points: 3 });
+});
+test("work that was due before someone came to a class isn't held against them", async () => {
+  const [kavita, zoya] = await Promise.all([make("teacher", "Kavita"), make("student", "Zoya")]), at = (days: number) => new Date(Date.now() - days * 86_400_000);
+  // An account that is older than the class.
+  const id = new Types.ObjectId(Math.floor(+at(100) / 1000).toString(16).padStart(8, "0") + String(new Types.ObjectId()).slice(8)); await User.collection.insertOne({ _id: id, name: "Zoya", email: `${id}@example.com`, role: "student" } as never);
+  const me2 = { ...zoya, id: String(id) }, c = (await Batch.create({ name: "C", code: String(new Types.ObjectId()).slice(-8), teacherId: kavita.id, students: [id] } as object)) as unknown as { _id: Types.ObjectId };
+  await Classwork.create([{ batch: c._id, createdBy: kavita.id, type: "assignment", title: "Before", status: "published", dueAt: at(20) }, { batch: c._id, createdBy: kavita.id, type: "assignment", title: "After", status: "published", dueAt: at(2) }] as object[]);
+  await Register.create({ _id: `${c._id}:${dayKey(at(10))}`, held: true, marks: [{ student: id, mark: "present" }], by: kavita.id } as object);
+  expect((await performanceOf(me2)).parts.find((x) => x.key === "homework")).toMatchObject({ value: 0, detail: "0 of 1 turned in" });
 });

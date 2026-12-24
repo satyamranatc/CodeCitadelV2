@@ -127,7 +127,7 @@ export interface Feedback {
 }
 /** todo: can be written now. busy: the AI is full, and this turns back into todo by itself. marking and later: not yet. none: nothing to show. Content can be there while a newer one is written. */
 export interface FeedbackView { state: "ready" | "working" | "todo" | "busy" | "failed" | "marking" | "later" | "none"; content: Feedback | null; at: At; /** Who to ask when something looks wrong. */ teacher?: string }
-export interface ReportRow extends ResultRow { kind: "Exam" | "Quiz"; passed: boolean | null; correct: number; wrong: number; skipped: number; seconds: number; minutes: number | null; classAverage: number | null; feedback: boolean }
+export interface ReportRow extends ResultRow { /** Which exam it was, so tries at the same one can be told apart. */ exam: string; /** Picked by the student from the practice levels, not given by a teacher. */ practice: boolean; kind: "Exam" | "Quiz"; passed: boolean | null; correct: number; wrong: number; skipped: number; seconds: number; minutes: number | null; classAverage: number | null; feedback: boolean }
 export interface Report {
   student: { name: string; roll: string; className: string }; subjects: string[]; subject: string; rows: ReportRow[];
   totals: { marked: number; average: number; best: number; passed: number; judged: number; correct: number; wrong: number; skipped: number; seconds: number };

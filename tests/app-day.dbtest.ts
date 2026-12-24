@@ -81,7 +81,7 @@ test("the phone gets its own day, and nobody else's", async () => {
   expect(book).toMatchObject({ closed: false, solved: 0, shown: 0, next: { half: false } });
   expect(book.levels[0]!.open).toBe(true); expect(book.levels.every((l) => l.open && !l.need)).toBe(true);
   const card = await see<A.Report>(asha, "report");
-  expect(card.whole!.parts).toHaveLength(8); expect(card.whole!.parts.reduce((n, x) => n + x.counts, 0)).toBeGreaterThanOrEqual(99);
+  expect(card.whole!.parts).toHaveLength(7); expect(card.whole!.parts.reduce((n, x) => n + x.counts, 0)).toBeGreaterThanOrEqual(99);
   expect((await see<A.Report>(asha, "report", "subject=Java")).whole).toBeUndefined();
 
   const open = await see<A.Work>(asha, `classes/${c}/classwork/${work}`), labs = await see<A.Labs>(asha, "labs");

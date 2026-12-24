@@ -7,6 +7,13 @@ const time = (r: ReportRow) => +new Date(r.at ?? 0);
 export const CLASS_MIN = 5;
 const CHART = 12;
 
+/** One row for each exam: the try with the most marks. */
+export function bestTries<T extends { exam: string; percentage: number }>(rows: T[]) {
+  const best = new Map<string, T>();
+  for (const r of rows) { const old = best.get(r.exam); if (!old || r.percentage > old.percentage) best.set(r.exam, r); }
+  return [...best.values()];
+}
+
 export type TopicIn = { subject: string; topics: { name: string; right: number; total: number }[] };
 /** The same topic from different exams is added together. Fewer than three questions is too little to judge. */
 export function mergeTopics(notes: TopicIn[]) {
@@ -63,13 +70,13 @@ export function notesOn(rows: ReportRow[]) {
 
 export function buildReport(student: Report["student"], everything: ReportRow[], notes: TopicIn[], wanted = ""): Report {
   const subjects = [...new Set(everything.map((r) => r.subject).filter(Boolean))].sort(), subject = subjects.includes(wanted) ? wanted : "";
-  const rows = everything.filter((r) => !subject || r.subject === subject).sort((a, b) => time(b) - time(a)), marked = rows.filter((r) => !r.pending), sum = (f: (r: ReportRow) => number) => marked.reduce((n, r) => n + f(r), 0);
+  const rows = everything.filter((r) => !subject || r.subject === subject).sort((a, b) => time(b) - time(a)), given = rows.filter((r) => !r.practice), tries = given.filter((r) => !r.pending), marked = bestTries(tries), sum = (f: (r: ReportRow) => number) => marked.reduce((n, r) => n + f(r), 0);
   const judged = marked.filter((r) => r.passed !== null);
   return {
     student, subjects, subject, rows,
     totals: { marked: marked.length, average: Math.round(mean(marked.map((r) => r.percentage))), best: Math.max(0, ...marked.map((r) => r.percentage)), passed: judged.filter((r) => r.passed).length, judged: judged.length, correct: sum((r) => r.correct), wrong: sum((r) => r.wrong), skipped: sum((r) => r.skipped), seconds: sum((r) => r.seconds) },
     bySubject: [...Map.groupBy(marked.filter((r) => r.subject), (r) => r.subject)].map(([name, l]) => ({ name, average: Math.round(mean(l.map((r) => r.percentage))), best: Math.max(...l.map((r) => r.percentage)), count: l.length })).sort((a, b) => b.average - a.average),
-    progress: marked.slice(0, CHART).reverse().map((r) => ({ id: r.id, title: r.title, at: r.at, you: r.percentage, classAverage: r.classAverage })),
-    topics: mergeTopics(notes.filter((n) => !subject || n.subject === subject)), notes: notesOn(rows),
+    progress: tries.slice(0, CHART).reverse().map((r) => ({ id: r.id, title: r.title, at: r.at, you: r.percentage, classAverage: r.classAverage })),
+    topics: mergeTopics(notes.filter((n) => !subject || n.subject === subject)), notes: notesOn(given),
   };
 }

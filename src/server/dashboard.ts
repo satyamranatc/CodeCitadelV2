@@ -49,7 +49,7 @@ export async function examsForStudent(user: ReadyUser) {
 export const resultsForStudent = cache(async (userId: string) => {
   const find = (m: typeof Attempt) => m.find({ studentId: userId, status: { $ne: "in-progress" } }).select("examId score totalMarks percentage submittedAt attemptNo status correctCount wrongCount skippedCount timeTaken answers.needsReview").lean<AttemptDoc[]>();
   const all = (await Promise.all([find(Attempt), find(AttemptArchive)])).flat().sort((a, b) => +new Date(b.submittedAt ?? 0) - +new Date(a.submittedAt ?? 0));
-  const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks duration kind").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
+  const exams = new Map((await Exam.find({ _id: { $in: all.map((a) => a.examId) } }).select("title subject passingMarks duration kind selfPractice").lean<ExamDoc[]>()).map((e) => [String(e._id), e]));
   return all.map((a) => ({ attempt: a, exam: exams.get(String(a.examId)) ?? null, pending: a.answers.some((x) => x.needsReview) }));
 });
 

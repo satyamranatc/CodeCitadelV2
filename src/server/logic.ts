@@ -14,7 +14,7 @@ import { studentIds, studentsTaught } from "./taught";
 interface Found { id: string; title: string; ask: string; tests: LabTest[]; stage: number; level: number; at: number }
 const ALL: Found[] = book.flatMap((s, stage) => s.levels.flatMap((l, level) => l.problems.map((p) => ({ ...p, stage, level }))).map((p, at) => ({ ...p, at })));
 const BY = new Map(ALL.map((p) => [p.id, p])), LEVELS = book.flatMap((s, stage) => s.levels.map((l, level) => ({ stage, level, ids: l.problems.map((p) => p.id) })));
-export const LOGIC_TOTAL = ALL.length;
+export const LOGIC_TOTAL = ALL.length, LOGIC_IDS = ALL.map((p) => p.id);
 /** For the homework picker: every level with its questions, and nothing that gives an answer away. */
 export const logicLevels = () => book.flatMap((s) => s.levels.map((l) => ({ name: `${s.name}: ${l.name}`, items: l.problems.map(({ id, title, ask }) => ({ id, title, ask })) })));
 /** Each stage with its questions, for counting. */
