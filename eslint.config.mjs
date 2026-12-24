@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     ".claude/**",
     // The face tracker's engine, copied here from its package before each build.
     "public/vision/**",
+    // React itself, packed by `npm run notes react` for the examples in the notes.
+    "public/react-live.js",
     // The phone app has its own packages and checks.
     "mobile/**",
     "desktop/**",
