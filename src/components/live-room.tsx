@@ -16,6 +16,7 @@ import { AskPop } from "./live-ask";
 import { LiveCheckIn } from "./live-check-in";
 import { WaitingRoom } from "./waiting-room";
 import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo } from "./live-dock-store";
+import { within } from "./live-call";
 import { ping } from "./ping";
 import { LabTab, type Shared } from "./live-lab";
 import { RoadArt } from "./roadmap-art";
@@ -24,7 +25,7 @@ import { usePeers } from "./use-peers";
 
 type Activity = Room["activities"][number];
 
-const fetcher = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(); return (await r.json()) as LiveState & { shared?: LiveCodes }; };
+const fetcher = async (url: string) => { const r = await fetch(url, { signal: within(10_000) }); if (!r.ok) throw new Error(); return (await r.json()) as LiveState & { shared?: LiveCodes }; };
 /** Everyone's latest code in the class lab. Opening another lab starts it again. */
 function merge(old: Shared | null, next: LiveCodes): Shared {
   const by = old?.key === next.key ? { ...old.by } : {};
@@ -88,9 +89,11 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
   return { data, error, mutate, shared, peers };
 }
 
+/** Left alone, each failed look waits twice as long as the one before, up to many minutes, and the class would start without the student. */
+const LOBBY_RETRY_MS = 4000;
 /** Before a class: the teacher starts it, and students wait. Both go to the room the moment it is live. */
 export function LiveLobby({ classId, teacherName, subject, schedule, video, canTeach, archived }: { classId: string; teacherName: string; /** The names of the class and what it teaches, for the quizzes. */ subject: string; schedule: string; /** Whether there is video as well as questions and the lab. */ video: boolean; canTeach: boolean; archived: boolean }) {
-  const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000 }), live = data?.live;
+  const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000, onErrorRetry: (_err, _key, _config, again, o) => void setTimeout(() => void again(o), LOBBY_RETRY_MS) }), live = data?.live;
   useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
   if (!canTeach && !archived) return <WaitingRoom teacherName={teacherName} schedule={schedule} subject={subject} />;
   return (

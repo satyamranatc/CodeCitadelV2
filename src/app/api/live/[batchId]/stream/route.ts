@@ -4,10 +4,11 @@ import { VIDEO_TAB } from "@/lib/live-direct";
 import { AuthError, ForbiddenError, requirePollingUser } from "@/lib/session";
 import { liveAccess } from "@/server/classes";
 import { viewLive } from "@/server/live";
-import { watchLive } from "@/server/live-hub";
+import { hearing, watchLive } from "@/server/live-hub";
 
 /** The free plan stops a function at 300 seconds, so each stream ends itself first and the browser reconnects. */
 export const maxDuration = 300;
+const HERE_MS = 5000;
 const lifetime = () => 240_000 + Math.random() * 40_000; // spread out, so a class doesn't reconnect all at once
 
 export async function GET(req: Request, { params }: RouteContext<"/api/live/[batchId]/stream">) {
@@ -23,7 +24,9 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
       start(out) {
         let open = true, last = "", leave = () => {};
         const write = (s: string) => { if (open) try { out.enqueue(text.encode(s)); } catch { close(); } };
-        const beat = setInterval(() => write(": still here\n\n"), 25_000), end = setTimeout(() => close(), lifetime());
+        // The video listens for these: a phone that changed networks, or a program that holds the stream back, looks open and says nothing.
+        const here = () => { if (hearing(id)) write("event: here\ndata: 1\n\n"); };
+        const beat = video ? setInterval(here, HERE_MS) : setInterval(() => write(": still here\n\n"), 25_000), end = setTimeout(() => close(), lifetime());
         close = () => {
           if (!open) return;
           open = false; clearInterval(beat); clearTimeout(end); leave();
@@ -36,6 +39,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
           if (video ? !data : next !== last) { last = next; write(`data: ${next}\n\n`); }
           if (!data) close();
         }, video ? { all: false, tell: () => {}, peer: `${user.id}.${tab}`, meet: (s) => write(`event: peer\ndata: ${JSON.stringify(s)}\n\n`) } : withCode ? { all: canTeach, tell: (c) => write(`event: code\ndata: ${JSON.stringify(c)}\n\n`), ...(tab && { peer: `${user.id}.${tab}`, meet: (s) => write(`event: peer\ndata: ${JSON.stringify(s)}\n\n`) }) } : undefined);
+        if (video) here();
         if (!open) leave(); // the class had already ended, so it closed before `leave` was known
         req.signal.addEventListener("abort", () => close());
       },

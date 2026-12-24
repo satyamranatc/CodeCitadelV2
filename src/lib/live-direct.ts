@@ -28,6 +28,24 @@ export function pace(was: { step: number; bad: number; good: number }, behind: n
   return { step: was.step, bad, good };
 }
 
+/** Where someone is on the way into the class. Also what the server writes down when it takes long, with no name beside it. */
+export const JOIN_STEPS = ["pass", "stream", "teacher", "send", "answer", "route"] as const;
+export type JoinStep = (typeof JOIN_STEPS)[number];
+/** What a student reads while they wait. The first try is quick, so it says nothing about trouble. */
+export function joinText(step: JoinStep, tries: number) {
+  if (step === "teacher" || step === "stream") return "Waiting for your teacher’s screen.";
+  if (step === "pass") return "The internet is slow. Still trying to open the live screen.";
+  if (tries < 2) return "Connecting to your teacher.";
+  if (step === "send") return "Your internet dropped for a moment. Trying again.";
+  if (step === "answer") return "Your teacher’s browser hasn’t answered yet. Trying again.";
+  return "This network isn’t letting you reach your teacher. Trying again. If it goes on, switch between Wi-Fi and mobile data.";
+}
+/** An answer comes in two or three seconds. Later tries wait longer, for a teacher whose computer or internet is slow. */
+export const answerWait = (tries: number) => Math.min(20_000, 5000 + 3000 * tries);
+export const retryWait = (tries: number) => Math.min(6000, 600 * 2 ** Math.min(5, tries));
+/** The name a browser gives one try at connecting. It is in every offer. */
+export const tryOf = (sdp: string) => /^a=ice-ufrag:(\S+)/m.exec(sdp)?.[1] ?? "";
+
 /** A picture is cut into pieces a data channel takes. The first byte of each says where it belongs. */
 const PIECE = 60_000, FIRST = 1, LAST = 2, KEY = 4, MOST = 8_000_000;
 export function cut(frame: Uint8Array, key: boolean): Uint8Array<ArrayBuffer>[] {

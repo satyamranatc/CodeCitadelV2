@@ -209,7 +209,7 @@ export interface LiveSessionDoc {
   /** A lab the teacher opened for this class. Everyone codes in their own copy, whose program id is `key`. `by` is the person whose copy the class sees. */
   lab?: { key: string; lang: string; task: string; openedAt: Date; by?: string } | null;
   /** When browsers were last introduced to each other, so the hub knows to look. */
-  signalAt?: Date;
+  signalAt?: Date; /** How many introductions were saved. */ signals?: number;
 }
 /** Something said in a live class. _id is "session:message", so one class's messages are read without another index. */
 export interface LiveMessageDoc { _id: string; by: Id; name: string; staff: boolean; text: string; at: Date }

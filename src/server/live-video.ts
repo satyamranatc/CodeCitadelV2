@@ -1,4 +1,6 @@
 import "server-only";
+import type { JoinStep } from "@/lib/live-direct";
+import { fault } from "@/lib/log";
 import { LiveSession } from "@/lib/models";
 import type { AnyId, LiveSessionDoc } from "@/lib/types";
 import { markLiveAttendance } from "./attendance";
@@ -27,3 +29,18 @@ export async function noteVideo(session: Pick<LiveSessionDoc, "_id" | "batch" | 
 const LONGEST_MS = 5 * 3600_000;
 /** The teacher is still there, teaching over video, even if nobody has asked or answered anything for a while. */
 export const stillTeaching = (id: AnyId) => LiveSession.updateOne({ _id: id, status: "live", startedAt: { $gt: new Date(Date.now() - LONGEST_MS) } }, { lastActivityAt: new Date() }, { timestamps: false });
+
+/** "Android, Chrome": enough to see that one kind of phone has trouble, and nothing that points at a person. */
+export function deviceOf(agent: string) {
+  const first = (all: [RegExp, string][]) => all.find(([like]) => like.test(agent))?.[1] ?? "other";
+  return `${first([[/iPhone|iPad/, "iPhone"], [/Android/, "Android"], [/Windows/, "Windows"], [/Macintosh/, "Mac"], [/Linux|CrOS/, "Linux"]])}, ${first([[/; wv\)|Instagram|FBAN|FBAV|WhatsApp/, "inside another app"], [/Edg/, "Edge"], [/SamsungBrowser/, "Samsung"], [/OPR/, "Opera"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]])}`;
+}
+/**
+ * Which step of joining kept somebody waiting. No name, id or address. The host keeps its log for a short time only, so real
+ * trouble is also counted where The Architect sees it. Waiting for a teacher who isn't there yet isn't trouble.
+ */
+export async function noteSlow(o: { step: JoinStep; tries: number; secs: number; inside: boolean; teacher: boolean; agent: string }) {
+  const who = `${o.teacher ? "teacher" : "student"} on ${deviceOf(o.agent)}`, relay = process.env.TURN_KEY_ID?.trim() ? "relay" : "no relay";
+  console.warn(`[live join] ${o.inside ? "in at last" : "slow"} step=${o.step} secs=${o.secs} tries=${o.tries} ${who}, ${relay}`);
+  if (!o.inside && o.step !== "teacher") await fault("live join", new Error(`Slow at "${o.step}": ${who}, ${relay}`));
+}

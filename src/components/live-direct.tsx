@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { joinText } from "@/lib/live-direct";
 import CitadelLiveScreen, { handUp, type ScreenProps } from "./citadel-live-screen";
 import { directCall, type CallNews } from "./direct-call";
-import { HERE_MS, REFUSED, shareRefused, tellPresence, type Call } from "./live-call";
+import { askPass, HERE_MS, REFUSED, shareRefused, tellPresence, type Call } from "./live-call";
 import { showCheer } from "./live-cheer";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 
@@ -18,9 +19,9 @@ function useDirectCall({ classId, me, host, canTeach }: LiveClass): Call {
       // Waiting a moment lets a page that is drawn twice, or left at once, never connect.
       await new Promise((ok) => setTimeout(ok, 0)); if (gone) return;
       try {
-        const res = await fetch(`/api/classrooms/${classId}/live/token`, { method: "POST" }), d = (await res.json().catch(() => ({}))) as { ice?: RTCIceServer[]; name?: string; message?: string };
+        const d = await askPass<{ ice: RTCIceServer[]; name: string }>(classId, () => gone, () => setNews({ ...START, why: joinText("pass", 1), slow: true }));
         if (gone) return;
-        if (!res.ok || !d.ice) throw new Error(d.message ?? "The live screen didn’t open. Check your connection and try again.");
+        if (!d.ice) throw new Error("The live screen didn’t open. Check your connection and try again.");
         mine = call.current = directCall({ classId, me, name: d.name ?? "You", canTeach, host, ice: d.ice, hand: (name, id) => canTeach && handUp(name, id), stopped: (text) => toast(text), cheer: (k, name) => showCheer(k, name, canTeach),
           joined: () => { joined = true; if (!canTeach) tellPresence(classId, "joined", () => here.current?.told()); },
           news: (n) => { if (gone) return; if (n.state === "off" && n.why && !here.current) { toast(n.why); return closeLive(); } setNews(n); } });

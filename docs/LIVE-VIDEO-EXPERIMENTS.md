@@ -34,6 +34,8 @@ Percent of one core; the Mac has eight, so 800% is everything. The first three r
 - Vercel only introduces the browsers (`/api/live/[id]/peer`). Screen and voice then go straight from the teacher to each student, encrypted, and are never stored.
 - `screen-codec.ts` makes the picture once (H.264 on the chip, or VP8) and rebuilds it for students. `direct-call.ts` holds the connections, mixes the voices and connects again by itself. `live-direct.ts` has the rules: quality by class size, and checks on messages from other browsers.
 - A slow student is only sent less. When half the class is slow, everybody's picture gets smaller.
+- Nobody waits on something that has died. The stream speaks every 5 seconds; one that is silent for 12 is opened again, and meanwhile the browser asks `GET /api/live/[id]/peer`. Every request has a time limit, tries follow each other within seconds, and after 10 seconds the student gets **Try again now**.
+- A slow join is written down with its step and the kind of device, never the person: `[live join]` in the host's log, and counted on the admin's Activity page. Steps: `pass` (the token), `stream`, `teacher` (not there yet), `send` (the offer didn't leave), `answer` (the teacher's browser didn't answer), `route` (the two networks don't meet, which is what the relay below is for).
 - `live-kit.tsx` and `live-direct.tsx` feed the same screen, so the floating window, hands, Lab and Questions are shared.
 - A class of up to 40 goes direct, a larger one through LiveKit. It is decided when the class starts (`LiveSession.direct`).
 - Optional: `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` (Cloudflare, 1,000 GB free) for students whose network blocks direct connections.

@@ -39,7 +39,7 @@ function Picture({ track, mirror, className, shape }: { track: Moving; mirror?: 
  * around the site, and `small` is how it looks then. Students come in muted, and what nobody looks at isn't sent, which keeps laptops cool.
  */
 export default function CitadelLiveScreen({ at, small, window: own, pop, back, call }: ScreenProps & { call: Call }) {
-  const { name: className, canTeach } = at, { page, unread } = useLiveDock(), stage = useRef<HTMLDivElement>(null), { state, why, weak, tiles, silent, busy, cameras, mic, cam, share: screen, hand, lower, mute, cheer, hear, again } = call;
+  const { name: className, canTeach } = at, { page, unread } = useLiveDock(), stage = useRef<HTMLDivElement>(null), { state, why, slow, weak, tiles, silent, busy, cameras, mic, cam, share: screen, hand, lower, mute, cheer, hear, again } = call;
   const [full, setFull] = useState(false), [setup, setSetup] = useState(false), [pad, setPad] = useState(false), view = useView();
 
   useEffect(() => { const on = () => setFull(document.fullscreenElement === stage.current); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
@@ -116,6 +116,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
           </div> : cams.length > 0 ? <Faces all={cams.slice(0, MOST)} />
             : <Middle icon={state === "connecting" ? <span className="size-8 animate-spin rounded-full border-3 border-(--on)/20 border-t-(--on) motion-reduce:animate-none" /> : <Video className="size-8" aria-hidden />} title={state === "connecting" ? why ? className : "Opening the live screen" : canTeach ? "You’re live" : className}
               text={state === "connecting" ? why || "This takes a few seconds." : canTeach ? cameras ? "Your class can hear you. Share your screen or turn on your camera when you’re ready." : canShare ? "Share your screen when you’re ready. Your class hears you when your microphone is on." : "Your class can hear you. Phones can’t share their screen from a website, so open this class on a laptop for that." : "You can hear your teacher. Their screen shows up here when they share it."}>
+              {state === "connecting" && slow && <Button variant="secondary" onClick={again}>Try again now</Button>}
               {canTeach && on && <>{canShare && <Button disabled={busy} onClick={screen}><ScreenShare aria-hidden />Share screen</Button>}{cameras && <Button variant="secondary" disabled={busy} onClick={cam}><Video aria-hidden />Turn on camera</Button>}</>}
             </Middle>}
       </div>

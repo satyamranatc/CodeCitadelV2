@@ -3,11 +3,11 @@ import { ConnectionQuality, ConnectionState, DisconnectReason, LocalVideoTrack, 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cameraPlan, screenPlan } from "@/lib/live-fit";
-import { CHEER_GAP_MS, isCheer } from "@/lib/live-direct";
+import { CHEER_GAP_MS, isCheer, joinText } from "@/lib/live-direct";
 import { muteStudents, sendDirect } from "@/server/actions/live";
 import CitadelLiveScreen, { handUp, type ScreenProps } from "./citadel-live-screen";
 import { useAction } from "./client";
-import { HERE_MS, MOVED, REFUSED, shareRefused, taste, tellPresence, type Call, type Tile } from "./live-call";
+import { askPass, HERE_MS, MOVED, REFUSED, shareRefused, taste, tellPresence, type Call, type Tile } from "./live-call";
 import { showCheer } from "./live-cheer";
 import { wholeScreen } from "./screen-codec";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
@@ -83,9 +83,9 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
         // Waiting a moment lets a page that is drawn twice, or left at once, never ask for a pass.
         await new Promise((ok) => setTimeout(ok, 0));
         if (gone) return;
-        const res = await fetch(`/api/classrooms/${classId}/live/token`, { method: "POST" }), d = (await res.json().catch(() => ({}))) as { token?: string; url?: string; message?: string };
+        const d = await askPass<{ token: string; url: string }>(classId, () => gone, () => setWhy(joinText("pass", 1)));
         if (gone) return;
-        if (!res.ok || !d.token || !d.url) throw new Error(d.message ?? "The live screen didn’t open.");
+        if (!d.token || !d.url) throw new Error("The live screen didn’t open.");
         asking = true; await r.connect(d.url, d.token); asking = false;
         // Left while it was connecting: nobody may stay in the room as a ghost.
         if (gone) return void r.disconnect();

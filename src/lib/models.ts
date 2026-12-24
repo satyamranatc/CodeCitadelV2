@@ -238,11 +238,11 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
     participantName: str(),
     source: str("google-meet"),
   }, noId)],
-  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date,
+  lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date, signals: Number,
 }, timestamps));
 export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
 
-export const LiveSignal = model<Omit<Signal, "at"> & { _id: string; at: Date }>("LiveSignal", new Schema({ _id: String, from: String, to: String, kind: String, sdp: str(), at: Date, name: String, staff: Boolean }), "livesignals");
+export const LiveSignal = model<Omit<Signal, "at"> & { _id: string; at: Date }>("LiveSignal", new Schema({ _id: String, from: String, to: String, kind: String, sdp: str(), at: Date, re: String, name: String, staff: Boolean }), "livesignals");
 
 export const LiveActivity = model<T.LiveActivityDoc>("LiveActivity", new Schema({
   session: ref("LiveSession"), batch: ref("Batch"),

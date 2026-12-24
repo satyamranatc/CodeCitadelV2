@@ -25,7 +25,7 @@ export interface CodeListener { all: boolean; tell: (c: LiveCodes) => void; /** 
 interface LabState { key: string; host: string; everyone: boolean; codes: Map<string, LiveCode> }
 interface Room {
   listeners: Set<Listener>; coders: Set<CodeListener>; version: string; readAt: number; data: LiveData | null | undefined;
-  lab: LabState | null; signals: Map<string, Signal>; signalAt: number; due: number; timer?: ReturnType<typeof setTimeout> | undefined; again: boolean;
+  lab: LabState | null; signals: Map<string, Signal>; signalAt: number; /** How many had been saved at the last look. */ signalled: string; /** When a look last went well. */ okAt: number; due: number; timer?: ReturnType<typeof setTimeout> | undefined; again: boolean;
 }
 // Pages and API routes can each load their own copy of this file. The rooms must be shared between them.
 const shared = globalThis as typeof globalThis & { liveRooms?: Map<string, Room> };
@@ -68,7 +68,7 @@ async function lookAtLab(room: Room) {
 async function tick(id: string, room: Room) {
   room.timer = undefined;
   try {
-    const s = await LiveSession.findOne({ batch: id, status: "live" }).select("updatedAt signalAt").lean<LiveSessionDoc & { updatedAt?: Date }>();
+    const s = await LiveSession.findOne({ batch: id, status: "live" }).select("updatedAt signalAt signals").lean<LiveSessionDoc & { updatedAt?: Date }>();
     const version = s ? `${s._id}${+new Date(s.updatedAt ?? 0)}` : "";
     // The slower full read covers the original site, which may write without touching the session.
     if (room.data === undefined || version !== room.version || Date.now() - room.readAt > FULL_READ_MS) {
@@ -76,12 +76,13 @@ async function tick(id: string, room: Room) {
       Object.assign(room, { version, data, readAt: Date.now() });
       for (const tell of [...room.listeners]) tell(data);
     }
-    const signalled = +new Date(s?.signalAt ?? 0);
-    if (s && room.coders.size && signalled > room.signalAt) {
+    const at = +new Date(s?.signalAt ?? 0), signalled = s && at ? `${s._id}:${at}:${s.signals ?? 0}` : "";
+    if (s && room.coders.size && signalled && signalled !== room.signalled) {
       for (const x of await signalsSince(s._id, room.signalAt && room.signalAt - OVERLAP_MS)) introduce(room, x);
-      room.signalAt = signalled;
+      room.signalAt = at; room.signalled = signalled;
     }
     await lookAtLab(room);
+    room.okAt = Date.now();
   } catch (err) {
     console.warn("[live hub]", err instanceof Error ? err.message : err); // try again on the next tick
   }
@@ -99,7 +100,7 @@ export function watchLive(id: string, tell: Listener, coder?: CodeListener) {
     if (room.data !== undefined) tell(room.data);
     if (coder && room.lab) { const mine = seen(room.lab, coder, [...room.lab.codes.values()]); if (mine.length) coder.tell({ key: room.lab.key, codes: mine }); }
   } else {
-    room = { listeners: new Set([tell]), coders: new Set(), version: "", readAt: 0, data: undefined, lab: null, signals: new Map(), signalAt: 0, due: 0, again: false };
+    room = { listeners: new Set([tell]), coders: new Set(), version: "", readAt: 0, data: undefined, lab: null, signals: new Map(), signalAt: 0, signalled: "", okAt: Date.now(), due: 0, again: false };
     rooms.set(id, room);
     void tick(id, room);
   }
@@ -107,6 +108,9 @@ export function watchLive(id: string, tell: Listener, coder?: CodeListener) {
   const mine = room;
   return () => { mine.listeners.delete(tell); if (coder) mine.coders.delete(coder); };
 }
+
+/** Whether this server still hears of changes. A stream only says it is alive while that is true, so a browser knows when to ask another way. */
+export const hearing = (id: string) => Date.now() - (rooms.get(id)?.okAt ?? 0) < 10_000;
 
 /** Looks now instead of at the next tick, for a change made through this instance. Votes arrive together, so they wait a moment and share one look. */
 export function poke(id: string, wait = 0) {

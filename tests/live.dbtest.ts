@@ -7,7 +7,7 @@ import { openAttempt, pulse } from "@/server/exams";
 import { endSession, touch, viewLive, type LiveData } from "@/server/live";
 import type { Signal } from "@/lib/live-sync";
 import { poke, pushCode, pushSignal, watchLive } from "@/server/live-hub";
-import { saveSignal, signalsSince } from "@/server/live-peers";
+import { saveSignal, signalsFor, signalsSince } from "@/server/live-peers";
 import type { LiveCodes } from "@/server/live-lab";
 import { monitorSnapshot } from "@/server/monitor";
 
@@ -125,4 +125,21 @@ test("introductions reach only the tab they are for, and go when the class ends"
   leave.forEach((l) => l());
   await endSession(session._id, "manual");
   expect(await signalsSince(session._id, 0)).toEqual([]);
+}, 20_000);
+
+test("two introductions saved in the wrong order both arrive, and a tab with a silent stream can ask for its own", async () => {
+  const session = (await LiveSession.create({ batch: batch._id, teacher } as object)) as unknown as { _id: Types.ObjectId }, id = String(batch._id);
+  const boss = `${teacher}.v-teachertab`, a = `${new Types.ObjectId()}.v-studentaa`, b = `${new Types.ObjectId()}.v-studentbb`, got: string[] = [];
+  const leave = watchLive(id, () => {}, { all: false, tell: () => {}, peer: boss, meet: (s) => got.push(s.from) }), at = Date.now();
+  await saveSignal(session._id, { from: boss, to: "*", kind: "host", sdp: "", at: at - 1000 });
+  await saveSignal(session._id, { from: b, to: boss, kind: "offer", sdp: "v=0", at });
+  await vi.waitFor(() => expect(got).toEqual([b]), 5000);
+  // Asked for a moment earlier, but slower to be saved. It used to be lost, and that student waited for the next try.
+  await saveSignal(session._id, { from: a, to: boss, kind: "offer", sdp: "v=0", at: at - 40 });
+  await vi.waitFor(() => expect(got).toEqual([b, a]), 5000);
+  await saveSignal(session._id, { from: boss, to: a, kind: "answer", sdp: "v=0", at: Date.now(), re: "try1" });
+  expect((await signalsFor(session._id, a)).map((s) => [s.kind, s.re])).toEqual([["host", undefined], ["answer", "try1"]]);
+  expect((await signalsFor(session._id, b)).map((s) => s.kind)).toEqual(["host"]);
+  expect((await signalsFor(session._id, boss)).map((s) => s.from)).toEqual([a, b]);
+  leave(); await endSession(session._id, "manual");
 }, 20_000);

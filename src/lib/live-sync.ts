@@ -23,7 +23,7 @@ export const newer = (next: Version, old: Version | undefined) => !old || (next.
 /** What goes between browsers. `nudge` means "something in the class changed, look again". */
 export type Wire = { t: "code"; key: string; rev: number; files: LabFile[]; out: string } | { t: "patch"; key: string; rev: number; from: number; p: Patch } | { t: "need" } | { t: "nudge" };
 /** An introduction passed through the server: the teacher's tab says it is here, a student's tab offers, the teacher's answers. `from`, `name` and `staff` are set by the server. */
-export interface Signal { from: string; to: string; kind: "host" | "offer" | "answer"; sdp: string; at: number; name?: string; staff?: boolean }
+export interface Signal { from: string; to: string; kind: "host" | "offer" | "answer"; sdp: string; at: number; /** Which offer this answers, so a late answer to an old try is never used for a new one. */ re?: string; name?: string; staff?: boolean }
 
 const text = (x: unknown, most: number): x is string => typeof x === "string" && x.length <= most, whole = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 /**
