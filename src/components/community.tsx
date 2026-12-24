@@ -440,7 +440,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
       {(words || link || post.placement?.link || extraTags.length > 0) && (
         <div className={cx("px-4", (post.image || post.code || yt) && !post.pick ? "pt-3 pb-1" : "pt-1 pb-2")}>
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
-          {long && <Link href={here} className="mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
+          {long && <Link href={here} className="tap mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
           {post.placement?.link && (
             <a href={post.placement.link} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-line px-4 py-2.5 transition-colors hover:border-brand-mid hover:bg-brand-soft">
               <span className="min-w-0 flex-1"><span className="block font-semibold text-brand-strong">Apply</span><span className="block truncate text-sm text-muted">{post.placement.link.replace(/^https?:\/\/(www\.)?/, "")}</span></span><ExternalLink className="size-4.5 shrink-0 text-brand-strong" aria-hidden />
@@ -456,10 +456,10 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
           <button type="button" aria-pressed={like.on} aria-label={like.on ? "Remove like" : "Like"} onClick={() => toggle(!like.on)} className={cx(icon, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx("size-6", hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} /></button>
           {like.count > 0 && <span className="num -ml-1 mr-2 text-sm font-semibold">{like.count}</span>}
           <Link href={here} aria-label="Reply" className={cx(icon, "text-ink hover:text-muted")}><MessageCircle className="size-6" /></Link>
-          {post.replies > 0 && <Link href={here} className="num -ml-1 text-sm font-medium text-muted hover:text-ink">{post.replies}</Link>}
+          {post.replies > 0 && <Link href={here} className="num -ml-1 inline-flex min-h-11 items-center pr-2 text-sm font-medium text-muted hover:text-ink">{post.replies}</Link>}
           <RepostButton post={post} className={icon} /><span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
         </div>
-        {!whole && <Link href={here} className="inline-flex min-h-7 items-center text-sm text-muted hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 reply" : `all ${post.replies} replies`}` : "Be the first to reply"}</Link>}
+        {!whole && <Link href={here} className="-mb-3 inline-flex min-h-11 items-center text-sm text-muted hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 reply" : `all ${post.replies} replies`}` : "Be the first to reply"}</Link>}
       </div>
     </Panel>
   );
@@ -546,7 +546,7 @@ export function PeopleRow({ me, following, selectedBy }: { me: { id: string; nam
           </span>
           <span className="mt-1.5 block truncate text-sm">You</span>
         </Link>
-        <button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button>
+        <button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="tap absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button>
       </li>
       {following.map((p) => {
         const active = selectedBy === p.id;

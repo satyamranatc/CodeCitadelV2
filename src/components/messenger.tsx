@@ -108,7 +108,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setSearch("")}
-                  className="absolute top-1/2 right-2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"
+                  className="tap absolute top-1/2 right-2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
@@ -125,7 +125,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
                     aria-selected={active}
                     onClick={() => setFilter(f.id)}
                     className={cx(
-                      "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-95",
+                      "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold pointer-coarse:min-h-11 pointer-coarse:px-4 transition-all duration-150 active:scale-95",
                       active ? "bg-brand-soft text-brand-strong" : "bg-sunken/70 text-muted hover:bg-sunken hover:text-ink",
                     )}
                   >
@@ -322,7 +322,7 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
           className="size-10 text-sm"
           ringClassName={`block rounded-full ${chat.ai ? AETHRIA_RING : roleRing(person.role)} p-[2px] [&>span]:border-2 [&>span]:border-surface`}
         />
-        <Link href={`/community/people/${person.id}`} className="group flex min-w-0 flex-1 items-center gap-2">
+        <Link href={`/community/people/${person.id}`} className="tap group flex min-w-0 flex-1 items-center gap-2">
           <span className="truncate font-semibold transition-colors group-hover:text-brand-strong">{person.name}</span>
           {roleOf(person)}
         </Link>
@@ -377,7 +377,7 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
                       key={q}
                       type="button"
                       onClick={() => void send(q)}
-                      className="cursor-pointer rounded-full border border-line bg-sunken/70 px-3 py-1.5 text-xs font-medium text-ink transition-all duration-150 hover:-translate-y-0.5 hover:border-brand hover:bg-brand-soft hover:text-brand-strong active:scale-95"
+                      className="cursor-pointer rounded-full border border-line bg-sunken/70 px-3 py-1.5 text-xs font-medium text-ink pointer-coarse:min-h-11 pointer-coarse:px-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand hover:bg-brand-soft hover:text-brand-strong active:scale-95"
                     >
                       {q}
                     </button>

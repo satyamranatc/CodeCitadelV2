@@ -13,7 +13,7 @@ const Chapters = ({ subject: s, at }: { subject: NotesSubject; at?: string }) =>
 
 /** The chapters of one subject: beside the page on a laptop, folded above it on a phone. */
 export function NotesSide({ subject, at }: { subject: NotesSubject; at?: string }) {
-  const head = <><Link href={listOf(subject)} className="text-muted hover:text-ink">All subjects</Link><p className="mt-2 text-2xl font-semibold [font-stretch:114%]"><Link href={`/notes/${subject.slug}`} className="hover:text-brand-strong">{subject.name}</Link></p></>;
+  const head = <><Link href={listOf(subject)} className="tap text-muted hover:text-ink">All subjects</Link><p className="mt-2 text-2xl font-semibold [font-stretch:114%]"><Link href={`/notes/${subject.slug}`} className="hover:text-brand-strong">{subject.name}</Link></p></>;
   return (
     <>
       <nav data-shell aria-label={`${subject.name} chapters`} className="hidden lg:block lg:border-r lg:border-line"><div className="sticky top-0 max-h-dvh overflow-y-auto py-10 pr-6"><div className="px-3 pb-5">{head}</div><Chapters subject={subject} at={at} /></div></nav>

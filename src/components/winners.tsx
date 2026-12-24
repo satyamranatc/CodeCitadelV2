@@ -20,7 +20,7 @@ export function Winners({ list, month, me }: { list: Winner[]; month: boolean; m
   const top = [list[1]!, list[0]!, list[2]!], rest = list.slice(3), mine = list.find((w) => w.id === me);
   return (
     <Panel className="overflow-hidden">
-      <div className="flex items-baseline justify-between gap-3 px-5 pt-5"><h2 className="text-base!">Top {list.length}{month ? " this month" : ""}</h2><Link href={`/leaderboard${month ? "?period=month" : ""}`} className="text-sm font-medium text-brand-strong hover:underline">See all</Link></div>
+      <div className="flex items-baseline justify-between gap-3 px-5 pt-5"><h2 className="text-base!">Top {list.length}{month ? " this month" : ""}</h2><Link href={`/leaderboard${month ? "?period=month" : ""}`} className="tap text-sm font-medium text-brand-strong hover:underline">See all</Link></div>
       <ol className="mt-4 flex items-end gap-1.5 px-4">{top.map((w) => { const n = list.indexOf(w), tint = colorOf(w.id); return (
         <li key={w.id} className="min-w-0 flex-1"><Link href={where(w, me)} title={`${w.name}, ${plural(w.points, "point")}`} className="group block text-center">
           <Face w={w} me={w.id === me} className={n ? "size-11 text-sm" : "size-14 text-lg"} sign={SIGN[n]!} />
@@ -36,7 +36,7 @@ export function Winners({ list, month, me }: { list: Winner[]; month: boolean; m
 /** The same ten on a phone: one line of faces above the posts. */
 export const WinnerRow = ({ list, month, me }: { list: Winner[]; month: boolean; me: string }) => list.length >= 3 && (
   <section aria-label={month ? "Top this month" : "Top students"} className="-mx-4 mb-5 border-y border-line bg-surface py-3 lg:hidden">
-    <div className="mb-2 flex items-baseline justify-between px-4"><h2 className="text-sm! font-semibold!">Top {list.length}{month ? " this month" : ""}</h2><Link href={`/leaderboard${month ? "?period=month" : ""}`} className="text-sm font-medium text-brand-strong">See all</Link></div>
+    <div className="mb-2 flex items-baseline justify-between px-4"><h2 className="text-sm! font-semibold!">Top {list.length}{month ? " this month" : ""}</h2><Link href={`/leaderboard${month ? "?period=month" : ""}`} className="tap text-sm font-medium text-brand-strong">See all</Link></div>
     <ol className="flex gap-3 overflow-x-auto px-4 pt-1 pb-1 [scrollbar-width:none]">{list.map((w, i) => <li key={w.id} className="w-15 shrink-0"><Link href={where(w, me)} className="group block text-center"><Face w={w} me={w.id === me} className="size-11 text-sm" sign={SIGN[i]!} /><span className="mt-1.5 block truncate text-xs font-medium">{w.id === me ? "You" : first(w.name)}</span></Link></li>)}</ol>
   </section>
 );

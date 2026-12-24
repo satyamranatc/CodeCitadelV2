@@ -20,7 +20,7 @@ export function Progress({ points }: { points: Report["progress"] }) {
           <path d={path((p) => p.you)} fill="none" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="stroke-brand" />
         </svg>
         <ol aria-label="Your scores, oldest first">{points.map((p, i) => <li key={p.id} className="group absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10" style={{ left: `${x(i)}%`, top: `${100 - p.you}%` }}>
-          <Link href={`/attempts/${p.id}`} aria-label={`${p.title}: ${p.you}%${p.classAverage !== null ? `, class average ${p.classAverage}%` : ""}`} className="grid size-7 place-items-center rounded-full"><span className="size-3 rounded-full bg-brand ring-2 ring-surface transition-transform group-hover:scale-125" /></Link>
+          <Link href={`/attempts/${p.id}`} aria-label={`${p.title}: ${p.you}%${p.classAverage !== null ? `, class average ${p.classAverage}%` : ""}`} className={cx("grid size-7 place-items-center rounded-full", points.length < 7 && "tap")}><span className="size-3 rounded-full bg-brand ring-2 ring-surface transition-transform group-hover:scale-125" /></Link>
           <span aria-hidden className={cx("pointer-events-none absolute z-10 w-max max-w-52 rounded-lg bg-ink px-3 py-2 text-sm text-bg opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100", p.you > 60 ? "top-full" : "bottom-full", x(i) > 60 ? "right-0" : x(i) < 40 ? "left-0" : "left-1/2 -translate-x-1/2")}><span className="block font-medium">{p.title}</span><span className="num block">You {p.you}%{p.classAverage !== null && `, class ${p.classAverage}%`}</span></span>
         </li>)}</ol>
       </div>

@@ -6,7 +6,6 @@ const features = () => import("./motion-features").then((m) => m.default);
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y") {
-  el.style.removeProperty("opacity");
   // The browser's own animation: nothing to download, and it leaves nothing behind that could trap fixed and sticky children.
   el.animate?.([{ opacity: 0, translate: axis === "x" ? `${distance}px 0` : `0 ${distance}px` }, { opacity: 1, translate: "0 0" }], { duration: axis === "x" ? 320 : 450, delay: delay * 1000, easing: EASE, fill: "backwards" });
 }
@@ -20,10 +19,13 @@ function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y")
 export function PageMotion({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const seen = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) if (isIntersecting) { seen.unobserve(target); enter(target as HTMLElement, 0, 32); } }, { rootMargin: "0px 0px -12% 0px" });
+    // Hidden by an animation that stands still, not by a style: React may still be waking up this part and expects it as the server sent it.
+    const hidden = new Map<Element, Animation>();
+    const seen = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) if (isIntersecting) { seen.unobserve(target); enter(target as HTMLElement, 0, 32); hidden.get(target)?.cancel(); hidden.delete(target); } }, { rootMargin: "0px 0px -12% 0px" });
     const reveal = (root: ParentNode) => root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
       if (el.getBoundingClientRect().top < innerHeight) return;
-      el.style.opacity = "0";
+      const still = el.animate?.({ opacity: [0, 0] }, { duration: 1, fill: "both" }); if (!still || hidden.has(el)) { still?.cancel(); return; }
+      hidden.set(el, still);
       seen.observe(el);
     });
     // On a phone, pages slide like an app's: forward from the right, back from the left.
@@ -36,6 +38,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
         if (phone.matches && side) enter(el, 0, side * 36, "x");
         else enter(el, Math.min(n, 8) * 0.05);
       });
+      hidden.forEach((still, el) => { if (!el.isConnected) { still.cancel(); seen.unobserve(el); hidden.delete(el); } });
       els.forEach(reveal);
     };
     reveal(document);
@@ -49,7 +52,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
       if (sections.length) arrived([...new Set(sections)]);
     });
     watch.observe(document.body, { childList: true, subtree: true });
-    return () => { watch.disconnect(); seen.disconnect(); };
+    return () => { watch.disconnect(); seen.disconnect(); hidden.forEach((a) => a.cancel()); };
   }, []);
   return <LazyMotion features={features} strict><MotionConfig reducedMotion="user">{children}</MotionConfig></LazyMotion>;
 }

@@ -14,7 +14,7 @@ export function PublicPage({ trail, h1, intro, aside, art, graph = [], children 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 pb-20 sm:px-8 sm:pt-10 sm:pb-28">
       <nav aria-label="Where you are"><ol className="flex flex-wrap gap-x-2 text-muted">{trail.map(([name, path], i) => (
-        <li key={path} className="flex gap-x-2">{i > 0 && <span aria-hidden>/</span>}{i < trail.length - 1 ? <Link href={path} className="hover:text-ink">{name}</Link> : <span aria-current="page">{name}</span>}</li>
+        <li key={path} className="flex gap-x-2">{i > 0 && <span aria-hidden>/</span>}{i < trail.length - 1 ? <Link href={path} className="tap hover:text-ink">{name}</Link> : <span aria-current="page">{name}</span>}</li>
       ))}</ol></nav>
       <header className={art ? "mt-5 flex items-center gap-8 overflow-hidden rounded-3xl bg-brand-soft p-6 sm:mt-6 sm:p-12" : "mt-6 grid gap-x-16 gap-y-6 sm:mt-10 lg:grid-cols-[1fr_20rem] lg:items-end"}>
         <div className="min-w-0 flex-1">
