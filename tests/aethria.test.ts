@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { BIOS, bioOf, SAYS } from "@/lib/aethria-fun";
-import { inCrisis, isHinglish, isTender, LESSONS, onSite, tidy } from "@/lib/aethria";
+import { inCrisis, isHinglish, isTender, LESSONS, noKin, onSite, tidy } from "@/lib/aethria";
 
 test("words that mean someone may hurt themselves are noticed, and everyday ones aren't", () => {
   for (const t of ["I want to die", "i dont want to live anymore", "I don’t want to live", "thinking about suicide", "mar jana chahta hoon", "mai mar jaunga", "jeena nahi chahti", "khudkushi kar lunga", "मरना चाहता हूँ"]) expect(inCrisis(t), t).toBe(true);
@@ -18,6 +18,13 @@ test("links, marks and labels the AI adds are taken out, and long answers end at
   expect(tidy("Aethria: **Hi** there, see [this](https://bad.example) or https://bad.example/x now", 200)).toBe("Hi there, see this or now");
   expect(tidy(`${"One two three. ".repeat(20)}`, 100)).toMatch(/three\.$/);
   expect(tidy("a ".repeat(200), 50).length).toBeLessThanOrEqual(51);
+});
+test("nobody is called bhai, bro or didi, and other people's brothers stay", () => {
+  for (const [said, shown] of [
+    ["Bhai, kaam shuru karo! Keep it up!", "Kaam shuru karo! Keep it up!"], ["Mast poster hai, bhai!", "Mast poster hai!"], ["Mast poster hai bhai!", "Mast poster hai!"], ["Arre bhai, ye accha hai.", "Arre, ye accha hai."],
+    ["Nice. bro, try a loop next", "Nice. Try a loop next"], ["Hey dude, what is left?", "Hey, what is left?"], ["Wah didi! Kya poster hai.", "Wah! Kya poster hai."], ["Haan bhaiya, chalega", "Haan, chalega"], ["Beta, dhyan se padho.", "Dhyan se padho."],
+  ] as const) { expect(tidy(said, 200)).toBe(shown); }
+  for (const t of ["Apne bhai ko bhi dikhao.", "Bhai ko bolo ki wo try kare.", "Ek hi bhai hai uska.", "Try alpha, beta, and gamma.", "The library is in beta.", "Brother printers use this driver.", "Your didi can help you with it.", "Yaar, ye loop dekho!"]) expect(noKin(t), t).toBe(t);
 });
 test("a link is only taken from the site it should be on", () => {
   expect(onSite("https://www.web.dev/a?utm=1", "web.dev")).toBe("https://www.web.dev/a"); expect(onSite("https://evil.example/web.dev", "web.dev")).toBe(""); expect(onSite("javascript:alert(1)", "web.dev")).toBe("");

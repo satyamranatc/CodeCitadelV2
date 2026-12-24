@@ -57,9 +57,20 @@ const HINGLISH = /\b(hai|hain|hoon|hu|nahi|nahin|kya|kaise|kyu|kyun|mera|meri|mu
 /** Two Hindi words in Roman letters, or anything in Devanagari. One alone can be somebody's name. */
 export const isHinglish = (text: string) => /[ऀ-ॿ]{2}/u.test(text) || new Set((text.match(HINGLISH) ?? []).map((w) => w.toLowerCase())).size >= 2;
 
+/** Told to every AI that talks to one person. A name or a photo doesn't say who someone is, and calling a girl "bhai" hurts more than any answer helps. */
+export const ADDRESS = `You don't know if the person you talk to is a girl or a boy, a man or a woman. Never guess it from a name, and never use a word that says it: no bhai, bhaiya, bro, dude, man, didi, sis, behen, beta, ladke, sir or madam, and no "he" or "she" for them. In Hinglish use "aap", and sentences that are the same for everyone: "aapne accha banaya", "ye try karo", "samajh aaya?", not "tum kar rahe ho" or "tum kar rahi ho". You are neither yourself: say "mujhe accha laga", not "main kar raha hoon" or "main kar rahi hoon".`;
+
+const KIN = "(?:bhai(?:ya|yya|jaan|log)?|bhiya|bro|bruh|dude|didi|sis|beh[ae]?n(?:a|ji)?)", ANYONE = `(?:${KIN}|bet[ai])`;
+const OPENER = "arre|arey|haan|hey|hi|hello|hola|oye|w+a+h|suno|dekho|chalo|thanks|shaa?baa?sh|sahi|mast|nice|namaste";
+const START = new RegExp(`(^|[.!?…।\\n]\\s*)${ANYONE}\\s*[,!]+\\s*(\\S?)`, "giu");
+const AFTER = new RegExp(`\\b(${OPENER})\\s+${ANYONE}\\b(?!\\s+(?:ko|ke|ki|ka|se|ne|hai|hain|ho|bhi|and|aur)\\b)`, "giu");
+const END = new RegExp(`(?:\\s*,\\s*|(?<=\\b(?:hai|hain|ho|karo|lo|do|gaya|gayi)\\s*)\\s)${KIN}(?=\\s*(?:[,.!?…।]|$))`, "gimu");
+/** Takes out "bhai", "bro" or "didi" where someone is called that. "Tumhare bhai ne" and "my bro said" are about somebody else and stay. */
+export const noKin = (text: string) => text.replace(AFTER, "$1").replace(END, "").replace(START, (_, before: string, next: string) => before + next.toUpperCase());
+
 /** What the AI wrote, made safe to show: no links of its own, no formatting marks, no label in front, and it ends where a sentence does. */
 export function tidy(text: string, max: number) {
-  const t = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+  const t = noKin(text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim());
   if (t.length <= max) return t;
   const cut = t.slice(0, max), end = Math.max(...[". ", "! ", "? ", "\n", "। "].map((m) => cut.lastIndexOf(m)));
   return (end > max * 0.5 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`).trim();

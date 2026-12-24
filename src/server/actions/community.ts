@@ -128,7 +128,7 @@ export async function createPost(input: unknown) {
     after(async () => {
       // A teacher's post goes to every student, unless it was meant for one group.
       if (isStaff(user) && !group) await mailTeacherPost(user, String(post._id), text);
-      await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags });
+      await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags, image: saved }, { photo: data ?? clip?.sheets[0], spoken: clip?.spoken });
       await aethriaPosts();
     });
     refresh();
@@ -166,7 +166,7 @@ export async function savePick(input: unknown) {
     }
     const post = await Post.create({ author: user.id, kind: "pick", ...set });
     // No email: a teacher's posts are mailed once a day at most, and a movie shouldn't use up the one that tells students something they need.
-    after(async () => { await aethriaReads({ _id: post._id, author: user.id, text, code: "", kind: "pick", tags }); await aethriaPosts(); });
+    after(async () => { await aethriaReads({ _id: post._id, author: user.id, text, code: "", kind: "pick", tags, image: picture }, { photo: data }); await aethriaPosts(); });
     refresh();
     return { message: "Shared", data: await onePost(String(post._id), user) };
   });

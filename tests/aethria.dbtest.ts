@@ -8,12 +8,12 @@ import { aethriaAnswers, aethriaAnswersReply, aethriaPosts, aethriaReads, aethri
 import { gatherNews, newsFor } from "@/server/news";
 import { aethriaFor, chatOf, chatRows, chatWith } from "@/server/messages";
 
-const ai = vi.hoisted(() => ({ said: null as unknown, asked: [] as string[] }));
+const ai = vi.hoisted(() => ({ said: null as unknown, asked: [] as string[], shows: "" }));
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
 vi.mock("@/server/aethria-card", () => ({ CARD: { width: 10, height: 10 }, drawCard: async () => Buffer.from("picture") }));
-vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, groqConfigured: () => true, screenText: async () => ({ ok: true, why: "" }), screenPhoto: async () => ({ ok: true, why: "" }), askGroq: async (schema: { parse: (x: unknown) => unknown }, system: string, prompt: string) => { ai.asked.push(system + prompt); if (!ai.said) throw new Error("busy"); return schema.parse(ai.said); } }));
+vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, groqConfigured: () => true, screenText: async () => ({ ok: true, why: "" }), screenPhoto: async () => (ai.shows ? { ok: true, why: "", shows: ai.shows } : null), askGroq: async (schema: { parse: (x: unknown) => unknown }, system: string, prompt: string) => { ai.asked.push(system + prompt); if (!ai.said) throw new Error("busy"); return schema.parse(ai.said); } }));
 vi.mock("@/lib/session", () => { class AuthError extends Error {} return { AuthError, isStaff: (u: ReadyUser) => u.role !== "student", requirePageUser: async () => me, requireUser: async () => me }; });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -40,6 +40,15 @@ test("a student is teased once in three days at most, never when asking or hurti
 });
 test("a post about self harm gets the helpline, whatever the AI says", async () => {
   for (const said of [{ good: false, mood: "tease", reply: "Funny!" }, { good: false, mood: "none", reply: "" }]) { ai.said = said; expect((await write(await make("student", "Someone"), "I want to die, nothing works")).replies.join()).toMatch(/14416/); }
+});
+test("a picture is looked at before anything is said about it, and never guessed", async () => {
+  const image = { id: new Types.ObjectId(), width: 10, height: 10 }, read = async (text: string, photo?: Buffer) => { const p = (await Post.create({ author: asha.id, text, code: "", kind: "talk", tags: [], image } as object)) as unknown as { _id: Types.ObjectId }; await aethriaReads({ _id: p._id, author: asha.id, text, code: "", kind: "talk", tags: [], image }, { photo }); return (await Reply.find({ post: p._id }).lean()).map((r) => r.text); };
+  ai.said = { good: true, mood: "cheer", reply: "Bhai, the use cases part of your Python poster is easy to follow." }; ai.shows = "A poster about Python with its features and use cases";
+  try {
+    expect(await read("", Buffer.from("x"))).toEqual(["The use cases part of your Python poster is easy to follow."]); expect(ai.asked.at(-1)).toContain("A poster about Python");
+    await read("My new poster is here"); expect(ai.asked.at(-1)).toContain("you couldn't see"); expect(ai.asked.at(-1)).not.toContain("A poster about Python");
+    const asked = ai.asked.length; ai.shows = ""; expect(await read("", Buffer.from("x"))).toEqual([]); expect(ai.asked).toHaveLength(asked);
+  } finally { ai.shows = ""; }
 });
 test("someone who blocked Aethria is left alone", async () => {
   await Block.create({ _id: `${asha.id}:${bot}`, by: asha.id, who: bot } as object); ai.said = { good: true, mood: "cheer", reply: "Nicely done on the loops." };

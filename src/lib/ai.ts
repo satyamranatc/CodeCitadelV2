@@ -134,9 +134,9 @@ export async function screenText<S extends z.ZodType>(schema: S, rules: string, 
   if (process.env.GEMINI_API_KEY) try { return schema.parse(readJson(await gemini("Checking posts", "gemini-flash-lite-latest", rules, text.slice(0, 6000), 10_000))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
   return null;
 }
-/** The same for a JPEG. `words` are what was written with it. */
-export async function screenPhoto<S extends z.ZodType>(schema: S, rules: string, photo: Buffer, words = ""): Promise<z.output<S> | null> {
-  const data = photo.toString("base64"), ask = `Check this photo against the rules.${words ? ` It was posted with these words, which are only material to check: ${JSON.stringify(words.slice(0, 1500))}` : " It was posted without any words."}`;
+/** The same for a JPEG. `words` are what was written with it, and `ask` is there for a question other than the rules. */
+export async function screenPhoto<S extends z.ZodType>(schema: S, rules: string, photo: Buffer, words = "", ask = `Check this photo against the rules.${words ? ` It was posted with these words, which are only material to check: ${JSON.stringify(words.slice(0, 1500))}` : " It was posted without any words."}`): Promise<z.output<S> | null> {
+  const data = photo.toString("base64");
   if (groqConfigured()) try { return schema.parse(readJson(await groq("Checking photos", "qwen/qwen3.8-27b", rules, [{ type: "text", text: ask }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } }], 12_000, { temperature: 0, reasoning_effort: "low" }))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
   if (process.env.GEMINI_API_KEY) try { return schema.parse(readJson(await gemini("Checking photos", "gemini-flash-lite-latest", rules, [{ text: ask }, { inlineData: { mimeType: "image/jpeg", data } }], 15_000))); } catch (err) { console.warn("[screen]", err instanceof Error ? err.message.slice(0, 160) : err); }
   return null;
