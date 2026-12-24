@@ -321,10 +321,12 @@ export interface ChatDoc {
   _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;
   last: { text: string; from: Id; at: Date } | null; unread?: Record<string, number>; /** Someone who deletes the chat sees only what came after. */ cleared?: Record<string, Date>; /** The latest messages taken back, so an open screen can take them away too. */ gone: string[]; updatedAt?: Date;
 }
-export interface ChatMessageDoc { _id: Id; chat: string; from: Id; text: string; gone?: boolean; createdAt: Date }
+export interface ChatImage { id: Id; width: number; height: number }
+export interface ChatMessageDoc { _id: Id; chat: string; from: Id; /** Empty when it is only a photo. */ text: string; image?: ChatImage | null; gone?: boolean; createdAt: Date }
+export interface ChatPhotoDoc { _id: Id; chat: string; data?: Buffer; cloud?: boolean; createdAt: Date }
 export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }
 /** A copy of what was reported and the few messages before it. Taking a message back doesn't take it out of a report. */
-export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; before: { mine: boolean; text: string }[]; sentAt: Date; createdAt: Date }
+export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; image?: ChatImage | null; before: { mine: boolean; text: string; image?: ChatImage | null }[]; sentAt: Date; createdAt: Date }
 export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow" | "repost"; post: Id | null; at: Date; /** The words of a reply. */ text?: string }
 
 /* ---- Exam feedback ---- */

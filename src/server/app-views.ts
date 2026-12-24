@@ -35,7 +35,7 @@ import { insightsFor, studentCards } from "./home";
 import { leaderboard } from "./leaderboard";
 import { activeSession } from "./live";
 import { logicSummary, workbook } from "./logic";
-import { aethriaFor, chatRows, chatWith, messagesShut, unreadChats } from "./messages";
+import { aethriaFor, chatRows, chatWith, inWords, messagesShut, unreadChats } from "./messages";
 import { attendanceHome, managementHome } from "./management";
 import { newsFor } from "./news";
 import { performanceOf } from "./performance";
@@ -317,7 +317,7 @@ async function chats(user: ReadyUser): Promise<A.Chats> {
 async function chat(user: ReadyUser, id: string, q: URLSearchParams): Promise<A.Chat | null> {
   if (await messagesShut(user)) throw new UserError("Messages are closed to you right now.");
   const one = (k: string) => { const v = q.get(k); return v && isValidObjectId(v) ? v : undefined; };
-  return isValidObjectId(id) ? chatWith(user, id, { after: one("after"), before: one("before") }) : null;
+  return isValidObjectId(id) ? inWords(await chatWith(user, id, { after: one("after"), before: one("before") })) : null;
 }
 
 /* ---- Community ---- */

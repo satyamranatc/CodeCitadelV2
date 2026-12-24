@@ -1,12 +1,12 @@
 import "server-only";
 import { Types } from "mongoose";
 import { UserError } from "@/lib/action";
-import { dropMedia } from "@/lib/cloud-photos";
+import { dropFile, dropMedia } from "@/lib/cloud-photos";
 import {
-  AethriaNote, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Chat, ChatMessage, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
+  AethriaNote, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
   LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, User, Watch,
 } from "@/lib/models";
-import type { ChatDoc, PostDoc, PostImageDoc } from "@/lib/types";
+import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc } from "@/lib/types";
 import { Journey } from "./path";
 
 /** Days the office gives itself to finish a request. The privacy page says the same number. */
@@ -23,7 +23,9 @@ export async function eraseStudent(id: string, admin: string) {
 
   // Photos kept outside our database come first. If that fails nothing else is touched, so none is left behind with no name on it.
   const photos = await PostImage.find({ owner: id }).select("cloud video").lean<PostImageDoc[]>();
-  try { await Promise.all(photos.filter((p) => p.cloud).map((p) => dropMedia({ id: p._id, video: p.video }))); }
+  // Chats go for both people, and so do the photos in them, whoever sent them.
+  const chatPhotos = await ChatPhoto.find({ chat: { $in: (await Chat.find({ people: id }).select("_id").lean<ChatDoc[]>()).map((c) => c._id) } }).select("cloud").lean<ChatPhotoDoc[]>();
+  try { await Promise.all([...photos.filter((p) => p.cloud).map((p) => dropMedia({ id: p._id, video: p.video })), ...chatPhotos.filter((p) => p.cloud).map((p) => dropFile(String(p._id)))]); }
   catch (err) { console.error("[erase]", err); throw new UserError("Their photos couldn't be deleted just now, so nothing was. Try again in a minute."); }
 
   // Ids that start with the person's own id, such as "user:lab".
@@ -49,7 +51,7 @@ export async function eraseStudent(id: string, admin: string) {
     Member.updateMany({ following: id }, { $pull: { following: id } }), Member.deleteOne({ _id: id }),
     Group.updateMany({ members: id }, { $pull: { members: id } }),
     Block.deleteMany({ $or: [{ by: id }, { who: id }] }), ChatReport.deleteMany({ $or: [{ by: id }, { author: id }] }),
-    ChatMessage.deleteMany({ chat: { $in: chatIds } }), PostImage.deleteMany({ owner: id }),
+    ChatMessage.deleteMany({ chat: { $in: chatIds } }), ChatPhoto.deleteMany({ chat: { $in: chatIds } }), PostImage.deleteMany({ owner: id }),
     Device.deleteMany({ user: id }), GoogleMeetAuth.deleteOne({ _id: id }), AppSession.deleteMany({ user: id }),
   ]);
   // A group others still use goes on, looked after by the office.

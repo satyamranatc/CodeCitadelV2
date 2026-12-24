@@ -378,12 +378,15 @@ export const Chat = model<T.ChatDoc>("Chat", new Schema({
   _id: String, people: [Ref], startedBy: ref("User"), open: { type: Boolean, default: false }, asks: num(),
   last: { type: new Schema({ text: String, from: Ref, at: Date }, noId), default: null }, unread: { type: Schema.Types.Mixed, default: {} }, cleared: { type: Schema.Types.Mixed, default: {} }, gone: [String],
 }, { ...timestamps, minimize: false }), "communitychats");
-export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ chat: { type: String, required: true }, from: ref("User"), text: { ...str(), maxlength: 1000 }, gone: Boolean }, timestamps), "communitychatmessages");
+const chatImage = { type: new Schema({ id: Ref, width: Number, height: Number }, noId), default: undefined };
+export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ chat: { type: String, required: true }, from: ref("User"), text: { ...str(), maxlength: 1000 }, image: chatImage, gone: Boolean }, timestamps), "communitychatmessages");
+/** Photos in private messages. Never in with the community's, which every member may open. */
+export const ChatPhoto = model<T.ChatPhotoDoc>("ChatPhoto", new Schema({ chat: { type: String, required: true }, /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false } }, timestamps), "communitychatphotos");
 /** What Aethria has already written to someone about: `exam:<attempt>` or `course:<course>:<person>`. Never the words. */
 export const AethriaNote = model<{ _id: string; user: T.Id; about: string; at: Date }>("AethriaNote", new Schema({ _id: String, user: Ref, about: String, at: Date }), "aethrianotes");
 /** _id is "who blocked:who is blocked", so blocking twice is one row. */
 export const Block = model<T.BlockDoc>("Block", new Schema({ _id: String, by: ref("User"), who: ref("User") }, timestamps), "communityblocks");
-export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id: String, by: ref("User"), author: ref("User"), text: str(), before: [new Schema({ mine: Boolean, text: String }, noId)], sentAt: Date }, timestamps), "communitychatreports");
+export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id: String, by: ref("User"), author: ref("User"), text: str(), image: chatImage, before: [new Schema({ mine: Boolean, text: String, image: chatImage }, noId)], sentAt: Date }, timestamps), "communitychatreports");
 
 /** Someone asked for their account to be deleted. _id is the person. The office finishes it, and this goes with everything else. */
 export const DeletionRequest = model<T.DeletionRequestDoc>("DeletionRequest", new Schema({ _id: Ref, at: { type: Date, default: Date.now } }), "deletionrequests");

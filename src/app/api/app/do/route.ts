@@ -1,3 +1,4 @@
+import { inWords } from "@/server/messages";
 import { z } from "zod";
 import { api } from "@/lib/action";
 import { hashOf } from "@/lib/app-token";
@@ -23,7 +24,8 @@ export const maxDuration = 60;
 const { joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork } = classes;
 const { startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi } = live;
 const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen } = community;
-const { sendMessage, readChat, takeBack, clearChat, searchPeople, setBlock, reportMessage } = messages;
+const { readChat, takeBack, clearChat, searchPeople, setBlock, reportMessage } = messages;
+const sendMessage = async (input: unknown) => { const r = await messages.sendMessage(input); return r.ok && r.data ? { ...r, data: inWords(r.data) } : r; };
 const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
   updateProfile, hidePhoto, askDeletion, saveAttendance, markNoClass, clearAttendance, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
   startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment, answerDay, markDay, startPlan,

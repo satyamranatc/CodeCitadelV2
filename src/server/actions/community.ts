@@ -8,6 +8,7 @@ import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/mo
 import { KINDS } from "@/lib/post-kinds";
 import { cleanLink, LIMIT, linkProblem, PICKS, wordsOf } from "@/lib/picks";
 import { rateLimit } from "@/lib/rate-limit";
+import { photoBytes, zPhoto, type SentPhoto } from "@/lib/sent-photo";
 import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
@@ -23,7 +24,6 @@ import { push } from "../push";
 import { apartFrom, canModerate, mayDelete, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
-const MAX_PHOTO = 200_000;
 /** Photos share the free 512 MB database with everything else, so together they may use about 240 MB. */
 const MAX_PHOTOS = 1200;
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 10);
@@ -35,12 +35,9 @@ async function tell(to: Id | string, user: ReadyUser, kind: "like" | "follow" | 
   return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
 }
 
-const zPhoto = z.object({ data: z.string().max(280_000, "That photo is too large."), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) });
-type SentPhoto = z.output<typeof zPhoto>;
 /** The photo as bytes, once it is sure to be one and there is room for it. */
 async function openPhoto(user: ReadyUser, image: SentPhoto) {
-  const data = Buffer.from(image.data, "base64");
-  if (data.length > MAX_PHOTO || data.length < 100 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new UserError("That photo couldn't be read. Try another one.");
+  const data = photoBytes(image);
   // Teachers may add pictures to a whole list of recommendations in one sitting.
   await rateLimit("photo", user.id, isStaff(user) ? 60 : 10, 86_400);
   if (!cloudPhotos() && (await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");

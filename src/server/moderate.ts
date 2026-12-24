@@ -83,6 +83,13 @@ export async function checkFace(user: ReadyUser, photo: Buffer) {
   if (!v) throw new UserError("We couldn't check that photo just now. Try again in a minute.");
   if (!v.ok && v.why !== "off") throw new UserError("That photo isn't suitable for a profile. Choose another one.");
 }
+/** A photo in a private message. Only safety is judged, never the subject: a marksheet, a lunch or an error on a screen are all fine. */
+export async function checkChatPhoto(user: ReadyUser, photo: Buffer) {
+  if (!aiConfigured()) return;
+  const v = await screenPhoto(verdict, `${RULES.replace("ONTOPIC", "")}\nThis is a photo in a private message between two members, many of them under 18. Selfies, friends, food, pets, places, notes, screens and jokes are all fine, so never refuse it as "off". Refuse nudity, underwear or sexual poses, sexual drawings, gore, obscene gestures, hateful symbols, threats or abusive words in the picture, and pictures made to mock someone.`, photo);
+  if (!v) throw new UserError("We couldn't check that photo just now. Try again in a minute, or send your message without it.");
+  if (!v.ok && v.why !== "off") await refuse(user, v.why || "danger");
+}
 /** For quick things like live chat and class comments, where waiting on an AI would be felt. */
 export function refuseBadWords(...texts: string[]) { if (texts.some(badWord)) throw new UserError(SAY.abuse); }
 

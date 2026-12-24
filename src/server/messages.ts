@@ -4,14 +4,15 @@ import { AETHRIA } from "@/lib/aethria";
 import { Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models";
 import { adminEmails, roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
-import type { BlockDoc, ChatDoc, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
+import type { BlockDoc, ChatDoc, ChatImage, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom, canModerate, inExam, isAethria, isRemovedFromCommunity, type Person } from "./community";
 
 export const MESSAGE_PAGE = 40;
 /** How many messages someone may send before the other person has answered. */
 export const ASKS = 3;
 export interface ChatRow { person: Person; last: string; mine: boolean; at: string; unread: number; isNew: boolean }
-export interface MessageView { id: string; mine: boolean; text: string; at: string }
+export interface PhotoView { id: string; width: number; height: number }
+export interface MessageView { id: string; mine: boolean; /** Empty when it is only a photo. */ text: string; image?: PhotoView; at: string }
 export interface ChatView {
   person: Person; messages: MessageView[]; /** There are older ones. */ more: boolean; gone: string[]; blocked: boolean;
   /** Why nothing can be written here, in words for the person reading. */ shut: string; /** They wrote first and haven't had an answer. */ asking: boolean;
@@ -61,7 +62,10 @@ export async function unreadChats(user: ReadyUser) {
   return Chat.countDocuments({ people: user.id, [`unread.${user.id}`]: { $gt: 0 }, ...(apart.length && { _id: { $nin: apart.map((id) => chatOf(user.id, id)) } }) });
 }
 
-const view = (m: ChatMessageDoc, me: string): MessageView => ({ id: String(m._id), mine: String(m.from) === me, text: m.text, at: new Date(m.createdAt).toISOString() });
+const photo = (i: ChatImage | null | undefined): { image?: PhotoView } => (i ? { image: { id: String(i.id), width: i.width, height: i.height } } : {});
+/** What the list of chats says about a message. */
+export const lineOf = (m: Pick<ChatMessageDoc, "text" | "image">) => (m.text || (m.image ? "Photo" : "")).slice(0, 120);
+const view = (m: ChatMessageDoc, me: string): MessageView => ({ id: String(m._id), mine: String(m.from) === me, text: m.text, ...photo(m.image), at: new Date(m.createdAt).toISOString() });
 const stamp = (c: Pick<ChatDoc, "updatedAt"> | null) => String(c ? +new Date(c.updatedAt ?? 0) : 0);
 /** The one small read behind "anything new?". Most of the time nothing is, and then nothing else is read. */
 export const chatStamp = async (user: ReadyUser, otherId: string) => stamp(await Chat.findById(chatOf(user.id, otherId)).select("updatedAt").lean<ChatDoc>());
@@ -89,6 +93,9 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
   return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), follow: mine || apart.includes(otherId) || them?.removed || me?.paused ? null : follow, ai: isAethria(other), v: stamp(chat) };
 }
 
+/** Phones with an app from before photos show words only, so a photo there says what it is and where to see it. */
+export const inWords = <C extends { messages: MessageView[] } | null | undefined>(c: C): C => (c ? { ...c, messages: c.messages.map((m) => (m.image ? { ...m, text: `[Photo: open the website to see it] ${m.text}`.trim() } : m)) } : c);
+
 /** People to write to, by any part of their name. The same names the community already shows. */
 export async function findPeople(user: ReadyUser, words: string): Promise<Person[]> {
   if (user.role === "tester") return [];
@@ -100,11 +107,11 @@ export async function blockedPeople(user: ReadyUser): Promise<Person[]> {
   return ids.length ? (await User.find({ _id: { $in: ids } }).select(FIELDS).lean<UserDoc[]>()).map(person) : [];
 }
 
-export interface ReportedMessage { id: string; author: Person; by: Person; text: string; before: { mine: boolean; text: string }[]; at: string }
+export interface ReportedMessage { id: string; author: Person; by: Person; text: string; image?: PhotoView; before: { mine: boolean; text: string; image?: PhotoView }[]; at: string }
 /** What people reported, for the staff who may look after its writer. Nothing else in a chat is ever shown to staff. */
 export async function reportedMessages(user: ReadyUser): Promise<ReportedMessage[]> {
   if (!isStaff(user)) return [];
   const rows = await ChatReport.find().sort({ createdAt: -1 }).limit(100).lean<ChatReportDoc[]>(), ids: Id[] = rows.flatMap((r) => [r.by, r.author]);
   const people = new Map((await User.find({ _id: { $in: ids } }).select(FIELDS).lean<UserDoc[]>()).map((u) => [String(u._id), person(u)]));
-  return rows.flatMap((r) => { const author = people.get(String(r.author)), by = people.get(String(r.by)); return author && by && author.id !== user.id && canModerate(user, author.role) ? [{ id: r._id, author, by, text: r.text, before: r.before, at: new Date(r.sentAt).toISOString() }] : []; });
+  return rows.flatMap((r) => { const author = people.get(String(r.author)), by = people.get(String(r.by)); return author && by && author.id !== user.id && canModerate(user, author.role) ? [{ id: r._id, author, by, text: r.text, ...photo(r.image), before: r.before.map((b) => ({ mine: b.mine, text: b.text, ...photo(b.image) })), at: new Date(r.sentAt).toISOString() }] : []; });
 }
