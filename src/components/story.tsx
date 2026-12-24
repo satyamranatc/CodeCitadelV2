@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { START, type View } from "./citadel-map";
 import { cx } from "./ui";
+import "./story.css";
 
 /**
  * The castle on the landing page. On large screens it stays in place while you scroll: the castle turns, and a
@@ -48,6 +49,9 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
       canvas.setAttribute("aria-hidden", "true");
       try {
         const { startCitadel } = await import("./citadel-scene");
+        // The drawing finishes building itself first, then this one takes over in the same pose.
+        const building = box.current?.previousElementSibling?.getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)) ?? [];
+        await Promise.allSettled(building.map((a) => a.finished));
         if (gone || !box.current) return;
         box.current.append(canvas);
         const stop = startCitadel(canvas, box.current, view, () => setReady(true), () => { setReady(false); canvas.remove(); });

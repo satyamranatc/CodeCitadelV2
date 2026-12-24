@@ -1,4 +1,4 @@
-import { column, LOOSE, SIZE } from "./citadel-map";
+import { column, LOOSE, MID, SIZE } from "./citadel-map";
 import { CODE_LOGOS, type CodeLogo } from "./code-logos";
 import { cx } from "./ui";
 
@@ -29,7 +29,9 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, n) => ({ i: Math.floor(n /
     }
     faces.push({ d: quad(at(i, j, c.top), at(i + 1, j, c.top), at(i + 1, j + 1, c.top), at(i, j + 1, c.top)), fill: `var(--${c.stair ? "s" : "w"}t)` });
     // Steps light up from the bottom: they start in the wall's colours and turn to their own.
-    return faces.map((f, n) => ({ ...f, key: `${i}-${j}-${n}`, delay: c.stair && f.fill.startsWith("var(--s") ? 300 + (SIZE - j) * 130 : null }));
+    // The castle builds itself as the page opens: the outer ring lands first, the tower last.
+    const ring = Math.max(Math.abs(i - MID), Math.abs(j - MID));
+    return [{ key: `${i}-${j}`, lands: (MID - ring) * 110 + ((i * 7 + j * 13) % 5) * 32, faces: faces.map((f) => ({ ...f, delay: c.stair && f.fill.startsWith("var(--s") ? 900 + (SIZE - j) * 130 : null })) }];
   });
 
 /** Lit windows on the keep, as [along the wall, height]. */
@@ -84,15 +86,15 @@ export function Citadel({ className }: { className?: string }) {
   return (
     <svg viewBox="-290 -172 580 580" className={cx("animate-[drift_9s_ease-in-out_infinite]", className)} role="img" aria-label="A floating citadel with a staircase leading up to its tallest tower">
       <g strokeWidth={0.6} strokeLinejoin="round">
-        {cells.map((c) => c.delay === null
-          ? <path key={c.key} d={c.d} fill={c.fill} stroke={c.fill} />
-          : <path key={c.key} d={c.d} fill={c.fill} className="animate-[light_500ms_ease-out_backwards]" style={{ animationDelay: `${c.delay}ms` }} />)}
+        {cells.map((c) => <g key={c.key} className="castle-block" style={{ animationDelay: `${c.lands}ms` }}>{c.faces.map((f) => f.delay === null
+          ? <path key={f.d} d={f.d} fill={f.fill} stroke={f.fill} />
+          : <path key={f.d} d={f.d} fill={f.fill} className="animate-[light_500ms_ease-out_backwards]" style={{ animationDelay: `${f.delay}ms` }} />)}</g>)}
       </g>
-      <path d={windows.join("")} fill="var(--gold-mark)" className="animate-[light_500ms_1300ms_backwards]" />
+      <path d={windows.join("")} fill="var(--gold-mark)" className="animate-[fade_500ms_1500ms_backwards]" />
       {LOOSE.map((b, n) => {
         const logo = DRAWN[n % DRAWN.length]!;
         return (
-          <g key={b.x} transform={`translate(${b.x} ${b.y}) scale(${Math.max(b.s, 0.75) * 1.6})`}><Cube logo={logo} /></g>
+          <g key={b.x} transform={`translate(${b.x} ${b.y}) scale(${Math.max(b.s, 0.75) * 1.6})`}><g className="animate-[pop_600ms_ease-out_backwards]" style={{ animationDelay: `${1100 + n * 130}ms` }}><Cube logo={logo} /></g></g>
         );
       })}
     </svg>

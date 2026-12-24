@@ -12,7 +12,7 @@ function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y")
 
 /**
  * Motion for every page, in one place. When a page's content arrives, including after its loading
- * state, its sections rise in one after another. Parts marked data-reveal wait until scrolled to.
+ * state, its sections rise in one after another. Parts marked data-reveal wait until scrolled to; a number there is their turn in a row.
  * What the server sent is never hidden, so pages read normally before, or without, JavaScript.
  * The exam screen is left still on purpose.
  */
@@ -21,7 +21,7 @@ export function PageMotion({ children }: { children: ReactNode }) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Hidden by an animation that stands still, not by a style: React may still be waking up this part and expects it as the server sent it.
     const hidden = new Map<Element, Animation>();
-    const seen = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) if (isIntersecting) { seen.unobserve(target); enter(target as HTMLElement, 0, 32); hidden.get(target)?.cancel(); hidden.delete(target); } }, { rootMargin: "0px 0px -12% 0px" });
+    const seen = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) if (isIntersecting) { seen.unobserve(target); enter(target as HTMLElement, (Number((target as HTMLElement).dataset.reveal) || 0) * 0.07, 32); hidden.get(target)?.cancel(); hidden.delete(target); } }, { rootMargin: "0px 0px -12% 0px" });
     const reveal = (root: ParentNode) => root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
       if (el.getBoundingClientRect().top < innerHeight) return;
       const still = el.animate?.({ opacity: [0, 0] }, { duration: 1, fill: "both" }); if (!still || hidden.has(el)) { still?.cancel(); return; }

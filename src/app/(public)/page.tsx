@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Citadel } from "@/components/citadel";
-import { ArrowDown } from "@/components/icons";
+import { ArrowDown, ArrowRight } from "@/components/icons";
 import Link from "@/components/link";
+import { PacketPlay } from "@/components/packet-play";
 import { RoadArt } from "@/components/roadmap-art";
 import { Story } from "@/components/story";
 import { Tour } from "@/components/tour";
@@ -30,12 +31,16 @@ const LIST = new Intl.ListFormat("en");
 const READY = SUBJECTS.filter(isReady), CHAPTERS = READY.reduce((n, s) => n + s.chapters.filter((c) => c.body).length, 0);
 const PROBLEMS = workbook.flatMap((s) => s.levels.flatMap((l) => l.problems)).length;
 
-/** A little of each, every day: a drawing, a name and one line. */
-const DAILY: [art: ArtName, name: string, what: string][] = [
-  ["snake", "Programs", `${PROBLEMS} questions, from printing your name to puzzles.`],
-  ["palette", "Web design", `${TASKS.length} designs to copy with HTML and CSS.`],
-  ["database", "SQL", `${TRACKS.sql.levels.length} levels, from your first table to reports.`],
-  ["panda", "Python for data", `${TRACKS.python.levels.length} levels of pandas, NumPy and charts.`],
+/** The few subjects shown by picture, one for each kind of learner. The rest are a tap away on /notes. */
+const SHOWN = ["python", "react", "sql", "genai", "devops", "excel"].flatMap((slug) => READY.filter((s) => s.slug === slug));
+
+/** A little of each, every day: a drawing, a name, one line and where it is. Programs are open to all; the rest need an account. */
+const signedIn = (path: string) => `/login?as=student&returnTo=${path}`;
+const DAILY: [art: ArtName, name: string, what: string, href: string][] = [
+  ["snake", "Programs", `${PROBLEMS} questions, from printing your name to puzzles.`, "/practice"],
+  ["palette", "Web design", `${TASKS.length} designs to copy with HTML and CSS.`, signedIn("/design")],
+  ["database", "SQL", `${TRACKS.sql.levels.length} levels, from your first table to reports.`, signedIn("/data-lab/sql")],
+  ["panda", "Python for data", `${TRACKS.python.levels.length} levels of pandas, NumPy and charts.`, signedIn("/data-lab/python")],
 ];
 /** What a class is like, in words. */
 const CLASSROOM: [title: string, body: string][] = [
@@ -76,7 +81,8 @@ export default function Landing() {
     <>
       <Story steps={STEPS} castle={<Citadel className="size-full" />}>
         <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
-          Learn to code at <a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a>
+          <span className="rise"><span>Learn to code at</span></span>{" "}
+          <span className="rise"><a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a></span>
         </h1>
         <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, courses you can play with, practice in the browser, and feedback that shows you what to learn next.</p>
         <div className="mt-8 grid gap-3 sm:flex">
@@ -95,34 +101,36 @@ export default function Landing() {
         <div data-reveal className="rounded-[2rem] bg-brand-soft px-4 py-12 text-center sm:px-10 sm:py-16">
           <h2 className={H2}>Free notes, from friendly faces</h2>
           <p className="mx-auto mt-5 max-w-[46ch] text-balance text-lg text-muted sm:text-xl">{CHAPTERS} chapters in simple English, with drawings. No account needed.</p>
-          <ul className="mx-auto mt-10 flex max-w-5xl flex-wrap justify-center gap-y-5 md:flex-nowrap">{READY.map((s) => (
-            <li key={s.slug} className="w-1/3 sm:w-1/4 md:w-auto md:flex-1"><Link href={`/notes/${s.slug}`} className="group block rounded-2xl px-1 pb-2">
+          <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-3 gap-y-6 md:grid-cols-6">{SHOWN.map((s, n) => (
+            <li key={s.slug} data-reveal={n}><Link href={`/notes/${s.slug}`} className="group block rounded-2xl px-1 pb-2">
               <span className="block"><RoadArt name={LOOKS[s.slug]![0]} className="mx-auto w-full max-w-24 transition-transform duration-300 ease-out group-hover:-translate-y-1.5 sm:max-w-28" /></span>
               <span className="mt-1 block font-medium leading-tight group-hover:underline group-hover:underline-offset-4">{s.name.replace(/ for .*/, "").replace("Generative AI", "Gen AI")}</span>
             </Link></li>
           ))}</ul>
+          <p className="mt-10"><LinkButton href="/notes" variant="secondary" className="min-h-13! border-transparent! px-6! text-lg">See all notes</LinkButton></p>
         </div>
       </section>
 
       <section className={`${WIDE} ${GAP}`}>
-        <div data-reveal className="grid items-center gap-x-20 gap-y-12 lg:grid-cols-2">
+        <div data-reveal className="grid items-center gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.15fr]">
           <div>
             <h2 className={H2}><span className="block">Don&rsquo;t just read it.</span> Play with it.</h2>
             <p className="mt-5 max-w-[44ch] text-lg text-muted sm:text-xl">Courses are made of small scenes you can touch. Pass a short test, and the next level opens.</p>
             <p className="mt-8"><LinkButton href="/login?as=student&returnTo=/learn" className="min-h-13! px-6! text-lg">Start a course</LinkButton></p>
           </div>
-          <ul className="space-y-7">{PATHS.map((p) => (
-            <li key={p.id} className="flex items-center gap-5 sm:gap-7"><span className="shrink-0"><RoadArt name={p.art} className="size-20 sm:size-24" /></span><div><h3 className="text-xl sm:text-2xl">{p.name}</h3><p className="mt-1 text-lg text-muted">{p.line}</p></div></li>
-          ))}</ul>
+          <PacketPlay />
         </div>
+        <ul className="mt-16 grid gap-x-12 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3">{PATHS.map((p, n) => (
+          <li key={p.id} data-reveal={n % 3} className="border-t border-line py-6"><h3 className="text-xl">{p.name}</h3><p className="mt-1 text-muted">{p.line}</p></li>
+        ))}</ul>
       </section>
 
       <section className={WIDE}>
         <div data-reveal>
           <h2 className={H2}>A little every day</h2>
           <p className="mt-5 max-w-[46ch] text-lg text-muted sm:text-xl">Ten minutes is enough. Your answer is checked on the spot, and your homework comes from here too.</p>
-          <ul className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-10 lg:grid-cols-4">{DAILY.map(([art, name, what]) => (
-            <li key={name}><span className="block"><RoadArt name={art} className="-ml-2 size-20 sm:size-24" /></span><h3 className="mt-3 text-xl">{name}</h3><p className="mt-1 text-muted">{what}</p></li>
+          <ul className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-10 lg:grid-cols-4">{DAILY.map(([art, name, what, href], n) => (
+            <li key={name} data-reveal={n}><Link href={href} className="group block rounded-2xl"><span className="block"><RoadArt name={art} className="-ml-2 size-20 transition-transform duration-300 ease-out group-hover:-translate-y-1.5 sm:size-24" /></span><h3 className="mt-3 text-xl">{name}<ArrowRight aria-hidden className="ml-2 inline size-4 text-brand-strong transition-transform duration-300 ease-out group-hover:translate-x-1" /></h3><p className="mt-1 text-muted">{what}</p></Link></li>
           ))}</ul>
         </div>
       </section>
@@ -154,12 +162,12 @@ export default function Landing() {
       </section>
 
       <section id="app" className={`${WIDE} scroll-mt-20 pb-20 sm:pb-28`}>
-        <div data-reveal className="overflow-hidden rounded-[2rem] bg-brand-soft px-4 pt-12 pb-10 text-center sm:px-10 sm:pt-16 sm:pb-14">
+        <div data-reveal className="overflow-clip rounded-[2rem] bg-brand-soft px-4 pt-12 pb-10 text-center sm:px-10 sm:pt-16 sm:pb-14">
             <h2 className={`${H2} mx-auto max-w-[18ch] text-balance`}>Your class, on every screen you have</h2>
             <p className="mx-auto mt-5 max-w-[52ch] text-balance text-lg text-muted sm:text-xl">Begin on your laptop, go on from your phone. One account keeps your classes, homework and marks together.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">{APPS.map(([name, what, href]) => <a key={name} href={href} className={buttonClass("secondary", "md", "min-h-13! w-full border-transparent! px-6! text-lg sm:w-auto")}><ArrowDown className="size-5 text-brand-strong" aria-hidden />{name}<span className="text-base font-normal text-muted">{what}</span></a>)}</div>
-            <Image src="/devices.webp" alt={PICTURE} width={2480} height={1320} sizes="(min-width: 1280px) 1160px, 92vw" className="mx-auto mt-10 h-auto w-full max-w-[72.5rem] max-sm:hidden" />
-            <Image src="/devices-tall.webp" alt={PICTURE} width={1440} height={1400} sizes="92vw" className="mt-8 h-auto w-full sm:hidden" />
+            <Image src="/devices.webp" alt={PICTURE} width={2480} height={1320} sizes="(min-width: 1280px) 1160px, 92vw" className="screens mx-auto mt-10 h-auto w-full max-w-[72.5rem] max-sm:hidden" />
+            <Image src="/devices-tall.webp" alt={PICTURE} width={1440} height={1400} sizes="92vw" className="screens mt-8 h-auto w-full sm:hidden" />
             <p className="mx-auto mt-8 max-w-[56ch] text-balance text-lg text-muted"><strong className="font-semibold text-ink">New on Mac: Aethria lives in the notch.</strong> It tells you when class starts, keeps time while you study, and comes back when you pull it down.</p>
             <details className="group mx-auto mt-4 max-w-[52ch] text-left">
               <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-2.5 font-medium [&::-webkit-details-marker]:hidden">How to install it<span aria-hidden className="text-2xl leading-none text-muted transition-transform group-open:rotate-45">+</span></summary>

@@ -1,0 +1,15 @@
+/* The small internet you can cut, on the landing page. */
+.cable { fill: none; stroke: var(--line-strong); stroke-width: 2.5; stroke-linecap: round; opacity: 0.55; transition: stroke 300ms, stroke-width 300ms, opacity 300ms; }
+.cable.is-used { stroke: var(--brand); stroke-width: 4.5; opacity: 1; }
+.cable.is-cut { stroke-dasharray: 3 12; opacity: 0.45; }
+.cable-press { cursor: pointer; outline: none; }
+.cable-knob { transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cable-knob circle { fill: var(--bg); stroke: var(--brand-mid); stroke-width: 2.5; transition: fill 200ms, stroke 200ms; }
+.cable-knob path { fill: none; stroke: #ffffff; stroke-width: 2.8; stroke-linecap: round; opacity: 0; transition: opacity 200ms; }
+.cable-knob.is-cut { transform: scale(1.25); }
+.cable-knob.is-cut circle { fill: var(--danger); stroke: var(--danger); }
+.cable-knob.is-cut path { opacity: 1; }
+@media (hover: hover) { .cable-press:hover .cable-knob { transform: scale(1.35); } }
+.cable-press:focus-visible .cable-knob circle { stroke: var(--ink); stroke-width: 4; }
+/* Cables pass behind the names, not through them. */
+.place-name { paint-order: stroke; stroke: var(--bg); stroke-width: 7px; stroke-linejoin: round; }
