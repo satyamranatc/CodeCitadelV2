@@ -14,6 +14,7 @@ import { ChevronLeft, ChevronRight, ClipboardList, Code2, Hand, MessageCircle, M
 import Link from "./link";
 import { AskPop } from "./live-ask";
 import { LiveCheckIn } from "./live-check-in";
+import { showMoment } from "./live-moments";
 import { WaitingRoom } from "./waiting-room";
 import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo } from "./live-dock-store";
 import { within } from "./live-call";
@@ -144,9 +145,15 @@ export function LiveRoom({
     void joinLive({ id: classId }).then(() => mutate());
   }, [room, canTeach, classId, mutate]);
   // Messages from others that came in while the chat was out of sight.
-  const theirs = room?.messages.filter((m) => !m.mine) ?? [], unread = tab === "discussion" ? 0 : theirs.length - 1 - theirs.findIndex((m) => m.id === read.last), rung = useRef(last), [wanted, setWanted] = useState(0);
+  const messages = room?.messages, theirs = messages?.filter((m) => !m.mine) ?? [], unread = tab === "discussion" ? 0 : theirs.length - 1 - theirs.findIndex((m) => m.id === read.last), heard = useRef(theirs.at(-1)?.at ?? 0), [wanted, setWanted] = useState(0);
   useEffect(() => { setUnread(unread); return () => setUnread(0); }, [unread]);
-  useEffect(() => { if (last && last !== rung.current && (tab !== "discussion" || document.hidden)) ping(); rung.current = last; }, [last, tab]);
+  // By time and not by id, so a message that is taken back never makes an older one new again.
+  useEffect(() => {
+    const fresh = (messages ?? []).filter((m) => !m.mine && m.at > heard.current); if (!fresh.length) return;
+    heard.current = fresh.at(-1)!.at;
+    if (tab !== "discussion" || document.hidden) ping();
+    if (tab === "screen") for (const m of fresh.slice(-3)) showMoment({ kind: "say", name: m.name, text: m.text, staff: m.staff });
+  }, [messages, tab]);
   const go = useCallback((t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); }, [classId]);
   // The video belongs to the whole site (live-dock.tsx). This page starts it and gives it a place, and it goes on when the page is left.
   const video = useLiveVideo(), session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
@@ -337,7 +344,7 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
           {messages.length || waiting.length ? messages.map((m, i) => {
             const before = messages[i - 1], more = before && before.name === m.name && before.mine === m.mine && before.staff === m.staff && m.at - before.at < TURN_MS;
             return (
-              <div key={m.id} className={cx("group relative -mx-2 flex gap-3 rounded-lg px-2 hover:bg-sunken", more ? "py-0.5" : "mt-3 py-1 first:mt-0")}>
+              <div key={m.id} className={cx("group relative -mx-2 flex gap-3 rounded-lg px-2 hover:bg-sunken", !m.mine && i === messages.length - 1 && "said", more ? "py-0.5" : "mt-3 py-1 first:mt-0")}>
                 {more ? <span className="w-8 shrink-0" /> : <Avatar name={m.name} className="mt-0.5 size-8 text-xs" />}
                 <div className="min-w-0 flex-1 pr-9">{!more && <p className="flex items-center gap-2"><span className="truncate font-medium">{m.mine ? "You" : m.name}</span>{m.staff && <Badge tone="brand">Teacher</Badge>}<span className="num text-sm whitespace-nowrap text-muted">{fmtTimeShort(m.at)}</span></p>}
                   <p className="break-words whitespace-pre-wrap">{m.text}</p></div>

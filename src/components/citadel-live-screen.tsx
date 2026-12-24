@@ -8,6 +8,7 @@ import type { LiveState } from "@/server/live";
 import { AskPop } from "./live-ask";
 import { CheerPad, Cheers } from "./live-cheer";
 import { Crowd } from "./live-crowd";
+import { Moments, useMicNews, Voice } from "./live-moments";
 import { keepTaste, taste, type Call, type Picture as Moving, type Tile } from "./live-call";
 import { closeLive, liveDo, setVideo, useLiveDock, type LiveClass } from "./live-dock-store";
 import { ping } from "./ping";
@@ -45,7 +46,8 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   useEffect(() => { const on = () => setFull(document.fullscreenElement === stage.current); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
 
   const me = tiles.find((t) => t.me), on = state === "on" || state === "again";
-  const sharing = tiles.find((t) => t.screen && !t.me) ?? tiles.find((t) => t.screen), cams = tiles.filter((t) => t.cam), raised = tiles.filter((t) => t.hand).sort((a, b) => a.hand - b.hand), talking = tiles.filter((t) => t.speaking && !t.cam && !t.me);
+  const sharing = tiles.find((t) => t.screen && !t.me) ?? tiles.find((t) => t.screen), cams = tiles.filter((t) => t.cam), raised = tiles.filter((t) => t.hand).sort((a, b) => a.hand - b.hand), talking = tiles.filter((t) => t.speaking && !t.me);
+  useMicNews(tiles, !small && on);
   // Buttons elsewhere on the site do the same as the ones here.
   useEffect(() => { Object.assign(liveDo, { mic, hand, lower, mute }); });
   useEffect(() => { setVideo({ state, mic: Boolean(me?.mic), hand: Boolean(me?.hand), hands: raised.map((t) => t.id), mics: tiles.filter((t) => t.mic).map((t) => t.id).sort(), picture: Boolean((sharing && !sharing.me) || cams.some((t) => !t.me)), wide: Boolean(sharing && !sharing.me) }); });
@@ -88,6 +90,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   /** Whatever lies on somebody's screen has its own ground, so it can be read over white code as well as black. */
   const pill = wide ? "bg-[#1d2329]" : "bg-(--on)/10";
   const chat = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); page?.chat(); };
+  const asides = wide ? talking.filter((t) => t.id !== sharing?.id) : [];
   const strip = sharing ? cams.filter((t) => t.id !== sharing.id).slice(0, 4) : [];
   return (
     <div ref={stage} style={{ ...(wide ? DARK : LIGHT), ...(full && { "--bar": "0px" }) } as CSSProperties} className="relative flex h-full flex-col overflow-hidden bg-(--under) text-(--on) group-data-quiet/live:cursor-none">
@@ -96,7 +99,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
         <span role="status" className={cx("flex items-center gap-2 text-sm", state === "on" && !weak ? "sr-only" : wide && "rounded-full bg-[#1d2329] px-3 py-1", weak && on ? (wide ? "text-[#f5c451]" : "text-warn") : "text-(--on)/75")}>{status}</span>
         {/* Up here and not over the picture, where it would hide the first lines of code. */}
         {sharing && !sharing.me && <span className={cx("flex min-w-0 items-center gap-1.5 truncate rounded-full px-3 py-1 text-sm group-data-broad/live:hidden", pill)}><ScreenShare className="size-4 shrink-0" aria-hidden />{sharing.name.split(" ")[0]}’s screen</span>}
-        {talking.length > 0 && <span className={cx("flex min-w-0 items-center gap-1.5 truncate rounded-full px-3 py-1 text-sm", pill)}><Volume className="size-4 shrink-0" aria-hidden />{talking.slice(0, 2).map((t) => t.name.split(" ")[0]).join(", ")}</span>}
+        {talking.length > 0 && <span className={cx("flex min-w-0 animate-[pop_200ms_ease-out] items-center gap-2 truncate rounded-full px-3 py-1 text-sm", pill)}><Voice className={wide ? "text-[#4db6ac]" : "text-brand"} /><span className="truncate"><span className="sr-only">Speaking: </span>{firsts(talking)}</span></span>}
         {raised.length > 0 && (canTeach ? raised.slice(0, 3).map((t) => <button key={t.id} type="button" title={`Lower ${t.name}’s hand`} onClick={() => lower(t.id)} className="flex min-w-0 cursor-pointer items-center gap-1.5 truncate rounded-full bg-[#f5c451] px-3 py-1 text-sm font-medium text-[#2b2005]"><Hand className="size-4 shrink-0" aria-hidden />{t.name.split(" ")[0]}<X className="size-3.5" aria-hidden /></button>)
           : <span className="flex min-w-0 items-center gap-1.5 truncate rounded-full bg-[#f5c451] px-3 py-1 text-sm font-medium text-[#2b2005]"><Hand className="size-4 shrink-0" aria-hidden />{raised.slice(0, 3).map((t) => (t.me ? "You" : t.name.split(" ")[0])).join(", ")}</span>)}
         {raised.length > 3 && <span className="text-sm text-(--on)/75">and {raised.length - 3} more</span>}
@@ -122,11 +125,14 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
       </div>
 
       <Cheers />
+      <Moments chat={page ? chat : undefined} />
+      {/* The bar with the names is away while nobody moves. Whoever shares the screen is expected to talk; anyone else is news. */}
+      {asides.length > 0 && <span className="absolute bottom-4 left-4 z-20 hidden max-w-[60%] animate-[pop_200ms_ease-out_250ms_backwards] items-center gap-2 rounded-full bg-[#1d2329] px-3 py-1 text-sm text-white ring-1 ring-white/12 ring-inset group-data-quiet/live:flex"><Voice className="text-[#4db6ac]" /><span className="truncate">{firsts(asides)}</span></span>}
       {unread > 0 && page && <button type="button" onClick={chat} className="absolute right-4 bottom-4 z-20 hidden min-h-10 cursor-pointer items-center gap-2 rounded-full bg-[#4db6ac] px-4 text-sm font-semibold text-[#06201e] shadow-lg group-data-quiet/live:flex"><MessageCircle className="size-4" aria-hidden />{plural(unread, "new message")}</button>}
       <div data-bar className={cx("relative z-20 transition-opacity duration-300 group-data-quiet/live:pointer-events-none group-data-quiet/live:opacity-0 motion-reduce:transition-none", wide && "group-data-broad/live:absolute group-data-broad/live:bottom-3 group-data-broad/live:left-1/2 group-data-broad/live:w-max group-data-broad/live:max-w-[calc(100%-1rem)] group-data-broad/live:-translate-x-1/2 group-data-broad/live:rounded-3xl group-data-broad/live:bg-[#101418] group-data-broad/live:px-3 group-data-broad/live:pb-2.5! group-data-broad/live:shadow-[0_10px_40px_rgb(0_0_0/0.4)] group-data-broad/live:ring-1 group-data-broad/live:ring-white/15 short:group-data-broad/live:bottom-2 short:group-data-broad/live:pb-1.5!", "flex shrink-0 items-start justify-center gap-1 px-2 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:gap-3 short:pt-1.5 short:pb-1.5")}>
         {pad && <CheerPad canTeach={canTeach} send={cheer} ask={() => { cheer("question"); if (!me?.hand) hand(); }} close={() => setPad(false)} />}
         {setup && <Setup canTeach={canTeach} call={call} close={() => setSetup(false)} />}
-        <Control label={me?.mic ? "Mute" : "Unmute"} on={Boolean(me?.mic)} off={!on || busy} onClick={mic}>{me?.mic ? <Mic aria-hidden /> : <MicOff aria-hidden />}</Control>
+        <Control label={me?.mic ? "Mute" : "Unmute"} on={Boolean(me?.mic)} heard={Boolean(me?.mic && me.speaking)} off={!on || busy} onClick={mic}>{me?.mic ? <Mic aria-hidden /> : <MicOff aria-hidden />}</Control>
         {cameras && <Control label={me?.cam ? "Stop camera" : "Camera"} on={Boolean(me?.cam)} off={!on || busy} onClick={cam}>{me?.cam ? <Video aria-hidden /> : <VideoOff aria-hidden />}</Control>}
         {canShare && <Control label={me?.screen ? "Stop sharing" : "Share screen"} on={Boolean(me?.screen)} off={!on || busy} onClick={screen}><ScreenShare aria-hidden /></Control>}
         {!canTeach && <Control label={me?.hand ? "Lower hand" : "Raise hand"} on={Boolean(me?.hand)} off={!on || busy} onClick={hand}><Hand aria-hidden /></Control>}
@@ -141,6 +147,8 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   );
 }
 
+/** The first two names, and how many more. */
+const firsts = (all: Tile[]) => all.slice(0, 2).map((t) => t.name.split(" ")[0]).join(", ") + (all.length > 2 ? ` and ${all.length - 2} more` : "");
 const screenTurn = () => (typeof screen === "undefined" ? undefined : (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }));
 /** One line under the class's name: what needs this person now, or how the video is doing. It only looks while they are on another page. */
 function Now({ at, away, status, hand, go }: { at: LiveClass; away: boolean; status: string; hand: string; go: (tab?: string) => void }) {
@@ -268,13 +276,13 @@ function Face({ t, className, style }: { t: Tile; className?: string; style?: CS
   return (
     <div style={style} className={cx("relative min-h-0 shrink-0 overflow-hidden rounded-2xl bg-(--on)/8 ring-2 transition-shadow", t.speaking ? "ring-[#4db6ac]" : "ring-transparent", className)}>
       {t.cam ? <Picture track={t.cam} mirror={t.me} /> : <Avatar name={t.name} />}
-      <span className="absolute bottom-2 left-2 flex max-w-[90%] items-center gap-1.5 truncate rounded-full bg-black/60 px-2.5 py-0.5 text-sm text-white">{!t.mic && <MicOff className="size-3.5 shrink-0" aria-label="Muted" />}<span className="truncate">{t.me ? "You" : t.name}</span></span>
+      <span className="absolute bottom-2 left-2 flex max-w-[90%] items-center gap-1.5 truncate rounded-full bg-black/60 px-2.5 py-0.5 text-sm text-white">{!t.mic ? <MicOff className="size-3.5 shrink-0 animate-[pop_200ms_ease-out]" aria-label="Muted" /> : t.speaking && <Voice className="h-3 text-[#4db6ac]" />}<span className="truncate">{t.me ? "You" : t.name}</span></span>
     </div>
   );
 }
 function Little({ label, on, off, onClick, children }: { label: string; on?: boolean; off?: boolean; onClick: () => void; children: ReactNode }) {
   return <button type="button" title={label} aria-pressed={on} disabled={off} onClick={onClick} className={cx("grid size-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors disabled:cursor-default disabled:opacity-45 [&_svg]:size-4.5", on ? "bg-white text-[#101418]" : "text-white enabled:hover:bg-white/15")}>{children}<span className="sr-only">{label}</span></button>;
 }
-function Control({ label, on, off, count = 0, wide, onClick, children }: { label: string; on: boolean; off: boolean; /** Only while the picture has the whole page. */ wide?: boolean; /** Something new behind it. */ count?: number; onClick: () => void; children: ReactNode }) {
-  return <button type="button" aria-pressed={on} disabled={off} onClick={onClick} className={cx("group w-15 min-w-0 cursor-pointer flex-col items-center gap-1.5 text-xs text-(--on)/85 disabled:cursor-default disabled:opacity-45 sm:w-20 short:sm:w-15", wide ? "hidden group-data-broad/live:flex" : "flex")}><span className={cx("relative grid size-12 place-items-center rounded-full transition-[background-color,scale] group-active:scale-95 [&_svg]:size-5.5 short:size-9", on ? "bg-(--lit) text-(--lit-on)" : "bg-(--soft) text-(--soft-on) group-enabled:group-hover:brightness-95")}>{children}{count > 0 && <span className="num absolute -top-1 -right-1 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-[#4db6ac] px-1.5 text-xs font-semibold text-[#06201e]">{count > 9 ? "9+" : count}<span className="sr-only"> new</span></span>}</span><span className="text-center leading-tight sm:whitespace-nowrap short:sr-only">{label}</span></button>;
+function Control({ label, on, off, count = 0, wide, heard, onClick, children }: { label: string; on: boolean; off: boolean; /** Their own voice is coming through. */ heard?: boolean; /** Only while the picture has the whole page. */ wide?: boolean; /** Something new behind it. */ count?: number; onClick: () => void; children: ReactNode }) {
+  return <button type="button" aria-pressed={on} disabled={off} onClick={onClick} className={cx("group w-15 min-w-0 cursor-pointer flex-col items-center gap-1.5 text-xs text-(--on)/85 disabled:cursor-default disabled:opacity-45 sm:w-20 short:sm:w-15", wide ? "hidden group-data-broad/live:flex" : "flex")}><span className={cx("relative grid size-12 place-items-center rounded-full transition-[background-color,scale,box-shadow] group-active:scale-95 [&_svg]:size-5.5 short:size-9", heard && "ring-4 ring-[#4db6ac]/60", on ? "bg-(--lit) text-(--lit-on)" : "bg-(--soft) text-(--soft-on) group-enabled:group-hover:brightness-95")}>{children}{count > 0 && <span className="num absolute -top-1 -right-1 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-[#4db6ac] px-1.5 text-xs font-semibold text-[#06201e]">{count > 9 ? "9+" : count}<span className="sr-only"> new</span></span>}</span><span className="text-center leading-tight sm:whitespace-nowrap short:sr-only">{label}</span></button>;
 }

@@ -9,7 +9,7 @@ interface Link { from: string; id: string; name: string; staff: boolean; pc: RTC
 export type CallNews = Pick<Call, "state" | "why" | "slow" | "weak" | "tiles" | "silent">;
 interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; /** The screen went away without the button here being pressed. */ stopped: (why: string) => void; cheer: (k: Cheer, name: string) => void; joined: () => void }
 
-const GATHER_MS = 1500, GIVE_UP_MS = 25_000, ROUTE_MS = 15_000, POST_MS = 8000, LATE_MS = 5000, TALK = 0.02;
+const GATHER_MS = 1500, GIVE_UP_MS = 25_000, ROUTE_MS = 15_000, /** People breathe between words. Without this, a name would blink. */ BREATH_MS = 1200, POST_MS = 8000, LATE_MS = 5000, TALK = 0.02;
 /** The server speaks every 5 seconds. A stream that says nothing for this long is dead, whatever the browser thinks. */
 const SILENT_MS = 12_000, LOOK_MS = 4000;
 /** After this a student gets a button to start over, and the step they are on is written down. */
@@ -28,7 +28,7 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>((done) => {
  * teacher's sends its screen and the voices straight to each student's. Nothing is recorded or kept, here or on the way.
  */
 export function directCall(o: Setup) {
-  const tab = VIDEO_TAB + crypto.randomUUID(), mine = `${o.me}.${tab}`, links = new Map<string, Link>(), hands = new Set<string>(), seen = new Map<string, number>();
+  const tab = VIDEO_TAB + crypto.randomUUID(), mine = `${o.me}.${tab}`, links = new Map<string, Link>(), hands = new Set<string>(), voiced = new Map<string, number>(), seen = new Map<string, number>();
   const bin = document.createElement("div"); bin.hidden = true; document.body.append(bin);
   let host = o.host, claimedAt = 0, state: CallNews["state"] = "connecting", why = "", weak = false, silent = false, over = false, told = false;
   let events: EventSource | null = null, retry: ReturnType<typeof setTimeout> | undefined, tries = 0, target = "", drawing: ReturnType<typeof setTimeout> | undefined, roster = "";
@@ -36,11 +36,12 @@ export function directCall(o: Setup) {
   let sender: ScreenSender | null = null, ownScreen: Picture | null = null, receiver: ScreenReceiver | null = null, up: Link | null = null, load = { step: 0, bad: 0, good: 0 };
   let heardAt = 0, deaf = false, looking = false, joinStep: JoinStep = "teacher", trouble: JoinStep = "answer"; const began = Date.now(), slowAt = new Set<JoinStep>();
 
+  const talks = (id: string, on: boolean, loudNow: boolean) => { if (!on) { voiced.delete(id); return false; } if (loudNow) voiced.set(id, Date.now()); return Date.now() - (voiced.get(id) ?? 0) < BREATH_MS; };
   const draw = () => {
     drawing = undefined; if (over) return;
     if (host) {
       const order = [...hands];
-      people = [{ id: o.me, name: o.name, teacher: true, mic: micOn, speaking: micOn && loud(meter), hand: 0 }, ...[...links.values()].filter((l) => l.say?.readyState === "open").map((l) => ({ id: l.id, name: l.name, teacher: l.staff, mic: l.mic, speaking: l.mic && speaking(l.receiver), hand: order.indexOf(l.id) + 1 }))];
+      people = [{ id: o.me, name: o.name, teacher: true, mic: micOn, speaking: talks(o.me, micOn, loud(meter)), hand: 0 }, ...[...links.values()].filter((l) => l.say?.readyState === "open").map((l) => ({ id: l.id, name: l.name, teacher: l.staff, mic: l.mic, speaking: talks(l.id, l.mic, speaking(l.receiver)), hand: order.indexOf(l.id) + 1 }))];
       const text = JSON.stringify({ t: "all", people } satisfies Down);
       if (text !== roster) { roster = text; for (const l of links.values()) tell(l, text); }
     }

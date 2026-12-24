@@ -90,6 +90,14 @@
 /* The interviewer's steps, while a question is read. */
 @keyframes talk { 50% { transform: scaleY(0.45); } }
 .talk { animation: talk 900ms ease-in-out infinite; }
+/* In a live class: a comment or a microphone, for as long as it stays, and the newest line of the chat. */
+@keyframes moment { from { opacity: 0; transform: translate(-14px, 10px) scale(0.96); } 5%, 92% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-8px); } }
+@keyframes moment-room { from { grid-template-rows: 0fr; } }
+@keyframes said { from { opacity: 0; transform: translateY(10px); background: var(--brand-soft); } 22% { opacity: 1; transform: none; } 60% { background: var(--brand-soft); } }
+.moment { animation: moment var(--stay) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.moment-room { grid-template-rows: 1fr; animation: moment-room 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.said { animation: said 1.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .moment { animation: fade 200ms; } }
 /* Notification cards wait their turn behind the first one. Their words would shine through while it comes and goes. */
 .news-card[data-front="false"][data-expanded="false"] > * { opacity: 0; }
 @keyframes fade { from { opacity: 0; } }
