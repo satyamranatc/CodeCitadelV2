@@ -41,7 +41,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         tl.to(view, { turn: 0.5, tilt: -0.1, zoom: 1.32, rise: -0.9, duration: 1.1, ease: "power1.inOut" }, 0.15)
           .to(view, { turn: 1.05, tilt: -0.16, zoom: 1.4, rise: 1, duration: 1.1, ease: "power1.inOut" }, 1.35)
           .to(view, { turn: 0.4, tilt: 0.08, zoom: 1.12, rise: 1.6, duration: 1.2, ease: "power1.inOut" }, 2.55).to({}, { duration: 0.4 });
-        // Aethria leaves up the beam, and the beam strikes once more when the block reaches the top.
+        // Aethria flies off upwards, and the blocks ripple once more when the block reaches the top.
         tl.to("[data-guest]", { autoAlpha: 0, y: -170, scale: 0.4, duration: 0.3, ease: "power2.in" }, 0.05).call(strike, [], 3.85);
         return restart;
       });

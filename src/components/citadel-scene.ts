@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, OrthographicCamera, Plane, PlaneGeometry, PointLight, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  MeshLambertMaterial, OrthographicCamera, Plane, PointLight, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { column, SIZE, type View } from "./citadel-map";
 import { CODE_LOGOS, paintLogo } from "./code-logos";
@@ -16,19 +16,6 @@ const THEME = {
 
 /** The stairs from the bottom up, then the top of the tower, as [z, height]. */
 const PATH = [...Array.from({ length: (SIZE - 1) / 2 }, (_, n) => [SIZE - n - 0.5 - CENTER, (n + 1) * 1.5] as const), [0, 14] as const];
-
-/** Light standing on its foot: brightest at the bottom and in the middle, gone at the edges. */
-function paintBeam() {
-  const c = document.createElement("canvas"); c.width = 64; c.height = 256;
-  const g = c.getContext("2d")!, img = g.createImageData(64, 256);
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 64; x++) {
-    const off = (x - 31.5) / 32, n = (y * 64 + x) * 4;
-    img.data[n] = img.data[n + 1] = img.data[n + 2] = 255;
-    img.data[n + 3] = 255 * Math.exp(-off * off * 5) * (1 - Math.abs(off)) * (y / 255) ** 1.3 * Math.min(1, ((255 - y) / 34) * (1 - off * off));
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
 
 /** Draws the citadel into a canvas. Returns a function that stops it and frees the GPU memory. */
 export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: View, onReady: () => void, onLost: () => void) {
@@ -100,17 +87,6 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
     return { b, angle: (n / CODE_LOGOS.length) * Math.PI * 2, radius: 8.6 + (n % 3) * 0.5, y: -2 + ((n * 4) % 9) * 1.15, speed: 0.05 + (n % 3) * 0.012 };
   });
 
-  // The beam on the tower always faces the camera, so it stands outside the part that turns.
-  const beamTex = new CanvasTexture(paintBeam()), beamShape = new PlaneGeometry(1, 1), beam = new Group();
-  const shaft = (color: string, width: number) => {
-    const mat = new MeshBasicMaterial({ map: beamTex, color, transparent: true, depthWrite: false }), light = new Mesh(beamShape, mat);
-    light.scale.set(width, 9, 1); light.position.y = 3.7; beam.add(light);
-    return { mat, light, width };
-  };
-  const glow = shaft("#818cf8", 4.6), core = shaft("#fbbf24", 0.85);
-  beam.rotation.y = Math.PI / 4;
-  scene.add(beam);
-
   const paint = () => {
     const t = document.documentElement.classList.contains("dark") ? THEME.dark : THEME.light;
     wallMat.color = new Color(t.wall); stairMat.color = new Color(t.stair); rockMat.color = new Color(t.rock); glowMat.color = new Color(t.glow);
@@ -145,7 +121,7 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   };
   addEventListener("pointermove", onMove, { passive: true });
 
-  // When the beam last struck. The blocks ripple half a second later, and one ripple runs out when the scene first appears.
+  // When Aethria last struck the tower. The blocks ripple half a second later, and one ripple runs out when the scene first appears.
   let struck = -0.5, strikes = view.strikes, spin = 0;
   let frame = 0, last = 0, time = 0, shown = false, visible = true;
   const draw = (now: number) => {
@@ -164,11 +140,6 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
     if (view.strikes > strikes && time - struck > 0.6) struck = time;
     strikes = view.strikes;
     const kick = struck < 0 ? 0 : Math.exp(-(time - struck) * 1.7), wave = (time - struck - 0.5) * 9, high = struck < 0 ? 0.9 : 1.7;
-    // Faint while Aethria stands in it, gone while the block climbs, and back at the top.
-    const idle = Math.max(0, 1 - view.climb * 2.5, (view.climb - 5.6) * 2.5) * (0.42 + Math.sin(time * 1.3) * 0.06);
-    beam.position.y = world.position.y + 14 * UNIT;
-    glow.mat.opacity = Math.min(1, idle + kick); glow.light.scale.x = glow.width * (1 + kick * 0.8);
-    core.mat.opacity = Math.min(1, idle * 0.7 + kick * 1.4); core.light.scale.x = core.width * (1 + kick);
     const raise = (list: typeof cols, mesh: InstancedMesh) => {
       list.forEach((c, n) => {
         const near = aimed ? Math.max(0, 1 - Math.hypot(c.x - hit.x, c.z - hit.z) / 3) : 0;
@@ -215,7 +186,7 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
     canvas.removeEventListener("webglcontextlost", lost);
     seen.disconnect(); sizeWatch.disconnect(); themeWatch.disconnect();
     [wallMesh, stairMesh, rockMesh].forEach((x) => x.dispose());
-    [cube, wallMat, stairMat, rockMat, glowMat, beamTex, beamShape, glow.mat, core.mat, ...logoMats, ...logoTex].forEach((x) => x.dispose());
+    [cube, wallMat, stairMat, rockMat, glowMat, ...logoMats, ...logoTex].forEach((x) => x.dispose());
     renderer.dispose();
   };
 }

@@ -9,7 +9,7 @@ const up = (list: number[], gap: number, long: number, loud: number, wave?: Osci
 /** Every sound is a few notes made in the browser, so there is nothing to download. All are short, soft and in one key. */
 const SOUNDS = {
   pop: { notes: [[520, 780, 0, 0.12, 0.1]] },
-  beam: { air: [[3200, 500, 0, 0.7, 0.05]], notes: [[1175, 294, 0, 0.55, 0.05], [98, 55, 0.5, 0.45, 0.16], ...up([587, 740, 880], 0.07, 0.6, 0.035).map((n): Note => [n[0], n[1], n[2] + 0.55, n[3], n[4]])] },
+  strike: { air: [[3200, 500, 0, 0.7, 0.05]], notes: [[1175, 294, 0, 0.55, 0.05], [98, 55, 0.5, 0.45, 0.16], ...up([587, 740, 880], 0.07, 0.6, 0.035).map((n): Note => [n[0], n[1], n[2] + 0.55, n[3], n[4]])] },
   cut: { notes: [[660, 180, 0, 0.16, 0.08, "triangle"]], air: [[4200, 1800, 0, 0.07, 0.07]] },
   mend: { notes: up([440, 659], 0.08, 0.22, 0.07) },
   arrive: { notes: up([784, 1175], 0.09, 0.32, 0.05) },
