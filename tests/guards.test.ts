@@ -12,6 +12,7 @@ const OPEN_ACTIONS: Record<string, string> = {
 };
 const OPEN_ROUTES: Record<string, string> = {
   "app/token": "hands the phone app its session for a one-time code", "app/view/[...path]": "asks through the app's own token", "cron/aethria": "the host's timer, with a secret", "email/off": "a mail app's Unsubscribe button, with a signature", "cron/exams": "the host's timer, with a secret",
+  "queues/announcements": "Vercel Queues, and Vercel closes it to everyone else. It only sends what a teacher scheduled and is due",
   "integrations/livekit/webhook": "LiveKit, with a signature", "integrations/telegram": "Telegram, with a secret only it was given", "sheet/classes": "a teacher's sheet, with its own key", "sheet/attendance": "The Architect's own attendance app, with the same key",
 };
 const pieces = (file: string) => readFileSync(file, "utf8").split(/^(?=export )/m).slice(1);

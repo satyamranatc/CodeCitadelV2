@@ -4,6 +4,7 @@ import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
 import { InviteLink } from "@/components/invite";
 import { RichInline } from "@/components/community";
+import { Planned } from "@/components/planned";
 import { PostFiles, PostLinks } from "@/components/post-files";
 import { SawClass } from "@/components/saw-class";
 import { Comments, DeletePost } from "@/components/stream";
@@ -16,21 +17,27 @@ import { linksIn } from "@/lib/post-files";
 import { requirePageUser } from "@/lib/session";
 import { telegramReady } from "@/lib/telegram";
 import type { AnnouncementDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
+import { plansOf, sweep } from "@/server/announcements";
 import { newInClass } from "@/server/class-news";
 import { classForPage } from "@/server/classes";
 import { commentsFor } from "@/server/comments";
 import { inviteQr, inviteUrl } from "@/server/invite";
 export const metadata: Metadata = { title: "Stream" };
 
+/** The named links of a Resource first, then any other in its words. */
+const cardsOf = (p: AnnouncementDoc) => { const own = new Map((p.links ?? []).map((l) => [l.url, l.label])); return linksIn([...own.keys()].join("\n"), 20, true).map((l) => ({ ...l, title: own.get(l.url) })).concat(linksIn(p.message).filter((l) => !own.has(l.url)).map((l) => ({ ...l, title: undefined }))); };
+
 export default async function Stream({ params }: PageProps<"/classes/[id]">) {
   const user = await requirePageUser();
   const { id } = await params;
   const { batch, canTeach } = await classForPage(id, user);
   const now = new Date();
-  const [posts, due, exams] = await Promise.all([
+  sweep();
+  const [posts, due, exams, plans] = await Promise.all([
     Announcement.find({ batchId: id }).sort({ createdAt: -1 }).limit(50).lean<AnnouncementDoc[]>(),
     Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
+    canTeach ? plansOf(batch._id) : [],
   ]);
   // An archived class takes nobody in, so it has no invite.
   const invites = canTeach && !batch.archivedAt;
@@ -45,7 +52,8 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
       <div className="space-y-5">
         {/* A newer one makes it a new one, so a page left open says it again. */fresh && <SawClass key={String(posts[0]!._id)} id={id} />}
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}
-        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} ways={["email", ...(telegramReady() ? ["Telegram"] : []), ...(callsReady() ? ["a phone call"] : [])]} />}
+        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} ways={["email", ...(telegramReady() ? ["Telegram"] : [])]} calls={callsReady()} slots={(batch.slots ?? []).map(({ day, start, end }) => ({ day, start, end }))} />}
+        {canTeach && <Planned classId={id} plans={plans} />}
         {posts.map((p) => {
           const by = names.get(String(p.createdBy)), author = by?.name ?? "Teacher";
           // Posts from the original site have a separate title; ones written here start with it.
@@ -70,8 +78,8 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
                 </div>
                 {titled && <h2 className="mb-1">{p.title}</h2>}
                 <p className="prose-text"><RichInline text={p.message} /></p>
-                {p.files?.length ? <PostFiles classId={id} files={p.files.map(({ id, kind, name, bytes, width, height }) => ({ id, kind, name, bytes, width, height }))} /> : null}
-                <PostLinks links={linksIn(p.message)} />
+                {p.files?.length ? <PostFiles classId={id} files={p.files.map(({ id, kind, name, title, bytes, width, height }) => ({ id, kind, name, title, bytes, width, height }))} /> : null}
+                <PostLinks links={cardsOf(p)} />
                 {isLivePost && (
                   <div className="mt-4">
                     <LinkButton href={`/classes/${id}/live`}>Join Live Class</LinkButton>

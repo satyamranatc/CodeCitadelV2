@@ -238,10 +238,17 @@ export interface AnnouncementDoc {
   _id: Id; title: string; message: string; targetRole: "all" | "teacher" | "student";
   createdBy: Id; batchId?: Id; createdAt: Date; kind?: NewsKind;
   liveMeta?: { sessionId: Id; status: "live" | "ended"; timeLabel?: string } | null;
-  /** Photos and PDFs on it, in the order the teacher put them. */
+  /** Photos, PDFs and other files on it, in the order the teacher put them. */
   files?: PostFile[];
+  /** Links on a Resource, each with the name the teacher gave it. */
+  links?: LinkItem[];
 }
-/** One photo or PDF of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
+/** An announcement that waits for its time. It gets the same id on the stream. `sending` lasts only while it goes out. */
+export interface PlannedPostDoc {
+  _id: Id; batch: Id; by: Id; kind?: NewsKind; message: string; told?: string; files?: PostFile[]; links?: LinkItem[]; at: Date;
+  status: "scheduled" | "sending" | "published" | "cancelled"; claimedAt?: Date; publishedAt?: Date; cancelledAt?: Date; /** Why it was cancelled, when no teacher did it. */ why?: string; createdAt: Date;
+}
+/** One file of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
 export interface ClassFileDoc { _id: Id; batch: Id; owner: Id; kind: PostFile["kind"]; name: string; bytes: number; width?: number; height?: number; cloud: boolean; posted: boolean; data?: Buffer; createdAt: Date }
 export interface CertificateDoc {
   _id: Id; certificateId: string; studentName: string; courseName: string; issueDate: Date;
@@ -315,7 +322,7 @@ export interface CourseDoc { _id: Id; author: Id; topic: string; title: string; 
 /** _id is "course:student". `last` is the lesson that was open and `place` how many seconds into it. */
 /** _id is the person. */
 export interface TelegramLinkDoc { _id: Id; chat: string; at: Date }
-/** The number a student gave for calls about class timings. */
+/** The number a student gave for calls when a class is off. */
 export interface CallNumberDoc { _id: Id; number: string; at: Date }
 export interface TelegramSendDoc { _id: Id; by: Id; name: string; to: string; text: string; people: number; sent: number; done: boolean; at: Date }
 /** A browser that may show our notifications. Its id is its address at the browser's maker. */

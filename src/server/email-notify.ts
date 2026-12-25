@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { isArchitectEmail } from "@/lib/admins";
-import { withKind } from "@/lib/announcement";
+import { type NewsKind, withKind } from "@/lib/announcement";
 import { emailConfigured, sendEmail, sendEmailBatch, type EmailMessage } from "@/lib/email";
 import { fmtDateTime } from "@/lib/format";
 import { Batch, Member, Online, User } from "@/lib/models";
@@ -64,9 +64,9 @@ export function mailExam(exam: ExamDoc) {
   }, () => once(`exam:${id}`, DAY));
 }
 
-/** The only announcement that is emailed. The other types wait on CodeCitadel, which keeps the month's emails for what can't. */
-export const mailTiming = (batch: Pick<BatchDoc, "_id" | "name" | "students">, teacher: string, message: string) => mail(batch.students, {
-  subject: `${withKind(batch.name, "timing")}: ${clip(message, 70)}`, preview: `${teacher} wrote to your class.`, art: "bubble", heading: `Class timing: ${batch.name}`, quote: clip(message, 600), from: teacher,
+/** Class Timing and Class Off, the only announcements that are emailed. The other types wait on CodeCitadel, which keeps the month's emails for what can't. */
+export const mailUrgent = (batch: Pick<BatchDoc, "_id" | "name" | "students">, teacher: string, message: string, kind: NewsKind) => mail(batch.students, {
+  subject: `${withKind(batch.name, kind)}: ${clip(message, 70)}`, preview: `${teacher} wrote to your class.`, art: "bubble", heading: `${kind === "off" ? "Class off" : "Class timing"}: ${batch.name}`, quote: clip(message, 600), from: teacher,
   ctaLabel: "Open your class", ctaPath: `/classes/${String(batch._id)}`, why: `You get this because you are in ${batch.name}.`,
 });
 

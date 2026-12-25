@@ -3,30 +3,29 @@ import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
-import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
-import { NEWS_KIND_IDS, withKind } from "@/lib/announcement";
+import { run, UserError, zId, zLinks, zOptional, zText, zUrl } from "@/lib/action";
+import { BLANK, FARTHEST, NEWS_KIND_IDS } from "@/lib/announcement";
 import { aiConfigured, evaluateNotebook } from "@/lib/ai";
-import { fromLocalInput } from "@/lib/format";
+import { fmtDateTime, fromLocalInput } from "@/lib/format";
 import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
 import { putOut, roomOf } from "@/lib/livekit";
 import { deed } from "@/lib/log";
-import { Announcement, Batch, ClassFile, Classwork, Comment, Course, LiveSession, Member, Submission, Subject, User } from "@/lib/models";
+import { Announcement, Batch, Classwork, Comment, Course, LiveSession, Member, Submission, Subject, User } from "@/lib/models";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
-import { filesInWords, MOST_FILES } from "@/lib/post-files";
+import { filesInWords, MOST_FILES, MOST_LINKS, resourcesInWords } from "@/lib/post-files";
 import { rateLimit } from "@/lib/rate-limit";
 import type { AnnouncementDoc, BatchDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
+import { cancelPlan, plan, postNow, sendPlanNow, wentThrough } from "../announcements";
 import { dropFilesOf, filesToPost } from "../class-files";
 import { classForAction } from "../classes";
 import { joinedCourseHomework, publishedCoursesCatalogue, syncCourseHomework } from "../course-homework";
 import { joinedHomework, syncHomework, tidy } from "../homework";
 
 import { refuseBadWords } from "../moderate";
-import { callClass } from "../calls";
-import { mailReturned, mailTiming } from "../email-notify";
+import { mailReturned } from "../email-notify";
 import { push } from "../push";
-import { tellClass } from "../telegram";
 import { startPlan } from "./plan";
 
 const STAFF = ["teacher", "admin"] as const;
@@ -136,21 +135,35 @@ export async function removeStudent(input: unknown) {
 }
 
 /* ---- Stream ---- */
+const zAttached = z.union([zId.transform((id) => ({ id, title: "" })), z.object({ id: zId, title: zOptional(120) })]);
+const zAnnouncement = z.object({
+  id: zId, /** Made once for each draft, so pressing Post twice still posts it once. */ key: zId.optional(), message: zOptional(4000), kind: z.enum(NEWS_KIND_IDS, "Choose Resource, Casual or Class time.").optional(),
+  files: z.array(zAttached).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]), links: z.array(z.object({ label: zText(120, "The name of each link"), url: zUrl })).max(MOST_LINKS, `Add at most ${MOST_LINKS} links.`).default([]),
+  /** When it goes out, in India's time. Empty means now. */ at: zDate,
+});
 export async function postAnnouncement(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, message: zOptional(4000), kind: z.enum(NEWS_KIND_IDS, "Choose Resource, Casual or Class Timing.").optional(), files: z.array(zId).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]) }), input, async ({ id, message: words, kind, files: ids }, user) => {
-    const { batch } = await classForAction(id, user, true), files = await filesToPost(batch._id, user.id, [...new Set(ids)]);
-    if (!words && !files.length) throw new UserError("Write something, or add a photo or a PDF.");
-    const message = words || filesInWords(files);
-    // The original site requires a title, so the first line doubles as one there.
-    await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student", ...(kind && { kind }), ...(files.length && { files }) });
-    if (files.length) await ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true } });
-    // A class that moves can't wait, so it goes out every way there is. The other two wait on CodeCitadel, and in the browsers that asked for them.
-    const now = kind === "timing";
-    push(batch.students, { title: withKind(batch.name, kind), body: message, href: `/classes/${id}`, channel: "reminders", card: true, ...(kind && !now && { browserOnly: true }) });
-    if (now) { mailTiming(batch, user.name, message); tellClass(batch, user.name, words && files.length ? `${words}\n\n${filesInWords(files)}` : message); callClass(batch); }
+  return run([...STAFF], zAnnouncement, input, async ({ id, key, message: words, kind, files: asked, links, at }, user) => {
+    const { batch } = await classForAction(id, user, true), when = at ? fromLocalInput(at) : null, done = { message: when ? `It goes out on ${fmtDateTime(when)}` : "Announcement posted" };
+    if (key && (await wentThrough(key, batch._id, user.id))) return done;
+    if (words.includes(BLANK)) throw new UserError(`Write the time where it says ${BLANK}.`);
+    if (links.length && kind !== "resource") throw new UserError("Links with a name go on a Resource.");
+    if (when && +when < Date.now() + 30_000) throw new UserError("Choose a time that is still to come.");
+    if (when && +when > Date.now() + FARTHEST * 86_400_000) throw new UserError(`Choose a time in the next ${FARTHEST} days.`);
+    const files = await filesToPost(batch._id, user.id, [...new Map(asked.map((f) => [f.id, f])).values()]);
+    if (!words && !files.length && !links.length) throw new UserError("Write something, or add a file or a link.");
+    const added = !files.length && !links.length ? "" : kind === "resource" ? resourcesInWords([...files.map((f) => f.title ?? f.name), ...links.map((l) => l.label)]) : filesInWords(files);
+    const draft = { kind, message: words || added, files, links, ...(words && files.length && { told: `${words}\n\n${added}` }) };
+    if (when) await plan(batch, user, draft, when, key); else await postNow(batch, user, draft, key);
     refresh(id);
-    return { message: "Announcement posted" };
+    return done;
   });
+}
+const onePlan = z.object({ id: zId, planId: zId });
+export async function cancelAnnouncement(input: unknown) {
+  return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); await cancelPlan(batch._id, planId); refresh(id); return { message: "Cancelled. Nobody was told." }; });
+}
+export async function sendAnnouncementNow(input: unknown) {
+  return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); await sendPlanNow(batch._id, planId); refresh(id); return { message: "Announcement posted" }; });
 }
 /** They opened the class, so nothing in it is new any more. */
 export async function sawClass(input: unknown) {
