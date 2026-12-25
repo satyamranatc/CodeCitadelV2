@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zLinks, zOptional, zText } from "@/lib/action";
+import { NEWS_KIND_IDS, withKind } from "@/lib/announcement";
 import { aiConfigured, evaluateNotebook } from "@/lib/ai";
 import { fromLocalInput } from "@/lib/format";
 import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
 import { putOut, roomOf } from "@/lib/livekit";
 import { deed } from "@/lib/log";
-import { Announcement, Batch, ClassFile, Classwork, Comment, Course, LiveSession, Submission, Subject, User } from "@/lib/models";
+import { Announcement, Batch, ClassFile, Classwork, Comment, Course, LiveSession, Member, Submission, Subject, User } from "@/lib/models";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
 import { filesInWords, MOST_FILES } from "@/lib/post-files";
 import { rateLimit } from "@/lib/rate-limit";
@@ -22,7 +23,8 @@ import { joinedCourseHomework, publishedCoursesCatalogue, syncCourseHomework } f
 import { joinedHomework, syncHomework, tidy } from "../homework";
 
 import { refuseBadWords } from "../moderate";
-import { mailAnnouncement, mailReturned } from "../email-notify";
+import { callClass } from "../calls";
+import { mailReturned, mailTiming } from "../email-notify";
 import { push } from "../push";
 import { tellClass } from "../telegram";
 import { startPlan } from "./plan";
@@ -135,18 +137,26 @@ export async function removeStudent(input: unknown) {
 
 /* ---- Stream ---- */
 export async function postAnnouncement(input: unknown) {
-  return run([...STAFF], z.object({ id: zId, message: zOptional(4000), files: z.array(zId).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]) }), input, async ({ id, message: words, files: ids }, user) => {
+  return run([...STAFF], z.object({ id: zId, message: zOptional(4000), kind: z.enum(NEWS_KIND_IDS, "Choose Resource, Casual or Class Timing.").optional(), files: z.array(zId).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]) }), input, async ({ id, message: words, kind, files: ids }, user) => {
     const { batch } = await classForAction(id, user, true), files = await filesToPost(batch._id, user.id, [...new Set(ids)]);
     if (!words && !files.length) throw new UserError("Write something, or add a photo or a PDF.");
     const message = words || filesInWords(files);
     // The original site requires a title, so the first line doubles as one there.
-    await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student", ...(files.length && { files }) });
+    await Announcement.create({ title: message.split("\n")[0]!.slice(0, 120), message, batchId: id, createdBy: user.id, targetRole: "student", ...(kind && { kind }), ...(files.length && { files }) });
     if (files.length) await ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true } });
-    push(batch.students, { title: batch.name, body: message, href: `/classes/${id}`, channel: "reminders" });
-    mailAnnouncement(batch, user.name, message);
-    tellClass(batch, user.name, words && files.length ? `${words}\n\n${filesInWords(files)}` : message);
+    // A class that moves can't wait, so it goes out every way there is. The other two wait on CodeCitadel, and in the browsers that asked for them.
+    const now = kind === "timing";
+    push(batch.students, { title: withKind(batch.name, kind), body: message, href: `/classes/${id}`, channel: "reminders", card: true, ...(kind && !now && { browserOnly: true }) });
+    if (now) { mailTiming(batch, user.name, message); tellClass(batch, user.name, words && files.length ? `${words}\n\n${filesInWords(files)}` : message); callClass(batch); }
     refresh(id);
     return { message: "Announcement posted" };
+  });
+}
+/** They opened the class, so nothing in it is new any more. */
+export async function sawClass(input: unknown) {
+  return run([], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user);
+    await Member.updateOne({ _id: user.id }, { $set: { [`classSeen.${id}`]: new Date() } }, { upsert: true });
   });
 }
 export async function deleteAnnouncement(input: unknown) {
@@ -166,10 +176,15 @@ export async function addComment(input: unknown) {
     await rateLimit("comment", user.id, 40, 3600);
     if (privateFor && !canTeach && privateFor !== user.id) throw new UserError("You can't comment there.");
     if (!privateFor && !canTeach && batch.studentsCanComment === false) throw new UserError("Your teacher has turned off comments in this class.");
-    const exists = (await Announcement.exists({ _id: parent, batchId: id })) ??
-      (await Classwork.exists({ _id: parent, batch: id, ...(canTeach ? {} : { status: "published" }) }));
-    if (!exists) throw new UserError("That post was removed.");
+    const news = await Announcement.exists({ _id: parent, batchId: id }), work = news ? null : await Classwork.findOne({ _id: parent, batch: id, ...(canTeach ? {} : { status: "published" }) }).select("title").lean<ClassworkDoc>();
+    if (!news && !work) throw new UserError("That post was removed.");
     await Comment.create({ batch: id, parent, text, author: user.id, privateFor: privateFor ?? null });
+    // In private, the other one of the two. In front of the class, its teacher and whoever wrote there before. It says who wrote, never what.
+    push(async () => {
+      const teacher = String(batch.teacherId), here = new Set([teacher, ...batch.students.map(String)]);
+      const who = privateFor ? [canTeach ? privateFor : teacher] : [teacher, ...(await Comment.distinct("author", { parent, privateFor: null })).map(String)];
+      return [...new Set(who)].filter((p) => p !== user.id && here.has(p));
+    }, { title: `${user.name} commented`, body: work?.title ?? batch.name, href: work ? `/classes/${id}/classwork/${parent}${privateFor && !canTeach ? `?student=${user.id}` : ""}` : `/classes/${id}`, channel: "reminders", tag: `comment:${parent}` });
     refresh(id);
   });
 }

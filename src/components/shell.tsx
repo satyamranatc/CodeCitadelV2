@@ -11,6 +11,7 @@ import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
 import { roleLabel, isLearnerRole, isStaffRole } from "@/lib/rbac";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
+import { BrowserNewsAsk } from "./browser-news";
 import { Modal } from "./client";
 import { NewsCards } from "./news-cards";
 import { ThemeToggle } from "./theme-toggle";
@@ -44,7 +45,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
 const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
-export interface MenuNews { unlock: Unlock | null; unread: number; mail: number }
+export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number }
 type News = Promise<MenuNews>;
 /** Shows something the server is still counting, once it arrives. The menu itself never waits for it. */
 const Late = ({ news, children }: { news: News; children: (n: MenuNews) => ReactNode }) => <Suspense fallback={null}><Arrived news={news}>{children}</Arrived></Suspense>;
@@ -58,7 +59,7 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
   return (
     <LayoutGroup id={id}>{[...NAV[role], ["", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
       <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="relative mb-1 px-4 text-sm! font-medium! whitespace-nowrap text-muted [font-stretch:100%]"><span className={cx("transition-opacity duration-200", folded && "opacity-0")}>{title}</span><span aria-hidden className={cx("absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 bg-line-strong transition-opacity duration-200", !folded && "opacity-0")} /></h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
-        const on = active(path, href), kind = href === "/community" ? "unread" : href === "/messages" ? "mail" : null;
+        const on = active(path, href), kind = href === "/community" ? "unread" : href === "/messages" ? "mail" : href === "/classes" ? "classes" : null;
         return (
           <li key={href}><Link href={href} onClick={() => { tip?.(null); onGo?.(); }} onMouseEnter={(e) => show(e, label)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) show(e, label); }} onMouseLeave={() => tip?.(null)} onBlur={() => tip?.(null)} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} className="size-[1.3rem] shrink-0" /><span className={cx("truncate transition-opacity duration-200", folded && "opacity-0")}>{label}</span>{kind && <Late news={news}>{({ [kind]: count }) => count > 0 && <span aria-label={`${count} unread`} className={cx("num inline-flex", folded ? "absolute top-0.5 right-0.5 scale-90" : "ml-auto", " min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-semibold", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Late>}</Link></li>
         );
@@ -137,8 +138,8 @@ function TabBar({ role, news, me, name, photo }: { role: Role; news: News; me: s
     <LayoutGroup id={id}>
       <m.nav data-shell layoutRoot className={cx("fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden", "grid-cols-5")} aria-label="Main">
         {tabs.map(([href, label, Icon]) => {
-          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams");
-          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{href === "/community" && <Late news={news}>{({ unread: count }) => count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</Late>}</span>{label}</Link>;
+          const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams"), kind = href === "/community" ? "unread" : href === "/classes" ? "classes" : null;
+          return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{kind && <Late news={news}>{({ [kind]: count }) => count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</Late>}</span>{label}</Link>;
         })}
         <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<span className="relative"><Menu className="my-1 size-5.5" aria-hidden /><Late news={news}>{({ mail }) => mail > 0 && <span role="img" aria-label="New messages" className="absolute top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-danger" />}</Late></span>More</button>}>
           {(close) => <><NavList role={role} news={news} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person id={me} name={name} photo={photo} role={role} onGo={close} /></div><SignOut /></div></>}
@@ -179,16 +180,16 @@ function Lock({ unlock, shutRef, tool, close }: { unlock: Unlock | null; shutRef
   useEffect(() => { shutRef.current = unlock?.open === false; }, [shutRef, unlock]);
   return <><RememberUnlock unlock={unlock} />{unlock?.open === false && <UnlockPopup unlock={unlock} tool={tool} close={close} />}</>;
 }
-export function Shell({ id, name, photo, role, menu, news: counted, children }: { /** How this person left the menu. */ menu: MenuChoice; news: News; id: string; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+export function Shell({ id, name, photo, role, menu, news: counted, pushKey, children }: { /** What this browser needs before it may show notifications. */ pushKey: string | null; /** How this person left the menu. */ menu: MenuChoice; news: News; id: string; name: string; photo?: string; role: Role; children: React.ReactNode }) {
   const [tool, setTool] = useState<string | null>(null), shutRef = useRef(false);
   const here = usePathname(), wide = isWide(useGoing() || here), [choice, setChoice] = useState(menu), folded = wide ? choice.wide : choice.rest;
   const fold = () => { const next = { ...choice, [wide ? "wide" : "rest"]: !folded }; setChoice(next); document.cookie = `${MENU_COOKIE}=${writeMenu(next)}; path=/; max-age=31536000; samesite=lax`; };
   // What an open page hears also moves the numbers in the menu, until the server counts again.
   const [newer, setNewer] = useState<{ of: News; news: News } | null>(null), news = newer?.of === counted ? newer.news : counted;
   // What the server sends isn't a whole promise: its own then() gives nothing back, so it is wrapped first.
-  const arrived = useCallback(async (now: Partial<Pick<MenuNews, "unread" | "mail">>) => {
+  const arrived = useCallback(async (now: Partial<Pick<MenuNews, "unread" | "mail" | "classes">>) => {
     const old = await Promise.resolve(news), next = { ...old, ...now };
-    if (next.unread !== old.unread || next.mail !== old.mail) startTransition(() => setNewer({ of: counted, news: Promise.resolve(next) }));
+    if (next.unread !== old.unread || next.mail !== old.mail || next.classes !== old.classes) startTransition(() => setNewer({ of: counted, news: Promise.resolve(next) }));
   }, [counted, news]);
   // One listener for every link on every page, so nothing new has to remember to ask.
   const stopLocked = (e: MouseEvent) => {
@@ -197,7 +198,7 @@ export function Shell({ id, name, photo, role, menu, news: counted, children }: 
   };
   return (
     <div onClickCapture={stopLocked} className={cx("app min-h-dvh transition-[grid-template-columns] duration-300 ease-out lg:grid print:block!", folded ? "lg:grid-cols-[5.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]")}>
-      <Going /><RememberMe staff={isStaffRole(role)} /><NewsCards onNews={arrived} /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
+      <Going /><RememberMe staff={isStaffRole(role)} /><NewsCards me={id} onNews={arrived} />{pushKey && <BrowserNewsAsk user={id} pushKey={pushKey} />}<Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
       <SideMenu folded={folded} onFold={fold} role={role} news={news} id={id} name={name} photo={photo} />
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">

@@ -1,17 +1,20 @@
 import "server-only";
 import { after } from "next/server";
+import { isArchitectEmail } from "@/lib/admins";
+import { withKind } from "@/lib/announcement";
 import { emailConfigured, sendEmail, sendEmailBatch, type EmailMessage } from "@/lib/email";
 import { fmtDateTime } from "@/lib/format";
 import { Batch, Member, Online, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { BatchDoc, ClassworkDoc, ExamDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom } from "./community";
-import { withPhone } from "./push";
+import { sendPush, withPhone } from "./push";
 import type { ReplyNews } from "./reply-news";
 
 /**
- * An email is sent only for what someone would open the app for: marks, a result, an exam, news of their class, an answer to
- * something they wrote, and a teacher's post. Likes, follows and other people's posts wait under Activity.
+ * An email is sent only for what someone would open the app for: marks, a result, an exam, a class timing, and a
+ * teacher's post. The month has only so many emails, so likes, follows and replies wait under Activity, and only the Architect is
+ * emailed a reply.
  * Nobody hears the same thing twice: whoever has the phone app got it there, and gets no email.
  */
 const DAY = 86_400, HERE_MS = 3 * 60_000;
@@ -61,19 +64,20 @@ export function mailExam(exam: ExamDoc) {
   }, () => once(`exam:${id}`, DAY));
 }
 
-export const mailAnnouncement = (batch: Pick<BatchDoc, "_id" | "name" | "students">, teacher: string, message: string) => mail(batch.students, {
-  subject: `${batch.name}: ${clip(message, 70)}`, preview: `${teacher} wrote to your class.`, art: "bubble", heading: `News from ${batch.name}`, quote: clip(message, 600), from: teacher,
+/** The only announcement that is emailed. The other types wait on CodeCitadel, which keeps the month's emails for what can't. */
+export const mailTiming = (batch: Pick<BatchDoc, "_id" | "name" | "students">, teacher: string, message: string) => mail(batch.students, {
+  subject: `${withKind(batch.name, "timing")}: ${clip(message, 70)}`, preview: `${teacher} wrote to your class.`, art: "bubble", heading: `Class timing: ${batch.name}`, quote: clip(message, 600), from: teacher,
   ctaLabel: "Open your class", ctaPath: `/classes/${String(batch._id)}`, why: `You get this because you are in ${batch.name}.`,
 });
 
 /* ---- Community ---- */
-/** What someone wrote under your post. Not while you have the site open, where it shows by itself, and at most one in six hours for each post. */
+/** What someone wrote under the Architect's post, or back to them. Everyone else sees it under Activity and on their phone. Not while you have the site open, where it shows by itself, and at most one in six hours for each post. */
 export async function mailReply({ to, from, post, postText, text, answer }: ReplyNews, says: string) {
   if (!emailConfigured()) return;
-  const id = String(to);
+  const id = String(to), [who] = await inboxes([id]);
+  if (!who || !isArchitectEmail(who.to)) return;
   if ((await withPhone([id])).size || (await Online.exists({ _id: id, at: { $gt: new Date(Date.now() - HERE_MS) } }))) return;
-  const [who] = await inboxes([id]);
-  if (!who || !(await once(`reply:${post}:${id}`, DAY / 4))) return;
+  if (!(await once(`reply:${post}:${id}`, DAY / 4))) return;
   await sendEmail({
     ...who, subject: says, preview: clip(text, 90), art: "bubble", heading: says, from: from.name, quote: clip(text, 600),
     about: postText.trim() ? { label: answer ? "The post" : "Your post", text: clip(postText, 140) } : undefined,
@@ -81,12 +85,15 @@ export async function mailReply({ to, from, post, postText, text, answer }: Repl
   });
 }
 
-/** A teacher's post, to every student: the first one of the day. Phones don't show posts, so people with the app get this too. */
-export async function mailTeacherPost(author: { id: string; name: string }, postId: string, text: string) {
-  if (!emailConfigured() || !text.trim() || !(await once(`post:${author.id}`, DAY))) return;
-  const [silent, apart, students] = await Promise.all([Member.find({ $or: [{ emailMuted: true }, { removed: true }] }).select("_id").lean<MemberDoc[]>(), apartFrom(author.id), User.find({ role: "student" }).select("email").lean<UserDoc[]>()]);
-  const skip = new Set([...silent.map((m) => String(m._id)), ...apart, author.id]);
-  await sendEmailBatch(students.filter((u) => u.email && !skip.has(String(u._id))).map((u) => ({
+/** A teacher's post, to every student: the first one of the day. On the phone and in the browser, and by email for those without the app. */
+export async function tellTeacherPost(author: { id: string; name: string }, postId: string, text: string) {
+  if (!text.trim() || !(await once(`post:${author.id}`, DAY))) return;
+  const [silent, apart, students] = await Promise.all([Member.find({ $or: [{ emailMuted: true }, { removed: true }] }).select("removed").lean<MemberDoc[]>(), apartFrom(author.id), User.find({ role: "student" }).select("email").lean<UserDoc[]>()]);
+  const far = new Set([...silent.filter((m) => m.removed).map((m) => String(m._id)), ...apart, author.id]), skip = new Set(silent.map((m) => String(m._id))), all = students.filter((u) => !far.has(String(u._id)));
+  await sendPush(all.map((u) => u._id), { title: `${author.name} shared something`, body: text, href: `/community/${postId}`, channel: "community", tag: `post:${postId}` }).catch((e) => console.warn("[push]", e instanceof Error ? e.message : e));
+  if (!emailConfigured()) return;
+  const phones = await withPhone(all.map((u) => String(u._id)));
+  await sendEmailBatch(all.filter((u) => u.email && !skip.has(String(u._id)) && !phones.has(String(u._id))).map((u) => ({
     to: u.email, user: String(u._id), subject: `${first(author.name)}: ${clip(text, 70)}`, preview: "A new post from your teacher.", art: "books", heading: `${author.name} shared something`, quote: clip(text, 400), from: author.name,
     ctaLabel: "Read the post", ctaPath: `/community/${postId}`, why: "You get this because you study at The Prime Step.",
   })));

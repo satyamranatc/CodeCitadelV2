@@ -14,7 +14,7 @@ import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { quality } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
-import { mailTeacherPost } from "../email-notify";
+import { tellTeacherPost } from "../email-notify";
 import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
 import { checkAgain, checkPost } from "../moderate";
 import { claimVideo, forgetVideo, placeForVideo, readVideo } from "../videos";
@@ -29,10 +29,13 @@ const MAX_PHOTOS = 1200;
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 10);
 const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
 
-/** One notice per person, kind and post. Liking twice moves the first one up instead of adding another. Says whether it is the first, because only that one is worth an email. */
-async function tell(to: Id | string, user: ReadyUser, kind: "like" | "follow" | "repost", post: string | null = null) {
-  if (String(to) === user.id || (await apartFrom(user.id)).includes(String(to))) return false;
-  return (await Notice.updateOne({ to: String(to), from: user.id, kind, post } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
+const DID = { like: "liked your post", repost: "reposted your post", follow: "follows you" };
+/** One notice per person, kind and post. Liking twice moves the first one up instead of adding another, and only the first one is worth a notification. Of many likes on one post, one an hour is. */
+async function tell(to: Id | string, user: ReadyUser, kind: keyof typeof DID, post: { id: string; text: string } | null = null) {
+  if (String(to) === user.id || (await apartFrom(user.id)).includes(String(to))) return;
+  const first = (await Notice.updateOne({ to: String(to), from: user.id, kind, post: post?.id ?? null } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
+  if (!first || (kind === "like" && !(await rateLimit("like-news", post!.id, 1, 3600).then(() => true, () => false)))) return;
+  push([to], { title: `${user.name} ${DID[kind]}`, body: post ? post.text.trim() || "Open it in Community." : "See their profile, or follow them back.", href: post ? `/community/${post.id}` : `/community/people/${user.id}`, channel: "community", card: true, ...(post && { tag: `${kind}:${post.id}` }) });
 }
 
 /** The photo as bytes, once it is sure to be one and there is room for it. */
@@ -121,10 +124,10 @@ export async function createPost(input: unknown) {
       after(() => readyVideo(video).catch((err: Error) => console.warn("[video]", err.message)));
     }
     const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(original && { repost: original._id }) });
-    if (original) await tell(original.author, user, "repost", String(original._id));
+    if (original) await tell(original.author, user, "repost", { id: String(original._id), text: original.text });
     after(async () => {
       // A teacher's post goes to every student, unless it was meant for one group.
-      if (isStaff(user) && !group) await mailTeacherPost(user, String(post._id), text);
+      if (isStaff(user) && !group) await tellTeacherPost(user, String(post._id), text);
       await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags, image: saved }, { photo: data ?? clip?.sheets[0], spoken: clip?.spoken });
       await aethriaPosts();
     });
@@ -188,12 +191,12 @@ async function setMark(input: unknown, field: "likes" | "saves") {
     await rateLimit("react", user.id, 120, 600);
     const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author text").lean<PostDoc>();
     if (!before) throw new UserError("That post has been removed.");
-    if (field === "likes" && on) await tell(before.author, user, "like", id);
+    if (field === "likes" && on) await tell(before.author, user, "like", { id, text: before.text });
   });
 }
 /** The post somebody wants to pass on. Passing on a repost passes on what is inside it, so credit always stays with the writer. */
 async function toPassOn(id: string, user: ReadyUser) {
-  const found = await Post.findById(id).select("author repost plain").lean<PostDoc>(), post = found?.plain ? await Post.findById(found.repost).select("author").lean<PostDoc>() : found;
+  const found = await Post.findById(id).select("author repost plain text").lean<PostDoc>(), post = found?.plain ? await Post.findById(found.repost).select("author text").lean<PostDoc>() : found;
   if (!post || !(await onePost(String(post._id), user))) throw new UserError("That post has been removed.");
   return post;
 }
@@ -210,7 +213,7 @@ export async function repost(input: unknown) {
     // Written in one step, so pressing twice can't make two.
     if ((await Post.updateOne(key as object, { $setOnInsert: { text: "", code: "", tags: [], kind: "talk", checkedAt: new Date() } }, { upsert: true })).upsertedCount) {
       await Post.updateOne({ _id: post._id }, { $inc: { reposts: 1 } }, { timestamps: false });
-      await tell(post.author, user, "repost", String(post._id));
+      await tell(post.author, user, "repost", { id: String(post._id), text: post.text });
     }
     refresh(); return { message: "Reposted" };
   });
@@ -308,9 +311,7 @@ export async function follow(input: unknown) {
     if (on && target && roleOf(target) === "tester") throw new UserError("Testing accounts cannot be followed.");
     if (on && (await apartFrom(user.id)).includes(id)) throw new UserError("You can't follow this person.");
     await Member.updateOne({ _id: user.id }, on ? { $addToSet: { following: id } } : { $pull: { following: id } }, { upsert: true });
-    if (on && (await tell(id, user, "follow"))) {
-      push([id], { title: `${user.name} follows you`, body: "See their profile, or follow them back.", href: `/community/people/${user.id}`, channel: "community" });
-    }
+    if (on) await tell(id, user, "follow");
     refresh();
   });
 }

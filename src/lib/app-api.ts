@@ -66,7 +66,7 @@ export type Home = StudentHome | TeacherHome;
 
 export interface Comment { id: string; author: string; photo?: string; text: string; at: string; canDelete: boolean }
 export interface ClassHead { id: string; name: string; section: string; room: string; description: string; code: string; students: number; canTeach: boolean; canComment: boolean; archived: boolean; live: boolean }
-export interface Stream { head: ClassHead; posts: { id: string; author: string; photo?: string; at: string; title: string; message: string; comments: Comment[] }[]; soon: { key: string; href: string; title: string; at: At; when: "opens" | "closes" | "due" | "open" }[] }
+export interface Stream { head: ClassHead; posts: { id: string; author: string; photo?: string; at: string; title: string; /** Newer servers only, and never on an old announcement. */ kind?: "resource" | "casual" | "timing"; message: string; comments: Comment[] }[]; soon: { key: string; href: string; title: string; at: At; when: "opens" | "closes" | "due" | "open" }[] }
 export interface Classwork {
   work: { id: string; type: "assignment" | "material"; title: string; topic: string; due: At; posted: string; status: string; tone: Tone }[];
   exams: { id: string; title: string; starts: string; minutes: number; draft: boolean }[];

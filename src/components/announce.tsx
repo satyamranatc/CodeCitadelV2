@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { NEWS_KIND_IDS, NEWS_KINDS, type NewsKind } from "@/lib/announcement";
 import { FILE_MAX, FILE_MB, fileUrl, fmtSize, isPdf, isPhoto, linksIn, MOST_FILES, onlyLink } from "@/lib/post-files";
 import { shrink } from "@/lib/shrink";
 import { postAnnouncement } from "@/server/actions/classes";
@@ -25,8 +26,8 @@ async function send(classId: string, file: File, pdf: boolean) {
   return body.id;
 }
 
-export function Composer({ classId, name, photo }: { classId: string; name: string; photo?: string }) {
-  const { pending, run } = useAction(), [text, setText] = useState(""), [open, setOpen] = useState(false), [items, setItems] = useState<Item[]>([]), [over, setOver] = useState(false), pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), count = useRef(0);
+export function Composer({ classId, name, photo, ways }: { classId: string; name: string; photo?: string; /** How a Class Timing goes out, besides CodeCitadel itself. */ ways: string[] }) {
+  const { pending, run } = useAction(), [text, setText] = useState(""), [kind, setKind] = useState<NewsKind>(), [open, setOpen] = useState(false), [items, setItems] = useState<Item[]>([]), [over, setOver] = useState(false), pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), count = useRef(0);
   const links = useMemo(() => linksIn(text), [text]), sending = items.some((i) => i.state === "sending"), failed = items.some((i) => i.state === "failed");
   const change = (key: string, next: Partial<Item>) => setItems((l) => l.map((i) => (i.key === key ? { ...i, ...next } : i)));
   const upload = (i: Pick<Item, "key" | "file" | "pdf">) => { change(i.key, { state: "sending" }); send(classId, i.file, i.pdf).then((id) => change(i.key, { state: "ready", id }), (e: Error) => { change(i.key, { state: "failed" }); toast.error(e.message); }); };
@@ -40,7 +41,7 @@ export function Composer({ classId, name, photo }: { classId: string; name: stri
   }
   const addLink = (url: string) => { setOpen(true); setText((t) => (t.includes(url) ? t : `${t.trimEnd()}${t.trim() ? "\n" : ""}${url}\n`)); };
   const remove = (i: Item) => { if (i.show) URL.revokeObjectURL(i.show); setItems((l) => l.filter((x) => x.key !== i.key)); };
-  const clear = () => { items.forEach((i) => i.show && URL.revokeObjectURL(i.show)); setItems([]); setText(""); setOpen(false); };
+  const clear = () => { items.forEach((i) => i.show && URL.revokeObjectURL(i.show)); setItems([]); setText(""); setKind(undefined); setOpen(false); };
 
   // The whole page takes a drop, so nobody has to aim. A file that lands beside the box would otherwise replace the page.
   const latest = useRef({ add, addLink }); useEffect(() => { latest.current = { add, addLink }; });
@@ -61,7 +62,7 @@ export function Composer({ classId, name, photo }: { classId: string; name: stri
     return () => all.forEach(([n, f]) => window.removeEventListener(n, f));
   }, []);
 
-  const post = () => run(() => postAnnouncement({ id: classId, message: text, files: items.flatMap((i) => i.id ?? []) }), clear);
+  const post = () => (!kind ? void toast.error("Choose a type first: Resource, Casual or Class Timing.") : run(() => postAnnouncement({ id: classId, message: text, kind, files: items.flatMap((i) => i.id ?? []) }), clear));
   return (
     <Panel className={cx("relative p-4 transition-shadow sm:p-5", over && "ring-2 ring-brand ring-offset-2 ring-offset-bg")}>
       <div className="flex gap-3"><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea ref={box} aria-label="Announcement" className="field" rows={open ? 4 : 1} placeholder="Announce something to the class" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} maxLength={4000}
@@ -76,6 +77,9 @@ export function Composer({ classId, name, photo }: { classId: string; name: stri
         </li>
       ))}</ul>}
       {links.length > 0 && <div className="sm:pl-13"><PostLinks links={links} /></div>}
+      {open && <fieldset className="mt-3 sm:pl-13"><legend className="sr-only">Type of announcement</legend><div className="flex flex-wrap gap-2">{NEWS_KIND_IDS.map((k) => (
+        <label key={k} className="flex min-h-10 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-medium text-muted transition-colors hover:text-ink has-checked:border-brand has-checked:bg-brand-soft has-checked:text-brand-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand pointer-coarse:min-h-11"><input type="radio" name="news-kind" className="sr-only" checked={kind === k} disabled={pending} onChange={() => setKind(k)} />{NEWS_KINDS[k]}</label>
+      ))}</div><p aria-live="polite" className="mt-2 text-sm text-muted">{!kind ? "Choose a type." : kind === "timing" ? `Also goes out by ${ways.join(", ").replace(/, ([^,]*)$/, " and $1")}, so use it only when a class moves.` : "Shows on CodeCitadel and as a browser notification. No email, message or call."}</p></fieldset>}
       {open && <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-13">
         <input ref={pick} type="file" multiple hidden accept="image/*,application/pdf,.pdf" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
         <Button variant="secondary" disabled={pending} onClick={() => pick.current?.click()}><ImagePlus aria-hidden />Photo or PDF</Button>

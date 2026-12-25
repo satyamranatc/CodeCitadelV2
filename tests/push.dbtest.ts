@@ -2,6 +2,7 @@ import mongoose, { Types } from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { POST as act } from "@/app/api/app/do/route";
 import type * as A from "@/lib/app-api";
+import { ARCHITECT_EMAIL } from "@/lib/admins";
 import { dropToken, hashOf } from "@/lib/app-token";
 import { AppSession, Attempt, Batch, Block, Course, Device, Exam, Member, Notice, Post, Question, RateLimit, Reply, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
@@ -93,17 +94,18 @@ test("a course is announced the first time only, and reaches the app with its di
 });
 type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
 
-test("a reply reaches the person whose post it is, and nobody else: page, phone and email", async () => {
+test("a reply reaches the person whose post it is, and nobody else: page, phone, and only the Architect by email", async () => {
   vi.stubEnv("RESEND_API_KEY", "test"); const expo = globalThis.fetch, mails: { to: string[]; subject: string; html: string; text: string }[] = [];
   vi.stubGlobal("fetch", async (url: string, init: { body: string }) => (String(url).includes("resend") ? (mails.push(JSON.parse(init.body)), Response.json({})) : expo(url, init)));
   try {
     const follower = await make("student"); await Member.create({ _id: ravi.id, following: [] } as object); await Member.create({ _id: follower.id, following: [asha.id] } as object);
     const post = String(((await Post.create({ author: asha.id, text: "My <b>first</b> page is live" } as object)) as unknown as { _id: Types.ObjectId })._id), before = new Date(Date.now() - 1000);
     const said = await as(ravi, () => replyTo({ id: post, text: "So good! How did you <i>centre</i> it?" })); expect(said.ok).toBe(true); await settle();
-    const owner = (await User.findById(asha.id).lean<{ email: string }>())!.email;
     expect(mails).toEqual([]); // The phone said it already.
-    const session = await AppSession.find({ user: asha.id }).lean(); await AppSession.deleteMany({ user: asha.id }); await RateLimit.deleteMany({}); await as(teacher, () => replyTo({ id: post, text: "So good! How did you <i>centre</i> it?" })); await settle(); await AppSession.insertMany(session as never); await Reply.deleteMany({ author: teacher.id }); await Notice.deleteMany({ from: teacher.id });
-    expect(mails.map((m) => m.to)).toEqual([[owner]]); expect(mails[0]!.subject).toBe(`${teacher.name} replied to your post`);
+    const session = await AppSession.find({ user: asha.id }).lean(), again = async () => { await RateLimit.deleteMany({}); await as(teacher, () => replyTo({ id: post, text: "Nice" })); await settle(); }; await AppSession.deleteMany({ user: asha.id });
+    await again(); expect(mails).toEqual([]); // No phone and no open page either: it waits under Activity.
+    await User.updateOne({ _id: asha.id }, { $set: { email: ARCHITECT_EMAIL } }); await RateLimit.deleteMany({}); await as(teacher, () => replyTo({ id: post, text: "So good! How did you <i>centre</i> it?" })); await settle(); await AppSession.insertMany(session as never); await Reply.deleteMany({ author: teacher.id }); await Notice.deleteMany({ from: teacher.id });
+    expect(mails.map((m) => m.to)).toEqual([[ARCHITECT_EMAIL]]); expect(mails[0]!.subject).toBe(`${teacher.name} replied to your post`);
     expect(mails[0]!.html).toContain("&lt;i&gt;centre&lt;/i&gt;"); expect(mails[0]!.html).not.toContain("<i>"); expect(mails[0]!.text).toContain(`/community/${post}`);
     expect(sent.map((s) => [s.to, s.title, s.data.href, s.channelId])).toEqual([[phone("asha"), `${ravi.name} replied to your post`, `/community/${post}`, "community"]]);
     expect(await newsSince(asha, before)).toMatchObject({ unread: 1, news: [{ kind: "reply", mine: true, post, text: "So good! How did you <i>centre</i> it?", from: { id: ravi.id } }] });
@@ -128,7 +130,7 @@ test("marks, exams and class news are emailed to those without the app, once, an
   try {
     const [noah, mute] = [await make("student"), await make("student")], mail = async (u: ReadyUser) => (await User.findById(u.id).lean<{ email: string }>())!.email, N = await mail(noah), subjects = () => mails.map((m) => [m.to[0], m.subject]);
     await Batch.updateOne({ _id: batch }, { $addToSet: { students: { $each: [noah.id, mute.id] } } }); await Member.updateOne({ _id: mute.id }, { $set: { emailMuted: true } }, { upsert: true });
-    await as(teacher, () => postAnnouncement({ id: batch, message: "No class tomorrow" })); await settle(); expect(subjects()).toEqual([[N, "Python: No class tomorrow"]]); mails.length = 0;
+    await as(teacher, () => postAnnouncement({ id: batch, message: "No class tomorrow", kind: "timing" })); await settle(); expect(subjects()).toEqual([[N, "Python · Class Timing: No class tomorrow"]]); mails.length = 0;
     const made = await as(teacher, () => saveClasswork({ id: batch, type: "assignment", title: "Loops", points: 10, status: "published", links: [] })), work = made.ok ? made.data!.id : ""; await settle(); expect(mails).toEqual([]);
     for (const grade of [7, 8]) await as(teacher, () => returnWork({ id: batch, classworkId: work, studentId: noah.id, grade, feedback: "Neat" })); await settle();
     expect(subjects()).toEqual([[N, "teacher checked your work: Loops"]]); expect(mails[0]!.html).toContain("Neat"); mails.length = 0;

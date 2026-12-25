@@ -1,17 +1,20 @@
 import "server-only";
 import { after } from "next/server";
-import { AppSession, Device } from "@/lib/models";
-import type { DeviceDoc, Id } from "@/lib/types";
+import { AppSession, Browser, Device } from "@/lib/models";
+import type { BrowserDoc, DeviceDoc, Id } from "@/lib/types";
+import { tellBrowser } from "@/lib/web-push";
 import { writersAmong } from "./community";
 
 /**
- * Notifications that reach a phone while the app is closed. Expo carries them to Google and Apple, so nobody here keeps
- * their keys. Private words are never sent this way: a message only says who wrote.
+ * Notifications that reach a phone while the app is closed, and a browser while the site is. Expo carries the phone's to Google
+ * and Apple, so nobody here keeps their keys. Private words are never sent this way: a message only says who wrote.
  */
 export interface Push {
   title: string; body: string; /** Where a tap goes, as an address on this website. */ href: string;
   /** Which of the phone's own switches it belongs to. */ channel: "reminders" | "messages" | "community";
   /** A newer one with the same tag takes the old one's place, instead of piling up. */ tag?: string;
+  /** For browsers: an open page slides this in by itself. */ card?: boolean;
+  /** Not to the phone app, where it waits until they open it. */ browserOnly?: boolean;
 }
 const HOST = "https://exp.host/--/api/v2/push/", MANY = 100;
 interface Ticket { status: "ok" | "error"; id?: string; message?: string; details?: { error?: string } }
@@ -38,13 +41,25 @@ export async function withPhone(ids: string[]) {
   const all = await Device.find({ user: { $in: ids } }).select("user session").lean<DeviceDoc[]>(), live = new Set((await AppSession.find({ _id: { $in: all.map((d) => d.session) }, kind: "token", expiresAt: { $gt: new Date() } }).select("_id").lean()).map((s) => s._id));
   return new Set(all.filter((d) => live.has(d.session)).map((d) => String(d.user)));
 }
+/** A browser nobody opened the site in for this long is let go. An open page says "still here" once a day. */
+const BROWSER_MS = 90 * 86_400_000, AT_ONCE = 40;
 export async function sendPush(to: (Id | string)[], p: Push) {
   const ids = [...new Set(to.map(String))]; if (!ids.length) return;
-  const all = await Device.find({ user: { $in: ids } }).lean<DeviceDoc[]>(); if (!all.length) return;
+  const [phones, browsers] = await Promise.all([p.browserOnly ? [] : Device.find({ user: { $in: ids } }).lean<DeviceDoc[]>(), Browser.find({ user: { $in: ids }, seenAt: { $gt: new Date(Date.now() - BROWSER_MS) } }).lean<BrowserDoc[]>()]); if (!phones.length && !browsers.length) return;
+  // A banner over an exam would pull a student away from it. What they missed is in the app when they are done.
+  const busy = await writersAmong([...new Set([...phones, ...browsers].map((d) => String(d.user)))]), free = (d: { user: Id }) => !busy.has(String(d.user));
+  for (const r of await Promise.allSettled([toPhones(phones.filter(free), p), toBrowsers(browsers.filter(free), p)])) if (r.status === "rejected") console.warn("[push]", r.reason instanceof Error ? r.reason.message : r.reason);
+}
+async function toBrowsers(all: BrowserDoc[], p: Push) {
+  const note = { title: p.title.slice(0, 120), body: p.body.replace(/\s+/g, " ").trim().slice(0, 180), href: p.href, ...(p.tag && { tag: p.tag }), ...(p.channel === "community" && { quiet: true }), ...(p.card && { card: true }) }, gone: string[] = [];
+  for (const part of inParts(all, AT_ONCE)) await Promise.all(part.map(async (b) => { if ((await tellBrowser(b._id, b, note)) === "gone") gone.push(b._id); }));
+  if (gone.length) await Browser.deleteMany({ _id: { $in: gone } });
+}
+async function toPhones(all: DeviceDoc[], p: Push) {
+  if (!all.length) return;
   // A phone whose sign-in ended, or ran out by itself, gets nothing more.
   const live = new Set((await AppSession.find({ _id: { $in: all.map((d) => d.session) }, kind: "token", expiresAt: { $gt: new Date() } }).select("_id").lean()).map((s) => s._id));
-  // A banner over an exam would pull a student away from it. What they missed is in the app when they are done.
-  const busy = await writersAmong([...new Set(all.map((d) => String(d.user)))]), phones = await stillThere(all.filter((d) => live.has(d.session) && !busy.has(String(d.user))));
+  const phones = await stillThere(all.filter((d) => live.has(d.session)));
   for (const part of inParts(phones, MANY)) {
     const sent = await ask<Ticket[]>("send", part.map((d) => ({ to: d._id, title: p.title.slice(0, 120), body: p.body.replace(/\s+/g, " ").trim().slice(0, 180), data: { href: p.href }, channelId: p.channel, sound: "default", priority: "high", ttl: 3 * 86_400, ...(p.tag && { tag: p.tag, collapseId: p.tag.slice(0, 60) }) })));
     if (!sent) continue;

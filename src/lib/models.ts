@@ -1,6 +1,7 @@
 import type { Signal } from "./live-sync";
 import "server-only";
 import mongoose, { Schema, type Model } from "mongoose";
+import { NEWS_KIND_IDS } from "./announcement";
 import { PICKS } from "./picks";
 import type * as T from "./types";
 
@@ -266,6 +267,7 @@ export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema(
   title: { type: String, required: true, maxlength: 200 }, message: { type: String, required: true },
   targetRole: { type: String, enum: ["all", "teacher", "student"], default: "all" },
   createdBy: ref("User"), batchId: ref("Batch", false),
+  kind: { type: String, enum: NEWS_KIND_IDS }, // new
   liveMeta: {
     type: new Schema({
       sessionId: { type: Ref, ref: "LiveSession" },
@@ -367,7 +369,7 @@ export const ClassFile = model<T.ClassFileDoc>("ClassFile", new Schema({ batch: 
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
-  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), picks: { type: new Schema({ title: str(), about: str() }, noId), default: undefined }, socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, strikes: [Date], seenAt: Date,
+  _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), picks: { type: new Schema({ title: str(), about: str() }, noId), default: undefined }, socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, strikes: [Date], seenAt: Date, classSeen: { type: Map, of: Date, default: undefined },
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
   to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow", "repost"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
@@ -395,9 +397,11 @@ export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; ki
   _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,
 }, timestamps), "appsessions");
 /** _id is the address Expo gave this phone. `session` is the sign-in it belongs to, so signing out stops its notifications. `receipt` is asked about before the next one is sent. */
+export const Browser = model<T.BrowserDoc>("Browser", new Schema({ _id: String, user: ref("User"), p256dh: String, auth: String, seenAt: Date }), "appbrowsers");
 export const Device = model<T.DeviceDoc>("Device", new Schema({ _id: String, user: ref("User"), session: String, receipt: { type: String, default: "" }, seenAt: Date }), "appdevices");
 /** Who pressed Start in our Telegram bot, what the office sent, and how much of each month ("2026-12") is used. */
 export const TelegramLink = model<T.TelegramLinkDoc>("TelegramLink", new Schema({ _id: Ref, chat: String, at: Date }), "telegramlinks");
+export const CallNumber = model<T.CallNumberDoc>("CallNumber", new Schema({ _id: Ref, number: String, at: Date }), "callnumbers");
 export const TelegramSend = model<T.TelegramSendDoc>("TelegramSend", new Schema({ by: Ref, name: String, to: String, text: String, people: num(), sent: num(), done: { type: Boolean, default: false }, at: Date }), "telegramsends");
 export const TelegramUse = model<{ _id: string; used: number }>("TelegramUse", new Schema({ _id: String, used: num() }), "telegramuse");
 export const RateLimit = model<{ _id: string; count: number; expiresAt: Date }>("RateLimit", new Schema({

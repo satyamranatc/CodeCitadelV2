@@ -36,7 +36,7 @@ afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.
 async function fill(s: string, friend: string, teacher: string) {
   const S = new Types.ObjectId(s), F = new Types.ObjectId(friend), T = new Types.ObjectId(teacher), mine = oid(), theirs = oid(), photo = oid(), chat = [s, friend].sort().join(":");
   for (const m of [M.Lab, M.LabDay, M.ReadDay, M.Resume, M.Interview]) { await put(m, { _id: `${s}:a` }); await put(m, { _id: `${friend}:a` }); }
-  await put(M.Speaking, { _id: s }); await put(M.Speaking, { _id: friend }); await put(M.TelegramLink, { _id: S }); await put(M.TelegramLink, { _id: F });
+  await put(M.Speaking, { _id: s }); await put(M.Speaking, { _id: friend }); await put(M.TelegramLink, { _id: S }); await put(M.TelegramLink, { _id: F }); await put(M.CallNumber, { _id: S, number: "9000000001" }); await put(M.CallNumber, { _id: F, number: "9000000002" }); await put(M.Browser, { _id: "b:1", user: S }); await put(M.Browser, { _id: "b:2", user: F });
   for (const m of [M.Design, M.Solve, M.DataLab, M.Talk, M.ProjectBuild, M.CourseProgress, M.Watch]) { await put(m, { _id: `${s}:a`, user: S }); await put(m, { _id: `${friend}:a`, user: F }); }
   for (const m of [M.Attempt, M.AttemptArchive, M.MonitorEvent]) { await put(m, { studentId: S }); await put(m, { studentId: F }); }
   for (const m of [M.Feedback, M.Submission, M.LiveResponse]) { await put(m, { student: S }); await put(m, { student: F }); }

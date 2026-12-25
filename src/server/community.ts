@@ -15,6 +15,7 @@ import type { AskView } from "@/lib/battle";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PlacementMeta, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
 import { isLearnerRole } from "@/lib/rbac";
+import type { ClassNews } from "./class-news";
 import { groupMeta } from "./groups";
 import { classesOf, facesOf, memberOf } from "./once";
 
@@ -240,7 +241,7 @@ export async function activity(user: ReadyUser) {
 }
 
 export interface NewsItem { id: string; kind: NoticeDoc["kind"]; from: Person; /** False for an answer under someone else's post. */ mine: boolean; post: string; text: string }
-export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[]; /** Chats with something new in them. */ mail?: number }
+export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[]; /** Chats with something new in them. */ mail?: number; /** What waits in their classes. Null during an exam. */ classes?: ClassNews | null }
 /** What an open page asks for now and then: whatever happened since it last asked. Usually nothing, and then it is one small look in the database. */
 export async function newsSince(user: ReadyUser, since: Date): Promise<News> {
   await connectDb();

@@ -5,13 +5,18 @@ import { CopyButton } from "@/components/client";
 import { InviteLink } from "@/components/invite";
 import { RichInline } from "@/components/community";
 import { PostFiles, PostLinks } from "@/components/post-files";
+import { SawClass } from "@/components/saw-class";
 import { Comments, DeletePost } from "@/components/stream";
 import { Avatar, Badge, cx, DateTile, Empty, LinkButton, LiveDot, Panel } from "@/components/ui";
+import { NEWS_KINDS, NEWS_TONE } from "@/lib/announcement";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { Announcement, Classwork, Exam, User } from "@/lib/models";
+import { callsReady } from "@/lib/fast2sms";
 import { linksIn } from "@/lib/post-files";
 import { requirePageUser } from "@/lib/session";
+import { telegramReady } from "@/lib/telegram";
 import type { AnnouncementDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
+import { newInClass } from "@/server/class-news";
 import { classForPage } from "@/server/classes";
 import { commentsFor } from "@/server/comments";
 import { inviteQr, inviteUrl } from "@/server/invite";
@@ -29,16 +34,18 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
   ]);
   // An archived class takes nobody in, so it has no invite.
   const invites = canTeach && !batch.archivedAt;
-  const [names, comments, qr] = await Promise.all([
+  const [names, comments, qr, fresh] = await Promise.all([
     User.find({ _id: { $in: posts.map((p) => p.createdBy) } }).select("name photo").lean<UserDoc[]>().then((u) => new Map(u.map((x) => [String(x._id), x]))),
     commentsFor(posts.map((p) => p._id), { id: user.id, canTeach }),
     invites ? inviteQr(batch.code) : "",
+    !canTeach && newInClass(user.id, id, posts.find((p) => !p.liveMeta)?.createdAt),
   ]);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
       <div className="space-y-5">
+        {/* A newer one makes it a new one, so a page left open says it again. */fresh && <SawClass key={String(posts[0]!._id)} id={id} />}
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}
-        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} />}
+        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} ways={["email", ...(telegramReady() ? ["Telegram"] : []), ...(callsReady() ? ["a phone call"] : [])]} />}
         {posts.map((p) => {
           const by = names.get(String(p.createdBy)), author = by?.name ?? "Teacher";
           // Posts from the original site have a separate title; ones written here start with it.
@@ -53,6 +60,7 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
                   <div className="flex-1 leading-tight">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium">{author}</p>
+                      {p.kind && <Badge tone={NEWS_TONE[p.kind]}>{NEWS_KINDS[p.kind]}</Badge>}
                       {isLivePost && <Badge tone="danger"><LiveDot />Live now</Badge>}
                       {isEndedLivePost && <Badge>Session ended</Badge>}
                     </div>

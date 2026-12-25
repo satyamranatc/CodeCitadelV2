@@ -1,3 +1,4 @@
+import type { NewsKind } from "./announcement";
 import type { PostFile } from "./post-files";
 import type { PickMeta } from "./picks";
 import type { BattleKind, Tally } from "./battle";
@@ -228,7 +229,7 @@ export interface LiveResponseDoc {
 
 export interface AnnouncementDoc {
   _id: Id; title: string; message: string; targetRole: "all" | "teacher" | "student";
-  createdBy: Id; batchId?: Id; createdAt: Date;
+  createdBy: Id; batchId?: Id; createdAt: Date; kind?: NewsKind;
   liveMeta?: { sessionId: Id; status: "live" | "ended"; timeLabel?: string } | null;
   /** Photos and PDFs on it, in the order the teacher put them. */
   files?: PostFile[];
@@ -307,7 +308,11 @@ export interface CourseDoc { _id: Id; author: Id; topic: string; title: string; 
 /** _id is "course:student". `last` is the lesson that was open and `place` how many seconds into it. */
 /** _id is the person. */
 export interface TelegramLinkDoc { _id: Id; chat: string; at: Date }
+/** The number a student gave for calls about class timings. */
+export interface CallNumberDoc { _id: Id; number: string; at: Date }
 export interface TelegramSendDoc { _id: Id; by: Id; name: string; to: string; text: string; people: number; sent: number; done: boolean; at: Date }
+/** A browser that may show our notifications. Its id is its address at the browser's maker. */
+export interface BrowserDoc { _id: string; user: Id; p256dh: string; auth: string; seenAt: Date }
 export interface DeviceDoc { _id: string; user: Id; session: string; receipt: string; seenAt: Date }
 export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: string[]; last: string; place: number; doneAt: Date | null; at: Date }
 
@@ -318,7 +323,7 @@ export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean; video?: boolean; /** Sent, but not posted yet. */ waiting?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface SocialLinks { github?: string; linkedin?: string; x?: string; instagram?: string }
-export interface MemberDoc { _id: Id; bio: string; link?: string; /** A heading for this person's own recommendations. */ picks?: { title: string; about: string }; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date }
+export interface MemberDoc { _id: Id; bio: string; link?: string; /** A heading for this person's own recommendations. */ picks?: { title: string; about: string }; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date; /** When this person last opened each class, by its id. */ classSeen?: Record<string, Date> }
 /** One for each pair of people. Its id is both ids in order, so a pair can never have two. `unread` and `cleared` are kept by person. */
 export interface ChatDoc {
   _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;

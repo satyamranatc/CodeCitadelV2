@@ -1,4 +1,5 @@
 import "server-only";
+import { withKind } from "@/lib/announcement";
 import type { HomeCard, Insights } from "@/lib/app-api";
 import { cached } from "@/lib/cached";
 import { dayKey } from "@/lib/format";
@@ -21,7 +22,7 @@ export async function studentCards(user: ReadyUser, home: Awaited<ReturnType<typ
   ]);
   const people = await facesOf(notices.map((n) => n.createdBy));
   const work = todo.map((t): HomeCard => ({ kind: "todo", key: `t${t.key}`, href: t.href, title: t.title, what: t.kind, where: t.where, due: iso(t.due), urgent: t.urgent }));
-  const said = notices.map((n): HomeCard => ({ kind: "notice", key: `n${n._id}`, href: `/classes/${n.batchId}`, className: nameOf.get(String(n.batchId)) ?? "Class", author: people.get(String(n.createdBy))?.name ?? "Teacher", photo: people.get(String(n.createdBy))?.photo, title: n.message.startsWith(n.title) ? "" : n.title, text: n.message.slice(0, 400), at: iso(n.createdAt)! }));
+  const said = notices.map((n): HomeCard => ({ kind: "notice", key: `n${n._id}`, href: `/classes/${n.batchId}`, className: withKind(nameOf.get(String(n.batchId)) ?? "Class", n.kind), author: people.get(String(n.createdBy))?.name ?? "Teacher", photo: people.get(String(n.createdBy))?.photo, title: n.message.startsWith(n.title) ? "" : n.title, text: n.message.slice(0, 400), at: iso(n.createdAt)! }));
   const done = results.filter((r) => r.exam).map(({ attempt: a, exam, pending }): HomeCard => ({ kind: "result", key: `r${a._id}`, href: `/attempts/${a._id}`, title: exam!.title, subject: exam!.subject, percentage: Math.round(a.percentage), score: a.score, total: a.totalMarks, pending, at: iso(a.submittedAt) }));
   const opens = upcoming.slice(0, 3).map(({ exam: e }): HomeCard => ({ kind: "opens", key: `o${e._id}`, href: `/exams/${e._id}`, title: e.title, where: e.subject, at: iso(e.startDate)!, minutes: e.duration, questions: e.questionCount }));
   const weak = mergeTopics(notes.map((n) => ({ subject: n.subject, topics: n.content?.topics ?? [] }))).weak.slice(0, 3);

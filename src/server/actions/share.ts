@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { runWithPermission, UserError, zId, zOptional } from "@/lib/action";
+import { withKind } from "@/lib/announcement";
 import { plural } from "@/lib/format";
 import { Announcement, Batch } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
@@ -31,8 +32,8 @@ export async function shareResources(input: unknown) {
       const batch = await Batch.findOne({ _id: classId, ...shareScope(user) }).select("name students").lean<BatchDoc>();
       if (!batch) throw new UserError("That class isn't here any more.");
       await rateLimit("share-class", user.id, 20, 3600);
-      await Announcement.create({ title: text.split("\n")[0]!.slice(0, 120), message: text, batchId: classId, createdBy: user.id, targetRole: "student" });
-      push(batch.students, { title: batch.name, body: `${user.name} shared something useful`, href: `/classes/${classId}`, channel: "reminders" });
+      await Announcement.create({ title: text.split("\n")[0]!.slice(0, 120), message: text, batchId: classId, createdBy: user.id, targetRole: "student", kind: "resource" });
+      push(batch.students, { title: withKind(batch.name, "resource"), body: `${user.name} shared something useful`, href: `/classes/${classId}`, channel: "reminders", card: true, browserOnly: true });
       revalidatePath(`/classes/${classId}`, "layout");
       return { message: `Shared with ${batch.name}` };
     }

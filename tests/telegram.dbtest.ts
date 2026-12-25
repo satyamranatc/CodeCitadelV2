@@ -66,7 +66,7 @@ test("only the admin sends, and the month's limit holds even when two send at on
 });
 describe("an announcement", () => {
   let id: string, teacher: ReadyUser;
-  const post = async (message: string, files: string[] = []) => { me = teacher; const r = await postAnnouncement({ id, message, files }); await Promise.all(jobs); return r; };
+  const post = async (message: string, files: string[] = []) => { me = teacher; const r = await postAnnouncement({ id, message, files, kind: "timing" }); await Promise.all(jobs); return r; };
   beforeEach(async () => {
     vi.stubEnv("RESEND_API_KEY", ""); teacher = await make("teacher"); const cls = new Types.ObjectId(), [quiet, elsewhere] = await Promise.all([make("student"), make("student")]); id = String(cls);
     await Batch.collection.insertOne({ _id: cls, name: "Python", code: "p", teacherId: new Types.ObjectId(teacher.id), students: [asha, ravi, quiet].map((u) => new Types.ObjectId(u.id)), lectures: [] } as never);
@@ -75,7 +75,7 @@ describe("an announcement", () => {
   afterEach(() => vi.unstubAllEnvs());
   test("reaches those of the class who connected, says who wrote it, and is kept nowhere else", async () => {
     expect((await post("No class tomorrow")).ok).toBe(true);
-    const said = { text: "Python, from teacher\n\nNo class tomorrow", button: { text: "Open class", url: `https://site.example/classes/${id}` } };
+    const said = { text: "Python · Class Timing, from teacher\n\nNo class tomorrow", button: { text: "Open class", url: `https://site.example/classes/${id}` } };
     expect(sent.sort((a, b) => a.chat.localeCompare(b.chat))).toEqual([{ chat: "1", ...said }, { chat: "2", ...said }]); expect(await usedThisMonth()).toBe(2); expect(await TelegramSend.countDocuments()).toBe(0);
   });
   test("says what is with it, and a long one is cut without breaking an emoji", async () => {

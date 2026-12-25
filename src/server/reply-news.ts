@@ -16,10 +16,10 @@ export async function noteReply({ to, from, post, text }: ReplyNews) {
   await Notice.updateOne({ to: String(to), from: from.id, kind: "reply", post } as object, { $set: { at: new Date(), text: clip(text) } }, { upsert: true });
   return true;
 }
-/** The email and the phone, once the reply itself is saved. One that fails never stops the other. */
+/** The phone, and the Architect's email, once the reply itself is saved. One that fails never stops the other. */
 export async function sendReplyNews(n: ReplyNews) {
   const me = await Member.findById(n.to).select("removed").lean<MemberDoc>(); if (me?.removed) return;
-  const all = await Promise.allSettled([mailReply(n, saidOf(n)), sendPush([n.to], { title: saidOf(n), body: n.text, href: `/community/${n.post}`, channel: "community", tag: `reply:${n.post}` })]);
+  const all = await Promise.allSettled([mailReply(n, saidOf(n)), sendPush([n.to], { title: saidOf(n), body: n.text, href: `/community/${n.post}`, channel: "community", tag: `reply:${n.post}`, card: true })]);
   for (const r of all) if (r.status === "rejected") console.warn("[reply]", r.reason instanceof Error ? r.reason.message : r.reason);
 }
 /** A deleted reply also leaves Activity, or its words would stay readable there. If the person wrote another one, that one is shown. */

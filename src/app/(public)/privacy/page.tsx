@@ -28,10 +28,11 @@ export default function Privacy() {
           ["Talking with Aethria", "On the Aethria page your voice is turned into text to answer you, and the talk isn’t saved. The camera’s picture is looked at only on your device, to find your face, hands and body. A picture leaves your device only when you press the button to show Aethria something. An AI service reads it once, and we don’t keep it."],
           ["What you share", "Community posts, photos, replies, likes, your bio and who you follow. Other signed-in people can see these."],
           ["Private messages", "Only you and the other person can read them and see the photos in them. An AI service checks each photo for nudity, violence and abuse before it is sent. If one of you reports a message, our teachers see that message and a few before it. Messages are deleted after a year."],
-          ["Telegram, if you connect it", "The number Telegram gives your chat with our bot, so we can send you class announcements and news there. We don’t get your phone number. Send /stop to the bot, or disconnect it in Settings, and we forget it."],
+          ["Telegram, if you connect it", "The number Telegram gives your chat with our bot, so we can tell you about class timings and news there. We don’t get your phone number. Send /stop to the bot, or disconnect it in Settings, and we forget it."],
+          ["Your mobile number, if you turn on calls", "Used only for a recorded call when your class timing changes. Turn calls off in Settings and we delete it."],
           ["If you ask for a call", "Your name, phone number, and class or college, so we can call you back."],
           ["When you are online", "That you are on CodeCitadel and what you are doing, such as writing an exam or reading notes. Only the person who runs CodeCitadel sees this. It never says who you write to, and it is forgotten an hour after you leave."],
-          ["Technical details", "An address for your phone if you turn on notifications, and your internet address for a short time to stop misuse. We also measure how fast pages load."],
+          ["Technical details", "An address for your phone or browser if you turn on notifications, and your internet address for a short time to stop misuse. We also measure how fast pages load."],
         ]} />
       </Part>
 
@@ -52,8 +53,10 @@ export default function Privacy() {
           ["Groq and Google Gemini", "AI that gives feedback, answers questions, turns speech into text, and checks Community posts and photos before they go up."],
           ["Cartesia", "turning the words of the AI interviewer, the speaking coach and Aethria into a voice."],
           ["Resend", "sending emails."],
-          ["Telegram", "bringing you class announcements and our news, if you connect it."],
+          ["Telegram", "telling you about class timings and our news, if you connect it."],
+          ["Fast2SMS", "calling you about class timings, if you give us your number for it. It gets the number and nothing else."],
           ["Expo and Google Firebase", "carrying notifications to your phone."],
+          ["Google, Apple, Mozilla and Microsoft", "carrying notifications to your browser, if you turn them on. The one who made your browser does it, and the words are locked so that only your browser can read them."],
           ["OneCompiler and YouTube", "the code editor and videos shown on some pages. Their own privacy policies apply there."],
         ]} />
         <p>Some of them work outside India. We may also share information if the law requires it.</p>

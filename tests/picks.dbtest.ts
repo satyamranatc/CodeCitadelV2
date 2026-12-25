@@ -15,7 +15,7 @@ vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async (_: unk
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const read = vi.fn(async () => {}), mailed = vi.fn(async () => {});
 vi.mock("@/server/aethria", () => ({ aethriaReads: () => read(), aethriaPosts: async () => {}, aethriaAnswersReply: async () => {} }));
-vi.mock("@/server/email-notify", () => ({ mailTeacherPost: () => mailed(), mailReply: async () => {} }));
+vi.mock("@/server/email-notify", () => ({ tellTeacherPost: () => mailed(), mailReply: async () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   class ForbiddenError extends AuthError {}

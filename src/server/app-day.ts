@@ -1,4 +1,5 @@
 import "server-only";
+import { withKind } from "@/lib/announcement";
 import type * as A from "@/lib/app-api";
 import { addDays, atNoon, BACK_DAYS, clock, isDay, LOW, needsCall, slotsOn, span } from "@/lib/attendance";
 import { dayKey, fmtTimeShort, plural } from "@/lib/format";
@@ -106,7 +107,7 @@ export async function reminders(user: ReadyUser): Promise<A.Reminders> {
   const [results, back, posts] = await Promise.all([
     resultsForStudent(user.id),
     Submission.find({ student: user.id, status: "returned", auto: { $ne: true }, returnedAt: { $gt: since } }).select("classwork batch grade returnedAt").sort({ returnedAt: -1 }).limit(10).lean<SubmissionDoc[]>(),
-    Announcement.find({ batchId: { $in: ids }, createdAt: { $gt: since } }).select("title message batchId").sort({ createdAt: -1 }).limit(10).lean<AnnouncementDoc[]>(),
+    /* A Resource or a Casual one never makes a phone ring. It is in the app when they open it. */ Announcement.find({ batchId: { $in: ids }, createdAt: { $gt: since }, kind: { $nin: ["resource", "casual"] } }).select("title message batchId kind").sort({ createdAt: -1 }).limit(10).lean<AnnouncementDoc[]>(),
   ]);
   const titles = new Map((await Classwork.find({ _id: { $in: back.map((b) => b.classwork) } }).select("title").lean<ClassworkDoc[]>()).map((w) => [String(w._id), w.title]));
   const due = home.todo.filter((t) => t.due && +new Date(t.due) > +now).map((t): A.Reminder => { const at = new Date(t.due!); return { key: `d:${t.key}`, at: awake(+at - 3 * HOUR), title: `${t.title} ${t.kind === "Assignment" ? "is due" : "closes"} ${dayKey(at) === dayKey(new Date(awake(+at - 3 * HOUR))) ? "today" : "tomorrow"} at ${fmtTimeShort(at)}`, body: t.where || t.kind, href: t.href }; });
@@ -116,7 +117,7 @@ export async function reminders(user: ReadyUser): Promise<A.Reminders> {
     news: [
       ...results.filter((r) => !r.pending && r.exam).slice(0, 20).map(({ attempt: a, exam: e }) => ({ key: `r:${a._id}:${a.attemptNo ?? 1}`, title: "Your result is ready", body: e!.title, href: `/attempts/${a._id}` })),
       ...back.map((b) => ({ key: `b:${b.classwork}:${+new Date(b.returnedAt ?? 0)}`, title: "Your work was returned", body: titles.get(String(b.classwork)) ?? "Open it to see your marks.", href: `/classes/${b.batch}/classwork/${b.classwork}` })),
-      ...posts.map((p) => ({ key: `n:${p._id}`, title: nameOf.get(String(p.batchId)) ?? "New announcement", body: p.message.slice(0, 160), href: `/classes/${p.batchId}` })),
+      ...posts.map((p) => ({ key: `n:${p._id}`, title: withKind(nameOf.get(String(p.batchId)) ?? "New announcement", p.kind), body: p.message.slice(0, 160), href: `/classes/${p.batchId}` })),
     ],
   };
 }

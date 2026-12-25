@@ -22,7 +22,7 @@ const OWN: Spec[] = [
   ["communitychats", { people: 1, "last.at": -1 }], ["communitychatmessages", { chat: 1, _id: -1 }], ["communitychatmessages", { createdAt: 1 }, { expireAfterSeconds: 365 * 86_400 }],
   ["communitychatphotos", { chat: 1 }], ["communitychatphotos", { createdAt: 1 }], ["communityblocks", { by: 1 }], ["communityblocks", { who: 1 }],
   ["solves", { user: 1, solvedAt: 1 }], ["designs", { user: 1, solvedAt: 1 }], ["projectideas", { published: 1, _id: -1 }], ["projectbuilds", { idea: 1 }], ["videocourses", { published: 1, _id: -1 }], ["videocourseprogress", { course: 1 }], ["videocourseprogress", { user: 1, at: -1 }], ["communityposts", { kind: 1, _id: -1 }], ["communityposts", { group: 1, _id: -1 }],
-  ["appsessions", { user: 1 }], ["appdevices", { user: 1 }], ["appdevices", { session: 1 }], ["appdevices", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
+  ["appsessions", { user: 1 }], ["appdevices", { user: 1 }], ["appdevices", { session: 1 }], ["appdevices", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appbrowsers", { user: 1 }], ["appbrowsers", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
   ["battles", { a: 1, _id: -1 }], ["battles", { b: 1, _id: -1 }], ["battles", { goneAt: 1 }, { expireAfterSeconds: 0 }], ["aethrianotes", { user: 1, about: 1 }], ["presence", { at: 1 }, { expireAfterSeconds: 3600 }], ["practiceonline", { at: 1 }, { expireAfterSeconds: 180 }],
   ["deeds", { at: 1 }, { expireAfterSeconds: 365 * 86_400 }], ["faults", { last: 1 }, { expireAfterSeconds: 30 * 86_400 }],
   ["telegramlinks", { chat: 1 }], ["telegramsends", { at: -1 }],
