@@ -66,9 +66,11 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
     </LayoutGroup>
   );
 }
-const Person = ({ name, photo, role }: { name: string; photo?: string; role: Role }) => (
-  <div className="flex min-w-0 items-center gap-3"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted">{roleLabel(role)}</div></div></div>
+/** Your name at the end of the menu. A press opens your own profile. */
+const Person = ({ id, name, photo, role, onGo }: { id: string; name: string; photo?: string; role: Role; onGo?: () => void }) => (
+  <Link href={profileOf(id)} onClick={onGo} aria-label={`${name}, your profile`} title="Your profile" className="-m-1.5 flex min-w-0 items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-sunken"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted">{roleLabel(role)}</div></div></Link>
 );
+const profileOf = (id: string) => `/community/people/${id}`;
 const SignOut = () => <SignOutForm><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></SignOutForm>;
 
 /** The phone app, with its real home screen looking over the edge. Left out where a short window needs the room for the menu. */
@@ -126,7 +128,7 @@ function AppBar({ role }: { role: Role }) {
   );
 }
 
-function TabBar({ role, news, name, photo }: { role: Role; news: News; name: string; photo?: string }) {
+function TabBar({ role, news, me, name, photo }: { role: Role; news: News; me: string; name: string; photo?: string }) {
   const here = usePathname(), path = useGoing() || here, id = useId();
   const tabs = TABS[role], inTabs = tabs.some(([href]) => active(path, href)) || path.startsWith("/attempts");
   const cell = "relative isolate flex min-h-15 w-full flex-col items-center justify-center gap-0.5 text-[0.8125rem] font-medium transition-transform active:scale-95";
@@ -139,7 +141,7 @@ function TabBar({ role, news, name, photo }: { role: Role; news: News; name: str
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} className={cx("my-1 size-5.5", on && "animate-[nudge_320ms_ease-out]")} />{href === "/community" && <Late news={news}>{({ unread: count }) => count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</Late>}</span>{label}</Link>;
         })}
         <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<span className="relative"><Menu className="my-1 size-5.5" aria-hidden /><Late news={news}>{({ mail }) => mail > 0 && <span role="img" aria-label="New messages" className="absolute top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-danger" />}</Late></span>More</button>}>
-          {(close) => <><NavList role={role} news={news} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person name={name} photo={photo} role={role} /></div><SignOut /></div></>}
+          {(close) => <><NavList role={role} news={news} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person id={me} name={name} photo={photo} role={role} onGo={close} /></div><SignOut /></div></>}
         </Modal>
       </m.nav>
     </LayoutGroup>
@@ -147,7 +149,7 @@ function TabBar({ role, news, name, photo }: { role: Role; news: News; name: str
 }
 
 /** The menu on a wide screen. It folds to icons by itself on pages that need the room, and the arrow on its edge overrules that. */
-function SideMenu({ folded, onFold, role, news, name, photo }: { folded: boolean; onFold: () => void; role: Role; news: News; name: string; photo?: string }) {
+function SideMenu({ folded, onFold, role, news, id, name, photo }: { folded: boolean; onFold: () => void; role: Role; news: News; id: string; name: string; photo?: string }) {
   const here = usePathname(), list = useRef<HTMLElement>(null), [tip, setTip] = useState<Tip>(null), words = cx("transition-opacity duration-200", folded && "pointer-events-none opacity-0");
   // A short window hides the end of the menu, so the page you are on is brought into view.
   useEffect(() => {
@@ -162,7 +164,7 @@ function SideMenu({ folded, onFold, role, news, name, photo }: { folded: boolean
       <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} news={news} folded={folded} tip={setTip} /></m.nav>
       {role !== "admin" && role !== "management" && !folded && <GetApp />}
       <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
-        {folded ? <Link href="/settings" aria-label={`${name}, settings`} className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person name={name} photo={photo} role={role} /></div>}
+        {folded ? <Link href={profileOf(id)} aria-label={`${name}, your profile`} title="Your profile" className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person id={id} name={name} photo={photo} role={role} /></div>}
         <ThemeToggle className="shrink-0 rounded-full!" /><SignOutForm><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></SignOutForm>
       </div>
       {folded && tip && <span aria-hidden style={{ top: tip.top }} className="pointer-events-none fixed left-25 z-40 -translate-y-1/2 animate-[fade_120ms_ease-out] rounded-lg bg-ink px-3 py-1.5 text-sm font-medium whitespace-nowrap text-bg shadow-lg">{tip.label}</span>}
@@ -177,7 +179,7 @@ function Lock({ unlock, shutRef, tool, close }: { unlock: Unlock | null; shutRef
   useEffect(() => { shutRef.current = unlock?.open === false; }, [shutRef, unlock]);
   return <><RememberUnlock unlock={unlock} />{unlock?.open === false && <UnlockPopup unlock={unlock} tool={tool} close={close} />}</>;
 }
-export function Shell({ name, photo, role, menu, news: counted, children }: { /** How this person left the menu. */ menu: MenuChoice; news: News; name: string; photo?: string; role: Role; children: React.ReactNode }) {
+export function Shell({ id, name, photo, role, menu, news: counted, children }: { /** How this person left the menu. */ menu: MenuChoice; news: News; id: string; name: string; photo?: string; role: Role; children: React.ReactNode }) {
   const [tool, setTool] = useState<string | null>(null), shutRef = useRef(false);
   const here = usePathname(), wide = isWide(useGoing() || here), [choice, setChoice] = useState(menu), folded = wide ? choice.wide : choice.rest;
   const fold = () => { const next = { ...choice, [wide ? "wide" : "rest"]: !folded }; setChoice(next); document.cookie = `${MENU_COOKIE}=${writeMenu(next)}; path=/; max-age=31536000; samesite=lax`; };
@@ -197,12 +199,12 @@ export function Shell({ name, photo, role, menu, news: counted, children }: { /*
     <div onClickCapture={stopLocked} className={cx("app min-h-dvh transition-[grid-template-columns] duration-300 ease-out lg:grid print:block!", folded ? "lg:grid-cols-[5.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]")}>
       <Going /><RememberMe staff={isStaffRole(role)} /><NewsCards onNews={arrived} /><Late news={news}>{({ unlock }) => <Lock unlock={unlock} shutRef={shutRef} tool={tool} close={() => setTool(null)} />}</Late>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <SideMenu folded={folded} onFold={fold} role={role} news={news} name={name} photo={photo} />
+      <SideMenu folded={folded} onFold={fold} role={role} news={news} id={id} name={name} photo={photo} />
       <div className="min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <AppBar role={role} />
         <main id="main" className={cx(isWide(here) ? "max-w-[86rem]" : "max-w-6xl", "mx-auto px-4 py-6 sm:px-8 sm:py-9 has-data-workspace:max-w-none has-data-workspace:py-4 lg:has-data-workspace:px-5")}>{children}</main>
       </div>
-      <TabBar role={role} news={news} name={name} photo={photo} />
+      <TabBar role={role} news={news} me={id} name={name} photo={photo} />
     </div>
   );
 }

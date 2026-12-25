@@ -13,5 +13,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requirePageUser();
   if (needsName(user)) redirect(withReturnTo("/name", (await headers()).get("x-pathname")));
   const jar = await cookies();
-  return <Shell menu={readMenu(jar.get(MENU_COOKIE)?.value)} news={forMenu(user)} name={user.name} photo={user.photo} role={user.role}>{children}</Shell>;
+  return <Shell menu={readMenu(jar.get(MENU_COOKIE)?.value)} news={forMenu(user)} id={user.id} name={user.name} photo={user.photo} role={user.role}>{children}</Shell>;
 }
