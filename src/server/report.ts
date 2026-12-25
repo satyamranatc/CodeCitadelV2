@@ -36,5 +36,5 @@ export async function reportFor(user: ReadyUser, subject?: string): Promise<Repo
 
 /** What a student has put in across exams, class, Labs and practice, for the medals on their report card. */
 export const effortOf = (p: Performance, rows: ReportRow[]): Deeds => ({
-  exams: rows.length, high: bestTries(rows.filter((r) => !r.pending)).filter((r) => r.percentage >= 80).length, attended: p.days.filter((d) => d.came).length, coded: p.days.filter((d) => d.code >= COUNTS).length, solved: p.logic.solved, streak: p.streak,
+  exams: rows.length, high: bestTries(rows.filter((r) => !r.pending)).filter((r) => r.percentage >= 80).length, attended: p.days.filter((d) => d.came).length, coded: p.days.filter((d) => d.code >= COUNTS).length, solved: p.points.solved, streak: p.streak,
 });

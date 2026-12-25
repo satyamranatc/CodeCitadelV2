@@ -11,7 +11,7 @@ import { livekitConfigured, muteMics, roomOf } from "@/lib/livekit";
 import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import type { LiveActivityDoc, LiveResponseDoc, LiveSessionDoc } from "@/lib/types";
-import { markLiveAttendance } from "../attendance";
+import { markHere, markLiveAttendance } from "../attendance";
 import { classForAction } from "../classes";
 import { postLiveCard } from "../live-card";
 import { refuseBadWords } from "../moderate";
@@ -19,6 +19,7 @@ import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
 import { poke } from "../live-hub";
 import { push } from "../push";
+import { openRoll } from "../roll";
 
 const STAFF = ["teacher", "admin"] as const;
 async function currentSession(id: string) {
@@ -65,8 +66,46 @@ export async function joinLive(input: unknown) {
     const session = await currentSession(id);
     await Promise.all([
       LiveSession.updateOne({ _id: session._id, "attendance.student": { $ne: user.id } }, { $push: { attendance: { student: user.id, joinedAt: new Date() } }, $set: { lastActivityAt: new Date() } }),
-      markLiveAttendance(id, user.id, session.teacher),
+      markLiveAttendance(session, user.id),
     ]);
+  });
+}
+/** A card comes up for everyone in the class, in the room or at home: on any page of the site, in the live class, and in the phone app. */
+export async function askAttendance(input: unknown) {
+  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+    const { batch } = await classForAction(id, user, true), session = await currentSession(id);
+    await rateLimit("roll", user.id, 12, 600);
+    // Two taps, or two screens, ask once.
+    if (!(await openRoll(session, user.id))) return { message: "Your class can see it already" };
+    poke(id);
+    const done = new Set(session.roll?.marks.map((m) => String(m.student))), left = batch.students.filter((s) => !done.has(String(s)));
+    // The class's own page, and not the live class: opening that would mark someone in the room as online.
+    push(left, { title: "Mark your attendance", body: `${batch.name}: your teacher is taking attendance now.`, href: `/classes/${id}?attendance=1`, channel: "reminders", tag: `roll:${id}`, card: true });
+    return { message: "Your class can see it now" };
+  });
+}
+export async function stopAttendance(input: unknown) {
+  return run([...STAFF], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user, true);
+    await LiveSession.updateOne({ _id: (await currentSession(id))._id, "roll.closedAt": null, roll: { $ne: null } } as object, { $set: { "roll.closedAt": new Date(), lastActivityAt: new Date() } });
+    poke(id);
+    return { message: "The card is gone from their screens" };
+  });
+}
+/** A student's one tap. It goes into today's register at once, and from then on only the teacher can change it. */
+export async function markMyAttendance(input: unknown) {
+  return run(["student", "tester"], z.object({ id: zId }), input, async ({ id }, user) => {
+    await classForAction(id, user);
+    const session = await currentSession(id), roll = session.roll, is = (s: unknown) => String(s) === user.id, done = roll?.marks.find((m) => is(m.student));
+    // A second tap, or another tab. What was sent first stands.
+    if (done) return { data: { at: +new Date(done.at), how: done.how } };
+    if (!roll || roll.closedAt) throw new UserError("Your teacher has stopped asking. If you are in class, tell them.");
+    if (roll.shut.some(is)) throw new UserError("Your teacher has marked your attendance already. Only they can change it.");
+    // The register comes first: should the next write fail, they can simply tap again.
+    const how = await markHere(id, user.id, session.teacher, session.attendance.some((a) => is(a.student)) ? "online" : "offline"), at = new Date();
+    await LiveSession.updateOne({ _id: session._id, "roll.marks.student": { $ne: user.id } } as object, { $push: { "roll.marks": { student: user.id, at, how } }, $set: { lastActivityAt: at } } as object);
+    poke(id, 250);
+    return { data: { at: +at, how } };
   });
 }
 /** LiveKit couldn't be reached from the teacher's browser. The same class goes on from browser to browser. */

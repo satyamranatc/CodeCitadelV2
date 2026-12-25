@@ -22,13 +22,13 @@ export const maxDuration = 60;
  * and rule is the same code. Only names in this list can be called.
  */
 const { joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork } = classes;
-const { startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi } = live;
+const { startLive, endLive, joinLive, askAttendance, stopAttendance, markMyAttendance, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi } = live;
 const { createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen } = community;
 const { readChat, takeBack, clearChat, searchPeople, setBlock, reportMessage } = messages;
 const sendMessage = async (input: unknown) => { const r = await messages.sendMessage(input); return r.ok && r.data ? { ...r, data: inWords(r.data) } : r; };
 const ACTIONS = new Map<string, (input: unknown) => Promise<unknown>>(Object.entries({
   updateProfile, hidePhoto, askDeletion, saveAttendance, markNoClass, clearAttendance, joinClass, leaveClass, postAnnouncement, deleteAnnouncement, addComment, deleteComment, saveClasswork, saveWork, unsubmitWork, returnWork,
-  startLive, endLive, joinLive, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment, answerDay, markDay, startPlan,
+  startLive, endLive, joinLive, askAttendance, stopAttendance, markMyAttendance, askQuestion, closeQuestion, answerLive, markLiveAnswer, draftWithAi, setProgress, submitSyllabusAssignment, answerDay, markDay, startPlan,
   beginAttempt, markAnswer, superviseAttempt, startFeedback, createPost, likePost, savePost, replyTo, deletePost, deleteReply, report, clearReports, follow, saveBio, pausePosting, markSeen,
   keepPlace, markLesson, setLength, sendMessage, readChat, takeBack, clearChat, searchPeople, setBlock, reportMessage,
 }));

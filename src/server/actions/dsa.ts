@@ -5,7 +5,7 @@ import { run, UserError } from "@/lib/action";
 import { topicOf } from "@/lib/dsa";
 import { rateLimit } from "@/lib/rate-limit";
 import { inExam } from "../community";
-import { dsaId } from "../dsa";
+import { dsaId, dsaProgress } from "../dsa";
 import { Journey } from "../path";
 import { isLocked } from "../unlock";
 
@@ -17,7 +17,9 @@ export async function learnDsa(input: unknown) {
     if (await isLocked(user)) throw new UserError("Post something in the community first, and Practice opens again.");
     if (t.quiz.length !== answers.length || t.quiz.some((q, i) => q.right !== answers[i])) throw new UserError("Not all answers are right yet.");
     await rateLimit("dsa", user.id, 60, 600);
-    await Journey.updateOne({ _id: dsaId(user.id) }, { $set: { [`done.${t.slug}`]: 1, at: new Date() } }, { upsert: true });
+    // Going through a topic again later doesn't move the day it was first known.
+    const old = (await dsaProgress(user.id)).known.has(t.slug);
+    await Journey.updateOne({ _id: dsaId(user.id) }, { $set: { [`done.${t.slug}`]: 1, at: new Date(), ...(old ? {} : { [`days.${t.slug}`]: new Date() }) } }, { upsert: true });
     revalidatePath("/problems", "layout");
     return {};
   });

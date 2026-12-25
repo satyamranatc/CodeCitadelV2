@@ -8,11 +8,11 @@ import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
 
 /** One record for each person and course. `tries` counts the tests taken, which also decides which questions come next time. */
-interface JourneyDoc { _id: string; done: Done; tries: Record<string, number>; at: Date; /** When the last test was passed. Missing for those who finished before this was kept. */ finishedAt?: Date }
+interface JourneyDoc { _id: string; done: Done; tries: Record<string, number>; at: Date; /** The day each test was first passed. Missing for those passed before this was kept. */ days?: Record<string, Date>; /** When the last test was passed. Missing for those who finished before this was kept. */ finishedAt?: Date }
 /** What the guide said about a scene. Everybody who presses the same button gets it, so the free AI limit lasts for a whole class. */
 interface GuideDoc { _id: string; text: string; at: Date }
 const model = <D>(name: string, schema: Schema, collection: string) => (mongoose.models[name] ?? mongoose.model(name, schema, collection)) as unknown as Model<D>;
-export const Journey = model<JourneyDoc>("Journey", new Schema({ _id: String, done: Schema.Types.Mixed, tries: Schema.Types.Mixed, at: Date, finishedAt: Date }, { minimize: false }), "journeys");
+export const Journey = model<JourneyDoc>("Journey", new Schema({ _id: String, done: Schema.Types.Mixed, tries: Schema.Types.Mixed, days: Schema.Types.Mixed, at: Date, finishedAt: Date }, { minimize: false }), "journeys");
 export const GuideAnswer = model<GuideDoc>("GuideAnswer", new Schema({ _id: String, text: String, at: Date }), "guideanswers");
 
 export const pathOf = (id: string): Path | null => PATHS.find((p) => p.id === id) ?? null;

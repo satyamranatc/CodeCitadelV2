@@ -13,6 +13,7 @@ import { SandboxEditor } from "./sandbox-editor";
 import { Outline, Page, Stage, type Zoom } from "./design-stage";
 import { ArrowRight, Check, CloudOff, Sparkle, X } from "./icons";
 import { ActionButton } from "./client";
+import { useStudyTime } from "./study-time";
 import { Button, cx, LinkButton, Ring } from "./ui";
 
 interface Saved { html: string; css: string; best: number; solved: boolean; review: DesignReview | null }
@@ -40,6 +41,7 @@ function factsOf(el: Element) {
 type Facts = ReturnType<typeof factsOf>;
 
 export function DesignRoom({ task: t, saved, hasAi }: { task: Task; saved: Saved | null; hasAi: boolean }) {
+  useStudyTime("html");
   const start = useMemo(() => starterOf(t), [t]), htmlOnly = t.group === "html", given = onlyCss(t);
   const [html, setHtml] = useState(saved?.html ?? start.html), [css, setCss] = useState(saved?.css ?? start.css), [shown, setShown] = useState({ html, css });
   const [tab, setTab] = useState<Tab>(given ? "css" : "html"), [phone, setPhone] = useState(false), [view, setView] = useState<View>("goal"), [split, setSplit] = useState(50), [slide, setSlide] = useState(50), [resetKey, setResetKey] = useState(0);

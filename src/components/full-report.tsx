@@ -1,7 +1,7 @@
 import { Cover } from "@/components/cover";
 import { CalendarClock, ClipboardList, Code2, Dumbbell, Flame, Trophy } from "@/components/icons";
 import Link from "@/components/link";
-import { ActivityMap, HowItCounts, InShort, Interviews, LatelyList, Months, NextSteps, PartCards, PartsWeb, Stages, Totals } from "@/components/performance";
+import { ActivityMap, HowItCounts, InShort, Interviews, LatelyList, Months, NextSteps, PartCards, PartsWeb, PointsPanel, Stages, Totals } from "@/components/performance";
 import { AnswerSplit, Medals, Progress, SkillWeb } from "@/components/report";
 import { Avatar, Badge, cx, DateTile, LinkButton, List, Meter, Panel, Ring, Row, Section } from "@/components/ui";
 import { dayKey, fmtDate, fmtDuration, fmtTimeShort, plural } from "@/lib/format";
@@ -32,11 +32,12 @@ export async function FullReport({ student, own, subject, base }: { student: Rea
         <Cover id="brand" className="flex flex-col rounded-3xl p-6 text-center lg:col-span-4">
           <span className="relative mx-auto mt-2 grid size-44 place-items-center"><svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" strokeOpacity="0.22" strokeWidth="5" />{p.overall ? <circle cx="50" cy="50" r="46" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" pathLength={100} strokeDasharray={`${p.overall} 100`} className="ring-fill" /> : null}</svg><Avatar name={r.student.name} photo={student.photo} className="size-36 bg-white! text-4xl text-[#4338ca]!" /></span>
           <h2 className="mt-5 text-2xl break-words">{r.student.name}</h2>{who && <p className="mt-0.5">{who}</p>}
-          <p className="my-5 leading-tight">{p.overall === null ? "The overall score appears after the first class, exam or question." : <><span className="num block text-5xl font-semibold [font-stretch:112%]">{p.overall}<span className="text-2xl">/100</span></span><span className="mt-1 block text-lg font-medium">{gradeOf(p.overall)}</span></>}</p>
-          <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-white/25 pt-5">{[["Days in a row", p.streak], ["Active days", `${p.active}/30`], ["Questions", p.logic.solved]].map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-sm">{k}</dt><dd className="num text-xl font-semibold">{v}</dd></div>)}</dl>
+          <p className="my-5 leading-tight">{p.overall === null ? "The overall score appears after the first class or question." : <><span className="num block text-5xl font-semibold [font-stretch:112%]">{p.overall}<span className="text-2xl">/100</span></span><span className="mt-1 block text-lg font-medium">{gradeOf(p.overall)}</span></>}</p>
+          <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-white/25 pt-5">{[["Points", p.points.total], ["Questions", p.points.solved], ["Days in a row", p.streak]].map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-sm">{k}</dt><dd className="num text-xl font-semibold">{v}</dd></div>)}</dl>
         </Cover>
         <Panel className="p-5 sm:p-7 lg:col-span-8"><h2>The whole picture</h2><p className="mt-1 mb-6 max-w-[60ch] text-muted"><InShort parts={p.parts} own={own} /></p><PartsWeb parts={p.parts} /></Panel>
       </div>
+      <section aria-label="Questions and points"><PointsPanel points={p.points} own={own} /></section>
       <section aria-label="Parts of the score"><PartCards parts={p.parts} linked={own} /><HowItCounts parts={p.parts} /></section>
       <section aria-label="Everything counted"><h2 className="mb-1 text-2xl">Everything counted so far</h2><p className="mb-4 text-muted">All the work on record, from the first day until now.</p><Totals totals={p.totals} /></section>
       {own && p.next.length > 0 && <Section title="What would help most" className="print:hidden"><NextSteps next={p.next} /></Section>}
@@ -49,7 +50,7 @@ export async function FullReport({ student, own, subject, base }: { student: Rea
       <Panel className="p-5 sm:p-7"><h2>Interviews</h2><p className="mt-1 mb-6 text-muted">Practice interviews stand on their own and don’t change the overall score.</p>{p.interviews ? <Interviews talks={p.interviews} linked={own} /> : <div className="flex flex-wrap items-center justify-between gap-4"><p>No practice interview yet.</p>{own && <LinkButton href="/career" variant="secondary" size="sm" className="print:hidden">Try one</LinkButton>}</div>}</Panel>
 
       {(given.length > 0 || r.subject) && <section aria-label="Exams and quizzes">
-        <h2 className="mb-4 text-2xl">Exams and quizzes</h2>
+        <h2 className="mb-1 text-2xl">Exams and quizzes</h2><p className="mb-4 text-muted">Counted on their own. They change neither the points nor the overall score.</p>
         {r.subjects.length > 1 && <nav aria-label="Subject" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 print:hidden">{chip(base, "All subjects", all)}{r.subjects.map((s) => chip(`${base}?subject=${encodeURIComponent(s)}`, s, r.subject === s))}</nav>}
         {t.marked === 0 ? <p className="rounded-2xl border border-line bg-surface px-5 py-4">{given.length ? "The answers are still being marked. The charts appear here after that." : "No exam from a teacher in this subject yet."}</p> : <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-12">
           <Panel className="p-5 sm:p-7 lg:col-span-4"><p className="leading-tight"><span className="num block text-4xl font-semibold [font-stretch:112%]">{t.average}%</span>average score</p><dl className="mt-5 mb-7 grid grid-cols-3 gap-2">{[["Results", t.marked], ["Best", `${t.best}%`], ["Passed", t.judged ? `${t.passed} of ${t.judged}` : "None yet"]].map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-sm text-muted">{k}</dt><dd className="num text-lg font-semibold">{v}</dd></div>)}</dl><h3 className="mb-4">How the questions went</h3><AnswerSplit {...t} /></Panel>
@@ -61,7 +62,7 @@ export async function FullReport({ student, own, subject, base }: { student: Rea
       </section>}
       {all && <Panel className="p-5 sm:p-7"><h2 className="mb-6">Achievements</h2><Medals items={medals(effortOf(p, r.rows))} icons={{ exams: ClipboardList, high: Trophy, attended: CalendarClock, coded: Code2, solved: Dumbbell, streak: Flame }} /></Panel>}
       {given.length > 0 && <Section title="Past exams" end={<span className="num text-muted">{given.length}</span>}>{past(given)}</Section>}
-      {self.length > 0 && <Section title="Practice exams" end={<span className="num text-muted">{self.length}</span>}><p className="mb-3 text-muted">The ones {own ? "you" : "they"} picked. They count under Practice, so a low score here never pulls the exam average down.</p>{past(self)}</Section>}
+      {self.length > 0 && <Section title="Practice exams" end={<span className="num text-muted">{self.length}</span>}><p className="mb-3 text-muted">The ones {own ? "you" : "they"} picked. Every right answer earns points, and a low score here never pulls the exam average down.</p>{past(self)}</Section>}
     </div>
   );
 }

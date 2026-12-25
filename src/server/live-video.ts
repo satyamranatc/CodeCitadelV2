@@ -21,7 +21,7 @@ export async function noteVideo(session: Pick<LiveSessionDoc, "_id" | "batch" | 
   // The time they first came in is kept: coming back after a lost connection isn't coming late.
   if (!first.modifiedCount) await LiveSession.updateOne({ _id: id, "meetJoins.student": student }, { $set: { "meetJoins.$.status": "verified_joined", "meetJoins.$.verifiedLeftAt": null } }, { timestamps: false });
   const here = await LiveSession.updateOne({ _id: id, "attendance.student": { $ne: student } }, { $push: { attendance: { student, joinedAt: now } } } as object);
-  if (here.modifiedCount) { await markLiveAttendance(classId, student, session.teacher); await touch(id); poke(classId); }
+  if (here.modifiedCount) { await markLiveAttendance(session, student); await touch(id); poke(classId); }
   return true;
 }
 

@@ -41,7 +41,7 @@ const MEDALS: { key: keyof Deeds; name: string; what: string; steps: number[] }[
   { key: "high", name: "High scorer", what: "scores of 80% or more", steps: [1, 3, 10, 25] },
   { key: "attended", name: "Always there", what: "classes attended", steps: [5, 20, 60, 120] },
   { key: "coded", name: "Coder", what: "days of coding in Labs", steps: [3, 10, 30, 75] },
-  { key: "solved", name: "Problem solver", what: "workbook questions solved", steps: [10, 50, 150, 302] },
+  { key: "solved", name: "Problem solver", what: "questions solved", steps: [10, 50, 150, 300] },
   { key: "streak", name: "On fire", what: "days in a row, right now", steps: [3, 7, 21, 60] },
 ];
 /** Medals for things that really happened. `rank` counts the steps reached; `goal` is the next one, or the last once all are done. */

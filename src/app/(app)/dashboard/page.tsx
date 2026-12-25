@@ -8,6 +8,7 @@ import { DayBars, FeedCard } from "@/components/home-cards";
 import { InstagramCard } from "@/components/instagram";
 import { ManagementHome } from "@/components/management-dashboard";
 import Link from "@/components/link";
+import { RollHome } from "@/components/roll-call";
 import { CodingWeek, ComingUp, Courses, Hero, Month, NextStep } from "@/components/student-home";
 import { Today } from "@/components/timetable";
 import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Ring, Row, Section } from "@/components/ui";
@@ -48,6 +49,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
   return (
     <>
       <PageHeader title={greeting(user.name)} lead={`${board.day}. ${board.lead}`}><JoinClass /></PageHeader>
+      <RollHome live={classes.some((c) => c.live)} />
       {classes.length === 0 ? <div className="mb-10"><Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty><InstagramCard className="mt-5 sm:max-w-sm" /></div> : (
         <div className={`${side} mb-12`}>
           <div className="min-w-0 space-y-5">

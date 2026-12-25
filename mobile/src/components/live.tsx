@@ -10,6 +10,7 @@ import { useMe } from "@/lib/auth";
 import { plural, time } from "@/lib/format";
 import { useColors } from "@/lib/theme";
 import { LiveDot } from "./classes";
+import { lookForRoll, RollDesk } from "./roll";
 import { Avatar, Badge, Button, Card, Code, CodeField, confirm, Empty, Field, List, Muted, Note, Option, Press, Ready, Row, Section, Sheet, T, ui, useAct } from "./ui";
 
 /** One open stream brings every change the moment it happens. If it can't open, the screen asks every few seconds. */
@@ -55,17 +56,20 @@ export function LiveClass({ classId, canTeach, archived }: { classId: string; ca
     joined.current = room.id; // opening the screen is joining, as on the website
     void act("joinLive", { id: classId }).then(load).catch(() => { joined.current = ""; });
   }, [room, canTeach, classId, load]);
+  const asked = !canTeach && room?.roll?.open ? room.roll.key : "";
+  useEffect(() => { if (asked) lookForRoll(); }, [asked]);
   return (
     <Ready view={view}>{(d) => {
-      if (!d.live) return canTeach ? archived ? <Empty title="This class is archived">Restore it on the website to teach live.</Empty> : <Card style={{ gap: 14 }}><T size="h2">Start a live class</T><Muted>Students are told on their home screen. Attendance is taken as they join.</Muted><Field label="Today's topic (optional)" value={topic} onChangeText={setTopic} maxLength={120} /><Button busy={busy} onPress={() => void run("startLive", { id: classId, title: topic }, () => { setTopic(""); reload(); })}>Start live class</Button></Card>
+      if (!d.live) return canTeach ? archived ? <Empty title="This class is archived">Restore it on the website to teach live.</Empty> : <Card style={{ gap: 14 }}><T size="h2">Start a live class</T><Muted>Students are told on their home screen. Attendance is taken as they join, and you can ask the ones in the room to mark theirs.</Muted><Field label="Today's topic (optional)" value={topic} onChangeText={setTopic} maxLength={120} /><Button busy={busy} onPress={() => void run("startLive", { id: classId, title: topic }, () => { setTopic(""); reload(); })}>Start live class</Button></Card>
         : <Empty title="No live class right now">This screen switches over on its own when your teacher starts.</Empty>;
-      const now = d.activities.find((a) => a.open), past = d.activities.filter((a) => a !== now), here = d.roster.filter((r) => r.present);
+      const now = d.activities.find((a) => a.open), past = d.activities.filter((a) => a !== now), here = d.roster.filter((r) => r.present || r.marked);
       return <>
         <Card style={{ gap: 14 }}><View style={[ui.row, { gap: 12 }]}><LiveDot /><View style={{ flex: 1 }}><T size="h3">{d.title}</T><Muted size="small">Started {time(d.startedAt)}, {plural(d.presentCount, "student")} here</Muted></View></View>
           {canTeach && <View style={[ui.row, { gap: 10 }]}><Button style={{ flex: 1 }} icon={<Plus size={18} color={c.onBrand} />} onPress={() => setAsk(true)}>Ask</Button><Button style={{ flex: 1 }} kind="danger" busy={busy} onPress={() => confirm("End the live class?", "Any open question closes. Attendance and answers are kept.", "End class", () => void run("endLive", { id: classId }, reload))}>End class</Button></View>}</Card>
+        {canTeach && <RollDesk classId={classId} room={d} reload={reload} />}
         {now ? <Animated.View key={now.id} entering={FadeInDown.duration(260)}><Question a={now} classId={classId} canTeach={canTeach} present={d.presentCount} reload={reload} /></Animated.View> : !canTeach && <Empty title="Waiting for the next question">It will appear here by itself.</Empty>}
         {past.length > 0 && <Section title="Earlier questions"><View style={{ gap: 14 }}>{past.map((a) => <Question key={a.id} a={a} classId={classId} canTeach={canTeach} present={d.presentCount} reload={reload} />)}</View></Section>}
-        {canTeach && d.roster.length > 0 && <Section title={`Here today, ${here.length} of ${d.roster.length}`}><List>{[...d.roster].sort((x, y) => Number(y.present) - Number(x.present)).map((r) => <Row key={r.id} lead={<Avatar name={r.name} photo={r.photo} size={36} />} title={r.name} end={r.present ? <Badge tone="brand">Here</Badge> : <Muted size="small">Not yet</Muted>} />)}</List></Section>}
+        {canTeach && d.roster.length > 0 && <Section title={`Here today, ${here.length} of ${d.roster.length}`}><List>{[...d.roster].sort((x, y) => Number(here.includes(y)) - Number(here.includes(x))).map((r) => <Row key={r.id} lead={<Avatar name={r.name} photo={r.photo} size={36} />} title={r.name} end={here.includes(r) ? <Badge tone="brand">Here</Badge> : <Muted size="small">Not yet</Muted>} />)}</List></Section>}
         {canTeach && <Ask classId={classId} replacing={Boolean(now)} open={ask} onClose={() => setAsk(false)} onDone={reload} />}
       </>;
     }}</Ready>

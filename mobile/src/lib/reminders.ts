@@ -88,6 +88,9 @@ export async function turnOn() {
 /** The next person to sign in on this phone must not get these. */
 export async function forgetReminders() { stateless = true; await clear().catch(() => {}); await Notifications.dismissAllNotificationsAsync().catch(() => {}); }
 
+/** Tells when something arrives while the app is open. */
+export function onPush(f: () => void) { const s = Notifications.addNotificationReceivedListener(f); return () => s.remove(); }
+
 /** Keeps reminders fresh while signed in, and opens the right screen when one is tapped. */
 export function ReminderLink() {
   const tapped = Notifications.useLastNotificationResponse(), { state: now } = useReminders();

@@ -47,13 +47,15 @@ test("each carrier gets a proof it can check, and knows when a browser is gone",
   asked.length = 0; expect(await tellBrowser("https://evil.com/x", RFC.to, note)).toBe("failed"); vi.stubEnv("AUTH0_SECRET", ""); expect(pushKey()).toBeNull(); expect(await tellBrowser(FCM, RFC.to, note)).toBe("failed"); expect(asked).toEqual([]);
 });
 
-/** public/sw.js as a browser runs it, with the pages that are open. */
-function worker({ easy = true, pages = [] as { url: string; focused: boolean; focus?: () => void }[] } = {}) {
-  const on: Record<string, (e: object) => void> = {}, shown: [string, { data: { href: string }; tag?: string; renotify?: boolean }][] = [], opened: string[] = [];
-  const self = { location: { origin: "https://site.example" }, navigator: easy ? { userAgentData: {} } : {}, addEventListener: (n: string, f: (e: object) => void) => { on[n] = f; }, skipWaiting() {}, registration: { showNotification: async (t: string, o: never) => { shown.push([t, o]); } }, clients: { claim() {}, matchAll: async () => pages, openWindow: async (u: string) => { opened.push(u); } } };
+/** public/sw.js as a browser runs it, with the pages that are open and the notifications that are up. */
+interface Up { title: string; body?: string; tag?: string; data: { href: string; kind?: string; count?: number }; close: () => void }
+function worker({ easy = true, pages = [] as { url: string; focused: boolean; focus?: () => void; postMessage?: (m: string) => void }[] } = {}) {
+  const on: Record<string, (e: object) => void> = {}, shown: [string, { data: { href: string }; tag?: string; renotify?: boolean }][] = [], opened: string[] = [], tray: Up[] = [];
+  const put = (title: string, o: Omit<Up, "title" | "close">) => { const n: Up = { ...o, title, close: () => { const i = tray.indexOf(n); if (i >= 0) tray.splice(i, 1); } }; if (o.tag) tray.find((x) => x.tag === o.tag)?.close(); tray.push(n); };
+  const self = { location: { origin: "https://site.example" }, navigator: easy ? { userAgentData: {} } : {}, addEventListener: (n: string, f: (e: object) => void) => { on[n] = f; }, skipWaiting() {}, registration: { getNotifications: async () => [...tray], showNotification: async (t: string, o: never) => { shown.push([t, o]); put(t, o); } }, clients: { claim() {}, matchAll: async () => pages, openWindow: async (u: string) => { opened.push(u); } } };
   vm.runInNewContext(readFileSync("public/sw.js", "utf8"), { self, URL, Boolean });
   const fire = async (name: string, e: object) => { let work: Promise<unknown> | undefined; on[name]!({ ...e, waitUntil: (p: Promise<unknown>) => { work = p; } }); await work; };
-  return { shown, opened, push: (n: unknown) => fire("push", { data: { json: () => { if (n === "junk") throw new Error("no"); return n; } } }), press: (href?: string) => fire("notificationclick", { notification: { close() {}, data: href && { href } } }) };
+  return { shown, opened, tray, tap: (n: Up) => fire("notificationclick", { notification: n }), push: (n: unknown) => fire("push", { data: { json: () => { if (n === "junk") throw new Error("no"); return n; } } }), press: (href?: string) => fire("notificationclick", { notification: { close() {}, data: href && { href } } }) };
 }
 test("a notification is shown unless the person is looking at what it is about", async () => {
   const note = { title: "Python", body: "Hi", href: "/classes/1", tag: "t" }, at = (path: string, focused = true) => ({ url: `https://site.example${path}`, focused });
@@ -63,7 +65,29 @@ test("a notification is shown unless the person is looking at what it is about",
   // Safari stops a site that shows nothing.
   const strict = worker({ easy: false, pages: [at("/classes/1")] }); await strict.push(note); expect(strict.shown).toHaveLength(1);
 });
+test("a teacher taking attendance reaches every open page at once, and anything else waits for their next look", async () => {
+  const heard: string[] = [], w = worker({ pages: [{ url: "https://site.example/notes", focused: true, postMessage: (m) => void heard.push(m) }, { url: "https://site.example/labs", focused: false, postMessage: (m) => void heard.push(m) }] });
+  await w.push({ title: "News", body: "x", href: "/classes/1", tag: "class:1", card: true }); expect(heard).toEqual([]);
+  // The card comes up on the page they are looking at, so no notification lies beside it.
+  await w.push({ title: "Mark your attendance", body: "x", href: "/classes/1?attendance=1", tag: "roll:1", card: true }); expect([heard, w.shown]).toEqual([["look", "look"], []]);
+});
 test("a press goes to the page, never over somebody's work and never to another website", async () => {
   let focused = 0; const w = worker({ pages: [{ url: "https://site.example/classes/1?tab=2", focused: false, focus: () => { focused++; } }, { url: "https://site.example/attempts/9", focused: true }] });
   await w.press("https://site.example/classes/1"); expect([focused, w.opened]).toEqual([1, []]); await w.press("https://site.example/messages/2"); await w.press("https://evil.com/x"); await w.press(); expect(w.opened).toEqual(["https://site.example/messages/2", "https://site.example/dashboard", "https://site.example/dashboard"]);
+});
+test("a burst fills no screen: three from Community stay up, and the rest are one line that counts", async () => {
+  const w = worker(), like = (i: number) => ({ title: `U${i} liked your post`, body: "x", href: `/community/${i}`, tag: `like:${i}`, quiet: true, card: true });
+  // All of them arrive at the same moment.
+  await Promise.all(Array.from({ length: 30 }, (_, i) => w.push(like(i)))); expect(w.tray.map((n) => n.title)).toEqual(["U0 liked your post", "U1 liked your post", "U2 liked your post", "10+ more in Community"]);
+  expect(w.tray[3]).toMatchObject({ body: "U29 liked your post", silent: true, data: { count: 27, href: "/community/activity" } });
+  // One that is up already is only brought up to date.
+  await w.push({ ...like(1), title: "Asha liked your post" }); expect(w.tray).toHaveLength(4); expect(w.tray.at(-1)!.title).toBe("Asha liked your post");
+  // A press on the line opens all of them, so nothing is left to clear away by hand.
+  await w.push({ title: "Python", body: "Hi", href: "/classes/1" }); await w.tap(w.tray.find((n) => n.data.count)!); expect(w.opened).toEqual(["https://site.example/community/activity"]); expect(w.tray.map((n) => n.title)).toEqual(["Python"]);
+});
+test("class news, results and messages are always shown, and the oldest makes room", async () => {
+  const w = worker(); for (let i = 0; i < 8; i++) await w.push({ title: `News ${i}`, body: "x", href: `/exams/${i}`, tag: `exam:${i}` });
+  expect(w.tray.map((n) => n.title).sort()).toEqual(["3 more from CodeCitadel", "News 3", "News 4", "News 5", "News 6", "News 7"]); expect(w.shown.filter(([t]) => t.startsWith("News"))).toHaveLength(8);
+  // Likes have their own room. They never push out a result.
+  for (let i = 0; i < 9; i++) await w.push({ title: "Like", body: "x", href: "/community/1", tag: `like:${i}`, quiet: true }); expect(w.tray.filter((n) => n.title.startsWith("News"))).toHaveLength(5); expect(w.tray.map((n) => n.title)).toContain("6 more in Community");
 });

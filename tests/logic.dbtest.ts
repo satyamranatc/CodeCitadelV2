@@ -1,13 +1,14 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { dayKey } from "@/lib/format";
-import { Attempt, Batch, Classwork, DataLab, Design, Exam, Post, Register, Solve, Submission, User } from "@/lib/models";
+import { Attempt, Batch, Classwork, DataLab, Design, Exam, LabDay, Post, Register, Solve, Submission, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { testsKey } from "@/lib/checks";
 import { judge, saveSolve } from "@/server/actions/logic";
 import { leaderboard } from "@/server/leaderboard";
 import { logicStudents, logicSummary, openProblem, problemOf, workbook } from "@/server/logic";
+import { Journey } from "@/server/path";
 import { performanceOf } from "@/server/performance";
 import { addReading } from "@/server/reading";
 
@@ -58,10 +59,12 @@ test("the report, the teacher's list and the leaderboard all read the same work"
   // A second report in the same second can't add a made-up hour.
   await addReading(asha.id, "python/loops", 120);
   const p = await performanceOf(asha), of = (k: string) => p.parts.find((x) => x.key === k)!.value;
-  expect([of("exams"), of("attendance"), of("practice"), of("study"), of("homework")]).toEqual([80, 100, 3, 5, null]); expect(p.interviews).toBeNull(); expect(p.streak).toBe(1);
+  expect([of("attendance"), of("practice"), of("study"), of("homework")]).toEqual([100, 3, 5, null]); expect(p.interviews).toBeNull(); expect(p.streak).toBe(1);
   const d = p.days.find((x) => x.day === today)!; expect(d).toMatchObject({ came: true, solved: 1, exams: 1, posts: 1 }); expect(d.read).toBeGreaterThanOrEqual(45); expect(d.read).toBeLessThan(51);
   expect(await logicStudents(kavita)).toMatchObject([{ name: "Asha", solved: 1 }]); expect(await logicStudents(other)).toEqual([]);
-  expect((await leaderboard(kavita, String(c._id), true)).rows).toMatchObject([{ name: "Asha", points: 9, practice: 1 }]);
+  // One easy question, one day in class and one post. The exam stands beside the points, not in them.
+  const [row] = (await leaderboard(kavita, String(c._id), "month")).rows; expect(row).toMatchObject({ name: "Asha", points: 25, questions: 10, attendance: 10, community: 5, time: 0, practice: 1, exams: 1, average: 80 });
+  expect(p.points).toMatchObject({ total: row!.points, solved: row!.solved, branches: row!.branches });
 });
 test("nothing a student did is left out: ended classes, the syllabus, designs, data tasks, practice exams and removed exams", async () => {
   const [kavita, ravi] = await Promise.all([make("teacher", "Kavita"), make("student", "Ravi")]), at = (days: number) => new Date(Date.now() - days * 86_400_000), key = (days: number) => dayKey(at(days));
@@ -76,17 +79,17 @@ test("nothing a student did is left out: ended classes, the syllabus, designs, d
   const exam = async (over: object) => (await Exam.create({ title: "E", subject: "Python", class: "x", teacherId: kavita.id, batches: [now._id], status: "published", startDate: at(9), totalMarks: 10, duration: 10, ...over } as object)) as unknown as { _id: Types.ObjectId };
   const [level, gone] = await Promise.all([exam({ selfPractice: true, examType: "open", batches: [], level: 1 }), exam({})]);
   const sat = (examId: Types.ObjectId, percentage: number) => Attempt.create({ studentId: ravi.id, examId, answers: [], score: percentage / 10, totalMarks: 10, percentage, status: "submitted", startedAt: at(2), submittedAt: at(2) } as object);
-  await sat(level._id, 10); await sat(gone._id, 60); await Exam.deleteOne({ _id: gone._id });
+  await sat(level._id, 10); await sat(gone._id, 60); await Exam.deleteOne({ _id: gone._id }); await Attempt.updateOne({ examId: level._id }, { correctCount: 7 });
   const p = await performanceOf(ravi), of = (k: string) => p.parts.find((x) => x.key === k)!;
-  expect(of("exams")).toMatchObject({ value: 60, detail: "1 result" }); expect(of("attendance").value).toBe(100);
+  expect(of("attendance").value).toBe(100);
   // 9 of 10, and 70% from the syllabus. The one still being marked isn't judged.
   expect(of("homework")).toMatchObject({ value: 80, detail: "3 of 3 turned in, 1 being marked" });
-  expect(of("practice")).toMatchObject({ value: 23, detail: "2 solved and 1 practice exam in 30 days" });
-  expect(Object.fromEntries(p.totals.map((t) => [t.name, t.value]))).toMatchObject({ "Exams finished": "1", "Practice exams": "1", "Assignments turned in": "3", "Designs made": "1", "Data Lab tasks": "1" });
-  // The Data Lab earns points on the board, like every other practice.
-  expect((await leaderboard(kavita, String(now._id), true)).rows).toMatchObject([{ name: "Ravi", practice: 2, designs: 1, tasks: 1, points: 2 }]);
-  // The best of all their classes: marks from the practice exam count, its percentage doesn't. The report says the same average.
-  expect((await leaderboard(kavita, undefined, false)).rows.find((r) => r.id === ravi.id)).toMatchObject({ exams: 1, levels: 1, examPoints: 1, average: null, points: 3 });
+  // A design and a data task that were taken off the site since, as easy ones, and seven right answers.
+  expect(of("practice")).toMatchObject({ value: Math.round((34 / 300) * 100), detail: "9 solved in 30 days" });
+  expect(Object.fromEntries(p.totals.map((t) => [t.name, t.value]))).toMatchObject({ "Exams finished": "1", "Practice exams": "1", "Assignments turned in": "3", "Questions solved": "9", "Days in class": "1" });
+  // The board says exactly what the report says, and keeps the average of an exam that is gone.
+  const row = (await leaderboard(kavita, undefined, "all")).rows.find((r) => r.id === ravi.id)!; expect(row).toMatchObject({ points: 44, questions: 34, attendance: 10, solved: 9, exams: 1, average: 60 });
+  expect({ total: row.points, branches: row.branches }).toEqual({ total: p.points.total, branches: p.points.branches });
 });
 test("work that was due before someone came to a class isn't held against them", async () => {
   const [kavita, zoya] = await Promise.all([make("teacher", "Kavita"), make("student", "Zoya")]), at = (days: number) => new Date(Date.now() - days * 86_400_000);
@@ -96,4 +99,18 @@ test("work that was due before someone came to a class isn't held against them",
   await Classwork.create([{ batch: c._id, createdBy: kavita.id, type: "assignment", title: "Before", status: "published", dueAt: at(20) }, { batch: c._id, createdBy: kavita.id, type: "assignment", title: "After", status: "published", dueAt: at(2) }] as object[]);
   await Register.create({ _id: `${c._id}:${dayKey(at(10))}`, held: true, marks: [{ student: id, mark: "present" }], by: kavita.id } as object);
   expect((await performanceOf(me2)).parts.find((x) => x.key === "homework")).toMatchObject({ value: 0, detail: "0 of 1 turned in" });
+});
+test("every kind of practice reaches the board, each question once, and the days decide what a week holds", async () => {
+  const [kavita, admin, mira] = await Promise.all([make("teacher", "Kavita"), make("admin", "Boss"), make("student", "Mira")]), at = (days: number) => new Date(Date.now() - days * 86_400_000), key = (days: number) => dayKey(at(days)), id = mira.id;
+  await Batch.create({ name: "D", code: String(new Types.ObjectId()).slice(-8), teacherId: kavita.id, students: [id], archivedAt: at(1) } as object);
+  await Solve.create([{ _id: `${id}:1-leap-year:python`, user: id, problem: "1-leap-year", lang: "python", solvedAt: at(20), at: at(20) }, { _id: `${id}:1-leap-year:java`, user: id, problem: "1-leap-year", lang: "java", solvedAt: at(1), at: at(1) }] as object[]);
+  await DataLab.create([{ _id: `${id}:q-distinct`, user: id, track: "sql", task: "q-distinct", solvedAt: at(2), at: at(2) }, { _id: `${id}:pd-head`, user: id, track: "python", task: "pd-head", solvedAt: null, at: at(2) }] as object[]);
+  await Journey.create([{ _id: `${id}:dsa`, done: { stack: 1 }, days: { stack: at(15) }, at: at(1) }, { _id: `${id}:networking`, done: { "level-1": 0.9, wires: 0.7, switches: 0.4 }, at: at(3) }] as object[]);
+  await LabDay.create([{ _id: `${id}:${key(2)}`, seconds: 5400 }, { _id: `${id}:${key(12)}`, seconds: 5 * 3600 }] as object[]);
+  // A class that has ended, and a student who is in no other. The teacher's board is about running classes, but the student and the office still see them.
+  const all = (await leaderboard(mira, undefined, "all")).rows[0]!, week = (await leaderboard(mira, undefined, "week")).rows[0]!;
+  expect(Object.fromEntries(all.branches.map((b) => [b.key, [b.n, b.points]]))).toEqual({ code: [1, 10], sql: [1, 15], dsa: [1, 10], course: [2, 30] });
+  expect(all).toMatchObject({ rank: 1, questions: 65, time: 35, points: 100 }); expect(week).toMatchObject({ questions: 45, time: 15, solved: 3 });
+  expect((await leaderboard(kavita, undefined, "all")).rows).toEqual([]); expect((await leaderboard(admin, undefined, "all")).rows.find((r) => r.id === id)!.points).toBe(100);
+  expect((await performanceOf(mira)).points).toMatchObject({ total: 100, solved: 5 });
 });

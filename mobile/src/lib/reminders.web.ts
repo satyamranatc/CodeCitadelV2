@@ -4,3 +4,4 @@ export const useReminders = (): { state: Choice | "loading"; choose: (v: "on" | 
 export const turnOn = async () => false;
 export const forgetReminders = async () => {};
 export const ReminderLink = () => null;
+export const onPush = (_f: () => void) => () => {};

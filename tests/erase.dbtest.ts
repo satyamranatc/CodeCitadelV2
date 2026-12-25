@@ -42,7 +42,7 @@ async function fill(s: string, friend: string, teacher: string) {
   for (const m of [M.Feedback, M.Submission, M.LiveResponse]) { await put(m, { student: S }); await put(m, { student: F }); }
   await put(M.Comment, { author: S }); await put(M.LiveMessage, { _id: "x:1", by: S });
   await put(M.Batch, { teacherId: T, students: [S, F], studentProgress: [{ studentId: S }, { studentId: F }] });
-  await put(M.Register, { marks: [{ student: S, mark: "late" }, { student: F, mark: "present" }] }); await put(M.LiveSession, { attendance: [{ student: S }, { student: F }] });
+  await put(M.Register, { marks: [{ student: S, mark: "late" }, { student: F, mark: "present" }] }); await put(M.LiveSession, { attendance: [{ student: S }, { student: F }] }); await put(M.LiveSession, { attendance: [], roll: { key: "k", marks: [{ student: S }, { student: F }], shut: [S, F] } }); await put(M.LiveSession, { attendance: [], roll: { key: "k", marks: [], shut: [S] } });
   await put(M.ClassPlan, { days: [{ clear: [S, F], stuck: [] }, { clear: [], stuck: [S] }] });
   await put(M.Post, { _id: mine, author: S, text: "mine", likes: [F] }); await put(M.Post, { _id: theirs, author: F, text: "theirs", likes: [S, T], saves: [S], reports: [S], replies: 3 });
   await put(M.Reply, { post: theirs, author: S, reports: [] }); await put(M.Reply, { post: theirs, author: S, reports: [] }); await put(M.Reply, { post: theirs, author: F, reports: [S] }); await put(M.Reply, { post: mine, author: F, reports: [] });

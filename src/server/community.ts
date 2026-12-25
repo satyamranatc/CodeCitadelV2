@@ -16,6 +16,7 @@ import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PlacementMeta, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
 import { isLearnerRole } from "@/lib/rbac";
 import type { ClassNews } from "./class-news";
+import type { RollAsk } from "./roll";
 import { groupMeta } from "./groups";
 import { classesOf, facesOf, memberOf } from "./once";
 
@@ -241,18 +242,20 @@ export async function activity(user: ReadyUser) {
 }
 
 export interface NewsItem { id: string; kind: NoticeDoc["kind"]; from: Person; /** False for an answer under someone else's post. */ mine: boolean; post: string; text: string }
-export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[]; /** Chats with something new in them. */ mail?: number; /** What waits in their classes. Null during an exam. */ classes?: ClassNews | null }
-/** What an open page asks for now and then: whatever happened since it last asked. Usually nothing, and then it is one small look in the database. */
+export interface News { at: string; /** How many wait under Activity, when that has changed. */ unread: number | null; news: NewsItem[]; /** People waiting for a yes to a battle. */ battles?: AskView[]; /** Chats with something new in them. */ mail?: number; /** What waits in their classes. Null during an exam. */ classes?: ClassNews | null; /** A teacher asking who is here. */ roll?: { live: boolean; asks: RollAsk[] } }
+/** As many as an open page hears of at once. It puts them in line itself, and beyond ten it only says "10+". */
+const BURST = 50;
+/** What an open page asks for now and then: whatever happened since it last asked, oldest first. Usually nothing, and then it is one small look in the database. */
 export async function newsSince(user: ReadyUser, since: Date): Promise<News> {
   await connectDb();
   // Asked about a little twice, so nothing written at the same moment is missed. The page skips what it has shown.
-  const at = new Date(Date.now() - 3000).toISOString(), rows = await Notice.find({ to: user.id, at: { $gt: since } }).sort({ at: -1 }).limit(20).lean<NoticeDoc[]>();
+  const at = new Date(Date.now() - 3000).toISOString(), rows = await Notice.find({ to: user.id, at: { $gt: since } }).sort({ at: -1 }).limit(BURST).lean<NoticeDoc[]>();
   if (!rows.length) return { at, unread: null, news: [] };
   // Nothing may pop up over an exam. It is under Activity afterwards.
   if ((await inExam(user)) || (await isRemovedFromCommunity(user))) return { at, unread: null, news: [] };
   const apart = await apartFrom(user.id), mine = rows.filter((r) => !apart.includes(String(r.from))), [who, posts, unread] = await Promise.all([peopleById(mine.map((r) => r.from)), Post.find({ _id: { $in: mine.map((r) => r.post).filter(Boolean) }, ...OUR_POST }).select("text author").lean<PostDoc[]>(), unreadCount(user.id)]);
   const about = new Map(posts.map((p) => [String(p._id), p]));
-  return { at, unread, news: mine.filter((r) => r.kind === "follow" || about.has(String(r.post))).slice(0, 3).map((r) => ({ id: `${String(r._id)}:${+r.at}`, kind: r.kind, from: who(r.from), mine: String(about.get(String(r.post))?.author) === user.id, post: r.post ? String(r.post) : "", text: (r.text || about.get(String(r.post))?.text || "").slice(0, 200) })).reverse() };
+  return { at, unread, news: mine.filter((r) => r.kind === "follow" || about.has(String(r.post))).map((r) => ({ id: `${String(r._id)}:${+r.at}`, kind: r.kind, from: who(r.from), mine: String(about.get(String(r.post))?.author) === user.id, post: r.post ? String(r.post) : "", text: (r.text || about.get(String(r.post))?.text || "").slice(0, 200) })).reverse() };
 }
 
 export async function reported(user: ReadyUser) {

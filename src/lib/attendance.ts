@@ -3,6 +3,8 @@ export interface Slot { day: number; start: string; end: string }
 export type SessionKind = "class" | "test";
 export const SESSION_KINDS: { id: SessionKind; label: string }[] = [{ id: "class", label: "Class" }, { id: "test", label: "Test" }];
 export type Mark = "offline" | "online" | "absent" | "off" | "present" | "late";
+/** Where someone was when they marked themselves: in the room, or in the live class. */
+export type Here = "offline" | "online";
 export const MARKS: { id: Mark; label: string }[] = [
   { id: "offline", label: "Offline" },
   { id: "online", label: "Online" },

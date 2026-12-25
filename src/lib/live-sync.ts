@@ -25,12 +25,12 @@ export type Wire = { t: "code"; key: string; rev: number; files: LabFile[]; out:
 /** An introduction passed through the server: the teacher's tab says it is here, a student's tab offers, the teacher's answers. `from`, `name` and `staff` are set by the server. */
 export interface Signal { from: string; to: string; kind: "host" | "offer" | "answer"; sdp: string; at: number; /** Which offer this answers, so a late answer to an old try is never used for a new one. */ re?: string; name?: string; staff?: boolean }
 
-interface Showing { live: boolean; id?: string; title?: string; host?: string; direct?: boolean; lab?: { key: string } | null; messages?: { id: string }[]; activities?: { id: string; open: boolean }[] }
+interface Showing { live: boolean; id?: string; title?: string; host?: string; direct?: boolean; lab?: { key: string } | null; messages?: { id: string }[]; activities?: { id: string; open: boolean }[]; roll?: { key: string; open: boolean } | null }
 /**
  * What students see of the class, as one short text. When it changes on the teacher's screen, that screen tells the students' browsers
  * to look again. Votes on an open question and who has arrived are left out, or every vote would send the whole class to the server.
  */
-export const classSign = (d: Showing) => !d.live ? "" : JSON.stringify([d.id, d.title, d.host, d.direct, d.lab, d.messages?.map((m) => m.id), d.activities?.map((a) => (a.open ? a.id : a))]);
+export const classSign = (d: Showing) => !d.live ? "" : JSON.stringify([d.id, d.title, d.host, d.direct, d.lab, d.messages?.map((m) => m.id), d.activities?.map((a) => (a.open ? a.id : a)), d.roll && [d.roll.key, d.roll.open]]);
 
 const text = (x: unknown, most: number): x is string => typeof x === "string" && x.length <= most, whole = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 /**

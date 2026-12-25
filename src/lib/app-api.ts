@@ -136,7 +136,7 @@ export interface Report {
 }
 /** Everything a student does, joined into one score. */
 export interface Whole {
-  overall: number | null; grade: string; streak: number; active: number; solved: number; parts: { key: string; name: string; value: number | null; detail: string; href: string; counts: number }[];
+  overall: number | null; grade: string; streak: number; active: number; solved: number; /** Newer servers only: the same points as on the leaderboard, and the questions behind them. */ points?: number; branches?: { name: string; n: number; points: number }[]; parts: { key: string; name: string; value: number | null; detail: string; href: string; counts: number }[];
   next: { title: string; text: string; href: string; cta: string }[]; month: { name: string; text: string }[]; /** The last 18 weeks, oldest first, Monday first. 0 to 3 for how much was done, null for a day still to come. */ weeks: (number | null)[][];
 }
 /** The workbook. Questions are solved on the website, where the tests mark them. */
@@ -151,7 +151,7 @@ export interface AttemptView {
   items: { id: string; n: number; text: string; imageUrl: string; code: string; coding: boolean; options: { id: string; text: string }[]; chosen: string; right: string; answerCode: string; verdict: string; tone: Tone; marks: number; max: number; feedback: string; byAi: boolean; explanation: string }[];
   aiFeedback: FeedbackView; reason: string;
 }
-export interface Standing { id: string; name: string; photo?: string; points: number; exams: number; average: number | null; live: number; /** Newer servers only. */ practice?: number; rank: number }
+export interface Standing { id: string; name: string; photo?: string; points: number; exams: number; average: number | null; /** Questions solved. Newer servers only. */ practice?: number; rank: number }
 export interface Board { classes: { id: string; name: string }[]; rows: Standing[] }
 
 /** The exam itself: same shape the website's exam room uses. */
@@ -199,7 +199,9 @@ export interface LiveActivity {
   answers: { id: string; name: string; option: string; code: string; isCorrect: boolean; marks: number; pending: boolean; feedback: string }[];
   mine: { option: string; code: string; changesLeft: number; pending: boolean; feedback: string; marks: number; isCorrect: boolean | null } | null;
 }
-export type Live = { live: false } | { live: true; id: string; title: string; startedAt: number; presentCount: number; joined: boolean; roster: { id: string; name: string; photo?: string; present: boolean }[]; activities: LiveActivity[] };
+export type Live = { live: false } | { live: true; id: string; title: string; startedAt: number; presentCount: number; joined: boolean; roster: { id: string; name: string; photo?: string; present: boolean; /** When they tapped, after the teacher asked. */ marked?: { at: number; how: "offline" | "online" } | null; /** The teacher has marked them absent or off since asking. */ away?: boolean }[]; /** Asking for attendance. For a student, open means they still have to answer. */ roll?: { key: string; open: boolean; at: number } | null; activities: LiveActivity[] };
+/** What the app asks for now and then: whether a teacher is taking attendance. */
+export interface Roll { live: boolean; asks: { key: string; classId: string; className: string }[] }
 export interface MonitorRow { id: string; name: string; state: "submitted" | "online" | "away"; answered: number; total: number; deadline: number; score: number; totalMarks: number; risk: number; band: "high" | "medium" | "low"; violations: number; events: { id: string; label: string; at: number }[] }
 export interface Monitor { now: number; monitoring: string; rows: MonitorRow[] }
 export type Result<T = unknown> = { ok: true; message?: string; data?: T } | { ok: false; message: string };

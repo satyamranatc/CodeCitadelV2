@@ -19,6 +19,7 @@ import { WaitingRoom } from "./waiting-room";
 import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo } from "./live-dock-store";
 import { within } from "./live-call";
 import { ping } from "./ping";
+import { RollCall, RollDesk } from "./roll-call";
 import { LabTab, type Shared } from "./live-lab";
 import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
@@ -119,7 +120,7 @@ export function LiveLobby({ classId, teacherName, subject, schedule, video, canT
       <RoadArt name="editor" className="size-20 shrink-0 sm:size-28" />
       <div className="min-w-0 flex-1">
         <h2 className="text-2xl">{canTeach ? "Start a live class" : "No class right now"}</h2>
-        <p className="mt-1 max-w-[60ch] text-muted">{canTeach ? archived ? "This class is archived. Restore it in Settings to go live." : `${video ? "Your screen and voice, questions" : "Questions"}, chat and a coding lab in one place. Students get a notification, and attendance marks itself as they join.` : `When ${teacherName} starts the class, this page takes you there by itself.`}</p>
+        <p className="mt-1 max-w-[60ch] text-muted">{canTeach ? archived ? "This class is archived. Restore it in Settings to go live." : `${video ? "Your screen and voice, questions" : "Questions"}, chat and a coding lab in one place. Students get a notification, and attendance marks itself as they join. For students in the room, press Attendance and ask.` : `When ${teacherName} starts the class, this page takes you there by itself.`}</p>
         {schedule && <p className="mt-2 text-sm font-medium">{schedule}</p>}
         {canTeach && !archived && <div className="mt-5"><StartForm classId={classId} refresh={() => void mutate()} /></div>}
       </div>
@@ -193,7 +194,7 @@ export function LiveRoom({
           <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 short:min-h-12">
             <Link href={`/classes/${classId}`} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to {className}</span></Link>
             <div className="min-w-0 leading-tight"><h1 className="truncate text-base!">{room.title}</h1><p className="truncate text-sm text-muted">{error ? "Reconnecting" : `${plural(room.presentCount, "student")} joined, ${room.title.includes(className) ? `started ${fmtTimeShort(room.startedAt)}` : className}`}</p></div>
-            <Badge tone="danger"><LiveDot />Live</Badge>
+            <span className={cx("inline-flex", canTeach && "max-sm:hidden")}><Badge tone="danger"><LiveDot />Live</Badge></span>
           </div>
           <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-96 short:order-none short:mb-0! short:w-80 short:shrink-0">{tabs.map(([k, label, Icon, dot]) => (
             <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={tab === k} onClick={() => go(k)} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors", tab === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}><Icon className="size-4.5" aria-hidden />{label}{k === "discussion" && unread > 0 && !dot.startsWith("New question") ? <span title={dot} className="num grid h-5.5 min-w-5.5 place-items-center rounded-full bg-brand px-1.5 text-xs font-semibold text-on-brand">{unread > 9 ? "9+" : unread}<span className="sr-only"> new messages</span></span> : dot && <span className="inline-flex text-danger" title={dot}><LiveDot /><span className="sr-only">{dot}</span></span>}</button>
@@ -203,12 +204,14 @@ export function LiveRoom({
               <Switch label={video.mic ? "Mute" : "Unmute"} on={video.mic} onClick={() => liveDo.mic()}>{video.mic ? <Mic aria-hidden /> : <MicOff aria-hidden />}</Switch>
               {!canTeach && <Switch label={video.hand ? "Lower hand" : "Raise hand"} on={video.hand} onClick={() => liveDo.hand()}><Hand aria-hidden /></Switch>}
             </>}
-            <ThemeToggle className={cx("size-11!", on && tab !== "screen" && "max-sm:hidden")} />
+            {/* A teacher has two more buttons here, and on a phone the name of the class needs the room. */}<ThemeToggle className={cx("size-11!", (canTeach || (on && tab !== "screen")) && "max-sm:hidden")} />
+            {canTeach && <RollDesk classId={classId} room={room} refresh={refresh} />}
             {canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: "End the live class?", body: "Any open question, the live screen, and the lab close. Attendance, answers and code are kept.", cta: "End class" }}>End class</ActionButton>}
           </div>
         </div>
       </header>
       {!canTeach && tab !== "discussion" && <AskPop classId={classId} a={room.activities[0]} refresh={refresh} open={() => go("discussion")} />}
+      {!canTeach && <RollCall asks={room.roll?.open ? [{ key: room.roll.key, classId, className }] : []} refresh={refresh} />}
       {!canTeach && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || room.activities.some((a) => a.open && !a.mine)} />}
       <main id="main" className="min-h-0 flex-1">
         {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{tab === "screen" && <Slot />}</div>}
@@ -252,6 +255,8 @@ const Switch = ({ label, on, onClick, children }: { label: string; on: boolean; 
   <button type="button" title={label} aria-pressed={on} onClick={onClick} className={cx("grid size-11 shrink-0 place-items-center rounded-full transition-colors [&_svg]:size-5", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{children}<span className="sr-only">{label}</span></button>;
 
 type Pane = "questions" | "chat" | "people";
+/** In the live class, or in the room and marked by their own tap. */
+const isHere = (s: Room["roster"][number]) => s.present || Boolean(s.marked);
 const percent = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 const marked = (a: Activity) => !a.answers.some((x) => x.pending);
 /** The question and how the class is doing have most of the room. The chat stays small beside them, and on a phone each gets the screen in turn. */
@@ -262,7 +267,7 @@ const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, wa
   if (pane === "chat" && read !== last) setRead(last);
   const show = (p: Pane) => { setPane(p); if (p !== "questions") setSide(p); };
   const [given, setGiven] = useState(wanted); if (given !== wanted) { setGiven(wanted); show("chat"); }
-  const names: [Pane, string][] = [["questions", "Questions"], ["chat", "Chat"], ...(canTeach ? [["people", `Students ${room.presentCount}/${room.roster.length}`] as [Pane, string]] : [])];
+  const names: [Pane, string][] = [["questions", "Questions"], ["chat", "Chat"], ...(canTeach ? [["people", `Students ${room.roster.filter(isHere).length}/${room.roster.length}`] as [Pane, string]] : [])];
   const choice = (on: boolean) => cx("num inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (
     <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 p-3 sm:p-4">
@@ -295,7 +300,7 @@ function Stats({ room, canTeach }: { room: Room; canTeach: boolean }) {
   const answers = closed.reduce((n, a) => n + a.responses, 0), right = closed.filter(marked).reduce((n, a) => n + (a.correct ?? 0), 0), judged = closed.filter(marked).reduce((n, a) => n + a.responses, 0);
   const mine = closed.filter((a) => a.mine), earned = mine.reduce((n, a) => n + a.mine!.marks, 0), possible = closed.reduce((n, a) => n + a.marks, 0);
   const items: [string, string][] = canTeach
-    ? [["In class", `${room.presentCount} of ${room.roster.length}`], open ? ["Answered now", `${open.responses} of ${room.presentCount}`] : ["Take part", closed.length && room.presentCount ? `${Math.min(100, percent(answers, closed.length * room.presentCount))}%` : "–"], ["Correct", judged ? `${percent(right, judged)}%` : "–"]]
+    ? [["In class", `${room.roster.filter(isHere).length} of ${room.roster.length}`], open ? ["Answered now", `${open.responses} of ${room.presentCount}`] : ["Take part", closed.length && room.presentCount ? `${Math.min(100, percent(answers, closed.length * room.presentCount))}%` : "–"], ["Correct", judged ? `${percent(right, judged)}%` : "–"]]
     : [["Answered", `${mine.length} of ${closed.length}`], ["Correct", String(mine.filter((a) => a.mine!.isCorrect).length)], ["Marks", `${earned} of ${possible}`]];
   return <dl className="grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-surface py-3" aria-label={canTeach ? "The class so far" : "Your score so far"}>{items.map(([k, v]) => <div key={k} className="px-3 text-center sm:px-5"><dt className="text-sm text-muted">{k}</dt><dd className="num mt-0.5 text-xl font-semibold sm:text-2xl">{v}</dd></div>)}</dl>;
 }
@@ -319,12 +324,12 @@ function Earlier({ a, first, canTeach, children }: { a: Activity; first: boolean
 /** Who is here, and how each of them is doing in this class's closed questions. */
 function People({ room }: { room: Room }) {
   const { hands, mics } = useLiveVideo(), turn = (id: string) => (hands.indexOf(id) + 1) || Infinity, small = "min-h-9! px-2!";
-  const closed = room.activities.filter((a) => !a.open), here = room.roster.filter((s) => s.present).sort((a, b) => (turn(a.id) === turn(b.id) ? 0 : turn(a.id) - turn(b.id))), away = room.roster.filter((s) => !s.present);
+  const closed = room.activities.filter((a) => !a.open), here = room.roster.filter(isHere).sort((a, b) => (turn(a.id) === turn(b.id) ? 0 : turn(a.id) - turn(b.id))), away = room.roster.filter((s) => !isHere(s));
   const score = (id: string) => { const own = closed.flatMap((a) => a.answers.filter((x) => x.student === id)); return { done: own.length, right: own.filter((x) => x.isCorrect).length }; };
   return (
     <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-        {([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => { const r = score(s.id); return <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !s.present && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !s.present && "opacity-50")} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
+        {([["Here", here], ["Not here yet", away]] as const).map(([title, list]) => list.length > 0 && <section key={title}><h3 className="mb-1.5 text-sm! text-muted">{title}</h3><ul>{list.map((s) => { const r = score(s.id); return <li key={s.id} className={cx("flex items-center gap-3 py-1.5", !isHere(s) && "text-muted")}><Avatar name={s.name} photo={s.photo} className={cx("size-9 text-sm", !isHere(s) && "opacity-50")} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
           {hands.includes(s.id) && <Button size="sm" variant="secondary" className={small} title={`Lower ${s.name}’s hand`} onClick={() => liveDo.lower(s.id)}><Hand className="text-warn" aria-hidden /><span className="sr-only">Lower {s.name}’s hand</span></Button>}
           {mics.includes(s.id) && <Button size="sm" variant="quiet" className={small} title={`Mute ${s.name}`} onClick={() => liveDo.mute(s.id)}><Mic aria-hidden /><span className="sr-only">Mute {s.name}</span></Button>}
           {closed.length > 0 && (s.present || r.done > 0) && <span className="num shrink-0 text-sm text-muted">{r.right} of {closed.length} right</span>}</li>; })}</ul></section>)}

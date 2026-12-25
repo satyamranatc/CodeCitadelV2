@@ -31,5 +31,7 @@ test("students are told to look again when what they see changes, not at every v
   const open = { id: "q", open: true, responses: 1 }, d = { live: true, id: "s", title: "T", host: "t", presentCount: 3, lab: null, messages: [{ id: "m" }], activities: [open] };
   expect(classSign({ ...d, presentCount: 4, activities: [{ ...open, responses: 2 }] } as typeof d)).toBe(classSign(d));
   for (const next of [{ messages: [] }, { lab: { key: "k" } }, { activities: [{ ...open, open: false }] }, { activities: [] }, { host: "u" }, { live: false }]) expect(classSign({ ...d, ...next })).not.toBe(classSign(d));
+  // A teacher who takes attendance: when it starts and stops, not each tap.
+  const roll = { key: "r", open: true }; expect(new Set([d, { ...d, roll }, { ...d, roll: { ...roll, open: false } }, { ...d, roll: { ...roll, key: "r2" } }].map((x) => classSign(x))).size).toBe(4); expect(classSign({ ...d, roll, roster: [{ id: "a", marked: 1 }] } as typeof d)).toBe(classSign({ ...d, roll } as typeof d));
   const shut = { ...open, open: false }; expect(classSign({ ...d, activities: [{ ...shut, responses: 2 }] } as typeof d)).not.toBe(classSign({ ...d, activities: [shut] }));
 });

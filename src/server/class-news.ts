@@ -16,11 +16,11 @@ export interface ClassNews { unread: number; news: ClassNewsItem[] }
 const WEEK = 7 * 86_400_000, KEPT = 20_000;
 /** Everyone in the same classes shares one read, since every open page asks now and then. A live class says so by itself. */
 const latest = (ids: string[]) => cached(`class-news:${ids.join()}`, KEPT, async () => (await Announcement.find({ batchId: { $in: ids }, liveMeta: null, createdAt: { $gt: new Date(Date.now() - WEEK) } }).select("message batchId createdBy kind createdAt").sort({ createdAt: -1 }).limit(50).lean<AnnouncementDoc[]>()).map((a) => ({ ...a, message: a.message.slice(0, 200) })));
-const mine = (user: string) => cached(`my-classes:${user}`, 60_000, () => Batch.find({ students: user, archivedAt: null }).select("name").sort({ _id: 1 }).lean<BatchDoc[]>().exec());
+export const classesNow = (user: string) => cached(`my-classes:${user}`, 60_000, () => Batch.find({ students: user, archivedAt: null }).select("name").sort({ _id: 1 }).lean<BatchDoc[]>().exec());
 
 async function waiting(user: ReadyUser, whoAmI: () => Promise<MemberDoc | null>) {
   await connectDb();
-  const classes = await mine(user.id), all = classes.length ? await latest(classes.map((c) => String(c._id))) : []; if (!all.length) return { rows: [], nameOf: new Map<string, string>() };
+  const classes = await classesNow(user.id), all = classes.length ? await latest(classes.map((c) => String(c._id))) : []; if (!all.length) return { rows: [], nameOf: new Map<string, string>() };
   const seen = (await whoAmI())?.classSeen ?? {};
   return { rows: all.filter((a) => +new Date(a.createdAt) > +new Date(seen[String(a.batchId)] ?? 0)), nameOf: new Map(classes.map((c) => [String(c._id), c.name])) };
 }

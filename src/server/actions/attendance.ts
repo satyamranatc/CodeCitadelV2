@@ -8,6 +8,7 @@ import { Batch, Register } from "@/lib/models";
 import type { RegisterDoc } from "@/lib/types";
 import { clashes, registerId } from "../attendance";
 import { classForAction } from "../classes";
+import { dropRoll, teacherMarked } from "../roll";
 
 const STAFF = ["teacher", "management", "admin"] as const;
 const refresh = (id: string) => { revalidatePath(`/classes/${id}`, "layout"); revalidatePath("/dashboard"); revalidatePath("/timetable"); };
@@ -48,6 +49,7 @@ export async function saveAttendance(input: unknown) {
     // Marks of people who have since left stay, so their record isn't lost when a day is corrected.
     const kept = (old?.held ? old.marks : []).filter((m) => !given.has(String(m.student)));
     await Register.updateOne({ _id }, { $set: { held: true, kind, note: "", by: user.id, marks: [...kept, ...[...given].map(([student, mark]) => ({ student, mark }))] } }, { upsert: true });
+    if (day === dayKey(new Date())) await teacherMarked(id, given);
     refresh(id);
     const absent = [...given.values()].filter((m) => m === "absent").length;
     return { message: absent ? `${kind === "test" ? "Test" : "Class"} attendance saved. ${absent} absent.` : `${kind === "test" ? "Test" : "Class"} attendance saved.` };
@@ -57,6 +59,7 @@ export async function markNoClass(input: unknown) {
   return run([...STAFF], z.object({ id: zId, day: zDay, note: zOptional(120) }), input, async ({ id, day, note }, user) => {
     await classForAction(id, user, true); checkDay(day);
     await Register.updateOne({ _id: registerId(id, day) }, { $set: { held: false, note, by: user.id, marks: [] } }, { upsert: true });
+    if (day === dayKey(new Date())) await dropRoll(id);
     refresh(id);
     return { message: "Marked as no class. It won't count in anyone's attendance." };
   });
@@ -65,6 +68,7 @@ export async function clearAttendance(input: unknown) {
   return run([...STAFF], z.object({ id: zId, day: zDay }), input, async ({ id, day }, user) => {
     await classForAction(id, user, true); checkDay(day);
     await Register.deleteOne({ _id: registerId(id, day) });
+    if (day === dayKey(new Date())) await dropRoll(id);
     refresh(id);
     return { message: "Attendance removed for this day" };
   });

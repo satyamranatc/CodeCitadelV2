@@ -240,6 +240,7 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
     source: str("google-meet"),
   }, noId)],
   lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date, signals: Number,
+  roll: { type: new Schema({ key: String, by: Ref, openedAt: Date, closedAt: { type: Date, default: null }, marks: [new Schema({ student: Ref, at: Date, how: { type: String, enum: ["offline", "online"] } }, noId)], shut: [Ref] }, noId) },
 }, timestamps));
 export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
 

@@ -128,10 +128,10 @@ export async function signOutApps() {
 
 /** Shown once and then only its hash is kept, so a lost key is replaced, not looked up. */
 export async function createSheetKey() {
-  return run(["admin", "teacher"], z.object({}), {}, async (_d, user) => { if (!ownsSheet(user)) throw new UserError("You can't do that."); return { message: "Key made. Copy it now.", data: await makeSheetKey(user.id) }; });
+  return run(["admin"], z.object({}), {}, async (_d, user) => { if (!ownsSheet(user)) throw new UserError("You can't do that."); return { message: "Key made. Copy it now.", data: await makeSheetKey(user.id) }; });
 }
 export async function removeSheetKey() {
-  return run(["admin", "teacher"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); return { message: "The attendance app is disconnected" }; });
+  return run(["admin"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); return { message: "The attendance app is disconnected" }; });
 }
 
 export async function devSignIn(formData: FormData) {

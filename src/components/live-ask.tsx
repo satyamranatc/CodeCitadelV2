@@ -10,13 +10,15 @@ import { Badge, Button, cx } from "./ui";
 
 /** In full screen the browser shows nothing outside the box that fills it. */
 const onFull = (tell: () => void) => { document.addEventListener("fullscreenchange", tell); return () => document.removeEventListener("fullscreenchange", tell); };
+/** What a card over everything belongs in: the page, or the box that fills the screen. */
+export const useOver = () => useSyncExternalStore<Element | null>(onFull, () => document.fullscreenElement ?? document.body, () => null);
 const DONE_MS = 9000;
 /**
  * The teacher's question, over whatever a student is looking at: answered with one tap, then the result when it closes. Only a question
  * that opens while they are here comes up, and once put away it stays away. All of them are under Questions.
  */
 export function AskPop({ classId, a, away, refresh, open }: { classId: string; /** The newest question of the class. */ a: LiveRoom["activities"][number] | undefined; /** Over another page of the site. */ away?: boolean; refresh: () => unknown; open: () => void }) {
-  const over = useSyncExternalStore<Element | null>(onFull, () => document.fullscreenElement ?? document.body, () => null);
+  const over = useOver();
   const [here, setHere] = useState(""), [gone, setGone] = useState(""), [again, setAgain] = useState(""), [picked, setPicked] = useState(""), { pending, run } = useAction();
   if (a?.open && !a.mine && here !== a.id) { setHere(a.id); setPicked(""); }
   const id = a && here === a.id ? a.id : "", closed = Boolean(id && !a!.open);

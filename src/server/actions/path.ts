@@ -33,7 +33,7 @@ export async function finishTest(input: unknown) {
     const rows = list.map((c, i) => { const m = mixed(c, seed); return { q: c.q, yours: m.a[answers[i]!] ?? null, right: m.a[m.right]!, ok: answers[i] === m.right, why: c.why }; });
     const score = rows.filter((r) => r.ok).length / rows.length, best = Math.max(score, done[key] ?? 0), after = { ...done, [key]: best };
     // The old count is part of the search, so pressing twice can't count twice.
-    const saved = await Journey.updateOne({ _id: journeyId(user.id, p.id), ...(round ? { [`tries.${key}`]: round } : { [`tries.${key}`]: { $exists: false } }) }, { $set: { [`tries.${key}`]: round + 1, at: new Date() }, $max: { [`done.${key}`]: score } }, { upsert: true }).catch((e: { code?: number }) => { if (e.code === 11000) return null; throw e; });
+    const saved = await Journey.updateOne({ _id: journeyId(user.id, p.id), ...(round ? { [`tries.${key}`]: round } : { [`tries.${key}`]: { $exists: false } }) }, { $set: { [`tries.${key}`]: round + 1, at: new Date(), ...(passed(after, key) && !passed(done, key) ? { [`days.${key}`]: new Date() } : {}) }, $max: { [`done.${key}`]: score } }, { upsert: true }).catch((e: { code?: number }) => { if (e.code === 11000) return null; throw e; });
     if (!saved) throw new UserError("You took this test in another tab. Refresh the page for new questions.");
     // The day the last test was passed goes on the certificate. A test taken again later doesn't move it.
     const next = nextStop(p, after); if (!next && nextStop(p, done)) { await Journey.updateOne({ _id: journeyId(user.id, p.id), finishedAt: { $exists: false } }, { $set: { finishedAt: new Date() } }); later(() => cheerPath(user.id, p)); }

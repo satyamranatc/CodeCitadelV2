@@ -140,3 +140,8 @@ test("marks, exams and class news are emailed to those without the app, once, an
     const post = String(((await Post.create({ author: noah.id, text: "Hello" } as object)) as unknown as { _id: Types.ObjectId })._id); await as(ravi, () => likePost({ id: post, on: true })); await as(ravi, () => follow({ id: noah.id, on: true })); await settle(); expect(mails).toEqual([]);
   } finally { vi.unstubAllEnvs(); }
 });
+test("a burst reaches an open page whole, oldest first, so the page can say how many more there are", async () => {
+  const before = new Date(Date.now() - 60_000), posts = await Post.insertMany(Array.from({ length: 12 }, (_, i) => ({ author: asha.id, text: `Post ${i}` })) as never) as unknown as { _id: Types.ObjectId }[];
+  await Notice.insertMany([...posts.map((p, i) => ({ to: asha.id, from: ravi.id, kind: "like", post: p._id, at: new Date(+before + 1000 * (i + 1)) })), { to: asha.id, from: ravi.id, kind: "follow", post: null, at: new Date(+before + 30_000) }] as never);
+  const { news, unread } = await newsSince(asha, before); expect(unread).toBe(13); expect(news.map((n) => n.text || n.kind)).toEqual([...posts.map((_, i) => `Post ${i}`), "follow"]);
+});

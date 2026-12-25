@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
+import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Post, Question } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc } from "@/lib/types";
 import { closeFinishedExams, finalize, openAttempt, pulse, submit, sweepOverdue } from "@/server/exams";
@@ -144,9 +144,12 @@ test("the monitor shows alerts, and the leaderboard only covers the viewer's cla
   const row = (await monitorSnapshot((await Exam.findById(examId).lean())!)).rows[0]!;
   expect([row.name, row.state, row.answered, row.band]).toEqual(["Asha", "online", 1, "medium"]);
   await finalize(p.attemptId, "student");
-  const board = await leaderboard(student, undefined, false);
-  expect(board.rows[0]!.points).toBeGreaterThanOrEqual(2); expect(JSON.stringify(board)).not.toContain("@");
-  expect((await leaderboard(outsider, undefined, false)).rows).toEqual([]);
+  // An exam alone puts nobody on the board: it stands beside the points.
+  expect((await leaderboard(student, undefined, "all")).rows).toEqual([]);
+  await Post.create({ author: student.id, text: "Today I learnt about loops" } as object);
+  const board = await leaderboard(student, undefined, "week");
+  expect(board.rows).toMatchObject([{ name: "Asha", points: 5, community: 5, questions: 0 }]); expect(board.rows[0]!.exams).toBeGreaterThanOrEqual(1); expect(JSON.stringify(board)).not.toContain("@");
+  expect((await leaderboard(outsider, undefined, "all")).rows).toEqual([]);
 });
 
 test("closing finished exams never touches a result, however old", async () => {

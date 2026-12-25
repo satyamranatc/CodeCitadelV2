@@ -1,8 +1,8 @@
 import "server-only";
-import { addDays, atNoon, isAttended, overlaps, slotsOn, tally, type Mark, type SessionKind, type Slot } from "@/lib/attendance";
+import { addDays, atNoon, isAttended, overlaps, slotsOn, tally, type Here, type Mark, type SessionKind, type Slot } from "@/lib/attendance";
 import { dayKey } from "@/lib/format";
-import { Batch, Register, User } from "@/lib/models";
-import type { BatchDoc, Id, RegisterDoc, UserDoc } from "@/lib/types";
+import { Batch, LiveSession, Register, User } from "@/lib/models";
+import type { BatchDoc, Id, LiveSessionDoc, RegisterDoc, UserDoc } from "@/lib/types";
 import type { ClassCard } from "./classes";
 
 export const registerId = (classId: string, day: string) => `${classId.toLowerCase()}:${day}`;
@@ -105,23 +105,24 @@ export const weekOf = (classes: ClassCard[]) => {
   return Array.from({ length: 7 }, (_, i) => { const day = addDays(first, i); return { day, at: atNoon(day), items: classes.flatMap((c) => slotsOn(c.slots, day).map((slot) => ({ c, slot }))).sort((a, b) => a.slot.start.localeCompare(b.slot.start)) }; });
 };
 
-/** Automatically marks a student as "online" in today's class register when they join a Live Class room. */
-export async function markLiveAttendance(classId: string, studentId: string, teacherId: Id | string) {
-  const _id = registerId(classId, dayKey(new Date()));
-  const existing = await Register.findById(_id).lean<RegisterDoc>();
-  if (!existing || !existing.held) {
-    await Register.updateOne(
-      { _id },
-      { $set: { held: true, kind: existing?.kind ?? "class", note: "", by: teacherId, marks: [{ student: studentId, mark: "online" }] } },
-      { upsert: true },
-    );
-    return;
-  }
-  const current = existing.marks.find((m) => String(m.student) === studentId);
-  if (current && isAttended(current.mark)) return; // Already marked Offline/Online/Present
-  if (current) {
-    await Register.updateOne({ _id, "marks.student": studentId }, { $set: { "marks.$.mark": "online" } });
-  } else {
-    await Register.updateOne({ _id, "marks.student": { $ne: studentId } }, { $push: { marks: { student: studentId, mark: "online" } } });
-  }
+/**
+ * Marks one student as here in today's register, and says how it stands there. A whole class can tap in the same second, so every step
+ * is one write that loses nobody else's mark. Someone the register already has as here keeps that mark.
+ */
+export async function markHere(classId: string, student: string, teacher: Id | string, how: Here): Promise<Here> {
+  const _id = registerId(classId, dayKey(new Date())), CAME = ["offline", "online", "present", "late"];
+  // Two people can be first at once. The database lets one of them start the page, and the other finds it there.
+  await Register.updateOne({ _id }, { $setOnInsert: { held: true, kind: "class", note: "", by: teacher, marks: [] } }, { upsert: true }).catch((e: { code?: number }) => { if (e.code !== 11000) throw e; });
+  await Register.updateOne({ _id, held: false }, { $set: { held: true, note: "", by: teacher, marks: [] } });
+  const added = await Register.updateOne({ _id, "marks.student": { $ne: student } }, { $push: { marks: { student, mark: how } } } as object);
+  if (added.modifiedCount) return how;
+  const turned = await Register.updateOne({ _id, marks: { $elemMatch: { student, mark: { $nin: CAME } } } }, { $set: { "marks.$.mark": how } } as object);
+  if (turned.modifiedCount) return how;
+  const kept = await Register.findById(_id).select({ marks: { $elemMatch: { student } } }).lean<RegisterDoc>();
+  return kept?.marks?.[0]?.mark === "online" ? "online" : "offline";
+}
+/** A student who comes into the live class is marked online by itself, unless they have answered the teacher already or the teacher has marked them since asking. */
+export async function markLiveAttendance(session: Pick<LiveSessionDoc, "_id" | "batch" | "teacher">, student: string) {
+  if (await LiveSession.exists({ _id: session._id, $or: [{ "roll.marks.student": student }, { "roll.shut": student }] } as object)) return;
+  await markHere(String(session.batch), student, session.teacher, "online");
 }

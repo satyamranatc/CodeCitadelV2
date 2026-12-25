@@ -118,7 +118,7 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - The questions are written in `scripts/logic/`, each with a solution that works out its expected outputs. After a change run `npm run logic`, which writes `src/lib/logic/workbook.json`. `npx tsx scripts/logic/try.ts` runs every kind of starter code with the compilers on this computer.
 - Every level is open to everyone. When 60% of a level, or just its last question, is solved, the next one is suggested (`src/lib/logic.ts`). A question's id is kept with each student's progress, so don't change the title of one that is in use.
 - It is marked the way coding homework is: the browser runs the code in OneCompiler and the server compares (`src/server/actions/logic.ts`). Hidden outputs stay on the server, but a determined student could send made-up ones, so treat it as practice and not as an exam.
-- Each question solved is one point on the leaderboard, however many languages it was solved in.
+- Each question solved earns 10 to 25 points, by how far into the workbook it is, and counts once however many languages it was solved in.
 - `src/lib/checks.ts` decides whether a test passed and splits the points between the tests. `src/lib/why.ts` puts a failed test into plain words. A program with no tests can ask for a check out of 10 (`src/lib/review.ts`); only practice, never a mark.
 - `/students` is the teacher's view of all this: who practised this week, and who went quiet.
 
@@ -134,7 +134,7 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 
 `/design` has designs to copy in HTML and CSS: small HTML pages, components, sections, layouts and full pages. They live in `src/lib/design/tasks.ts`; add one there and the list, previews and checks pick it up (`tests/design.test.ts` says what a design needs).
 
-- **Points.** The design and the student's page are drawn in two same-origin frames that can't run scripts, then measured in the browser (`measure.ts`) and compared by a plain function (`compare.ts`): what is there, places and sizes, colours, fonts and corners, and the right tags and rules. Designs marked `phone` are measured at 375px too. 8 of 10 solves one and counts as one point on the leaderboard; 9.5 is pixel perfect.
+- **Points.** The design and the student's page are drawn in two same-origin frames that can't run scripts, then measured in the browser (`measure.ts`) and compared by a plain function (`compare.ts`): what is there, places and sizes, colours, fonts and corners, and the right tags and rules. Designs marked `phone` are measured at 375px too. 8 of 10 solves one and earns 10, 20 or 30 points by its level; 9.5 is pixel perfect.
 - **What the server trusts.** A server can't draw a page, so `checkDesign` caps each part, gives nothing for words that aren't in the code or rules that aren't in the CSS, and adds the points up again. The measurements themselves come from the student's browser.
 - **AI** reads the code after the check and names the line to look at. It never changes the points.
 - Teachers open any design to see their own students' tries, and Student progress has a Designs column.
@@ -167,15 +167,33 @@ Ids in `resumes` and `interviews` start with the owner's id. Career is closed wh
 
 A class's weekly timings live on the class (`slots`), and each day's register is one document in `registers` whose id is `class:yyyy-mm-dd`, so no extra index is needed. Rules are in `src/lib/attendance.ts`, reads in `src/server/attendance.ts`. Late counts as coming. A day marked as no class counts for nobody. Registers can be taken or corrected for 60 days. A student only ever reads their own marks.
 
+**Asking for attendance** (`src/server/roll.ts`, `src/components/roll-call.tsx`). While a class is live, its teacher can press Attendance in the live room and ask. A card comes up for every student who isn't marked yet, on any signed-in page and in the live room, with a phone or browser notification for the rest. A card put aside leaves a Mark my attendance button on the home screen until the class ends. One tap marks them present in today's register: online if they have joined the live class, offline if not. Nothing checks where they are. `roll` on the live session keeps who has answered, and that is the lock: a student can't tap twice, and joining the class later can't undo what the teacher has corrected. Only the teacher changes a mark, in the register. Students who don't tap stay "Not marked", which doesn't count as absent.
+
 Management's page, `/attendance`, is `attendanceReport` in `src/server/management.ts`. Period, teacher, class and search all live in the address (`src/lib/attendance-view.ts`) and narrow every number. "Not marked" is worked out from each class's timings as they are now, so a class without timings can't show it.
+
+**The month sheet**, `/attendance/sheet`, shows the same registers the way a spreadsheet does: a column for each day and a block for each class. `src/server/attendance-sheet.ts` reads it and `src/lib/attendance-sheet.ts` lays it out, so the page, the Excel file and the CSV always agree. Files come from `/api/attendance/file`: management gets every class, a teacher only their own, students none. `src/lib/xlsx.ts` writes the Excel file without a library.
+
+**The Architect's Google Sheet** is kept by a separate app that runs on their own Mac. It reads `/api/sheet/classes` and `/api/sheet/attendance` with a key from Settings, for the classes The Architect teaches, and can't change anything here. No other account can make a key (`src/lib/sheet-owner.ts`), and one made earlier by somebody else no longer works.
 
 ## Student home, report card and photos
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.
 
+## Points and the leaderboard
+
+`src/lib/points.ts` says what everything is worth and `src/server/points.ts` reads what people did. The leaderboard, the report card, the ten names on the home page and the phone app all use these two files, so they can never disagree.
+
+- **Questions** are most of it: coding problems, SQL, pandas, web design, DSA topics and course tests earn 10 to 30 points each, and every right answer in a practice exam or a live class earns 2. Nobody loses points for a course they aren't in.
+- **Time** in Labs, practice and notes earns 10 points an hour, up to 2 hours a day. **Attendance** earns 10 for each day in class. **Community** earns 5 for a post and 2 for a reply, up to 10 a day.
+- **Exams from a teacher** earn no points. Their average stands beside the points, also when the exam was removed later.
+- No total is stored. Everything is counted from the records each time, so a new kind of practice added to `workOf` counts for everyone from their first question.
+- In the Data Lab, Run also marks the answer, so a right one counts even when nobody presses Check.
+
+A new branch needs three things: a line in `BRANCHES`, its points, and a read in `workOf`.
+
 ## One report for everything
 
-`/results`, and a teacher's view of it at `/classes/<class>/people/<student>`, join eight parts into one score: exams, homework, attendance, practice, live class, study days, interviews and community. The weights and rules are in `src/lib/performance.ts`, which has no database in it, and the reads are in `src/server/performance.ts`. A part with nothing to judge yet is left out and the others share its weight. Teachers see scores only, not interview answers.
+`/results`, and a teacher's view of it at `/classes/<class>/people/<student>`, show the points first and then join six parts into one score: questions solved, attendance, study days, homework, community and live class. Exams and interviews have their own sections and don't change it. The weights and rules are in `src/lib/performance.ts`, which has no database in it, and the reads are in `src/server/performance.ts`. A part with nothing to judge yet is left out and the others share its weight. Teachers see scores only, not interview answers.
 
 Note reading is timed in `src/components/reading.tsx` and stored in `readdays`, one document for each person and day. Like coding time, the server never accepts more than has really passed.
 

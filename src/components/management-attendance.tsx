@@ -1,4 +1,5 @@
 import { addDays, atNoon, LOW, type Mark } from "@/lib/attendance";
+import { monthOf, sheetUrl } from "@/lib/attendance-sheet";
 import { isNarrowed, oldest, PERIODS, viewUrl, type AttendanceView } from "@/lib/attendance-view";
 import { dayParts, fmtDay, plural } from "@/lib/format";
 import { attendanceReport, photosOf, type AttendanceReport, type AttendanceStudent } from "@/server/management";
@@ -18,7 +19,7 @@ export async function ManagementAttendance({ view: asked, today }: { view: Atten
   const single = view.days === 1, nobody = Boolean(view.q) && !d.students.length;
   return (
     <>
-      <PageHeader title="Attendance" art={<RoadArt name="table" />} lead="Who comes to class, who is staying away, and where attendance wasn't marked." />
+      <PageHeader title="Attendance" art={<RoadArt name="table" />} lead="Who comes to class, who is staying away, and where attendance wasn't marked.">{d.any && <LinkButton variant="secondary" href={sheetUrl({ month: monthOf(d.to), teacher: view.teacher, cls: view.cls })}>Open the month sheet</LinkButton>}</PageHeader>
       {!d.any ? <Empty title="No classes yet">Attendance shows up here once teachers have classes and mark who came.</Empty> : <>
         <div className="mb-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

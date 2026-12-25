@@ -17,6 +17,7 @@ import { FocusButton } from "./focus";
 import { ArrowLeft, ArrowRight, Bulb, Check, CloudOff, Database, Play, Plus, RefreshCw, Sparkle, Trash2, X } from "./icons";
 import { Busy, ReviewBody } from "./lab-panels";
 import Link from "./link";
+import { useStudyTime } from "./study-time";
 import { Button, cx, LinkButton, Ring } from "./ui";
 
 const OFFLINE = { ok: false as const, message: "Couldn't reach the server. Check your connection and try again." };
@@ -125,7 +126,8 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
   const { info, room } = view, { id, track, level } = info, sql = room.kind === "sql", at = level.tasks.findIndex((t) => t.id === id);
   const [cells, setCells] = useState<Cell[]>(() => (sql ? [{ key: 0, code: info.code, out: null, n: 0 }] : toCells(info.code))), [sqlRun, setSqlRun] = useState<SqlRun | null>(null);
   const [busy, setBusy] = useState<"" | "run" | "check" | "review">(""), [active, setActive] = useState<number | null>(null), [side, setSide] = useState<Side>("task"), [saved, setSaved] = useState<"" | "saving" | "saved" | "failed">("");
-  const [verdict, setVerdict] = useState<{ v: DataVerdict; checks: CheckItem[] } | null>(null), [review, setReview] = useState(info.review), [solved, setSolved] = useState(level.tasks[at]!.solved);
+  const [verdict, setVerdict] = useState<{ v: DataVerdict; checks: CheckItem[] } | null>(null), [review, setReview] = useState(info.review), [solved, setSolved] = useState(level.tasks[at]!.solved), [close, setClose] = useState(false);
+  useStudyTime(sql ? "mysql" : "python");
   const code = (list: Cell[]) => list.map((c) => c.code.trimEnd()).join(SPLIT), count = useRef(0), nextKey = useRef(100), top = useRef<HTMLDivElement>(null), outRef = useRef<HTMLDivElement>(null);
 
   // Typing is saved a moment after it stops, and at once when the page is left.
@@ -147,7 +149,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
     document.addEventListener("visibilitychange", leave);
     return () => { document.removeEventListener("visibilitychange", leave); clearTimeout(k.timer); if (k.dirty) void saveDataWork({ id, code: k.code }).catch(() => {}); k.dirty = false; };
   }, [save, id, track]);
-  const change = (list: Cell[]) => { setCells(list); const k = keep.current; k.code = code(list); k.dirty = true; clearTimeout(k.timer); k.timer = setTimeout(() => void save(), 1200); };
+  const change = (list: Cell[]) => { setCells(list); setClose(false); const k = keep.current; k.code = code(list); k.dirty = true; clearTimeout(k.timer); k.timer = setTimeout(() => void save(), 1200); };
   const write = (key: number, text: string) => change(cells.map((c) => (c.key === key ? { ...c, code: text } : c)));
 
   /** Runs the work, and judges it too when asked. Null means the compiler couldn't be reached. */
@@ -168,10 +170,24 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
   async function run(i?: number) {
     if (busy) return;
     if (!cells[i ?? 0]!.code.trim()) return void toast.error("This is empty. Write something to run.", { id: "data-run" });
-    setBusy("run"); setActive(i === undefined ? null : cells[i]!.key);
-    const r = await go(false, i).catch(() => null); setBusy(""); setActive(null);
+    const mine = code(cells), fresh = !solved && Boolean(tight(mine)) && tight(mine) !== tight(info.starter);
+    setBusy("run"); setActive(i === undefined ? null : cells[i]!.key); setClose(false);
+    const r = await go(fresh, i).catch(() => null);
+    // A right answer counts as soon as it runs. Many people read the output, see that it is right and move on, and their work was never marked. A wrong one is only a try-out: nothing is written down.
+    const right = fresh && r && !r.failed && r.checks.length > 0 && r.checks.every((c) => c.ok);
+    if (right) await mark(mine, r.checks, true);
+    setBusy(""); setActive(null);
     if (!r) return runnerFailed();
+    setClose(fresh && !right && !r.failed);
     if (sql) outRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  /** Sends the answer to be written down, and shows what came back. */
+  async function mark(mine: string, checks: CheckItem[], ran = false) {
+    const s = await judgeDataWork({ id, code: mine, checks: checks.map((c) => c.ok) }).catch(() => OFFLINE);
+    if (!s.ok) return void toast.error(s.message);
+    if (keep.current.code === mine) { clearTimeout(keep.current.timer); keep.current.dirty = false; } setSaved("saved");
+    setVerdict({ v: s.data!, checks }); setReview(null); setClose(false);
+    if (s.data!.solved) { setSolved(true); if (ran) { top.current?.scrollTo({ top: 0, behavior: "smooth" }); toast.success(s.data!.earned ? `Solved. You earned ${s.data!.earned} points.` : "Solved"); } }
   }
   async function check() {
     const mine = code(cells);
@@ -180,10 +196,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
     setBusy("check"); setSide("task"); top.current?.scrollTo({ top: 0, behavior: "smooth" });
     const r = await go(true).catch(() => null);
     if (!r) { setBusy(""); return runnerFailed(); }
-    const s = await judgeDataWork({ id, code: mine, checks: r.checks.map((c) => c.ok) }).catch(() => OFFLINE); setBusy("");
-    if (!s.ok) return void toast.error(s.message);
-    if (keep.current.code === mine) { clearTimeout(keep.current.timer); keep.current.dirty = false; } setSaved("saved");
-    setVerdict({ v: s.data!, checks: r.checks }); setReview(null); if (s.data!.solved) setSolved(true);
+    await mark(mine, r.checks); setBusy("");
   }
   async function explain() {
     if (busy) return;
@@ -200,6 +213,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
     toast("Back to the starting code", { action: { label: "Undo", onClick: () => change(old) } });
   }
 
+  const notYet = close && !busy && <p className="flex gap-2.5 rounded-xl bg-gold-soft px-3.5 py-3"><Bulb aria-hidden className="mt-0.5 size-5 shrink-0 text-gold" /><span>It runs, but this question isn’t solved yet. Press <strong className="font-semibold">Check</strong> to see what is missing.</span></p>;
   const step = (by: number) => { const t = level.tasks[at + by]; return t ? <Link href={`/data-lab/${track}/${t.id}`} aria-label={`${by < 0 ? "Previous" : "Next"} question: ${t.title}`} title={t.title} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink">{by < 0 ? <ArrowLeft aria-hidden className="size-5" /> : <ArrowRight aria-hidden className="size-5" />}</Link> : <span aria-hidden className="size-11" />; };
   return (
     <div data-workspace="fit" className="flex h-[calc(100dvh-10.5rem-var(--strip,0rem))] min-h-[30rem] flex-col lg:h-[calc(100dvh-2rem-var(--strip,0rem))]">
@@ -236,7 +250,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
           {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
             <div className={cx("min-h-0 flex-[3]", paper)}><CodeArea lang="mysql" file="answer.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run()} maxLength={30_000} words={{ tables: room.kind === "sql" ? room.tables : [] }} /></div>
             <div className="flex min-h-13 items-center gap-2 border-y border-line px-3 py-1"><h2 className="flex-1 text-base">Output</h2><Button variant="quiet" size="sm" className="min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button><Button variant="secondary" size="sm" className="min-h-11! lg:hidden" onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button></div>
-            <div ref={outRef} aria-live="polite" aria-busy={busy === "run"} className={cx("min-h-0 flex-[2] overflow-y-auto overscroll-contain p-4 transition-opacity", busy && "opacity-60")}>{sqlRun ? <SqlOut run={sqlRun} /> : <p className="text-muted">{busy ? "Starting MySQL. The first run takes a few seconds." : <>Press Run to see what your SQL does<span className="max-lg:hidden">, or use Ctrl and Enter</span>.</>}</p>}</div>
+            <div ref={outRef} aria-live="polite" aria-busy={busy === "run"} className={cx("min-h-0 flex-[2] overflow-y-auto overscroll-contain p-4 transition-opacity", busy && "opacity-60")}>{sqlRun ? <div className="space-y-4">{notYet}<SqlOut run={sqlRun} /></div> : <p className="text-muted">{busy ? "Starting MySQL. The first run takes a few seconds." : <>Press Run to see what your SQL does<span className="max-lg:hidden">, or use Ctrl and Enter</span>.</>}</p>}</div>
           </div> : <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">
             {cells.map((c, i) => (
               <div key={c.key} className="overflow-hidden rounded-2xl border border-line bg-surface focus-within:border-brand-mid">
@@ -249,6 +263,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
                 {c.out && <div aria-live="polite" className={cx("border-t border-line p-4 transition-opacity", busy === "run" && active === c.key && "opacity-60")}><CellOut out={c.out} /></div>}
               </div>
             ))}
+            {notYet}
             <div className="flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" className="min-h-11!" onClick={() => change([...cells, { key: ++nextKey.current, code: "", out: null, n: 0 }])}><Plus aria-hidden />Add cell</Button><Button variant="quiet" size="sm" className="min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button><p className="text-sm text-muted max-lg:hidden">Shift and Enter runs a cell. The cells above it run first.</p></div>
           </div>}
         </section>

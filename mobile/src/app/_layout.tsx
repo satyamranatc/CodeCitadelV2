@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { RollCall } from "@/components/roll";
 import { Button, Empty, ToastProvider } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ReminderLink } from "@/lib/reminders";
@@ -58,6 +59,7 @@ function Screens() {
         <Stack.Protected guard={!me}><Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} /></Stack.Protected>
       </Stack>
       {ready && <ReminderLink />}
+      {ready && (me?.role === "student" || me?.role === "tester") && <RollCall />}
     </ThemeProvider>
   );
 }

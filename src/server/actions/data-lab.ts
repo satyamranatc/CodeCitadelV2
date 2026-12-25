@@ -37,7 +37,7 @@ export async function saveDataWork(input: unknown) {
   });
 }
 
-/** Marks an answer and writes it down. This is practice, so it reaches a report card only when a teacher sets it as homework. */
+/** Marks an answer and writes it down. A solved question earns its points on the leaderboard and the report card at once. */
 export async function judgeDataWork(input: unknown) {
   return run([...EVERYONE], work.extend({ checks: z.array(z.boolean()).min(1).max(12) }), input, async ({ id, code, checks }, user) => {
     await rateLimit("datalab-check", user.id, 150, 600);

@@ -10,6 +10,7 @@ import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc,
 import { IDLE_LIMIT_MS } from "./classes";
 import { closeLiveCard } from "./live-card";
 import { clearSignals } from "./live-peers";
+import { asking } from "./roll";
 
 export async function endSession(id: AnyId, reason: "manual" | "idle-timeout") {
   const now = new Date();
@@ -60,14 +61,17 @@ export type LiveData = NonNullable<Awaited<ReturnType<typeof loadLive>>>;
 /** What one person may see. Pure, so one read of the class can serve everybody in it. */
 export function viewLive(data: LiveData | null, userId: string, canTeach: boolean) {
   if (!data) return { live: false as const };
-  const { session, activities, byActivity, names, present } = data, students = canTeach ? data.students : [];
+  const { session, activities, byActivity, names, present } = data, students = canTeach ? data.students : [], roll = session.roll, shut = new Set(roll?.shut.map(String)), marked = new Map(roll?.marks.map((m) => [String(m.student), { at: +new Date(m.at), how: m.how }]));
   return {
     live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
     direct: session.direct === true, starter: String(session.teacher), host: labHost(session), presentCount: present.size, joined: present.has(userId),
     // Labs opened before `by` was kept belong to the person who started the class.
     lab: session.lab ? { key: session.lab.key, lang: session.lab.lang, task: session.lab.task, by: labHost(session) } : null,
     messages: data.messages.map((m) => ({ id: m._id.split(":")[1]!, name: m.name, staff: m.staff, text: m.text, at: +new Date(m.at), mine: String(m.by) === userId })),
-    roster: students.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo, present: present.has(String(s._id)) })),
+    // Someone in the room may never open the live class, so `present`, which is about the live class, doesn't say it all. `marked` is their own tap, and `away` the ones the teacher has marked absent or off since asking.
+    roster: students.map((s) => { const id = String(s._id); return { id, name: s.name, photo: s.photo, present: present.has(id), marked: (!shut.has(id) && marked.get(id)) || null, away: shut.has(id) }; }),
+    // For a student, open means that they still have to answer.
+    roll: roll ? { key: roll.key, open: canTeach ? !roll.closedAt : asking(session, userId), at: +new Date(roll.openedAt) } : null,
     activities: activities.map((a) => {
       const own = byActivity.get(String(a._id)) ?? [];
       const mine = own.find((r) => String(r.student) === userId);
@@ -100,6 +104,8 @@ export const liveState = async (batchId: AnyId, userId: string, canTeach: boolea
 export type LiveState = Awaited<ReturnType<typeof liveState>>;
 export type LiveRoom = Extract<LiveState, { live: true }>;
 
+/** Everyone who came: into the live class, or by marking themselves from the room. Not the ones the teacher took off again. */
+const cameTo = (s: LiveSessionDoc) => { const away = new Set(s.roll?.shut.map(String)); return new Set([...s.attendance, ...(s.roll?.marks ?? [])].map((a) => String(a.student)).filter((id) => !away.has(id))); };
 export async function pastSessions(batchId: AnyId, userId: string) {
   const sessions = await LiveSession.find({ batch: batchId, status: "ended" }).sort({ endedAt: -1 }).limit(20).lean<LiveSessionDoc[]>();
   const ids = sessions.map((s) => s._id);
@@ -107,12 +113,12 @@ export async function pastSessions(batchId: AnyId, userId: string) {
   const resps = await LiveResponse.find({ activity: { $in: acts.map((a) => a._id) } }).select("session student isCorrect marksEarned").lean<LiveResponseDoc[]>();
   return sessions.map((s) => {
     const is = (x: { session: unknown }) => String(x.session) === String(s._id);
-    const questions = acts.filter(is), all = resps.filter(is), mine = all.filter((r) => String(r.student) === userId);
+    const came = cameTo(s), questions = acts.filter(is), all = resps.filter(is), mine = all.filter((r) => String(r.student) === userId);
     return {
-      id: String(s._id), title: s.title, startedAt: s.startedAt, endedAt: s.endedAt, attendance: s.attendance.length,
+      id: String(s._id), title: s.title, startedAt: s.startedAt, endedAt: s.endedAt, attendance: came.size,
       questions: questions.length, possible: questions.reduce((n, a) => n + a.marks, 0),
       accuracy: all.length ? Math.round((all.filter((r) => r.isCorrect).length / all.length) * 100) : null,
-      attended: s.attendance.some((a) => String(a.student) === userId), myMarks: mine.reduce((n, r) => n + r.marksEarned, 0),
+      attended: came.has(userId), myMarks: mine.reduce((n, r) => n + r.marksEarned, 0),
     };
   });
 }

@@ -5,7 +5,7 @@ import type { BattleKind, Tally } from "./battle";
 import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
 import type { Review } from "./review";
-import type { Mark, SessionKind, Slot } from "./attendance";
+import type { Here, Mark, SessionKind, Slot } from "./attendance";
 import type { Focus, InterviewReport, Lang, ResumeReport, Turn, Voice } from "./career";
 import type { Types } from "mongoose";
 import type { Place } from "./speaking/rules";
@@ -209,9 +209,16 @@ export interface LiveSessionDoc {
   meetJoins?: MeetJoinRecord[];
   /** A lab the teacher opened for this class. Everyone codes in their own copy, whose program id is `key`. `by` is the person whose copy the class sees. */
   lab?: { key: string; lang: string; task: string; openedAt: Date; by?: string } | null;
+  /** The teacher asked who is here. */
+  roll?: RollDoc | null;
   /** When browsers were last introduced to each other, so the hub knows to look. */
   signalAt?: Date; /** How many introductions were saved. */ signals?: number;
 }
+/**
+ * Asking for attendance in a live class. `marks` are the students who tapped, once each, and nothing they do later changes it.
+ * `shut` are the ones the teacher has marked absent or off since asking. They can't mark themselves either, until the teacher asks again.
+ */
+export interface RollDoc { key: string; by: Id; openedAt: Date; closedAt: Date | null; marks: { student: Id; at: Date; how: Here }[]; shut: Id[] }
 /** Something said in a live class. _id is "session:message", so one class's messages are read without another index. */
 export interface LiveMessageDoc { _id: string; by: Id; name: string; staff: boolean; text: string; at: Date }
 export interface LiveActivityDoc {

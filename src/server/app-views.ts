@@ -32,8 +32,9 @@ import { examsForStudent, resultsForStudent, studentHome, teacherHome } from "./
 import { findExam, ownsExam, studentCanOpen } from "./exams";
 import { feedbackFor } from "./feedback";
 import { insightsFor, studentCards } from "./home";
-import { leaderboard } from "./leaderboard";
+import { leaderboard, periodOf } from "./leaderboard";
 import { activeSession } from "./live";
+import { rollsFor } from "./roll";
 import { logicSummary, workbook } from "./logic";
 import { aethriaFor, chatRows, chatWith, inWords, messagesShut, unreadChats } from "./messages";
 import { attendanceHome, managementHome } from "./management";
@@ -67,11 +68,12 @@ export async function view(path: string[], q: URLSearchParams): Promise<unknown>
     case "labs": await refuseLocked(user); return labs(user);
     case "practice": await refuseLocked(user); return practice(user, q.get("stage"));
     case "reminders": return reminders(user);
+    case "roll": return rollsFor(user) satisfies Promise<A.Roll>;
     case "exams": return id ? exam(user, id) : exams(user);
     case "results": return isLearnerRole(user.role) ? results(user) : null;
     case "report": return isLearnerRole(user.role) ? report(user, q.get("subject") ?? undefined) : null;
     case "attempts": return id ? attempt(user, id) : null;
-    case "leaderboard": { await refuseLocked(user); const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, q.get("period") === "month")) satisfies A.Board; }
+    case "leaderboard": { await refuseLocked(user); const c = q.get("class") ?? ""; return (await leaderboard(user, isValidObjectId(c) ? c : undefined, periodOf(q.get("period")))) satisfies A.Board; }
     case "courses": return id ? (part ? lesson(user, id, part) : course(user, id)) : (await courses(user)).map(courseCard) satisfies A.CourseCard[];
     case "messages": return id ? chat(user, id, q) : chats(user);
     case "community": return community(user, q, id, part);
@@ -99,7 +101,7 @@ async function report(user: ReadyUser, subject?: string): Promise<A.Report> {
   if (!p) return r;
   const share = p.parts.filter((x) => x.value !== null).reduce((n, x) => n + x.weight, 0);
   return { ...r, whole: {
-    overall: p.overall, grade: p.overall === null ? "" : gradeOf(p.overall), streak: p.streak, active: p.active, solved: p.logic.solved, next: p.next.map(({ title, text, href, cta }) => ({ title, text, href, cta })), month: p.month.map(({ name, text }) => ({ name, text })),
+    overall: p.overall, grade: p.overall === null ? "" : gradeOf(p.overall), streak: p.streak, active: p.active, solved: p.points.solved, points: p.points.total, branches: p.points.branches.map(({ name, n, points }) => ({ name, n, points })), next: p.next.map(({ title, text, href, cta }) => ({ title, text, href, cta })), month: p.month.map(({ name, text }) => ({ name, text })),
     parts: p.parts.map(({ key, name, value, detail, href, weight }) => ({ key, name, value, detail, href, counts: value === null ? 0 : Math.round((weight / share) * 100) })),
     weeks: labWeeks(p.days.map((d) => ({ day: d.day, seconds: kindsOf(d), runs: 0, lines: 0, langs: {} })), dayKey(new Date()), 18).map((w) => w.map((d) => (d ? Math.min(3, d.seconds) : null))),
   } };

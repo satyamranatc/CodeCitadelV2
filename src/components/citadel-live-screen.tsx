@@ -6,6 +6,7 @@ import { plural } from "@/lib/format";
 import { canStretch, CORNER, fit, moveSpot, nearlyFits, spotAt, type Taste } from "@/lib/live-fit";
 import type { LiveState } from "@/server/live";
 import { AskPop } from "./live-ask";
+import { LOOK } from "./news-cards";
 import { CheerPad, Cheers } from "./live-cheer";
 import { Crowd } from "./live-crowd";
 import { Moments, useMicNews, Voice } from "./live-moments";
@@ -157,6 +158,9 @@ function Now({ at, away, status, hand, go }: { at: LiveClass; away: boolean; sta
   if (live && last === null) setLast(newest);
   const over = data && !data.live;
   useEffect(() => { if (over) { closeLive(); toast("The live class has ended."); } }, [over]);
+  // The page under this window shows the attendance card. It looks now and then, and this has just heard of it.
+  const asked = !at.canTeach && live?.roll?.open ? live.roll.key : "";
+  useEffect(() => { if (asked) window.dispatchEvent(new Event(LOOK)); }, [asked]);
   const fresh = last === null ? 0 : theirs.length - 1 - theirs.findIndex((m) => m.id === last), ask = !at.canTeach && live?.activities.some((a) => a.open && !a.mine), news = ask ? "New question" : fresh > 0 && newest !== last ? plural(fresh, "new message") : "";
   useEffect(() => { if (!newest) return; if (rung.current && rung.current !== newest) ping(); rung.current = newest; }, [newest]);
   const pop = away && !at.canTeach && live && <AskPop classId={at.classId} a={live.activities[0]} away refresh={() => void mutate()} open={() => go("discussion")} />;

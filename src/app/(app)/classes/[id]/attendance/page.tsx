@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DayPicker, RegisterForm } from "@/components/attendance";
 import { CsvButton } from "@/components/csv-button";
+import { FileButtons } from "@/components/file-buttons";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import Link from "@/components/link";
 import { Avatar, Badge, cx, Empty, LinkButton, Meter, Panel, Ring, Section, TableWrap, td, th } from "@/components/ui";
@@ -49,7 +50,7 @@ async function Taking({ id, batch, today, first, day }: { id: string; batch: Cla
         <RegisterForm key={`${day}${register.taken}${register.held}${register.kind}`} id={id} day={day} when={when} students={register.students} taken={register.taken} held={register.held} kind={register.kind} note={register.note} />
         <p className="mt-4 flex items-center justify-between gap-3 text-muted sm:hidden">Go to another date<DayPicker base={base} day={day} min={first} max={today} /></p>
       </section>
-      {held.length > 0 && <Section title="So far" end={<CsvButton name={`${batch.name} attendance`} rows={all.students.map((s) => ({ Student: s.name, "Roll number": s.roll, "Attendance %": s.percent ?? "", Offline: s.offline, Online: s.online, Absent: s.absent, Off: s.off, ...Object.fromEntries(all.days.filter((d) => d.held).map((d) => [`${d.day} (${d.kind === "test" ? "Test" : "Class"})`, s.marks[d.day] ?? ""])) }))} />}>
+      {held.length > 0 && <Section title="So far" end={<div className="flex flex-wrap gap-2"><FileButtons cls={id} csv={false} /><CsvButton name={`${batch.name} attendance`} rows={all.students.map((s) => ({ Student: s.name, "Roll number": s.roll, "Attendance %": s.percent ?? "", Offline: s.offline, Online: s.online, Absent: s.absent, Off: s.off, ...Object.fromEntries(all.days.filter((d) => d.held).map((d) => [`${d.day} (${d.kind === "test" ? "Test" : "Class"})`, s.marks[d.day] ?? ""])) }))} /></div>}>
         <Panel className="mb-5 p-5 sm:p-6"><p className="mb-4 text-muted">How many came, in the last {plural(held.length, "session")}</p><ol className="flex h-28 items-end gap-0.5">{held.map((d, i) => { const v = Math.round((d.here / d.of) * 100); return <li key={d.day} className="group relative flex h-full max-w-12 flex-1 items-end"><Link scroll={false} href={`${base}?day=${d.day}`} aria-label={`${fmtDay(atNoon(d.day))} (${d.kind}): ${d.here} of ${d.of} came`} className="flex size-full items-end"><span className={cx("grow-y block w-full rounded-t-sm transition-colors group-hover:bg-brand-strong", d.day === day ? "bg-brand" : "bg-brand-mid")} style={{ height: `${Math.max(v, 3)}%` }} /></Link><span aria-hidden className={cx("pointer-events-none absolute bottom-full z-10 mb-1 w-max rounded-md bg-ink px-2 py-1 text-sm text-bg opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100", i > held.length / 2 ? "right-0" : "left-0")}>{fmtDay(atNoon(d.day))} · {d.kind === "test" ? "Test" : "Class"} · {d.here} of {d.of}</span></li>; })}</ol></Panel>
         <TableWrap pin>
           <thead><tr>{["Student", "Attendance", "Offline", "Online", "Absent", "Off"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
