@@ -24,6 +24,7 @@ import { joinedHomework, syncHomework, tidy } from "../homework";
 import { refuseBadWords } from "../moderate";
 import { mailAnnouncement, mailReturned } from "../email-notify";
 import { push } from "../push";
+import { tellClass } from "../telegram";
 import { startPlan } from "./plan";
 
 const STAFF = ["teacher", "admin"] as const;
@@ -143,6 +144,7 @@ export async function postAnnouncement(input: unknown) {
     if (files.length) await ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true } });
     push(batch.students, { title: batch.name, body: message, href: `/classes/${id}`, channel: "reminders" });
     mailAnnouncement(batch, user.name, message);
+    tellClass(batch, user.name, words && files.length ? `${words}\n\n${filesInWords(files)}` : message);
     refresh(id);
     return { message: "Announcement posted" };
   });

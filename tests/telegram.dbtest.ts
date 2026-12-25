@@ -1,20 +1,23 @@
 import mongoose, { Types } from "mongoose";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { POST } from "@/app/api/integrations/telegram/route";
-import { Batch, TelegramLink, TelegramSend, TelegramUse, User } from "@/lib/models";
+import { Announcement, Attempt, Batch, ClassFile, Exam, TelegramLink, TelegramSend, TelegramUse, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
-import { connectUrl, hookSecret, MONTH_MOST, readConnect } from "@/lib/telegram";
+import { connectUrl, hookSecret, MONTH_MOST, readConnect, telegramReady } from "@/lib/telegram";
 import type { Role } from "@/lib/types";
+import { postAnnouncement } from "@/server/actions/classes";
 import { disconnectTelegram, sendTelegram } from "@/server/actions/telegram";
 import { reserve, usedThisMonth } from "@/server/telegram";
 
-let me: ReadyUser, jobs: Promise<unknown>[] = [], sent: { chat: string; text: string }[] = [], blocked: string[] = [];
+let me: ReadyUser, jobs: Promise<unknown>[] = [], sent: { chat: string; text: string; button?: { text: string; url: string } }[] = [], blocked: string[] = [];
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void jobs.push(Promise.resolve(f())) }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.hoisted(() => { process.env.APP_BASE_URL = "https://site.example"; });
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   const who = async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; };
-  return { AuthError, ForbiddenError: class extends AuthError {}, requireUser: who, requirePermission: who };
+  return { AuthError, ForbiddenError: class extends AuthError {}, isStaff: (u: ReadyUser) => u.role !== "student", requireUser: who, requirePermission: who };
 });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -27,7 +30,7 @@ let admin: ReadyUser, asha: ReadyUser, ravi: ReadyUser;
 beforeAll(async () => { await mongoose.connect(uri); });
 beforeEach(async () => {
   await mongoose.connection.dropDatabase(); jobs = []; sent = []; blocked = []; [admin, asha, ravi] = await Promise.all([make("admin"), make("student"), make("student")]);
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => { const b = JSON.parse(init.body); if (blocked.includes(b.chat_id)) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 }); sent.push({ chat: b.chat_id, text: b.text }); return Response.json({ ok: true }); });
+  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => { const b = JSON.parse(init.body); if (blocked.includes(b.chat_id)) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 }); sent.push({ chat: b.chat_id, text: b.text, ...(b.reply_markup && { button: b.reply_markup.inline_keyboard[0][0] }) }); return Response.json({ ok: true }); });
 });
 afterAll(async () => { vi.unstubAllGlobals(); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
@@ -57,7 +60,37 @@ test("a message goes to everyone or one class, and whoever blocked the bot is le
 test("only the admin sends, and the month's limit holds even when two send at once", async () => {
   await TelegramLink.create({ _id: asha.id, chat: "1", at: new Date() } as never);
   for (const u of [asha, await make("teacher")]) { me = u; expect((await sendTelegram({ batch: null, text: "Hi" })).ok).toBe(false); }
-  const both = await Promise.allSettled([reserve(600), reserve(600)]); expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
-  await reserve(MONTH_MOST - 600); me = admin; expect(await sendTelegram({ batch: null, text: "Hi" })).toMatchObject({ ok: false, message: expect.stringContaining("0 of this month's 1000") }); expect(sent).toEqual([]);
+  const both = await Promise.allSettled([reserve(MONTH_MOST * 0.6), reserve(MONTH_MOST * 0.6)]); expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  await reserve(MONTH_MOST * 0.4); me = admin; expect(await sendTelegram({ batch: null, text: "Hi" })).toMatchObject({ ok: false, message: expect.stringContaining("0 of this month's 10,000") }); expect(sent).toEqual([]);
   expect((await TelegramUse.find().lean()).length).toBe(1); me = asha; await disconnectTelegram(); expect(await chatOf(asha)).toBeUndefined();
+});
+describe("an announcement", () => {
+  let id: string, teacher: ReadyUser;
+  const post = async (message: string, files: string[] = []) => { me = teacher; const r = await postAnnouncement({ id, message, files }); await Promise.all(jobs); return r; };
+  beforeEach(async () => {
+    vi.stubEnv("RESEND_API_KEY", ""); teacher = await make("teacher"); const cls = new Types.ObjectId(), [quiet, elsewhere] = await Promise.all([make("student"), make("student")]); id = String(cls);
+    await Batch.collection.insertOne({ _id: cls, name: "Python", code: "p", teacherId: new Types.ObjectId(teacher.id), students: [asha, ravi, quiet].map((u) => new Types.ObjectId(u.id)), lectures: [] } as never);
+    await TelegramLink.create([[asha, "1"], [ravi, "2"], [elsewhere, "3"]].map(([u, chat]) => ({ _id: (u as ReadyUser).id, chat, at: new Date() })) as never);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+  test("reaches those of the class who connected, says who wrote it, and is kept nowhere else", async () => {
+    expect((await post("No class tomorrow")).ok).toBe(true);
+    const said = { text: "Python, from teacher\n\nNo class tomorrow", button: { text: "Open class", url: `https://site.example/classes/${id}` } };
+    expect(sent.sort((a, b) => a.chat.localeCompare(b.chat))).toEqual([{ chat: "1", ...said }, { chat: "2", ...said }]); expect(await usedThisMonth()).toBe(2); expect(await TelegramSend.countDocuments()).toBe(0);
+  });
+  test("says what is with it, and a long one is cut without breaking an emoji", async () => {
+    const f = new Types.ObjectId(); await ClassFile.collection.insertOne({ _id: f, batch: new Types.ObjectId(id), owner: new Types.ObjectId(teacher.id), kind: "pdf", name: "notes.pdf", bytes: 10, posted: false, at: new Date() } as never);
+    expect(await post("Read this", [String(f)])).toMatchObject({ ok: true }); expect(sent[0]!.text).toContain("Read this\n\nShared notes.pdf");
+    for (const pad of ["", "a"]) { sent = []; expect((await post(pad + "😀".repeat(1990))).ok).toBe(true); expect(sent[0]!.text.length).toBeLessThan(4096); expect(sent[0]!.text).toMatch(/😀…$/u); expect(sent[0]!.text).not.toMatch(/\p{Cs}/u); }
+  });
+  test("leaves out who is in an exam or blocked the bot, and is still posted when the month is used up", async () => {
+    const exam = (await Exam.create({ title: "E", subject: "S", duration: 60, startDate: new Date(), teacherId: teacher.id, status: "published", batches: [id], class: "x" } as object)) as unknown as { _id: Types.ObjectId };
+    await Attempt.collection.insertOne({ examId: exam._id, studentId: new Types.ObjectId(asha.id), status: "in-progress", startedAt: new Date(), answers: [] } as never);
+    await post("One"); expect(sent.map((x) => x.chat)).toEqual(["2"]); blocked = ["2"]; await post("Two"); expect(await chatOf(ravi)).toBeUndefined(); expect(await chatOf(asha)).toBe("1"); expect(await usedThisMonth()).toBe(1);
+    await Attempt.deleteMany({}); await reserve(MONTH_MOST - 1); sent = []; expect((await post("Three")).ok).toBe(true); expect(sent).toEqual([]); expect(await Announcement.countDocuments()).toBe(3);
+  });
+  test("goes nowhere until the bot is set up with its real username", async () => {
+    for (const name of ["", "CodeCitadel"]) { vi.stubEnv("TELEGRAM_BOT_NAME", name); expect(telegramReady()).toBe(false); expect((await post("Hi")).ok).toBe(true); }
+    expect(sent).toEqual([]); vi.stubEnv("TELEGRAM_BOT_NAME", "@codecitadel_bot"); expect(telegramReady()).toBe(true);
+  });
 });
