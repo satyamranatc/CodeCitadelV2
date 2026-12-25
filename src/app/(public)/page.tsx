@@ -4,6 +4,7 @@ import { AethriaMascot } from "@/components/aethria-mascot";
 import { AethriaShow } from "@/components/aethria-show";
 import { Citadel } from "@/components/citadel";
 import { ArrowDown, ArrowRight } from "@/components/icons";
+import { InstagramBand } from "@/components/instagram";
 import Link from "@/components/link";
 import { PacketPlay } from "@/components/packet-play";
 import { RoadArt } from "@/components/roadmap-art";
@@ -223,6 +224,8 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      <section className={`${WIDE} pb-20 sm:pb-28`}><InstagramBand heading={H2} /></section>
 
       {/* For employers and colleges checking a student's certificate. Kept low on the page, out of students' way. */}
       <section className={`${WIDE} pb-12 sm:pb-16`}>

@@ -5,6 +5,7 @@ import { ClassList } from "@/components/class-list";
 import { Feed } from "@/components/community";
 import { greeting, TodayCount, Week } from "@/components/home";
 import { DayBars, FeedCard } from "@/components/home-cards";
+import { InstagramCard } from "@/components/instagram";
 import { ManagementHome } from "@/components/management-dashboard";
 import Link from "@/components/link";
 import { CodingWeek, ComingUp, Courses, Hero, Month, NextStep } from "@/components/student-home";
@@ -31,7 +32,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   if (user.role === "fellowship") redirect("/community");
   // The Architect has a home of their own, and reaches this one from the menu.
   const looksOver = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students"));
-  return <><ClosedPage who={closed} />{isLearnerRole(user.role) ? <StudentHome user={user} /> : looksOver ? <ManagementHome user={user} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}</>;
+  if (isLearnerRole(user.role)) return <><ClosedPage who={closed} /><StudentHome user={user} /></>;
+  return <><ClosedPage who={closed} />{looksOver ? <ManagementHome user={user} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}<InstagramCard className="mt-10 sm:max-w-sm" /></>;
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {
@@ -46,13 +48,13 @@ async function StudentHome({ user }: { user: ReadyUser }) {
   return (
     <>
       <PageHeader title={greeting(user.name)} lead={`${board.day}. ${board.lead}`}><JoinClass /></PageHeader>
-      {classes.length === 0 ? <div className="mb-10"><Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty></div> : (
+      {classes.length === 0 ? <div className="mb-10"><Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty><InstagramCard className="mt-5 sm:max-w-sm" /></div> : (
         <div className={`${side} mb-12`}>
           <div className="min-w-0 space-y-5">
             <NextStep next={board.next} blocks={board.blocks} />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2"><Courses items={board.courses} /><CodingWeek {...board.coding} /></div>
           </div>
-          <div className="space-y-5"><div className="max-lg:hidden"><Month {...board.month} /></div><ComingUp items={board.soon} /></div>
+          <div className="space-y-5"><div className="max-lg:hidden"><Month {...board.month} /></div><ComingUp items={board.soon} /><InstagramCard /></div>
         </div>
       )}
       <div className={side}>

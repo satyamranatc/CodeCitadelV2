@@ -1,18 +1,22 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { REACTS } from "@/lib/aethria-fun";
+import { askFor, mayAsk, THANKS } from "@/lib/follow";
 import { dayKey } from "@/lib/format";
 import { PICK } from "@/lib/picks";
 import { arc, HEY, linesFor, pickScene, sentHome, tilt, visited, WILD, type Scene } from "@/lib/roam";
+import { INSTAGRAM } from "@/lib/site";
 import { isBusy, recall, remember } from "./aethria-home";
 import type { Reminder } from "@/server/pick-reminder";
 import { MOVIES } from "./aethria-costumes";
 import { AethriaBody, type Mood } from "./aethria-mascot";
+import { noteFollow, recallFollow } from "./follow-memory";
 import Link from "./link";
 import { known } from "./signed-in";
 import { onTilt } from "./tilt";
 import { X } from "./icons";
-import { cx } from "./ui";
+import { SocialIcon } from "./social-links";
+import { buttonClass, cx } from "./ui";
 
 /** Somewhere to stand: an element, and the spot on its upper edge where there is nothing but empty space above. `x` and `y` are the feet, measured on the whole page, so scrolling needs no work. */
 interface Perch { el: HTMLElement; x: number; y: number; kind: "button" | "card" | "words" | "picture" }
@@ -74,6 +78,17 @@ async function reminder(): Promise<Reminder | null> {
     return pick;
   } catch { return null; }
 }
+/** Whether now is a good moment to mention our Instagram. The server is asked at most once a day, and says no to teachers and in the middle of an exam. */
+async function maySayFollow(path: string) {
+  if (!known() || !mayAsk(recallFollow(), path, dayKey(new Date()))) return false;
+  try {
+    const r = await fetch("/api/aethria/follow", { signal: AbortSignal.timeout(4000) }), yes = r.ok && ((await r.json()) as { ask: boolean }).ask;
+    if (!yes && r.status < 500) noteFollow("busy");
+    return yes;
+  } catch { return false; }
+}
+type Answer = keyof typeof THANKS;
+const ASK_WIDTH = 256, ASK_ROOM = 235;
 /** The logo is where it lives. */
 const home = () => { for (const el of document.querySelectorAll("svg[aria-label='CodeCitadel']")) { const r = el.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.top < innerHeight && r.left >= 0) return { el, x: r.left + r.width * 0.55 + scrollX, y: r.top + r.height / 2 + scrollY }; } return null; };
 
@@ -83,12 +98,12 @@ const home = () => { for (const el of document.querySelectorAll("svg[aria-label=
  * hears about a new face. It gives way at once when somebody scrolls far, types, opens something or needs what it stands on.
  */
 export default function AethriaRoams({ path, onHome }: { path: string; onHome: () => void }) {
-  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left");
-  const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {}), reading = useRef(false);
+  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left"), [ask, setAsk] = useState<{ words: string; low: boolean; left: number } | null>(null);
+  const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {}), reading = useRef(false), answer = useRef<(a: Answer) => void>(() => {});
   useEffect(() => { done.current = onHome; });
   useEffect(() => {
     const M = mover.current!, R = rise.current!, S = star.current!, size = path === "/" ? (innerWidth < 640 ? 84 : 112) : innerWidth < 640 ? 58 : 70, stop = new AbortController(), playing = new Set<Animation>();
-    const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0, telling = false;
+    const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0, telling = false, asking = false;
     M.style.width = `${size}px`; M.style.height = `${size * FEET}px`;
     const look = (m: Mood) => { face = m; setMood(m); };
     const talk = (text: string, ms = 3400) => { setLine(text); clearTimeout(hushed); hushed = window.setTimeout(() => setLine(""), ms); };
@@ -211,20 +226,31 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     }
     /** The recommendation, long enough to read, and for as long as a pointer rests on it. */
     async function tell(what: Reminder) { await act("wink", 700); reading.current = false; setLine(""); telling = true; setTip({ ...what, low: at!.y - scrollY - ceiling < size + 190 }); look("star"); await nap(1400); look("calm"); await nap(2600); keep(dayKey(new Date()), null); await nap(6400); while (reading.current) await nap(400); setTip(null); telling = false; await act("love", 1100); }
+    /** Would they like to follow us on Instagram? Asked nicely, each time another way, and any answer is a good one. */
+    async function invite() {
+      const [m, words] = askFor(recallFollow()), x = at!.x - scrollX - size / 2, left = Math.max(8, Math.min(x, document.documentElement.clientWidth - ASK_WIDTH - 8)) - x;
+      let said: Answer | null = null; answer.current = (a) => { said ??= a; noteFollow(a === "later" ? "later" : "yes"); };
+      await act("wink", 700); reading.current = false; setLine(""); telling = asking = true; noteFollow("none");
+      setAsk({ words, low: at!.y - scrollY - ceiling < size + ASK_ROOM, left }); look(m);
+      for (let waited = 0; waited < 14_000 && !said; waited += reading.current ? 0 : 200) { await nap(200); if (waited === 2600) look("calm"); }
+      setAsk(null); telling = asking = false;
+      if (said) { const [after, thanks] = pick(THANKS[said as Answer]); talk(thanks, 2800); await act(after, 2600); }
+    }
     async function visit() {
-      const what = await reminder(); check();
+      const what = await reminder(), follow = !what && (await maySayFollow(path)); check();
       const places = findPerches(size);
       if (!places.length) return;
-      const today = dayKey(new Date()), scene = what ? "show" : pickScene(recall(), Math.random(), places.length); remember(visited(recall(), Date.now(), today, scene));
-      
-      // The recommendation needs room above her, or it would be cut off by the top of the screen.
-      if (what) places.sort((a, b) => Number(b.y - scrollY - ceiling >= size + 190) - Number(a.y - scrollY - ceiling >= size + 190));
+      const today = dayKey(new Date()), scene = what || follow ? "show" : pickScene(recall(), Math.random(), places.length); remember(visited(recall(), Date.now(), today, scene));
+      // What it has to say needs room above it, or it would be cut off by the top of the screen.
+      const room = size + (follow ? ASK_ROOM : 190), fits = (p: Perch) => Number(p.y - scrollY - ceiling >= room);
+      if (what || follow) places.sort((a, b) => fits(b) - fits(a));
       const lines = linesFor(path), first = places.shift()!, h = home();
       const shy = scene === "peek" || scene === "seek";
       if (!shy && h && Math.random() < 0.6) { logoSmiles(h); await nap(180); await comet(h, { x: first.x, y: first.y - size / 2 }); stand(first); look("fly"); await play(R, [{ transform: "scale(0.1) rotate(-160deg)" }, { transform: still }], { duration: 300, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" }); look("calm"); await landing(first); }
       else await popUp(first, shy ? 0.72 : 1);
       await nap(700);
       if (what) { await tell(what); await nap(500); return goHome(); }
+      if (follow) { await invite(); await nap(500); return goHome(); }
       if (!(await perform(scene, places, lines))) return;
       // Often it isn't finished yet. The places are looked for again, because it stands somewhere else now.
       if (Math.random() < 0.6) { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), wild = WILD.filter((s) => s !== scene && (more.length > 1 || ["surf", "dash", "movie"].includes(s))); await perform(pick(wild), more, lines); }
@@ -233,7 +259,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       await nap(700); await goHome();
     }
     /** Leaving early: out of the way in under half a second. */
-    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); S.style.opacity = "0"; look("startled"); behind(true); const end = R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
+    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); setAsk(null); S.style.opacity = "0"; look("startled"); behind(true); const end = R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
 
     poke.current = () => {
       const now = Date.now(), again = now - touchedAt < 1500; touchedAt = now; poked = again ? poked + 1 : 1;
@@ -241,7 +267,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       if (telling) return;
       look(m); talk(pick(words)); window.setTimeout(() => { if (!leaving && face === m) look("calm"); }, MOVIES.find(([id]) => id === m)?.[1] ?? 2200);
     };
-    away.current = () => { remember(sentHome(recall(), dayKey(new Date()))); flee(); };
+    away.current = () => { if (asking) noteFollow("later"); remember(sentHome(recall(), dayKey(new Date()))); flee(); };
 
     let frame = 0; const eyes = (e: PointerEvent) => {
       const t = e.target as Node | null;
@@ -267,6 +293,11 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       <div ref={mover} className="group absolute top-0 left-0 opacity-0 will-change-transform">
         <div ref={rise} className="size-full origin-bottom will-change-transform"><button type="button" tabIndex={-1} onClick={() => poke.current()} className="pointer-events-auto block aspect-[120/132] w-full cursor-pointer outline-none"><AethriaBody mood={mood} /></button></div>
         {tip && <Link href={`/community/${tip.id}`} tabIndex={-1} onPointerEnter={() => { reading.current = true; }} onPointerLeave={() => { reading.current = false; }} className={cx("pointer-events-auto absolute w-60 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface p-3.5 text-sm leading-snug text-ink shadow-md transition-colors hover:border-brand", tip.low ? "top-full mt-2" : "bottom-full mb-1.5", side === "right" ? "right-0" : "left-0")}><span className="block text-muted">{HEY[tip.title.length % HEY.length]}</span><span className="mt-1 line-clamp-3 block text-base font-semibold break-words">{tip.title}</span><span className="mt-1 block text-muted">{PICK[tip.type].name} from {tip.by}</span><span className="mt-2 block font-medium text-brand-strong">Take a look</span></Link>}
+        {ask && <div onPointerEnter={() => { reading.current = true; }} onPointerLeave={() => { reading.current = false; }} style={{ width: ASK_WIDTH, left: ask.left }} className={cx("pointer-events-auto absolute animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface p-3.5 leading-snug text-ink shadow-md", ask.low ? "top-full mt-2" : "bottom-full mb-1.5")}>
+          <p className="font-medium">{ask.words}</p>
+          <a href={INSTAGRAM.url} target="_blank" rel="noopener" tabIndex={-1} onClick={() => answer.current("follow")} className={buttonClass("primary", "md", "mt-3 w-full")}><SocialIcon kind="instagram" />Follow {INSTAGRAM.name}</a>
+          <div className="mt-1 grid grid-cols-2 gap-1">{([["already", "I already do"], ["later", "Maybe later"]] as const).map(([a, name]) => <button key={a} type="button" tabIndex={-1} onClick={() => answer.current(a)} className={buttonClass("quiet", "md", "px-1! text-sm")}>{name}</button>)}</div>
+        </div>}
         {line && <span key={line} className={cx("absolute bottom-full mb-1.5 w-max max-w-52 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface px-3 py-1.5 text-sm leading-snug text-ink shadow-sm", side === "right" ? "right-0 rounded-br-md" : "left-0 rounded-bl-md")}>{line}</span>}
         <button type="button" tabIndex={-1} title="Not today, Aethria" onClick={() => away.current()} className="pointer-events-auto absolute -top-1 -right-3 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-ink pointer-coarse:opacity-70"><X className="size-3" /></button>
       </div>

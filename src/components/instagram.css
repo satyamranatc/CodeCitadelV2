@@ -1,0 +1,23 @@
+/* A small instant camera, drawn as the Instagram sign. It takes a picture of the citadel, and the picture develops. */
+.insta { --out: translateY(107%) rotate(-5deg); position: relative; display: block; aspect-ratio: 20 / 34; }
+.insta-body { position: absolute; inset: 0 0 auto 0; width: 100%; overflow: visible; }
+.insta-photo { position: absolute; top: 8%; left: 17%; width: 66%; padding: 4.5% 4.5% 14%; border: 1px solid var(--line); border-radius: 7%; background: #ffffff; }
+.insta-view { position: relative; display: grid; aspect-ratio: 1; place-items: center; overflow: hidden; border-radius: 5%; background: var(--brand-soft); }
+.insta-view::after { content: ""; position: absolute; inset: 0; background: var(--brand-pale); opacity: 0; }
+.insta-heart { position: absolute; right: -9%; bottom: -5%; width: 34%; height: auto; color: #f0447c; opacity: 0; }
+
+.insta[data-on] .insta-body { animation: insta-press 420ms ease-out; }
+.insta[data-on] .insta-flash { transform-box: fill-box; transform-origin: center; animation: insta-flash 620ms 120ms ease-out both; }
+.insta-photo[data-on] { animation: insta-print 1200ms 420ms cubic-bezier(0.35, 0.1, 0.25, 1) both; }
+.insta-photo[data-on] .insta-view::after { animation: insta-develop 1500ms 1300ms ease-in-out both; }
+.insta-photo[data-on] .insta-heart { animation: insta-like 520ms 2500ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+/* The last picture makes room for the next one. */
+.insta-photo[data-old] { animation: insta-fall 480ms ease-in both; }
+.insta-photo[data-old] .insta-heart { opacity: 1; }
+
+@keyframes insta-press { 35% { transform: translateY(2.5%) scale(0.965); } 70% { transform: translateY(-1%) scale(1.01); } }
+@keyframes insta-flash { from { opacity: 0.95; transform: scale(1); } to { opacity: 0; transform: scale(9); } }
+@keyframes insta-print { from { transform: none; } 82% { transform: translateY(107%); } to { transform: var(--out); } }
+@keyframes insta-develop { from { opacity: 1; } to { opacity: 0; } }
+@keyframes insta-like { from { opacity: 0; transform: scale(0.3) rotate(-18deg); } to { opacity: 1; transform: scale(1) rotate(8deg); } }
+@keyframes insta-fall { from { transform: var(--out); } to { opacity: 0; transform: translateY(145%) rotate(9deg); } }
