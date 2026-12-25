@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { filesInWords, isPdf, isPhoto, linksIn, onlyLink } from "@/lib/post-files";
+import { BLANK, TEMPLATES, templateText } from "@/lib/announcement";
+import { extOf, filesInWords, isDoc, isPdf, isPhoto, linksIn, onlyLink, plainName, resourcesInWords } from "@/lib/post-files";
 import { SITE_URL } from "@/lib/site";
 
 test("an announcement with only files still says what it is", () => {
@@ -15,4 +16,13 @@ test("only a single web address counts as a dropped link", () => {
 });
 test("files are sorted by type, or by name when the browser gives none", () => {
   expect(isPdf({ name: "A.PDF", type: "" })).toBe(true); expect(isPhoto({ name: "a.heic", type: "" })).toBe(true); expect(isPhoto({ name: "a.exe", type: "" }) || isPdf({ name: "a.exe", type: "" })).toBe(false);
+});
+test("a resource starts with a readable name, and one without words says what was shared", () => {
+  expect(plainName("Loops_chapter-3.pdf")).toBe("Loops chapter 3"); expect(plainName(".py")).toBe(".py"); expect(extOf("a.PPTX")).toBe("PPTX"); expect(isDoc({ name: "a.docx" })).toBe(true); expect(isDoc({ name: "a.html" })).toBe(false);
+  expect(resourcesInWords(["A"])).toBe("Shared A"); expect(resourcesInWords(["A", "B"])).toBe("Shared A and B"); expect(resourcesInWords(["A", "B", "C", "D"])).toBe("Shared A, B and 2 more");
+});
+test("ready words use the usual time when the class has one, and ask for it when not", () => {
+  const say = (id: string, usual?: string) => templateText(TEMPLATES.find((t) => t.id === id)!, usual);
+  expect(say("off")).not.toContain(BLANK); expect(say("reminder", "6 pm")).toBe("Reminder: we have class today at 6 pm."); expect(say("reminder")).toContain(BLANK);
+  expect(say("moved", "6 pm")).toBe(`Today's class will start at ${BLANK} instead of 6 pm.`); expect(say("moved")).toBe(`Today's class will start at ${BLANK} instead of the usual time.`); expect(TEMPLATES.filter((t) => t.kind === "off").map((t) => t.id)).toEqual(["off"]);
 });

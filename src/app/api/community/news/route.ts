@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api } from "@/lib/action";
 import { requirePollingUser } from "@/lib/session";
+import { sweep } from "@/server/announcements";
 import { here } from "@/server/battle";
 import { classNews } from "@/server/class-news";
 import { newsSince } from "@/server/community";
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
   return api(async () => {
     const user = await requirePollingUser(), { since } = query.parse(Object.fromEntries(new URL(req.url).searchParams)), from = since ? new Date(Math.max(+new Date(since), Date.now() - 3600_000)) : undefined;
     const [news, battles, mail, classes] = await Promise.all([newsSince(user, from ?? new Date()), here(user), unreadChats(user), classNews(user, from)]);
+    sweep();
     return { ...news, battles, mail, classes };
   });
 }

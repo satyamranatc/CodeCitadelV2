@@ -37,7 +37,7 @@ export function doing(path: string): Doing {
   switch (a) {
     case "exams": return c === "take" ? look("Writing an exam", "exam", "exam") : c === "monitor" ? look("Watching an exam", "work", "exam") : c === "questions" || c === "settings" ? look("Editing an exam", "work", "exam") : c === "results" ? look("Reading exam results", "work", "exam") : look("Looking at an exam", "work", "exam");
     case "live": return look("In a live class", "live", "live");
-    case "classes": return look(c === "classwork" ? "Doing classwork" : c === "live" ? "At the live class page" : c === "notes" ? "Reading class notes" : c === "lectures" ? "Watching class recordings" : c === "attendance" ? "Looking at class attendance" : "In a class", "work", "class");
+    case "classes": return look(c === "classwork" ? "Doing classwork" : c === "live" ? "At the live class page" : c === "notes" ? "Reading class notes" : c === "resources" ? "Looking at class resources" : c === "lectures" ? "Watching class recordings" : c === "attendance" ? "Looking at class attendance" : "In a class", "work", "class");
     case "problems": return b === "battle" ? { text: "In a battle", area: "practice" } : look("Solving a question", "practice", "problem");
     case "design": return look("Copying a design", "practice", "design");
     case "data-lab": return c && c !== "play" ? look("Solving a data question", "practice", "data", c) : { text: c ? "Trying things in the Data labs" : `In the ${b === "sql" ? "SQL" : "Python"} data lab`, area: "practice" };

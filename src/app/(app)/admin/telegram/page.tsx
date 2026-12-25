@@ -24,7 +24,7 @@ export default async function TelegramPage() {
   const groups = [{ id: "", name: "Everyone", people: on.size }, ...batches.map((b) => ({ id: String(b._id), name: b.name, people: b.students.filter((s) => on.has(String(s))).length }))];
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Telegram" art={<RoadArt name="bubble" />} lead={`${plural(on.size, "person", "people")} connected. ${left.toLocaleString("en-IN")} of ${MONTH_MOST.toLocaleString("en-IN")} messages left this month. Class Timing announcements reach them by themselves.`} />
+      <PageHeader title="Telegram" art={<RoadArt name="bubble" />} lead={`${plural(on.size, "person", "people")} connected. ${left.toLocaleString("en-IN")} of ${MONTH_MOST.toLocaleString("en-IN")} messages left this month. Class Timing and Class Off announcements reach them by themselves.`} />
       <TelegramForm groups={groups} left={left} most={TEXT_MOST} />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gold-soft px-5 py-4"><p className="min-w-0 flex-1 basis-60"><strong className="font-semibold">Students connect once.</strong> Send them this link. They press Connect Telegram, then Start.</p><CopyButton text={`${SITE_URL}/settings#telegram`} label="Copy link" /></div>
       <Section title="Sent" className="mt-10">{sends.length ? <List>{sends.map((s) => <Row key={String(s._id)} title={<span className="line-clamp-2 whitespace-pre-wrap">{s.text}</span>} sub={`${s.to}, ${fmtDateTime(s.at)}`} end={<span className="num text-muted">{s.done ? `Reached ${s.sent} of ${s.people}` : "Not finished"}</span>} />)}</List> : <Empty title="Nothing sent yet">Your messages, and how many people each one reached, are kept here.</Empty>}</Section>

@@ -34,6 +34,13 @@ export const dropPhoto = (id: string) => call("destroy", { invalidate: "true", p
 /** `{w}` is replaced with a width, so the browser picks the size its screen needs. */
 export const photoUrl = (id: string) => { const a = account(); return a && `https://res.cloudinary.com/${a.name}/image/upload/f_auto,q_auto,c_limit,w_{w}/${named(id)}`; };
 
+/** The photo itself, for someone who saves it. */
+export async function photoFile(id: string) {
+  const url = photoUrl(id), r = url && (await fetch(url.replace("f_auto", "f_jpg").replace("{w}", "2000"), { signal: AbortSignal.timeout(20_000) }));
+  if (!r || !r.ok) throw new Error(`Cloudinary photo failed with ${r ? r.status : "no account"}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
 /** PDFs are kept as "authenticated": only an address signed with our secret opens one, and only our own server ever asks. */
 function fileAddress(id: string) {
   const a = account();

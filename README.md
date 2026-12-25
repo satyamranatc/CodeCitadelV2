@@ -169,6 +169,16 @@ A class's weekly timings live on the class (`slots`), and each day's register is
 
 Management's page, `/attendance`, is `attendanceReport` in `src/server/management.ts`. Period, teacher, class and search all live in the address (`src/lib/attendance-view.ts`) and narrow every number. "Not marked" is worked out from each class's timings as they are now, so a class without timings can't show it.
 
+## Class announcements
+
+A teacher posts from the class's Stream, and every announcement goes through `src/server/announcements.ts`, now or later. There are three types to choose from; the ready words for Class time are in `src/lib/announcement.ts`.
+
+- **Resource**: files or links, each with a name. They are also under the class's Resources tab, to search, filter and download (`src/server/class-resources.ts`). **Casual**: words and photos. Both show on CodeCitadel and in browsers that asked for it.
+- **Class time**: a class that moves also goes out by email and Telegram, and a cancelled class rings the students who asked for calls.
+- **Scheduled ones** wait in `plannedposts`, never in `announcements`, because the original site shows everything in there. When it is time, one gets the same id on the stream, so it can't go out twice, and it reaches whoever is in the class then.
+- **On time** is the job of Vercel Queues (the `functions` part of `vercel.json`; nothing to set up). If it fails, any open page and the daily job send what is due. On your own computer there is no queue, so a page has to be open. A Class time announcement more than 6 hours late is cancelled instead, and the teacher sees why.
+- After the first deploy run `npm run db:indexes`.
+
 ## Student home, report card and photos
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.

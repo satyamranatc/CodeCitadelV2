@@ -1,22 +1,34 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { NEWS_KIND_IDS, NEWS_KINDS, type NewsKind } from "@/lib/announcement";
-import { FILE_MAX, FILE_MB, fileUrl, fmtSize, isPdf, isPhoto, linksIn, MOST_FILES, onlyLink } from "@/lib/post-files";
+import { BLANK, FARTHEST, POST_TYPES, type PostType, type Template, TEMPLATES, templateText } from "@/lib/announcement";
+import { clock, type Slot, slotsOn } from "@/lib/attendance";
+import { dayKey, toLocalInput, youtubeId } from "@/lib/format";
+import { extOf, FILE_MAX, FILE_MB, fileUrl, fmtSize, isDoc, isPdf, isPhoto, linksIn, MOST_FILES, MOST_LINKS, onlyLink, plainName } from "@/lib/post-files";
 import { shrink } from "@/lib/shrink";
 import { postAnnouncement } from "@/server/actions/classes";
 import { useAction } from "./client";
-import { ImagePlus, RefreshCw, X } from "./icons";
-import { PdfMark, PostLinks } from "./post-files";
+import { CalendarClock, ImagePlus, Link2, RefreshCw, Upload, X } from "./icons";
+import { DocMark, PdfMark, PostLinks } from "./post-files";
 import { Avatar, Button, cx, Panel } from "./ui";
 
-/** One thing being shared. It starts travelling the moment it is dropped, so Post is quick. */
-interface Item { key: string; name: string; pdf: boolean; bytes: number; show?: string; state: "sending" | "ready" | "failed"; id?: string; file: File }
-const words = "Photos, PDFs or a link";
+/** One file being shared. It starts travelling the moment it is dropped, so Post is quick. */
+interface Item { key: string; name: string; title: string; kind: "photo" | "pdf" | "doc"; bytes: number; show?: string; state: "sending" | "ready" | "failed"; id?: string; file: File }
+interface Named { key: string; url: string; label: string }
+const listed = (l: string[]) => l.join(", ").replace(/, ([^,]*)$/, " and $1");
+const ACCEPT = "image/*,application/pdf,.pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.ipynb,.py,.java,.js,.sql,.c,.cpp";
+const kindOf = (f: File): Item["kind"] | null => (isPdf(f) ? "pdf" : isPhoto(f) ? "photo" : isDoc(f) ? "doc" : null);
+/** An id for this draft. The server posts an id only once, so a second press after a lost answer can't post it twice. */
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+/** Tomorrow at eight in the morning, when most of these are meant to arrive. */
+const tomorrow = () => `${dayKey(Date.now() + 86_400_000)}T08:00`;
+/** The first and the last moment that can be chosen, and the day an announcement is about: the one it goes out on. */
+const soonest = () => toLocalInput(new Date()), farthest = () => `${dayKey(Date.now() + (FARTHEST - 1) * 86_400_000)}T23:59`, dayOf = (at: string) => at.slice(0, 10) || dayKey(new Date());
+const chip = "flex min-h-10 cursor-pointer items-center rounded-full border border-line px-3.5 text-sm font-medium text-muted transition-colors hover:text-ink has-checked:border-brand has-checked:bg-brand-soft has-checked:text-brand-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand pointer-coarse:min-h-11";
 /** A photo is made small enough for a phone but large enough to read a whiteboard. */
-async function send(classId: string, file: File, pdf: boolean) {
+async function send(classId: string, file: File, kind: Item["kind"]) {
   const form = new FormData();
-  if (pdf) form.set("file", file, file.name);
+  if (kind !== "photo") form.set("file", file, file.name);
   else {
     const p = await shrink(file, 2000, 700_000).catch(() => { throw new Error("That photo couldn’t be opened. Try a JPEG or PNG."); });
     form.set("file", new Blob([Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0))], { type: "image/jpeg" }), file.name || "Photo"); form.set("width", String(p.width)); form.set("height", String(p.height));
@@ -26,22 +38,46 @@ async function send(classId: string, file: File, pdf: boolean) {
   return body.id;
 }
 
-export function Composer({ classId, name, photo, ways }: { classId: string; name: string; photo?: string; /** How a Class Timing goes out, besides CodeCitadel itself. */ ways: string[] }) {
-  const { pending, run } = useAction(), [text, setText] = useState(""), [kind, setKind] = useState<NewsKind>(), [open, setOpen] = useState(false), [items, setItems] = useState<Item[]>([]), [over, setOver] = useState(false), pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), count = useRef(0);
-  const links = useMemo(() => linksIn(text), [text]), sending = items.some((i) => i.state === "sending"), failed = items.some((i) => i.state === "failed");
-  const change = (key: string, next: Partial<Item>) => setItems((l) => l.map((i) => (i.key === key ? { ...i, ...next } : i)));
-  const upload = (i: Pick<Item, "key" | "file" | "pdf">) => { change(i.key, { state: "sending" }); send(classId, i.file, i.pdf).then((id) => change(i.key, { state: "ready", id }), (e: Error) => { change(i.key, { state: "failed" }); toast.error(e.message); }); };
+export function Composer({ classId, name, photo, ways, calls, slots }: { classId: string; name: string; photo?: string; /** How a Class Timing or a Class Off goes out, besides CodeCitadel itself. */ ways: string[]; /** Whether a Class Off rings phones too. */ calls: boolean; slots: Slot[] }) {
+  const { pending, run } = useAction(), [text, setText] = useState(""), [type, setType] = useState<PostType>("casual"), [template, setTemplate] = useState<Template>(), [at, setAt] = useState(""), [open, setOpen] = useState(false);
+  const [items, setItems] = useState<Item[]>([]), [named, setNamed] = useState<Named[]>([]), [link, setLink] = useState(""), [over, setOver] = useState(false), [key, setKey] = useState("");
+  const pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), count = useRef(0), nameOf = useId();
+  const resource = type === "resource", links = useMemo(() => linksIn(text), [text]);
+  const sending = items.some((i) => i.state === "sending"), failed = items.some((i) => i.state === "failed"), misfit = resource ? undefined : items.find((i) => i.kind !== "photo") ?? named[0];
+  const unnamed = resource && (items.some((i) => !i.title.trim()) || named.some((l) => !l.label.trim())), blank = text.includes(BLANK), bare = resource ? !items.length && !named.length : !text.trim() && !items.length;
+  const wrong = misfit ? "Only photos go here. Choose Resource to share files and links." : blank ? `Write the time where it says ${BLANK}.` : resource && bare ? "Add a file or a link." : unnamed ? "Give each resource a name." : "";
+  const change = (k: string, next: Partial<Item>) => setItems((l) => l.map((i) => (i.key === k ? { ...i, ...next } : i)));
+  const upload = (i: Pick<Item, "key" | "file" | "kind">) => { change(i.key, { state: "sending" }); send(classId, i.file, i.kind).then((id) => change(i.key, { state: "ready", id }), (e: Error) => { change(i.key, { state: "failed" }); toast.error(e.message); }); };
   function add(files: File[]) {
     if (!files.length) return;
     setOpen(true);
-    const good = files.filter((f) => { const pdf = isPdf(f), ok = pdf || isPhoto(f); if (!ok) toast.error(`${f.name} isn’t a photo or a PDF. Put it on Google Drive and paste its link.`); else if (pdf && f.size > FILE_MAX) toast.error(`${f.name} is bigger than ${FILE_MB} MB. Put it on Google Drive and paste its link.`); return ok && !(pdf && f.size > FILE_MAX); });
-    const room = Math.max(0, MOST_FILES - items.length), fresh = good.slice(0, room).map((file): Item => { const pdf = isPdf(file); return { key: `f${count.current++}`, name: file.name || "Photo", pdf, bytes: file.size, show: pdf ? undefined : URL.createObjectURL(file), state: "sending", file }; });
+    const good = files.filter((f) => { const k = kindOf(f), big = k !== "photo" && f.size > FILE_MAX; if (!k) toast.error(`${f.name} can’t be shared here. Put it on Google Drive and add its link.`); else if (big) toast.error(`${f.name} is bigger than ${FILE_MB} MB. Put it on Google Drive and add its link.`); return k && !big; });
+    const room = Math.max(0, MOST_FILES - items.length), fresh = good.slice(0, room).map((file): Item => { const kind = kindOf(file)!, name = file.name || "Photo"; return { key: `f${count.current++}`, name, title: plainName(name), kind, bytes: file.size, show: kind === "photo" ? URL.createObjectURL(file) : undefined, state: "sending", file }; });
     if (good.length > room) toast.error(`One announcement can hold ${MOST_FILES} files.`);
+    // A PDF dropped on a quick message is a resource, so nobody has to choose that first.
+    if (type === "casual" && fresh.some((i) => i.kind !== "photo")) setType("resource");
     setItems((l) => [...l, ...fresh]); fresh.forEach(upload);
   }
-  const addLink = (url: string) => { setOpen(true); setText((t) => (t.includes(url) ? t : `${t.trimEnd()}${t.trim() ? "\n" : ""}${url}\n`)); };
+  const nameLink = (raw: string) => {
+    const typed = raw.trim(), url = onlyLink(typed) || (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(typed) ? `https://${typed}` : "");
+    if (!url) return void toast.error("That isn’t a web address. It looks like https://example.com");
+    if (named.some((l) => l.url === url)) return setLink("");
+    if (named.length >= MOST_LINKS) return void toast.error(`One announcement can hold ${MOST_LINKS} links.`);
+    setNamed((l) => [...l, { key: `l${count.current++}`, url, label: "" }]); setLink("");
+  };
+  const addLink = (url: string) => { setOpen(true); if (resource) nameLink(url); else setText((t) => (t.includes(url) ? t : `${t.trimEnd()}${t.trim() ? "\n" : ""}${url}\n`)); };
   const remove = (i: Item) => { if (i.show) URL.revokeObjectURL(i.show); setItems((l) => l.filter((x) => x.key !== i.key)); };
-  const clear = () => { items.forEach((i) => i.show && URL.revokeObjectURL(i.show)); setItems([]); setText(""); setKind(undefined); setOpen(false); };
+  const clear = () => { items.forEach((i) => i.show && URL.revokeObjectURL(i.show)); setItems([]); setNamed([]); setLink(""); setText(""); setType("casual"); setTemplate(undefined); setAt(""); setKey(""); setOpen(false); };
+
+  /* The usual time on the day it goes out, for the ready words. */
+  const wordsOf = (t: Template, day: string) => { const s = slotsOn(slots, day)[0]; return templateText(t, s && clock(s.start).replace(":00", "")); };
+  function use(t: Template) {
+    const words = wordsOf(t, dayOf(at)), gap = words.indexOf(BLANK); setTemplate(t); setText(words);
+    // The time is selected, so typing fills it in. Without one the cursor waits at the end.
+    requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(gap < 0 ? words.length : gap, gap < 0 ? words.length : gap + BLANK.length); });
+  }
+  const move = (next: string) => { if (template && text === wordsOf(template, dayOf(at))) setText(wordsOf(template, dayOf(next))); setAt(next); };
+  const choose = (t: PostType) => { if (template && text === wordsOf(template, dayOf(at))) setText(""); setTemplate(undefined); setType(t); };
 
   // The whole page takes a drop, so nobody has to aim. A file that lands beside the box would otherwise replace the page.
   const latest = useRef({ add, addLink }); useEffect(() => { latest.current = { add, addLink }; });
@@ -62,31 +98,64 @@ export function Composer({ classId, name, photo, ways }: { classId: string; name
     return () => all.forEach(([n, f]) => window.removeEventListener(n, f));
   }, []);
 
-  const post = () => (!kind ? void toast.error("Choose a type first: Resource, Casual or Class Timing.") : run(() => postAnnouncement({ id: classId, message: text, kind, files: items.flatMap((i) => i.id ?? []) }), clear));
+  const kind = type === "time" ? template?.kind ?? "timing" : type;
+  function post() {
+    // Kept until it went through, so trying again is still the same announcement.
+    const id = key || newKey(); setKey(id);
+    run(() => postAnnouncement({ id: classId, key: id, message: text, kind, at, files: items.flatMap((i) => (i.id ? [{ id: i.id, title: resource ? i.title.trim() : "" }] : [])), links: resource ? named.map(({ url, label }) => ({ url, label: label.trim() })) : [] }), clear);
+  }
+  const hint = wrong || (kind === "off" ? `Also goes out by ${listed(calls ? [...ways, "a phone call"] : ways)}.${calls ? " The call says classes are off today, so let it go out on that day, before 9 PM." : ""}`
+    : kind === "timing" ? `Also goes out by ${listed(ways)}, so use it only when a class moves.${calls && !template ? " For a day without class choose Class cancelled, which rings students too." : ""}`
+    : resource ? "Shows on CodeCitadel, under Resources and as a browser notification." : "Shows on CodeCitadel and as a browser notification. No email, message or call.");
+  const label = (i: { key: string }) => `${nameOf}${i.key}`;
   return (
     <Panel className={cx("relative p-4 transition-shadow sm:p-5", over && "ring-2 ring-brand ring-offset-2 ring-offset-bg")}>
-      <div className="flex gap-3"><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea ref={box} aria-label="Announcement" className="field" rows={open ? 4 : 1} placeholder="Announce something to the class" value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} maxLength={4000}
+      {open && <fieldset className="mb-3 sm:pl-13"><legend className="sr-only">Type of announcement</legend><div className="flex flex-wrap gap-1.5">{(Object.keys(POST_TYPES) as PostType[]).map((k) => (
+        <label key={k} className={chip}><input type="radio" name="news-type" className="sr-only" checked={type === k} disabled={pending} onChange={() => choose(k)} />{POST_TYPES[k]}</label>
+      ))}</div></fieldset>}
+      {open && type === "time" && <fieldset className="mb-3 sm:pl-13"><legend className="mb-1.5 text-sm text-muted">Start from ready words, then change them as you like</legend><div className="flex flex-wrap gap-2">{TEMPLATES.map((t) => (
+        <label key={t.id} className={chip}><input type="radio" name="news-template" className="sr-only" checked={template?.id === t.id} disabled={pending} onChange={() => use(t)} />{t.label}</label>
+      ))}</div></fieldset>}
+      <div className="flex gap-3"><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea ref={box} aria-label="Announcement" className="field" rows={open ? (resource ? 2 : 4) : 1} placeholder={!open || type === "casual" ? "Announce something to the class" : resource ? "Say something about it, if you like" : "What changes, and when"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} maxLength={4000}
         onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); add(files); } }} /></div>
-      {items.length > 0 && <ul aria-label="Files to share" className="mt-3 flex flex-wrap gap-2 sm:pl-13">{items.map((i) => (
-        <li key={i.key} className={cx("relative overflow-hidden rounded-2xl border bg-surface", i.state === "failed" ? "border-danger/50" : "border-line", i.pdf ? "flex w-full max-w-xs items-center gap-3 p-2.5 pr-12" : "size-24")}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a picture from this device, not a page */}
-          {i.pdf ? <><PdfMark className="size-10" /><span className="min-w-0"><span className="block truncate text-sm font-medium">{i.name}</span><span className="block text-sm text-muted">{i.state === "sending" ? "Uploading" : i.state === "failed" ? "Didn’t upload" : fmtSize(i.bytes)}</span></span></> : <img src={i.show} alt={i.name} className={cx("size-full object-cover transition-opacity", i.state !== "ready" && "opacity-50")} />}
-          {!i.pdf && i.state === "sending" && <span role="status" className="absolute inset-x-0 bottom-0 bg-surface/90 py-0.5 text-center text-sm">Uploading</span>}
-          {i.state === "failed" && <button type="button" aria-label={`Upload ${i.name} again`} onClick={() => upload(i)} className={cx("grid place-items-center rounded-full bg-danger text-white", i.pdf ? "ml-auto size-8 shrink-0" : "absolute inset-0 m-auto size-10")}><RefreshCw className="size-4" /></button>}
+      {resource && (items.length > 0 || named.length > 0) && <ul aria-label="Resources to share" className="mt-3 space-y-2">
+        {items.map((i) => (
+          <li key={i.key} className={cx("flex items-center gap-3 rounded-2xl border p-2.5", i.state === "failed" ? "border-danger/50" : "border-line")}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a picture from this device, not a page */}
+            {i.kind === "photo" ? <img src={i.show} alt="" className="size-11 shrink-0 rounded-xl object-cover" /> : i.kind === "pdf" ? <PdfMark /> : <DocMark name={extOf(i.name)} />}
+            <div className="min-w-0 flex-1"><label htmlFor={label(i)} className="sr-only">Name of {i.name}</label><input id={label(i)} className="field" placeholder="Name of this resource" value={i.title} maxLength={120} disabled={pending} onChange={(e) => change(i.key, { title: e.target.value })} /><p className="mt-1 truncate text-sm text-muted">{i.state === "sending" ? "Uploading" : i.state === "failed" ? "Didn’t upload" : `${i.name}, ${fmtSize(i.bytes)}`}</p></div>
+            {i.state === "failed" && <button type="button" aria-label={`Upload ${i.name} again`} onClick={() => upload(i)} className="grid size-10 shrink-0 place-items-center rounded-full bg-danger text-white"><RefreshCw className="size-4" /></button>}
+            <button type="button" aria-label={`Remove ${i.name}`} disabled={pending} onClick={() => remove(i)} className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4" /></button>
+          </li>
+        ))}
+        {named.map((l) => (
+          <li key={l.key} className="flex items-center gap-3 rounded-2xl border border-line p-2.5">
+            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Link2 className="size-5" /></span>
+            <div className="min-w-0 flex-1"><label htmlFor={label(l)} className="sr-only">Name of the link {l.url}</label><input id={label(l)} autoFocus className="field" placeholder={youtubeId(l.url) ? "Name of this video" : "Name of this link"} value={l.label} maxLength={120} disabled={pending} onChange={(e) => setNamed((all) => all.map((x) => (x.key === l.key ? { ...x, label: e.target.value } : x)))} /><p className="mt-1 truncate text-sm text-muted">{l.url}</p></div>
+            <button type="button" aria-label={`Remove ${l.label || l.url}`} disabled={pending} onClick={() => setNamed((all) => all.filter((x) => x.key !== l.key))} className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4" /></button>
+          </li>
+        ))}
+      </ul>}
+      {!resource && (items.length > 0 || named.length > 0) && <ul aria-label="Files to share" className="mt-3 flex flex-wrap gap-2 sm:pl-13">{items.map((i) => (
+        <li key={i.key} className={cx("relative overflow-hidden rounded-2xl border bg-surface", i.state === "failed" || i.kind !== "photo" ? "border-danger/50" : "border-line", i.kind !== "photo" ? "flex w-full max-w-xs items-center gap-3 p-2.5 pr-12" : "size-24")}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+          {i.kind !== "photo" ? <><DocMark name={extOf(i.name)} className="size-10" /><span className="min-w-0 truncate text-sm font-medium">{i.name}</span></> : <img src={i.show} alt={i.name} className={cx("size-full object-cover transition-opacity", i.state !== "ready" && "opacity-50")} />}
+          {i.kind === "photo" && i.state === "sending" && <span role="status" className="absolute inset-x-0 bottom-0 bg-surface/90 py-0.5 text-center text-sm">Uploading</span>}
+          {i.kind === "photo" && i.state === "failed" && <button type="button" aria-label={`Upload ${i.name} again`} onClick={() => upload(i)} className="absolute inset-0 m-auto grid size-10 place-items-center rounded-full bg-danger text-white"><RefreshCw className="size-4" /></button>}
           <button type="button" aria-label={`Remove ${i.name}`} disabled={pending} onClick={() => remove(i)} className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink/70 text-surface hover:bg-ink pointer-coarse:size-9"><X className="size-4" /></button>
         </li>
-      ))}</ul>}
-      {links.length > 0 && <div className="sm:pl-13"><PostLinks links={links} /></div>}
-      {open && <fieldset className="mt-3 sm:pl-13"><legend className="sr-only">Type of announcement</legend><div className="flex flex-wrap gap-2">{NEWS_KIND_IDS.map((k) => (
-        <label key={k} className="flex min-h-10 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-medium text-muted transition-colors hover:text-ink has-checked:border-brand has-checked:bg-brand-soft has-checked:text-brand-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand pointer-coarse:min-h-11"><input type="radio" name="news-kind" className="sr-only" checked={kind === k} disabled={pending} onChange={() => setKind(k)} />{NEWS_KINDS[k]}</label>
-      ))}</div><p aria-live="polite" className="mt-2 text-sm text-muted">{!kind ? "Choose a type." : kind === "timing" ? `Also goes out by ${ways.join(", ").replace(/, ([^,]*)$/, " and $1")}, so use it only when a class moves.` : "Shows on CodeCitadel and as a browser notification. No email, message or call."}</p></fieldset>}
+      ))}{named.map((l) => <li key={l.key} className="relative flex w-full max-w-xs items-center gap-3 rounded-2xl border border-danger/50 p-2.5 pr-12"><Link2 aria-hidden className="size-5 shrink-0 text-muted" /><span className="min-w-0 truncate text-sm font-medium">{l.label || l.url}</span><button type="button" aria-label={`Remove ${l.label || l.url}`} disabled={pending} onClick={() => setNamed((all) => all.filter((x) => x.key !== l.key))} className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink/70 text-surface hover:bg-ink pointer-coarse:size-9"><X className="size-4" /></button></li>)}</ul>}
+      {!resource && links.length > 0 && <div className="sm:pl-13"><PostLinks links={links} /></div>}
+      {open && resource && <form className="mt-3 flex gap-2 sm:pl-13" onSubmit={(e) => { e.preventDefault(); nameLink(link); }}><input className="field" type="text" inputMode="url" autoComplete="off" aria-label="Link to add" placeholder="Paste a link" value={link} maxLength={1000} disabled={pending} onChange={(e) => setLink(e.target.value)} /><Button type="submit" variant="secondary" disabled={pending || !link.trim()}>Add link</Button></form>}
+      {open && at && <div className="mt-3 flex flex-wrap items-end gap-2 sm:pl-13"><label className="min-w-0 flex-1 basis-56"><span className="mb-1.5 block text-sm font-medium">Goes out on</span><input type="datetime-local" className="field" value={at} min={soonest()} max={farthest()} required disabled={pending} onChange={(e) => e.target.value && move(e.target.value)} /></label><Button variant="quiet" disabled={pending} onClick={() => move("")}>Send now instead</Button></div>}
+      {open && <p aria-live="polite" className={cx("mt-3 text-sm sm:pl-13", misfit ? "text-danger" : "text-muted")}>{hint}</p>}
       {open && <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-13">
-        <input ref={pick} type="file" multiple hidden accept="image/*,application/pdf,.pdf" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
-        <Button variant="secondary" disabled={pending} onClick={() => pick.current?.click()}><ImagePlus aria-hidden />Photo or PDF</Button>
-        <span className="text-sm text-muted max-lg:hidden">or drop it anywhere on this page</span>
-        <div className="ml-auto flex gap-2"><Button variant="quiet" disabled={pending} onClick={clear}>Cancel</Button><Button disabled={pending || sending || failed || (!text.trim() && !items.length)} onClick={post}>{sending ? "Uploading" : "Post"}</Button></div>
+        <input ref={pick} type="file" multiple hidden accept={resource ? ACCEPT : "image/*"} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+        <Button variant="secondary" disabled={pending} onClick={() => pick.current?.click()}>{resource ? <Upload aria-hidden /> : <ImagePlus aria-hidden />}{resource ? "Upload files" : "Photo"}</Button>
+        {!at && <Button variant="secondary" disabled={pending} onClick={() => move(tomorrow())}><CalendarClock aria-hidden />Schedule</Button>}
+        <div className="ml-auto flex gap-2"><Button variant="quiet" disabled={pending} onClick={clear}>Cancel</Button><Button disabled={pending || sending || failed || Boolean(wrong) || bare} onClick={post}>{sending ? "Uploading" : at ? "Schedule it" : "Post"}</Button></div>
       </div>}
-      {over && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center rounded-[inherit] bg-brand-soft/95"><p className="flex items-center gap-3 text-center text-lg font-semibold text-brand-strong"><ImagePlus className="size-6" />Drop it here<span className="font-normal text-muted max-sm:hidden">{words}</span></p></div>}
+      {over && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center rounded-[inherit] bg-brand-soft/95"><p className="flex items-center gap-3 text-center text-lg font-semibold text-brand-strong"><ImagePlus className="size-6" />Drop it here<span className="font-normal text-muted max-sm:hidden">Photos, files or a link</span></p></div>}
     </Panel>
   );
 }

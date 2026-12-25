@@ -2,19 +2,21 @@ import "server-only";
 import { UserError } from "@/lib/action";
 import { cloudPhotos, dropFile, dropPhoto, putFile, putPhoto } from "@/lib/cloud-photos";
 import { ClassFile } from "@/lib/models";
-import { FILE_MAX, FILE_MB, type PostFile } from "@/lib/post-files";
+import { FILE_MAX, FILE_MB, isOffice, isWritten, type PostFile } from "@/lib/post-files";
 import type { AnnouncementDoc, ClassFileDoc, Id } from "@/lib/types";
 
 /** Without Cloudinary the files stand in the small free database, so they may not fill it. */
 const MOST_KEPT = 60, DAY = 86_400_000;
+/** Plain words: they read as UTF-8 and hold none of the bytes only programs have. */
+const isText = (b: Buffer) => { if (b.some((x) => x < 9)) return false; try { new TextDecoder("utf-8", { fatal: true }).decode(b); return true; } catch { return false; } };
 const starts = (b: Buffer, ...bytes: number[]) => bytes.every((x, i) => b[i] === x);
 
-/** Keeps one photo or PDF for a class. It is on no announcement yet: posting does that. */
+/** Keeps one file for a class. It is on no announcement yet: posting does that. */
 export async function keepClassFile(batch: Id, owner: string, data: Buffer, about: { name: string; width: number; height: number }) {
   if (data.length > FILE_MAX) throw new UserError(`That file is bigger than ${FILE_MB} MB. Put it on Google Drive and paste its link here.`);
-  // What a file is comes from its first bytes, never from its name.
-  const kind = starts(data, 0xff, 0xd8, 0xff) ? "photo" : starts(data, 0x25, 0x50, 0x44, 0x46, 0x2d) ? "pdf" : null;
-  if (!kind || data.length < 100) throw new UserError("Only photos and PDFs can be shared here.");
+  // What a file is comes from its bytes, never from its name alone. The rest must be what its name says, and is only ever saved, not opened.
+  const kind = starts(data, 0xff, 0xd8, 0xff) ? "photo" : starts(data, 0x25, 0x50, 0x44, 0x46, 0x2d) ? "pdf" : (isOffice(about.name) && starts(data, 0x50, 0x4b, 0x03, 0x04)) || (isWritten(about.name) && data.length > 0 && isText(data)) ? "doc" : null;
+  if (!kind || (kind !== "doc" && data.length < 100)) throw new UserError("Only photos, PDFs, Word, PowerPoint and Excel files, and code or text files can be shared here.");
   if (!cloudPhotos() && (await ClassFile.countDocuments({ cloud: { $ne: true } })) >= MOST_KEPT) throw new UserError("There's no space left for files. Paste a link instead, and tell the office.");
   const clean = about.name.replace(/[\p{Cc}/\\]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120), name = clean || (kind === "pdf" ? "Notes.pdf" : "Photo");
   const made = new ClassFile(), id = String(made._id);
@@ -24,10 +26,11 @@ export async function keepClassFile(batch: Id, owner: string, data: Buffer, abou
   return { id, kind, name, bytes: data.length };
 }
 /** The files as they stand on an announcement. Only this teacher's own, still waiting, in this class. */
-export async function filesToPost(batch: Id, owner: string, ids: string[]): Promise<PostFile[]> {
-  if (!ids.length) return [];
+export async function filesToPost(batch: Id, owner: string, asked: { id: string; title?: string }[]): Promise<PostFile[]> {
+  if (!asked.length) return [];
+  const ids = asked.map((a) => a.id);
   const rows = new Map((await ClassFile.find({ _id: { $in: ids }, batch, owner, posted: false }).select("-data").lean<ClassFileDoc[]>()).map((f) => [String(f._id), f]));
-  return ids.map((id) => { const f = rows.get(id); if (!f) throw new UserError("One of the files didn't arrive. Remove it and add it again."); return { id, kind: f.kind, name: f.name, bytes: f.bytes, ...(f.width && f.height && { width: f.width, height: f.height }) }; });
+  return asked.map(({ id, title }) => { const f = rows.get(id); if (!f) throw new UserError("One of the files didn't arrive. Remove it and add it again."); return { id, kind: f.kind, name: f.name, ...(title && { title }), bytes: f.bytes, ...(f.width && f.height && { width: f.width, height: f.height }) }; });
 }
 async function forget(rows: Pick<ClassFileDoc, "_id" | "kind" | "cloud">[]) {
   await Promise.all(rows.map(async (f) => {

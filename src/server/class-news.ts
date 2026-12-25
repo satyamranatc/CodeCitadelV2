@@ -1,5 +1,5 @@
 import "server-only";
-import type { NewsKind } from "@/lib/announcement";
+import { isUrgent, type NewsKind } from "@/lib/announcement";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Announcement, Batch, Member } from "@/lib/models";
@@ -9,7 +9,7 @@ import { inExam } from "./community";
 import { facesOf, memberOf } from "./once";
 
 export interface ClassNewsItem { id: string; classId: string; className: string; kind?: NewsKind; from: { name: string; photo?: string }; text: string }
-/** What waits in someone's classes. `unread` is the number beside Classes in the menu, and `news` has a class that moved first, then the newest. */
+/** What waits in someone's classes. `unread` is the number beside Classes in the menu, and `news` has a class that moved or is off first, then the newest. */
 export interface ClassNews { unread: number; news: ClassNewsItem[] }
 
 /** Older ones are no news any more. It also means nobody who comes back after a month finds a wall of numbers. */
@@ -31,7 +31,7 @@ export async function classNews(user: ReadyUser, since?: Date): Promise<ClassNew
   const { rows, nameOf } = await waiting(user, () => Member.findById(user.id).select("classSeen").lean<MemberDoc>().exec()); if (!rows.length) return { unread: 0, news: [] };
   if (await inExam(user)) return null;
   // The shared read may be a little old, so it looks back further than the last question. The page skips what it has shown.
-  const fresh = rows.filter((a) => !since || +new Date(a.createdAt) > +since - 2 * KEPT).sort((a, b) => Number(b.kind === "timing") - Number(a.kind === "timing")).slice(0, 3), faces = await facesOf(fresh.map((a) => a.createdBy));
+  const fresh = rows.filter((a) => !since || +new Date(a.createdAt) > +since - 2 * KEPT).sort((a, b) => Number(isUrgent(b.kind)) - Number(isUrgent(a.kind))).slice(0, 3), faces = await facesOf(fresh.map((a) => a.createdBy));
   return { unread: rows.length, news: fresh.map((a) => { const by = faces.get(String(a.createdBy)), id = String(a.batchId); return { id: String(a._id), classId: id, className: nameOf.get(id) ?? "Your class", ...(a.kind && { kind: a.kind }), from: { name: by?.name ?? "Your teacher", ...(by?.photo && { photo: by.photo }) }, text: a.message }; }) };
 }
 /** True when this class has something the person hasn't read yet. */

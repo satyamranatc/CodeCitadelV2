@@ -25,7 +25,7 @@ export default async function ClassLayout({ children, params }: LayoutProps<"/cl
       <Tabs items={looking ? [{ href: `${base}/people`, label: "People" }, { href: `${base}/grades`, label: "Grades" }] : [
         // What is used every day comes first. The rest is looked up now and then.
         { href: base, label: "Stream" }, { href: `${base}/live`, label: "Live class", live: Boolean(live), also: `${base}/labs` }, { href: `${base}/classwork`, label: "Homeworks & Assignments" },
-        { href: `${base}/lectures`, label: "Lectures" }, { href: `${base}/syllabus`, label: "Syllabus" }, { href: `${base}/notes`, label: "Notes" }, { href: `${base}/attendance`, label: "Attendance" },
+        { href: `${base}/lectures`, label: "Lectures" }, { href: `${base}/resources`, label: "Resources" }, { href: `${base}/syllabus`, label: "Syllabus" }, { href: `${base}/notes`, label: "Notes" }, { href: `${base}/attendance`, label: "Attendance" },
         ...(canTeach ? [{ href: `${base}/grades`, label: "Grades" }] : []), { href: `${base}/people`, label: "People" }, ...(canTeach ? [{ href: `${base}/settings`, label: "Settings" }] : []),
       ]} />
       {children}

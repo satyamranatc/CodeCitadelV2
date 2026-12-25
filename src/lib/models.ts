@@ -263,6 +263,11 @@ export const LiveResponse = model<T.LiveResponseDoc>("LiveResponse", new Schema(
   pendingReview: Boolean, // new
 }, timestamps));
 
+/** What hangs on an announcement, whether it is out already or still waits. */
+const attached = () => ({
+  files: { type: [new Schema({ id: { type: String, required: true }, kind: { type: String, enum: ["photo", "pdf", "doc"] }, name: str(), title: String, bytes: num(), width: Number, height: Number }, noId)], default: undefined },
+  links: { type: [new Schema({ label: str(), url: { type: String, required: true } }, noId)], default: undefined },
+});
 export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema({
   title: { type: String, required: true, maxlength: 200 }, message: { type: String, required: true },
   targetRole: { type: String, enum: ["all", "teacher", "student"], default: "all" },
@@ -276,8 +281,12 @@ export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema(
     }, noId),
     default: null,
   },
-  files: { type: [new Schema({ id: { type: String, required: true }, kind: { type: String, enum: ["photo", "pdf"] }, name: str(), bytes: num(), width: Number, height: Number }, noId)], default: undefined },
+  ...attached(),
 }, timestamps));
+export const PlannedPost = model<T.PlannedPostDoc>("PlannedPost", new Schema({
+  batch: ref("Batch"), by: ref("User"), kind: { type: String, enum: NEWS_KIND_IDS }, message: { type: String, required: true }, told: String, ...attached(),
+  at: { type: Date, required: true }, status: { type: String, enum: ["scheduled", "sending", "published", "cancelled"], default: "scheduled" }, claimedAt: Date, publishedAt: Date, cancelledAt: Date, why: String,
+}, timestamps).index({ status: 1, at: 1 }).index({ batch: 1, status: 1, at: 1 }), "plannedposts");
 
 export const Certificate = model<T.CertificateDoc>("Certificate", new Schema({
   certificateId: { type: String, required: true, uppercase: true, trim: true },
@@ -365,7 +374,7 @@ export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
 /** Photos are small JPEGs made in the browser. Kept apart from posts so reading a feed never loads them. */
 export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false }, video: Boolean, /** Sent, but not posted yet. */ waiting: Boolean }, timestamps), "communityimages");
 /** Photos and PDFs on class announcements. Kept apart from the shared announcements, so opening a class never loads them. */
-export const ClassFile = model<T.ClassFileDoc>("ClassFile", new Schema({ batch: ref("Batch"), owner: ref("User"), kind: { type: String, enum: ["photo", "pdf"], required: true }, name: str(), bytes: num(), width: Number, height: Number, cloud: { type: Boolean, default: false }, posted: { type: Boolean, default: false }, data: Buffer }, timestamps).index({ posted: 1, createdAt: 1 }), "classfiles");
+export const ClassFile = model<T.ClassFileDoc>("ClassFile", new Schema({ batch: ref("Batch"), owner: ref("User"), kind: { type: String, enum: ["photo", "pdf", "doc"], required: true }, name: str(), bytes: num(), width: Number, height: Number, cloud: { type: Boolean, default: false }, posted: { type: Boolean, default: false }, data: Buffer }, timestamps).index({ posted: 1, createdAt: 1 }), "classfiles");
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
