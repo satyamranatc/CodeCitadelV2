@@ -1,5 +1,6 @@
 /** Aethria in person: what it can do, what it can say back, and the small games. Shared by the page and the server, so nothing here is secret. */
 import type { ActName } from "./aethria-acts";
+import type { Beat } from "./board";
 import type { Lang } from "./career";
 import { warmFor, type Quiz } from "./warm-up";
 
@@ -22,10 +23,10 @@ export interface CompanionTurn { who: "you" | "aethria"; text: string }
 export interface CompanionReply {
   /** What the student said, as it was understood. */ heard: string;
   reply: string; /** The same for the voice, with Hindi in its own letters. */ say: string;
-  act: Gesture; board: Board | null; check: FingerCheck | null; /** Chapters in Notes about this. */ read: { path: string; title: string; subject: string }[];
+  act: Gesture; board: Board | null; /** What goes on the large board, beat by beat. */ lesson: { title: string; beats: Beat[] } | null; check: FingerCheck | null; /** Chapters in Notes about this. */ read: { path: string; title: string; subject: string }[];
 }
 /** As much of the talk as Aethria needs to follow it. The server takes no more than this. */
-export const RECALL = 8, TURN_CHARS = 700, ASK_CHARS = 1500;
+export const RECALL = 8, TURN_CHARS = 700, ASK_CHARS = 1500, SCENE_CHARS = 500;
 export const recentTurns = (turns: CompanionTurn[]) => turns.slice(-RECALL).map((t) => ({ who: t.who, text: t.text.slice(0, TURN_CHARS) }));
 
 /** In Hinglish the voice needs Hindi in its own letters. Aethria never calls itself he or she. */

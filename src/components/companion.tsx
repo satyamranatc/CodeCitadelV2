@@ -1,13 +1,23 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Lang } from "@/lib/career";
+import { showAt, unfold, type Beat, type Lesson, type MapNode } from "@/lib/board";
+import type { Classroom } from "@/lib/classroom";
 import { COMPANION_MODES, COMPANION_TOPICS, helloFor, recentTurns, type CompanionMode, type CompanionReply, type CompanionTurn } from "@/lib/companion";
-import { isPinching, makeHold, makeNod, onScreen, type Dot, type Sight } from "@/lib/sight";
+import type { Sign } from "@/lib/hands";
+import { labOf, lessonOfLab } from "@/lib/lab";
+import { orderIn, type Order } from "@/lib/orders";
+import { makeHold, makeNod, onScreen, type Dot, type Sight } from "@/lib/sight";
+import type { ThingName } from "@/lib/things";
 import { AethriaMascot } from "./aethria-mascot";
+import type { LabModel } from "./aethria-lab";
 import type { Room, Seen } from "./aethria-room";
 import type { SightEngine, SightState } from "./aethria-sight";
 import { chime, setSound, soundOn, watchSound } from "./chime";
-import { CARD, FingerCard, Play, PLAYS, useSight, type PlayName } from "./companion-play";
+import { BoardKeys, CompanionBoard } from "./companion-board";
+import { Play, Playground, PLAYS, type PlayName } from "./companion-games";
+import { CARD, FingerCard, useRoom, useSight } from "./companion-play";
+import { useAir } from "./use-air";
 import { ArrowLeft, ArrowRight, Camera, ImagePlus, Keyboard, Mic, RefreshCw, Send, Smile, Volume, VolumeOff, X } from "./icons";
 import Link from "./link";
 import { Button, cx } from "./ui";
@@ -22,9 +32,16 @@ type Phase = "speaking" | "listening" | "thinking" | "resting";
 type View = "front" | "back" | "none";
 
 /** What a hand sign does while they talk. Everything else is left alone, so a hand that only rests is never an order. */
-const SIGNS: Record<string, string> = { Open_Palm: "Hold it to stop Aethria", Thumb_Up: "Yes", Thumb_Down: "No", Victory: "Peace", ILoveYou: "Love you too" };
-const SIGN_MS = 800;
+const SIGNS: Partial<Record<Sign, string>> = { open: "Hold it to stop Aethria", up: "Yes", down: "No", peace: "Peace", love: "Love you too" };
+const SIGN_MS = 620;
 
+/** A long line in pieces that can be read while they are heard. */
+function captionsOf(text: string): string[] {
+  const out: string[] = []; for (const s of text.match(/[^.!?।]+(?:[.!?।]+(?=\s|$)|[.!?।]+|$)/g) ?? [text]) { const t = s.trim(), last = out.at(-1); if (!t) continue;
+    // A very long sentence is cut at a comma, near its middle.
+    if (t.length > 130) { const cuts = [...t.matchAll(/[,:;] /g)].map((m) => m.index + 1), at = cuts.sort((a, b) => Math.abs(a - t.length / 2) - Math.abs(b - t.length / 2))[0]; if (at && at > 30 && t.length - at > 30) { out.push(t.slice(0, at), t.slice(at).trim()); continue; } }
+    if (last && (last.length < 34 || last.length + t.length < 96)) out[out.length - 1] = `${last} ${t}`; else out.push(t); } return out;
+}
 /** Reads an answer that comes line by line. Every line is told as it arrives, and the last one is given back. */
 async function lines(r: Response | null, told: (l: { heard?: string }) => void) {
   const reader = r?.body?.pipeThrough(new TextDecoderStream()).getReader(); if (!reader) return null; let kept = "", last: object | null = null;
@@ -34,20 +51,23 @@ async function lines(r: Response | null, told: (l: { heard?: string }) => void) 
 
 /** Aethria in person: it stands beside you in your camera's picture, listens, answers out loud, sees your hands and plays. Shown inside the app, over the menu. */
 export function Companion({ firstName, brain, topic: given }: { firstName: string; brain: boolean; topic: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null), video = useRef<HTMLVideoElement>(null), overlay = useRef<HTMLDivElement>(null), pad = useRef<HTMLDivElement>(null), bubble = useRef<HTMLParagraphElement>(null), tips = useRef(new Map<string, { x: number; y: number }>()), holding = useRef(false), room = useRef<Room | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), video = useRef<HTMLVideoElement>(null), overlay = useRef<HTMLDivElement>(null), pad = useRef<HTMLDivElement>(null), bubble = useRef<HTMLParagraphElement>(null), dwell = useRef<HTMLDivElement>(null), edge = useRef<HTMLDivElement>(null), rings = useRef<HTMLDivElement>(null), room = useRef<Room | null>(null);
   const [seen, setSeen] = useState(FIRST), [ready, setReady] = useState(false), [flat, setFlat] = useState(false), [inside, setInside] = useState(false), [opening, setOpening] = useState(false), [note, setNote] = useState("");
   const [mode, setMode] = useState<CompanionMode>(given ? "teach" : "talk"), [topic, setTopic] = useState(given), [lang, setLang] = useState<Lang>("english");
   const [phase, setPhase] = useState<Phase>("resting"), [said, setSaid] = useState(""), [reply, setReply] = useState<CompanionReply | null>(null), [why, setWhy] = useState(""), [typing, setTyping] = useState(false), [draft, setDraft] = useState("");
-  const [menu, setMenu] = useState(false), [play, setPlay] = useState<PlayName | null>(null), [framing, setFraming] = useState(false), [sight, setSight] = useState<SightEngine | null>(null), [eyes, setEyes] = useState<SightState>("loading"), [sign, setSign] = useState(""), [tour, setTour] = useState<"" | "soon" | "on">(""), [halo, setHalo] = useState(false);
+  const [menu, setMenu] = useState(false), [play, setPlay] = useState<PlayName | null>(null), [framing, setFraming] = useState(false), [sight, setSight] = useState<SightEngine | null>(null), [eyes, setEyes] = useState<SightState>("loading"), [sign, setSign] = useState<Sign | "">(""), [tour, setTour] = useState<"" | "soon" | "on">(""), [halo, setHalo] = useState(false);
+  // The board: a lesson, the beat it is at, what is written under it, and where everything stands. `stack` has the lessons that a question interrupted.
+  const [lesson, setLesson] = useState<Lesson | null>(null), [beat, setBeat] = useState(0), [playing, setPlaying] = useState(false), [ended, setEnded] = useState(false), [caption, setCaption] = useState(""), [laid, setLaid] = useState<Classroom | null>(null), [stack, setStack] = useState<{ lesson: Lesson; beat: number }[]>([]), targetRef = useRef<(() => { x: number; y: number } | null) | null>(null), labRef = useRef<LabModel | null>(null);
+  const [subject, setSubject] = useState<string>(), [wanted, setWanted] = useState<{ things: ThingName[]; thrown: boolean; at: number } | null>(null), words = useRef("");
   const sound = useSyncExternalStore(watchSound, soundOn, () => true), mic = useRef<HTMLSpanElement>(null);
   // What the callbacks of the microphone, the voice and the camera need long after they were made. A new `round` makes every older one stale.
-  const now = useRef({ round: 0, turns: [] as CompanionTurn[], greeted: false, typing: false, again: "" }), api = useRef({ greet: () => {}, stopTalking: () => {}, sign: (_: Sight, __: number) => {} });
+  const now = useRef({ round: 0, turns: [] as CompanionTurn[], greeted: false, typing: false, again: "" }), api = useRef({ greet: () => {}, stopTalking: () => {}, sign: (_: Sight, __: number) => {}, key: (_: KeyboardEvent) => {} });
 
   useEffect(() => {
     let over = false, made: Room | null = null;
     import("./aethria-room").then(({ openRoom }) => {
       if (over) return;
-      made = room.current = openRoom({ canvas: canvas.current!, video: video.current!, overlay: overlay.current!, pad: pad.current!, bubble: bubble.current!, gentle: matchMedia("(prefers-reduced-motion: reduce)").matches, tell: setSeen, onLost: () => setFlat(true), high: true }); setReady(true);
+      made = room.current = openRoom({ canvas: canvas.current!, video: video.current!, overlay: overlay.current!, pad: pad.current!, bubble: bubble.current!, rings: rings.current, gentle: matchMedia("(prefers-reduced-motion: reduce)").matches, tell: setSeen, onLost: () => setFlat(true), high: true }); setReady(true);
     }).catch((e) => { console.error("[aethria]", e); if (!over) setFlat(true); });
     return () => { over = true; made?.dispose(); room.current = null; };
   }, []);
@@ -55,8 +75,8 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
 
   /* ---- Talking. It speaks, then listens, then thinks, and round again until something stops it. ---- */
   const voice = useAethriaVoice((n) => room.current?.voice(n)), { hush, say, wake } = voice;
-  const recorder = useRecorder({ patience: mode === "talk" ? 1600 : 2200, level: (n) => { if (mic.current) mic.current.style.transform = `scale(${(1 + n * 0.7).toFixed(2)})`; }, done: (audio) => { captions.stop(); if (audio) void ask({ audio }); else rest("Tap the microphone when you want to talk."); } }), { finish } = recorder;
-  const captions = useCaptions(lang, setSaid), { stop: noCaptions } = captions;
+  const recorder = useRecorder({ patience: mode === "talk" ? 1600 : 2200, level: (n) => { if (mic.current) mic.current.style.transform = `scale(${(1 + n * 0.7).toFixed(2)})`; }, done: (audio) => { captions.stop(); const o = orderIn(words.current); if (audio && o) { follow(o, words.current); return; } if (audio) void ask({ audio }); else rest("Tap the microphone when you want to talk."); } }), { finish } = recorder;
+  const captions = useCaptions(lang, (t) => { words.current = t; setSaid(t); if (lesson) setCaption(t); }), { stop: noCaptions } = captions;
   const cut = useCallback(() => { now.current.round++; finish(false); noCaptions(); hush(); return now.current.round; }, [finish, noCaptions, hush]);
   const rest = (words = "") => { cut(); setPhase("resting"); setWhy(words); setSaid(""); room.current?.poise("rest"); };
   async function speak(words: string, then: "listen" | "rest" = "listen") {
@@ -65,29 +85,89 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
     if (then === "listen" && !now.current.typing) void listen(); else rest();
   }
   async function listen() {
-    const round = cut(); setSaid(""); setWhy("");
-    if (!brain) return rest("Aethria can’t talk yet, because the AI isn’t switched on. The games work.");
+    const round = cut(); setSaid(""); setWhy(""); setPlaying(false); words.current = "";
+    if (!brain) return rest("Aethria can’t talk yet, because the AI isn’t switched on. The games and the board work.");
     const ok = Boolean(window.MediaRecorder && navigator.mediaDevices) && (await recorder.ready()); if (now.current.round !== round) return;
     if (!ok) { now.current.typing = true; setTyping(true); return rest("The microphone is blocked. Allow it in your browser, or type here."); }
-    setPhase("listening"); room.current?.poise("listen"); void recorder.start(); captions.start();
+    setPhase("listening"); room.current?.poise("listen"); if (lesson) setCaption("Go on, I’m listening."); void recorder.start(); captions.start();
   }
-  interface Ask { audio?: Blob; text?: string; photo?: Blob; kind?: "photo" | "drawing" }
-  async function ask({ audio, text = "", photo, kind = "photo" }: Ask) {
-    const round = cut(), n = now.current; setPhase("thinking"); setWhy(""); if (text) setSaid(text); room.current?.poise("think");
-    const form = new FormData(); form.set("ask", JSON.stringify({ mode, topic: mode === "talk" ? "" : topic.trim(), lang, text, kind, history: recentTurns(n.turns) })); if (audio) form.set("audio", audio); if (photo) form.set("photo", photo, "photo.jpg");
+
+  /* ---- Teaching at the board ---- */
+  /** Says one beat after the other, until something stops it. Our own lessons use the browser's voice, so a long one costs nothing. */
+  async function tellFrom(l: Lesson, from: number) {
+    const round = cut(), stale = () => now.current.round !== round; setWhy(""); setSaid(""); setEnded(false); setPlaying(true); setPhase("speaking");
+    for (let n = from; n < l.beats.length; n++) {
+      const b = l.beats[n]!, ours = l.from !== null; setBeat(n); room.current?.poise(b.quick ? "rest" : "talk");
+      if (b.quick) { setCaption(b.say); await new Promise((r) => setTimeout(r, 850)); if (stale()) return; continue; }
+      for (const part of ours && !b.text ? captionsOf(b.say) : [b.say]) { setCaption(b.text ?? part); if (part && !(await say(part, ours))) return; if (stale()) return; }
+      if (n + 1 < l.beats.length) { await new Promise((r) => setTimeout(r, 380)); if (stale()) return; }
+    }
+    setEnded(true); setPlaying(false); setPhase("resting"); room.current?.poise("rest"); room.current?.act("star"); if (l.check) { setCaption("One question, so that it stays."); }
+  }
+  /** Puts a lesson on the board. With `keep`, the one that was there waits underneath. */
+  function openLesson(l: Lesson, { keep = false, from = 0 } = {}) {
+    rest(); setMenu(false); setPlay(null); setFraming(false); setReply(null); if (innerWidth < 900) setTyping(false); setStack((s) => (keep && lesson ? [...s, { lesson, beat }].slice(-4) : keep ? s : [])); const full = unfold(l); setLesson(full); setEnded(false);
+    const pad = edge.current ? getComputedStyle(edge.current) : null; room.current?.person.edges({ head: 12 + (parseFloat(pad?.paddingTop ?? "") || 0), foot: 80 + (parseFloat(pad?.paddingBottom ?? "") || 0) }); if (!laid) room.current?.teach(setLaid); void tellFrom(full, from);
+  }
+  const closeLesson = () => { rest(); setTyping(now.current.typing); setLesson(null); setLaid(null); setPlaying(false); setEnded(false); setStack([]); setCaption(""); room.current?.show(null); room.current?.teach(null); };
+  const backLesson = () => { const last = stack.at(-1); if (!last) return; setStack(stack.slice(0, -1)); setLesson(last.lesson); void tellFrom(last.lesson, last.beat); };
+  const goBeat = (n: number) => { if (lesson) void tellFrom(lesson, Math.min(lesson.beats.length - 1, Math.max(0, n))); }, pause = () => { cut(); setPlaying(false); setPhase("resting"); room.current?.poise("rest"); };
+  /** Somebody touched a part or asked in between: say that, and wait. */
+  const aside = async (text: string) => { const round = cut(); setPlaying(false); setPhase("speaking"); setCaption(text); room.current?.poise("talk"); const heard = await say(text, true); if (heard && now.current.round === round) { setPhase("resting"); room.current?.poise("rest"); } };
+  const fetchLesson = (query: string) => fetch(`/api/aethria/lesson?${query}`).then((r) => (r.ok ? r.json() : null), () => null).then((j: { lesson?: Lesson | null } | null) => j?.lesson ?? null);
+  /** Our own notes, algorithms and models first. Only what we don't have is left to the AI. */
+  async function teach(about: string, said = `Explain ${about} to me on the board.`) {
+    const round = cut(); setPhase("thinking"); room.current?.poise("think"); if (lesson) setCaption(`Looking for ${about}.`); const found = await fetchLesson(`q=${encodeURIComponent(about)}`); if (now.current.round !== round) return;
+    if (found) openLesson(found, { keep: true }); else if (brain) void ask({ text: said, asked: true }); else rest("I don’t have a lesson on that yet, and the AI isn’t switched on.");
+  }
+  const openNode = async (n: MapNode) => { if (!lesson) return; if (n.go) { const round = cut(); setPlaying(false); setCaption(`Opening ${n.label}.`); const l = await fetchLesson(`id=${encodeURIComponent(n.go)}`); if (now.current.round === round && l) openLesson(l, { keep: true }); return; } const at = lesson.beats.findIndex((b) => b.focus === n.id || b.focus === n.to); if (at > 0 && lesson.beats.length > 2) goBeat(at); else if (n.note) void aside(`${n.label}. ${n.note}`); else if (brain) void ask({ text: `Tell me more about ${n.label}.`, asked: true }); };
+  /** What somebody told Aethria to do. It happens at once, without the AI. */
+  function follow(o: Order, said = "") {
+    chime("pop"); setSaid(""); const r = room.current, quietly = () => { if (lesson) pause(); else rest(); };
+    switch (o.do) {
+      case "stop": quietly(); break; case "next": if (lesson) goBeat(beat + 1); break; case "back": if (lesson) goBeat(beat - 1); break; case "again": if (lesson) goBeat(beat); else if (now.current.again) void speak(now.current.again); break;
+      case "come": quietly(); if (!r?.reach.come()) void (lesson ? aside("Open your palm to the camera, and I'll come.") : speak("Open your palm to the camera, and I'll come.", "rest")); break; case "home": quietly(); r?.reach.home(); break;
+      case "around": if (lesson) closeLesson(); travel("circle"); break; case "hide": if (lesson) closeLesson(); travel("peek"); break; case "portal": closeLesson(); start("portal"); break; case "board-away": closeLesson(); break; case "photo": quietly(); keepPhoto(); break;
+      case "apart": labRef.current?.open(true); break; case "together": labRef.current?.open(false); break; case "clear": if (play === "summon") { setPlay(null); } quietly(); break; case "act": quietly(); r?.ask(o.act); break;
+      case "catch": if (lesson) closeLesson(); start("summon"); setWanted((x) => ({ things: ["ball"], thrown: true, at: (x?.at ?? 0) + 1 })); break; case "summon": if (lesson) closeLesson(); if (play !== "summon") start("summon"); else rest(); setWanted((x) => ({ things: o.things, thrown: o.thrown, at: (x?.at ?? 0) + 1 })); break;
+      case "lab": { const l = labOf(o.id); if (l) openLesson(lessonOfLab(l)); break; } case "teach": void teach(o.topic, o.asked ? said : undefined); break;
+      case "play": if (lesson) closeLesson(); if (o.name === "lab") { rest(); setMenu(true); } else { setSubject(o.subject); start(o.name); } break;
+    }
+  }
+  interface Ask { audio?: Blob; text?: string; photo?: Blob; kind?: "photo" | "drawing"; /** Not an order any more: it goes to the AI. */ asked?: boolean }
+  async function ask({ audio, text = "", photo, kind = "photo", asked = false }: Ask) {
+    const order = text && !photo && !asked ? orderIn(text) : null; if (order) { follow(order, text); return; }
+    // A few words that are no answer to anything are most likely the name of a topic.
+    if (text && !audio && !photo && !asked && mode !== "viva" && text.split(/\s+/).length <= 3 && !/\?\s*$/.test(reply?.reply ?? "")) { void teach(text, text); return; }
+    const round = cut(), n = now.current; setPlaying(false); setPhase("thinking"); setWhy(""); if (text) setSaid(text); if (lesson) setCaption(text || "Let me think."); room.current?.poise("think");
+    const on = lesson && showAt(lesson, beat), scene = lesson ? `A lesson called "${lesson.title}" (${on?.kind === "map" ? "a mind map" : on?.kind === "model" ? "a 3D model they can hold" : on?.kind === "run" ? "an algorithm, step by step" : "a drawing"}). It just said: ${lesson.beats[beat]?.say ?? ""}`.slice(0, 400) : "";
+    const form = new FormData(); form.set("ask", JSON.stringify({ mode, topic: mode === "talk" ? "" : topic.trim(), lang, text, kind, scene, history: recentTurns(n.turns) })); if (audio) form.set("audio", audio); if (photo) form.set("photo", photo, "photo.jpg");
     const r = await fetch("/api/aethria/talk", { method: "POST", body: form }).catch(() => null);
     // What was heard comes first, so they see at once that they were understood.
-    const got = (await lines(r, (l) => { if (n.round === round && typeof l.heard === "string" && l.heard) setSaid(l.heard); }).catch(() => null)) as (CompanionReply & { message?: string }) | null;
+    const got = (await lines(r, (l) => { if (n.round === round && typeof l.heard === "string" && l.heard) { setSaid(l.heard); if (lesson) setCaption(l.heard); } }).catch(() => null)) as (CompanionReply & { message?: string; order?: boolean }) | null;
     if (n.round !== round) return;
+    const told = got?.order ? orderIn(got.heard) : null; if (told) { follow(told, got!.heard); return; }
+    if (lesson && !got?.reply) { setPhase("resting"); room.current?.poise("rest"); setCaption(got?.message ?? "Couldn’t reach the server. Check your connection, then try again."); return; }
     if (!r?.ok || !got?.reply) return rest(got?.message ?? "Couldn’t reach the server. Check your connection, then try again.");
     n.turns = [...n.turns, { who: "you" as const, text: got.heard || (kind === "drawing" ? "(shows you a drawing)" : "(shows you something)") }, { who: "aethria" as const, text: got.check ? `${got.reply} ${got.check.question}` : got.reply }].slice(-20);
-    n.again = got.say; setSaid(got.heard); setReply(got); if (got.act !== "none") room.current?.act(got.act);
+    n.again = got.say; if (got.act !== "none") room.current?.act(got.act);
+    // What is easier to see than to hear goes on the board, and the talk goes on from there.
+    const beats: Beat[] | null = got.lesson?.beats ?? (lesson && got.board ? [{ say: got.say, text: got.reply, show: { kind: "words", title: got.board.title, points: got.board.points, code: got.board.code || undefined } }] : null);
+    if (beats) { openLesson({ id: `ai/${n.round}`, title: got.lesson?.title ?? got.board?.title ?? "On the board", from: null, beats, check: got.check }, { keep: true }); return; }
+    if (lesson && got.check) { openLesson({ ...lesson, id: `ai/${n.round}`, from: null, beats: [{ ...(showAt(lesson, beat) ? { show: showAt(lesson, beat)! } : {}), say: got.say, text: got.reply, focus: lesson.beats[beat]?.focus }], check: got.check }, { keep: true }); return; }
+    if (lesson) { setCaption(got.reply); setPhase("speaking"); room.current?.poise("talk"); const at = cut(); if ((await say(got.say)) && now.current.round === at) { setPhase("resting"); room.current?.poise("rest"); } return; }
+    setSaid(got.heard); setReply(got);
     await speak(got.check ? `${got.say} ${got.check.question}` : got.say);
   }
   const hello = () => {
-    now.current.greeted = true; const h = helloFor(mode, lang, firstName, topic.trim() || "programming"); now.current.turns = [{ who: "aethria", text: h.show }]; now.current.again = h.say;
-    setReply({ heard: "", reply: h.show, say: h.say, act: "none", board: null, check: null, read: [] }); void speak(h.say);
+    now.current.greeted = true; if (mode === "teach" && topic.trim()) { now.current.turns = []; void fetchLesson(`q=${encodeURIComponent(topic.trim())}`).then((l) => { const lab = orderIn(`show me ${topic.trim()}`); if (lab?.do === "lab") follow(lab); else if (l) openLesson(l); else greet(); }); return; } greet();
   };
+  const greet = () => {
+    const h = helloFor(mode, lang, firstName, topic.trim() || "programming"); now.current.turns = [{ who: "aethria", text: h.show }]; now.current.again = h.say;
+    setReply({ heard: "", reply: h.show, say: h.say, act: "none", board: null, lesson: null, check: null, read: [] }); void speak(h.say);
+  };
+  /** The question at the end of a lesson. */
+  const answered = (i: number) => { const c = lesson?.check; if (!c) return; const ok = i === c.right; room.current?.act(ok ? "cheer" : "curious"); if (ok) room.current?.burst(); void aside(ok ? `Yes! ${c.why}` : `Not quite. ${c.why}`); };
   /** An answer on its fingers or by nodding counts like a spoken one. */
   const picked = (i: number) => { const c = reply?.check; if (!c) return; const ok = i === c.right; room.current?.act(ok ? "star" : "curious"); void ask({ text: `My answer is: ${c.options[i]}. ${ok ? "That was the right one." : `The right one was: ${c.options[c.right]}.`}` }); };
 
@@ -114,45 +194,50 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
   // It greets once it stands there, whichever way it came.
   const here = seen.phase === "here" || seen.way === "studio";
   useEffect(() => { if (!inside || !here || now.current.greeted) return; const t = setTimeout(() => api.current.greet(), seen.way === "studio" ? 200 : 1500); return () => clearTimeout(t); }, [inside, here, seen.way]);
-  const leave = useCallback(() => { cut(); setSight(null); room.current?.poise("rest"); room.current?.copy(null); room.current?.leave(); now.current.greeted = false; now.current.turns = []; setInside(false); setPlay(null); setMenu(false); setFraming(false); setReply(null); setSaid(""); setWhy(""); setPhase("resting"); setTour(""); setHalo(false); room.current?.wear(false); }, [cut]);
+  const leave = useCallback(() => { cut(); setSight(null); room.current?.poise("rest"); room.current?.copy(null); room.current?.leave(); now.current.greeted = false; now.current.turns = []; setInside(false); setPlay(null); setMenu(false); setFraming(false); setReply(null); setSaid(""); setWhy(""); setPhase("resting"); setTour(""); setHalo(false); room.current?.wear(false); setLesson(null); setLaid(null); setPlaying(false); setEnded(false); setStack([]); room.current?.show(null); room.current?.teach(null); }, [cut]);
   useEffect(() => {
     if (!inside) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") leave(); }, hidden = () => { if (document.hidden) api.current.stopTalking(); };
+    const key = (e: KeyboardEvent) => { api.current.key(e); }, hidden = () => { if (document.hidden) api.current.stopTalking(); };
     addEventListener("keydown", key); document.addEventListener("visibilitychange", hidden); return () => { removeEventListener("keydown", key); document.removeEventListener("visibilitychange", hidden); };
   }, [inside, leave]);
   useEffect(() => () => { cut(); }, [cut]);
 
   /* ---- What it sees ---- */
-  const mirrored = seen.way === "mirror";
-  useEffect(() => { if (!sight) return; if (play === "copy") sight.want("body", "face"); else if (tour) sight.want("man", "face"); else if (mirrored) sight.want("hands", "face"); else sight.want("hands"); }, [sight, play, mirrored, tour]);
+  const mirrored = seen.way === "mirror", teaching = lesson !== null;
+  useEffect(() => { if (!sight) return; if (play === "copy") sight.want("body", "face"); else if (tour) sight.want("man", "face"); else if (play === "portal") return; else if (mirrored && teaching) sight.want("hands", "face", "man"); else if (mirrored) sight.want("hands", "face"); else sight.want("hands"); }, [sight, play, mirrored, tour, teaching]);
+  // Beside the board they are cut out of their room, as soon as their outline is seen.
+  useEffect(() => { if (!sight || !teaching || !mirrored) return; sight.outline((m) => { room.current?.man(m.data, m.w, m.h); room.current?.person.seen(); }); return () => sight.outline(null); }, [sight, teaching, mirrored]);
   useEffect(() => { if (!sight || !mirrored) return; const t = setTimeout(() => sight.fetch("man"), 4000); return () => clearTimeout(t); }, [sight, mirrored]);
   const at = (d: Dot) => { const v = video.current, c = canvas.current; return v?.videoWidth && c ? onScreen(d, { w: v.videoWidth, h: v.videoHeight }, { w: c.clientWidth, h: c.clientHeight }, mirrored) : { x: 0, y: 0 }; };
-  const hold = useRef(makeHold<string>(SIGN_MS)), nod = useRef(makeNod());
+  const hold = useRef(makeHold<Sign>(SIGN_MS)), nod = useRef(makeNod());
   const signs = (s: Sight, t: number) => {
-    const question = Boolean(reply?.check), free = !play && !framing && !menu && !typing, asked = /\?\s*$/.test(reply?.reply ?? "") && !question && (phase === "listening" || phase === "resting");
+    const question = Boolean(reply?.check) || (teaching && ended), free = !play && !framing && !menu && !typing, asked = /\?\s*$/.test(reply?.reply ?? "") && !question && (phase === "listening" || phase === "resting");
     // While there is a question, fingers are the answer to it and nothing else.
-    const g = !free || question ? null : s.hands.map((h) => h.gesture).find((x) => SIGNS[x] && (x !== "Open_Palm" || phase === "speaking")) ?? null, h = hold.current(g, t);
+    const g = !free || question ? null : s.hands.find((x) => x.sign && SIGNS[x.sign] && (x.sign !== "open" || (phase === "speaking" && Math.hypot(x.v.x, x.v.y) < 0.4)))?.sign ?? null, h = hold.current(g, t);
     if ((h.done ? "" : h.value ?? "") !== sign) setSign(h.done ? "" : h.value ?? "");
     const answer = (words: string) => { chime("pop"); void ask({ text: words }); };
     if (h.done && h.value) {
-      if (h.value === "Open_Palm") { chime("mend"); void listen(); }
-      else if (h.value === "Thumb_Up") { if (asked) answer("Yes."); else room.current?.act("star"); }
-      else if (h.value === "Thumb_Down") { if (asked) answer("No."); else room.current?.act("curious"); }
-      else room.current?.act(h.value === "Victory" ? "wink" : "hug");
+      if (h.value === "open") { chime("mend"); void listen(); }
+      else if (h.value === "up") { if (asked) answer("Yes."); else room.current?.act("star"); }
+      else if (h.value === "down") { if (asked) answer("No."); else room.current?.act("curious"); }
+      else room.current?.act(h.value === "peace" ? "wink" : "hug");
       return;
     }
     const n = mirrored && s.face ? nod.current(s.face.yaw, s.face.pitch, t) : null; if (n && free && asked && phase === "listening") answer(n === "yes" ? "Yes." : "No.");
   };
-  useEffect(() => { api.current = { greet: hello, stopTalking: () => rest(), sign: signs }; });
-  /** Light falls from every fingertip that is out, so the hand is plainly seen. */
-  const trail = (s: Sight) => { const was = tips.current, now2 = new Map<string, { x: number; y: number }>(); s.hands.forEach((h, k) => { if (h.fingers === 0) return; for (const i of [8, 12, 16, 20]) { if (h.fingers === 1 && i !== 8) continue; const p = at(h.dots[i]!), key = `${k}-${i}`, last = was.get(key); now2.set(key, p); if (last && Math.hypot(p.x - last.x, p.y - last.y) < 260) room.current?.trace(last, p); } }); tips.current = now2; };
-  const lost = useRef(0);
-  /** Thumb and finger together on Aethria picks it up. */
-  const pick = (s: Sight, t: number) => { const h = !play && !framing && !menu ? s.hands.find((x) => isPinching(x.dots, s.aspect, holding.current)) : null; if (h) { const a = at(h.dots[4]!), b = at(h.dots[8]!); holding.current = Boolean(room.current?.pinch({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })); lost.current = t; } else if (holding.current && t - lost.current > 220) { holding.current = false; room.current?.pinch(null); } };
+  useEffect(() => { api.current = { greet: hello, stopTalking: () => { if (lesson) pause(); else rest(); }, sign: signs, key: (e) => { const at = e.target as HTMLElement; if (e.key === "Escape") { if (lesson) closeLesson(); else leave(); } else if (lesson && !at.closest("input, textarea, button, a, [role=button]")) { if (e.key === "ArrowRight") goBeat(beat + 1); else if (e.key === "ArrowLeft") goBeat(beat - 1); else if (e.key === " ") { e.preventDefault(); if (playing) pause(); else goBeat(beat); } } } }; });
   useSight(sight, (s, t) => {
-    if (mirrored) { const f = s.face, c = f && at(f), top = f && at(f.top), l = f && at(f.left), r = f && at(f.right); room.current?.see(c && top && l && r ? { x: c.x, y: c.y, top, wide: Math.hypot(l.x - r.x, l.y - r.y), roll: Math.atan2(top.x - c.x, c.y - top.y), smile: f.smile } : null); }
-    if (play !== "draw") trail(s); if (mirrored) pick(s, t); if (!holding.current) api.current.sign(s, t);
+    if (mirrored) { const f = s.face, on = (d: Dot) => (teaching && room.current ? room.current.onPerson(d) : at(d)), c = f && on(f), top = f && on(f.top), l = f && on(f.left), r = f && on(f.right); if (f && teaching) room.current?.person.face(f.x); room.current?.see(c && top && l && r ? { x: c.x, y: c.y, top, wide: Math.hypot(l.x - r.x, l.y - r.y), roll: Math.atan2(top.x - c.x, c.y - top.y), smile: f.smile } : null); }
+    room.current?.hands(s.hands, s.events, t); api.current.sign(s, t);
   });
+  // An open palm calls Aethria over, and fingers play with it, unless they are the answer to something right now.
+  useEffect(() => { const asked = (Boolean(reply?.check) && !play) || (teaching && ended), game = PLAYS.find((p) => p.name === play), free = !asked && !framing && !(game && !game.palm); room.current?.reach.rule({ calls: free && !teaching && phase !== "speaking", plays: free, sparks: play !== "draw" }); }, [reply, play, phase, framing, ready, teaching, ended]);
+  // While it explains, its arm follows what is talked about.
+  useEffect(() => { const r = room.current; if (!r || !teaching) return; let wait = 0; const off = r.stage.every((dt) => { if ((wait -= dt) > 0) return; wait = 0.1; r.show(playing ? targetRef.current?.() ?? null : null); }); return () => { off(); r.show(null); }; }, [teaching, playing]);
+  useRoom(room, (e) => { if (e.what === "swipe" && lesson && !ended && room.current?.reach.where() === "floor") { if (e.way === "left") goBeat(beat + 1); else if (e.way === "right") goBeat(beat - 1); } }, ready);
+  // One finger can be an answer, a pen or a catcher. Then it presses nothing.
+  useAir(room, dwell, Boolean(sight) && ready && !reply?.check && !(ended && lesson?.check) && !["quiz", "draw", "portal", "catch", "chase"].includes(play ?? ""));
+  useEffect(() => { if (!sight) room.current?.reach.clear(); }, [sight]);
 
   /** Only the picture taken with this button leaves the device, and only to be read once. */
   const showIt = () => { const v = video.current; if (!v?.videoWidth) return; const k = Math.min(1, 1100 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas"); c.width = v.videoWidth * k; c.height = v.videoHeight * k; c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height); chime("pop"); setFraming(false); c.toBlob((b) => { if (b) void ask({ photo: b, text: "Look at this. Can you help me with it?" }); }, "image/jpeg", 0.82); };
@@ -177,15 +262,32 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
   const guide = seen.lost ? "Hold on. Move your phone slowly, so it finds its place again." : seen.phase === "search" ? (seen.way === "xr" ? "Point your phone at the floor and move it slowly." : "Point your phone at the floor, a few steps away.") : seen.phase === "aim" ? "Tap to let Aethria in." : seen.tall || (tour === "soon" ? "Look at the camera, and stay in the picture." : sign ? SIGNS[sign] : camera && canSee && eyes === "loading" ? "Aethria is opening its eyes" : camera && canSee && eyes === "failed" ? "Aethria can’t see your hands on this device. Talking works as usual." : "");
   const status = phase === "speaking" ? "Aethria is talking" : phase === "thinking" ? "Aethria is thinking" : phase === "listening" ? "Go on, I’m listening" : typing ? "" : "Tap to talk";
 
+  const talk = <span className="relative grid place-items-center"><span ref={mic} aria-hidden className={cx("absolute inset-0 rounded-full bg-brand-pale transition-transform duration-75", phase !== "listening" && "opacity-0")} />
+    <button type="button" aria-label={phase === "listening" ? "I have finished" : phase === "speaking" ? "Stop Aethria and talk" : "Talk"} disabled={phase === "thinking"} onClick={() => { wake(); if (phase === "listening") finish(); else void listen(); }} className={cx("pointer-events-auto relative grid place-items-center rounded-full bg-brand text-on-brand shadow-sm transition-[background-color,scale] duration-150 hover:bg-brand-strong active:scale-95 disabled:opacity-60", teaching ? "size-14" : "size-16")}>{phase === "listening" ? <span aria-hidden className="size-5 rounded-sm bg-current" /> : <Mic className="size-7" aria-hidden />}</button></span>;
+  const form = <form className="pointer-events-auto flex w-full max-w-2xl items-center gap-2" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (!t || phase === "thinking") return; wake(); setDraft(""); if (laid && laid.board.w < 640) setTyping(false); void ask({ text: t }); }}>
+    <button type="button" aria-label="Speak instead" title="Speak instead" onClick={() => { now.current.typing = false; setTyping(false); void listen(); }} className={ROUND}><Mic /></button>
+    {teaching ? <button type="button" aria-label="Back to the buttons" title="Back to the buttons" onClick={() => { now.current.typing = false; setTyping(false); }} className={ROUND}><X /></button> : <button type="button" aria-label="Play and learn" title="Play and learn" onClick={() => { rest(); setMenu(true); }} className={ROUND}><Smile /></button>}
+    <input autoFocus aria-label="Say something to Aethria" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={600} placeholder={teaching ? "Ask about this" : "Type to Aethria"} enterKeyHint="send" className="field min-h-12! min-w-0 flex-1 rounded-full! px-5!" />
+    <Button type="submit" aria-label="Send" disabled={!draft.trim() || phase === "thinking"} className="size-12 shrink-0 rounded-full! px-0!"><Send className="size-5!" aria-hidden /></Button>
+  </form>;
+
   return (
     <section data-talk data-aethria-room aria-label="Aethria" className="fixed inset-0 z-[35] overflow-hidden overscroll-none bg-bg select-none">
-      <video ref={video} playsInline muted aria-hidden className={cx("absolute inset-0 size-full object-cover transition-opacity duration-700", mirrored && "-scale-x-100", mirrored || seen.way === "camera" ? "opacity-100" : "opacity-0")} />
+      <video ref={video} playsInline muted aria-hidden className={cx("absolute inset-0 size-full object-cover transition-opacity duration-700", mirrored && "-scale-x-100", (mirrored || seen.way === "camera") && !teaching ? "opacity-100" : "opacity-0")} />
       <canvas ref={canvas} aria-hidden className={cx("absolute inset-0 size-full transition-opacity duration-700", ready && !flat ? "opacity-100" : "opacity-0")} />
       <div ref={overlay} className="absolute inset-0">
         <div ref={pad} data-pad className="absolute inset-0 touch-none" />
+        <div ref={rings} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">{[0, 1].map((i) => <span key={i} data-how="idle" className="absolute top-0 left-0 size-14 rounded-full border-2 border-white opacity-0 shadow-[0_0_0_1.5px_#4f46e5] transition-[opacity,background-color,border-width] duration-150 will-change-transform data-[how=held]:border-[7px] data-[how=lost]:border-dashed data-[how=near]:bg-brand/35" />)}</div>
+        <div ref={dwell} aria-hidden style={{ background: "conic-gradient(#4f46e5 calc(var(--part) * 1%), rgb(255 255 255 / 0.75) 0)", mask: "radial-gradient(circle, transparent 17px, black 18px)" }} className="pointer-events-none absolute top-0 left-0 z-20 size-12 rounded-full opacity-0 transition-opacity duration-150" />
+        <div ref={edge} aria-hidden className="invisible absolute pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" />
         <p ref={bubble} role="status" className="pointer-events-none absolute top-0 left-0 w-max max-w-[min(17rem,80vw)] rounded-2xl border border-line bg-surface px-4 py-2.5 text-center text-ink opacity-0 shadow-sm transition-opacity duration-200" />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 px-[max(1rem,env(safe-area-inset-left))] pt-[calc(1rem+env(safe-area-inset-top))]">
+        {lesson && laid && <>
+          <CompanionBoard {...{ lesson, playing, caption, laid, sight, room, targetRef, labRef }} ended={ended} at={Math.min(beat, lesson.beats.length - 1)} go={goBeat} picked={answered} pick={(n) => void openNode(n)} told={(w) => void aside(w)} close={closeLesson} back={stack.length ? backLesson : null} corner={mirrored && canSee ? () => { room.current?.person.corner(); } : null}
+            numbers={(g) => { const l = lesson.beats.find((b) => b.show?.kind === "run")?.show; if (l?.kind === "run") openLesson({ ...lesson, id: `${lesson.id}/again`, beats: [{ say: "", show: { ...l, given: g } }] }, { keep: true }); }} other={(id) => { const l = labOf(id); if (l) openLesson(lessonOfLab(l), { keep: true }); }} />
+          <BoardKeys laid={laid} at={beat} last={lesson.beats.length - 1} playing={playing} go={goBeat} toggle={() => { if (playing) pause(); else goBeat(ended || beat >= lesson.beats.length - 1 ? 0 : beat); }} form={typing ? form : null}>{talk}<button type="button" aria-label="Type a question" title="Type a question" onClick={() => { now.current.typing = true; setTyping(true); pause(); }} className={ROUND}><Keyboard /></button></BoardKeys>
+        </>}
+        <div hidden={teaching} className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 px-[max(1rem,env(safe-area-inset-left))] [&[hidden]]:hidden pt-[calc(1rem+env(safe-area-inset-top))]">
           {inside ? <button type="button" aria-label="Say goodbye" title="Say goodbye" onClick={leave} className={ROUND}><X /></button> : <Link href="/dashboard" aria-label="Back to CodeCitadel" className={ROUND}><ArrowLeft /></Link>}
           <div className="flex gap-2">
             {inside && !needsFloor && (camera ? <button type="button" disabled={opening} onClick={() => void open(mirrored ? "back" : "front")} className={cx(WORDED, mirrored && "lg:hidden")}><RefreshCw />{mirrored ? "Show my room" : "Show me"}</button> : <button type="button" disabled={opening || flat} onClick={() => void open("front")} className={WORDED}><Camera />Open camera</button>)}
@@ -197,11 +299,10 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
         {inside && guide && <p key={guide} role="status" className="pointer-events-none absolute top-[calc(5rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[88vw] -translate-x-1/2 overflow-hidden rounded-full border border-line bg-surface/90 px-5 py-2.5 text-center font-medium text-ink shadow-sm">{sign && !needsFloor && <span aria-hidden style={{ animationDuration: `${SIGN_MS}ms` }} className="absolute inset-0 origin-left animate-[held_linear_both] bg-brand-soft" />}<span className="relative">{guide}</span></p>}
         {inside && seen.away !== 0 && <button type="button" onClick={() => room.current?.comeHere()} className={cx(WORDED, "absolute top-1/2 -translate-y-1/2", seen.away < 0 ? "left-4" : "right-4")}>{seen.away < 0 && <ArrowLeft />}Call Aethria{seen.away > 0 && <ArrowRight />}</button>}
 
-        {inside && !needsFloor && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[62%] flex-col items-center gap-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-auto lg:max-h-none lg:w-[28rem] lg:justify-end lg:pt-24 lg:pb-8 lg:pl-8 short:max-h-none short:w-1/2">
-          {play ? <Play key={play} name={play} sight={sight} room={room} at={at} tell={(w) => void speak(w, "rest")} close={shutPlay} show={(b) => { setPlay(null); void ask({ photo: b, kind: "drawing", text: "I drew this. Can you guess what it is?" }); }} />
+        {inside && !needsFloor && !teaching && <div data-airs className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[62%] flex-col items-center gap-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-auto lg:max-h-none lg:w-[28rem] lg:justify-end lg:pt-24 lg:pb-8 lg:pl-8 short:inset-y-0 short:max-h-none short:w-1/2 short:justify-end short:pt-[4.75rem]">
+          {play ? <Play key={play} name={play} sight={sight} room={room} at={at} tell={(w) => void speak(w, "rest")} close={shutPlay} subject={subject} wanted={wanted} listen={() => void listen()} show={(b) => { setPlay(null); void ask({ photo: b, kind: "drawing", text: "I drew this. Can you guess what it is?" }); }} />
             : framing ? <section className={CARD}><h2 className="text-lg!">Show Aethria something</h2><p className="mt-1 text-muted">Hold your notebook, code or diagram up to the camera, with good light. This one picture goes to our AI to be read, and isn’t kept.</p><div className="mt-4 flex gap-2"><Button onClick={showIt}>Take the picture</Button><Button variant="quiet" onClick={() => setFraming(false)}>Cancel</Button></div></section>
-            : menu ? <section className={cx(CARD, "min-h-0 overflow-y-auto")}><div className="flex items-center justify-between"><h2 className="text-lg!">Do something together</h2><button type="button" aria-label="Close" onClick={() => setMenu(false)} className="-mr-1 grid size-11 place-items-center rounded-full text-muted hover:bg-sunken"><X className="size-5" /></button></div>
-              <ul className="mt-2 grid gap-1">{mirrored && canSee && <><li><Choice title="Hide behind me" about="Look over your own shoulder" onClick={() => travel("peek")} /></li><li><Choice title="Fly around me" about="All the way round, twice" onClick={() => travel("circle")} /></li><li><Choice title={halo ? "Give the halo back" : "Let me wear your halo"} about="It stays on when you move" onClick={() => { setMenu(false); setHalo(!halo); room.current?.wear(!halo); }} /></li></>}{PLAYS.map((p) => <li key={p.name}><Choice title={p.title} about={p.about} onClick={() => start(p.name)} /></li>)}{(["dance", "sing"] as const).map((a) => <li key={a}><Choice title={a === "dance" ? "Dance" : "Sing"} about={a === "dance" ? "Aethria shows you its best move" : "A very short concert"} onClick={() => { rest(); setMenu(false); room.current?.ask(a); }} /></li>)}</ul></section>
+            : menu ? <Playground {...{ canSee, mirrored, halo, start, travel }} lab={(id) => { const l = labOf(id); if (l) openLesson(lessonOfLab(l)); }} wear={() => { setMenu(false); setHalo(!halo); room.current?.wear(!halo); }} act={(a) => { rest(); setMenu(false); room.current?.ask(a); }} learn={(t) => { setMenu(false); setSaid(t); void teach(t); }} close={() => setMenu(false)} />
             : <div aria-live="polite" className="flex min-h-0 w-full flex-col gap-2 overflow-y-auto [scrollbar-width:none]">
               {reply?.check && phase !== "thinking" ? <FingerCard key={reply.check.question} check={reply.check} sight={sight} onPick={picked} head={<p className="mb-3 text-muted">{reply.reply}</p>} />
                 : (reply || said || why) && <section className={CARD}>
@@ -213,18 +314,12 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
                 </section>}
             </div>}
 
-          {!play && !framing && !menu && (typing ? <form className="pointer-events-auto flex w-full items-center gap-2" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (!t || phase === "thinking") return; wake(); setDraft(""); void ask({ text: t }); }}>
-            <button type="button" aria-label="Speak instead" title="Speak instead" onClick={() => { now.current.typing = false; setTyping(false); void listen(); }} className={ROUND}><Mic /></button>
-            <button type="button" aria-label="Play and more" title="Play and more" onClick={() => { rest(); setMenu(true); }} className={ROUND}><Smile /></button>
-            <input autoFocus aria-label="Say something to Aethria" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={600} placeholder="Type to Aethria" enterKeyHint="send" className="field min-h-12! flex-1 rounded-full! px-5!" />
-            <Button type="submit" aria-label="Send" disabled={!draft.trim() || phase === "thinking"} className="size-12 shrink-0 rounded-full! px-0!"><Send className="size-5!" aria-hidden /></Button>
-          </form> : <div className="flex w-full flex-col items-center gap-2">
+          {(!play || (play === "summon" && phase !== "resting")) && !framing && !menu && (typing && !play ? form : <div className="flex w-full flex-col items-center gap-2">
             <div className="flex items-center gap-3">
-              <button type="button" aria-label="Play and more" title="Play and more" onClick={() => { rest(); setMenu(true); }} className={ROUND}><Smile /></button>
-              <span className="relative grid place-items-center"><span ref={mic} aria-hidden className={cx("absolute inset-0 rounded-full bg-brand-pale transition-transform duration-75", phase !== "listening" && "opacity-0")} />
-                <button type="button" aria-label={phase === "listening" ? "I have finished" : phase === "speaking" ? "Stop Aethria and talk" : "Talk"} disabled={phase === "thinking"} onClick={() => { wake(); if (phase === "listening") finish(); else void listen(); }} className="pointer-events-auto relative grid size-16 place-items-center rounded-full bg-brand text-on-brand shadow-sm transition-[background-color,scale] duration-150 hover:bg-brand-strong active:scale-95 disabled:opacity-60">{phase === "listening" ? <span aria-hidden className="size-5 rounded-sm bg-current" /> : <Mic className="size-7" aria-hidden />}</button></span>
-              {canSee && <button type="button" aria-label="Show Aethria something" title="Show Aethria something" onClick={() => { rest(); setFraming(true); }} className={ROUND}><ImagePlus /></button>}
-              <button type="button" aria-label="Type instead" title="Type instead" onClick={() => { now.current.typing = true; setTyping(true); rest(); }} className={ROUND}><Keyboard /></button>
+              {!play && <button type="button" aria-label="Play and learn" title="Play and learn" onClick={() => { rest(); setMenu(true); }} className={ROUND}><Smile /></button>}
+              {talk}
+              {!play && canSee && <button type="button" aria-label="Show Aethria something" title="Show Aethria something" onClick={() => { rest(); setFraming(true); }} className={ROUND}><ImagePlus /></button>}
+              {!play && <button type="button" aria-label="Type instead" title="Type instead" onClick={() => { now.current.typing = true; setTyping(true); rest(); }} className={ROUND}><Keyboard /></button>}
             </div>
             <p role="status" className="rounded-full bg-surface/90 px-3 py-0.5 text-sm font-medium">{status}</p>
           </div>)}
@@ -235,7 +330,6 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
     </section>
   );
 }
-const Choice = ({ title, about, onClick }: { title: string; about: string; onClick: () => void }) => <button type="button" onClick={onClick} className="flex min-h-14 w-full flex-col justify-center rounded-xl px-3 py-2 text-left hover:bg-sunken"><span className="font-medium">{title}</span><span className="text-sm text-muted">{about}</span></button>;
 
 interface DoorProps { flat: boolean; note: string; opening: boolean; ready: boolean; brain: boolean; mode: CompanionMode; setMode: (m: CompanionMode) => void; topic: string; setTopic: (t: string) => void; lang: Lang; setLang: (l: Lang) => void; open: (v: View) => void }
 /** Before the camera opens: what to do together, and in which language. */

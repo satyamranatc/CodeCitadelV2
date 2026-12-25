@@ -25,7 +25,7 @@ export function useAethriaVoice(level: (n: number) => void) {
   /** Belongs in a tap: phones only let a page speak through a player that a touch began. */
   const wake = useCallback(() => { if (player.current) return; player.current = new Audio(SILENCE); void player.current.play().catch(() => {}); }, []);
   /** Says it. True once it has been heard to the end, false when something else cut in. */
-  const say = useCallback((text: string) => {
+  const say = useCallback((text: string, /** With the browser's own voice, which costs nothing. For long lessons. */ free = false) => {
     hush(); const mine = turn.current, live = () => turn.current === mine;
     return new Promise<boolean>((resolve) => {
       cut.current = () => resolve(false);
@@ -44,7 +44,7 @@ export function useAethriaVoice(level: (n: number) => void) {
       });
       void (async () => {
         // The first sentence is asked for by itself, so it can be heard while the rest is still being made.
-        const parts = inPieces(text), voices = parts.map(fetchVoice);
+        const parts = inPieces(text), voices = parts.map((p) => (free ? null : fetchVoice(p)));
         for (const [i, part] of parts.entries()) {
           const blob = await voices[i]!; if (!live()) return; if (!blob || !(await recorded(blob))) { if (!live()) return; await browser(part); } if (!live()) return; call.current(0);
         }

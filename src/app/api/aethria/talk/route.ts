@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, refuseOtherSites, UserError } from "@/lib/action";
-import { ASK_CHARS, RECALL, TURN_CHARS } from "@/lib/companion";
+import { ASK_CHARS, RECALL, SCENE_CHARS, TURN_CHARS } from "@/lib/companion";
+import { orderIn } from "@/lib/orders";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
 import { hear } from "@/server/career/speech";
@@ -9,17 +10,17 @@ import { answerInPerson } from "@/server/companion";
 export const maxDuration = 60;
 
 const schema = z.object({
-  mode: z.enum(["talk", "teach", "viva"]), topic: z.string().trim().max(80).default(""), lang: z.enum(["english", "hinglish"]), text: z.string().trim().max(ASK_CHARS).default(""), kind: z.enum(["photo", "drawing"]).default("photo"),
+  mode: z.enum(["talk", "teach", "viva"]), topic: z.string().trim().max(80).default(""), lang: z.enum(["english", "hinglish"]), text: z.string().trim().max(ASK_CHARS).default(""), kind: z.enum(["photo", "drawing"]).default("photo"), scene: z.string().trim().max(SCENE_CHARS).default(""),
   history: z.array(z.object({ who: z.enum(["you", "aethria"]), text: z.string().max(TURN_CHARS) })).max(RECALL).default([]),
 });
 const MOST_PHOTO = 1_500_000;
 
 /**
  * One turn of a talk with Aethria: a recording or typed words go in. Two lines of JSON come back, each as soon as it is known: first what was heard,
- * then what Aethria says and does. Nothing of it is saved.
+ * then what Aethria says and does. When it was an order, such as "come to my hand", the page follows it by itself and the AI isn't asked. Nothing of it is saved.
  */
 export async function POST(req: Request) {
-  let answer: (() => ReturnType<typeof answerInPerson>) | null = null, heard = "";
+  let answer: (() => ReturnType<typeof answerInPerson> | Promise<{ heard: string; order: true }>) | null = null, heard = "";
   const refused = await api(async () => {
     refuseOtherSites(req);
     const user = await requireUser();
@@ -33,9 +34,9 @@ export async function POST(req: Request) {
     }
     if (audio instanceof File) { await rateLimit("in-person-hear", user.id, 90, 3600); text = (await hear(audio, ask.topic || "a doubt in programming or studies", ask.lang)).text.slice(0, ASK_CHARS); }
     if (!text && !photo) throw new UserError("I didn't catch that. Say it once more?");
-    heard = text; answer = () => answerInPerson({ user, mode: ask.mode, topic: ask.topic, lang: ask.lang, text, history: ask.history, photo });
+    heard = text; answer = audio instanceof File && !photo && orderIn(text) ? async () => ({ heard: text, order: true as const }) : () => answerInPerson({ user, mode: ask.mode, topic: ask.topic, lang: ask.lang, text, history: ask.history, scene: ask.scene, photo });
   });
   if (!answer) return refused;
-  const write = new TextEncoder(), work = answer as () => ReturnType<typeof answerInPerson>;
+  const write = new TextEncoder(), work = answer as () => Promise<object>;
   return new Response(new ReadableStream({ async start(out) { out.enqueue(write.encode(`${JSON.stringify({ heard })}\n`)); out.enqueue(write.encode(await (await api(work)).text())); out.close(); } }), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 }

@@ -71,7 +71,7 @@ export function makeMagic({ scene, renderer, far, video, studio }: { scene: Scen
   let worn = 0, wearing = false, turn = 0;
 
   return {
-    fit, grain, any,
+    fit, grain, any, film,
     /** The colour of the page, for the glass to look through when there is no camera. */
     page(css: string) { try { (wallMat.uniforms.uPage!.value as Color).setStyle(css); } catch { /* The usual one. */ } },
     /** The person's outline, 0 to 255, first line at the top. */

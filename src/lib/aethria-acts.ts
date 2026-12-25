@@ -50,6 +50,27 @@ export const ACTS = {
   /** In somebody's fingers: it hangs, and paddles. */
   held: { long: Infinity, play: (t, p) => { p.squash -= 0.07; p.left = [-0.5, 0.66 + 0.05 * sin(t * 13), 0.08]; p.right = [0.5, 0.66 + 0.05 * cos(t * 13), 0.08]; p.stepL = -0.03 + 0.03 * sin(t * 12); p.stepR = -0.03 - 0.03 * sin(t * 12); p.eyes = "wide"; p.mouth = "open"; } },
   land: { long: 0.8, play: (t, p) => { p.squash += 0.24 * Math.exp(-t * 5) * cos(t * 15); p.left = [-0.58, 0.34, 0.1]; p.right = [0.58, 0.34, 0.1]; p.mouth = "open"; } },
+  /* ---- With hands, in the air and on fingers. ---- */
+  /** On its way through the air, arms back and feet trailing. */
+  fly: { long: Infinity, play: (t, p) => { p.pitch += 0.24 + 0.03 * sin(t * 6); p.roll += 0.05 * sin(t * 4.2); p.squash -= 0.05; p.left = [-0.6, 0.5 + 0.05 * sin(t * 9), -0.1]; p.right = [0.6, 0.5 + 0.05 * cos(t * 9), -0.1]; p.stepL = -0.02 + 0.02 * sin(t * 8); p.stepR = -0.02 - 0.02 * sin(t * 8); p.starTurn += t * 1.4; p.eyes = "happy"; p.mouth = "open"; } },
+  /** Standing on a hand: arms out, and it sways to keep its balance. */
+  ride: { long: Infinity, play: (t, p) => { const w = sin(t * 2.3) * 0.6 + sin(t * 3.7) * 0.4; p.roll += 0.035 * w; p.left = [-0.58, 0.38 + 0.07 * w, 0.12]; p.right = [0.58, 0.38 - 0.07 * w, 0.12]; p.mouth = "smile"; } },
+  /** One foot before the other on a finger. `t` is how far it has walked. */
+  walk: { long: Infinity, play: (t, p) => { const a = t * TAU * 1.5, up = sin(a); p.stepL = max(0, up) * 0.07; p.stepR = max(0, -up) * 0.07; p.y += 0.012 * abs(cos(a)); p.roll += 0.09 * sin(a + 0.6); p.left = [-0.64, 0.5 + 0.12 * up, 0.05]; p.right = [0.64, 0.5 - 0.12 * up, 0.05]; p.own = 0.75; p.lookY = -0.6; p.mouth = "o"; } },
+  /** Down before a jump. The body says what comes next. */
+  brace: { long: 0.42, play: (t, p) => { const k = smooth(t, 0, 0.3); p.squash += 0.24 * k; p.pitch += 0.12 * k; p.left = [-0.5, 0.2, -0.16 * k]; p.right = [0.5, 0.2, -0.16 * k]; p.eyes = "wide"; p.mouth = "small"; } },
+  leap: { long: Infinity, play: (t, p) => { p.squash -= 0.14 * Math.exp(-t * 3); p.left = [-0.54, 0.86, 0.06]; p.right = [0.54, 0.86, 0.06]; p.stepL = -0.03; p.stepR = -0.03; p.eyes = "happy"; p.mouth = "open"; } },
+  /** Quickly to one side, away from a finger. */
+  dodge: { long: 0.95, play: (t, p) => { const k = sin(PI * smooth(t, 0, 0.9)); p.roll += 0.34 * k; p.squash += 0.08 * k; p.y += 0.07 * sin(PI * smooth(t, 0, 0.4)); p.left = [-0.44, 0.7, 0.14]; p.right = [0.6, 0.5, 0.14]; p.eyes = "wide"; p.mouth = "o"; } },
+  /** Knuckles against knuckles. */
+  bump: { long: 1.5, play: (t, p) => { const k = smooth(t, 0.1, 0.42) * (1 - smooth(t, 0.95, 1.4)); p.right = [0.52 - 0.26 * k, 0.3 + 0.16 * k, 0.12 + 0.52 * k]; p.pitch += 0.1 * k; p.squash += 0.1 * Math.exp(-(((t - 0.45) / 0.07) ** 2)); p.eyes = "happy"; p.mouth = "open"; } },
+  excited: { long: 2.2, play: (t, p) => { const f = (t * 2.6) % 1; p.y += 0.11 * 4 * f * (1 - f) * (1 - smooth(t, 1.8, 2.2)); p.squash += 0.06 * cos(f * TAU); p.left = [-0.52, 0.74 + 0.06 * sin(t * 22), 0.12]; p.right = [0.52, 0.74 - 0.06 * sin(t * 22), 0.12]; p.starTurn += t * 4; p.eyes = "happy"; p.mouth = "open"; } },
+  /** A right answer, a goal, something finished. */
+  cheer: { long: 3.4, play: (t, p) => { jump(p, t, 0.2, 0.46, 0.3); jump(p, t, 0.95, 0.46, 0.34); p.twist += TAU * smooth(t, 0.95, 1.6); p.star += 0.3 * sin(PI * smooth(t, 0.2, 2.4)); p.starTurn += TAU * 2 * smooth(t, 0, 2.6); const w = 0.05 * sin(t * 17); p.left = [-0.5 + w, 0.84, 0.1]; p.right = [0.5 + w, 0.84, 0.1]; p.roll += 0.08 * sin(t * 8.5) * smooth(t, 1.7, 2); p.eyes = "happy"; p.mouth = "open"; } },
+  /** It scratches its head, looks at one side and then the other. */
+  confused: { long: 2.8, play: (t, p) => { const k = smooth(t, 0, 0.4) * (1 - smooth(t, 2.3, 2.8)); p.roll += 0.2 * k * (t < 1.5 ? 1 : 1 - 2 * smooth(t, 1.5, 1.8)); p.right = [0.3, 0.86 + 0.025 * sin(t * 14), 0.16]; p.own = 0.8 * k; p.lookX = t < 1.5 ? 0.6 : -0.6; p.lookY = 0.5; p.star -= 0.06 * k; p.mouth = "small"; } },
+  /** Back, and then over its head. What it throws leaves at 0.5. */
+  toss: { long: 1.15, play: (t, p) => { const back = smooth(t, 0, 0.36), go = smooth(t, 0.38, 0.56), k = 1 - smooth(t, 0.8, 1.15); p.pitch += (-0.2 * back + 0.44 * go) * k; p.right = [0.5, 0.5 + 0.36 * back - 0.3 * go, -0.2 * back + 0.62 * go]; p.squash += (0.09 * back - 0.13 * go) * k; p.eyes = go > 0.5 ? "happy" : "open"; p.mouth = go > 0.5 ? "open" : "small"; } },
   /** Out of the portal: up through the floor, over, and down on both feet. Then it looks round the room, and finds you. */
   arrive: { long: 5.2, play: (t, p) => {
     const up = 0.75, down = 1.75;

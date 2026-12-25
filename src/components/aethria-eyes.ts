@@ -1,5 +1,6 @@
 import type { FaceLandmarker, GestureRecognizer, ImageSegmenter, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { gazeOf } from "@/lib/gaze";
+import type { RawHand } from "@/lib/hands";
 import type { Dot, Head } from "@/lib/sight";
 
 /** The looking itself. It runs in a worker of its own, or on the page where a browser can't do that. */
@@ -10,7 +11,7 @@ const MODELS = {
 };
 export type Sense = keyof typeof MODELS;
 /** Only points and an outline ever leave this file. The picture itself is thrown away after each look. */
-export interface Found { hands?: { dots: Dot[]; gesture: string }[]; face?: Head | null; body?: Dot[] | null; man?: { data: Uint8Array; w: number; h: number } }
+export interface Found { hands?: RawHand[]; face?: Head | null; body?: Dot[] | null; man?: { data: Uint8Array; w: number; h: number } }
 export type Picture = HTMLVideoElement | ImageBitmap;
 
 export function makeEyes(engine: string) {
@@ -25,7 +26,7 @@ export function makeEyes(engine: string) {
       const eye = await make("GPU").catch(() => make("CPU")); if (closed) eye.close(); else Object.assign(eyes, { [sense]: eye });
     },
     look(sense: Sense, picture: Picture, at: number): Found {
-      if (sense === "hands") { const r = eyes.hands!.recognizeForVideo(picture, at); return { hands: r.landmarks.map((dots, i) => ({ dots: dots.map(plain), gesture: (r.gestures[i]?.[0]?.score ?? 0) > 0.55 ? r.gestures[i]![0]!.categoryName : "None" })) }; }
+      if (sense === "hands") { const r = eyes.hands!.recognizeForVideo(picture, at); return { hands: r.landmarks.map((dots, i) => { const side = r.handedness[i]?.[0], g = r.gestures[i]?.[0]; return { dots: dots.map((d) => ({ x: d.x, y: d.y, z: d.z })), side: side?.categoryName === "Left" ? "left" : "right", sure: side?.score ?? 0.5, gesture: (g?.score ?? 0) > 0.55 ? g!.categoryName : "None" }; }) }; }
       if (sense === "body") return { body: eyes.body!.detectForVideo(picture, at).landmarks[0]?.map(plain) ?? null };
       if (sense === "face") {
         const r = eyes.face!.detectForVideo(picture, at), d = r.faceLandmarks[0], shapes = r.faceBlendshapes[0]?.categories ?? [], m = r.facialTransformationMatrixes[0]; if (!d || !m) return { face: null };

@@ -496,49 +496,115 @@ nod: ["Yes. Exactly."],
 
 ## 17. Aethria in person (`/companion`)
 
-Everyone who is signed in finds **Aethria** in the sidebar. It stands beside them in their own camera picture, hears them, answers out loud, teaches, asks questions and plays. The body, the movements and the room are the same code as above.
+Everyone who is signed in finds **Aethria** in the sidebar. It stands beside them in their own camera picture, hears them, answers out loud, plays, and teaches at a board. A laptop or a phone is enough: no headset, no extra device, and nothing that sees or draws runs on our server.
+
+### Where it stood before, and what was missing
+
+| Part | Before | Now |
+| --- | --- | --- |
+| Hands | Seen 13 times a second. No left or right, no depth, no speed, and a hand that was missed once was gone | Seen up to 30 times a second. Each hand keeps its number, its side, its speed and a rough distance, and is remembered for a moment when a look misses it |
+| Touching things | Three separate pieces of code for a pinch, a finger and the mouse | One controller for hands, fingers on the glass and the mouse (`aethria-reach.ts`) |
+| Objects | None | Real motion: weight, bounce, throwing, catching (`physics.ts`) |
+| Teaching | Up to four lines of text | A board with mind maps, diagrams, animated algorithms, 3D models and our own drawings |
+| The person | Only the background | A thing on the screen like the others: cut out, moved, made larger or smaller |
+
+What worked was kept: the body, the voice, the talk, the games, the glass and the tour round the person.
+
+### How the pieces connect
+
+```text
+camera --> worker (MediaPipe) --> hands.ts: who, which side, how fast, which sign
+                                      |
+                                      v
+   finger on the glass, mouse --> aethria-reach.ts: what is under it, who takes it
+                                      |
+        +---------------+-------------+--------------+----------------+
+        v               v             v              v                v
+   Aethria itself    toys         3D model       the person      board, buttons
+```
+
+| File | Job |
+| --- | --- |
+| `src/lib/hands.ts` | Turns 21 points into a hand: number, side, distance, speed, pinch, sign, swipe, wave |
+| `src/components/aethria-reach.ts` | The one controller. A thing says how near a hand is, and the nearest thing gets it |
+| `src/lib/moods.ts` | Which mood it is in, and how one movement flows into the next |
+| `src/lib/physics.ts`, `things.ts`, `strokes.ts` | Motion, the 18 things that can be called, and knowing a drawn shape |
+| `src/components/aethria-person.ts`, `src/lib/classroom.ts` | The person as a picture that can be moved, and where everything stands at every screen size |
+| `src/lib/board.ts`, `src/components/companion-board.tsx` | What a lesson is, how a mind map is laid out, and the board itself |
+| `src/server/lesson.ts`, `src/app/api/aethria/lesson` | Makes lessons from Notes and from the algorithms. No AI |
+| `src/server/show.ts` | What the AI may draw, and how a broken answer is mended or left out |
+| `src/lib/lab.ts`, `src/components/aethria-lab.ts` | The 3D lessons as data, and the engine that shows any of them |
+| `src/lib/orders.ts` | "Come to my hand", "naach ke dikhao": understood without the AI |
+| `src/components/companion-games.tsx`, `companion-play.tsx` | The playground and its games |
+| `src/components/aethria-toys.ts`, `aethria-portal.ts` | Things to hold and throw, and the portal with three worlds |
+| `src/components/use-air.ts` | Pressing a button from afar, by pointing at it |
+
+### What hands do
+
+| You do this | It does this |
+| --- | --- |
+| Open palm | Aethria comes and stands on it. While it talks, a still palm means: stop, I want to say something |
+| Pinch | Takes whatever is nearest: Aethria, a ball, an atom, a box in a mind map, yourself |
+| Let go | Puts it down, or throws it when the hand was moving |
+| Turn the hand while pinching | Turns what you hold |
+| Two pinching hands | Larger and smaller |
+| One finger | Points at a part, draws in the air, or presses a button when it stays there for a moment |
+| Swipe | The next step or the one before, or another world |
+| Fist | Aethria is startled, or jumps off your hand |
+| Thumbs up or down, a nod or a shake | Yes or no |
+| 1 to 4 fingers | Picks that answer |
+| Both palms | Steps through the portal |
+
+Everything above also works with a finger on the screen or a mouse, so nobody needs a camera.
+
+### Teaching at the board
+
+1. Somebody says or types a topic.
+2. `orders.ts` looks for one of our 3D models. That costs nothing.
+3. If there is none, `/api/aethria/lesson` looks in Notes and in the algorithms. That costs one small request, and the browser keeps the answer for a day.
+4. Only if that finds nothing is the AI asked. It may answer with a mind map, a diagram, a model, an algorithm, or a drawing when a drawing was asked for.
+
+The steps of an algorithm are always worked out by our own program, never by the AI. Lessons made from Notes use our teachers' own words and drawings.
+
+**A new 3D lesson** is one more entry in `LABS` in `src/lib/lab.ts`: its parts, its shapes, what is said, and one question. The engine isn't touched, and the voice, the orders, the AI's prompt and the tests know it at once.
 
 ### One turn of a talk
 
 ```text
 microphone --> /api/aethria/talk --> Whisper --> line 1: what was heard
                                        |
-                                       v
-                       our rules + Notes chapter + AI --> line 2: words, a movement, a board, a question
-                                       |
-                                       v
-             /api/aethria/voice --> voice in two pieces --> the mouth moves with the loudness
+                    an order? ---------+--------- anything else
+                        |                              |
+                        v                              v
+        line 2: the page follows it       rules + Notes chapter + AI --> line 2: words, a movement, a lesson, a question
 ```
-
-| File | Job |
-| --- | --- |
-| `src/app/(app)/companion/page.tsx` | The page. It is closed during an exam. |
-| `src/components/companion.tsx` | The screen, the talk, signs by hand, the photo |
-| `src/components/companion-play.tsx` | Finger quiz, catch the words, copy me, drawing in the air, holding Aethria |
-| `src/components/use-aethria-voice.ts` | The voice, and the browser's own voice when that can't be had |
-| `src/components/aethria-sight.ts`, `aethria-eyes.ts`, `aethria-eyes-worker.ts` | Hands, face, body and outline, found by MediaPipe in a worker so the page stays smooth |
-| `src/components/aethria-magic.ts` | Glass, reflections, light in the air, hiding behind the person, the halo |
-| `src/lib/sight.ts` | Sums only: counting fingers, a pinch, a nod, which way arms point |
-| `src/lib/companion.ts` | Modes, topics, quiz questions, first words |
-| `src/server/companion.ts` | The AI: rules, limits, safety, reading a picture |
-
-### What hands and heads do
-
-| You do this | It does this |
-| --- | --- |
-| Hold up 1 to 4 fingers | Picks that answer |
-| Show your palm while it talks | It stops and listens |
-| Thumbs up or down, a nod or a shake | Yes or no |
-| Pinch it with thumb and finger | You carry it |
-| Smile | It smiles too |
 
 ### Privacy
 
 The live picture is looked at only on the device. A picture is sent only when somebody presses **Take the picture** or **Guess what it is**. It is checked, read once and not kept. Talks are not saved.
 
+### Measured on 25 December 2026
+
+On a MacBook Air M2 in Chrome without a window, with a camera picture that was played in. The phone sizes were emulated on the same Mac.
+
+| | Before | Now |
+| --- | --- | --- |
+| Looks at the hands, each second | 12 to 13 | 27 to 30 |
+| From the picture to a known hand, middle | 28 to 34 ms | 26 to 28 ms |
+| The same, slowest 5 in 100 | 67 to 113 ms | 38 to 52 ms |
+| Script in one frame, middle / slowest 5 in 100 | 1.4 / 2.3 ms | 1.1 to 1.5 / 2.1 to 3.2 ms |
+| Script and graphics in one frame, laptop at 2560 x 1520 | not measured | 14 to 18 ms, slowest 23 to 29 ms |
+| The same, phone size at 780 x 1688 | not measured | 9 to 13 ms, slowest 18 to 23 ms |
+
+One frame has 16.7 ms at 60 frames a second. This browser held itself at 30 frames a second during the last run, so 60 is worked out from these times and was not seen.
+
 ### Limits
 
-- 40 answers an hour and 80 a day for one person, and 400 a day for everyone, because the AI's free plan has a limit (`TALK_LIMIT`).
+- It has never been tried on a real phone. The sizes were emulated, and a slow phone has a much slower graphics chip than this Mac.
+- One camera only guesses how far away a hand is, from its size. Left, right, up and down are exact, and near and far are rough.
+- Two hands that cover each other are lost for a moment. What they held waits a little and is then put down.
+- The heart is simplified: the shape, the four rooms and the way of the blood are right, and small vessels are left out. The sizes and distances in the solar system are squeezed, and the lesson says so.
+- 40 answers an hour and 80 a day for one person, and 400 a day for everyone, because the AI's free plan has a limit (`TALK_LIMIT`). Orders, our own lessons, the 3D models and the games don't count.
 - In real AR on Android the camera's picture is not given to the page, so hands can't be seen there. The mirror and camera mode see them.
 - When frames take too long, the picture gets a little coarser, and then the glass turns to stone (`TIERS` in `aethria-room.ts`). It climbs back when there is time again.
 - The first visit fetches 20 to 30 MB for seeing. After that the browser keeps it.

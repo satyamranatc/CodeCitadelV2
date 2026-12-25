@@ -1,14 +1,15 @@
 /** The sums behind what Aethria sees: fingers, nods and arms, from the points MediaPipe finds in the camera's picture. Nothing here knows about a camera. */
 import { clamp, type V3 } from "./aethria-shape";
 import type { Look } from "./companion";
+import type { Hand, HandEvent } from "./hands";
 
 /** A point in the picture, from 0 to 1 each way. */
-export interface Dot { x: number; y: number; visibility?: number }
+export interface Dot { x: number; y: number; /** Closer to the camera is less, on the scale of x. */ z?: number; visibility?: number }
 export interface Box { w: number; h: number }
-export interface Hand { dots: Dot[]; gesture: string; fingers: number }
 export interface Head { /** The tip of the nose. */ x: number; y: number; yaw: number; pitch: number; smile: number; /** The top of the forehead, and the two sides. */ top: Dot; left: Dot; right: Dot }
-export interface Sight { hands: Hand[]; face: Head | null; body: Dot[] | null; /** Width by height of the picture. */ aspect: number }
-export const NOTHING: Sight = { hands: [], face: null, body: null, aspect: 1 };
+/** What was seen last. `events` is what hands did in this very look, and is empty in all others. */
+export interface Sight { hands: Hand[]; events: HandEvent[]; face: Head | null; body: Dot[] | null; /** Width by height of the picture. */ aspect: number }
+export const NOTHING: Sight = { hands: [], events: [], face: null, body: null, aspect: 1 };
 
 /** Where a point of the picture is on the screen, when the picture fills the screen and is cut at the edges. */
 export function onScreen(p: Dot, picture: Box, screen: Box, mirrored: boolean) {

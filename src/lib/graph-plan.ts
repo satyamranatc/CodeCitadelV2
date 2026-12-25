@@ -11,7 +11,7 @@ function fold(text: string, wide: number, max = 3) {
 }
 /** Where everything in a diagram goes, as plain numbers, so the website and the phone app draw the same one. */
 export interface GraphPlan {
-  high: number; says: string; boxes: { x: number; y: number; w: number; h: number; kind: "first" | "middle" | "last"; lines: { x: number; y: number; text: string }[] }[];
+  high: number; says: string; boxes: { /** Which node it is. */ i: number; x: number; y: number; w: number; h: number; kind: "first" | "middle" | "last"; lines: { x: number; y: number; text: string }[] }[];
   /** `tip` is the arrow's head. `back` goes up again. */ arrows: { d: string; tip: string; back: boolean }[]; labels: { x: number; y: number; w: number; text: string }[];
 }
 /** It runs from top to bottom and is as wide as a phone, so its words stay readable there. */
@@ -43,6 +43,6 @@ export function planOfGraph({ nodes, links }: Graph): GraphPlan {
   });
   return {
     high, arrows, labels, says: links.map(([a, b, l]) => `${nodes[a]} to ${nodes[b]}${l ? `, ${l}` : ""}`).join(". ") || nodes.join(", "),
-    boxes: [...at.values()].map(({ x, y, w, h, row, lines }) => ({ x, y, w, h, kind: row === 0 ? "first" : row === rows.length - 1 ? "last" : "middle", lines: lines.map((text, k) => ({ text, x: x + w / 2, y: y + h / 2 + SIZE * 0.35 + (k - (lines.length - 1) / 2) * 16 })) })),
+    boxes: [...at].map(([i, { x, y, w, h, row, lines }]) => ({ i, x, y, w, h, kind: row === 0 ? "first" : row === rows.length - 1 ? "last" : "middle", lines: lines.map((text, k) => ({ text, x: x + w / 2, y: y + h / 2 + SIZE * 0.35 + (k - (lines.length - 1) / 2) * 16 })) })),
   };
 }
