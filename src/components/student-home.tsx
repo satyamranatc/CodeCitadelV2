@@ -8,22 +8,22 @@ import { MyCitadel } from "./my-citadel";
 import { colorOf, Cover } from "./cover";
 import { ArrowRight } from "./icons";
 import Link from "./link";
-import { Badge, buttonClass, cx, DateTile, LiveDot, Panel, Ring } from "./ui";
+import { Badge, buttonClass, cx, DateTile, LiveDot, Meter, Panel, Ring } from "./ui";
 
-/** The one thing to do next, with something beside it. */
+/** The one thing to do next, with something beside it. Where the card itself is narrow, that something goes below. */
 export function Hero({ next, children }: { next: NextUp; children: ReactNode }) {
   return (
-    <Cover id="brand" className="grid items-center gap-x-4 rounded-3xl sm:grid-cols-[minmax(0,1fr)_15.5rem]">
-      <div className="flex h-full flex-col items-start justify-center p-6 sm:py-9 sm:pr-0 sm:pl-9">
+    <div className="@container grid"><Cover id="brand" className="grid items-center gap-x-4 rounded-3xl @xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:grid-cols-[minmax(0,1fr)_15.5rem]">
+      <div className="flex h-full w-full flex-col items-start justify-center p-6 @xl:py-9 @xl:pr-0 @xl:pl-9">
         <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium">{next.live && <LiveDot />}{next.label}</p>
-        <h2 className="mt-4 text-[1.75rem] leading-tight break-words sm:text-[2.125rem]">{next.title}</h2>
+        <h2 className="mt-4 text-[1.75rem] leading-tight break-words @xl:text-[2.125rem]">{next.title}</h2>
         {next.text && <p className="mt-2 max-w-[42ch] text-lg leading-snug">{next.text}</p>}
-        <Link href={next.href} className={cx(buttonClass(), "group mt-6 bg-white! px-6! text-[#1e1b4b]! hover:bg-[#eef2ff]! max-sm:w-full")}>{next.cta}<ArrowRight className="transition-transform group-hover:translate-x-0.5" /></Link>
+        <Link href={next.href} className={cx(buttonClass(), "group mt-6 bg-white! px-6! text-[#1e1b4b]! hover:bg-[#eef2ff]! @max-xl:w-full")}>{next.cta}<ArrowRight className="transition-transform group-hover:translate-x-0.5" /></Link>
       </div>
-      <div className="px-6 pb-6 text-center max-sm:flex max-sm:items-center max-sm:gap-5 max-sm:border-t max-sm:border-white/20 max-sm:pt-5 max-sm:text-left sm:py-6 sm:pr-8 sm:pl-0">
+      <div className="px-6 pb-6 text-center @max-xl:flex @max-xl:items-center @max-xl:gap-5 @max-xl:self-end @max-xl:border-t @max-xl:border-white/20 @max-xl:pt-5 @max-xl:text-left @xl:py-6 @xl:pr-8 @xl:pl-0">
         {children}
       </div>
-    </Cover>
+    </Cover></div>
   );
 }
 /** A student's next step, beside the citadel they are building. */
@@ -31,8 +31,8 @@ export function NextStep({ next, blocks }: { next: NextUp; blocks: number }) {
   const c = progressOf(blocks);
   return (
     <Hero next={next}>
-        <MyCitadel count={c.built} className="mx-auto w-full max-sm:mx-0 max-sm:w-28 max-sm:shrink-0" />
-        <p className="leading-snug sm:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">Each class, exam and coding day adds one.</span></p>
+        <MyCitadel count={c.built} className="mx-auto w-full @max-xl:mx-0 @max-xl:w-28 @max-xl:shrink-0" />
+        <p className="leading-snug @xl:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">Each class, exam and coding day adds one.</span></p>
     </Hero>
   );
 }
@@ -40,7 +40,7 @@ export function NextStep({ next, blocks }: { next: NextUp; blocks: number }) {
 /** Every class with how far its syllabus is and when it meets next. */
 export function Courses({ items }: { items: Course[] }) {
   return (
-    <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 sm:px-6 sm:pt-6">Your classes</h2><ul>{items.map((c) => (
+    <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-base! sm:px-6">Your classes</h2><ul>{items.map((c) => (
       <li key={c.id} className="border-t border-line first:border-0"><Link href={c.live ? `/classes/${c.id}/live` : `/classes/${c.id}`} className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-sunken sm:px-6">
         <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-2xl font-semibold text-white transition-transform duration-200 group-hover:scale-105" style={{ background: colorOf(c.id) }}>{initials(c.name)}</span>
         <span className="min-w-0 flex-1 leading-snug"><span className="block font-semibold break-words">{c.name}</span><span className="line-clamp-2 text-sm text-muted">{c.next ? `Next: ${c.next}` : c.teacher}</span>{c.meets && <span className="block text-sm text-muted">{c.meets.today ? "Today" : c.meets.day}, {span(c.meets.slot)}</span>}</span>
@@ -50,28 +50,19 @@ export function Courses({ items }: { items: Course[] }) {
   );
 }
 
-/** Coding in Labs over the last seven days, one bar a day, with the week before for comparison. */
-export function CodingWeek({ days, before }: { days: { day: string; at: Date; seconds: number }[]; before: number }) {
+/** How it is going, in up to three lines: marks, attendance and coding. Each opens the page behind it. */
+export function Progress({ marks, came, attendance, coding: { days, before } }: { marks: { average: number; of: number } | null; came: { held: number; attended: number } | null; attendance: string; coding: { days: { day: string; at: Date; seconds: number }[]; before: number } }) {
   const total = days.reduce((n, d) => n + d.seconds, 0), top = Math.max(...days.map((d) => d.seconds), 1), diff = total - before;
-  // The scale ends on a round number of minutes, so its middle line is one too.
-  const max = ([10, 20, 30, 60, 120, 240, 480, 960, 1440].find((m) => m * 60 >= top) ?? 1440) * 60, name = (s: number) => (s >= 3600 ? `${s / 3600} h` : `${s / 60} min`);
+  const share = came && Math.round((came.attended / came.held) * 100), line = "group block px-5 py-4 transition-colors hover:bg-sunken";
+  const head = (name: string, value: string) => <span className="flex items-baseline justify-between gap-3"><span className="font-medium group-hover:text-brand-strong">{name}</span><span className="num text-lg font-semibold">{value}</span></span>;
   return (
-    <Panel className="flex flex-col p-5 sm:p-6">
-      <h2>Coding this week</h2>
-      {total + before === 0 ? <div className="flex flex-1 flex-col items-start justify-center py-6"><p className="text-muted">Write your first program in Labs and your practice shows up here.</p><Link href="/labs" className={buttonClass("secondary", "md", "mt-4")}>Open Labs</Link></div> : <>
-        <p className="mt-2 leading-tight"><span className="num block text-3xl font-semibold [font-stretch:112%]">{spent(total)}</span><span className="text-sm text-muted">{Math.abs(diff) < 60 ? "About the same as the week before" : `${spent(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than the week before`}</span></p>
-        <div className="relative mt-7 ml-13 min-h-36 flex-1">
-          {[1, 0.5, 0].map((v) => <div key={v} aria-hidden className="absolute inset-x-0 border-t border-line" style={{ top: `${(1 - v) * 100}%` }}><span className="num absolute right-full mr-2.5 -translate-y-1/2 text-sm whitespace-nowrap text-muted">{v ? name(max * v) : "0"}</span></div>)}
-          <ol className="absolute inset-0 flex">{days.map((d, i) => { const p = dayParts(d.at); return (
-            <li key={d.day} tabIndex={0} aria-label={`${p.weekday} ${p.day} ${p.month}: ${spent(d.seconds)}`} className="group relative flex flex-1 items-end justify-center rounded">
-              <span className={cx("grow-y w-full max-w-3.5 rounded-t-[4px] transition-colors group-hover:bg-brand-strong", i === 6 ? "bg-brand" : "bg-brand-mid")} style={{ height: d.seconds ? `${Math.max((d.seconds / max) * 100, 3)}%` : 0, animationDelay: `${i * 50}ms` }} />
-              <span aria-hidden className={cx("absolute top-full mt-2 text-sm", i === 6 ? "font-semibold text-brand-strong" : "text-muted")}>{p.weekday.slice(0, 2)}</span>
-              <span aria-hidden className={cx("pointer-events-none absolute z-10 mb-1.5 w-max rounded-lg bg-ink px-2.5 py-1.5 text-sm text-bg opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100", i > 4 ? "right-0" : i < 2 ? "left-0" : "")} style={{ bottom: `${Math.min((d.seconds / max) * 100, 70)}%` }}>{p.weekday} {p.day}, {spent(d.seconds)}</span>
-            </li>); })}</ol>
-        </div>
-        <div className="h-7" />
-      </>}
-    </Panel>
+    <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-1 text-base!">How you&rsquo;re doing</h2><ul className="divide-y divide-line">
+      {marks && <li><Link href="/results" className={line}>{head("Report card", `${Math.round(marks.average)}%`)}<span className="my-2 block"><Meter value={marks.average} label={`${Math.round(marks.average)}% on average`} /></span><span className="text-sm text-muted">{marks.of > 1 ? `Average of your last ${marks.of} exams` : "From your first exam"}</span></Link></li>}
+      {came && <li><Link href={attendance} className={line}>{head("Attendance", `${share}%`)}<span className="my-2 block"><Meter value={share!} label={`${share}% attendance`} /></span><span className="text-sm text-muted">Came to {came.attended} of {came.held} classes</span></Link></li>}
+      <li><Link href="/labs" className={line}>{head("Coding this week", total ? spent(total) : "None yet")}
+        {total > 0 && <><span className="mt-3 flex h-12 items-end gap-1.5 border-b border-line">{days.map((d, i) => { const p = dayParts(d.at); return <span key={d.day} role="img" title={`${p.weekday}: ${spent(d.seconds)}`} aria-label={`${p.weekday}: ${spent(d.seconds)}`} className="flex h-full flex-1 items-end"><span className={cx("grow-y block w-full rounded-t-[4px]", i === 6 ? "bg-brand" : "bg-brand-mid")} style={{ height: d.seconds ? `${Math.max((d.seconds / top) * 100, 6)}%` : 0, animationDelay: `${i * 40}ms` }} /></span>; })}</span><span aria-hidden className="mt-1 mb-1.5 flex gap-1.5 text-center text-sm">{days.map((d, i) => <span key={d.day} className={cx("flex-1", i === 6 ? "font-semibold text-brand-strong" : "text-muted")}>{dayParts(d.at).weekday[0]}</span>)}</span></>}
+        <span className="text-sm text-muted">{total + before === 0 ? "Write your first program in Labs." : Math.abs(diff) < 60 ? "About the same as the week before" : `${spent(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than the week before`}</span></Link></li>
+    </ul></Panel>
   );
 }
 
@@ -95,8 +86,8 @@ export function Month({ title, days }: { title: string; days: (MonthDay | null)[
 
 export function ComingUp({ items }: { items: Soon[] }) {
   return (
-    <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-base!">Coming up</h2>{items.length ? <ul className="pb-2">{items.map((x) => (
-      <li key={x.href}><Link href={x.href} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken"><DateTile date={x.at} /><span className="min-w-0 flex-1 leading-snug"><span className="block font-medium break-words">{x.title}</span><span className="text-sm text-muted">{x.kind}{x.at && `, ${x.what} ${fmtDateTime(x.at)}`}</span></span>{x.urgent && <Badge tone={x.urgent === "Late" ? "danger" : "brand"}>{x.urgent}</Badge>}</Link></li>
-    ))}</ul> : <p className="px-5 pb-5 text-muted">Nothing is due.</p>}</Panel>
+    <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-base!">Coming up</h2>{items.length ? <ul className="pb-2">{items.slice(0, 4).map((x) => (
+      <li key={x.href}><Link href={x.href} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken"><DateTile date={x.at} /><span className="min-w-0 flex-1 leading-snug"><span className="line-clamp-2 font-medium break-words">{x.title}</span><span className="text-sm text-muted">{x.kind}{x.at && `, ${x.what} ${fmtDateTime(x.at)}`}</span></span>{x.urgent && <Badge tone={x.urgent === "Late" ? "danger" : "brand"}>{x.urgent}</Badge>}</Link></li>
+    ))}</ul> : <p className="px-5 pb-5 text-muted">Nothing else is due. Enjoy the quiet.</p>}</Panel>
   );
 }

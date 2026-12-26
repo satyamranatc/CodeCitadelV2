@@ -13,7 +13,7 @@ export function greeting(name: string) {
 export function TodayCount({ items, students }: { items: TodayClass[]; students: number }) {
   const held = items.filter((x) => x.register?.held !== false), over = held.filter((x) => x.phase === "over").length, taken = held.flatMap((x) => (x.register ? [x.register] : [])), here = taken.reduce((n, r) => n + r.here, 0), of = taken.reduce((n, r) => n + r.of, 0);
   const rows: [string, string][] = held.length ? [[`${over} of ${held.length}`, held.length === 1 ? "class done today" : "classes done today"], ...(of ? [[`${here} of ${of}`, "students came"] as [string, string]] : [])] : [[String(students), students === 1 ? "student" : "students"]];
-  return <dl className="flex w-full flex-wrap gap-x-8 gap-y-4 text-left sm:flex-col sm:border-l sm:border-white/25 sm:pl-7">{rows.map(([n, what]) => <div key={what} className="flex flex-col-reverse"><dt>{what}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{n}</dd></div>)}</dl>;
+  return <dl className="flex w-full flex-wrap gap-x-8 gap-y-4 text-left @xl:flex-col @xl:border-l @xl:border-white/25 @xl:pl-7">{rows.map(([n, what]) => <div key={what} className="flex flex-col-reverse"><dt>{what}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{n}</dd></div>)}</dl>;
 }
 
 /** Seven days from today. Days with something on them name it on wide screens and show dots on phones. */

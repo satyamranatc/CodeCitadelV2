@@ -5,6 +5,7 @@ import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { Cards, Path, PlaceCard } from "@/components/institute";
 import { pageUrl } from "@/components/teacher-picker";
+import { Shortcuts } from "@/components/shortcuts";
 import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Ring, Row, Section, type Tone } from "@/components/ui";
 import { plural } from "@/lib/format";
 import type { ReadyUser } from "@/lib/session";
@@ -56,6 +57,7 @@ export async function ManagementHome({ user, teacher }: { user: ReadyUser; teach
     <>
       <PageHeader title={greeting(user.name)} lead="How the institute is doing, teacher by teacher."><LinkButton href="/share"><Share />Share with students</LinkButton></PageHeader>
       {three}
+      <Shortcuts role={user.role} className="mb-10" />
       <div className="mb-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Section title="Needs a look">{todo.length ? <List>{todo.map(([n, title, sub, href, tone]) => <Row key={title} href={href} lead={<span className={`num grid size-11 shrink-0 place-items-center rounded-xl text-lg font-semibold ${tone}`}>{n}</span>} title={title} sub={sub} />)}</List> : <Empty title="All calm today">Nothing is waiting for you.</Empty>}</Section>
         {graph}

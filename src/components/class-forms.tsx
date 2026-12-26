@@ -8,10 +8,10 @@ import { Button, Check, Field } from "./ui";
 type Option = { id: string; name: string };
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-export function JoinClass() {
+export function JoinClass({ variant }: { variant?: "secondary" }) {
   const { pending, run } = useAction(); const router = useRouter();
   return (
-    <Modal title="Join a class" trigger={<Button>Join a class</Button>}>{(close) => (
+    <Modal title="Join a class" trigger={<Button variant={variant}>Join a class</Button>}>{(close) => (
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => joinClass({ code: text(f, "code") }), (d) => { close(); if (d) router.push(`/classes/${d.id}`); }); }}>
         <Field label="Class code" hint="Six letters and numbers, from your teacher."><input name="code" required autoFocus autoComplete="off" maxLength={12} className="field text-xl font-medium tracking-[0.2em] uppercase" /></Field>
         <Button type="submit" disabled={pending}>Join class</Button>
