@@ -1,6 +1,6 @@
 import "server-only";
 import { UserError } from "@/lib/action";
-import { AiBusy } from "@/lib/ai";
+import { AiBusy, groqKeys } from "@/lib/ai";
 import { VOICES, type Lang, type Voice } from "@/lib/career";
 
 const EXT: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3" };
@@ -14,24 +14,45 @@ const HEARD: Record<Lang, Try[]> = {
   hinglish: [{ model: "whisper-large-v3", language: "en", style: true }, { model: "whisper-large-v3-turbo", language: "hi", style: false }],
 };
 
-/** Turns a spoken answer into text with Whisper on Groq. The recording is passed on and never kept. */
-export async function hear(audio: File, hint: string, lang: Lang) {
+/** Nobody could be heard in it. No fault of anything, so it is worth asking them to say it again. */
+export class Unheard extends UserError {}
+/** One recording to one model. The backup key takes over when the first is full or refused. */
+async function whisper(model: string, form: () => FormData, ms: number) {
+  let res: Response | null = null;
+  for (const key of groqKeys()) {
+    res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form(), signal: AbortSignal.timeout(ms) }).catch(() => null);
+    if (res?.ok) return res;
+    console.warn("[hear]", model, res?.status);
+    if (!res || ![401, 403, 429].includes(res.status)) break; // another key wouldn't help
+  }
+  return res;
+}
+
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+/** In noise Whisper reads our own hint back, from its beginning. Nobody starts an answer with the same three words. */
+const echoes = (text: string, hint: string) => { const t = bare(text); return t.split(" ").length >= 3 && bare(hint).startsWith(t); };
+
+/** Turns speech into text with Whisper on Groq. `scene` is a sentence that says who talks about what. The recording is passed on and never kept. */
+export async function hear(audio: File, scene: string, lang: Lang) {
   const type = audio.type.split(";")[0]!.trim(), ext = EXT[type];
   if (!ext) throw new UserError("This browser records in a format we can't read. Type your answer instead.");
   if (audio.size < 1000) throw new UserError("Nothing was recorded. Check your microphone and try again.");
   if (audio.size > 4 * 1024 * 1024) throw new UserError("That recording is too long. Keep answers under three minutes.");
+  // Names of things it should expect. Whisper copies the style of this text, so it is a plain sentence.
+  const hint = lang === "hinglish" ? "Haan, toh maine apne project mein ye use kiya tha, kyunki wahan zaroorat thi." : scene.slice(0, 600);
   let busy = false;
   for (const { model, language, style } of HEARD[lang]) {
-    const form = new FormData();
-    form.set("file", new File([audio], `answer.${ext}`, { type })); form.set("model", model); form.set("language", language); form.set("response_format", "verbose_json"); form.set("temperature", "0");
-    // Names of things it should expect. Whisper copies the style of this text, so it is a plain sentence.
-    if (style) form.set("prompt", lang === "hinglish" ? "Haan, toh maine apne project mein ye use kiya tha, kyunki wahan zaroorat thi." : `An interview answer about ${hint}.`.slice(0, 600));
-    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, body: form, signal: AbortSignal.timeout(25_000) }).catch(() => null);
-    if (!res?.ok) { busy ||= res?.status === 429; console.warn("[hear]", model, res?.status); continue; }
+    const res = await whisper(model, () => {
+      const form = new FormData();
+      form.set("file", new File([audio], `answer.${ext}`, { type })); form.set("model", model); form.set("language", language); form.set("response_format", "verbose_json"); form.set("temperature", "0");
+      if (style) form.set("prompt", hint);
+      return form;
+    }, 25_000);
+    if (!res?.ok) { busy ||= res?.status === 429; continue; }
     const r = (await res.json()) as { text?: string; duration?: number; segments?: { text: string; no_speech_prob: number; avg_logprob: number }[] };
-    // In silence Whisper makes up a polite phrase. Parts it doubts were speech at all are left out.
-    const text = (r.segments ? r.segments.filter((s) => !(s.no_speech_prob > 0.6 && s.avg_logprob < -0.4)).map((s) => s.text).join("") : (r.text ?? "")).trim();
-    if (!/[\p{L}\p{N}]/u.test(text)) throw new UserError("We couldn't hear an answer. Move closer to the microphone and try again.");
+    // In silence Whisper makes up a polite phrase. Parts it doubts were speech at all are left out, and so are plain guesses, which it scores under -1.
+    const text = (r.segments ? r.segments.filter((s) => !(s.no_speech_prob > 0.6 && s.avg_logprob < -0.4) && s.avg_logprob > -1).map((s) => s.text).join("") : (r.text ?? "")).trim();
+    if (!/[\p{L}\p{N}]/u.test(text) || (style && echoes(text, hint))) throw new Unheard("We couldn't hear an answer. Move closer to the microphone and try again.");
     return { text, seconds: Math.round(r.duration ?? 0) };
   }
   throw new (busy ? AiBusy : UserError)(busy ? "Too many people are speaking at once. Try again in a minute, or type your answer." : "Your answer couldn't be turned into text. Try again, or type it.");
@@ -40,10 +61,8 @@ export async function hear(audio: File, hint: string, lang: Lang) {
 /** What is said in a community video, in any language, so it can be checked like a post. Empty when nobody speaks. */
 export async function heardIn(mp3: Buffer) {
   for (const model of ["whisper-large-v3-turbo", "whisper-large-v3"]) {
-    const form = new FormData();
-    form.set("file", new File([new Uint8Array(mp3)], "video.mp3", { type: "audio/mpeg" })); form.set("model", model); form.set("response_format", "verbose_json"); form.set("temperature", "0");
-    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, body: form, signal: AbortSignal.timeout(20_000) }).catch(() => null);
-    if (!res?.ok) { console.warn("[hear]", model, res?.status); continue; }
+    const res = await whisper(model, () => { const form = new FormData(); form.set("file", new File([new Uint8Array(mp3)], "video.mp3", { type: "audio/mpeg" })); form.set("model", model); form.set("response_format", "verbose_json"); form.set("temperature", "0"); return form; }, 20_000);
+    if (!res?.ok) continue;
     const r = (await res.json()) as { segments?: { text: string; no_speech_prob: number; avg_logprob: number }[] };
     return (r.segments ?? []).filter((s) => !(s.no_speech_prob > 0.6 && s.avg_logprob < -0.4)).map((s) => s.text).join("").trim();
   }

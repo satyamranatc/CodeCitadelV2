@@ -13,6 +13,6 @@ export async function POST(req: Request, { params }: RouteContext<"/api/career/i
     if (!d || d.status !== "active") throw new UserError("This interview has ended.");
     if (!(audio instanceof File)) throw new UserError("Nothing was recorded. Try again.");
     await rateLimit("hear", user.id, 240, 3600);
-    return hear(audio, `${d.role}, ${d.turns.at(-1)!.topic}`, d.lang ?? "english");
+    return hear(audio, `An interview answer about ${d.role}, ${d.turns.at(-1)!.topic}.`, d.lang ?? "english");
   });
 }

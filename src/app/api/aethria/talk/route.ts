@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { api, refuseOtherSites, UserError } from "@/lib/action";
-import { ASK_CHARS, RECALL, SCENE_CHARS, TURN_CHARS } from "@/lib/companion";
+import { ASK_CHARS, RECALL, SCENE_CHARS, sceneOf, TURN_CHARS } from "@/lib/companion";
 import { orderIn } from "@/lib/orders";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
-import { hear } from "@/server/career/speech";
+import { hear, Unheard } from "@/server/career/speech";
 import { inExam } from "@/server/community";
 import { answerInPerson } from "@/server/companion";
 export const maxDuration = 60;
@@ -18,9 +18,10 @@ const MOST_PHOTO = 1_500_000;
 /**
  * One turn of a talk with Aethria: a recording or typed words go in. Two lines of JSON come back, each as soon as it is known: first what was heard,
  * then what Aethria says and does. When it was an order, such as "come to my hand", the page follows it by itself and the AI isn't asked. Nothing of it is saved.
+ * Words that come along with a recording are the browser's guess at it. They are used only when Whisper has none.
  */
 export async function POST(req: Request) {
-  let answer: (() => ReturnType<typeof answerInPerson> | Promise<{ heard: string; order: true }>) | null = null, heard = "";
+  let answer: (() => ReturnType<typeof answerInPerson> | Promise<{ heard: string; order?: true; unheard?: true }>) | null = null, heard = "";
   const refused = await api(async () => {
     refuseOtherSites(req);
     const user = await requireUser();
@@ -32,7 +33,12 @@ export async function POST(req: Request) {
       if (!data || data[0] !== 0xff || data[1] !== 0xd8) throw new UserError("That picture can't be read. Take it again.");
       photo = { data, kind: ask.kind };
     }
-    if (audio instanceof File) { await rateLimit("in-person-hear", user.id, 90, 3600); text = (await hear(audio, ask.topic || "a doubt in programming or studies", ask.lang)).text.slice(0, ASK_CHARS); }
+    if (audio instanceof File) {
+      await rateLimit("in-person-hear", user.id, 240, 3600);
+      text = await hear(audio, sceneOf(ask.topic), ask.lang).then((h) => h.text.slice(0, ASK_CHARS), (e) => { if (ask.text || e instanceof Unheard) return ask.text; throw e; });
+      // A cough or a chair. The page listens once more.
+      if (!text && !photo) { answer = async () => ({ heard: "", unheard: true as const }); return; }
+    }
     if (!text && !photo) throw new UserError("I didn't catch that. Say it once more?");
     heard = text; answer = audio instanceof File && !photo && orderIn(text) ? async () => ({ heard: text, order: true as const }) : () => answerInPerson({ user, mode: ask.mode, topic: ask.topic, lang: ask.lang, text, history: ask.history, scene: ask.scene, photo });
   });

@@ -579,6 +579,8 @@ microphone --> /api/aethria/talk --> Whisper --> line 1: what was heard
         line 2: the page follows it       rules + Notes chapter + AI --> line 2: words, a movement, a lesson, a question
 ```
 
+The microphone works as in the practice interview. A pause ends the turn (2.2 seconds in a chat, 3.2 in a lesson or a quiz), and the last second is counted down. While somebody talks the words come from the browser, and on phones from `/api/aethria/hear` at each pause. When nothing follows that pause, those words are answered at once, without a second recording. The browser's words are only a preview: they are followed for fixed orders such as "stop", and answered only when Whisper can't be had. After a cough it says so and listens again, twice at most.
+
 ### Privacy
 
 The live picture is looked at only on the device. A picture is sent only when somebody presses **Take the picture** or **Guess what it is**. It is checked, read once and not kept. Talks are not saved.

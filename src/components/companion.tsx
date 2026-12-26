@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import type { Lang } from "@/lib/career";
 import { showAt, unfold, type Beat, type Lesson, type MapNode } from "@/lib/board";
 import type { Classroom } from "@/lib/classroom";
-import { COMPANION_MODES, COMPANION_TOPICS, helloFor, recentTurns, type CompanionMode, type CompanionReply, type CompanionTurn } from "@/lib/companion";
+import { ASK_CHARS, COMPANION_MODES, COMPANION_TOPICS, helloFor, recentTurns, type CompanionMode, type CompanionReply, type CompanionTurn } from "@/lib/companion";
+import { QUIET, SILENT } from "@/lib/ear";
 import type { Sign } from "@/lib/hands";
 import { labOf, lessonOfLab } from "@/lib/lab";
-import { orderIn, type Order } from "@/lib/orders";
+import { isPlain, orderIn, type Order } from "@/lib/orders";
 import { makeHold, makeNod, onScreen, type Dot, type Sight } from "@/lib/sight";
 import type { ThingName } from "@/lib/things";
 import { AethriaMascot } from "./aethria-mascot";
@@ -22,8 +23,7 @@ import { ArrowLeft, ArrowRight, Camera, ImagePlus, Keyboard, Mic, RefreshCw, Sen
 import Link from "./link";
 import { Button, cx } from "./ui";
 import { useAethriaVoice } from "./use-aethria-voice";
-import { useCaptions } from "./use-captions";
-import { useRecorder } from "./use-media";
+import { useHearing, writeDown, type Said } from "./use-hearing";
 
 const FIRST: Seen = { way: "studio", phase: "stage", line: "", tall: "", away: 0, lost: false };
 const PILL = "pointer-events-auto rounded-full border border-line bg-surface/90 text-ink shadow-sm backdrop-blur-md transition-[background-color,scale] duration-150 hover:bg-surface active:scale-95";
@@ -58,10 +58,10 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
   const [menu, setMenu] = useState(false), [play, setPlay] = useState<PlayName | null>(null), [framing, setFraming] = useState(false), [sight, setSight] = useState<SightEngine | null>(null), [eyes, setEyes] = useState<SightState>("loading"), [sign, setSign] = useState<Sign | "">(""), [tour, setTour] = useState<"" | "soon" | "on">(""), [halo, setHalo] = useState(false);
   // The board: a lesson, the beat it is at, what is written under it, and where everything stands. `stack` has the lessons that a question interrupted.
   const [lesson, setLesson] = useState<Lesson | null>(null), [beat, setBeat] = useState(0), [playing, setPlaying] = useState(false), [ended, setEnded] = useState(false), [caption, setCaption] = useState(""), [laid, setLaid] = useState<Classroom | null>(null), [stack, setStack] = useState<{ lesson: Lesson; beat: number }[]>([]), targetRef = useRef<(() => { x: number; y: number } | null) | null>(null), labRef = useRef<LabModel | null>(null);
-  const [subject, setSubject] = useState<string>(), [wanted, setWanted] = useState<{ things: ThingName[]; thrown: boolean; at: number } | null>(null), words = useRef("");
+  const [subject, setSubject] = useState<string>(), [wanted, setWanted] = useState<{ things: ThingName[]; thrown: boolean; at: number } | null>(null);
   const sound = useSyncExternalStore(watchSound, soundOn, () => true), mic = useRef<HTMLSpanElement>(null);
   // What the callbacks of the microphone, the voice and the camera need long after they were made. A new `round` makes every older one stale.
-  const now = useRef({ round: 0, turns: [] as CompanionTurn[], greeted: false, typing: false, again: "" }), api = useRef({ greet: () => {}, stopTalking: () => {}, sign: (_: Sight, __: number) => {}, key: (_: KeyboardEvent) => {} });
+  const now = useRef({ round: 0, turns: [] as CompanionTurn[], greeted: false, typing: false, again: "", blanks: 0 }), api = useRef({ greet: () => {}, stopTalking: () => {}, sign: (_: Sight, __: number) => {}, key: (_: KeyboardEvent) => {} });
 
   useEffect(() => {
     let over = false, made: Room | null = null;
@@ -75,22 +75,37 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
 
   /* ---- Talking. It speaks, then listens, then thinks, and round again until something stops it. ---- */
   const voice = useAethriaVoice((n) => room.current?.voice(n)), { hush, say, wake } = voice;
-  const recorder = useRecorder({ patience: mode === "talk" ? 1600 : 2200, level: (n) => { if (mic.current) mic.current.style.transform = `scale(${(1 + n * 0.7).toFixed(2)})`; }, done: (audio) => { captions.stop(); const o = orderIn(words.current); if (audio && o) { follow(o, words.current); return; } if (audio) void ask({ audio }); else rest("Tap the microphone when you want to talk."); } }), { finish } = recorder;
-  const captions = useCaptions(lang, (t) => { words.current = t; setSaid(t); if (lesson) setCaption(t); }), { stop: noCaptions } = captions;
-  const cut = useCallback(() => { now.current.round++; finish(false); noCaptions(); hush(); return now.current.round; }, [finish, noCaptions, hush]);
-  const rest = (words = "") => { cut(); setPhase("resting"); setWhy(words); setSaid(""); room.current?.poise("rest"); };
+  const hearing = useHearing({
+    // A chat moves on sooner. An answer to a question needs time to think, as in the interview.
+    lang, patience: mode === "talk" ? 2200 : QUIET.end, write: (audio) => writeDown("/api/aethria/hear", audio, { lang, topic: mode === "talk" ? "" : topic.trim() }),
+    level: (n) => { if (mic.current) mic.current.style.transform = `scale(${(1 + n * 0.7).toFixed(2)})`; },
+    words: (t) => { setWhy(""); setSaid(t); if (lesson) setCaption(t); }, done: (s) => void spoken(s),
+  }), { finish, drop } = hearing;
+  const cut = useCallback(() => { now.current.round++; drop(); hush(); return now.current.round; }, [drop, hush]);
+  const rest = (words = "") => { cut(); setPhase("resting"); setWhy(words); setSaid(""); if (lesson && words) setCaption(words); room.current?.poise("rest"); };
   async function speak(words: string, then: "listen" | "rest" = "listen") {
     const round = cut(); setPhase("speaking"); setWhy(""); room.current?.poise("talk");
     const heard = await say(words); if (!heard || now.current.round !== round) return;
     if (then === "listen" && !now.current.typing) void listen(); else rest();
   }
-  async function listen() {
-    const round = cut(); setSaid(""); setWhy(""); setPlaying(false); words.current = "";
+  async function listen(hint = "") {
+    const round = cut(); setSaid(""); setWhy(hint); setPlaying(false);
     if (!brain) return rest("Aethria can’t talk yet, because the AI isn’t switched on. The games and the board work.");
-    const ok = Boolean(window.MediaRecorder && navigator.mediaDevices) && (await recorder.ready()); if (now.current.round !== round) return;
+    const ok = Boolean(window.MediaRecorder && navigator.mediaDevices) && (await hearing.ready()); if (now.current.round !== round) return;
     if (!ok) { now.current.typing = true; setTyping(true); return rest("The microphone is blocked. Allow it in your browser, or type here."); }
-    setPhase("listening"); room.current?.poise("listen"); if (lesson) setCaption("Go on, I’m listening."); void recorder.start(); captions.start();
+    setPhase("listening"); room.current?.poise("listen"); if (lesson) setCaption(hint || "Go on, I’m listening."); void hearing.start();
   }
+  /** They have finished. A plain order is followed at once, and everything else is answered from what Whisper wrote down. */
+  async function spoken(s: Said | null) {
+    if (!s) return rest("Tap the microphone when you want to talk.");
+    const o = orderIn(s.guess); if (o && isPlain(o)) return follow(o, s.guess);
+    const round = now.current.round; setPhase("thinking"); room.current?.poise("think");
+    const early = await s.early; if (now.current.round !== round) return;
+    if (early && !early.text && !early.message) return missed();
+    if (early?.text) void ask({ text: early.text.slice(0, ASK_CHARS), spoken: true }); else void ask({ audio: s.audio, text: s.guess.slice(0, ASK_CHARS) });
+  }
+  /** A cough or a chair. It listens again by itself, but not for ever. */
+  const missed = () => { if (now.current.blanks++ < 2) void listen("I didn’t catch that. Say it once more."); else { now.current.blanks = 0; rest("I can’t hear you well. Come closer to the microphone, then tap it."); } };
 
   /* ---- Teaching at the board ---- */
   /** Says one beat after the other, until something stops it. Our own lessons use the browser's voice, so a long one costs nothing. */
@@ -134,18 +149,19 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
       case "play": if (lesson) closeLesson(); if (o.name === "lab") { rest(); setMenu(true); } else { setSubject(o.subject); start(o.name); } break;
     }
   }
-  interface Ask { audio?: Blob; text?: string; photo?: Blob; kind?: "photo" | "drawing"; /** Not an order any more: it goes to the AI. */ asked?: boolean }
-  async function ask({ audio, text = "", photo, kind = "photo", asked = false }: Ask) {
-    const order = text && !photo && !asked ? orderIn(text) : null; if (order) { follow(order, text); return; }
+  interface Ask { audio?: Blob; text?: string; photo?: Blob; kind?: "photo" | "drawing"; /** Not an order any more: it goes to the AI. */ asked?: boolean; /** Said and not typed, so a short answer is an answer. */ spoken?: boolean }
+  async function ask({ audio, text = "", photo, kind = "photo", asked = false, spoken = false }: Ask) {
+    const order = text && !audio && !photo && !asked ? orderIn(text) : null; if (order) { follow(order, text); return; }
     // A few words that are no answer to anything are most likely the name of a topic.
-    if (text && !audio && !photo && !asked && mode !== "viva" && text.split(/\s+/).length <= 3 && !/\?\s*$/.test(reply?.reply ?? "")) { void teach(text, text); return; }
+    if (text && !audio && !photo && !asked && !spoken && mode !== "viva" && text.split(/\s+/).length <= 3 && !/\?\s*$/.test(reply?.reply ?? "")) { void teach(text, text); return; }
     const round = cut(), n = now.current; setPlaying(false); setPhase("thinking"); setWhy(""); if (text) setSaid(text); if (lesson) setCaption(text || "Let me think."); room.current?.poise("think");
     const on = lesson && showAt(lesson, beat), scene = lesson ? `A lesson called "${lesson.title}" (${on?.kind === "map" ? "a mind map" : on?.kind === "model" ? "a 3D model they can hold" : on?.kind === "run" ? "an algorithm, step by step" : "a drawing"}). It just said: ${lesson.beats[beat]?.say ?? ""}`.slice(0, 400) : "";
     const form = new FormData(); form.set("ask", JSON.stringify({ mode, topic: mode === "talk" ? "" : topic.trim(), lang, text, kind, scene, history: recentTurns(n.turns) })); if (audio) form.set("audio", audio); if (photo) form.set("photo", photo, "photo.jpg");
     const r = await fetch("/api/aethria/talk", { method: "POST", body: form }).catch(() => null);
     // What was heard comes first, so they see at once that they were understood.
-    const got = (await lines(r, (l) => { if (n.round === round && typeof l.heard === "string" && l.heard) { setSaid(l.heard); if (lesson) setCaption(l.heard); } }).catch(() => null)) as (CompanionReply & { message?: string; order?: boolean }) | null;
+    const got = (await lines(r, (l) => { if (n.round === round && typeof l.heard === "string" && l.heard) { setSaid(l.heard); if (lesson) setCaption(l.heard); } }).catch(() => null)) as (CompanionReply & { message?: string; order?: boolean; unheard?: boolean }) | null;
     if (n.round !== round) return;
+    if (got?.unheard) return missed(); n.blanks = 0;
     const told = got?.order ? orderIn(got.heard) : null; if (told) { follow(told, got!.heard); return; }
     if (lesson && !got?.reply) { setPhase("resting"); room.current?.poise("rest"); setCaption(got?.message ?? "Couldn’t reach the server. Check your connection, then try again."); return; }
     if (!r?.ok || !got?.reply) return rest(got?.message ?? "Couldn’t reach the server. Check your connection, then try again.");
@@ -260,7 +276,7 @@ export function Companion({ firstName, brain, topic: given }: { firstName: strin
   };
   const canSee = Boolean(sight), camera = seen.way !== "studio", needsFloor = seen.phase === "search" || seen.phase === "aim";
   const guide = seen.lost ? "Hold on. Move your phone slowly, so it finds its place again." : seen.phase === "search" ? (seen.way === "xr" ? "Point your phone at the floor and move it slowly." : "Point your phone at the floor, a few steps away.") : seen.phase === "aim" ? "Tap to let Aethria in." : seen.tall || (tour === "soon" ? "Look at the camera, and stay in the picture." : sign ? SIGNS[sign] : camera && canSee && eyes === "loading" ? "Aethria is opening its eyes" : camera && canSee && eyes === "failed" ? "Aethria can’t see your hands on this device. Talking works as usual." : "");
-  const status = phase === "speaking" ? "Aethria is talking" : phase === "thinking" ? "Aethria is thinking" : phase === "listening" ? "Go on, I’m listening" : typing ? "" : "Tap to talk";
+  const status = phase === "speaking" ? "Aethria is talking" : phase === "thinking" ? "Aethria is thinking" : phase === "listening" ? (hearing.ending !== null ? `Sending in ${hearing.ending}. Keep talking to add more.` : !said && hearing.seconds >= SILENT.hint ? "I can’t hear you. Is your microphone on?" : "Go on, I’m listening") : typing ? "" : "Tap to talk";
 
   const talk = <span className="relative grid place-items-center"><span ref={mic} aria-hidden className={cx("absolute inset-0 rounded-full bg-brand-pale transition-transform duration-75", phase !== "listening" && "opacity-0")} />
     <button type="button" aria-label={phase === "listening" ? "I have finished" : phase === "speaking" ? "Stop Aethria and talk" : "Talk"} disabled={phase === "thinking"} onClick={() => { wake(); if (phase === "listening") finish(); else void listen(); }} className={cx("pointer-events-auto relative grid place-items-center rounded-full bg-brand text-on-brand shadow-sm transition-[background-color,scale] duration-150 hover:bg-brand-strong active:scale-95 disabled:opacity-60", teaching ? "size-14" : "size-16")}>{phase === "listening" ? <span aria-hidden className="size-5 rounded-sm bg-current" /> : <Mic className="size-7" aria-hidden />}</button></span>;

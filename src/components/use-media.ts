@@ -26,10 +26,10 @@ export function useCamera() {
 interface RecorderCalls {
   /** How loud it is, from 0 to 1, many times a second. */
   level: (n: number) => void;
-  /** The finished recording, or null when nobody spoke. */
-  done: (audio: Blob | null, seconds: number) => void;
-  /** A pause: everything said so far, for showing the words while they go on. */
-  part?: (audio: Blob) => void;
+  /** The finished recording, or null when nobody spoke. `whole` when the last `part` already had all of it. */
+  done: (audio: Blob | null, seconds: number, whole: boolean) => void;
+  /** Everything said so far, for showing the words while they go on. It comes at each pause, and now and then between them. */
+  part?: (audio: Blob, paused: boolean) => void;
   /** Milliseconds until the answer is sent because they have stopped talking, or null when they go on. */
   ending?: (ms: number | null) => void;
   /** How much silence means that they have finished, in milliseconds. A chat moves on sooner than an interview. */
@@ -69,7 +69,7 @@ export function useRecorder(wanted: RecorderCalls) {
       // At each pause, and now and then while they go on without one.
       sent ||= Date.now();
       if (now.quiet < QUIET.pause) shown = false;
-      if ((now.quiet >= QUIET.pause && !shown) || Date.now() - sent > 6000) { shown = now.quiet >= QUIET.pause; sent = Date.now(); if (parts.length) calls.current.part?.(all()); }
+      if ((now.quiet >= QUIET.pause && !shown) || Date.now() - sent > 6000) { shown = now.quiet >= QUIET.pause; sent = Date.now(); if (parts.length) calls.current.part?.(all(), shown); }
       if (now.quiet >= end) { if (r.state === "recording") r.stop(); }
       else if (now.quiet >= QUIET.warn) { counting = true; calls.current.ending?.(end - now.quiet); }
       else if (counting) { counting = false; calls.current.ending?.(null); }
@@ -80,7 +80,7 @@ export function useRecorder(wanted: RecorderCalls) {
       clearInterval(timer); clearInterval(tick); source.disconnect(); recorder.current = null; ear.current = null; calls.current.level(0); calls.current.ending?.(null);
       mic.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
       setRecording(false);
-      if (keep.current) calls.current.done(spoke ? all() : null, Math.round((Date.now() - began) / 1000));
+      if (keep.current) calls.current.done(spoke ? all() : null, Math.round((Date.now() - began) / 1000), shown);
     };
     keep.current = true; recorder.current = r; setSeconds(0); setRecording(true); r.start(500);
   }, [ready]);

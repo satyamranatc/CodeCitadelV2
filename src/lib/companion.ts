@@ -29,6 +29,9 @@ export interface CompanionReply {
 export const RECALL = 8, TURN_CHARS = 700, ASK_CHARS = 1500, SCENE_CHARS = 500;
 export const recentTurns = (turns: CompanionTurn[]) => turns.slice(-RECALL).map((t) => ({ who: t.who, text: t.text.slice(0, TURN_CHARS) }));
 
+/** Tells Whisper what it is about to hear, so that names and terms are written the way they are here. */
+export const sceneOf = (topic: string) => `A student talks with Aethria about ${topic || "programming and studies"}.`;
+
 /** In Hinglish the voice needs Hindi in its own letters. Aethria never calls itself he or she. */
 const HELLO: Record<Lang, Record<CompanionMode, [show: string, say: string]>> = {
   english: {

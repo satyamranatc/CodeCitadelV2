@@ -18,7 +18,7 @@ const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-
 const LIGHT_MODELS = GROQ_MODELS.toReversed();
 const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
 
-const groqKeys = () => [...new Set([process.env.GROQ_API_KEY, process.env.GROQ_API_KEY_BACKUP, process.env.GROQ_API_KEY_2].flatMap((v) => (v ?? "").split(",")).map((k) => k.trim()).filter(Boolean))];
+export const groqKeys = () => [...new Set([process.env.GROQ_API_KEY, process.env.GROQ_API_KEY_BACKUP, process.env.GROQ_API_KEY_2].flatMap((v) => (v ?? "").split(",")).map((k) => k.trim()).filter(Boolean))];
 
 export const aiConfigured = () => Boolean(groqKeys().length || process.env.GEMINI_API_KEY);
 

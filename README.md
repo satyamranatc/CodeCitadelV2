@@ -158,8 +158,8 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 
 - **Resume.** A PDF or .docx is read in memory (`extract.ts`) and only its text is saved. Emails and phone numbers are removed before the text goes to Groq. Corrections that don't quote the resume, or that add numbers it never had, are dropped.
 - **Interview.** `/interview/[id]` is a full-window room. An answer is saved before the AI is asked about it, so a busy AI never loses one, and a reload goes on from the same question. Marks stay hidden until the report.
-- **Voice.** Speech becomes text with Whisper on Groq, and the recording isn't kept. Questions are read by Cartesia (about one credit a character), or by the browser if `CARTESIA_API_KEY` is missing or used up. The camera picture stays in the browser and is never judged.
-- **Limits.** Groq's free plan allows 8,000 tokens a minute per model for the whole organisation. A few people can practise at once; a full class needs its paid plan.
+- **Voice.** Speech becomes text with Whisper on Groq, and the recording isn't kept. The speaking coach and Aethria listen the same way (`src/components/use-hearing.ts`): the words on screen while somebody talks are only a preview, and Whisper's are the ones that count. Noise, and Whisper reading its own hint back, count as nothing said. Questions are read by Cartesia (about one credit a character), or by the browser if `CARTESIA_API_KEY` is missing or used up. The camera picture stays in the browser and is never judged.
+- **Limits.** Groq's free plan allows 8,000 tokens a minute per model for the whole organisation, and 10 recordings a minute with each of the two Whisper models. `GROQ_API_KEY_BACKUP` helps with both when it belongs to another organisation. When Whisper is full, the browser's own words are used where it has any. A few people can practise at once; a full class needs its paid plan.
 
 Ids in `resumes` and `interviews` start with the owner's id. Career is closed while a student's exam runs.
 

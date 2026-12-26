@@ -11,6 +11,9 @@ export type Order =
   | { do: "come" | "home" | "around" | "hide" | "stop" | "next" | "back" | "again" | "portal" | "board-away" | "apart" | "together" | "clear" | "catch" | "photo" } | { do: "act"; act: ActName } | { do: "summon"; things: ThingName[]; thrown: boolean }
   | { do: "lab"; id: string } | { do: "play"; name: "quiz" | "catch" | "copy" | "draw" | "hold" | "chase" | "portal" | "summon" | "lab"; subject?: string } | { do: "teach"; topic: string; /** A question. When we have nothing on it ourselves, it is asked as it was said. */ asked?: boolean };
 
+/** Orders that are the same few words each time. The others name a topic or a thing, which the browser often mishears, so they wait for Whisper. */
+export const isPlain = (o: Order) => !["teach", "summon", "lab", "play"].includes(o.do);
+
 const SHOW = /\b(show|bring|give|get|call|summon|create|make|open|put|throw|toss|want|dikha\w*|lao|la do|de do|dedo|bana\w*|bula\w*|phe?nk\w*|chahiye)\b|दिखा|लाओ|ला दो|दे दो|बना|बुला|फेंक|चाहिए/i, THROW = /\b(throw|toss|phe?nk\w*|play catch)\b|फेंक/i;
 const LEARN = /^(?:(?:ok|okay|hey|hi|please|aethria|accha|achha|so|now|ab)[ ,]+)*(?:can you |could you |will you |i want to |i wanna |mujhe )?(?:(?:let ?'?s |let us )?(?:learn|study|understand)(?: about)?|teach(?: me)?(?: about)?|(?:draw|make|create|show|show me|give me)(?: me)?(?: an?| the)? (?:mind ?map|diagram|flow ?chart)(?: of| for| about| on)?|explain(?: me)?(?: about)?|samjhao|sikhao)\s+(?:the |a |an |about |this |how )*(.{2,70}?)(?: to me| please| now)*[.!?]*$/i;
 const LEARN_HI = /^(?:(?:mujhe|mereko|hume|humein|aethria|please|accha)\s+)*(.{2,60}?)\s+(?:ke baare mein |ke bare mein |ke baare me |ke bare me )?(?:samjhao|samjha do|samjhaiye|sikhao|sikha do|sikhaiye|padhao|padha do|bata do|batao|bataiye)[.!]*$/i, LEARN_DEV = /^(?:मुझे\s+)?(.{2,60}?)\s+(?:के बारे में\s+)?(?:समझाओ|समझा दो|समझाइए|सिखाओ|सिखा दो|सिखाइए|पढ़ाओ|बताओ|बताइए)[।.!]*$/;
