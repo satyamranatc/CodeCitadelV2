@@ -221,6 +221,12 @@ export async function finalize(attemptId: string, reason: "student" | "time" | "
   throw new UserError("Your answers are still saving. Try submitting again.");
 }
 
+/** The exam with whether a classmate is still inside their own time, which can last past the closing time. Only asked when the answers depend on it. */
+export async function withWriting(exam: ExamDoc): Promise<ExamDoc & { writing: boolean }> {
+  if (exam.answerVisibility !== "after-close" || exam.answersOpen || examPhase(exam) !== "closed") return { ...exam, writing: false };
+  const open = await Attempt.find({ examId: exam._id, status: "in-progress" }).select("startedAt extraMinutes").lean<AttemptDoc[]>();
+  return { ...exam, writing: open.some((a) => !isOverdue(deadlineOf(a, exam.duration))) };
+}
 /** Results open by themselves once everyone who started has submitted. A teacher can open them sooner by closing the exam. */
 export async function closeIfDone(examId: AnyId) {
   const exam = await findExam(String(examId));

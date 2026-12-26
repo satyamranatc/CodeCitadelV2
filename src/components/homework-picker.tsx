@@ -38,4 +38,5 @@ export function PracticePicker({ value, onChange }: { value: string[]; onChange:
     </fieldset>
   );
 }
-export const MarkBySolved = ({ classId, workId, left }: { classId: string; workId: string; left: number }) => <ActionButton variant="secondary" size="sm" action={() => markBySolved({ id: classId, classworkId: workId })} confirm={{ title: `Mark ${plural(left, "student")} now?`, body: "Each one gets the share of the marks they solved. Someone who solved nothing gets 0. You can change any mark afterwards.", cta: "Give marks" }}>Mark the rest</ActionButton>;
+/** `over` is after the due date, when it also marks those who didn't finish. */
+export const MarkBySolved = ({ classId, workId, left, over }: { classId: string; workId: string; left: number; over: boolean }) => <ActionButton variant="secondary" size="sm" action={() => markBySolved({ id: classId, classworkId: workId })} confirm={{ title: `Mark ${plural(left, "student")} now?`, body: `${over ? "Each one gets the share of the marks they solved. Someone who solved nothing gets 0." : "Everyone who finished gets full marks."} SQL, pandas and design answers are checked on the student’s own screen, so open a few and read them first. You can change any mark afterwards.`, cta: "Give marks" }}>{over ? "Mark the rest" : "Mark who finished"}</ActionButton>;

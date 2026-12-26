@@ -8,7 +8,7 @@ import { badWord } from "@/lib/clean-words";
 import { GESTURES, type CompanionMode, type CompanionReply, type CompanionTurn } from "@/lib/companion";
 import { findChapters } from "@/lib/find-chapters";
 import { isReady, SUBJECTS } from "@/lib/notes";
-import { rateLimit } from "@/lib/rate-limit";
+import { aiDay, rateLimit } from "@/lib/rate-limit";
 import { HINGLISH, LIMITS, WHO } from "./aethria";
 import { beatsOf, howToShow, showSchema } from "./show";
 
@@ -71,7 +71,7 @@ export async function answerInPerson({ user, mode, topic, lang, text, history, s
   const plain: CompanionReply = { heard: text, reply: "", say: "", act: "none", board: null, lesson: null, check: null, read: [] };
   // Never kept waiting by a limit, and never left to the AI.
   if (inCrisis(text)) { const reply = `I'm really glad you told me. That sounds very heavy to carry alone. ${CARE}`; return { ...plain, reply, say: reply, act: "hug" }; }
-  await rateLimit("in-person", user.id, TALK_LIMIT.hour, 3600); await rateLimit("in-person-day", user.id, TALK_LIMIT.day, DAY);
+  await rateLimit("in-person", user.id, TALK_LIMIT.hour, 3600); await rateLimit("in-person-day", user.id, TALK_LIMIT.day, DAY); await aiDay(user.id);
   await rateLimit("in-person-all", "all", TALK_LIMIT.everyone, DAY).catch(() => { throw new UserError("I've talked with so many people today that my voice is tired. The games still work, and I'm back tomorrow."); });
   const shows = photo ? (await screenPhoto(z.object({ shows: z.coerce.string().trim().min(4) }), SHOWN, photo.data, "", `Say what this ${photo.kind} shows.`))?.shows.slice(0, 1500) : "";
   if (photo && !shows) throw new UserError("I couldn't make that out. Hold it closer, with more light, and try again.");

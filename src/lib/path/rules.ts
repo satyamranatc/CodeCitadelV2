@@ -7,6 +7,8 @@ export type Done = Record<string, number>;
 export const PASS = 0.6, LEVEL_PASS = 0.66;
 /** How many questions from each chapter come back in the test of its level. */
 export const EACH = 3;
+/** Tries a day at the test of one level, until it is passed. A chapter's test has no limit: it is there to learn from. */
+export const LEVEL_TRIES = 5;
 export const levelKey = (i: number) => `level-${i + 1}`;
 export const passed = (done: Done, key: string) => (done[key] ?? 0) >= (key.startsWith("level-") ? LEVEL_PASS : PASS);
 /** A level opens when the test of the one before is passed, and a chapter when the one before it is. Someone who knows a level already can take its test at once. */

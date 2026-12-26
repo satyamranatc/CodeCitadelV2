@@ -64,13 +64,14 @@ test("homework opens what is locked, hands itself in, and shows its way back", a
   expect((await progressOf(await c.work(w), [asha.id])).of(asha.id).cells.map((x) => x.state)).toEqual(["tried", "done", "none"]);
   expect(await c.sub(w, asha)).toBeNull();
   await solveLogic(first); expect(await judgeDataWork({ id: idIn(sql), code: "SELECT 1 FROM students", checks: Array(12).fill(true) })).toMatchObject({ ok: true, data: { solved: true } });
-  expect(await c.sub(w, asha)).toMatchObject({ status: "returned", grade: 30, auto: true, late: false });
+  // Its SQL ran in the student's own browser, so a teacher looks before there are marks.
+  expect(await c.sub(w, asha)).toMatchObject({ status: "turned_in", grade: null, auto: true, late: false });
   locked = false;
   expect((await answersOf(await c.work(w), asha.id)).get(deep)).toBe("print(1)");
 
   // A question added later makes it unfinished again, and taking it out finishes it again.
   const more = keysOf(1, 0)[0]!, edit = { classworkId: w }; await c.give([first, deep, sql, more], edit); expect(await c.sub(w, asha)).toMatchObject({ status: "draft", grade: null });
-  await c.give([first, deep, sql], { ...edit, points: 10 }); expect(await c.sub(w, asha)).toMatchObject({ status: "returned", grade: 10 });
+  await c.give([first, deep, sql], { ...edit, points: 10 }); expect(await c.sub(w, asha)).toMatchObject({ status: "turned_in", grade: null });
   // The phone app leaves the questions out, which keeps them.
   me = c.teacher; await saveClasswork({ id: c.id, classworkId: w, type: "assignment", title: "Renamed", points: 10, status: "published", dueAt: "" }); expect((await c.work(w)).practice).toHaveLength(3);
   // Marks from a teacher stay, whatever happens to the homework.
@@ -102,7 +103,10 @@ test("designs and data questions count by their own record, and drafts stay priv
   await Design.create({ _id: `${asha.id}:${idIn(design)}`, user: asha.id, task: idIn(design), tries: 1, best: 10, solvedAt: new Date(), at: new Date() } as object);
   await DataLab.create({ _id: `${asha.id}:${idIn(sql)}`, user: asha.id, track: "sql", task: idIn(sql), tries: 3, best: 100, solvedAt: new Date(), at: new Date() } as object);
   expect(await c.sub(w, asha)).toBeNull();
-  await c.give([design, sql], { classworkId: w }); expect(await c.sub(w, asha)).toMatchObject({ auto: true, grade: 30 });
+  await c.give([design, sql], { classworkId: w }); expect(await c.sub(w, asha)).toMatchObject({ auto: true, status: "turned_in", grade: null });
+  // A teacher who has looked gives the marks with one press.
+  me = c.teacher; expect(await markBySolved({ id: c.id, classworkId: w })).toMatchObject({ ok: true, message: "1 student marked" }); expect(await c.sub(w, asha)).toMatchObject({ status: "returned", grade: 30 });
+  expect(await markBySolved({ id: c.id, classworkId: w })).toMatchObject({ ok: false });
 });
 
 test("a notebook keeps itself, is handed in and taken back, and an older app can't empty it", async () => {

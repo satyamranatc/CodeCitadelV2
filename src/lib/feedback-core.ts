@@ -1,17 +1,17 @@
 /** Exam feedback rules with no database or network in them: when it may be shown, what the AI is told, and what we accept back. */
 import { z } from "zod";
-import { canSeeAnswers, examPhase } from "./exam-core";
-import type { AnswerDoc, AnswerVisibility, ExamDoc, FeedbackContent, QuestionDoc } from "./types";
+import { canSeeAnswers, examPhase, type Shown } from "./exam-core";
+import type { AnswerDoc, ExamDoc, FeedbackContent, QuestionDoc } from "./types";
 
 /**
  * "full" may talk about the right answers, "topics" may not, and null means wait.
  * Feedback must never hand out a key the teacher is still holding back.
  */
-export function feedbackMode(exam: Parameters<typeof examPhase>[0] & { answerVisibility?: AnswerVisibility }, status: string, retakesLeft: boolean, now = Date.now()): "full" | "topics" | null {
+export function feedbackMode(exam: Shown, status: string, retakesLeft: boolean, now = Date.now()): "full" | "topics" | null {
   if (status === "in-progress") return null;
   if (canSeeAnswers(exam, status, retakesLeft, now)) return "full";
   if ((exam.answerVisibility ?? "after-submit") === "after-submit") return "topics"; // a practice quiz that can be retaken
-  return examPhase(exam, now) === "closed" ? "topics" : null;
+  return exam.answerVisibility === "never" && examPhase(exam, now) === "closed" ? "topics" : null;
 }
 
 export interface Item { a: AnswerDoc; q: QuestionDoc }

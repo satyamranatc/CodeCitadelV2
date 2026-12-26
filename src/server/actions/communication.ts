@@ -5,7 +5,7 @@ import { run, UserError, zText } from "@/lib/action";
 import { askGroq } from "@/lib/ai";
 import { clamp, type Lang } from "@/lib/career";
 import type { CommFeedback } from "@/lib/communication";
-import { rateLimit } from "@/lib/rate-limit";
+import { aiDay, rateLimit } from "@/lib/rate-limit";
 import { find, onlySpeech } from "@/lib/speaking";
 import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
@@ -67,7 +67,7 @@ const inputSchema = z.object({
 export async function coachRespond(input: unknown) {
   return run([], inputSchema, input, async (d, user) => {
     if (await inExam(user)) throw new UserError("The coach is closed to you until your exam ends.");
-    await rateLimit("comm", user.id, 120, 3600);
+    await rateLimit("comm", user.id, 120, 3600); await aiDay(user.id);
     const answer = { topic: d.topic, subject: d.subject, lang: d.lang, message: d.message, asked: d.history.findLast((t) => t.role === "coach")?.text ?? "" };
     const res: CommFeedback = onlySpeech(await askGroq(coachSchema, d.mode === "english" ? CHAT : TOPIC, promptOf(d.mode, answer), { quick: true, budgetMs: 25_000, most: 900, job: "Speaking practice" }), d.message);
     await keepAnswer(user.id, d.talk, { mode: d.mode, topic: d.topic, lang: d.lang }, { said: d.message.slice(0, 600), right: res.right, wrong: res.wrong, nicer: res.nicer, score: res.score });
@@ -83,7 +83,7 @@ const lessonSchema = z.object({
 export async function speakLesson(input: unknown) {
   return run([], lessonSchema, input, async (d, user) => {
     if (await inExam(user)) throw new UserError("The coach is closed to you until your exam ends.");
-    await rateLimit("comm", user.id, 120, 3600);
+    await rateLimit("comm", user.id, 120, 3600); await aiDay(user.id);
     const { turn, ask, judged } = await answerLesson(user.id, { ...d, staff: isStaffRole(user.role) });
     if (judged) await keepAnswer(user.id, d.talk, { mode: d.course, topic: find(d.course, d.id)?.chapter.title ?? "", lang: d.lang }, { said: d.message.slice(0, 600), right: turn.right, wrong: turn.wrong, nicer: turn.nicer, score: turn.score });
     return { data: { ...turn, ask } };

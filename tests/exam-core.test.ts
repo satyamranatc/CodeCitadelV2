@@ -48,6 +48,11 @@ describe("answer key visibility", () => {
   it("honours after-close and never", () => {
     expect(canSeeAnswers({ ...exam, answerVisibility: "after-close" }, "submitted", false, now)).toBe(false);
     expect(canSeeAnswers({ ...exam, answerVisibility: "never" }, "submitted", false, now + 9e9)).toBe(false);
+    // Closed, but someone who began late is still writing. A teacher can open the results all the same.
+    const closed = { ...exam, answerVisibility: "after-close" as const, writing: true }, later = now + 3 * 3600e3;
+    expect(canSeeAnswers(closed, "submitted", false, later)).toBe(false);
+    expect(canSeeAnswers({ ...closed, writing: false }, "submitted", false, later)).toBe(true);
+    expect(canSeeAnswers({ ...closed, answersOpen: true }, "submitted", false, later)).toBe(true);
   });
   it("keeps unlimited retakes for exams from the original site", () => expect(attemptsAllowed({})).toBe(Infinity));
 });

@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     await rateLimit("in-person-hear", user.id, 240, 3600);
     const form = await req.formData(), audio = form.get("audio"), topic = String(form.get("topic") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     if (!(audio instanceof File)) throw new UserError("Nothing was recorded. Try again.");
-    const text = await hear(audio, sceneOf(topic), form.get("lang") === "hinglish" ? "hinglish" : "english").then((h) => h.text, (e) => { if (e instanceof Unheard) return ""; throw e; });
+    const text = await hear(user.id, audio, sceneOf(topic), form.get("lang") === "hinglish" ? "hinglish" : "english").then((h) => h.text, (e) => { if (e instanceof Unheard) return ""; throw e; });
     return { text };
   });
 }

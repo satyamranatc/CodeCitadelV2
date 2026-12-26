@@ -8,6 +8,7 @@ import { Solve } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { SolveDoc } from "@/lib/types";
 import { isStaffRole } from "@/lib/rbac";
+import { roomFor } from "./room";
 import { studentIds, studentsTaught } from "./taught";
 
 /** The expected outputs are only read here, on the server. */
@@ -59,6 +60,7 @@ export function pickFor(a: SolveDoc[], b: SolveDoc[], count: number, rand = Math
 /** Writes down one try. The practice page and a battle both count, so solving something in a battle is never lost. */
 export async function recordSolve(user: string, rows: SolveDoc[], d: { id: string; lang: string; code: string }, passed: number, total: number) {
   const solved = passed === total, now = new Date(), _id = solveId(user, d.id, d.lang), before = rows.find((r) => r._id === _id), isNew = solved && !rows.some((r) => r.problem === d.id && r.solvedAt);
+  await roomFor(Solve, user, _id, d.code);
   // Tries stop counting once it is solved, so trying a better way later doesn't look like a struggle.
   await Solve.updateOne({ _id }, { $set: { code: d.code, at: now, total, ...(solved && !before?.solvedAt ? { solvedAt: now } : {}) }, $max: { best: passed }, $setOnInsert: { user, problem: d.id, lang: d.lang, ...(solved ? {} : { solvedAt: null }) }, $inc: { tries: before?.solvedAt ? 0 : 1 } }, { upsert: true });
   const after: SolveDoc[] = solved && !before?.solvedAt ? [...rows.filter((r) => r._id !== _id), { ...(before ?? { _id, user: user as unknown as SolveDoc["user"], problem: d.id, lang: d.lang, code: "", tries: 1, best: passed, total }), solvedAt: now, at: now }] : rows;

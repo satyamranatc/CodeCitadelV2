@@ -5,12 +5,13 @@ import { run, UserError } from "@/lib/action";
 import { groqConfigured, reviewCode } from "@/lib/ai";
 import { TRACKS } from "@/lib/data-lab";
 import { DataLab } from "@/lib/models";
-import { rateLimit } from "@/lib/rate-limit";
+import { aiDay, rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
 import { inExam } from "../community";
 import { dataLabId, dataLabRows, findTask, keepData, markData, pathOf, pointsOf } from "../data-lab";
 import { isHomework, solvedHomework } from "../homework";
+import { roomFor } from "../room";
 import { isLocked, refuseLocked } from "../unlock";
 
 const EVERYONE = ["student", "tester", "fellowship", "teacher", "admin"] as const;
@@ -33,7 +34,8 @@ export async function saveDataWork(input: unknown) {
   return run([...EVERYONE], work, input, async ({ id, code }, user) => {
     await rateLimit("datalab-save", user.id, 300, 600);
     const { track } = await ready(user, id);
-    await DataLab.updateOne({ _id: dataLabId(user.id, id) }, { $set: { code, at: new Date() }, $setOnInsert: { user: user.id, track, task: id, solvedAt: null } }, { upsert: true });
+    const _id = dataLabId(user.id, id); await roomFor(DataLab, user.id, _id, code);
+    await DataLab.updateOne({ _id }, { $set: { code, at: new Date() }, $setOnInsert: { user: user.id, track, task: id, solvedAt: null } }, { upsert: true });
   });
 }
 
@@ -57,7 +59,7 @@ export async function reviewDataWork(input: unknown) {
     if (!groqConfigured()) throw new UserError("AI feedback isn’t switched on yet.");
     const { task, track } = await ready(user, id);
     if (code.replace(/\s+/g, "") === task.starter.replace(/\s+/g, "") || code.trim().length < 8) throw new UserError("Write some code of your own first.");
-    await rateLimit("review", user.id, 20, 3600);
+    await rateLimit("review", user.id, 20, 3600); await aiDay(user.id);
     const review = await reviewCode({ title: task.title, task: task.ask, language: track === "sql" ? "SQL on MySQL 8. The tables already exist" : `Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt, ${"fresh" in task && task.fresh ? "and the student has to open the file" : "and the file is already loaded as df"}`, files: [{ name: track === "sql" ? "answer.sql" : "notebook.py", content: code }], ran, out });
     // Cells are numbered one by one on the screen, so a line counted across all of them would point at the wrong place.
     if (track === "python" && review.fix) review.fix.line = null;

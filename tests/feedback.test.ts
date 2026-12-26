@@ -16,6 +16,7 @@ test("feedback waits while the key is held back, and never explains a hidden key
   expect(feedbackMode({ ...open, answerVisibility: "never" }, "submitted", false)).toBeNull();
   expect(feedbackMode({ ...closed, answerVisibility: "never" }, "submitted", false)).toBe("topics");
   expect(feedbackMode(closed, "in-progress", false)).toBeNull();
+  expect(feedbackMode({ ...closed, answerVisibility: "after-close", writing: true }, "submitted", false)).toBeNull();
 });
 test("a hidden key isn't even sent to the AI", () => {
   const hidden = feedbackPrompt(input([right, wrong], false), "F").prompt, shown = feedbackPrompt(input([right, wrong], true), "F").prompt;

@@ -282,7 +282,7 @@ async function attempt(user: ReadyUser, id: string): Promise<A.AttemptView | nul
   const { attempt: a, exam: e, staff, showKey } = r, working = a.status === "in-progress";
   return {
     id, examId: String(e._id), title: e.title, student: r.student?.name ?? "Removed student", staff, working, score: a.score, total: a.totalMarks, percentage: Math.round(a.percentage), passed: a.score >= e.passingMarks, waiting: r.items.filter((x) => x.a.needsReview).length,
-    correct: a.correctCount, wrong: a.wrongCount, skipped: a.skippedCount, seconds: a.timeTaken, at: iso(a.submittedAt), showKey, keyRule: showKey ? "" : e.answerVisibility === "never" ? "never" : examPhase(e) !== "closed" ? "later" : "", canMark: staff && !r.archived && !working, aiFeedback: await feedbackFor(r), reason: staff ? "" : a.submitReason ?? "",
+    correct: a.correctCount, wrong: a.wrongCount, skipped: a.skippedCount, seconds: a.timeTaken, at: iso(a.submittedAt), showKey, keyRule: showKey ? "" : e.answerVisibility === "never" ? "never" : e.writing || examPhase(e) !== "closed" ? "later" : "", canMark: staff && !r.archived && !working, aiFeedback: await feedbackFor(r), reason: staff ? "" : a.submitReason ?? "",
     // While the exam is being written nothing is sent, and afterwards the key only if the teacher's rule allows it.
     items: working ? [] : r.items.map(({ a: ans, q }, i) => {
       const coding = q.questionType === "practical", skipped = coding ? !ans.submittedCode?.trim() : !ans.selectedAnswer, show = showKey || coding || skipped;

@@ -85,7 +85,8 @@ export function InterviewRoom({ initial }: { initial: Room }) {
     level: (l) => { if (meter.current) meter.current.style.transform = `scaleX(${l})`; },
     done: (audio) => void heard(audio),
     ending: (ms) => setEnding(ms === null ? null : Math.max(1, Math.ceil(ms / 1000))),
-    part: (audio) => { if (captions.works) return; const mine = ++previews.current; void hear(audio).then((r) => { if (r.ok && mine === previews.current) setLive(r.data.text); }); },
+    // Only at a real pause: everybody shares the few recordings a day that can be written down.
+    part: (audio, paused) => { if (captions.works || !paused) return; const mine = ++previews.current; void hear(audio).then((r) => { if (r.ok && mine === previews.current) setLive(r.data.text); }); },
   });
   const captions = useCaptions(room.lang, (w) => { setLive(w); recorder.words(); });
 

@@ -34,7 +34,7 @@ export function HomeworkList({ items, mine }: { items: HomeworkItem[]; mine?: Re
 }
 export const HomeworkMeter = ({ done, total }: { done: number; total: number }) => <div><p className="mb-2"><span className="num text-2xl font-semibold">{done}</span><span className="text-muted"> of {total} solved</span></p><Meter value={total ? (done / total) * 100 : 0} label={`${done} of ${total} solved`} /></div>;
 
-interface Person { id: string; name: string; photo?: string; grade: string }
+interface Person { id: string; name: string; photo?: string; grade: string; /** Finished, and the teacher hasn't given the marks yet. */ waits: boolean }
 /** Every student against every question. Pressing a name opens what they wrote. */
 export function HomeworkBoard({ items, people, of, chosen }: { items: HomeworkItem[]; people: Person[]; of: Progress["of"]; chosen?: string }) {
   const rows = people.map((p) => ({ ...p, ...of(p.id) })).sort((a, b) => b.done - a.done || a.name.localeCompare(b.name));
@@ -47,7 +47,7 @@ export function HomeworkBoard({ items, people, of, chosen }: { items: HomeworkIt
             <th scope="row" className={cx(td, "text-left font-normal", r.id === chosen && "max-sm:bg-brand-soft!")}><Link scroll={false} replace href={`?student=${r.id}#answers`} className="flex min-h-9 items-center gap-2.5 font-medium hover:text-brand-strong"><Avatar name={r.name} photo={r.photo} className="size-8 text-xs max-sm:hidden" /><span className="max-w-28 truncate sm:max-w-44">{r.name}</span></Link></th>
             <td className={cx(td, "num whitespace-nowrap")}><span className={cx("font-semibold", r.all && "text-brand-strong")}>{r.done}</span><span className="text-muted"> of {r.total}</span>{r.late && <span className="block text-sm text-warn">{r.done - r.onTime} late</span>}</td>
             {r.cells.map((c, i) => <td key={items[i]!.key} className="px-1 py-2"><span className="flex justify-center"><Mark state={c.state} /></span></td>)}
-            <td className={cx(td, "num text-right whitespace-nowrap")}>{r.grade || <span className="text-muted">Not yet</span>}</td>
+            <td className={cx(td, "num text-right whitespace-nowrap")}>{r.grade || (r.waits ? <span className="font-medium text-gold">To mark</span> : <span className="text-muted">Not yet</span>)}</td>
           </tr>))}</tbody>
         <tfoot><tr className="border-t border-line text-sm text-muted"><th scope="row" className={cx(td, "text-left font-medium")}>Solved by</th><td className={td} />{items.map((it, i) => <td key={it.key} className="num px-1 py-3 text-center">{rows.filter((r) => ["done", "late"].includes(r.cells[i]!.state)).length}</td>)}<td /></tr></tfoot>
       </TableWrap>

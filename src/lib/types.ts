@@ -149,7 +149,7 @@ export interface ExamDoc {
   expiresAt?: Date | null; createdAt: Date;
   /* added by this app */
   kind?: "exam" | "quiz"; maxAttempts?: number; monitoring?: MonitoringLevel;
-  violationLimit?: number; answerVisibility?: AnswerVisibility;
+  violationLimit?: number; answerVisibility?: AnswerVisibility; /** The teacher opened the results by hand. */ answersOpen?: boolean;
   /** The pass mark as a share, so it stays right while questions are added. Older exams only have the marks. */
   passingPercent?: number;
   selfPractice?: boolean; level?: number; levelLabel?: string;
@@ -288,7 +288,7 @@ export interface SubmissionDoc {
   grade: number | null; feedback: string; returnedAt: Date | null; updatedAt: Date;
   /** The last time this work was run against the tests. `marks` is what the tests alone gave. */
   check?: { rows: CheckRow[]; passed: number; total: number; marks: number | null; at: Date } | null;
-  /** Homework from Practice that was finished and marked by itself. Marks a teacher gives clear it. */
+  /** Homework from Practice that handed itself in, with its marks or waiting for them. Marks a teacher gives clear it. */
   auto?: boolean;
   /** Rich HTML content authored in the digital notebook (sanitized). */
   notebookHtml?: string;
@@ -338,7 +338,7 @@ export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; mention
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean; video?: boolean; /** Sent, but not posted yet. */ waiting?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface SocialLinks { github?: string; linkedin?: string; x?: string; instagram?: string }
-export interface MemberDoc { _id: Id; bio: string; link?: string; /** A heading for this person's own recommendations. */ picks?: { title: string; about: string }; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; seenAt?: Date; /** When this person last opened each class, by its id. */ classSeen?: Record<string, Date> }
+export interface MemberDoc { _id: Id; bio: string; link?: string; /** A heading for this person's own recommendations. */ picks?: { title: string; about: string }; socials?: SocialLinks; following: Id[]; paused: boolean; removed?: boolean; emailMuted?: boolean; /** Doesn't want to be seen in Battle or challenged. */ noBattles?: boolean; /** When something this person wrote was refused. */ strikes?: Date[]; /** When a good post last couldn't be checked, which keeps practice open for a day. */ triedAt?: Date; seenAt?: Date; /** When this person last opened each class, by its id. */ classSeen?: Record<string, Date> }
 /** One for each pair of people. Its id is both ids in order, so a pair can never have two. `unread` and `cleared` are kept by person. */
 export interface ChatDoc {
   _id: string; people: Id[]; startedBy: Id; /** False until the other person answers. Until then only a few messages may be sent. */ open: boolean; asks: number;

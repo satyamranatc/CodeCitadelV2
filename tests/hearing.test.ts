@@ -4,7 +4,7 @@ import { isPlain, orderIn } from "@/lib/orders";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/session", () => ({ AuthError: class extends Error {}, ForbiddenError: class extends Error {}, requireUser: async () => ({ id: "1", name: "Asha" }) }));
 vi.mock("@/lib/db", async (real) => ({ ...(await real<object>()), connectDb: async () => {} }));
-vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => {} }));
+vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => {}, dayLimit: async () => {} }));
 vi.mock("@/server/community", () => ({ inExam: async () => false }));
 const m = vi.hoisted(() => ({ answer: vi.fn(async (a: { text: string }) => ({ heard: a.text, reply: "hello" })) }));
 vi.mock("@/server/companion", () => ({ answerInPerson: m.answer }));
