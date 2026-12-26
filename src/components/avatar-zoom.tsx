@@ -36,8 +36,8 @@ export function AvatarZoom({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 outline-none">
+        <Dialog.Overlay className="veil fixed inset-0 z-50 bg-black/75 backdrop-blur-xs" />
+        <Dialog.Content className="veil fixed top-1/2 left-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 outline-none">
           <Dialog.Title className="sr-only">{name}&rsquo;s profile photo</Dialog.Title>
           <Dialog.Close
             aria-label="Close photo"

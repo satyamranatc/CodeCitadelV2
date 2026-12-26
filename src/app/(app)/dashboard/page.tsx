@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { JoinClass, NewClass } from "@/components/class-forms";
 import { ClassList } from "@/components/class-list";
@@ -14,6 +15,7 @@ import { ComingUp, Courses, Hero, Month, NextStep, Progress } from "@/components
 import { Today } from "@/components/timetable";
 import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Row, Section } from "@/components/ui";
 import { ClosedPage } from "@/components/wrong-link";
+import { readSeen, SEEN_COOKIE } from "@/lib/citadel";
 import { fmtDateTime, plural } from "@/lib/format";
 import { isLearnerRole } from "@/lib/rbac";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
@@ -45,6 +47,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
     studentHome(user).then((home) => Promise.all([home, today(home.classes).then((now) => studentBoard(user, home, now)), studentCards(user, home)] as const)),
   ]), { classes, marked } = home;
   const marks = marked.length ? { average: marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length, of: marked.length } : null;
+  const seen = readSeen((await cookies()).get(SEEN_COOKIE)?.value, user.id);
   const side = "grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]";
   // Work and exams have their own place above, so the feed keeps to news, results and practice.
   const news = cards.filter((c) => c.kind !== "todo" && c.kind !== "opens");
@@ -52,7 +55,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
     <>
       <PageHeader title={greeting(user.name)} lead={`${board.day}. ${board.lead}`}>{classes.length > 0 && <JoinClass variant="secondary" />}</PageHeader>
       <RollHome live={classes.some((c) => c.live)} />
-      {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <div className={side}><NextStep next={board.next} blocks={board.blocks} /><ComingUp items={board.soon} /></div>}
+      {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <div className={side}><NextStep next={board.next} blocks={board.blocks} seen={seen} me={user.id} /><ComingUp items={board.soon} /></div>}
       <Shortcuts role={user.role} className="mt-5" />
       {/* On a wide screen the news moves up beside the right column. On a phone, classes and progress come before it. */}
       <div className={`${side} mt-5 lg:grid-rows-[auto_1fr]`}>

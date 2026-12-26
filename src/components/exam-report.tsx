@@ -37,7 +37,7 @@ export function ExamBars({ rows }: { rows: { id: string; title: string; percent:
   return (
     <ol className="flex h-44 items-end gap-2 sm:gap-4">{rows.map((r) => (
       <li key={r.id} className="flex h-full min-w-0 flex-1 flex-col justify-end text-center" title={r.title}><span className={cx("num mb-1.5", r.now ? "text-lg font-semibold" : "text-muted")}>{r.percent}%</span>
-        <span aria-hidden className={cx("mx-auto block w-full max-w-14 rounded-t-lg [animation:grow-y_550ms_cubic-bezier(0.2,0.8,0.2,1)_backwards] origin-bottom", r.now ? "bg-brand" : "bg-brand-pale")} style={{ height: `${Math.max(3, r.percent * 0.62)}%` }} /><span className={cx("mt-2 block truncate text-sm", r.now ? "font-medium" : "text-muted")}>{r.now ? "This one" : r.title}</span></li>))}</ol>
+        <span aria-hidden className={cx("mx-auto block w-full max-w-14 grow-y rounded-t-lg", r.now ? "bg-brand" : "bg-brand-pale")} style={{ height: `${Math.max(3, r.percent * 0.62)}%` }} /><span className={cx("mt-2 block truncate text-sm", r.now ? "font-medium" : "text-muted")}>{r.now ? "This one" : r.title}</span></li>))}</ol>
   );
 }
 

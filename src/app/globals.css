@@ -137,6 +137,16 @@
 }
 @keyframes sheet { from { transform: translateY(100%); } }
 
+/* Dialogs leave the way they came, a little faster. Radix keeps one on the page until its animation ends, and nothing in it can be pressed meanwhile. */
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(6px) scale(0.985); } }
+.veil { animation: fade 200ms; }
+.sheet { animation: sheet 320ms cubic-bezier(0.2, 0.9, 0.2, 1); }
+:is(.veil, .sheet)[data-state="closed"] { pointer-events: none; animation: fade-out 200ms ease-in both; }
+.sheet[data-state="closed"] { animation: sheet-out 220ms cubic-bezier(0.4, 0, 1, 1) both; }
+@media (width >= 40rem) { .sheet { animation: pop 200ms ease-out; } .sheet[data-state="closed"] { animation: pop-out 160ms ease-in both; } }
+
 /* Signed-in pages: white cards on a faintly tinted page, so structure shows without shadows. */
 .app { --bg: #f7f8fc; background: var(--bg); }
 .dark .app { --bg: #000000; }
@@ -151,9 +161,16 @@
 @media (prefers-reduced-motion: reduce) { .cheer { animation: fade 200ms; } }
 @keyframes drop { from { opacity: 0; transform: translateY(-0.6rem); } }
 @keyframes burst { 40% { transform: scale(1.35); } }
-@utility grow-x { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-@utility grow-y { transform-box: fill-box; transform-origin: bottom; animation: grow-y 550ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-@utility ring-fill { animation: ring 900ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* They stay in force once done ("both"), so PageMotion can take one further down the page back to its start until it is seen. */
+@utility grow-x { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@utility grow-y { transform-box: fill-box; transform-origin: bottom; animation: grow-y 550ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@utility ring-fill { animation: ring 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* The number in a ring runs up with it. The real one waits underneath, so it can always be read aloud and copied. */
+@property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
+@keyframes count { from { opacity: 1; --n: 0; } 99.9% { opacity: 1; --n: var(--to); } to { opacity: 0; } }
+@keyframes counted { 0%, 99.9% { opacity: 0; } to { opacity: 1; } }
+.count { counter-reset: n var(--n); opacity: 0; animation: count 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; &::after { content: counter(n) "%"; } }
+.counted { animation: counted 900ms both; }
 .rampart { transform: translateY(0); transition: transform 450ms cubic-bezier(0.2, 0.9, 0.2, 1); transition-delay: calc(var(--i) * 22ms); }
 @media (hover: hover) { .lift { transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 200ms; &:hover { transform: translateY(-3px); border-color: var(--brand); } &:hover .rampart { transform: translateY(calc(-5px - var(--i) * 1.6px)); } } }
 /* Everything that folds gets the same arrow, at the right, turning as it opens. */
@@ -164,7 +181,15 @@
   &::after { content: ""; position: absolute; right: 1.25rem; top: 50%; width: 0.55rem; height: 0.55rem; margin-top: -0.4rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 220ms; }
 }
 .app details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
-.app details[open] > summary ~ * { animation: pop 260ms ease-out; }
+/* What folds opens and closes smoothly, on every page. The rest of the page moves with it instead of jumping. Older browsers open it at once. */
+@supports not (interpolate-size: allow-keywords) { .app details[open] > summary ~ * { animation: pop 260ms ease-out; } }
+@supports (interpolate-size: allow-keywords) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    details::details-content { interpolate-size: allow-keywords; height: 0; opacity: 0; overflow: clip; transition: height 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms ease-out, content-visibility 280ms allow-discrete; }
+    /* Once open it cuts nothing off, so a menu or a focus ring inside can reach over the edge. */
+    details[open]::details-content { height: auto; opacity: 1; overflow: visible; transition: height 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms ease-out, content-visibility 280ms allow-discrete, overflow 0s 280ms allow-discrete; }
+  }
+}
 
 /* The report card on paper: ink on white, colours kept, no row split across pages. */
 @media print {
@@ -175,11 +200,16 @@
 
 /* The skills web opens from its middle. */
 @keyframes web-fill { from { transform: scale(0.2); opacity: 0; } }
-.web-fill { transform-origin: 50px 50px; animation: web-fill 700ms cubic-bezier(0.2, 0.9, 0.2, 1); }
+.web-fill { transform-origin: 50px 50px; animation: web-fill 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 
 /* The student's citadel settles into place, lowest layer first. */
 @keyframes block-in { from { transform: translateY(-14px); opacity: 0; } }
 .block-in { animation: block-in 460ms cubic-bezier(0.2, 0.9, 0.2, 1) calc(var(--i) * 70ms) both; }
+/* A block earned since last time falls in gold, touches down, sends one ring outwards and cools to the colour of the rest. */
+@keyframes block-land { from { opacity: 0; transform: translateY(-52px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 25% { opacity: 1; } 58% { transform: none; animation-timing-function: ease-out; } 74% { transform: translateY(-3.5px); animation-timing-function: ease-in; } to { transform: none; } }
+@keyframes block-glow { from { opacity: 0.95; transform: none; } to { opacity: 0; transform: scale(2.1); } }
+.block-new { animation: block-land 640ms var(--wait) both; & polygon { animation: light 1300ms ease-in-out calc(var(--wait) + 560ms) both; } }
+.block-glow { opacity: 0; transform-box: fill-box; transform-origin: center; animation: block-glow 900ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--wait) + 370ms) forwards; }
 
 /* How far down a chapter the reader is. Browsers that can't follow the scroll simply don't show it. */
 .read-line { display: none; }

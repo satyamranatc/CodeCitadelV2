@@ -2,6 +2,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { extOf, fileUrl, fmtSize, type PostFile, type PostLink } from "@/lib/post-files";
+import { Still } from "./client";
 import { ArrowDown, BookOpen, ChevronLeft, ChevronRight, ExternalLink, Link2, Play, X } from "./icons";
 import { cx } from "./ui";
 
@@ -31,8 +32,8 @@ export function PostFiles({ classId, files }: { classId: string; files: PostFile
       ); })}</ul>}
       <Dialog.Root open={open !== null} onOpenChange={(o) => { if (!o) setAt(null); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/85" />
-          <Dialog.Content aria-describedby={undefined} onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }} className="fixed inset-0 z-50 flex flex-col p-3 outline-none sm:p-6">
+          <Dialog.Overlay className="veil fixed inset-0 z-50 bg-black/85" />
+          <Dialog.Content aria-describedby={undefined} onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }} className="veil fixed inset-0 z-50 flex flex-col p-3 outline-none sm:p-6"><Still open={open !== null}>
             <div className="flex items-center justify-between gap-4 text-white"><Dialog.Title className="min-w-0 truncate text-base! font-medium!">{open?.title ?? open?.name}{photos.length > 1 && <span className="ml-2 text-white/70">{(at ?? 0) + 1} of {photos.length}</span>}</Dialog.Title><div className="flex shrink-0 gap-2">{open && <a href={`${fileUrl(classId, open.id)}?save`} download aria-label="Download this photo" className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><ArrowDown aria-hidden className="size-5" /></a>}<Dialog.Close aria-label="Close" className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><X className="size-5" /></Dialog.Close></div></div>
             {/* A click beside the photo closes it, like everywhere else. */}
             <div className="flex min-h-0 flex-1 items-center justify-center py-3" onClick={(e) => { if (e.target === e.currentTarget) setAt(null); }}>
@@ -40,7 +41,7 @@ export function PostFiles({ classId, files }: { classId: string; files: PostFile
               {open && <img src={fileUrl(classId, open.id)} alt={open.title ?? open.name} className="max-h-full max-w-full rounded-xl object-contain" />}
             </div>
             {photos.length > 1 && <div className="flex justify-center gap-3 text-white">{([[-1, "Previous photo", ChevronLeft], [1, "Next photo", ChevronRight]] as const).map(([by, label, Icon]) => <button key={label} type="button" aria-label={label} onClick={() => go(by)} className="grid size-12 place-items-center rounded-full bg-white/15 hover:bg-white/25"><Icon className="size-5" /></button>)}</div>}
-          </Dialog.Content>
+          </Still></Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
     </div>
