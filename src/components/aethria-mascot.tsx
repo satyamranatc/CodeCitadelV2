@@ -8,9 +8,11 @@ import { askTilt, onTilt } from "./tilt";
 import { cx } from "./ui";
 
 /** `fly` is for the one that walks about the site: its face in the air, with the movement left to whoever carries it. */
-export type Mood = "fly" | "run" | "calm" | "hop" | "spin" | "sneeze" | "juggle" | "dizzy" | "sleep" | "think" | "held" | "love" | "wink" | "star" | "startled" | "cool" | "sing" | "peek" | "poof" | "gone" | "twin" | "bubble" | "gold" | Movie;
+export type Mood = "fly" | "run" | "calm" | "hop" | "spin" | "sneeze" | "juggle" | "dizzy" | "sleep" | "think" | "held" | "love" | "wink" | "star" | "startled" | "cool" | "sing" | "talk" | "peek" | "poof" | "gone" | "twin" | "bubble" | "gold" | Movie;
 /** Small things it does by itself, and how long each takes. */
 const ANTICS: [Mood, number][] = [["hop", 1100], ["spin", 1000], ["sneeze", 1500], ["juggle", 2600], ["cool", 2800], ["sing", 2800], ["peek", 2600], ["poof", 1700], ["twin", 2600], ["bubble", 2400], ["wink", 900], ["star", 1400], ...MOVIES];
+/** The ones that suit a kind word. An angry green giant doesn't. */
+const GENTLE: Mood[] = ["hop", "sing", "bubble", "wink", "star"];
 const pick = <X,>(list: readonly X[]) => list[Math.floor(Math.random() * list.length)]!;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const never = () => () => {};
@@ -33,7 +35,7 @@ function Eyes({ mood }: { mood: Mood }) {
   );
 }
 function Mouth({ mood }: { mood: Mood }) {
-  if (["sneeze", "dizzy", "sing", "startled"].includes(mood)) return <ellipse className={mood === "sing" ? "ae-la" : undefined} cx="60" cy="77" rx="3.6" ry="4.4" fill={INK} />;
+  if (["sneeze", "dizzy", "sing", "talk", "startled"].includes(mood)) return <ellipse className={mood === "sing" || mood === "talk" ? "ae-la" : undefined} cx="60" cy="77" rx="3.6" ry="4.4" fill={INK} />;
   if (mood === "hulk" || mood === "iron") return null;
   if (mood === "wick") return <path d="M55 77h10" stroke={INK} strokeWidth="2.8" strokeLinecap="round" />;
   if (mood === "sleep" || mood === "think" || mood === "bubble") return <circle cx="60" cy="76" r="2.2" fill={INK} />;
@@ -91,7 +93,7 @@ export interface Cue { n: number; mood: Mood; ms: number; line: string }
  * Aethria in person. It watches the pointer and leans towards it, gets up to small things by itself, and answers what is done to it: a tap
  * on the star, the eye or the belly, a stroke, being picked up, shaken or thrown. It hangs on a spring, so it always comes home.
  */
-export function AethriaMascot({ className = "size-28", quiet = false, stage = false, cue = null }: { className?: string; /** No speech bubble. */ quiet?: boolean; /** On the landing page: it leans with the phone, and what is done to it makes a sound, unless something around it makes the sounds. */ stage?: boolean | "silent"; cue?: Cue | null }) {
+export function AethriaMascot({ className = "size-28", quiet = false, stage = false, gentle = false, cue = null }: { className?: string; /** No speech bubble. */ quiet?: boolean; /** On the landing page: it leans with the phone, and what is done to it makes a sound, unless something around it makes the sounds. */ stage?: boolean | "silent"; /** Only small, sweet things by itself: no costumes. */ gentle?: boolean; cue?: Cue | null }) {
   const [mood, setMood] = useState<Mood>("calm"), [line, setLine] = useState(""), box = useRef<HTMLButtonElement>(null), night = useSyncExternalStore(never, late, () => false);
   // Everything that changes many times a second stays out of React.
   const me = useRef({ mood: "calm" as Mood, back: 0, hush: 0, seen: 0, taps: [] as number[], bag: [] as [Mood, number][], x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, down: null as null | { x: number; y: number; id: number }, dragged: false, turns: [] as number[], way: 0, px: 0, py: 0, pt: 0, frame: 0, last: 0, scared: 0, hold: 0 }).current;
@@ -101,7 +103,7 @@ export function AethriaMascot({ className = "size-28", quiet = false, stage = fa
   const answer = (m: Mood, ms: number) => { act(m, ms); if (stage === true) chime(m === "gone" ? "poof" : m); };
   const say = (list: readonly string[]) => { setLine((l) => (list.length > 1 ? pick(list.filter((s) => s !== l)) : list[0]!)); clearTimeout(me.hush); me.hush = window.setTimeout(() => setLine(""), 5000); };
   /** Every antic once, in a new order, before any comes back. */
-  const next = () => { if (!me.bag.length) me.bag = [...ANTICS].sort(() => Math.random() - 0.5); return me.bag.pop()!; };
+  const next = () => { if (!me.bag.length) me.bag = ANTICS.filter(([m]) => !gentle || GENTLE.includes(m)).sort(() => Math.random() - 0.5); return me.bag.pop()!; };
   function swing(now: number) {
     const b = box.current, dt = Math.min(0.032, (now - me.last) / 1000 || 0.016), pull = me.down ? 420 : 150, drag = me.down ? 30 : 8; me.last = now;
     me.vx += ((me.tx - me.x) * pull - me.vx * drag) * dt; me.vy += ((me.ty - me.y) * pull - me.vy * drag) * dt; me.x += me.vx * dt; me.y += me.vy * dt;

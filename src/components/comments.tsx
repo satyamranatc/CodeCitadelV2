@@ -18,7 +18,7 @@ const MOST = 600, /** Answers shown before the rest wait behind a button. */ FEW
 const small = "tap inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-sm font-semibold transition-colors";
 
 /** The box for writing a comment, or an answer to one. */
-function Write({ label, placeholder, sending, answer, onSend, onCancel }: { label: string; placeholder: string; sending: boolean; /** Opened to answer someone, so it is ready to type in. */ answer?: boolean; onSend: (text: string, names: Mention[], sent: () => void) => void; onCancel?: () => void }) {
+export function Write({ label, placeholder, sending, answer, onSend, onCancel }: { label: string; placeholder: string; sending: boolean; /** Opened to answer someone, so it is ready to type in. */ answer?: boolean; onSend: (text: string, names: Mention[], sent: () => void) => void; onCancel?: () => void }) {
   const [text, setText] = useState(""), box = useRef<HTMLTextAreaElement>(null), names = useRef<Mention[]>([]), left = MOST - text.length;
   useEffect(() => { if (answer) box.current?.focus(); }, [answer]);
   return (

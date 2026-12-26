@@ -15,7 +15,7 @@ import { inviteFor, kindFor, KINDS, PUBLIC_KINDS, tagsFor } from "@/lib/post-kin
 import type { PostKind, Role, SocialLinks } from "@/lib/types";
 import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile } from "@/server/community";
-import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, dropDraftVideo, follow, followList, likePost, markSeen, pausePosting, removeMember, report, repost, saveBio, savePicksHeading, savePick, savePost, startVideo, type FollowPerson } from "@/server/actions/community";
+import { checkOldPosts, clearReports, createPost, deletePost, deleteReply, dropDraftVideo, follow, followList, markSeen, pausePosting, removeMember, report, repost, saveBio, savePicksHeading, savePick, savePost, startVideo, type FollowPerson } from "@/server/actions/community";
 import { joinGroup } from "@/server/actions/groups";
 import { closeReport } from "@/server/actions/messages";
 import { asked } from "./aethria-call";
@@ -24,6 +24,7 @@ import { AethriaBadge } from "./role-badge";
 import { ActionButton, CodeInput, isOldPage, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
+import { useLikeNudge } from "./use-like-nudge";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
 
 export const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/community");
@@ -45,7 +46,7 @@ function firstLink(text: string): string | null {
 }
 
 /** Links, #topics, **bold**, and `inline code` render cleanly while staying pure React nodes (never raw HTML). */
-const Named = ({ text, all }: { text: string; all?: Mention[] }) => cutAt(text, all).map((p, i) => (typeof p === "string" ? p : <Link key={i} href={p.href} className="font-medium text-brand-strong hover:underline">@{p.name}</Link>));
+const Named = ({ text, all }: { text: string; all?: Mention[] }) => cutAt(text, all).map((p, i) => (typeof p === "string" ? p : <Link key={i} href={p.href} className="name-tag font-medium hover:underline">@{p.name}</Link>));
 export function RichInline({ text, mentions }: { text: string; /** Who and what is named in it. */ mentions?: Mention[] }) {
   const parts = text.split(/(https?:\/\/[^\s<>"]+|(?<=^|\s)#[\p{L}\p{N}_]{2,30}|\*\*[^*\n]+\*\*|`[^`\n]+`)/gu);
   return (
@@ -124,7 +125,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
   const initialKind: PostKind = lockedKind ?? start ?? "talk";
   const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start || lockedKind)), [kind, setKind] = useState<PostKind>(initialKind);
   const [company, setCompany] = useState(""), [subject, setSubject] = useState(""), [applyLink, setApplyLink] = useState("");
-  const names = useRef<Mention[]>([]), picker = useRef<HTMLInputElement>(null), films = useRef<HTMLInputElement>(null), sending = useRef<XMLHttpRequest | null>(null), [clip, setClip] = useState<Clip | null>(null);
+  const names = useRef<Mention[]>([]), [kept, setKept] = useState<Mention[]>([]), picker = useRef<HTMLInputElement>(null), films = useRef<HTMLInputElement>(null), sending = useRef<XMLHttpRequest | null>(null), [clip, setClip] = useState<Clip | null>(null);
   const reset = () => { setText(""); setCode(null); setPhoto(null); forget(); setTags([]); setCompany(""); setSubject(""); setApplyLink(""); setOpen(Boolean(lockedKind)); setKind(initialKind); };
   function forget() { sending.current?.abort(); sending.current = null; setClip((c) => { if (c?.url) URL.revokeObjectURL(c.url); return null; }); }
   async function film(file?: File) {
@@ -149,7 +150,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
     try { d = JSON.parse(sessionStorage.getItem(UNSENT) ?? "null"); if (d && d.group === group) sessionStorage.removeItem(UNSENT); else d = null; } catch { /* private window */ }
     if (!d) return;
     const { text, code, photo, tags, kind, clip } = d; names.current = d.mentions ?? [];
-    queueMicrotask(() => { setText(text); setCode(code); setPhoto(photo); if (clip) setClip({ ...clip, sent: 1 }); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
+    queueMicrotask(() => { setText(text); setKept(names.current); setCode(code); setPhoto(photo); if (clip) setClip({ ...clip, sent: 1 }); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
   }, [group]);
   /** The page is too old for the server. It keeps what was written, refreshes by itself, and puts the words back. */
   function keep(e: unknown): never {
@@ -163,7 +164,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
     setBusy(false);
   }
   return (
-    <Panel className="p-4 sm:p-5">
+    <Panel className="p-4 transition-[border-color] focus-within:border-brand-mid sm:p-5">
       <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, mentions: namedIn(text, names.current), code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) { onPosted(p); if (callsAethria(text)) void asked({ where: "post", id: p.id, href: `/community/${p.id}` }); } reset(); }); }}>
         {isPlacement && (
           <div className="mb-4 grid gap-3 border-b border-line pb-4 sm:grid-cols-2">
@@ -175,10 +176,10 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
         )}
         <div className="flex gap-3">
           <Avatar name={name} photo={face} className="size-10 text-sm" />
-          <MentionBox id="write" onName={(m) => { names.current = addName(names.current, m); }} aria-label={isPlacement ? "Placement description" : "Write a post"} className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? kindFor(kind, role).ask : inviteFor(role)} value={text} onFocus={() => setOpen(true)} onText={setText} />
+          <MentionBox id="write" names={kept} onName={(m) => { names.current = addName(names.current, m); }} aria-label={isPlacement ? "Placement description" : "Write a post"} className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? kindFor(kind, role).ask : inviteFor(role)} value={text} onFocus={() => setOpen(true)} onText={setText} />
         </div>
         {open && !lockedKind && <div role="group" aria-label="What is this post about?" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{allowedKinds.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors", k === kind ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}>{kindFor(k, role).name}</button>)}</div>}
-        {open && <div role="group" aria-label="Topics" className="-mx-4 mt-2 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">{tagsFor(role).map((t) => { const on = tags.includes(t); return <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("min-h-10 shrink-0 rounded-full px-3 text-sm font-medium transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>#{t}</button>; })}</div>}
+        {open && <div role="group" aria-label="Topics" className="fade-x -mx-4 mt-2 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-5 sm:px-5">{tagsFor(role).map((t) => { const on = tags.includes(t); return <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("min-h-10 shrink-0 rounded-full px-3 text-sm font-medium transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>#{t}</button>; })}</div>}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
         {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
         {clip && (
@@ -201,7 +202,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
           <input ref={films} type="file" accept="video/*" className="hidden" aria-label="Choose a video" onChange={(e) => { void film(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="quiet" size="sm" disabled={Boolean(clip && !clip.id)} onClick={() => films.current?.click()}><Video />Video</Button>
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
-          {open && <span className="ml-1 hidden text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "Type @ to name someone, # for a topic"}</span>}
+          {open && <span className="ml-1 hidden min-w-0 truncate text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "@ for people, # for topics"}</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
           <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || Boolean(clip && !clip.id) || (!text.trim() && !code?.trim() && !photo && !clip) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
         </div>
@@ -401,8 +402,9 @@ export function PostCard(p: Parameters<typeof Card>[0]) {
 function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }: { post: PostView; onGone?: () => void; whole?: boolean; eager?: boolean; hideGroup?: boolean; /** Where every post is of one kind, saying so on each is noise. */ hideKind?: boolean; above?: ReactNode }) {
   /** What the writer just changed, until the page is loaded again. */
   const [changed, setChanged] = useState<PostView | null>(null), [editing, setEditing] = useState(false), post = changed ?? given;
-  const router = useRouter(), long = !whole && post.text.length > 520, here = `/community/${post.id}`;
-  const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => likePost({ id: post.id, on: next.on })), [hit, setHit] = useState(0);
+  const router = useRouter(), long = !whole && post.text.length > 520, here = `/community/${post.id}`, card = useRef<HTMLDivElement>(null);
+  const { save, written, popup } = useLikeNudge(post, Boolean(whole), card), replies = post.replies + written;
+  const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => save(next.on)), [hit, setHit] = useState(0);
   const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
   const yt = youtubeId(post.text), link = post.pick ? null : firstLink(post.text);
   const isWall = !post.repost && !post.gone && !post.image && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
@@ -410,6 +412,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
   const mark = "inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-[color,background-color,scale] hover:bg-sunken active:scale-95 [&_svg]:size-5.5";
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
   return (
+    <div ref={card} className="relative">
     <Panel className="overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
       {above}
       <div className="flex items-center gap-3 py-3 pr-2 pl-4">
@@ -457,12 +460,14 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
       <div className="px-4 pt-1 pb-1.5">
         <div className="-mx-2.5 flex items-center gap-0.5">
           <button type="button" aria-pressed={like.on} aria-label={`${like.on ? "Remove like" : "Like"}${like.count ? `, ${plural(like.count, "like")}` : ""}`} onClick={() => toggle(!like.on)} className={cx(mark, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx(hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} />{like.count > 0 && <span className="num">{like.count}</span>}</button>
-          <Link href={whole ? "#comments" : here} aria-label={post.replies ? plural(post.replies, "comment") : "Comment"} className={cx(mark, "text-ink hover:text-muted")}><MessageCircle />{post.replies > 0 && <span className="num">{post.replies}</span>}</Link>
+          <Link href={whole ? "#comments" : here} aria-label={replies ? plural(replies, "comment") : "Comment"} className={cx(mark, "text-ink hover:text-muted")}><MessageCircle />{replies > 0 && <span className="num">{replies}</span>}</Link>
           <RepostButton post={post} className={mark} /><span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
         </div>
-        {!whole && <Link href={here} className="inline-flex min-h-10 items-center text-sm text-muted hover:text-ink hover:underline">{post.replies > 0 ? `View ${post.replies === 1 ? "1 comment" : `all ${post.replies} comments`}` : "Be the first to comment"}</Link>}
+        {!whole && <Link href={here} className="inline-flex min-h-10 items-center text-sm text-muted hover:text-ink hover:underline">{replies > 0 ? `View ${replies === 1 ? "1 comment" : `all ${replies} comments`}` : "Be the first to comment"}</Link>}
       </div>
     </Panel>
+    {popup}
+    </div>
   );
 }
 /** Which post is really being shown: a repost is the one it passes on. */
@@ -522,7 +527,7 @@ export function Feed({ first, query, name, photo, role, canPost, start, lockedKi
 export function PeopleRow({ me, following, selectedBy }: { me: { id: string; name: string; photo?: string }; following: (Person & { recent: boolean })[]; selectedBy?: string }) {
   if (!following.length) return null;
   return (
-    <ul aria-label="People you follow" className="-mx-4 mb-5 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+    <ul aria-label="People you follow" className="fade-x -mx-4 mb-5 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
       <li className="relative shrink-0">
         <Link href={`/community/people/${me.id}`} className="group block w-18 text-center">
           <span className="mx-auto block size-17 rounded-full bg-line p-[3px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
@@ -551,12 +556,12 @@ export function PeopleRow({ me, following, selectedBy }: { me: { id: string; nam
 export function InviteButton({ className }: { className?: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button type="button" className={cx("flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted transition-colors hover:bg-sunken hover:text-ink", className)} onClick={async () => {
+    <button type="button" title="Copy invite link" aria-label={copied ? "Link copied" : "Copy invite link"} className={className} onClick={async () => {
       try { await navigator.clipboard.writeText(`${location.origin}/community`); setCopied(true); toast.success("Link copied. Send it to a friend."); setTimeout(() => setCopied(false), 2000); }
       catch { toast.error("Couldn't copy the link."); }
     }}>
       {copied ? <Check className="size-5 text-brand" aria-hidden /> : <Link2 className="size-5" aria-hidden />}
-      <span>{copied ? "Link copied" : "Copy invite link"}</span>
+      <span>{copied ? "Copied" : "Invite"}</span>
     </button>
   );
 }

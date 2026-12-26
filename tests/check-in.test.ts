@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ASKS, checked, checksOf, HEARD, MOST_CHECKS, nextCheck, UNHEARD } from "@/lib/check-in";
+import { ASKS, checked, checksOf, HEARD, herVoice, MOST_CHECKS, nextCheck, UNHEARD } from "@/lib/check-in";
 
 const NOW = Date.parse("2026-12-24T10:00:00Z"), MIN = 60_000;
 test("Aethria looks in 20 to 25 minutes apart, and at most twice in a class", () => {
@@ -22,4 +22,9 @@ test("somebody who comes back late is not asked at once, and a wrong clock can't
 });
 test("there are words for every visit, short enough for its bubble", () => {
   for (const l of [ASKS, HEARD, UNHEARD]) { expect(l.length).toBe(MOST_CHECKS); for (const s of l) expect(s.length).toBeLessThan(45); }
+});
+test("the browser's voice for her is a woman's, from India when there is one", () => {
+  const v = (name: string, lang: string) => ({ name, lang }), rishi = v("Rishi", "en-IN"), samantha = v("Samantha", "en-US"), neerja = v("Microsoft Neerja Online (Natural)", "en-IN"), phone = v("English India", "en_IN");
+  expect(herVoice([rishi, v("Albert", "en-US"), samantha])).toBe(samantha); expect(herVoice([rishi, samantha, neerja])).toBe(neerja); expect(herVoice([phone])).toBe(phone);
+  expect(herVoice([v("Google UK English Male", "en-GB"), v("Google UK English Female", "en-GB")])?.name).toBe("Google UK English Female"); expect(herVoice([rishi])).toBeUndefined(); expect(herVoice([])).toBeUndefined();
 });

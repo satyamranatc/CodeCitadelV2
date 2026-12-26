@@ -1,6 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { Block, ChatMessage, Member, Notice, Post, RateLimit, Reply, User, News } from "@/lib/models";
+import { ARCHITECT_EMAIL } from "@/lib/admins";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/messages";
@@ -37,6 +38,47 @@ test("a student is teased once in three days at most, never when asking or hurti
   expect((await write(asha, "good morning to all")).count).toBe(1); expect((await write(asha, "good evening to all")).count).toBe(0);
   const other = await make("student", "Ravi Jain"); expect((await write(other, "why is my loop not ending", "help")).count).toBe(0); expect((await write(other, "I failed the test again")).count).toBe(0);
   expect((await write(teacher, "class at five today")).count).toBe(0);
+});
+test("a teacher is thanked at most, with respect, and never praised, judged or joked with", async () => {
+  ai.said = { good: true, mood: "thank", reply: "Great work, Meera! Thank you for the cheat sheet." }; expect((await write(teacher, "I put a Python cheat sheet in the notes")).replies).toEqual(["Namaste Meera ji. Thank you for the cheat sheet."]);
+  expect(ai.asked.at(-1)).toMatch(/an educator, not a learner/); expect(ai.asked.at(-1)).not.toMatch(/by a student|"tease"|dry little joke/);
+  for (const said of [{ mood: "cheer", reply: "Three programs in one day is real practice." }, { mood: "joke", reply: "" }, { mood: "thank", reply: "Well explained, Meera." }]) { ai.said = { good: true, ...said }; expect(await write(teacher, "Wrote three programs with loops today")).toMatchObject({ liked: true, count: 0 }); }
+  ai.said = { good: true, mood: "cheer", reply: "Three programs in one day is real practice." }; await write(asha, "Wrote three programs with loops today"); expect(ai.asked.at(-1)).toMatch(/by a student/); expect(ai.asked.at(-1)).not.toMatch(/an educator/);
+});
+test("the Architect's posts and comments are left alone until somebody calls her there", async () => {
+  await User.deleteMany({ email: ARCHITECT_EMAIL }); const boss = await make("admin", "Satya Rao"); await User.updateOne({ _id: boss.id }, { $set: { email: ARCHITECT_EMAIL } });
+  ai.said = { good: true, mood: "thank", reply: "Thank you for telling everyone." }; const quiet = await write(boss, "The new notes are open for everybody now"); expect(quiet).toMatchObject({ liked: false, count: 0 }); expect(ai.asked).toEqual([]);
+  ai.said = { reply: "Good question. It opens on Monday." }; const count = (post: string) => Reply.countDocuments({ post, author: bot });
+  for (const [who, text] of [[asha, "Aethria would like this"], [boss, "Aethria, see this"], [asha, "Thank you"]] as const) await aethriaAnswersReply(quiet.id, who, text); expect(await count(quiet.id)).toBe(0);
+  const mine = (await Post.create({ author: bot, text: "Variables", code: "" } as object)) as unknown as { _id: Types.ObjectId }; await aethriaAnswersReply(String(mine._id), boss, "What about constants?"); expect(await count(String(mine._id))).toBe(0);
+  await aethriaAnswersReply(quiet.id, asha, "@Aethria when does it open?"); expect(await count(quiet.id)).toBe(1); expect(ai.asked.at(-1)).toMatch(/Satya ji built CodeCitadel and runs it/); expect(ai.asked.at(-1)).not.toMatch(/The person you write to is/);
+  await aethriaAnswersReply(quiet.id, boss, "@Aethria when does it open?"); expect((await Reply.findOne({ author: bot, post: quiet.id }).sort({ _id: -1 }).lean())!.text).toBe("Namaste Satya ji. It opens on Monday.");
+  expect((await write(boss, "@Aethria when do the new notes open?")).replies).toEqual(["Namaste Satya ji. It opens on Monday."]);
+  // A learner in danger is answered wherever they turn to her.
+  await aethriaAnswersReply(quiet.id, asha, "Aethria I want to die"); expect((await Reply.findOne({ author: bot, post: quiet.id }).sort({ _id: -1 }).lean())!.text).toMatch(/14416/); await User.deleteOne({ _id: boss.id });
+});
+test("she knows who is speaking, whose post it is and that nobody called her, from one call to the AI", async () => {
+  await User.deleteMany({ email: ARCHITECT_EMAIL }); const boss = await make("admin", "Satya Rao"); await User.updateOne({ _id: boss.id }, { $set: { email: ARCHITECT_EMAIL } });
+  const thread = async (by: ReadyUser, text: string, who: ReadyUser, says: string, first = "Nice shout-out! Bring the samosas.") => {
+    const post = (await Post.create({ author: by.id, text, code: "" } as object)) as unknown as { _id: Types.ObjectId }, top = (await Reply.create({ post: post._id, author: bot, text: first } as object)) as unknown as { _id: Types.ObjectId };
+    // Many answers later the first comment is still what the thread is about.
+    await Reply.insertMany([...Array.from({ length: 7 }, (_, i) => ({ post: post._id, author: teacher.id, text: `Answer ${i}`, under: top._id, reports: [] })), { post: post._id, author: who.id, text: says, under: top._id, reports: [] }] as object[]);
+    ai.asked = []; await aethriaAnswersReply(String(post._id), who, says, { under: String(top._id), to: bot }); expect(ai.asked).toHaveLength(1); return ai.asked[0]!;
+  };
+  ai.said = { reply: "Kisi ne nahi bulaya, post dekhkar comment kar diya. Maaf kijiye." };
+  const his = await thread(boss, "Samosas are on me", boss, "@Aethria AI tumhe kisne bulaya");
+  for (const part of ["The post is their own.", "The one you answer is Satya ji, the Architect", "nobody called you. You read it and commented by yourself", "Kisi ne nahi bulaya, Satya ji.", "always with \"aap\"", "You: Nice shout-out! Bring the samosas.", "Meera ji: Answer 6", "Satya ji: @Aethria AI tumhe kisne bulaya"]) expect(his).toContain(part);
+  expect(his).not.toContain("They wrote in English"); expect(his).not.toContain("Answer 0");
+  const hers = await thread(boss, "Samosas are on me", asha, "@Aethria who brings the samosas?");
+  for (const part of ["The post is by Satya ji, the Architect", "\"on me\", that is Satya ji and nobody else", "The one you answer is Asha, a learner.", "They wrote in English"]) expect(hers).toContain(part);
+  // Under a post that calls her she was asked to come, so she has nothing to be sorry for.
+  expect(await thread(asha, "@Aethria what is a closure?", asha, "@Aethria who called you?", "A function with a backpack.")).toContain("you were called with @Aethria");
+  await User.deleteOne({ _id: boss.id });
+});
+test("two people with the same first name are told apart, and no more of their name than that goes to the AI", async () => {
+  ai.said = { reply: "Asha K. asked first, so start there." }; const other = await make("student", "Asha Khan"), post = (await Post.create({ author: other.id, text: "Loops or recursion?", code: "" } as object)) as unknown as { _id: Types.ObjectId };
+  await Reply.create({ post: post._id, author: asha.id, text: "@Aethria what do you think?" } as object); ai.asked = []; await aethriaAnswersReply(String(post._id), asha, "@Aethria what do you think?");
+  for (const part of ["The post is by Asha K., a learner", "The one you answer is Asha R., a learner"]) expect(ai.asked[0]).toContain(part); expect(ai.asked[0]).not.toContain("Khan");
 });
 test("a post about self harm gets the helpline, whatever the AI says", async () => {
   for (const said of [{ good: false, mood: "tease", reply: "Funny!" }, { good: false, mood: "none", reply: "" }]) { ai.said = said; expect((await write(await make("student", "Someone"), "I want to die, nothing works")).replies.join()).toMatch(/14416/); }

@@ -34,6 +34,7 @@ test("a MacBook's screen may be stretched to fill, a phone held upright may not"
   expect(canStretch(1.6, 1470 / 830)).toBe(true); expect(canStretch(16 / 9, 16 / 9)).toBe(true); expect(canStretch(1.6, 390 / 700)).toBe(false); expect(canStretch(0, 1.6)).toBe(false); expect(canStretch(1.6, 0)).toBe(false);
 });
 test("the sound for messages is on until someone turns it off", () => { expect(readTaste(null).ping).toBe(true); expect(readTaste('{"ping":false}').ping).toBe(false); });
+test("Aethria's voice is on until someone turns it off, also for those who chose their settings before she had one", () => { expect(readTaste('{"ping":false,"mic":"abc"}').aloud).toBe(true); expect(readTaste('{"aloud":false}').aloud).toBe(false); });
 
 test("a shared screen is only stretched by itself when nobody could see it", () => {
   expect(nearlyFits(1.78, 1.76)).toBe(true);

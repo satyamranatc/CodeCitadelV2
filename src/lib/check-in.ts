@@ -17,3 +17,12 @@ export const nextCheck = (c: Checks, now: number, luck: number): number | null =
 export const ASKS = ["Hey, are you listening?", "Psst, it's me again. Still with us?"] as const;
 export const HEARD = ["Yay! Okay, back to class.", "Knew it. Carry on, champion."] as const;
 export const UNHEARD = ["Shh, somebody is concentrating. Bye!", "I'll take that as a yes. Bye!"] as const;
+
+/**
+ * Only the question is said out loud: the teacher is speaking too, so one short line is enough. Each recording is named after
+ * its words, so words that change have no recording until somebody makes one: npm run voice:record
+ */
+export const voiceOf = (line: string) => `/voice/${line.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.mp3`;
+/** Which of the browser's voices is most like hers: a woman from India, else a woman. On a Mac or an iPhone the only Indian English voice is often a man's. */
+export const herVoice = <V extends { name: string; lang: string }>(all: V[]): V | undefined =>
+  all.find((v) => /^en[-_]IN/i.test(v.lang) && !/rishi|ravi|prabhat/i.test(v.name)) ?? all.find((v) => /^en/i.test(v.lang) && /samantha|zira|female/i.test(v.name));

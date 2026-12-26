@@ -212,7 +212,7 @@ export function LiveRoom({
       </header>
       {!canTeach && tab !== "discussion" && <AskPop classId={classId} a={room.activities[0]} refresh={refresh} open={() => go("discussion")} />}
       {!canTeach && <RollCall asks={room.roll?.open ? [{ key: room.roll.key, classId, className }] : []} refresh={refresh} />}
-      {!canTeach && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || room.activities.some((a) => a.open && !a.mine)} />}
+      {!canTeach && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || room.activities.some((a) => a.open && !a.mine)} aloud={livekitReady && video.state === "on"} />}
       <main id="main" className="min-h-0 flex-1">
         {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{tab === "screen" && <Slot />}</div>}
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} wanted={wanted} refresh={refresh} /></div>

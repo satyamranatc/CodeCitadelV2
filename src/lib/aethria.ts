@@ -1,3 +1,4 @@
+import { firstName } from "./names";
 import { SITE_URL } from "./site";
 
 /** The community's AI member. Its name says what it is, because people tell it things they would think twice about telling a machine. */
@@ -53,12 +54,21 @@ export const CARE = "Please don't stay alone with this. Call Tele-MANAS on 14416
 const TENDER = /\b(sad|alone|lonely|depress\w*|anxi\w*|stress\w*|cry\w*|fail\w*|died|death|passed away|hospital|sick|ill|accident|breakup|family|papa|mummy|mom|dad|money|fees|scared|afraid|worried|hate my ?self|tired|give up|quit|udaa?s|akel\w+|dukh\w*|pareshaa?n|tension|bimaa?r|rona|ro raha|ro rahi|haar gay\w+)\b|उदास|अकेल|दुख|परेशान|बीमार/iu;
 export const isTender = (text: string) => TENDER.test(text) || inCrisis(text);
 
-const HINGLISH = /\b(hai|hain|hoon|hu|nahi|nahin|kya|kaise|kyu|kyun|mera|meri|mujhe|maine|yaar|bhai|aur|raha|rahi|karna|kar|ho gaya|thoda|bahut|bohot|acha|accha|matlab|samajh|aaj|kal|wala|wali|toh|bhi)\b/giu;
-/** Two Hindi words in Roman letters, or anything in Devanagari. One alone can be somebody's name. */
-export const isHinglish = (text: string) => /[ऀ-ॿ]{2}/u.test(text) || new Set((text.match(HINGLISH) ?? []).map((w) => w.toLowerCase())).size >= 2;
+/** Words that are Hindi in Roman letters nearly every time. One alone can still be somebody's name, so it takes two different ones. */
+const HINGLISH = /\b(hai|hain|hoon|hu|nahi|nahin|nhi|kya|kaise|kyu|kyun|mera|meri|mere|mujhe|maine|yaar|bhai|aur|raha|rahi|rahe|karna|kar|karo|ho gaya|thoda|bahut|bohot|acha|accha|matlab|samajh|aaj|kal|wala|wali|toh|bhi|tum|aap|hum|kaun|kon|kab|kahan|kuch|sab|abhi|phir|arre|arey|wah|yeh|ye|woh|ko|ka|ki|ke|se|mein|bola|bolo|aane|aaya|aayi|jao|sahi|theek|thik|tha|thi|gaya|gayi|lekin)\b/giu;
+/** These are never anything else. In a short message one of them is enough: "tumhe kisne bulaya" is no English. Matlab, Suno, Maine and Karna are, so they aren't here. */
+const SURELY = /\b(tumhe|tumhen|tumko|tumne|tumhar[aie]|tujhe|aapko|aapne|aapk[aie]|mujhe|mujhko|humne|humko|hamar[aie]|kisne|kisko|kiske|kiska|kyu|kyun|kyon|kyunki|kaise|kaisa|kaisi|yahan|yaha|wahan|nahi|nahin|nhi|bulaya|bulao|batao|bataiye|batana|chahiye|samajh|karo|kijiye|dijiye|dekho|chalo)\b/iu, SHORT = 8;
+/** Hindi in Roman letters, or anything in Devanagari. */
+export const isHinglish = (text: string) => /[ऀ-ॿ]{2}/u.test(text) || new Set((text.match(HINGLISH) ?? []).map((w) => w.toLowerCase())).size >= 2 || (SURELY.test(text) && text.trim().split(/\s+/).length <= SHORT);
+const PLAINLY = /\b(what|how|why|who|when|where|which|can|could|does|did|you|your|my|this|that|please|explain|and|with|have|should|would|will|about|thanks?|it|for|of)\b/iu;
+/** The language to answer in. No list knows every word, so "unsure" leaves it to the AI. A message of nothing but names goes by the words around it. */
+export function tongueOf(text: string, around = ""): "hinglish" | "english" | "unsure" {
+  const own = text.replace(/@[\p{L}\p{N}_]+(?: AI\b)?/gu, " ").trim();
+  return isHinglish(own) ? "hinglish" : PLAINLY.test(own) ? "english" : !/\p{L}{2}/u.test(own) && isHinglish(around) ? "hinglish" : "unsure";
+}
 
 /** Told to every AI that talks to one person. A name or a photo doesn't say who someone is, and calling a girl "bhai" hurts more than any answer helps. */
-export const ADDRESS = `You don't know if the person you talk to is a girl or a boy, a man or a woman. Never guess it from a name, and never use a word that says it: no bhai, bhaiya, bro, dude, man, didi, sis, behen, beta, ladke, sir or madam, and no "he" or "she" for them. In Hinglish use "aap", and sentences that are the same for everyone: "aapne accha banaya", "ye try karo", "samajh aaya?", not "tum kar rahe ho" or "tum kar rahi ho". You are neither yourself: say "mujhe accha laga", not "main kar raha hoon" or "main kar rahi hoon".`;
+export const ADDRESS = `You don't know if the person you talk to is a girl or a boy, a man or a woman. Never guess it from a name, and never use a word that says it: no bhai, bhaiya, bro, dude, man, didi, sis, behen, beta, ladke, sir or madam, and no "he" or "she" for them. In Hinglish use "aap", and sentences that are the same for everyone: "aapne accha banaya", "ye try karo", "samajh aaya?", not "tum kar rahe ho" or "tum kar rahi ho". You are neither yourself, so in Hinglish say "mujhe accha laga" and "maine dekha", not "main kar raha hoon", "main kar rahi hoon", "main aaya" or "main aayi".`;
 
 const KIN = "(?:bhai(?:ya|yya|jaan|log)?|bhiya|bro|bruh|dude|didi|sis|beh[ae]?n(?:a|ji)?)", ANYONE = `(?:${KIN}|bet[ai])`;
 const OPENER = "arre|arey|haan|hey|hi|hello|hola|oye|w+a+h|suno|dekho|chalo|thanks|shaa?baa?sh|sahi|mast|nice|namaste";
@@ -68,9 +78,23 @@ const END = new RegExp(`(?:\\s*,\\s*|(?<=\\b(?:hai|hain|ho|karo|lo|do|gaya|gayi)
 /** Takes out "bhai", "bro" or "didi" where someone is called that. "Tumhare bhai ne" and "my bro said" are about somebody else and stay. */
 export const noKin = (text: string) => text.replace(AFTER, "$1").replace(END, "").replace(START, (_, before: string, next: string) => before + next.toUpperCase());
 
-/** What the AI wrote, made safe to show: no links of its own, no formatting marks, no label in front, and it ends where a sentence does. */
+/** What somebody says who marks the work of somebody else. Kind words to a learner, and not Aethria's place to say to a teacher. */
+const VERDICT = /\b(?:(?:great|good|nice|excellent|amazing|awesome|wonderful|brilliant|fantastic|superb|solid|lovely) (?:job|work|post|point|effort|try|attempt|explanation|question|thinking|progress|going)|well (?:done|explained|written|said|put|made|taught)|(?:nicely|clearly|beautifully|perfectly) (?:done|explained|written|put|said|made|taught)|keep (?:it up|up the)|way to go|proud of you|you(?:['’]re| are) (?:absolutely |totally |quite |completely )?(?:right|correct)|you got (?:it|this)|spot on|full marks|impress(?:ive|ed)|shaa?baa?sh|sahi (?:kaha|bola|bataya|samjhaya|likha)|(?:bahut|bohot|kya) (?:accha|acha|badhiya|badiya|mast|sundar) (?:kaam|post|samjhaya|likha|kiya|bataya))\b|शाबाश/iu;
+/** Words for a teacher: every sentence that judges them is taken out, and their name never stands there bare. Empty when nothing is left to say. */
+export function toTeacher(text: string, name: string) {
+  const first = firstName(name), safe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), rest = name.trim().split(/\s+/).slice(1).map(safe).join("|");
+  const said = text.split(/(?<=[.!?…।])\s+/).filter((s) => !VERDICT.test(s)).join(" ").trim(); if (!said) return "";
+  const called = said.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])${safe(first)}${rest && `(?:\\s+(?:${rest}))*`}(?:[\\s-]*(?:ji|sir|ma['’]?am|madam))?(?![\\p{L}\\p{N}_])`, "gu"), `${first} ji`);
+  return called.includes(`${first} ji`) ? called : `Namaste ${first} ji. ${called}`;
+}
+
+/** "I'm sorry" in Hindi says whether a man or a woman is speaking, and she is neither. */
+const SORRY = /\b(?:(?:main|mein) )?(?:maafi|mafi|maafee) (?:chah|maang|mang)t[aei] (?:hoon|hun|hu)\b/gi;
+/** She is told to use none, and sometimes one slips in. */
+const EMOJI = /\s*\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]*/gu;
+/** What the AI wrote, made safe to show: no links of its own, no emojis, no formatting marks, no label in front, and it ends where a sentence does. */
 export function tidy(text: string, max: number) {
-  const t = noKin(text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim());
+  const t = noKin(text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(EMOJI, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").replace(SORRY, (s) => (/^\p{Lu}/u.test(s) ? "Maaf kijiye" : "maaf kijiye")).trim());
   if (t.length <= max) return t;
   const cut = t.slice(0, max), end = Math.max(...[". ", "! ", "? ", "\n", "। "].map((m) => cut.lastIndexOf(m)));
   return (end > max * 0.5 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`).trim();

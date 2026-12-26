@@ -137,9 +137,9 @@ test("she answers in a class she isn't in, in private only to those two, and giv
   expect((await Batch.findById(room).lean<{ students: Types.ObjectId[] }>())!.students.map(String)).not.toContain(bot);
   // Dev isn't in this class, so he hears nothing of it.
   expect(pushed.filter((p) => p.title === "Asha Verma mentioned you").map((p) => p.to)).toEqual([[ravi.id]]); expect(pushed.some((p) => p.to.includes(dev.id))).toBe(false);
-  const work = String(((await Classwork.collection.insertOne({ batch: new Types.ObjectId(room), title: "Loops", instructions: "Print 1 to 10", type: "assignment", status: "published" } as never)).insertedId));
+  const work = String(((await Classwork.collection.insertOne({ batch: new Types.ObjectId(room), createdBy: new Types.ObjectId(teacher.id), title: "Loops", instructions: "Print 1 to 10", type: "assignment", status: "published" } as never)).insertedId));
   await as(asha, () => addComment({ id: room, parent: work, text: "@Aethria give me the code", privateFor: asha.id }));
-  expect(ai.asked.at(-1)).toMatch(/Never solve it/); expect(ai.asked.at(-1)).toContain("Print 1 to 10");
+  expect(ai.asked.at(-1)).toMatch(/Never solve it/); expect(ai.asked.at(-1)).toMatch(/Meera ji teaches here/); expect(ai.asked.at(-1)).not.toMatch(/The person you write to is/); expect(ai.asked.at(-1)).toContain("Print 1 to 10");
   expect((await Comment.find({ parent: work, author: bot }).lean<CommentDoc[]>()).map((c) => String(c.privateFor))).toEqual([asha.id]);
   expect((await as(dev, () => called(new Request(`http://x/api?in=class&id=${room}&s=5`)))).ok).toBe(false);
 });
@@ -147,6 +147,7 @@ test("a teacher can call her in the announcement itself, and a student in the mi
   ai.said = { reply: "Six o'clock, and I'm never late." };
   expect((await as(teacher, () => postAnnouncement({ id: room, message: "Class at 6. @Aethria say hello" }))).ok).toBe(true); const news = (await Announcement.findOne({ batchId: room }).lean<{ _id: Types.ObjectId }>())!;
   expect(await Comment.countDocuments({ parent: news._id, author: bot })).toBe(1);
+  expect(ai.asked.at(-1)).toMatch(/The person you write to is Meera ji/); expect((await Comment.findOne({ parent: news._id, author: bot }).lean<CommentDoc>())!.text).toBe("Namaste Meera ji. Six o'clock, and I'm never late.");
   const exam = (await Exam.create({ title: "T", subject: "P", class: "T", teacherId: teacher.id, duration: 30, status: "published", startDate: new Date(), kind: "exam" } as object)) as unknown as { _id: Types.ObjectId };
   await Attempt.create({ studentId: asha.id, examId: exam._id, startedAt: new Date(), totalMarks: 1, answers: [] } as object);
   await as(asha, () => addComment({ id: room, parent: String(news._id), text: "@Aethria what is 7 x 8?" })); expect(await Comment.countDocuments({ parent: news._id, author: bot })).toBe(1);
@@ -156,9 +157,17 @@ test("she joins a chat between two people when called, sees only that message, a
   const write = (text: string) => as(teacher, () => sendMessage({ id: asha.id, text })), chat = chatOf(teacher.id, asha.id);
   await write("My secret plan is a surprise test"); expect(await ChatMessage.countDocuments({ chat })).toBe(1);
   await write("@Aethria why does a loop never end?"); expect(ai.asked).toHaveLength(1); expect(ai.asked[0]).toContain("why does a loop never end?"); expect(ai.asked[0]).not.toContain("surprise test");
-  for (const [u, other] of [[teacher, asha], [asha, teacher]] as const) expect((await as(u, () => chatWith(u, other.id)))!.messages.at(-1)).toMatchObject({ text: "Print the variable inside the loop.", guest: true, mine: false });
+  for (const [u, other] of [[teacher, asha], [asha, teacher]] as const) expect((await as(u, () => chatWith(u, other.id)))!.messages.at(-1)).toMatchObject({ text: "Namaste Meera ji. Print the variable inside the loop.", guest: true, mine: false });
   expect((await as(asha, () => chatRows(asha))).map((r) => r.unread)).not.toContain(0);
   await Block.create({ _id: `${asha.id}:${bot}`, by: asha.id, who: bot } as object); await write("@Aethria are you there?"); expect(await ChatMessage.countDocuments({ chat, from: bot })).toBe(1);
+});
+test("after a like she asks for a comment only where one would be new, and only somebody who may write", async () => {
+  const like = async (u: ReadyUser, more: object = { nudge: true }) => { const r = await as(u, () => act.likePost({ id: post, on: true, ...more })); if (!r.ok) throw new Error(r.message); return r.data ?? null; };
+  expect(await like(asha)).toEqual({ ji: "" }); expect(await like(teacher)).toEqual({ ji: "Meera ji" });
+  // The phone app doesn't ask, and gets the answer it always got.
+  expect(await like(dev, {})).toBeNull(); expect(await like(ravi)).toBeNull(); expect((await as(asha, () => act.likePost({ id: post, on: false, nudge: true })))).not.toHaveProperty("data.ji");
+  await comment(asha, "It took me a while too"); expect(await like(asha)).toBeNull();
+  await Member.updateOne({ _id: dev.id }, { $set: { paused: true } }, { upsert: true }); expect(await like(dev)).toBeNull(); expect((await Post.findById(post).lean<PostDoc>())!.likes.map(String)).toContain(dev.id);
 });
 test("when the AI is down she says nothing, and in a crisis the helpline still comes", async () => {
   await comment(asha, "@Aethria what is a closure?"); expect(await Reply.countDocuments({ author: bot })).toBe(0);

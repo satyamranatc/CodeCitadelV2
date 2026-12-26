@@ -32,7 +32,7 @@ test("a meme gets a joke from the better model, not the small one's compliment",
   expect(await read(MEME)).toEqual(["Nobody watching has offered to hold a leash."]); expect(see.liked).toBe(1);
   expect(see.asked.map((a) => a.light)).toEqual([true, false]);
 });
-test("a teacher's meme gets one too", async () => { see.role = "teacher"; expect(await read(MEME)).toHaveLength(1); });
+test("a teacher is not joked with, a like is enough", async () => { see.role = "teacher"; expect(await read(MEME)).toEqual([]); expect(see.liked).toBe(1); expect(see.asked.map((a) => a.light)).toEqual([true]); });
 test("nobody is joked with when they ask for help or something hurts", async () => {
   await read(MEME, "help"); await read("I failed the test again 😂"); expect(see.replies).toEqual([]); expect(see.asked.every((a) => a.light)).toBe(true);
   expect((await read("I want to die 😂")).join()).toMatch(/14416/); expect(see.asked.every((a) => a.light)).toBe(true);

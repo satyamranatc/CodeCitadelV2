@@ -12,6 +12,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { zMentions } from "@/lib/mentions";
 import { photoBytes, zPhoto, type SentPhoto } from "@/lib/sent-photo";
 import { roleOf } from "@/lib/admins";
+import { withJi } from "@/lib/names";
+import { isStaffRole } from "@/lib/rbac";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { quality } from "@/lib/unlock";
@@ -196,15 +198,18 @@ export async function savePicksHeading(input: unknown) {
   });
 }
 
-const toggle = z.object({ id: zId, on: z.boolean() });
+const toggle = z.object({ id: zId, on: z.boolean(), /** Whether Aethria would like to ask them for a comment as well. */ nudge: z.boolean().optional() });
 async function setMark(input: unknown, field: "likes" | "saves") {
-  return run([], toggle, input, async ({ id, on }, user) => {
+  return run([], toggle, input, async ({ id, on, nudge }, user) => {
     await rateLimit("react", user.id, 120, 600);
     const before = await Post.findOneAndUpdate({ _id: id }, { [on ? "$addToSet" : "$pull"]: { [field]: user.id } }, { timestamps: false }).select("author text").lean<PostDoc>();
     if (!before) throw new UserError("That post has been removed.");
     if (field === "likes" && on) await tell(before.author, user, "like", { id, text: before.text });
+    if (nudge && field === "likes" && on && (await mayAddWords(before, user))) return { data: { ji: isStaffRole(user.role) ? withJi(user.name) : "" } };
   });
 }
+/** Whether a comment from them would be new and welcome: on somebody else's post, where they haven't written yet, and only from somebody who may write now. */
+const mayAddWords = async (post: PostDoc, user: ReadyUser) => String(post.author) !== user.id && !(await Reply.exists({ post: post._id, author: user.id })) && !(await apartFrom(user.id)).includes(String(post.author)) && mayWrite(user).then(() => true, () => false);
 /** The post somebody wants to pass on. Passing on a repost passes on what is inside it, so credit always stays with the writer. */
 async function toPassOn(id: string, user: ReadyUser) {
   const found = await Post.findById(id).select("author repost plain text").lean<PostDoc>(), post = found?.plain ? await Post.findById(found.repost).select("author text").lean<PostDoc>() : found;

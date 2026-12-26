@@ -647,7 +647,7 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
 const Bubble = memo(function Bubble({ m, by, onPick, onLook }: { m: MessageView; by: string; onPick: (m: MessageView) => void; onLook: (image: PhotoView) => void }) {
   return (
     <div className={cx("group flex animate-[pop_200ms_ease-out] items-center gap-1", m.mine && "flex-row-reverse")}>
-      <div className={cx("max-w-[80%] overflow-hidden rounded-2xl text-[0.95rem] leading-relaxed", m.mine ? "rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand" : m.guest ? "rounded-bl-md bg-brand-soft text-ink" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
+      <div className={cx("max-w-[80%] overflow-hidden rounded-2xl text-[0.95rem] leading-relaxed", m.mine ? "rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand [&_a]:[--tint:rgb(255_255_255/0.2)]" : m.guest ? "rounded-bl-md bg-brand-soft text-ink" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
         {m.image && <button type="button" aria-label={`Open the photo from ${by}`} onClick={() => onLook(m.image!)} className="block w-full cursor-zoom-in"><Shot src={photoAt(m.image)} image={m.image} alt={`Photo from ${by}`} /></button>}
         <p className="flow-root px-4 py-2.5 break-words whitespace-pre-line">
         {m.guest && <span className="mb-0.5 flex items-center gap-2 text-sm font-semibold">Aethria<AethriaBadge size="sm" /></span>}

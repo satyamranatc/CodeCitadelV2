@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ASKS, checked, checksOf, HEARD, nextCheck, UNHEARD, type Checks } from "@/lib/check-in";
 import { AethriaBody, type Mood } from "./aethria-mascot";
+import { readyVoice, wakeVoice } from "./check-in-voice";
+import { taste } from "./live-call";
 
 const KEY = "aethria-check-in";
 const recall = (): Partial<Checks> | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Checks> | null; } catch { return null; } };
@@ -12,10 +14,11 @@ const REST_MS = 6000, AGAIN_MS = 4000;
 /** A class always has sound, so unlike on the rest of the site (`isBusy`) that doesn't count. */
 const occupied = () => document.hidden || Boolean(document.querySelector("[data-keep], dialog[open], [role='dialog'], [role='alertdialog'], [role='menu']")) || Boolean(getSelection()?.toString());
 
-/** Once or twice in a live class Aethria looks in on a student. It waits while they type, talk or have a question to answer (`hold`), and nobody is told what they said. */
-export function LiveCheckIn({ session, hold }: { session: string; hold: boolean }) {
-  const [out, setOut] = useState<{ over: Element; nth: number } | null>(null), held = useRef(hold);
-  useEffect(() => { held.current = hold; }, [hold]);
+/** Once or twice in a live class Aethria looks in on a student. It waits while they type, talk or have a question to answer (`hold`), and nobody is told what they said. It asks out loud only where the class itself can be heard (`aloud`): a laptop in a quiet classroom stays quiet. */
+export function LiveCheckIn({ session, hold, aloud }: { session: string; hold: boolean; aloud: boolean }) {
+  const [out, setOut] = useState<{ over: Element; nth: number; aloud: boolean } | null>(null), held = useRef(hold), heard = useRef(aloud);
+  useEffect(() => { held.current = hold; heard.current = aloud; }, [hold, aloud]);
+  useEffect(() => { addEventListener("click", wakeVoice, { capture: true, once: true }); return () => removeEventListener("click", wakeVoice, true); }, []);
   useEffect(() => {
     if (out) return;
     let timer = 0, touched = Date.now();
@@ -28,7 +31,7 @@ export function LiveCheckIn({ session, hold }: { session: string; hold: boolean 
       if (wait > 60_000) { timer = window.setTimeout(ask, wait); return; }
       remember(checked(c, now));
       // In full screen the browser shows nothing outside the box that fills it.
-      setOut({ over: document.fullscreenElement ?? document.body, nth: c.count });
+      setOut({ over: document.fullscreenElement ?? document.body, nth: c.count, aloud: heard.current && taste().aloud });
     };
     const now = Date.now(), c = checksOf(recall(), session, now), wait = nextCheck(c, now, Math.random());
     remember(c);
@@ -40,7 +43,7 @@ export function LiveCheckIn({ session, hold }: { session: string; hold: boolean 
   // The teacher's question matters more, and so does what they are saying. Full screen going on or off takes away the place it stands in.
   if (out && hold) setOut(null);
   useEffect(() => { if (!out) return; const end = () => setOut(null); document.addEventListener("fullscreenchange", end); return () => document.removeEventListener("fullscreenchange", end); }, [out]);
-  return out && createPortal(<Visit nth={out.nth} onGone={() => setOut(null)} />, out.over);
+  return out && createPortal(<Visit nth={out.nth} aloud={out.aloud} onGone={() => setOut(null)} />, out.over);
 }
 
 const STAR = "M12 1.5l3 6.6 7.2.9-5.3 4.9 1.4 7.1L12 17.5 5.700 21l1.4-7.1L1.800 9l7.200-.9z", DUST = ["#f2c94c", "#e3a6f5", "#5cc9f5", "#8b7bff", "#ffb3d1", "#34c3a6", "#f2994a", "#6d5ef0"];
@@ -51,8 +54,8 @@ const curve = (a: Spot, mid: Spot, b: Spot) => Array.from({ length: STEPS + 1 },
 class Gone extends Error {}
 
 /** It falls in as a star, opens into itself, asks, and leaves as a star again. All of it is `transform` and `opacity` in a layer of its own, so the video under it never has to be laid out again. */
-function Visit({ nth, onGone }: { nth: number; onGone: () => void }) {
-  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [asked, setAsked] = useState(false);
+function Visit({ nth, aloud, onGone }: { nth: number; aloud: boolean; onGone: () => void }) {
+  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [asked, setAsked] = useState(false), [talks, setTalks] = useState(false);
   const seat = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), dust = useRef<HTMLDivElement>(null), answer = useRef<() => void>(() => {}), near = useRef(false), done = useRef(onGone);
   useEffect(() => { done.current = onGone; });
   useEffect(() => {
@@ -85,18 +88,19 @@ function Visit({ nth, onGone }: { nth: number; onGone: () => void }) {
       await fly(curve(from, { x: from.x - 70, y: from.y * 0.7 }, { x: from.x + 30, y: -40 }), 950, "cubic-bezier(0.5, 0, 0.8, 0.6)");
     }
     async function visit() {
-      await arrive(); setMood("calm"); setLine(ASKS[nth % ASKS.length]!); setAsked(true);
+      const ask = ASKS[nth % ASKS.length]!, voice = aloud ? readyVoice(ask, setTalks) : null; if (voice) stop.signal.addEventListener("abort", voice.stop, { once: true });
+      await arrive(); setMood("calm"); setLine(ask); setAsked(true); voice?.say();
       const said = await new Promise<boolean>((ok, no) => {
         answer.current = () => ok(true); stop.signal.addEventListener("abort", () => no(new Gone()), { once: true });
         // It never goes from under a pointer that is on its way to answer.
         void (async () => { await nap(STAYS_MS); while (near.current) await nap(500); ok(false); })().catch(() => {});
       });
-      setAsked(false); setMood(said ? "love" : "wink"); setLine((said ? HEARD : UNHEARD)[nth % HEARD.length]!);
+      voice?.stop(); setAsked(false); setMood(said ? "love" : "wink"); setLine((said ? HEARD : UNHEARD)[nth % HEARD.length]!);
       await nap(said ? 1700 : 2200); await leave();
     }
     const begin = setTimeout(() => visit().then(() => done.current(), (e: unknown) => { if (!(e instanceof Gone)) { console.warn("[aethria]", e); done.current(); } }), 0);
     return () => { clearTimeout(begin); stop.abort(); playing.forEach((a) => a.cancel()); };
-  }, [nth]);
+  }, [nth, aloud]);
   return (
     <div data-check-in className="pointer-events-none fixed inset-0 z-40 overflow-hidden print:hidden">
       <div ref={dust} aria-hidden>{DUST.map((c) => <span key={c} className="absolute top-0 left-0 size-1.5 rounded-full opacity-0" style={{ background: c }} />)}</div>
@@ -106,7 +110,7 @@ function Visit({ nth, onGone }: { nth: number; onGone: () => void }) {
           <p className="font-medium">{line}</p>
           {asked && <button type="button" onClick={() => answer.current()} className="mt-2 min-h-11 w-full cursor-pointer rounded-xl bg-brand px-4 font-medium text-on-brand transition-[background-color,scale] hover:bg-brand-strong active:scale-97">Yes, I am!</button>}
         </div>}</div>
-        <div ref={seat} aria-hidden onClick={() => answer.current()} className="pointer-events-auto w-18 shrink-0 cursor-pointer opacity-0 sm:w-22"><AethriaBody mood={mood} /></div>
+        <div ref={seat} aria-hidden onClick={() => answer.current()} className="pointer-events-auto w-18 shrink-0 cursor-pointer opacity-0 sm:w-22"><AethriaBody mood={talks ? "talk" : mood} /></div>
       </div>
     </div>
   );

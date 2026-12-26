@@ -13,12 +13,12 @@ export function fit(n: number, width: number, height: number, gap = 8, shape = 1
   return best;
 }
 
-export interface Taste { /** Uses less battery and leaves the processor to other programs. */ light: boolean; /** What is on the shared screen: code, or something that moves. */ moving: boolean; mic: string; cam: string; speaker: string; /** A small sound when a message comes in. */ ping: boolean }
-export const PLAIN: Taste = { light: false, moving: false, mic: "", cam: "", speaker: "", ping: true };
+export interface Taste { /** Uses less battery and leaves the processor to other programs. */ light: boolean; /** What is on the shared screen: code, or something that moves. */ moving: boolean; mic: string; cam: string; speaker: string; /** A small sound when a message comes in. */ ping: boolean; /** Aethria asks out loud when she looks in on a student. */ aloud: boolean }
+export const PLAIN: Taste = { light: false, moving: false, mic: "", cam: "", speaker: "", ping: true, aloud: true };
 export function readTaste(raw: string | null): Taste {
   let t: Partial<Record<keyof Taste, unknown>> | null; try { t = JSON.parse(raw ?? "null") as typeof t; } catch { t = null; }
   const id = (x: unknown) => (typeof x === "string" ? x.slice(0, 200) : "");
-  return { light: t?.light === true, moving: t?.moving === true, mic: id(t?.mic), cam: id(t?.cam), speaker: id(t?.speaker), ping: t?.ping !== false };
+  return { light: t?.light === true, moving: t?.moving === true, mic: id(t?.mic), cam: id(t?.cam), speaker: id(t?.speaker), ping: t?.ping !== false, aloud: t?.aloud !== false };
 }
 
 /**

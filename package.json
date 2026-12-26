@@ -23,6 +23,7 @@
     "db:indexes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/indexes.ts",
     "telegram:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/telegram-setup.ts",
     "calls:record": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/call-recording.ts",
+    "voice:record": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/check-in-voice.ts",
     "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts"
   },
   "engines": {
