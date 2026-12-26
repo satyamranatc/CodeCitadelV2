@@ -25,6 +25,13 @@ One rule behind all of it: **a calm, white classroom with one friendly face in i
 - Things you press are at least 44 px tall on a phone.
 - Shadows only for what floats: menus, dialogs, tooltips.
 
+## Motion
+- It shows what changed: something came, went, moved or was earned. Nothing moves only to be looked at.
+- Bars, rings and their numbers fill when they are first seen: `grow-x`, `grow-y`, `ring-fill`. `PageMotion` holds back what is further down.
+- What floats leaves the way it came, a little faster: `sheet` for the box, `veil` for the dark behind it. Wrap the words in `Still`, so they don't change while it leaves.
+- A block earned for the citadel falls once, in gold. Keep gold landings for things a student really earned.
+- Everything also works with less motion turned on, and on paper.
+
 ## Words
 - Simple English that a class 8 student understands. Short sentences, no dashes as pauses, no symbols standing in for words.
 - Say what happens: "Turn in", not "Submit submission".

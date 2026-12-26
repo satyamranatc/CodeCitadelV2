@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { span, WEEKDAYS } from "@/lib/attendance";
-import { FULL, progressOf } from "@/lib/citadel";
-import { dayParts, fmtDateTime, initials } from "@/lib/format";
+import { FULL, progressOf, stoodAt } from "@/lib/citadel";
+import { dayParts, fmtDateTime, initials, plural } from "@/lib/format";
 import { spent } from "@/lib/labs";
 import type { Course, MonthDay, NextUp, Soon } from "@/server/student-home";
 import { MyCitadel } from "./my-citadel";
@@ -27,12 +27,12 @@ export function Hero({ next, children }: { next: NextUp; children: ReactNode }) 
   );
 }
 /** A student's next step, beside the citadel they are building. */
-export function NextStep({ next, blocks }: { next: NextUp; blocks: number }) {
-  const c = progressOf(blocks);
+export function NextStep({ next, blocks, seen, me }: { next: NextUp; blocks: number; /** How many blocks this device has shown before. */ seen: number | null; me: string }) {
+  const c = progressOf(blocks), fresh = c.built - stoodAt(blocks, seen);
   return (
     <Hero next={next}>
-        <MyCitadel count={c.built} className="mx-auto w-full @max-xl:mx-0 @max-xl:w-28 @max-xl:shrink-0" />
-        <p className="leading-snug @xl:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">Each class, exam and coding day adds one.</span></p>
+        <MyCitadel blocks={blocks} seen={seen} me={me} className="mx-auto w-full @max-xl:mx-0 @max-xl:w-28 @max-xl:shrink-0" />
+        <p className="leading-snug @xl:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">{fresh ? `${plural(fresh, "new block")} since your last visit.` : "Each class, exam and coding day adds one."}</span></p>
     </Hero>
   );
 }

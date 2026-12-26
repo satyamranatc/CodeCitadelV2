@@ -1,11 +1,11 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check as CheckIcon, Copy, X } from "./icons";
-import { LayoutGroup, useDragControls } from "motion/react";
+import { LayoutGroup, useDragControls, useMotionValue } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "./link";
 import { unstable_isUnrecognizedActionError as isOldPage, usePathname, useRouter } from "next/navigation";
-import { useId, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useEffect, useId, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Result } from "@/lib/action";
 import { Button, buttonClass, cx } from "./ui";
@@ -44,28 +44,41 @@ export function useInstant<T>(server: T, save: (next: T) => Promise<{ ok: boolea
   return [now, (next: T) => void change(next)] as const;
 }
 
+/** What a dialog says. While it closes it stays as it was, even if the page has already cleared what it was about. */
+export const Still = memo(function Still({ children }: { open: boolean; children: ReactNode }) { return children; }, (_was, now) => !now.open);
+
+/** The box of a dialog. On a phone it follows the finger on its grip, and one let go far enough down leaves from there instead of springing back first. */
+function Sheet({ open, close, children, style, ...p }: Omit<ComponentProps<typeof m.div>, "children"> & { open: boolean; close: () => void; children: ReactNode }) {
+  const grip = useDragControls(), y = useMotionValue(0);
+  // Opened again while it was still leaving: back to its place.
+  useEffect(() => { if (open) y.set(0); }, [open, y]);
+  return (
+    <m.div {...p} style={{ ...style, y }} drag="y" dragListener={false} dragControls={grip} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 1 }} onDragEnd={(_, i) => { if (i.offset.y > 110 || i.velocity.y > 500) { y.stop(); close(); } }}>
+      <div aria-hidden onPointerDown={(e) => grip.start(e)} className="-mx-5 flex touch-none justify-center pt-2.5 pb-3 sm:hidden"><span className="h-1.5 w-10 rounded-full bg-line" /></div>
+      {children}
+    </m.div>
+  );
+}
+
 /** A centred dialog on larger screens, and a sheet on phones that can be dragged down to close. */
 export function Modal({ trigger, title, children, open, onOpenChange, wide }: {
   trigger?: ReactNode; title: string; children: ReactNode | ((close: () => void) => ReactNode); open?: boolean; onOpenChange?: (o: boolean) => void; wide?: boolean;
 }) {
   const [inner, setInner] = useState(false);
   const isOpen = open ?? inner, set = onOpenChange ?? setInner;
-  const grip = useDragControls();
   return (
     <Dialog.Root open={isOpen} onOpenChange={set}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 animate-[fade_200ms] bg-[#020617]/45" />
+        <Dialog.Overlay className="veil fixed inset-0 z-40 bg-[#020617]/45" />
         <Dialog.Content asChild aria-describedby={undefined} /* Escape first closes the list under an @, and only then the window. */ onEscapeKeyDown={(e) => { if (document.querySelector("[data-names]")) e.preventDefault(); }}>
-          <m.div drag="y" dragListener={false} dragControls={grip} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 1 }} onDragEnd={(_, i) => { if (i.offset.y > 110 || i.velocity.y > 500) set(false); }}
-            className={cx("fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] w-full animate-[sheet_320ms_cubic-bezier(0.2,0.9,0.2,1)] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-[pop_200ms_ease-out] sm:rounded-2xl sm:p-7", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
-            <div aria-hidden onPointerDown={(e) => grip.start(e)} className="-mx-5 flex touch-none justify-center pt-2.5 pb-3 sm:hidden"><span className="h-1.5 w-10 rounded-full bg-line" /></div>
-            <div className="mb-5 flex items-start justify-between gap-4">
+          <Sheet open={isOpen} close={() => set(false)} className={cx("sheet fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-7", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+            <Still open={isOpen}><div className="mb-5 flex items-start justify-between gap-4">
               <Dialog.Title className="text-xl">{title}</Dialog.Title>
               <Dialog.Close className="-mt-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken" aria-label="Close"><X className="size-5" /></Dialog.Close>
             </div>
-            {typeof children === "function" ? children(() => set(false)) : children}
-          </m.div>
+            {typeof children === "function" ? children(() => set(false)) : children}</Still>
+          </Sheet>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

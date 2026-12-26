@@ -3,7 +3,7 @@ import { Buddy } from "./buddy";
 import { CalendarClock, ChevronRight } from "./icons";
 import Link from "./link";
 import { Photo } from "./photo";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { dayParts, initials } from "@/lib/format";
 
 export const cx = clsx;
@@ -145,21 +145,21 @@ export const FIRST = 40;
 /** `href` is the page as it is now; this adds the rest to it. */
 export const ShowAll = ({ n, href }: { n: number; href: string }) => n > FIRST && <p className="mt-4 text-center"><Link href={`${href.replace(/\?$/, "")}${/\?./.test(href) ? "&" : "?"}all=1`} scroll={false} className={buttonClass("secondary")}>Show all {n} students</Link></p>;
 
-/** A few choices that change what a page shows. They are links, so a choice can be shared and Back undoes it. */
-export const Choices = ({ label, items }: { label: string; items: { href: string; label: ReactNode; on: boolean }[] }) => (
-  <nav aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-sunken p-1 [scrollbar-width:none]">{items.map((i) => <Link key={i.href} href={i.href} scroll={false} aria-current={i.on ? "true" : undefined} className={cx("inline-flex min-h-10 shrink-0 items-center rounded-lg px-3.5 font-medium whitespace-nowrap transition-colors", i.on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{i.label}</Link>)}</nav>
-);
+export { Choices } from "./choices";
 
-/** A score drawn as a circle that fills when the page opens. */
+/** A percentage that runs up beside the ring it belongs to. */
+const Count = ({ to }: { to: number }) => <strong className="grid font-semibold *:[grid-area:1/1]"><span className="counted">{to}%</span><span aria-hidden className="count" style={{ "--to": to } as CSSProperties} /></strong>;
+
+/** A score drawn as a circle that fills when it is first seen. */
 export function Ring({ value, className = "size-28", children }: { value: number; className?: string; children?: ReactNode }) {
   const v = Math.min(100, Math.max(0, value));
   return (
-    <span className={cx("relative grid shrink-0 place-items-center", className)}>
+    <span data-fills className={cx("relative grid shrink-0 place-items-center", className)}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
         <circle cx="50" cy="50" r="44" fill="none" strokeWidth="9" className="stroke-line" />
         {v > 0 && <circle cx="50" cy="50" r="44" fill="none" strokeWidth="9" strokeLinecap="round" pathLength={100} strokeDasharray={`${v} 100`} className="ring-fill stroke-brand" />}
       </svg>
-      <span className="num relative text-center leading-tight">{children ?? <strong className="font-semibold">{Math.round(v)}%</strong>}</span>
+      <span className="num relative text-center leading-tight">{children ?? <Count to={Math.round(v)} />}</span>
     </span>
   );
 }

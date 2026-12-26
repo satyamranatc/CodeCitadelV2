@@ -1,26 +1,48 @@
-import type { CSSProperties } from "react";
-import { citadel, FULL, SIZE } from "@/lib/citadel";
+"use client";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { citadel, FULL, progressOf, SEEN_COOKIE, SIZE, stoodAt, writeSeen } from "@/lib/citadel";
 import { cx } from "./ui";
 
 const W = 13, D = 7, H = 10; // half a block's width and depth on screen, and its height
 const at = (x: number, y: number, z: number) => [(x - y) * W, (x + y) * D - z * H] as const;
 const poly = (...p: (readonly [number, number])[]) => p.map(([a, b]) => `${a},${b}`).join(" ");
-/** Drawn for the indigo panel it stands on, in both themes. Blocks still to come are faint outlines on the ground. */
-export function MyCitadel({ count, className }: { count: number; className?: string }) {
-  const blocks = citadel(count).filter((b) => b.built), left = -SIZE * W - 4, done = count >= FULL;
-  const [fx, fy] = at(2.5, 2.5, 7);
+const wait = (n: number, more = 0) => ({ "--wait": `${450 + Math.min(n, 8) * 160 + more}ms` }) as CSSProperties;
+/** What has already landed since this tab was opened. Coming back to Home shows the page as it was first sent, and a block lands only once. */
+let landed = "";
+
+/**
+ * Drawn for the indigo panel it stands on, in both themes. Blocks still to come are faint outlines on the ground.
+ * What was there last time simply stands. A block earned since then falls into place in gold and cools to the colour of the rest.
+ * On a device that hasn't shown it before, the whole citadel settles in once.
+ */
+export function MyCitadel({ blocks: total, seen, me, className }: { blocks: number; /** How many blocks this browser has shown before, or null when it hasn't. */ seen: number | null; me: string; className?: string }) {
+  const { built } = progressOf(total), mark = writeSeen(me, total), [before] = useState(() => landed), svg = useRef<SVGSVGElement>(null);
+  const still = before === mark, first = seen === null && !still, blocks = citadel(built, still ? built : stoodAt(total, seen)).filter((b) => b.built), left = -SIZE * W - 4;
+  const fresh = blocks.filter((b) => b.fresh !== null).length, [fx, fy] = at(2.5, 2.5, 7);
+  useEffect(() => {
+    // Remembered only when it has really been on the screen, so nobody misses a block that lands further down.
+    const look = new IntersectionObserver(([e]) => { if (!e?.isIntersecting) return; look.disconnect(); landed = mark; document.cookie = `${SEEN_COOKIE}=${mark}; path=/; max-age=31536000; samesite=lax`; }, { threshold: 0.3 });
+    look.observe(svg.current!);
+    return () => look.disconnect();
+  }, [mark]);
   return (
-    <svg viewBox={`${left} -54 ${-left * 2} ${SIZE * 2 * D + 62}`} className={cx("overflow-visible", className)} role="img" aria-label={`Your citadel, ${Math.min(count, FULL)} of ${FULL} blocks built`}>
+    <svg ref={svg} viewBox={`${left} -54 ${-left * 2} ${SIZE * 2 * D + 62}`} className={cx("overflow-visible", className)} role="img" aria-label={`Your citadel, ${built} of ${FULL} blocks built`}>
       <polygon points={poly(at(-0.35, -0.35, 0), at(SIZE + 0.35, -0.35, 0), at(SIZE + 0.35, SIZE + 0.35, 0), at(-0.35, SIZE + 0.35, 0))} fill="#fff" fillOpacity="0.09" stroke="#fff" strokeOpacity="0.28" strokeWidth="0.7" />
       {Array.from({ length: SIZE - 1 }, (_, i) => i + 1).map((i) => <g key={i} stroke="#fff" strokeOpacity="0.16" strokeWidth="0.5"><path d={`M${at(i, 0, 0)}L${at(i, SIZE, 0)}`} /><path d={`M${at(0, i, 0)}L${at(SIZE, i, 0)}`} /></g>)}
-      {blocks.map(({ x, y, z }) => (
-        <g key={`${x}${y}${z}`} className="block-in" style={{ "--i": z } as CSSProperties} stroke="#312e81" strokeOpacity="0.22" strokeWidth="0.4" strokeLinejoin="round">
-          <polygon points={poly(at(x, y + 1, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x, y + 1, z))} fill="#a5b4fc" />
-          <polygon points={poly(at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x + 1, y, z))} fill="#7c83f5" />
-          <polygon points={poly(at(x, y, z + 1), at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x, y + 1, z + 1))} fill="#eef2ff" />
-        </g>
-      ))}
-      {done && <g className="block-in" style={{ "--i": 8 } as CSSProperties}><path d={`M${fx} ${fy}v-17`} stroke="#eef2ff" strokeWidth="1.4" strokeLinecap="round" /><path d={`M${fx} ${fy - 17}l13 3.6-13 4.4z`} fill="#fbbf24" /></g>}
+      {blocks.map(({ x, y, z, fresh }) => {
+        const top = poly(at(x, y, z + 1), at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x, y + 1, z + 1));
+        return (
+          <g key={`${x}${y}${z}`} style={fresh !== null ? wait(fresh) : undefined}>
+            <g className={fresh !== null ? "block-new" : first ? "block-in" : undefined} style={{ "--i": z } as CSSProperties} stroke="#312e81" strokeOpacity="0.22" strokeWidth="0.4" strokeLinejoin="round">
+              <polygon points={poly(at(x, y + 1, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x, y + 1, z))} fill="#a5b4fc" style={{ "--wl": "#fbbf24" } as CSSProperties} />
+              <polygon points={poly(at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x + 1, y, z))} fill="#7c83f5" style={{ "--wl": "#d99a0b" } as CSSProperties} />
+              <polygon points={top} fill="#eef2ff" style={{ "--wl": "#fde68a" } as CSSProperties} />
+            </g>
+            {fresh !== null && <polygon points={top} className="block-glow" fill="none" stroke="#fde68a" strokeWidth="0.9" strokeLinejoin="round" />}
+          </g>
+        );
+      })}
+      {built >= FULL && <g className={first || fresh ? "block-in" : undefined} style={first ? { "--i": 8 } as CSSProperties : fresh ? { animationDelay: `${450 + Math.min(fresh, 9) * 160 + 400}ms` } : undefined}><path d={`M${fx} ${fy}v-17`} stroke="#eef2ff" strokeWidth="1.4" strokeLinecap="round" /><path d={`M${fx} ${fy - 17}l13 3.6-13 4.4z`} fill="#fbbf24" /></g>}
     </svg>
   );
 }
