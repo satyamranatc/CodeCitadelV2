@@ -12,7 +12,7 @@ import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, BatchDoc, ExamDoc, FeedbackDoc, UserDoc } from "@/lib/types";
 import { examKey, writeExamNote } from "./aethria-notes";
 import { resultsForStudent } from "./dashboard";
-import { finalize, gradePendingCode } from "./exams";
+import { finalize, gradePendingCode, withWriting } from "./exams";
 import { attemptForPage } from "./results";
 
 /** All AI tries together must finish inside the 60 second server limit. After STUCK_MS the server that was writing is gone. */
@@ -99,7 +99,7 @@ async function claim(attemptId: string, user: Pick<ReadyUser, "id" | "role">): P
 const warn = (err: unknown) => console.warn("[report]", err instanceof Error ? err.message : err);
 /** Sends the report by private message, once the student may see it and it is written. `late` sends the marks without a report, for when the AI couldn't write one. Practice quizzes stay quiet: people take them many times a day. */
 async function tell(attemptId: string, late = false) {
-  const attempt = await Attempt.findById(attemptId).lean<AttemptDoc>(), exam = attempt && (await Exam.findById(attempt.examId).lean<ExamDoc>());
+  const attempt = await Attempt.findById(attemptId).lean<AttemptDoc>(), found = attempt && (await Exam.findById(attempt.examId).lean<ExamDoc>()), exam = found && (await withWriting(found));
   if (!attempt || !exam || exam.selfPractice || attempt.answers.some((a) => a.needsReview)) return;
   const mode = feedbackMode(exam, attempt.status, (attempt.attemptNo ?? 1) < attemptsAllowed(exam)); if (!mode) return;
   const doc = await Feedback.findById(attemptId).lean<FeedbackDoc>(), ready = doc?.status === "ready" && doc.content && (mode === "full" || !doc.withAnswers) ? doc : null;
@@ -131,7 +131,8 @@ export async function reportRecent({ exam, until = Date.now() + 10_000 }: { exam
     if (!(await rateLimit("aethria-reports", exam ?? "all", 1, 60).then(() => true, () => false))) return 0;
     const since = new Date(Date.now() - RECENT), closed = exam ? [exam] : (await Exam.find({ status: "expired", updatedAt: { $gt: since } }).select("_id").lean<ExamDoc[]>()).map((e) => e._id);
     const rows = await Attempt.find({ status: { $ne: "in-progress" }, submittedAt: { $gt: new Date(Date.now() - 30 * DAY) }, $or: [...(exam ? [] : [{ submittedAt: { $gt: since } }]), { examId: { $in: closed } }] }).select("examId status attemptNo submittedAt").sort({ submittedAt: 1 }).limit(1000).lean<AttemptDoc[]>();
-    const [told, exams] = await Promise.all([AethriaNote.distinct("_id", { _id: { $in: rows.map((r) => examKey(r._id)) } }), Exam.find({ _id: { $in: rows.map((r) => r.examId) }, selfPractice: { $ne: true } }).select("status startDate endDate duration answerVisibility maxAttempts selfPractice updatedAt").lean<(ExamDoc & { updatedAt: Date })[]>()]), had = new Set(told as string[]), by = new Map(exams.map((e) => [String(e._id), e]));
+    const [told, exams] = await Promise.all([AethriaNote.distinct("_id", { _id: { $in: rows.map((r) => examKey(r._id)) } }), Exam.find({ _id: { $in: rows.map((r) => r.examId) }, selfPractice: { $ne: true } }).select("status startDate endDate duration answerVisibility maxAttempts selfPractice answersOpen updatedAt").lean<(ExamDoc & { updatedAt: Date })[]>()]), had = new Set(told as string[]);
+    const by = new Map(await Promise.all(exams.map(async (e) => [String(e._id), { ...e, ...(await withWriting(e)) }] as const)));
     let done = 0;
     for (const r of rows) {
       const e = by.get(String(r.examId));

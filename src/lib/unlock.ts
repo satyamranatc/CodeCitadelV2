@@ -12,6 +12,8 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
 export const CREDIT = 56 * HOUR;
 /** Time can't be saved up beyond this. */
 export const BANK = 7 * DAY;
+/** How long it stays open after a good post that our own check couldn't read, because the AI was busy or away. */
+export const GRACE = DAY;
 /** How far back posts are read: nothing older can still be giving time. */
 export const LOOKBACK = BANK + DAY;
 /** The day this rule began. Everyone who had joined before it gets a free week from here. */
@@ -38,8 +40,8 @@ export interface Unlock {
   /** When this was worked out, so a copy kept in a browser knows its age. */
   at: number;
 }
-/** Works it out from the times of this person's counted posts. Pure, so the same answer comes out anywhere. */
-export function unlockFrom(posts: number[], now: Date, joined: number, excused = false): Unlock {
+/** Works it out from the times of this person's counted posts. `tried` is when a good post last couldn't be checked. Pure, so the same answer comes out anywhere. */
+export function unlockFrom(posts: number[], now: Date, joined: number, excused = false, tried = 0): Unlock {
   const t0 = +now, at = t0;
   const recent = posts.filter((t) => t <= t0 && t > t0 - BANK);
   const done = Math.min(GOAL, new Set(recent.map((t) => dayKey(new Date(t)))).size);
@@ -55,6 +57,7 @@ export function unlockFrom(posts: number[], now: Date, joined: number, excused =
     days.add(d);
     raw = Math.max(raw, Math.min(Math.max(raw, t) + CREDIT, t + BANK));
   }
+  if (tried && tried <= t0) raw = Math.max(raw, tried + GRACE);
   const until = lockAt(raw), open = t0 < until;
   const state: Standing = !open ? "locked" : until - t0 < DAY ? "ending" : t0 < free && raw === free ? "free" : "open";
   return { open, state, until, done, at };

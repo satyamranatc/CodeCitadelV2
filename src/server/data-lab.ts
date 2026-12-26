@@ -10,6 +10,7 @@ import { DataLab } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { DataLabDoc } from "@/lib/types";
 import { isStaffRole } from "@/lib/rbac";
+import { roomFor } from "./room";
 
 const TASKS: Record<TrackId, (SqlTask | PythonTask)[]> = { sql: SQL_TASKS, python: PYTHON_TASKS };
 const ALL = (Object.keys(TASKS) as TrackId[]).flatMap((track) => TASKS[track].map((task) => ({ track, task })));
@@ -32,8 +33,9 @@ export function markData(task: SqlTask | PythonTask, code: string, checks: boole
 }
 /** Writes down one try. True when this is the first time it was solved. */
 export async function keepData(user: string, track: TrackId, task: string, code: string, m: { score: number; solved: boolean }, old: Pick<DataLabDoc, "solvedAt"> | undefined) {
-  const isNew = m.solved && !old?.solvedAt, now = new Date();
-  await DataLab.updateOne({ _id: dataLabId(user, task) }, { $set: { code, at: now, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: m.score }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user, track, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
+  const isNew = m.solved && !old?.solvedAt, now = new Date(), _id = dataLabId(user, task);
+  await roomFor(DataLab, user, _id, code);
+  await DataLab.updateOne({ _id }, { $set: { code, at: now, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: m.score }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user, track, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
   return isNew;
 }
 export const dataLabId = (user: string, task: string) => `${user}:${task}`;

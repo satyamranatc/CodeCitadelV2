@@ -3,7 +3,7 @@ import { cache } from "react";
 import mongoose from "mongoose";
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
-import { OUR_POST, Post } from "@/lib/models";
+import { Member, OUR_POST, Post } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { PostDoc } from "@/lib/types";
 import { LOOKBACK, quality, unlockFrom, type Unlock } from "@/lib/unlock";
@@ -14,11 +14,13 @@ const find = cache(async (id: string): Promise<Unlock> => {
   const now = new Date(), since = mongoose.Types.ObjectId.createFromTime(Math.floor((+now - LOOKBACK) / 1000));
   const [posts, member] = await Promise.all([Post.find({ author: id, _id: { $gte: since }, ...OUR_POST }).select("text code image createdAt").limit(60).lean<PostDoc[]>(), memberOf(id)]);
   if (member?.paused) return { open: false, state: "locked", until: 0, done: 0, at: +now };
-  return unlockFrom(posts.filter((p) => quality(p).ok).map((p) => +new Date(p.createdAt)), now, +new mongoose.Types.ObjectId(id).getTimestamp());
+  return unlockFrom(posts.filter((p) => quality(p).ok).map((p) => +new Date(p.createdAt)), now, +new mongoose.Types.ObjectId(id).getTimestamp(), false, +new Date(member?.triedAt ?? 0));
 });
 /** Whether the practice tools are open for this person. Null means the rule isn't for them: it is only for students. Exams, classes and live classes never ask. */
 export const unlockOf = async (user: Pick<ReadyUser, "id" | "role">) => (user.role === "student" ? find(user.id) : null);
 export const isLocked = async (user: Pick<ReadyUser, "id" | "role">) => (await unlockOf(user))?.open === false;
+/** A good post that our own check couldn't read keeps everything open for a day, so an AI that is away never locks a student out. */
+export const keepOpen = (id: string) => Member.updateOne({ _id: id }, { $set: { triedAt: new Date() } }, { upsert: true });
 export async function refuseLocked(user: ReadyUser) {
   if (await isLocked(user)) throw new UserError("Post something in the community first, and this opens again.");
 }

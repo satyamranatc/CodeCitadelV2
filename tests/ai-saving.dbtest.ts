@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { gradeCode, reviewCode } from "@/lib/ai";
+import { z } from "zod";
+import { askGroq, forgetFull, gradeCode, reviewCode } from "@/lib/ai";
 import { AiAnswer, AiUse } from "@/lib/models";
 import { forgetOld, keyOf } from "@/server/ai-memory";
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
@@ -50,4 +51,12 @@ test("a full model is left alone until it has room", async () => {
   reply = (m) => (m.includes("120b") ? new Response("{}", { status: 429, headers: { "retry-after": "60" } }) : says(right));
   await gradeCode({ ...work, code: "print(11)" }); await gradeCode({ ...work, code: "print(12)" });
   expect(sent.filter((s) => s.model.includes("120b"))).toHaveLength(1);
+});
+test("practice stops while there is still room to mark work, and an interview that has begun goes on", async () => {
+  forgetFull(); const ok = z.object({ ok: z.boolean() }), ask = (job: string) => askGroq(ok, "s", crypto.randomUUID(), { job, budgetMs: 9000 }), left = (n: number) => (reply = () => { const r = says({ ok: true, ...right }); r.headers.set("x-ratelimit-limit-requests", "100"); r.headers.set("x-ratelimit-remaining-requests", String(n)); return r; });
+  left(41); await ask("Speaking practice"); await ask("Speaking practice"); expect(new Set(sent.map((s) => s.model)).size).toBe(1);
+  left(39); for (let i = 0; i < 3; i++) await ask("Speaking practice"); expect(new Set(sent.map((s) => s.model)).size).toBe(3); // each model once more, and then it knows
+  sent = []; for (const job of ["Speaking practice", "Aethria in person"]) await expect(ask(job)).rejects.toThrow("a lot of people today"); expect(sent).toHaveLength(0);
+  expect((await gradeCode({ ...work, code: "print(21)" })).marksEarned).toBe(5); await ask("Interview answers"); expect(sent).toHaveLength(2);
+  left(80); await gradeCode({ ...work, code: "print(22)" }); sent = []; await ask("Speaking practice"); expect(sent).toHaveLength(1); forgetFull();
 });

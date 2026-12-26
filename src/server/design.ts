@@ -9,6 +9,7 @@ import { Batch, Design, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, DesignDoc, UserDoc } from "@/lib/types";
 import { classScope } from "@/lib/rbac";
+import { roomFor } from "./room";
 
 export const designId = (user: string, task: string) => `${user}:${task}`;
 const mine = (user: string) => ({ _id: { $gte: `${user}:`, $lt: `${user};` } });
@@ -34,8 +35,9 @@ export function markDesign(t: Task, { html, css, parts }: { html: string; css: s
 export type DesignMark = ReturnType<typeof markDesign>;
 /** Writes down one try. True when this is the first time it was solved. */
 export async function keepDesign(user: string, task: string, d: { html: string; css: string; found: string[] }, m: DesignMark, old: Pick<DesignDoc, "solvedAt"> | null) {
-  const isNew = m.solved && !old?.solvedAt, now = new Date();
-  await Design.updateOne({ _id: designId(user, task) }, { $set: { html: d.html, css: d.css, at: now, last: { points: m.points, parts: m.parts, found: d.found }, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: m.points }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
+  const isNew = m.solved && !old?.solvedAt, now = new Date(), _id = designId(user, task);
+  await roomFor(Design, user, _id, d.html, d.css);
+  await Design.updateOne({ _id }, { $set: { html: d.html, css: d.css, at: now, last: { points: m.points, parts: m.parts, found: d.found }, review: null, ...(isNew ? { solvedAt: now } : {}) }, $max: { best: m.points }, $inc: { tries: old?.solvedAt ? 0 : 1 }, $setOnInsert: { user, task, ...(isNew ? {} : { solvedAt: null }) } }, { upsert: true });
   return isNew;
 }
 /** Designs that fit in a race: the later CSS basics, easy pieces and easy sections. Medium pieces and sections join once both people have copied six. */

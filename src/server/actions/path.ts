@@ -6,8 +6,9 @@ import { z } from "zod";
 import { ADDRESS } from "@/lib/aethria";
 import { run, UserError } from "@/lib/action";
 import { askGroq } from "@/lib/ai";
-import { chapterOpen, chaptersOf, levelKey, levelOpen, mixed, nextStop, passed, testOf, textOf } from "@/lib/path/rules";
-import { rateLimit } from "@/lib/rate-limit";
+import { chapterOpen, chaptersOf, LEVEL_TRIES, levelKey, levelOpen, mixed, nextStop, passed, testOf, textOf } from "@/lib/path/rules";
+import { aiDay, dayLimit, rateLimit } from "@/lib/rate-limit";
+import type { Check } from "@/lib/path/types";
 import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
 import { cheerPath } from "../aethria-notes";
@@ -23,21 +24,27 @@ async function open(user: ReadyUser, path: string, key: string) {
   return { p, ...j, part: found?.c ?? p.levels[lv]!, chapter: found?.c ?? null };
 }
 
-/** Marks a test. The answers are only here, so the page can't show them early. */
+/**
+ * Marks a test. The answers are only here, so the page can't show them early. A chapter's test teaches, so it always explains. The
+ * test of a level counts for the certificate: until it is passed, it only says what was wrong and which chapter to read again.
+ */
 export async function finishTest(input: unknown) {
   return run([...EVERYONE], z.object({ ...where, round: z.number().int().min(0), answers: z.array(z.number().int().min(-1).max(5)).min(1).max(20) }), input, async ({ path, key, round, answers }, user) => {
     await rateLimit("path-test", user.id, 60, 600);
-    const { p, done, tries, part } = await open(user, path, key);
+    const { p, done, tries, part, chapter } = await open(user, path, key);
     if ((tries[key] ?? 0) !== round) throw new UserError("You took this test in another tab. Refresh the page for new questions.");
     const seed = `${key}:${round}`, list = testOf(part, seed); if (list.length !== answers.length) throw new UserError("This test was just improved. Refresh the page and take it again.");
-    const rows = list.map((c, i) => { const m = mixed(c, seed); return { q: c.q, yours: m.a[answers[i]!] ?? null, right: m.a[m.right]!, ok: answers[i] === m.right, why: c.why }; });
-    const score = rows.filter((r) => r.ok).length / rows.length, best = Math.max(score, done[key] ?? 0), after = { ...done, [key]: best };
+    if (!chapter && !passed(done, key) && !isStaffRole(user.role)) await dayLimit("level-test", journeyId(user.id, p.id) + key, LEVEL_TRIES, `That was your last of ${LEVEL_TRIES} tries today. Read the chapters you got wrong once more, and take the test again tomorrow.`);
+    const all = list.map((c, i) => { const m = mixed(c, seed); return { c, q: c.q, yours: m.a[answers[i]!] ?? null, right: m.a[m.right]!, ok: answers[i] === m.right }; });
+    const score = all.filter((r) => r.ok).length / all.length, best = Math.max(score, done[key] ?? 0), after = { ...done, [key]: best };
     // The old count is part of the search, so pressing twice can't count twice.
     const saved = await Journey.updateOne({ _id: journeyId(user.id, p.id), ...(round ? { [`tries.${key}`]: round } : { [`tries.${key}`]: { $exists: false } }) }, { $set: { [`tries.${key}`]: round + 1, at: new Date(), ...(passed(after, key) && !passed(done, key) ? { [`days.${key}`]: new Date() } : {}) }, $max: { [`done.${key}`]: score } }, { upsert: true }).catch((e: { code?: number }) => { if (e.code === 11000) return null; throw e; });
     if (!saved) throw new UserError("You took this test in another tab. Refresh the page for new questions.");
     // The day the last test was passed goes on the certificate. A test taken again later doesn't move it.
     const next = nextStop(p, after); if (!next && nextStop(p, done)) { await Journey.updateOne({ _id: journeyId(user.id, p.id), finishedAt: { $exists: false } }, { $set: { finishedAt: new Date() } }); later(() => cheerPath(user.id, p)); }
     revalidatePath("/learn", "layout");
+    const hide = !chapter && !passed(after, key), from = (c: Check) => { const x = chaptersOf(p).find((y) => y.c.test.includes(c))!.c; return { key: x.slug, title: x.title }; };
+    const rows = all.map(({ c, ...r }) => (hide && !r.ok ? { ...r, right: null, why: null, read: from(c) } : { ...r, why: c.why, read: null }));
     return { data: { rows, right: rows.filter((r) => r.ok).length, passed: passed(after, key), isNew: passed(after, key) && !passed(done, key), next } };
   });
 }
@@ -65,7 +72,7 @@ export async function askGuide(input: unknown) {
     const text = textOf(chapter, step), id = `${p.id}:${key}:${createHash("sha256").update(text).digest("hex").slice(0, 12)}:${want}`;
     if (want !== "ask") { const kept = await GuideAnswer.findById(id).lean(); if (kept && Date.now() - +new Date(kept.at) < KEEP) return { data: kept.text }; }
     const asked = question.trim(); if (want === "ask" && asked.length < 2) throw new UserError("Type your question first.");
-    await rateLimit("guide", user.id, 30, 3600);
+    await rateLimit("guide", user.id, 30, 3600); await aiDay(user.id);
     const { answer } = await askGroq(z.object({ answer: z.string().trim().min(8).transform((s) => s.slice(0, 900)) }), RULES, `Course: ${p.name}\nChapter: ${chapter.title}\nScene:\n${text}\n\n${want === "ask" ? `The student asks: <<<${asked.replaceAll("<<<", "").replaceAll(">>>", "")}>>>` : WANT[want]}`, { quick: true, budgetMs: 25_000, most: 900, job: "Course doubts" });
     if (want !== "ask") await GuideAnswer.updateOne({ _id: id }, { $set: { text: answer, at: new Date() } }, { upsert: true });
     return { data: answer };

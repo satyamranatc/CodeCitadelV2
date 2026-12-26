@@ -132,6 +132,15 @@ test("results open by themselves once the whole class has submitted, and not bef
   await finalize(one.attemptId, "student"); expect(await status()).toBe("published"); expect((await attemptForPage(one.attemptId, student))!.showKey).toBe(false);
   await finalize(two.attemptId, "student"); expect(await status()).toBe("expired"); expect((await attemptForPage(one.attemptId, student))!.showKey).toBe(true);
 });
+test("after the closing time, answers wait for whoever began late and is still writing", async () => {
+  await Exam.updateOne({ _id: examId }, { answerVisibility: "after-close", endDate: new Date(Date.now() + 1e7) });
+  await Batch.updateOne({ _id: (await Exam.findById(examId).lean())!.batches![0] }, { $push: { students: { $each: [outsider2.id, new Types.ObjectId()] } } });
+  const one = await openAttempt(examId, student, A), late = await openAttempt(examId, outsider2, B), shown = async () => (await attemptForPage(one.attemptId, student))!.showKey;
+  await finalize(one.attemptId, "student"); await Exam.updateOne({ _id: examId }, { endDate: new Date(Date.now() - 1000) });
+  expect(await shown()).toBe(false); expect((await attemptForPage(one.attemptId, teacher))!.showKey).toBe(true);
+  await Exam.updateOne({ _id: examId }, { answersOpen: true }); expect(await shown()).toBe(true); // a teacher opened the results
+  await Exam.updateOne({ _id: examId }, { answersOpen: false }); await finalize(late.attemptId, "student"); expect(await shown()).toBe(true);
+});
 test("a practice quiz with retakes never closes by itself", async () => {
   await Exam.updateOne({ _id: examId }, { answerVisibility: "after-close", maxAttempts: 0 });
   const p = await openAttempt(examId, student, A); await finalize(p.attemptId, "student");

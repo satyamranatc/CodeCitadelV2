@@ -16,7 +16,8 @@ import { quality } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
 import { tellTeacherPost } from "../email-notify";
 import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
-import { checkAgain, checkPost } from "../moderate";
+import { checkAgain, checkPost, Unchecked } from "../moderate";
+import { keepOpen } from "../unlock";
 import { claimVideo, forgetVideo, placeForVideo, readVideo } from "../videos";
 import { cloudPhotos, dropMedia, putPhoto, readyVideo } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
@@ -116,7 +117,11 @@ export async function createPost(input: unknown) {
     const data = image ? await openPhoto(user, image) : null, clip = video ? await readVideo(video, user.id) : null;
     // Everything people will be able to read is checked, so nothing can hide in a topic or a company's name.
     const around = [tags.map((t) => `#${t}`).join(" "), placementDoc ? [placementDoc.company, placementDoc.subject, placementDoc.link].filter(Boolean).join("\n") : ""];
-    await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photo: data, video: clip });
+    await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photo: data, video: clip }).catch(async (err) => {
+      if (!(err instanceof Unchecked) || user.role !== "student" || !quality({ text, code, image: image || video }).ok) throw err;
+      await keepOpen(user.id); revalidatePath("/(app)", "layout");
+      throw new UserError(`${err.message} Meanwhile, Labs, notes, interviews and practice stay open for a day.`);
+    });
     let saved: PostDoc["image"] = image && data ? await keepPhoto(user, image, data) : null;
     if (video && clip) {
       await claimVideo(video, user.id);

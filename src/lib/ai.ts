@@ -12,7 +12,8 @@ import type { DesignReview, TestCase, TestResult } from "./types";
  * - the same work is never asked about twice (`keep`),
  * - what never changes goes in the system message, because a beginning Groq has just seen doesn't count towards the limit,
  * - small jobs go to the small model first (`light`), which leaves the best one free for marking and teaching,
- * - a model that says it is full is left alone until it has room again.
+ * - a model that says it is full is left alone until it has room again,
+ * - practice and chats stop while a model has less than `KEPT` of its day left, so marking work and checking posts can always go on.
  */
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const LIGHT_MODELS = GROQ_MODELS.toReversed();
@@ -28,17 +29,28 @@ class HttpError extends Error { constructor(model: string, readonly status: numb
 
 /** When a model on one key has room again. Shared by every request this server answers. */
 const full = new Map<string, number>();
+/** The same for work that can wait. Groq gives requests back all day long, so it is looked at again after a while. */
+const low = new Map<string, number>();
+const KEPT = 0.4, LOW_MS = 10 * 60_000;
+/** An interview that has begun isn't here, so nobody is stopped halfway. */
+const CAN_WAIT = new Set(["Speaking practice", "Career", "Course doubts", "Practice help", "Tech news", "Tidying messages"]), canWait = (job: string) => job.startsWith("Aethria") || CAN_WAIT.has(job);
 /** For tests, where one minute stands for many. */
-export const forgetFull = () => full.clear();
-const room = (model: string) => Math.min(...groqKeys().map((k) => full.get(`${model} ${k}`) ?? 0));
+export const forgetFull = () => { full.clear(); low.clear(); };
+const until = (job: string, place: string) => Math.max(full.get(place) ?? 0, canWait(job) ? low.get(place) ?? 0 : 0);
+const room = (job: string, model: string) => Math.min(...groqKeys().map((k) => until(job, `${model} ${k}`)));
+/** Groq says with every answer how many requests of the day are left. */
+function note(place: string, h: Headers) {
+  const all = Number(h.get("x-ratelimit-limit-requests")), left = h.get("x-ratelimit-remaining-requests");
+  if (all && left !== null) { if (Number(left) < all * KEPT) low.set(place, Date.now() + LOW_MS); else low.delete(place); }
+}
 
 async function groq(job: string, model: string, system: string, prompt: string | object[], ms = 45_000, more: object = {}) {
-  const wait = room(model) - Date.now();
+  const wait = room(job, model) - Date.now();
   if (wait > 0) throw new HttpError(model, 429, wait, "still full");
   let lastErr: unknown;
   for (const key of groqKeys()) {
     const place = `${model} ${key}`;
-    if ((full.get(place) ?? 0) > Date.now()) continue;
+    if (until(job, place) > Date.now()) continue;
     try {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST", signal: AbortSignal.timeout(ms),
@@ -48,6 +60,7 @@ async function groq(job: string, model: string, system: string, prompt: string |
           messages: [{ role: "system", content: system }, { role: "user", content: prompt }], ...more,
         }),
       });
+      note(place, res.headers);
       if (res.ok) {
         const r = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } } };
         await count(job, { calls: 1, input: r.usage?.prompt_tokens ?? 0, cached: r.usage?.prompt_tokens_details?.cached_tokens ?? 0, output: r.usage?.completion_tokens ?? 0 });
@@ -106,7 +119,7 @@ export async function askGroq<S extends z.ZodType>(schema: S, system: string, pr
     const end = Date.now() + budgetMs, order = light ? LIGHT_MODELS : GROQ_MODELS; let busy = false, answers = 0;
     // Twice through. Groq says how long a full model needs, usually a few seconds, and waiting that long beats asking a person to press a button.
     for (const model of [...order, ...order]) {
-      const wait = Math.max(0, room(model) - Date.now());
+      const wait = Math.max(0, room(job, model) - Date.now());
       if (wait > 0) busy = true;
       if (wait > 0 && end - Date.now() - wait < 8000) continue;
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -121,7 +134,7 @@ export async function askGroq<S extends z.ZodType>(schema: S, system: string, pr
         console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);
       }
     }
-    throw new (busy ? AiBusy : UserError)(busy ? "The AI is busy right now. Try again in a minute." : "The AI didn't return a usable answer. Try again.");
+    throw new (busy ? AiBusy : UserError)(busy ? (order.every((m) => room(job, m) - Date.now() > 60_000) ? "The AI has helped a lot of people today, and needs a rest. Try again later." : "The AI is busy right now. Try again in a minute.") : "The AI didn't return a usable answer. Try again.");
   });
 }
 

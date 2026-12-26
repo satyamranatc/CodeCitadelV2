@@ -2,7 +2,7 @@ import "server-only";
 import mongoose, { Schema, type Model } from "mongoose";
 import { cache } from "react";
 import { PATHS } from "@/lib/path";
-import { chapterOpen, levelKey, levelOpen, mixed, nextStop, passed, tally, testOf, type Done } from "@/lib/path/rules";
+import { chapterOpen, LEVEL_TRIES, levelKey, levelOpen, mixed, nextStop, passed, tally, testOf, type Done } from "@/lib/path/rules";
 import type { Path, PathId } from "@/lib/path/types";
 import type { ReadyUser } from "@/lib/session";
 import { isStaffRole } from "@/lib/rbac";
@@ -46,7 +46,7 @@ export async function roomOf(user: ReadyUser, p: Path, key: string) {
   const round = tries[key] ?? 0, seed = `${key}:${round}`;
   return {
     path: clean(p), key, round, level: { n: at + 1, name: level.name }, at: i + 1, of: level.chapters.length, title: chapter?.title ?? `The test of level ${at + 1}`, hook: chapter?.hook ?? "Questions from every chapter of this level, mixed. Pass it and the next level opens.",
-    steps: (chapter?.steps ?? []).map((s) => (s.kind === "check" ? { ...s, ...mixed(s, key) } : s)), test: testOf(chapter ?? level, seed).map((c) => { const { q, a } = mixed(c, seed); return { q, a }; }), best: done[key] ?? null, passed: passed(done, key),
+    steps: (chapter?.steps ?? []).map((s) => (s.kind === "check" ? { ...s, ...mixed(s, key) } : s)), test: testOf(chapter ?? level, seed).map((c) => { const { q, a } = mixed(c, seed); return { q, a }; }), best: done[key] ?? null, passed: passed(done, key), /** How often it may be taken in a day. Null is no limit. */ aDay: chapter || staff || passed(done, key) ? null : LEVEL_TRIES,
   };
 }
 export type PathRoomView = Exclude<Awaited<ReturnType<typeof roomOf>>, null | "closed">;

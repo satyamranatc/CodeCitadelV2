@@ -2,6 +2,7 @@ import "server-only";
 import { UserError } from "@/lib/action";
 import { AiBusy, groqKeys } from "@/lib/ai";
 import { VOICES, type Lang, type Voice } from "@/lib/career";
+import { dayLimit } from "@/lib/rate-limit";
 
 const EXT: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3" };
 type Try = { model: string; language: string; style: boolean };
@@ -32,12 +33,18 @@ const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " "
 /** In noise Whisper reads our own hint back, from its beginning. Nobody starts an answer with the same three words. */
 const echoes = (text: string, hint: string) => { const t = bare(text); return t.split(" ").length >= 3 && bare(hint).startsWith(t); };
 
-/** Turns speech into text with Whisper on Groq. `scene` is a sentence that says who talks about what. The recording is passed on and never kept. */
-export async function hear(audio: File, scene: string, lang: Lang) {
+/**
+ * Groq's free plan writes down 200 recordings a day for the whole institute, so nobody gets more than this. It is more than the
+ * number of answers, because a phone also sends what was said so far at each pause.
+ */
+export const SPEECH_A_DAY = 60;
+/** Turns speech into text with Whisper on Groq. `who` is the id of the person speaking, and `scene` is a sentence that says who talks about what. The recording is passed on and never kept. */
+export async function hear(who: string, audio: File, scene: string, lang: Lang) {
   const type = audio.type.split(";")[0]!.trim(), ext = EXT[type];
   if (!ext) throw new UserError("This browser records in a format we can't read. Type your answer instead.");
   if (audio.size < 1000) throw new UserError("Nothing was recorded. Check your microphone and try again.");
   if (audio.size > 4 * 1024 * 1024) throw new UserError("That recording is too long. Keep answers under three minutes.");
+  await dayLimit("hear-day", who, SPEECH_A_DAY, "That’s all the listening we can do for you today. Type your answers for now, and speak again tomorrow.");
   // Names of things it should expect. Whisper copies the style of this text, so it is a plain sentence.
   const hint = lang === "hinglish" ? "Haan, toh maine apne project mein ye use kiya tha, kyunki wahan zaroorat thi." : scene.slice(0, 600);
   let busy = false;

@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     }
     if (audio instanceof File) {
       await rateLimit("in-person-hear", user.id, 240, 3600);
-      text = await hear(audio, sceneOf(ask.topic), ask.lang).then((h) => h.text.slice(0, ASK_CHARS), (e) => { if (ask.text || e instanceof Unheard) return ask.text; throw e; });
+      text = await hear(user.id, audio, sceneOf(ask.topic), ask.lang).then((h) => h.text.slice(0, ASK_CHARS), (e) => { if (ask.text || e instanceof Unheard) return ask.text; throw e; });
       // A cough or a chair. The page listens once more.
       if (!text && !photo) { answer = async () => ({ heard: "", unheard: true as const }); return; }
     }

@@ -11,6 +11,8 @@ import type { MemberDoc } from "@/lib/types";
 
 const verdict = z.object({ ok: z.boolean(), why: z.enum(["abuse", "sexual", "danger", "off", ""]).catch("") });
 export type Verdict = z.output<typeof verdict>;
+/** The check itself didn't work, so nobody knows whether the words were fine. Never the writer's fault. */
+export class Unchecked extends UserError {}
 const RULES = `You check what students and teachers post in the community of a computer institute in India. It is only for technology, learning and ordinary progress in studies and careers. They write in English, Hindi and Hinglish (Hindi in Roman letters), and sometimes in Marathi, Gujarati, Punjabi, Bengali, Tamil, Telugu or another language. Work out what the words mean in any language before deciding. Reply with JSON only: {"ok": boolean, "why": "" | "abuse" | "sexual" | "danger" | "off"}.
 Refuse as "abuse": insults or humiliation aimed at a person or group, swearing and gaali in any language or spelling, short forms and hidden spellings of them, hate about caste, religion, gender, region, looks or disability, bullying, threats.
 Refuse as "sexual": anything with a sexual meaning, plain or hidden. Nudity, sexual acts or talk, double meanings, dirty jokes, shayari or memes, remarks about anyone's body, flirting, dating or hook-up requests, asking for someone's number or photos, sexual use of emoji, porn, and links to such things. Refuse porn performers named in any way (Mia Khalifa, Sunny Leone and others), and Hinglish or Hindi lines whose real meaning is attraction or an invitation even when no word in them is dirty, such as "aaj raat kaun akela hai", "mal lag rahi thi", "kya maal hai", "saath sona hai", "thoda maza karenge", also when a line about coding is added to them. When a line could be innocent or sexual and nothing technical explains it, refuse it.
@@ -70,8 +72,8 @@ export async function checkPost(user: ReadyUser, { texts, photo, video, kind = "
     video?.spoken ? screenText(verdict, `${SAFE}\nThis was written down by a computer from the sound of a video, so odd or broken words are normal and never a reason to refuse.`, video.spoken) : null,
     ...seen.map((p) => screenPhoto(verdict, look, p, text)),
   ]);
-  if (pictures.some((p) => !p) || (video?.spoken && !spoken)) throw new UserError(`We couldn't check that ${video ? "video" : "photo"} just now. Try again in a minute, or post without it.`);
-  if (text && !words && aiConfigured()) throw new UserError("We couldn't check that just now. Nothing was lost. Try again in a minute.");
+  if (pictures.some((p) => !p) || (video?.spoken && !spoken)) throw new Unchecked(`We couldn't check that ${video ? "video" : "photo"} just now. Try again in a minute, or post without it.`);
+  if (text && !words && aiConfigured()) throw new Unchecked("We couldn't check that just now. Nothing was lost. Try again in a minute.");
   // The sound alone can be music or half a sentence, so it is only ever refused for being unsafe. The first unsafe answer wins over an off topic one.
   const no = [words, spoken && spoken.why !== "off" ? spoken : null, ...pictures].filter((v) => v && !v.ok && !(openCommunity && v.why === "off")), bad = no.find((v) => v!.why !== "off" && v!.why !== "") ?? no[0];
   if (bad) await refuse(user, bad.why, kind === "pick");

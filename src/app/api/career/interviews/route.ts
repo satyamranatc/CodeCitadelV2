@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { api, refuseOtherSites, UserError, zId, zText } from "@/lib/action";
 import { FOCUS, LANGS, LENGTHS, LEVELS, VOICES, type Focus, type Lang, type Level, type Voice } from "@/lib/career";
-import { rateLimit } from "@/lib/rate-limit";
+import { aiDay, rateLimit } from "@/lib/rate-limit";
 import { careerUser } from "@/server/career/access";
 import { refuseLocked } from "@/server/unlock";
 import { startInterview } from "@/server/career/interviews";
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     if (!input.success) throw new UserError(input.error.issues[0]!.message);
     if (input.data.lang === "hinglish" && !VOICES[input.data.voice].hindi) throw new UserError("Choose Kavita or Krishna for a Hinglish interview.");
     await refuseLocked(user);
-    await rateLimit("interview", user.id, 12, 86_400);
+    await rateLimit("interview", user.id, 12, 86_400); await aiDay(user.id, input.data.length + 1);
     return { id: await startInterview(user, input.data) };
   });
 }

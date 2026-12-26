@@ -68,7 +68,7 @@ export async function setExamStatus(input: unknown) {
     const reopen = status === "published" && (exam.status === "expired" || (closeAt !== null && closeAt <= now));
     const closingNow = status === "expired" && (!exam.endDate || +new Date(exam.endDate) > now);
     await Exam.updateOne({ _id: id }, {
-      status, expiresAt: null,
+      status, expiresAt: null, /** The teacher's own word opens the answers, even while someone is still writing. */ answersOpen: status === "expired",
       ...(reopen && { startDate: new Date(now), endDate: new Date(now + AUTO_CLOSE_MS) }),
       ...(closingNow && { endDate: new Date(now) }),
     });
@@ -102,7 +102,7 @@ export async function duplicateExam(input: unknown) {
   return runWithPermission(MANAGE, z.object({ id: zId }), input, async ({ id }, user) => {
     const { _id, createdAt: _c, ...exam } = await examForStaff(id, user);
     // A copy of a "Try by yourself" level is an ordinary exam, or the subject would have that level twice.
-    const copy = await Exam.create({ ...exam, selfPractice: false, level: undefined, levelLabel: undefined, title: `${exam.title} (copy)`.slice(0, 200), teacherId: user.id, status: "draft", startDate: new Date(), endDate: null, expiresAt: null });
+    const copy = await Exam.create({ ...exam, selfPractice: false, level: undefined, levelLabel: undefined, title: `${exam.title} (copy)`.slice(0, 200), teacherId: user.id, status: "draft", answersOpen: false, startDate: new Date(), endDate: null, expiresAt: null });
     const qs = await questionsOf(_id);
     await Question.insertMany(qs.map(({ _id: _q, createdAt: _t, ...q }, i) => ({ ...q, examId: copy._id, createdAt: new Date(Date.now() + i) })));
     revalidatePath("/exams");

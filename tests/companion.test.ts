@@ -4,7 +4,7 @@ import { manner, mouthFor, resting } from "@/lib/aethria-acts";
 import { CATCH, COPY, COMPANION_MODES, helloFor, inPieces, QUIZ_SUBJECTS, quizFor, RECALL, recentTurns, type CompanionMode, type Look } from "@/lib/companion";
 import { armsOf, fingersUp, isPinching, isPointing, lookOf, makeHold, makeNod, NOTHING, onScreen, type Dot } from "@/lib/sight";
 
-const limits = vi.hoisted(() => ({ rateLimit: vi.fn(async (..._: unknown[]) => {}) }));
+const limits = vi.hoisted(() => ({ rateLimit: vi.fn(async (..._: unknown[]) => {}), aiDay: vi.fn(async (..._: unknown[]) => {}) }));
 const ai = vi.hoisted(() => ({ askGroq: vi.fn(), screenPhoto: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => limits); vi.mock("@/lib/ai", async (real) => ({ ...(await real<object>()), ...ai }));
 const { answerInPerson, chaptersAbout, replySchema } = await import("@/server/companion");

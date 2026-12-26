@@ -83,3 +83,17 @@ test("the code on a fresh certificate opens the verify page with a genuine resul
   expect(link.pathname).toBe("/verify"); const seen = await page(); for (const w of ["This certificate is genuine", "Issued by CodeCitadel.", "Asha Verma", p.name]) expect(seen).toContain(w);
   await Certificate.updateMany({}, { status: "revoked" }); expect(await page()).toContain("This certificate was revoked");
 });
+test("a failed level test names the chapter to read again and not the answer, and has five tries a day", async () => {
+  me = asha; const key = levelKey(0), level = p.levels[0]!, chapters = Object.fromEntries(level.chapters.map((c) => [c.slug, 1])), last = level.chapters.at(-1)!.slug;
+  await Journey.create({ _id: journeyId(asha.id, p.id), done: chapters, tries: {}, at: day } as object);
+  const take = (k: string, round: number, right: boolean) => { const seed = `${k}:${round}`, part = k === key ? level : level.chapters.find((c) => c.slug === k)!; return finishTest({ path: p.id, key: k, round, answers: testOf(part, seed).map((c) => (right ? mixed(c, seed).right : -1)) }); };
+  for (let round = 0; round < 5; round++) {
+    const r = await take(key, round, false); expect(r).toMatchObject({ ok: true, data: { passed: false } }); if (!r.ok) return;
+    for (const row of r.data!.rows) { expect(row).toMatchObject({ ok: false, right: null, why: null }); expect(level.chapters.map((c) => c.slug)).toContain(row.read!.key); }
+  }
+  expect(await take(key, 5, true)).toMatchObject({ ok: false, message: expect.stringContaining("tomorrow") });
+  // A chapter's own test is there to learn from, so it explains and has no limit.
+  const c = await take(last, 0, false); expect(c).toMatchObject({ ok: true }); if (c.ok) for (const row of c.data!.rows) { expect(row.right).toBeTruthy(); expect(row.why).toBeTruthy(); }
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 86_400_000 });
+  try { const r = await take(key, 5, true); expect(r).toMatchObject({ ok: true, data: { passed: true } }); if (r.ok) for (const row of r.data!.rows) expect(row.why).toBeTruthy(); } finally { vi.useRealTimers(); }
+});

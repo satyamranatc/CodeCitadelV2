@@ -56,7 +56,7 @@ export default async function ClassworkPage({ params }: PageProps<"/classes/[id]
       <div className="space-y-8 sm:space-y-10">
         <section aria-labelledby="give"><h2 id="give" className="mb-4">Give the class something to do</h2>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <ClassworkEditor homework classId={id} topics={topics} trigger={tile("practice", "Homework", "Pick questions from Practice. They mark themselves.")} />
+            <ClassworkEditor homework classId={id} topics={topics} trigger={tile("practice", "Homework", "Pick questions from Practice. You see who solved what.")} />
             <ClassworkEditor notes={user.role === "admin"} classId={id} topics={topics} trigger={tile("assignment", "Assignment", "Write your own, or set a coding problem.")} />
             <CourseHomeworkModal classId={id} topics={topics} trigger={tile("course", "Course", "Students finish the lessons. You see how far they are.")} />
             <NotebookAssignmentModal classId={id} topics={topics} chapters={chapters} trigger={tile("notebook", "Notebook", "Written notes. Pick a template or a syllabus chapter.")} />

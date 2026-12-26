@@ -26,6 +26,13 @@ test("each counted post adds 56 hours, capped at 7 days, max one post per day", 
   expect(unlockFrom([], at("2027-01-11T09:00"), t("2026-11-01T00:00"), true)).toMatchObject({ open: true, state: "excused" });
 });
 
+test("a good post that couldn't be checked keeps everything open for a day, and no longer", () => {
+  const joined = t("2026-11-01T00:00"), tried = t("2027-01-11T10:00"), open = (now: string, n = tried) => unlockFrom([], at(now), joined, false, n).open;
+  expect(open("2027-01-11T10:00")).toBe(true); expect(open("2027-01-12T09:59")).toBe(true); expect(open("2027-01-13T00:01")).toBe(false);
+  expect(open("2027-01-11T09:00")).toBe(false); // not before it was tried
+  expect(open("2027-01-11T10:00", 0)).toBe(false);
+});
+
 test("quality checks require real words or code/photo with a line about it, and likeness spots duplicates", () => {
   expect(quality({ text: "hi", code: "", image: null }).ok).toBe(false);
   expect(quality({ text: "https://example.com/aaaaaaaaaaaaaaa", code: "", image: null }).ok).toBe(false);

@@ -87,20 +87,24 @@ export async function answersOf(work: ClassworkDoc, student: string): Promise<Ma
 
 /* ---- Finishing ---- */
 /**
- * Homework hands itself in: once every question is solved, the student gets full marks, so the dashboard, report card and class
- * lists need no rules of their own. Marks a teacher gave are never touched.
+ * Homework hands itself in once every question is solved. Programs are compared here on the server, so they get full marks at once.
+ * SQL, pandas and designs are checked in the student's own browser, which can be made to say anything, so those wait for a teacher.
+ * Marks a teacher gave are never touched.
  */
+const needsTeacher = (work: ClassworkDoc) => work.points !== null && (work.practice ?? []).some((k) => !k.startsWith("logic:"));
 export async function syncHomework(work: ClassworkDoc, students: string[]) {
   if (!students.length || work.status !== "published") return;
   const [progress, subs] = await Promise.all([progressOf(work, students), Submission.find({ classwork: work._id, student: { $in: students } }).select("student status auto grade late").lean<SubmissionDoc[]>()]);
-  const by = new Map(subs.map((s) => [String(s.student), s])), now = new Date();
+  const by = new Map(subs.map((s) => [String(s.student), s])), now = new Date(), ask = needsTeacher(work);
   await Promise.all(students.map(async (student) => {
     const old = by.get(student), p = progress.of(student);
     if (old && old.status !== "draft" && !old.auto) return;
     if (!p.all) { if (old?.auto) await Submission.updateOne({ _id: old._id, auto: true }, { $set: { status: "draft", grade: null, late: false, turnedInAt: null, returnedAt: null, auto: false } }); return; }
-    if (old?.auto && old.grade === work.points && old.late === p.late) return;
+    // Full marks given before teachers had to look stay given.
+    const waits = ask && old?.status !== "returned", status = waits ? "turned_in" : "returned", grade = waits ? null : work.points;
+    if (old?.auto && old.status === status && old.grade === grade && old.late === p.late) return;
     // Something solved long ago counts from the day it was set, not before it existed.
-    const last = new Date(Math.max(+new Date(work.createdAt), ...p.cells.map((c) => +c.at!))), done = { status: "returned", auto: true, grade: work.points, late: p.late, turnedInAt: last, returnedAt: old?.returnedAt ?? now };
+    const last = new Date(Math.max(+new Date(work.createdAt), ...p.cells.map((c) => +c.at!))), done = { status, auto: true, grade, late: p.late, turnedInAt: last, returnedAt: waits ? null : old?.returnedAt ?? now };
     if (old) await Submission.updateOne({ _id: old._id, $or: [{ status: "draft" }, { auto: true }] }, { $set: done });
     else await Submission.updateOne({ classwork: work._id, student }, { $setOnInsert: { ...done, batch: work.batch } }, { upsert: true });
   }));

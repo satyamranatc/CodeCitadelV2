@@ -62,13 +62,16 @@ export function canStudentAccessExam(
   return teachers.has(teacherId);
 }
 
+/** `writing` is worked out just before asking: a classmate is still inside their own time. `answersOpen` means the teacher opened the results anyway. */
+export type Shown = Window & { answerVisibility?: AnswerVisibility; answersOpen?: boolean; writing?: boolean };
 export function canSeeAnswers(
-  exam: Window & { answerVisibility?: AnswerVisibility }, attemptStatus: string, retakesLeft: boolean, now = Date.now(),
+  exam: Shown, attemptStatus: string, retakesLeft: boolean, now = Date.now(),
 ) {
   if (attemptStatus === "in-progress") return false;
   const rule = exam.answerVisibility ?? "after-submit";
   if (rule === "never") return false;
-  if (rule === "after-close") return examPhase(exam, now) === "closed";
+  // Someone who starts just before the closing time gets every minute, so the answers wait for them too.
+  if (rule === "after-close") return examPhase(exam, now) === "closed" && (!exam.writing || Boolean(exam.answersOpen));
   if (exam.selfPractice) return true;
   // Showing the key before a retake would hand over the answers to the next attempt.
   return !retakesLeft || examPhase(exam, now) === "closed";
