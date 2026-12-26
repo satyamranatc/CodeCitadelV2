@@ -2,9 +2,10 @@ import "server-only";
 import { Types } from "mongoose";
 import { UserError } from "@/lib/action";
 import { dropFile, dropMedia } from "@/lib/cloud-photos";
+import { personHref } from "@/lib/mentions";
 import {
-  AethriaNote, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
-  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, TelegramLink, User, Watch,
+  AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
+  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, TelegramLink, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc } from "@/lib/types";
 import { Journey } from "./path";
@@ -47,7 +48,9 @@ export async function eraseStudent(id: string, admin: string) {
     Batch.updateMany({ $or: [{ students: id }, { "studentProgress.studentId": id }] }, { $pull: { students: id, studentProgress: { studentId: id } } } as object),
     ClassPlan.updateMany({ $or: [{ "days.clear": id }, { "days.stuck": id }] }, { $pull: { "days.$[].clear": id, "days.$[].stuck": id } } as object),
     Notice.deleteMany({ $or: [{ to: id }, { from: id }, { post: { $in: postIds } }] }),
-    Post.updateMany({ $or: [{ likes: id }, { saves: id }, { reports: id }] }, { $pull: { likes: id, saves: id, reports: id } }, { timestamps: false }), Reply.updateMany({ reports: id }, { $pull: { reports: id } }, { timestamps: false }),
+    Post.updateMany({ $or: [{ likes: id }, { saves: id }, { reports: id }] }, { $pull: { likes: id, saves: id, reports: id } }, { timestamps: false }), Reply.updateMany({ reports: id }, { $pull: { reports: id } }, { timestamps: false }), Reply.updateMany({ whom: id }, { $unset: { whom: 1 } }, { timestamps: false }), Reply.updateMany({ [`reacts.${id}`]: { $exists: true } } as object, { $unset: { [`reacts.${id}`]: 1 } }, { timestamps: false }),
+    // Their name in someone else's words stays, as plain words that lead nowhere.
+    ...[Post, Reply, Comment, ChatMessage, Announcement, PlannedPost].map((m) => (m as typeof Post).updateMany({ "mentions.href": personHref(id) } as object, { $pull: { mentions: { href: personHref(id) } } } as object, { timestamps: false })),
     Member.updateMany({ following: id }, { $pull: { following: id } }), Member.deleteOne({ _id: id }),
     Group.updateMany({ members: id }, { $pull: { members: id } }),
     Block.deleteMany({ $or: [{ by: id }, { who: id }] }), ChatReport.deleteMany({ $or: [{ by: id }, { author: id }] }),
@@ -57,7 +60,10 @@ export async function eraseStudent(id: string, admin: string) {
   // A group others still use goes on, looked after by the office.
   await Group.deleteMany({ owner: id, members: { $size: 0 } }); await Group.updateMany({ owner: id }, { $set: { owner: admin } });
   // Replies go together with the number each post shows, which is taken down only for the ones that were really there.
+  const written = await Reply.distinct("_id", { author: id });
   if ((await Reply.deleteMany({ author: id })).deletedCount) await Post.bulkWrite(replied.map((r) => ({ updateOne: { filter: { _id: r._id }, update: { $inc: { replies: -r.n } }, timestamps: false } })) as never);
+  // What others answered to them stays, as a comment of its own.
+  if (written.length) await Reply.updateMany({ post: { $in: replied.map((r) => r._id) }, under: { $in: written } } as object, { $unset: { under: 1 } }, { timestamps: false });
   await Promise.all([Reply.deleteMany({ post: { $in: postIds } }), Post.deleteMany({ $or: [{ author: id }, { repost: { $in: postIds }, plain: true }] } as object), Chat.deleteMany({ people: id })]);
   await User.deleteOne({ _id: id });
   await DeletionRequest.deleteOne({ _id: id });

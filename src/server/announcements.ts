@@ -7,8 +7,10 @@ import { isUrgent, MOST_PLANNED, type NewsKind, withKind } from "@/lib/announcem
 import { dayKey } from "@/lib/format";
 import { fault } from "@/lib/log";
 import { Announcement, Batch, ClassFile, PlannedPost, User } from "@/lib/models";
+import { callsAethria, type Mention } from "@/lib/mentions";
 import type { PostFile } from "@/lib/post-files";
 import type { AnnouncementDoc, BatchDoc, Id, LinkItem, PlannedPostDoc } from "@/lib/types";
+import { aethriaInClass } from "./aethria";
 import { callClass } from "./calls";
 import { dropFilesOf } from "./class-files";
 import { mailUrgent } from "./email-notify";
@@ -20,7 +22,7 @@ import { tellClass } from "./telegram";
  * own, so no page, no phone app and not the original site can show it early. When it goes out it keeps its id, and an id can be on
  * the stream only once, so it can't be posted twice, however many try at the same moment.
  */
-export interface Draft { kind?: NewsKind; message: string; files: PostFile[]; links: LinkItem[]; /** What Telegram says, when the files have no words of their own there. */ told?: string }
+export interface Draft { kind?: NewsKind; message: string; mentions?: Mention[]; files: PostFile[]; links: LinkItem[]; /** What Telegram says, when the files have no words of their own there. */ told?: string }
 type Class = Pick<BatchDoc, "_id" | "name" | "students">;
 export const TOPIC = "announcements";
 const DAY = 86_400_000, STUCK = 2 * 60_000, TOO_LATE = 6 * 3600_000;
@@ -30,10 +32,12 @@ const isTwin = (e: unknown) => (e as { code?: number } | null)?.code === 11000;
 async function put(_id: Id | string, batch: Id, by: Id | string, d: Draft) {
   try {
     // The original site requires a title, so the first line doubles as one there.
-    await Announcement.create({ _id, title: d.message.split("\n")[0]!.slice(0, 120), message: d.message, batchId: batch, createdBy: by, targetRole: "student", ...(d.kind && { kind: d.kind }), ...(d.files.length && { files: d.files }), ...(d.links.length && { links: d.links }) } as object);
+    await Announcement.create({ _id, title: d.message.split("\n")[0]!.slice(0, 120), message: d.message, batchId: batch, createdBy: by, targetRole: "student", ...(d.kind && { kind: d.kind }), ...(d.mentions?.length && { mentions: d.mentions }), ...(d.files.length && { files: d.files }), ...(d.links.length && { links: d.links }) } as object);
     return true;
   } catch (e) { if (isTwin(e)) return false; throw e; }
 }
+/** A teacher who names Aethria gets her answer right under the announcement, where the whole class reads it. */
+function callHer(batch: Class, by: { id: string; name: string }, id: Id | string, d: Draft) { if (callsAethria(d.message)) after(() => aethriaInClass({ batch, parent: String(id), from: by, text: d.message })); }
 /** Tells the students of this class and nobody else, each way its type goes out. */
 function tell(batch: Class, teacher: string, id: Id | string, d: Draft) {
   // A class that moves or is off can't wait. The other two wait on CodeCitadel, and in the browsers that asked for them.
@@ -56,7 +60,7 @@ export async function postNow(batch: Class, by: { id: string; name: string }, d:
   const id = key ?? String(new Types.ObjectId());
   if (!(await put(id, batch._id, by.id, d))) return;
   await keep(d.files);
-  tell(batch, by.name, id, d);
+  tell(batch, by.name, id, d); callHer(batch, by, id, d);
 }
 
 /* ---- Later ---- */
@@ -91,11 +95,11 @@ export async function deliver(id: Id | string) {
   // "Today's class is off" is wrong a day later, so what is far too late isn't sent any more. The teacher sees why.
   const why = !batch ? "The class was deleted." : batch.archivedAt ? "The class was archived before it was time." : isUrgent(p.kind) && +now - +new Date(p.at) > TOO_LATE ? "It couldn't be sent in time." : "";
   if (why || !batch) { await PlannedPost.updateOne({ _id: p._id, ...claim }, { $set: { status: "cancelled", cancelledAt: new Date(), why }, $unset: { claimedAt: 1 } }); await dropFilesOf(p); return false; }
-  const d: Draft = { kind: p.kind, message: p.message, files: p.files ?? [], links: p.links ?? [], told: p.told };
+  const d: Draft = { kind: p.kind, message: p.message, mentions: p.mentions, files: p.files ?? [], links: p.links ?? [], told: p.told };
   await put(p._id, p.batch, p.by, d);
   const mine = await PlannedPost.findOneAndUpdate({ _id: p._id, ...claim }, { $set: { status: "published", publishedAt: new Date() }, $unset: { claimedAt: 1 } }).lean();
   // The class is read just now, so it reaches who is in it today and not who was in it when it was written.
-  if (mine) tell(batch, teacher?.name ?? "Your teacher", p._id, d);
+  if (mine) { const name = teacher?.name ?? "Your teacher"; tell(batch, name, p._id, d); callHer(batch, { id: String(p.by), name }, p._id, d); }
   return Boolean(mine);
 }
 export async function deliverDue() {

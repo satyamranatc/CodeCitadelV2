@@ -7,13 +7,13 @@ import type { ClassNewsItem } from "@/server/class-news";
 import type { News } from "@/server/community";
 import type { RollAsk } from "@/server/roll";
 import { AskCard, saidNo } from "./battle-bits";
-import { Heart, MessageCircle, Repeat, UsersRound, X } from "./icons";
+import { At, Heart, MessageCircle, Repeat, Smile, UsersRound, X } from "./icons";
 import Link from "./link";
 import { ping } from "./ping";
 import { homeHas, RollCall } from "./roll-call";
 import { Avatar, Badge, cx } from "./ui";
 
-const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now", repost: "reposted your post" }, ICON = { like: Heart, reply: MessageCircle, follow: UsersRound, repost: Repeat };
+const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now", repost: "reposted your post", react: "reacted to your comment", mention: "mentioned you" }, ICON = { react: Smile, mention: At, like: Heart, reply: MessageCircle, follow: UsersRound, repost: Repeat };
 /** An exam or a battle needs quiet, so nothing at all comes up there. */
 const STILL = /^\/(attempts\/|problems\/battle)/;
 /** Activity already shows what would slide in. Only a teacher taking attendance still comes up there. */
@@ -41,8 +41,8 @@ export function NewsCard({ b: { n, people }, close }: { b: Bunch; close: () => v
         <span className="relative shrink-0 self-start"><Avatar name={n.from.name} photo={n.from.photo} className="size-12 text-base" /><span className={cx("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full border-2 border-surface text-white", n.kind === "like" ? "bg-danger" : "bg-[#4f46e5]")}><Icon filled className="size-3" aria-hidden /></span></span>
         <span className="min-w-0 flex-1">
           <span className="block leading-snug"><strong className="font-semibold">{n.from.name}</strong>{others > 0 && ` and ${upTo10(others)} ${others === 1 ? "other" : "others"}`} {n.kind === "reply" && !n.mine ? "answered you" : n.kind === "follow" && others ? "follow you now" : DID[n.kind]}</span>
-          {n.text && <span className={cx("mt-1.5 block text-[0.9375rem] leading-snug", n.kind === "reply" ? "w-fit rounded-2xl rounded-tl-sm bg-brand-soft px-3 py-2" : "text-muted")}><span className="line-clamp-2 [overflow-wrap:anywhere]">{n.text}</span></span>}
-          {n.kind !== "like" && n.kind !== "repost" && <span className="mt-2 block font-medium text-brand-strong group-hover:underline">{n.kind === "reply" ? (others ? "Read them" : "Reply") : others ? "See who" : "See profile"}</span>}
+          {n.text && <span className={cx("mt-1.5 block text-[0.9375rem] leading-snug", n.kind === "reply" || n.kind === "mention" ? "w-fit rounded-2xl rounded-tl-sm bg-brand-soft px-3 py-2" : "text-muted")}><span className="line-clamp-2 [overflow-wrap:anywhere]">{n.text}</span></span>}
+          {n.kind !== "like" && n.kind !== "repost" && n.kind !== "react" && <span className="mt-2 block font-medium text-brand-strong group-hover:underline">{n.kind === "mention" ? "Read it" : n.kind === "reply" ? (others ? "Read them" : "Reply") : others ? "See who" : "See profile"}</span>}
         </span>
       </Link>
       <button aria-label="Close" onClick={close} className="absolute top-1.5 right-1.5 grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4.5" aria-hidden /></button>

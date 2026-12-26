@@ -5,12 +5,14 @@ import { z } from "zod";
 import { run, UserError, zId, zText } from "@/lib/action";
 import { Block, Chat, ChatMessage, ChatReport, Member, Notice, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
+import { callsAethria, zMentions } from "@/lib/mentions";
 import { photoBytes, zPhoto } from "@/lib/sent-photo";
 import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/types";
-import { aethriaAnswers } from "../aethria";
+import { aethriaAnswers, aethriaJoinsChat } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
+import { keepMentions, kept as named } from "../mentions";
 import { ASKS, chatOf, chatWith, findPeople, followGap, isAethria, lineOf, messagesShut, reachable } from "../messages";
 import { forgetChatPhotos, keepChatPhoto } from "../chat-photos";
 import { checkChatPhoto, refuseBadWords } from "../moderate";
@@ -25,7 +27,7 @@ async function refuseShut(user: ReadyUser) {
 
 /** Sends one message. The first ones to someone new are a request: three at most until they answer. */
 export async function sendMessage(input: unknown) {
-  return run([], z.object({ id: zId, text: z.string().trim().max(1000, "Your message can be at most 1000 characters."), image: zPhoto.nullish(), after: zId.optional() }), input, async ({ id: to, text, image, after }, user) => {
+  return run([], z.object({ id: zId, text: z.string().trim().max(1000, "Your message can be at most 1000 characters."), image: zPhoto.nullish(), after: zId.optional(), mentions: zMentions }), input, async ({ id: to, text, image, after, mentions }, user) => {
     if (!text && !image) throw new UserError("Write something, or add a photo.");
     if (to === user.id) throw new UserError("You can't write to yourself.");
     refuseBadWords(text);
@@ -54,11 +56,12 @@ export async function sendMessage(input: unknown) {
     if (!chat) throw new UserError(`You can write more once ${other.name.split(" ")[0]} answers.`);
     // The message goes in before the chat is marked as changed, so nobody is told about one that isn't there yet.
     const kept = image && bytes ? await keepChatPhoto(id, image, bytes) : null;
-    const made = await ChatMessage.create({ chat: id, from: user.id, text, ...(kept && { image: kept }) });
+    const made = await ChatMessage.create({ chat: id, from: user.id, text, ...named(await keepMentions(user, text, mentions)), ...(kept && { image: kept }) });
     await Chat.updateOne({ _id: id }, { $set: { last: { text: lineOf({ text, image: kept }), from: user.id, at: (made as unknown as ChatMessageDoc).createdAt }, [`unread.${user.id}`]: 0, ...(!chat.open && String(chat.startedBy) !== user.id && { open: true }) }, $inc: { [`unread.${to}`]: 1 } });
     // The words stay out of it: a phone shows this to whoever is looking at it.
     if (!isAethria(other)) push([to], { title: user.name, body: kept ? "Sent you a photo" : "Sent you a message", href: `/messages/${user.id}`, channel: "messages", tag: `chat:${user.id}` });
     if (isAethria(other)) later(() => aethriaAnswers({ id: user.id, name: user.name }, bytes));
+    else if (callsAethria(text)) later(() => aethriaJoinsChat({ id: user.id, name: user.name }, { id: to, name: other.name }, text));
     return { data: await chatWith(user, to, { after }) };
   });
 }

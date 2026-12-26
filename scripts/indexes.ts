@@ -1,6 +1,6 @@
 /**
  * Creates the indexes this app needs. Safe on the shared database: it never drops or changes
- * anything. Three of them are on collections shared with the original site, where they only make reads faster.
+ * anything. Nine of them are on collections shared with the original site, where they only make reads faster.
  *
  *   npm run db:indexes            run against production after an update
  *   npm run db:indexes -- --all   also the original collections, for a fresh local database
@@ -32,13 +32,14 @@ const OWN: Spec[] = [
 /** Without these, each of these reads goes through every answer ever given in a live class, or every exam. */
 const FASTER: Spec[] = [
   ["liveresponses", { student: 1, submittedAt: -1 }], ["liveresponses", { batch: 1, pendingReview: 1 }], ["exams", { examType: 1, status: 1 }],
+  ["users", { role: 1, name: 1 }], ["batches", { students: 1 }], ["exams", { teacherId: 1, startDate: -1 }], ["exams", { batches: 1, status: 1 }], ["attempts", { examId: 1, status: 1 }], ["liveactivities", { session: 1, createdAt: -1 }],
 ];
 const ORIGINAL: Spec[] = [
-  ["users", { email: 1 }, { unique: true }], ["users", { auth0Id: 1 }, { unique: true, sparse: true }], ["users", { role: 1, name: 1 }],
-  ["batches", { code: 1 }, { unique: true }], ["batches", { students: 1 }], ["batches", { teacherId: 1 }],
-  ["exams", { teacherId: 1, startDate: -1 }], ["exams", { batches: 1, status: 1 }], ["questions", { examId: 1 }],
-  ["attempts", { studentId: 1, examId: 1 }, { unique: true }], ["attempts", { examId: 1, status: 1 }],
-  ["livesessions", { batch: 1, status: 1 }], ["liveactivities", { session: 1, createdAt: -1 }], ["liveresponses", { activity: 1, student: 1 }, { unique: true }],
+  ["users", { email: 1 }, { unique: true }], ["users", { auth0Id: 1 }, { unique: true, sparse: true }],
+  ["batches", { code: 1 }, { unique: true }], ["batches", { teacherId: 1 }],
+  ["questions", { examId: 1 }],
+  ["attempts", { studentId: 1, examId: 1 }, { unique: true }],
+  ["livesessions", { batch: 1, status: 1 }], ["liveresponses", { activity: 1, student: 1 }, { unique: true }],
   ["announcements", { batchId: 1, createdAt: -1 }], ["certificates", { certificateId: 1 }, { unique: true }],
 ];
 

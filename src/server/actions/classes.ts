@@ -13,13 +13,17 @@ import { putOut, roomOf } from "@/lib/livekit";
 import { deed } from "@/lib/log";
 import { Announcement, Batch, Classwork, Comment, Course, LiveSession, Member, Submission, Subject, User } from "@/lib/models";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
+import { callsAethria, personIn, zMentions } from "@/lib/mentions";
 import { filesInWords, MOST_FILES, MOST_LINKS, resourcesInWords } from "@/lib/post-files";
 import { rateLimit } from "@/lib/rate-limit";
 import type { AnnouncementDoc, BatchDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
+import { aethriaInClass } from "../aethria";
 import { cancelPlan, plan, postNow, sendPlanNow, wentThrough } from "../announcements";
 import { dropFilesOf, filesToPost } from "../class-files";
 import { classForAction } from "../classes";
+import { inExam } from "../community";
+import { keepMentions, kept } from "../mentions";
 import { joinedCourseHomework, publishedCoursesCatalogue, syncCourseHomework } from "../course-homework";
 import { joinedHomework, syncHomework, tidy } from "../homework";
 
@@ -139,10 +143,10 @@ const zAttached = z.union([zId.transform((id) => ({ id, title: "" })), z.object(
 const zAnnouncement = z.object({
   id: zId, /** Made once for each draft, so pressing Post twice still posts it once. */ key: zId.optional(), message: zOptional(4000), kind: z.enum(NEWS_KIND_IDS, "Choose Resource, Casual or Class time.").optional(),
   files: z.array(zAttached).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]), links: z.array(z.object({ label: zText(120, "The name of each link"), url: zUrl })).max(MOST_LINKS, `Add at most ${MOST_LINKS} links.`).default([]),
-  /** When it goes out, in India's time. Empty means now. */ at: zDate,
+  /** When it goes out, in India's time. Empty means now. */ at: zDate, mentions: zMentions,
 });
 export async function postAnnouncement(input: unknown) {
-  return run([...STAFF], zAnnouncement, input, async ({ id, key, message: words, kind, files: asked, links, at }, user) => {
+  return run([...STAFF], zAnnouncement, input, async ({ id, key, message: words, kind, files: asked, links, at, mentions }, user) => {
     const { batch } = await classForAction(id, user, true), when = at ? fromLocalInput(at) : null, done = { message: when ? `It goes out on ${fmtDateTime(when)}` : "Announcement posted" };
     if (key && (await wentThrough(key, batch._id, user.id))) return done;
     if (words.includes(BLANK)) throw new UserError(`Write the time where it says ${BLANK}.`);
@@ -152,7 +156,7 @@ export async function postAnnouncement(input: unknown) {
     const files = await filesToPost(batch._id, user.id, [...new Map(asked.map((f) => [f.id, f])).values()]);
     if (!words && !files.length && !links.length) throw new UserError("Write something, or add a file or a link.");
     const added = !files.length && !links.length ? "" : kind === "resource" ? resourcesInWords([...files.map((f) => f.title ?? f.name), ...links.map((l) => l.label)]) : filesInWords(files);
-    const draft = { kind, message: words || added, files, links, ...(words && files.length && { told: `${words}\n\n${added}` }) };
+    const draft = { kind, message: words || added, ...kept(await keepMentions(user, words, mentions)), files, links, ...(words && files.length && { told: `${words}\n\n${added}` }) };
     if (when) await plan(batch, user, draft, when, key); else await postNow(batch, user, draft, key);
     refresh(id);
     return done;
@@ -183,7 +187,7 @@ export async function deleteAnnouncement(input: unknown) {
   });
 }
 export async function addComment(input: unknown) {
-  return run([], z.object({ id: zId, parent: zId, text: zText(2000, "Comment"), privateFor: zId.optional() }), input, async ({ id, parent, text, privateFor }, user) => {
+  return run([], z.object({ id: zId, parent: zId, text: zText(2000, "Comment"), privateFor: zId.optional(), mentions: zMentions }), input, async ({ id, parent, text, privateFor, mentions }, user) => {
     const { batch, canTeach } = await classForAction(id, user);
     refuseBadWords(text);
     await rateLimit("comment", user.id, 40, 3600);
@@ -191,13 +195,20 @@ export async function addComment(input: unknown) {
     if (!privateFor && !canTeach && batch.studentsCanComment === false) throw new UserError("Your teacher has turned off comments in this class.");
     const news = await Announcement.exists({ _id: parent, batchId: id }), work = news ? null : await Classwork.findOne({ _id: parent, batch: id, ...(canTeach ? {} : { status: "published" }) }).select("title").lean<ClassworkDoc>();
     if (!news && !work) throw new UserError("That post was removed.");
-    await Comment.create({ batch: id, parent, text, author: user.id, privateFor: privateFor ?? null });
+    const here = new Set([String(batch.teacherId), ...batch.students.map(String)]), names = await keepMentions(user, text, mentions);
+    await Comment.create({ batch: id, parent, text, ...kept(names), author: user.id, privateFor: privateFor ?? null });
+    // Aethria comes wherever she is called and needs no place in the class. Only a student in the middle of an exam gets no answer.
+    if (callsAethria(text) && !(await inExam(user))) after(() => aethriaInClass({ batch, parent, from: { id: user.id, name: user.name }, text, privateFor }));
+    // Whoever is named hears that, in place of "commented". In private nobody else can read it, so nobody else is told.
+    const named = privateFor ? [] : [...new Set(names.flatMap((m) => personIn(m) ?? []))].filter((p) => p !== user.id && here.has(p));
+    const at = { body: work?.title ?? batch.name, href: work ? `/classes/${id}/classwork/${parent}` : `/classes/${id}`, channel: "reminders" as const };
+    if (named.length) push(named, { title: `${user.name} mentioned you`, ...at, tag: `comment:${parent}`, card: true });
     // In private, the other one of the two. In front of the class, its teacher and whoever wrote there before. It says who wrote, never what.
     push(async () => {
-      const teacher = String(batch.teacherId), here = new Set([teacher, ...batch.students.map(String)]);
+      const teacher = String(batch.teacherId);
       const who = privateFor ? [canTeach ? privateFor : teacher] : [teacher, ...(await Comment.distinct("author", { parent, privateFor: null })).map(String)];
-      return [...new Set(who)].filter((p) => p !== user.id && here.has(p));
-    }, { title: `${user.name} commented`, body: work?.title ?? batch.name, href: work ? `/classes/${id}/classwork/${parent}${privateFor && !canTeach ? `?student=${user.id}` : ""}` : `/classes/${id}`, channel: "reminders", tag: `comment:${parent}` });
+      return [...new Set(who)].filter((p) => p !== user.id && here.has(p) && !named.includes(p));
+    }, { title: `${user.name} commented`, ...at, ...(work && privateFor && !canTeach && { href: `${at.href}?student=${user.id}` }), tag: `comment:${parent}` });
     refresh(id);
   });
 }

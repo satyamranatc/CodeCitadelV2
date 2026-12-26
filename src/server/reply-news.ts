@@ -5,7 +5,7 @@ import { apartFrom } from "./community";
 import { mailReply } from "./email-notify";
 import { sendPush } from "./push";
 
-export interface ReplyNews { /** Whose post it is. Nobody else hears of the reply. */ to: Id | string; from: { id: string; name: string; photo?: string }; post: string; postText: string; text: string; /** They asked under someone else's post, and this is the answer. */ answer?: boolean }
+export interface ReplyNews { /** Whose post it is, or who is answered. Nobody else hears of the reply. */ to: Id | string; from: { id: string; name: string; photo?: string }; post: string; postText: string; text: string; /** They wrote under someone else's post, and this is the answer. */ answer?: boolean }
 /** "Asha replied to your post", the same words in the email and on the phone. */
 export const saidOf = (n: Pick<ReplyNews, "from" | "answer">) => (n.answer ? `${n.from.name} answered you` : `${n.from.name} replied to your post`);
 const clip = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);

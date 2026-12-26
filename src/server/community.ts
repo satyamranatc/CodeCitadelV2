@@ -9,6 +9,8 @@ import type { PickMeta } from "@/lib/picks";
 import { photoUrl, videoUrl } from "@/lib/cloud-photos";
 import { AETHRIA } from "@/lib/aethria";
 import { bioOf } from "@/lib/aethria-fun";
+import { tally, type Reacted } from "@/lib/comments";
+import type { Mention } from "@/lib/mentions";
 import { dayKey } from "@/lib/format";
 import { adminEmails, roleOf } from "@/lib/admins";
 import type { AskView } from "@/lib/battle";
@@ -23,13 +25,13 @@ import { classesOf, facesOf, memberOf } from "./once";
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string; /** When it is a video. The picture is then its first moment. */ video?: { url: string; seconds: number } } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
+  id: string; kind: PostKind; author: Person; text: string; mentions?: Mention[]; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string; /** When it is a video. The picture is then its first moment. */ video?: { url: string; seconds: number } } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
   /** How many people passed it on, and whether the viewer did. */ reposts: number; reposted: boolean;
   /** The post this one passes on. `plain` means it adds nothing to it. `gone` means it was deleted or is hidden from the viewer. */ repost?: PostView; plain?: true; gone?: true;
 }
-export interface ReplyView { id: string; author: Person; text: string; at: string; canDelete: boolean; reported: boolean; reports: number }
+export interface ReplyView { id: string; author: Person; text: string; mentions?: Mention[]; at: string; canDelete: boolean; reported: boolean; reports: number; /** The comment it answers. */ under?: string; /** Who it answers, when that isn't the writer of that comment. */ to?: Pick<Person, "id" | "name">; reacted: Reacted }
 export interface FeedPage { posts: PostView[]; next: string | null }
 export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; /** Which kind of recommendation. */ type?: string; before?: string }
 
@@ -92,7 +94,7 @@ export async function mayWrite(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, pick: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, mentions: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, pick: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
@@ -112,7 +114,7 @@ async function views(all: Shaped[], user: ReadyUser, inside = false): Promise<Po
   return rows.map((r) => {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = mayDelete(user, author.id);
     return {
-      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.video ? { video: { url: videoUrl(String(r.image.id)) ?? "", seconds: r.image.video } } : r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
+      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, ...(r.mentions?.length && { mentions: r.mentions }), code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.video ? { video: { url: videoUrl(String(r.image.id)) ?? "", seconds: r.image.video } } : r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       placement: r.placement?.company || r.placement?.subject ? { company: r.placement.company ?? "", subject: r.placement.subject ?? "", ...(r.placement.link ? { link: r.placement.link } : {}) } : null,
       pick: r.pick?.title ? { type: r.pick.type, title: r.pick.title, link: r.pick.link ?? "", why: r.pick.why ?? "" } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
@@ -198,10 +200,26 @@ export async function placementMeta() {
   };
 }
 async function replyViews(rows: ReplyDoc[], user: ReadyUser): Promise<ReplyView[]> {
-  const who = await peopleById(rows.map((r) => r.author));
-  return rows.map((r) => { const author = who(r.author); return { id: String(r._id), author, text: r.text, at: new Date(r.createdAt).toISOString(), canDelete: mayDelete(user, author.id), reported: r.reports.some((x) => String(x) === user.id), reports: isStaff(user) ? r.reports.length : 0 }; });
+  const who = await peopleById(rows.flatMap((r) => [r.author, ...(r.whom ? [r.whom] : [])]));
+  return rows.map((r) => { const author = who(r.author), to = r.whom && who(r.whom); return { id: String(r._id), author, text: r.text, ...(r.mentions?.length && { mentions: r.mentions }), at: new Date(r.createdAt).toISOString(), canDelete: mayDelete(user, author.id), reported: r.reports.some((x) => String(x) === user.id), reports: isStaff(user) ? r.reports.length : 0, reacted: tally(r.reacts, user.id), ...(r.under && { under: String(r.under) }), ...(to?.id && { to: { id: to.id, name: to.name } }) }; });
 }
-export const repliesTo = async (postId: string, user: ReadyUser) => replyViews(await Reply.find({ post: postId, author: { $nin: await hiddenFrom(user) } }).sort({ _id: 1 }).limit(300).lean<ReplyDoc[]>(), user);
+/** Every comment in one list, for the phone app. Of a very long one it is the newest. */
+export const repliesTo = async (postId: string, user: ReadyUser) => replyViews((await Reply.find({ post: postId, author: { $nin: await hiddenFrom(user) } }).sort({ _id: -1 }).limit(300).lean<ReplyDoc[]>()).reverse(), user);
+/** Comments a page starts with, and how many come at a time after that. Their answers come along. */
+export const THREADS = 20;
+export interface CommentPage { list: ReplyView[]; /** There are earlier ones. */ more: boolean; /** All of them, also those not in the list. */ total: number }
+/** The newest comments, or the ones before `before`. With `from` it is all that a page already shows: everything from that comment on. */
+export async function commentsOf(postId: string, user: ReadyUser, { before, from }: { before?: string; from?: string } = {}): Promise<CommentPage> {
+  const hidden = await hiddenFrom(user), here = { post: postId, author: { $nin: hidden } };
+  // An answer to a comment this person can't see stands on its own, so it counts as a comment.
+  const unseen = hidden.length ? await Reply.distinct("_id", { post: postId, author: { $in: hidden } }) : [];
+  const [rows, total] = await Promise.all([
+    Reply.find({ ...here, under: { $in: [null, ...unseen] }, ...((before || from) && { _id: before ? { $lt: before } : { $gte: from } }) } as object).sort({ _id: -1 }).limit(from ? 300 : THREADS + 1).lean<ReplyDoc[]>(),
+    Reply.countDocuments(here),
+  ]);
+  const tops = from ? rows : rows.slice(0, THREADS), answers = tops.length ? await Reply.find({ ...here, under: { $in: tops.map((r) => r._id) } }).sort({ _id: -1 }).limit(300).lean<ReplyDoc[]>() : [];
+  return { list: await replyViews([...tops, ...answers].sort((a, b) => (String(a._id) < String(b._id) ? -1 : 1)), user), more: !from && rows.length > THREADS, total };
+}
 
 export async function profile(id: string, user: ReadyUser) {
   if (!isValidObjectId(id)) return null;

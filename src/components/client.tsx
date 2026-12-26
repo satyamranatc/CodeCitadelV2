@@ -56,7 +56,7 @@ export function Modal({ trigger, title, children, open, onOpenChange, wide }: {
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 animate-[fade_200ms] bg-[#020617]/45" />
-        <Dialog.Content asChild aria-describedby={undefined}>
+        <Dialog.Content asChild aria-describedby={undefined} /* Escape first closes the list under an @, and only then the window. */ onEscapeKeyDown={(e) => { if (document.querySelector("[data-names]")) e.preventDefault(); }}>
           <m.div drag="y" dragListener={false} dragControls={grip} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 1 }} onDragEnd={(_, i) => { if (i.offset.y > 110 || i.velocity.y > 500) set(false); }}
             className={cx("fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] w-full animate-[sheet_320ms_cubic-bezier(0.2,0.9,0.2,1)] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-[pop_200ms_ease-out] sm:rounded-2xl sm:p-7", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <div aria-hidden onPointerDown={(e) => grip.start(e)} className="-mx-5 flex touch-none justify-center pt-2.5 pb-3 sm:hidden"><span className="h-1.5 w-10 rounded-full bg-line" /></div>

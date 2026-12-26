@@ -12,7 +12,7 @@ export const IN_A_ROW = 5;
 /** "4", or "10+" when it is more than anybody counts. */
 export const upTo10 = (n: number) => (n > 10 ? "10+" : String(n));
 
-const RANK: Record<NewsItem["kind"], number> = { reply: 0, follow: 1, repost: 2, like: 3 };
+const RANK: Record<NewsItem["kind"], number> = { reply: 0, mention: 1, follow: 2, repost: 3, react: 4, like: 5 };
 /** Puts new ones with those that wait: five likes on one post are one card, which keeps its place. Words to read come first, likes last. */
 export function bunch(line: Bunch[], news: NewsItem[]): Bunch[] {
   const all = new Map(line.map((b) => [b.key, b]));

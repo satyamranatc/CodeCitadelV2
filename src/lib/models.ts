@@ -37,6 +37,8 @@ const testResult = new Schema({
 const testCase = new Schema({ input: str(), output: str(), isSample: { type: Boolean, default: false } });
 const option = new Schema({ id: String, text: { type: String, trim: true } }, noId);
 const link = new Schema({ label: str(), url: { type: String, required: true } }, noId);
+/** Who and what a text names with @. new, on every kind of text. */
+const mentions = { type: [new Schema({ name: String, href: String }, noId)], default: undefined };
 
 export const User = model<T.UserDoc>("User", new Schema({
   name: { type: String, required: true, trim: true, maxlength: 100 },
@@ -282,10 +284,10 @@ export const Announcement = model<T.AnnouncementDoc>("Announcement", new Schema(
     }, noId),
     default: null,
   },
-  ...attached(),
+  mentions, ...attached(),
 }, timestamps));
 export const PlannedPost = model<T.PlannedPostDoc>("PlannedPost", new Schema({
-  batch: ref("Batch"), by: ref("User"), kind: { type: String, enum: NEWS_KIND_IDS }, message: { type: String, required: true }, told: String, ...attached(),
+  batch: ref("Batch"), by: ref("User"), kind: { type: String, enum: NEWS_KIND_IDS }, message: { type: String, required: true }, mentions, told: String, ...attached(),
   at: { type: Date, required: true }, status: { type: String, enum: ["scheduled", "sending", "published", "cancelled"], default: "scheduled" }, claimedAt: Date, publishedAt: Date, cancelledAt: Date, why: String,
 }, timestamps).index({ status: 1, at: 1 }).index({ batch: 1, status: 1, at: 1 }), "plannedposts");
 
@@ -339,7 +341,7 @@ export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
 
 export const Comment = model<T.CommentDoc>("Comment", new Schema({
   batch: ref("Batch"), parent: { type: Ref, required: true }, author: ref("User"),
-  text: { type: String, required: true, maxlength: 2000 }, privateFor: { type: Ref, ref: "User", default: null },
+  text: { type: String, required: true, maxlength: 2000 }, mentions, privateFor: { type: Ref, ref: "User", default: null },
 }, timestamps), "classcomments");
 
 export const ProjectIdea = model<T.ProjectIdeaDoc>("ProjectIdea", new Schema({
@@ -356,7 +358,7 @@ export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new S
 
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
-  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement", "pick"], default: "talk" }, text: { ...str(), maxlength: 1000 }, code: { ...str(), maxlength: 4000 }, tags: [String],
+  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement", "pick"], default: "talk" }, text: { ...str(), maxlength: 1000 }, mentions, code: { ...str(), maxlength: 4000 }, tags: [String],
   image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean, /** Seconds. Set when it is a video, and then the picture is its first moment. */ video: Number }, noId), default: null },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
   placement: { type: new Schema({ company: str(), subject: str(), link: str() }, noId), default: null },
@@ -370,7 +372,8 @@ export const FEED_POST = { text: OUR_POST.text };
 /** Leaves out what was added as part of a long list, so forty recommendations at once never bury what people wrote. */
 export const NOT_QUIET = { quiet: { $ne: true } };
 export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
-  post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, reports: [Ref],
+  post: ref("CommunityPost"), author: ref("User"), text: { type: String, required: true, maxlength: 600 }, mentions, reports: [Ref],
+  under: { type: Ref, default: undefined }, whom: { type: Ref, default: undefined }, /** By person, so one update can never give anyone two. */ reacts: { type: Schema.Types.Mixed, default: undefined },
 }, timestamps), "communityreplies");
 /** Photos are small JPEGs made in the browser. Kept apart from posts so reading a feed never loads them. */
 export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false }, video: Boolean, /** Sent, but not posted yet. */ waiting: Boolean }, timestamps), "communityimages");
@@ -382,7 +385,7 @@ export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
   _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), picks: { type: new Schema({ title: str(), about: str() }, noId), default: undefined }, socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, strikes: [Date], seenAt: Date, classSeen: { type: Map, of: Date, default: undefined },
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
-  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow", "repost"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
+  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow", "repost", "react", "mention"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
 }), "communitynotices");
 
 /* Private messages. Only the two people in a chat are ever sent its messages. Teachers see a message only when one of the two reports it. */
@@ -391,7 +394,7 @@ export const Chat = model<T.ChatDoc>("Chat", new Schema({
   last: { type: new Schema({ text: String, from: Ref, at: Date }, noId), default: null }, unread: { type: Schema.Types.Mixed, default: {} }, cleared: { type: Schema.Types.Mixed, default: {} }, gone: [String],
 }, { ...timestamps, minimize: false }), "communitychats");
 const chatImage = { type: new Schema({ id: Ref, width: Number, height: Number }, noId), default: undefined };
-export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ chat: { type: String, required: true }, from: ref("User"), text: { ...str(), maxlength: 1000 }, image: chatImage, gone: Boolean }, timestamps), "communitychatmessages");
+export const ChatMessage = model<T.ChatMessageDoc>("ChatMessage", new Schema({ chat: { type: String, required: true }, from: ref("User"), text: { ...str(), maxlength: 1000 }, mentions, image: chatImage, gone: Boolean }, timestamps), "communitychatmessages");
 /** Photos in private messages. Never in with the community's, which every member may open. */
 export const ChatPhoto = model<T.ChatPhotoDoc>("ChatPhoto", new Schema({ chat: { type: String, required: true }, /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false } }, timestamps), "communitychatphotos");
 /** What Aethria has already written to someone about: `exam:<attempt>` or `course:<course>:<person>`. Never the words. */

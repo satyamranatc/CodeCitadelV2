@@ -27,18 +27,22 @@ export const metadata: Metadata = { title: "Stream" };
 /** The named links of a Resource first, then any other in its words. */
 const cardsOf = (p: AnnouncementDoc) => { const own = new Map((p.links ?? []).map((l) => [l.url, l.label])); return linksIn([...own.keys()].join("\n"), 20, true).map((l) => ({ ...l, title: own.get(l.url) })).concat(linksIn(p.message).filter((l) => !own.has(l.url)).map((l) => ({ ...l, title: undefined }))); };
 
-export default async function Stream({ params }: PageProps<"/classes/[id]">) {
+/** Announcements a class starts with, and how many "Show older" adds each time, up to the most a page can hold. */
+const PER = 20, MOST = 1000;
+
+export default async function Stream({ params, searchParams }: PageProps<"/classes/[id]">) {
   const user = await requirePageUser();
-  const { id } = await params;
+  const { id } = await params, show = Math.min(MOST, Math.max(PER, Math.trunc(Number((await searchParams).show)) || PER));
   const { batch, canTeach } = await classForPage(id, user);
   const now = new Date();
   sweep();
-  const [posts, due, exams, plans] = await Promise.all([
-    Announcement.find({ batchId: id }).sort({ createdAt: -1 }).limit(50).lean<AnnouncementDoc[]>(),
+  const [found, due, exams, plans] = await Promise.all([
+    Announcement.find({ batchId: id }).sort({ createdAt: -1 }).limit(show + 1).lean<AnnouncementDoc[]>(),
     Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
     canTeach ? plansOf(batch._id) : [],
   ]);
+  const posts = found.slice(0, show), older = found.length > show && show < MOST;
   // An archived class takes nobody in, so it has no invite.
   const invites = canTeach && !batch.archivedAt;
   const [names, comments, qr, fresh] = await Promise.all([
@@ -77,7 +81,7 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
                   {canTeach && <DeletePost classId={id} id={String(p._id)} />}
                 </div>
                 {titled && <h2 className="mb-1">{p.title}</h2>}
-                <p className="prose-text"><RichInline text={p.message} /></p>
+                <p className="prose-text"><RichInline text={p.message} mentions={p.mentions?.map(({ name, href }) => ({ name, href }))} /></p>
                 {p.files?.length ? <PostFiles classId={id} files={p.files.map(({ id, kind, name, title, bytes, width, height }) => ({ id, kind, name, title, bytes, width, height }))} /> : null}
                 <PostLinks links={cardsOf(p)} />
                 {isLivePost && (
@@ -90,6 +94,7 @@ export default async function Stream({ params }: PageProps<"/classes/[id]">) {
             </Panel>
           );
         })}
+        {older && <div className="flex justify-center"><LinkButton variant="secondary" href={`/classes/${id}?show=${show + PER}`} scroll={false} replace>Show older announcements</LinkButton></div>}
         {!posts.length && <Empty title="No announcements yet">{canTeach ? "Write above, or drop a photo, a PDF or a link anywhere on this page." : "Messages from your teacher will appear here."}</Empty>}
       </div>
       <aside className="min-w-0 space-y-5 max-lg:order-first">

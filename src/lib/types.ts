@@ -1,4 +1,5 @@
 import type { NewsKind } from "./announcement";
+import type { Mention } from "./mentions";
 import type { PostFile } from "./post-files";
 import type { PickMeta } from "./picks";
 import type { BattleKind, Tally } from "./battle";
@@ -235,7 +236,7 @@ export interface LiveResponseDoc {
 }
 
 export interface AnnouncementDoc {
-  _id: Id; title: string; message: string; targetRole: "all" | "teacher" | "student";
+  _id: Id; title: string; message: string; mentions?: Mention[]; targetRole: "all" | "teacher" | "student";
   createdBy: Id; batchId?: Id; createdAt: Date; kind?: NewsKind;
   liveMeta?: { sessionId: Id; status: "live" | "ended"; timeLabel?: string } | null;
   /** Photos, PDFs and other files on it, in the order the teacher put them. */
@@ -245,7 +246,7 @@ export interface AnnouncementDoc {
 }
 /** An announcement that waits for its time. It gets the same id on the stream. `sending` lasts only while it goes out. */
 export interface PlannedPostDoc {
-  _id: Id; batch: Id; by: Id; kind?: NewsKind; message: string; told?: string; files?: PostFile[]; links?: LinkItem[]; at: Date;
+  _id: Id; batch: Id; by: Id; kind?: NewsKind; message: string; mentions?: Mention[]; told?: string; files?: PostFile[]; links?: LinkItem[]; at: Date;
   status: "scheduled" | "sending" | "published" | "cancelled"; claimedAt?: Date; publishedAt?: Date; cancelledAt?: Date; /** Why it was cancelled, when no teacher did it. */ why?: string; createdAt: Date;
 }
 /** One file of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
@@ -297,7 +298,7 @@ export interface SubmissionDoc {
   aiReview?: NotebookAiReview | null;
 }
 export interface CommentDoc {
-  _id: Id; batch: Id; parent: Id; author: Id; text: string;
+  _id: Id; batch: Id; parent: Id; author: Id; text: string; mentions?: Mention[];
   /** Set for private comments: only this student and the teacher can read them. */
   privateFor: Id | null; createdAt: Date;
 }
@@ -332,8 +333,8 @@ export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: st
 
 export type PostKind = "talk" | "built" | "found" | "help" | "win" | "placement" | "pick";
 export interface PlacementMeta { company: string; subject: string; link?: string }
-export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean; /** Seconds, when it is a video. */ video?: number } | null; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** Came with a long list: on the profile and under Recommendations, not in the main feed. */ quiet?: boolean; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; /** The post this one passes on. */ repost?: Id | null; /** Passed on without a word of its own. */ plain?: boolean; /** How many people passed this one on. */ reposts?: number; createdAt: Date }
-export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; reports: Id[]; createdAt: Date }
+export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; mentions?: Mention[]; code: string; tags: string[]; image: { id: Id; width: number; height: number; cloud?: boolean; /** Seconds, when it is a video. */ video?: number } | null; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** Came with a long list: on the profile and under Recommendations, not in the main feed. */ quiet?: boolean; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; /** The post this one passes on. */ repost?: Id | null; /** Passed on without a word of its own. */ plain?: boolean; /** How many people passed this one on. */ reposts?: number; createdAt: Date }
+export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; mentions?: Mention[]; /** The comment this one answers. Answers are one level deep, so it is always a comment that answers nothing itself. */ under?: Id; /** Who is answered, when that is somebody other than the writer of that comment. */ whom?: Id; /** One reaction for each person, by their id. */ reacts?: Record<string, string>; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean; video?: boolean; /** Sent, but not posted yet. */ waiting?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }
 export interface SocialLinks { github?: string; linkedin?: string; x?: string; instagram?: string }
@@ -344,12 +345,12 @@ export interface ChatDoc {
   last: { text: string; from: Id; at: Date } | null; unread?: Record<string, number>; /** Someone who deletes the chat sees only what came after. */ cleared?: Record<string, Date>; /** The latest messages taken back, so an open screen can take them away too. */ gone: string[]; updatedAt?: Date;
 }
 export interface ChatImage { id: Id; width: number; height: number }
-export interface ChatMessageDoc { _id: Id; chat: string; from: Id; /** Empty when it is only a photo. */ text: string; image?: ChatImage | null; gone?: boolean; createdAt: Date }
+export interface ChatMessageDoc { _id: Id; chat: string; from: Id; /** Empty when it is only a photo. */ text: string; mentions?: Mention[]; image?: ChatImage | null; gone?: boolean; createdAt: Date }
 export interface ChatPhotoDoc { _id: Id; chat: string; data?: Buffer; cloud?: boolean; createdAt: Date }
 export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }
 /** A copy of what was reported and the few messages before it. Taking a message back doesn't take it out of a report. */
 export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; image?: ChatImage | null; before: { mine: boolean; text: string; image?: ChatImage | null }[]; sentAt: Date; createdAt: Date }
-export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow" | "repost"; post: Id | null; at: Date; /** The words of a reply. */ text?: string }
+export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow" | "repost" | "react" | "mention"; post: Id | null; at: Date; /** The words of a reply or a mention, or the emoji of a reaction. */ text?: string }
 
 /* ---- Exam feedback ---- */
 export interface FeedbackContent {

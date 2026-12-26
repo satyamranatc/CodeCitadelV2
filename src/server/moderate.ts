@@ -93,10 +93,10 @@ export async function checkChatPhoto(user: ReadyUser, photo: Buffer) {
 /** For quick things like live chat and class comments, where waiting on an AI would be felt. */
 export function refuseBadWords(...texts: string[]) { if (texts.some(badWord)) throw new UserError(SAY.abuse); }
 
-/** Reads something already posted again, with today's rules. Null when it couldn't be checked. */
-export async function checkAgain(text: string) {
+/** Reads something already posted again, with today's rules. Null when it couldn't be checked. `reply` is for Aethria's own words under a post, which only have to be safe: a line about a dog on a leash is off topic until you see the meme above it. */
+export async function checkAgain(text: string, reply = false) {
   if (badWord(text)) return false;
   if (!text.trim()) return true;
-  const v = await screenText(verdict, RULES.replace("ONTOPIC", POST_RULE), text);
-  return v && v.ok;
+  const v = await screenText(verdict, reply ? SAFE : RULES.replace("ONTOPIC", POST_RULE), text);
+  return v && (v.ok || (reply && v.why === "off"));
 }

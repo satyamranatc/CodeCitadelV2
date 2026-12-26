@@ -18,7 +18,7 @@ let later = false;
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void (later && f()) }));
 /** Stands in for the AI that looks at posts and photos: no test ever calls the real one. */
 let verdict: { ok: boolean; why: string } | null = { ok: true, why: "" };
-vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, screenText: async () => verdict, screenPhoto: async () => verdict }));
+vi.mock("@/lib/ai", () => ({ aiConfigured: () => true, groqKeys: () => ["made-up"], screenText: async () => verdict, screenPhoto: async () => verdict }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}

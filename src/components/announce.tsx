@@ -1,14 +1,18 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLANK, FARTHEST, POST_TYPES, type PostType, type Template, TEMPLATES, templateText } from "@/lib/announcement";
 import { clock, type Slot, slotsOn } from "@/lib/attendance";
 import { dayKey, toLocalInput, youtubeId } from "@/lib/format";
+import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
 import { extOf, FILE_MAX, FILE_MB, fileUrl, fmtSize, isDoc, isPdf, isPhoto, linksIn, MOST_FILES, MOST_LINKS, onlyLink, plainName } from "@/lib/post-files";
 import { shrink } from "@/lib/shrink";
 import { postAnnouncement } from "@/server/actions/classes";
+import { asked } from "./aethria-call";
 import { useAction } from "./client";
 import { CalendarClock, ImagePlus, Link2, RefreshCw, Upload, X } from "./icons";
+import { MentionBox } from "./mention-box";
 import { DocMark, PdfMark, PostLinks } from "./post-files";
 import { Avatar, Button, cx, Panel } from "./ui";
 
@@ -39,9 +43,9 @@ async function send(classId: string, file: File, kind: Item["kind"]) {
 }
 
 export function Composer({ classId, name, photo, ways, calls, slots }: { classId: string; name: string; photo?: string; /** How a Class Timing or a Class Off goes out, besides CodeCitadel itself. */ ways: string[]; /** Whether a Class Off rings phones too. */ calls: boolean; slots: Slot[] }) {
-  const { pending, run } = useAction(), [text, setText] = useState(""), [type, setType] = useState<PostType>("casual"), [template, setTemplate] = useState<Template>(), [at, setAt] = useState(""), [open, setOpen] = useState(false);
+  const { pending, run } = useAction(), router = useRouter(), [text, setText] = useState(""), [type, setType] = useState<PostType>("casual"), [template, setTemplate] = useState<Template>(), [at, setAt] = useState(""), [open, setOpen] = useState(false);
   const [items, setItems] = useState<Item[]>([]), [named, setNamed] = useState<Named[]>([]), [link, setLink] = useState(""), [over, setOver] = useState(false), [key, setKey] = useState("");
-  const pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), count = useRef(0), nameOf = useId();
+  const pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), names = useRef<Mention[]>([]), count = useRef(0), nameOf = useId();
   const resource = type === "resource", links = useMemo(() => linksIn(text), [text]);
   const sending = items.some((i) => i.state === "sending"), failed = items.some((i) => i.state === "failed"), misfit = resource ? undefined : items.find((i) => i.kind !== "photo") ?? named[0];
   const unnamed = resource && (items.some((i) => !i.title.trim()) || named.some((l) => !l.label.trim())), blank = text.includes(BLANK), bare = resource ? !items.length && !named.length : !text.trim() && !items.length;
@@ -102,7 +106,7 @@ export function Composer({ classId, name, photo, ways, calls, slots }: { classId
   function post() {
     // Kept until it went through, so trying again is still the same announcement.
     const id = key || newKey(); setKey(id);
-    run(() => postAnnouncement({ id: classId, key: id, message: text, kind, at, files: items.flatMap((i) => (i.id ? [{ id: i.id, title: resource ? i.title.trim() : "" }] : [])), links: resource ? named.map(({ url, label }) => ({ url, label: label.trim() })) : [] }), clear);
+    run(() => postAnnouncement({ id: classId, key: id, message: text, mentions: namedIn(text, names.current), kind, at, files: items.flatMap((i) => (i.id ? [{ id: i.id, title: resource ? i.title.trim() : "" }] : [])), links: resource ? named.map(({ url, label }) => ({ url, label: label.trim() })) : [] }), () => { if (!at && callsAethria(text)) void asked({ where: "class", id: classId, then: () => router.refresh() }); clear(); });
   }
   const hint = wrong || (kind === "off" ? `Also goes out by ${listed(calls ? [...ways, "a phone call"] : ways)}.${calls ? " The call says classes are off today, so let it go out on that day, before 9 PM." : ""}`
     : kind === "timing" ? `Also goes out by ${listed(ways)}, so use it only when a class moves.${calls && !template ? " For a day without class choose Class cancelled, which rings students too." : ""}`
@@ -116,7 +120,7 @@ export function Composer({ classId, name, photo, ways, calls, slots }: { classId
       {open && type === "time" && <fieldset className="mb-3 sm:pl-13"><legend className="mb-1.5 text-sm text-muted">Start from ready words, then change them as you like</legend><div className="flex flex-wrap gap-2">{TEMPLATES.map((t) => (
         <label key={t.id} className={chip}><input type="radio" name="news-template" className="sr-only" checked={template?.id === t.id} disabled={pending} onChange={() => use(t)} />{t.label}</label>
       ))}</div></fieldset>}
-      <div className="flex gap-3"><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><textarea ref={box} aria-label="Announcement" className="field" rows={open ? (resource ? 2 : 4) : 1} placeholder={!open || type === "casual" ? "Announce something to the class" : resource ? "Say something about it, if you like" : "What changes, and when"} value={text} onFocus={() => setOpen(true)} onChange={(e) => setText(e.target.value)} maxLength={4000}
+      <div className="flex gap-3"><Avatar name={name} photo={photo} className="mt-0.5 size-10 text-sm max-sm:hidden" /><MentionBox ref={box} onName={(m) => { names.current = addName(names.current, m); }} inClass={classId} aria-label="Announcement" className="field" rows={open ? (resource ? 2 : 4) : 1} placeholder={!open || type === "casual" ? "Announce something to the class" : resource ? "Say something about it, if you like" : "What changes, and when"} value={text} onFocus={() => setOpen(true)} onText={setText} maxLength={4000}
         onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); add(files); } }} /></div>
       {resource && (items.length > 0 || named.length > 0) && <ul aria-label="Resources to share" className="mt-3 space-y-2">
         {items.map((i) => (

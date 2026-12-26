@@ -4,16 +4,19 @@ import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { fmtAgo, fmtDay, fmtTimeShort } from "@/lib/format";
+import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
 import { isStaffRole } from "@/lib/rbac";
 import { shrink, type Photo } from "@/lib/shrink";
 import type { Person } from "@/server/community";
 import type { ChatRow, ChatView, MessageView, PhotoView } from "@/server/messages";
 import { follow } from "@/server/actions/community";
 import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack, tidy } from "@/server/actions/messages";
+import { asked } from "./aethria-call";
 import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
 import { ArrowDown, Check, Flag, ImagePlus, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Sparkle, Trash2, X } from "./icons";
 import Link from "./link";
+import { MentionBox } from "./mention-box";
 import { AvatarZoom } from "./avatar-zoom";
 import { AethriaMascot, AethriaMini } from "./aethria-mascot";
 import { AETHRIA_RING, AethriaBadge, RoleBadge, roleRing } from "./role-badge";
@@ -305,13 +308,13 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
     setLoading(false);
   }
   /** Answers false when it didn't go, so the words can go back in the box. */
-  async function send(said: string, photo?: Photo | null): Promise<boolean> {
+  async function send(said: string, photo?: Photo | null, mentions: Mention[] = []): Promise<boolean> {
     const text = said.trim(); if (!text && !photo) return true;
     const mine = { key: ++key.current, text, photo }; away.current = false; setScrolledUp(false);
     setSending((s) => [...s, mine]);
-    const r = await sendMessage({ id: person.id, text, ...(photo && { image: { data: photo.data, width: photo.width, height: photo.height } }), after: latest.current }).catch((e: unknown) => (isOldPage(e) ? failed(e) : { ok: false as const, message: "Couldn’t send that. Check your connection and try again." }));
+    const r = await sendMessage({ id: person.id, text, mentions, ...(photo && { image: { data: photo.data, width: photo.width, height: photo.height } }), after: latest.current }).catch((e: unknown) => (isOldPage(e) ? failed(e) : { ok: false as const, message: "Couldn’t send that. Check your connection and try again." }));
     setSending((s) => s.filter((x) => x.key !== mine.key));
-    if (r.ok) { if (r.data) take(r.data); } else toast.error(r.message);
+    if (r.ok) { if (r.data) take(r.data); if (!chat.ai && callsAethria(text)) void asked({ where: "chat", id: person.id }); } else toast.error(r.message);
     return r.ok;
   }
 
@@ -400,7 +403,7 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
                     <span className="rounded-full border border-line bg-surface/90 px-3 py-1 text-xs font-medium text-muted shadow-2xs">{day}</span>
                   </div>
                 )}
-                <Bubble m={m} by={m.mine ? "you" : name} onPick={setPicked} onLook={setLooking} />
+                <Bubble m={m} by={m.mine ? "you" : m.guest ? "Aethria" : name} onPick={setPicked} onLook={setLooking} />
               </li>
             );
           })}
@@ -457,7 +460,7 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
       ) : (
         <Composer name={name} lost={lost} send={send} say={say} canTidy={staff && !chat.ai} ai={chat.ai} />
       )}
-      <Options m={picked} name={name} close={() => setPicked(null)} onGone={(id) => setMessages((x) => x.filter((y) => y.id !== id))} />
+      <Options m={picked} name={picked?.guest ? "Aethria" : name} close={() => setPicked(null)} onGone={(id) => setMessages((x) => x.filter((y) => y.id !== id))} />
       <Modal wide title="Photo" open={Boolean(looking)} onOpenChange={(on) => { if (!on) setLooking(null); }}>
         {looking && <img src={photoAt(looking)} alt="The photo, larger" width={looking.width} height={looking.height} className="mx-auto max-h-[70dvh] w-auto rounded-xl object-contain" />}
       </Modal>
@@ -481,9 +484,9 @@ function Shot({ src, image, alt }: { src: string; image: { width: number; height
 }
 
 /** The box you write in. It keeps its own words, so typing never draws the conversation above it again. */
-function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one who reads it is an AI. */ ai: boolean; /** Staff may have AI write it neatly first. */ canTidy: boolean; say: string; name: string; lost: boolean; send: (text: string, photo?: Photo | null) => Promise<boolean> }) {
+function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one who reads it is an AI. */ ai: boolean; /** Staff may have AI write it neatly first. */ canTidy: boolean; say: string; name: string; lost: boolean; send: (text: string, photo?: Photo | null, mentions?: Mention[]) => Promise<boolean> }) {
   const [draft, setDraft] = useState(say), [emojiOpen, setEmojiOpen] = useState(false), [emojiTab, setEmojiTab] = useState(0);
-  const inputRef = useRef<HTMLTextAreaElement>(null), emojiRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null), names = useRef<Mention[]>([]), emojiRef = useRef<HTMLDivElement>(null);
   const wanted = useSyncExternalStore(onTidy, tidyOn, () => false), ai = canTidy && wanted;
   // `ready` is a message that has been through the AI, so the next Send really sends it. `own` is what the person typed.
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [own, setOwn] = useState("");
@@ -506,7 +509,7 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
       return;
     }
     const was = ready; setDraft(""); setReady(false); setOwn(""); setPhoto(null);
-    if (!(await send(text, photo))) { setDraft((d) => d || text); setPhoto((p) => p ?? photo); setReady(was); }
+    if (!(await send(text, photo, namedIn(text, names.current)))) { setDraft((d) => d || text); setPhoto((p) => p ?? photo); setReady(was); }
   };
 
   // Close emoji popover on outside click or Escape
@@ -612,18 +615,20 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
         <button type="button" aria-label="Add a photo" title="Photo" disabled={opening || busy} onClick={() => picker.current?.click()} className="-ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-sunken hover:text-ink active:scale-95 disabled:opacity-55">
           <ImagePlus className={cx("size-5", opening && "animate-pulse")} aria-hidden />
         </button>
-        <textarea
+        <MentionBox
           ref={inputRef}
+          onName={(m) => { names.current = addName(names.current, m); }}
+          quiet={toAi}
           aria-label={`Message to ${name}`}
           rows={1}
           value={draft}
           maxLength={1000}
           readOnly={busy}
-          onChange={(e) => change(e.target.value)}
+          onText={change}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void go(); } }}
           onPaste={(e) => { const img = [...e.clipboardData.files].find((f) => f.type.startsWith("image/")); if (img && !e.clipboardData.getData("text/plain")) { e.preventDefault(); void add(img); } }}
           placeholder={photo ? "Say something about it…" : `Message ${name}…`}
-          className="max-h-36 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[0.95rem] leading-snug outline-none [field-sizing:content] placeholder:text-muted"
+          className="max-h-36 min-h-9 resize-none bg-transparent py-1.5 text-[0.95rem] leading-snug outline-none [field-sizing:content] placeholder:text-muted"
         />
         {draft.length > 800 && <span className="num self-center text-xs text-muted">{1000 - draft.length}</span>}
         <Button
@@ -642,10 +647,11 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
 const Bubble = memo(function Bubble({ m, by, onPick, onLook }: { m: MessageView; by: string; onPick: (m: MessageView) => void; onLook: (image: PhotoView) => void }) {
   return (
     <div className={cx("group flex animate-[pop_200ms_ease-out] items-center gap-1", m.mine && "flex-row-reverse")}>
-      <div className={cx("max-w-[80%] overflow-hidden rounded-2xl text-[0.95rem] leading-relaxed", m.mine ? "rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
+      <div className={cx("max-w-[80%] overflow-hidden rounded-2xl text-[0.95rem] leading-relaxed", m.mine ? "rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand" : m.guest ? "rounded-bl-md bg-brand-soft text-ink" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
         {m.image && <button type="button" aria-label={`Open the photo from ${by}`} onClick={() => onLook(m.image!)} className="block w-full cursor-zoom-in"><Shot src={photoAt(m.image)} image={m.image} alt={`Photo from ${by}`} /></button>}
         <p className="flow-root px-4 py-2.5 break-words whitespace-pre-line">
-        {m.text && <RichInline text={m.text} />}
+        {m.guest && <span className="mb-0.5 flex items-center gap-2 text-sm font-semibold">Aethria<AethriaBadge size="sm" /></span>}
+        {m.text && <RichInline text={m.text} mentions={m.mentions} />}
         <span className={cx("num float-right ml-3 inline-flex items-center gap-0.5 text-[0.7rem] leading-none whitespace-nowrap", m.text && "mt-2", m.mine ? "text-on-brand/80" : "text-muted")}>{fmtTimeShort(m.at)}{m.mine && <Check className="size-3" aria-hidden />}</span>
         </p>
       </div>

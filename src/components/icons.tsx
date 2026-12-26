@@ -27,6 +27,7 @@ export const Database = icon(P.DatabaseIcon), Share = icon(P.Share01Icon, P.Shar
 
 /* Drawn here in the same line, because the free set has none of these. */
 const line = (...d: string[]) => icon(d.map((x) => ["path", { d: x, stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }]) as unknown as P.IconSvgElement);
+export const At = line("M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z", "M16 8v5.2a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.6 7.2");
 export const Smile = line("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z", "M8.5 14.5a4.5 4.5 0 0 0 7 0", "M9 9.5h.01M15 9.5h.01");
 export const Hand = line("M8 12.5V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8.5a6.5 6.5 0 0 1-6.5 6.5c-2.4 0-3.9-1-5.2-3.2l-2.1-3.6a1.5 1.5 0 0 1 2.5-1.6L8 15");
 export const MicOff = line("M9 5a3 3 0 0 1 6 0v5M9 9v2a3 3 0 0 0 4.5 2.6M5 11a7 7 0 0 0 11.2 5.6M19 11c0 .8-.1 1.5-.4 2.2M12 18v3M4 3l16 18");

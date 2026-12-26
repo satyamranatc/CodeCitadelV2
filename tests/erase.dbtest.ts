@@ -44,8 +44,13 @@ async function fill(s: string, friend: string, teacher: string) {
   await put(M.Batch, { teacherId: T, students: [S, F], studentProgress: [{ studentId: S }, { studentId: F }] });
   await put(M.Register, { marks: [{ student: S, mark: "late" }, { student: F, mark: "present" }] }); await put(M.LiveSession, { attendance: [{ student: S }, { student: F }] }); await put(M.LiveSession, { attendance: [], roll: { key: "k", marks: [{ student: S }, { student: F }], shut: [S, F] } }); await put(M.LiveSession, { attendance: [], roll: { key: "k", marks: [], shut: [S] } });
   await put(M.ClassPlan, { days: [{ clear: [S, F], stuck: [] }, { clear: [], stuck: [S] }] });
-  await put(M.Post, { _id: mine, author: S, text: "mine", likes: [F] }); await put(M.Post, { _id: theirs, author: F, text: "theirs", likes: [S, T], saves: [S], reports: [S], replies: 3 });
+  await put(M.Post, { _id: mine, author: S, text: "mine", likes: [F] }); await put(M.Post, { _id: theirs, author: F, text: "theirs", likes: [S, T], saves: [S], reports: [S], replies: 5 });
   await put(M.Reply, { post: theirs, author: S, reports: [] }); await put(M.Reply, { post: theirs, author: S, reports: [] }); await put(M.Reply, { post: theirs, author: F, reports: [S] }); await put(M.Reply, { post: mine, author: F, reports: [] });
+  // An answer to something they wrote stays for its writer, on its own.
+  const said = oid(); await put(M.Reply, { _id: said, post: theirs, author: S, reports: [] }); await put(M.Reply, { post: theirs, author: T, under: said, text: "answer", reports: [] });
+  // Named, answered and reacted to in what others wrote.
+  const named = { mentions: [{ name: "student", href: `/community/people/${s}` }, { name: "React notes", href: "/notes/react" }] };
+  await put(M.Reply, { post: oid(), author: T, whom: S, reacts: { [s]: "like", [friend]: "haha" }, ...named }); for (const m of [M.Post, M.Comment, M.ChatMessage, M.Announcement, M.PlannedPost]) await put(m, { author: T, ...named });
   await put(M.PostImage, { _id: photo, owner: S, cloud: true }); await put(M.Notice, { to: F, from: S }); await put(M.Notice, { to: S, from: F }); await put(M.Notice, { to: T, from: F, post: mine });
   await put(M.Member, { _id: S }); await put(M.Member, { _id: F, following: [S, T] });
   await put(M.Group, { name: "shared", owner: S, members: [S, F] }); await put(M.Group, { name: "alone", owner: S, members: [S] });
@@ -62,8 +67,9 @@ test("a deleted student leaves no trace anywhere, and nobody else loses anything
   expect((await traces(s.id)).filter((c) => c !== "ratelimits")).toEqual([]);
   expect(dropped).toEqual([String(photo)]);
   for (const m of [M.Lab, M.Resume, M.Speaking, M.Solve, M.Attempt, M.Submission, M.Feedback, M.User] as (typeof M.Solve)[]) expect(await m.countDocuments(m === (M.User as unknown) ? { _id: friend.id } : {})).toBe(1);
-  expect(await M.Post.findById(theirs).lean()).toMatchObject({ replies: 1, likes: [new Types.ObjectId(teacher.id)], saves: [] });
-  expect(await M.Reply.countDocuments()).toBe(1);
+  expect(await M.Post.findById(theirs).lean()).toMatchObject({ replies: 2, likes: [new Types.ObjectId(teacher.id)], saves: [] });
+  expect((await M.Reply.find().lean<{ mentions?: unknown[]; reacts?: object }[]>()).map((r) => [r.reacts, r.mentions?.length])).toEqual([[undefined, undefined], [undefined, undefined], [{ [friend.id]: "haha" }, 1]]);
+  expect(await M.Reply.findOne({ text: "answer" }).lean()).not.toHaveProperty("under");
   expect((await M.Group.find().lean()).map((g) => [g.name, String(g.owner)])).toEqual([["shared", admin.id]]);
   expect(await M.Batch.findOne().lean()).toMatchObject({ students: [new Types.ObjectId(friend.id)] });
   expect(await M.Certificate.countDocuments()).toBe(1);

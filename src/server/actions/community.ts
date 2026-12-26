@@ -3,11 +3,13 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText, zUrl } from "@/lib/action";
+import { REACTION_KEYS, REACTIONS } from "@/lib/comments";
 import { deed } from "@/lib/log";
 import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
 import { cleanLink, LIMIT, linkProblem, PICKS, wordsOf } from "@/lib/picks";
 import { rateLimit } from "@/lib/rate-limit";
+import { zMentions } from "@/lib/mentions";
 import { photoBytes, zPhoto, type SentPhoto } from "@/lib/sent-photo";
 import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
@@ -20,8 +22,9 @@ import { checkAgain, checkPost } from "../moderate";
 import { claimVideo, forgetVideo, placeForVideo, readVideo } from "../videos";
 import { cloudPhotos, dropMedia, putPhoto, readyVideo } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
+import { forgetMentions, keepMentions, kept as named, tellMentioned } from "../mentions";
 import { push } from "../push";
-import { apartFrom, canModerate, mayDelete, mayWrite, onePost, repliesTo } from "../community";
+import { apartFrom, canModerate, commentsOf, mayDelete, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
 /** Photos share the free 512 MB database with everything else, so together they may use about 240 MB. */
@@ -29,12 +32,12 @@ const MAX_PHOTOS = 1200;
 const tagsIn = (text: string) => [...new Set([...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{2,30})/gu)].map((m) => m[1]!.toLowerCase()))].slice(0, 10);
 const cleanTag = (t: string) => t.replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_]/gu, "").slice(0, 30);
 
-const DID = { like: "liked your post", repost: "reposted your post", follow: "follows you" };
-/** One notice per person, kind and post. Liking twice moves the first one up instead of adding another, and only the first one is worth a notification. Of many likes on one post, one an hour is. */
+const DID = { like: "liked your post", repost: "reposted your post", follow: "follows you", react: "reacted to your comment" };
+/** One notice per person, kind and post. Liking twice moves the first one up instead of adding another, and only the first one is worth a notification. Of many likes or reactions on one post, one an hour is. For a reaction, `text` is the emoji. */
 async function tell(to: Id | string, user: ReadyUser, kind: keyof typeof DID, post: { id: string; text: string } | null = null) {
   if (String(to) === user.id || (await apartFrom(user.id)).includes(String(to))) return;
-  const first = (await Notice.updateOne({ to: String(to), from: user.id, kind, post: post?.id ?? null } as object, { $set: { at: new Date() } }, { upsert: true })).upsertedCount > 0;
-  if (!first || (kind === "like" && !(await rateLimit("like-news", post!.id, 1, 3600).then(() => true, () => false)))) return;
+  const first = (await Notice.updateOne({ to: String(to), from: user.id, kind, post: post?.id ?? null } as object, { $set: { at: new Date(), ...(kind === "react" && { text: post!.text }) } }, { upsert: true })).upsertedCount > 0;
+  if (!first || ((kind === "like" || kind === "react") && !(await rateLimit(`${kind}-news`, post!.id, 1, 3600).then(() => true, () => false)))) return;
   push([to], { title: `${user.name} ${DID[kind]}`, body: post ? post.text.trim() || "Open it in Community." : "See their profile, or follow them back.", href: post ? `/community/${post.id}` : `/community/people/${user.id}`, channel: "community", card: true, ...(post && { tag: `${kind}:${post.id}` }) });
 }
 
@@ -73,7 +76,7 @@ export async function dropDraftVideo(input: unknown) { return run([], z.object({
 const postSchema = z.object({
   kind: z.enum(KINDS).default("talk"), group: z.union([z.literal(""), zId]).nullish(),
   /** The post these words are about. */ quote: zId.nullish(),
-  text: zOptional(1000), code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
+  text: zOptional(1000), mentions: zMentions, code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   image: zPhoto.nullish(), /** From startVideo, after the video was sent. */ video: zId.nullish(),
   placement: z.object({
@@ -83,7 +86,7 @@ const postSchema = z.object({
   }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, group, text, code, tags: extraTags, image, video, placement, quote }, user) => {
+  return run([], postSchema, input, async ({ kind, group, text, mentions, code, tags: extraTags, image, video, placement, quote }, user) => {
     if (!text && !code.trim() && !image && !video) throw new UserError("Write something, or add a photo, a video or some code.");
     if (image && video) throw new UserError("Add a photo or a video, not both.");
     let placementDoc: { company: string; subject: string; link?: string } | null = null;
@@ -123,12 +126,15 @@ export async function createPost(input: unknown) {
       saved = { id: video as unknown as PostDoc["_id"], width: clip.width, height: clip.height, cloud: true, video: Math.max(1, clip.seconds) };
       after(() => readyVideo(video).catch((err: Error) => console.warn("[video]", err.message)));
     }
-    const post = await Post.create({ author: user.id, kind, text, code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(original && { repost: original._id }) });
+    const names = await keepMentions(user, text, mentions);
+    const post = await Post.create({ author: user.id, kind, text, ...named(names), code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(original && { repost: original._id }) });
     if (original) await tell(original.author, user, "repost", { id: String(original._id), text: original.text });
     after(async () => {
-      // A teacher's post goes to every student, unless it was meant for one group.
-      if (isStaff(user) && !group) await tellTeacherPost(user, String(post._id), text);
+      await tellMentioned({ from: user, post: String(post._id), text, mentions: names, told: original ? [String(original.author)] : [] });
+      // Somebody who called Aethria is waiting for her, so she doesn't wait for the emails. A teacher's post goes to every student, unless it was meant for one group.
+      const mails = isStaff(user) && !group ? tellTeacherPost(user, String(post._id), text).catch((err: Error) => console.warn("[teacher post]", err.message)) : null;
       await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags, image: saved }, { photo: data ?? clip?.sheets[0], spoken: clip?.spoken });
+      await mails;
       await aethriaPosts();
     });
     refresh();
@@ -220,21 +226,38 @@ export async function repost(input: unknown) {
 }
 export async function likePost(input: unknown) { return setMark(input, "likes"); }
 export async function savePost(input: unknown) { return setMark(input, "saves"); }
+/** One emoji on a comment. Another one takes its place, and null takes it back. */
+export async function reactTo(input: unknown) {
+  return run([], z.object({ id: zId, kind: z.enum(REACTION_KEYS).nullable() }), input, async ({ id, kind }, user) => {
+    await rateLimit("react", user.id, 120, 600);
+    const mine = `reacts.${user.id}`, on = await Reply.findOneAndUpdate({ _id: id }, kind ? { $set: { [mine]: kind } } : { $unset: { [mine]: 1 } }, { timestamps: false }).select("author post").lean<ReplyDoc>();
+    if (!on) throw new UserError("That comment has been deleted.");
+    if (kind) await tell(on.author, user, "react", { id: String(on.post), text: REACTIONS[kind][0] });
+  });
+}
 
 export async function replyTo(input: unknown) {
-  return run([], z.object({ id: zId, text: zText(600, "Your reply") }), input, async ({ id, text }, user) => {
+  return run([], z.object({ id: zId, text: zText(600, "Your comment"), /** The comment being answered. */ to: zId.optional(), /** The first comment on the screen. The phone app sends none and gets them all. */ from: zId.optional(), mentions: zMentions }), input, async ({ id, text, to, from, mentions }, user) => {
     await mayWrite(user);
     await rateLimit("reply", user.id, 40, 3600);
     await checkPost(user, { texts: [text], kind: "reply" });
-    const found = await Post.findById(id).select("author").lean<PostDoc>(), apart = found && user.role === "student" && (await apartFrom(user.id)).includes(String(found.author));
+    const [found, asked] = await Promise.all([Post.findById(id).select("author").lean<PostDoc>(), to ? Reply.findOne({ _id: to, post: id }).select("author under").lean<ReplyDoc>() : null]), kept = user.role === "student" ? await apartFrom(user.id) : [], apart = found && kept.includes(String(found.author));
+    if (to && (!asked || kept.includes(String(asked.author)))) throw new UserError("That comment has been deleted.");
     const post = !apart && (await Post.findOneAndUpdate({ _id: id }, { $inc: { replies: 1 } }).select("author text").lean<PostDoc>());
     if (!post) throw new UserError("That post has been removed.");
-    await Reply.create({ post: id, author: user.id, text });
-    const news = { to: post.author, from: user, post: id, postText: post.text, text };
-    if (await noteReply(news)) after(() => sendReplyNews(news));
-    after(() => aethriaAnswersReply(id, { id: user.id, name: user.name }, text));
+    const under = asked && String(asked.under ?? asked._id), whom = asked?.under && String(asked.author) !== user.id ? asked.author : undefined;
+    const names = await keepMentions(user, text, mentions);
+    const made = await Reply.create({ post: id, author: user.id, text, ...named(names), ...(under && { under }), ...(whom && { whom }) } as object) as unknown as ReplyDoc;
+    // The writer of the post hears of it, and so does whoever is answered. When that is one person, they hear it once.
+    const told = [...new Set([String(post.author), ...(asked ? [String(asked.author)] : [])])];
+    for (const who of told) {
+      const news = { to: who, from: user, post: id, postText: post.text, text, answer: who !== String(post.author) };
+      if (await noteReply(news)) after(() => sendReplyNews(news));
+    }
+    after(() => tellMentioned({ from: user, post: id, text, mentions: names, told }));
+    after(() => aethriaAnswersReply(id, { id: user.id, name: user.name }, text, { under: under ?? String(made._id), to: asked ? String(asked.author) : null }));
     refresh();
-    return { data: await repliesTo(id, user) };
+    return { data: from ? (await commentsOf(id, user, { from })).list : await repliesTo(id, user) };
   });
 }
 
@@ -255,10 +278,12 @@ export async function deletePost(input: unknown) {
 }
 export async function deleteReply(input: unknown) {
   return run([], z.object({ id: zId }), input, async ({ id }, user) => {
-    const reply = await Reply.findById(id).select("author post").lean<ReplyDoc>();
+    const reply = await Reply.findById(id).select("author post text").lean<ReplyDoc>();
     if (!reply) return;
     refuseOthers(reply.author, user);
-    if ((await Reply.deleteOne({ _id: id })).deletedCount) await Promise.all([Post.updateOne({ _id: reply.post }, { $inc: { replies: -1 } }), forgetReply(reply)]);
+    // Its answers go with it: on their own they would be answers to nothing.
+    const answers = await Reply.find({ post: reply.post, under: id }).select("author post text").lean<ReplyDoc[]>(), gone = (await Reply.deleteMany({ $or: [{ _id: id }, { under: id }] })).deletedCount;
+    if (gone) await Promise.all([Post.updateOne({ _id: reply.post }, { $inc: { replies: -gone } }), forgetMentions([reply, ...answers]), ...new Map([reply, ...answers].map((r) => [String(r.author), r])).values().map(forgetReply)]);
     refresh();
   });
 }
