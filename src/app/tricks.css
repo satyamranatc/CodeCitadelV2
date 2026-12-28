@@ -4,8 +4,8 @@
  * Each is over in about a second, ends exactly where it began, and moves only the parts named in roadmap-art.tsx.
  */
 [data-trick] { overflow: visible; }
-[data-trick] :is(.hop, .toss, .tip, .tilt, .roll, .sway, .thud, .sprout, .squash, .node, .beat, .say, .echo, .ding, .nod, .hi, .unroll, .load, .zap, .led, .type, .ship, .flame, .steam, .pins, .turn, .press, .apart, .bar, .ear, .munch, .slide, .flick, .lid, .coin, .glint, .leaf, .shade, .jump, .flag) { transform-box: fill-box; transform-origin: center; }
-[data-trick] :is(.tip, .sway, .sprout, .squash, .bar, .nod, .jump) { transform-origin: 50% 100%; }
+[data-trick] :is(.hop, .toss, .tip, .tilt, .roll, .sway, .thud, .sprout, .squash, .node, .beat, .say, .echo, .ding, .nod, .hi, .unroll, .load, .zap, .led, .type, .ship, .flame, .steam, .pins, .turn, .press, .lift, .heave, .drop, .bar, .ear, .munch, .slide, .flick, .lid, .coin, .glint, .leaf, .shade, .jump, .flag) { transform-box: fill-box; transform-origin: center; }
+[data-trick] :is(.tip, .sway, .sprout, .squash, .bar, .nod, .jump, .heave) { transform-origin: 50% 100%; }
 [data-trick] :is(.load, .type, .flick, .flag) { transform-origin: 0 50%; }
 [data-trick] :is(.flame, .unroll) { transform-origin: 50% 0; }
 [data-trick] .say { transform-origin: 20% 100%; }
@@ -50,8 +50,9 @@
   & .pins { animation: t-pins 420ms ease-in-out 2; }
   & .turn { animation: t-turn 1s cubic-bezier(0.5, 0, 0.2, 1.2); }
   & .press { animation: t-press 200ms ease-out; }
-  & .apart { animation: t-apart 760ms ease-out; }
-  & .apart.right { --way: -1; }
+  & .lift { animation: t-lift 1.15s ease-in-out; }
+  & .heave { animation: t-heave 1.15s ease-in-out; }
+  & .drop { animation: t-drop 560ms ease-in 330ms; }
   & .bar { animation: t-bar 700ms var(--out) backwards; }
   & .bar:last-of-type { animation-delay: 160ms; }
   & .ear { animation: t-ear 300ms ease-in-out 3; }
@@ -70,9 +71,10 @@
 [data-play=""][data-trick="rocket"] .shade { animation: t-shade 1.2s ease-in-out; }
 [data-play=""][data-trick="buddy"] .shade { animation: t-shade 520ms ease-out 2; }
 [data-play=""][data-trick="nod"] .jump { animation: t-bow 1s ease-in-out; }
-/* Tapped again and again, any of them gets the giggles. The shaking is in tricks.ts, the shut eyes are here. */
+svg[data-play=""][data-trick="lifter"] .eye { animation: t-push 1.15s ease-in-out; }
 /* Three quick taps would also mark the words beside it. */
 [data-hello], svg[data-trick] { user-select: none; -webkit-user-select: none; }
+/* Tapped again and again, any of them gets the giggles. The shaking is in tricks.ts, the shut eyes are here. */
 svg[data-play="giggle"] .eye { animation: t-shut 640ms ease-in-out; }
 
 @keyframes t-hop { 0%, 100% { transform: none; } 18% { transform: scale(1.05, 0.93); } 48% { transform: translateY(-7px) scale(0.98, 1.04); } 80% { transform: scale(1.03, 0.96); } }
@@ -105,7 +107,11 @@ svg[data-play="giggle"] .eye { animation: t-shut 640ms ease-in-out; }
 @keyframes t-pins { 50% { transform: scale(1.08); } }
 @keyframes t-turn { to { transform: rotate(180deg); } }
 @keyframes t-press { 50% { transform: translateY(2.5px) scale(0.94); } }
-@keyframes t-apart { 0%, 100% { transform: none; } 35% { transform: translateX(calc(var(--way, 1) * -4.5px)) scaleY(0.9); } 60% { transform: translateX(calc(var(--way, 1) * -4.5px)); } 82% { transform: translateX(calc(var(--way, 1) * 1.5px)); } }
+@keyframes t-lift { 0%, 100% { transform: none; } 18%, 24% { transform: translateY(10px); } 42% { transform: translateY(-3px); } 50% { transform: none; } 66%, 72% { transform: translateY(10px); } 88% { transform: translateY(-3px); } }
+@keyframes t-heave { 0%, 50%, 100% { transform: none; } 18%, 24%, 66%, 72% { transform: scale(1.07, 0.9); } 42%, 88% { transform: scale(0.97, 1.04); } }
+@keyframes t-drop { 0% { opacity: 0; transform: translate(-6px, -2px) scale(0.5); } 25% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, 14px); } }
+/* Lifting is hard work: the eyes squeeze shut with every push. */
+@keyframes t-push { 0%, 52%, 60%, 100% { transform: none; } 20%, 42%, 68%, 88% { transform: scaleY(0.2); } }
 @keyframes t-bar { 0% { transform: scaleY(0.2); } 65% { transform: scaleY(1.09); } 100% { transform: none; } }
 @keyframes t-ear { 50% { transform: translateY(-2.5px) scale(1.1); } }
 @keyframes t-munch { 50% { transform: scale(0.7, 1.9); } }
