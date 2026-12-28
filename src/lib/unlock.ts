@@ -2,22 +2,20 @@ import { dayKey, fmtDay, fmtTimeShort } from "./format";
 
 /*
  * Community participation. A student's learning tools stay open while they keep sharing in the community.
- * There is no weekly deadline: every good post keeps everything open for 56 hours (a week shared by three posts),
- * the time adds up to at most seven days ahead, and only one post a day earns time. Three posts on three different
- * days cover a week; three posts in one sitting count once. Classes, live class, exams and the community never close.
+ * Every good post is worth 56 hours (a week shared by three posts), and posts add up: two give 112 hours, three a week.
+ * A post made while there is time left adds to it. One made after the time ran out starts fresh from that post, so nobody
+ * pays back missed time and one post always opens everything again. Time can be saved up to seven days ahead.
+ * Classes, live class, exams and the community never close.
  */
-export const GOAL = 3;
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** How long one counted post keeps everything open. */
 export const CREDIT = 56 * HOUR;
-/** Time can't be saved up beyond this. */
+/** Time can't be saved up beyond this, counted from the newest post. */
 export const BANK = 7 * DAY;
 /** How long it stays open after a good post that our own check couldn't read, because the AI was busy or away. */
 export const GRACE = DAY;
-/** How far back posts are read: nothing older can still be giving time. */
-export const LOOKBACK = BANK + DAY;
-/** The day this rule began. Everyone who had joined before it gets a free week from here. */
-const BEGAN = +new Date("2026-12-21T00:00:00+05:30");
+/** The day this rule began. Everyone who had joined before it gets a free week from here, and older posts give no time. */
+export const BEGAN = +new Date("2026-12-21T00:00:00+05:30");
 /** Institute holidays, in India time. Nothing locks during one, and everybody gets a fresh 56 hours when it ends. */
 export const HOLIDAYS: [from: string, to: string][] = [];
 const holidays = () => HOLIDAYS.map(([a, b]) => [+new Date(`${a}T00:00:00+05:30`), +new Date(`${b}T00:00:00+05:30`) + DAY] as const);
@@ -33,34 +31,31 @@ export function lockAt(raw: number) {
 export type Standing = "free" | "open" | "ending" | "locked" | "excused";
 export interface Unlock {
   open: boolean; state: Standing;
-  /** When it locks, or 0 while excused. */
+  /** When the next post is due: it locks then. 0 while excused, and for someone whose posting is paused. */
   until: number;
-  /** Counted posts in the last seven days, at most GOAL. */
-  done: number;
   /** When this was worked out, so a copy kept in a browser knows its age. */
   at: number;
+}
+/**
+ * When the next post is due, from the times of somebody's counted posts, in any order. `from` is time they have without
+ * posting, such as the free first week. With neither, it is 0.
+ */
+export function dueFrom(posts: number[], from = 0) {
+  return [...posts].sort((a, b) => a - b).reduce((due, t) => Math.max(due, Math.min(Math.max(due, t) + CREDIT, t + BANK)), from);
 }
 /** Works it out from the times of this person's counted posts. `tried` is when a good post last couldn't be checked. Pure, so the same answer comes out anywhere. */
 export function unlockFrom(posts: number[], now: Date, joined: number, excused = false, tried = 0): Unlock {
   const t0 = +now, at = t0;
-  const recent = posts.filter((t) => t <= t0 && t > t0 - BANK);
-  const done = Math.min(GOAL, new Set(recent.map((t) => dayKey(new Date(t)))).size);
   const holiday = holidays().find(([a, b]) => a <= t0 && t0 < b);
-  if (excused || holiday) return { open: true, state: "excused", until: 0, done, at };
+  if (excused || holiday) return { open: true, state: "excused", until: 0, at };
   const free = freeUntil(joined);
-  let raw = free;
-  for (const [, end] of holidays()) if (end <= t0) raw = Math.max(raw, end + CREDIT);
-  const days = new Set<string>();
-  for (const t of posts.filter((x) => x <= t0).sort((a, b) => a - b)) {
-    const d = dayKey(new Date(t));
-    if (days.has(d)) continue;
-    days.add(d);
-    raw = Math.max(raw, Math.min(Math.max(raw, t) + CREDIT, t + BANK));
-  }
+  let from = free;
+  for (const [, end] of holidays()) if (end <= t0) from = Math.max(from, end + CREDIT);
+  let raw = dueFrom(posts.filter((t) => t <= t0), from);
   if (tried && tried <= t0) raw = Math.max(raw, tried + GRACE);
   const until = lockAt(raw), open = t0 < until;
   const state: Standing = !open ? "locked" : until - t0 < DAY ? "ending" : t0 < free && raw === free ? "free" : "open";
-  return { open, state, until, done, at };
+  return { open, state, until, at };
 }
 
 /** "tonight", "tomorrow night", "Friday night", or a time when it isn't midnight. */
@@ -110,14 +105,18 @@ export const LOCKED: [href: string, name: string][] = [
   ["/learn", "Courses"], ["/course", "Courses"], ["/roadmap", "Roadmap"], ["/projects", "Project ideas"], ["/communication", "Communication"],
 ];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
-export const RULE = "Every good post keeps everything open for about two and a half days. Only one post a day counts, so three posts on different days cover a whole week.";
+export const RULE = "Every good post is worth 56 hours, and posts add up: two give 112 hours, three give a full week. That is the most you can save. A good post is a couple of sentences, or a photo or code with a line about it.";
+/** What one post now would give somebody who is locked out. */
+export const offerAt = (now: number) => `Post once and it opens right away. Your next post is then due by ${untilLabel(lockAt(dueFrom([now])), now)}.`;
+/** Shown in place of the joke to someone who can't post, so nobody is asked for what they can't do. */
+export const PAUSED = "A teacher has paused your posting. Talk to them, and once you can post again this opens too.";
 export const JOKES = [
   ["🙈", "{tool} is hiding from you", "It says you only visit when you need something. Post in the community and it will come out."],
   ["🔑", "Oops, the key is in the community", "One post opens the door. A doubt, a tiny win, even your weirdest bug will do."],
   ["🥺", "{tool} misses your posts", "It isn’t angry. It’s just disappointed. Share one thing you learnt and all is forgiven."],
   ["🍵", "Chai break! {tool} is on strike", "Its demand is simple: one post from you. No negotiations, biscuits accepted."],
-  ["🦥", "Even the sloth has posted this week", "Don’t lose to a sloth. Share a photo, some code or a doubt, and {tool} opens right up."],
+  ["🦥", "Even the sloth has posted already", "Don’t lose to a sloth. Share a photo, some code or a doubt, and {tool} opens right up."],
   ["👻", "Are you a ghost?", "You’re here, but the community hasn’t seen you. Post something to prove you’re human."],
 ] as const;
 /** The message changes from day to day, and stays the same on one screen. */
-export const jokeFor = (u: Unlock, tool: string) => JOKES[(Math.floor(u.at / DAY) + tool.length + u.done) % JOKES.length]!;
+export const jokeFor = (u: Unlock, tool: string) => JOKES[(Math.floor(u.at / DAY) + tool.length) % JOKES.length]!;

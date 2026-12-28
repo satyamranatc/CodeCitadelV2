@@ -16,12 +16,12 @@ import { withJi } from "@/lib/names";
 import { isStaffRole } from "@/lib/rbac";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
-import { quality } from "@/lib/unlock";
+import { quality, untilLabel } from "@/lib/unlock";
 import { aethriaAnswersReply, aethriaPosts, aethriaReads } from "../aethria";
 import { tellTeacherPost } from "../email-notify";
 import { forgetReply, noteReply, sendReplyNews } from "../reply-news";
 import { checkAgain, checkPost, Unchecked } from "../moderate";
-import { keepOpen } from "../unlock";
+import { keepOpen, unlockOf } from "../unlock";
 import { claimVideo, forgetVideo, placeForVideo, readVideo } from "../videos";
 import { cloudPhotos, dropMedia, putPhoto, readyVideo } from "@/lib/cloud-photos";
 import { mayPostIn } from "../groups";
@@ -146,9 +146,10 @@ export async function createPost(input: unknown) {
     });
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
-    const opened = user.role === "student" && quality({ text, code, image: saved }).ok;
-    if (opened) revalidatePath("/(app)", "layout");
-    return { message: opened ? "Posted. Labs, notes, interviews and practice are open" : "Posted", data: await onePost(String(post._id), user) };
+    const good = quality({ text, code, image: saved }), now = user.role === "student" ? await unlockOf(user) : null;
+    if (now && good.ok) revalidatePath("/(app)", "layout");
+    const message = now?.open && now.until && good.ok ? `Posted. Everything is open, and your next post is due by ${untilLabel(now.until)}` : now && !now.open && !good.ok ? `Posted, but it doesn't open your tools yet. ${good.why}` : "Posted";
+    return { message, data: await onePost(String(post._id), user) };
   });
 }
 

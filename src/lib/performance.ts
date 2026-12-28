@@ -51,7 +51,7 @@ const ADVICE: Record<PartKey, [title: string, text: string, href: string, cta: s
   live: ["Answer every live question", "An answer that turns out wrong still shows your teacher what to explain again.", "/classes", "Open classes"],
   practice: ["Solve one question a day", "Any subject counts. Thirty easy ones in thirty days is full marks, and hard ones count up to three times as much.", "/problems", "Practise now"],
   study: ["Study on more days", "Fifteen minutes on most days beats three hours on Sunday.", "/labs", "Open Labs"],
-  community: ["Share something you learnt", "Three posts a week also keep your practice tools open.", "/community", "Open community"],
+  community: ["Share something you learnt", "Every good post also keeps your practice tools open for 56 hours.", "/community", "Open community"],
 };
 
 export function buildPerformance(x: PerformanceIn): Performance {

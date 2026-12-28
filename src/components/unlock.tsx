@@ -1,22 +1,23 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { GOAL, jokeFor, lockedName, RULE, type Unlock } from "@/lib/unlock";
+import { jokeFor, lockedName, offerAt, PAUSED, RULE, type Unlock } from "@/lib/unlock";
 import { Modal } from "./client";
-import { Check } from "./icons";
 import Link from "./link";
 import { buttonClass, cx } from "./ui";
 
 export function UnlockCard({ unlock: u, tool, onGo }: { unlock: Unlock; tool: string; onGo?: () => void }) {
-  const [face, title, text] = jokeFor(u, tool);
+  const [face, title, text] = jokeFor(u, tool), paused = !u.until;
   return (
     <div className="text-center">
       <p aria-hidden className="mx-auto mb-5 grid size-28 animate-[pop_300ms_ease-out] place-items-center rounded-full bg-brand-soft text-6xl">{face}</p>
       <h2 className="text-2xl!">{title.replace("{tool}", tool)}</h2>
-      <p className="mx-auto mt-2 max-w-sm text-muted">{text.replace("{tool}", tool)}</p>
-      <ol aria-label={`${u.done} of ${GOAL} posts in the last 7 days`} className="mx-auto mt-6 flex max-w-xs justify-center gap-3">{Array.from({ length: GOAL }, (_, i) => <li key={i} aria-hidden className={cx("num grid size-10 place-items-center rounded-full border-2 font-semibold", i < u.done ? "border-brand bg-brand text-on-brand" : "border-line text-muted")}>{i < u.done ? <Check className="size-5" /> : i + 1}</li>)}</ol>
-      <p className="mt-3 text-sm text-muted">{RULE}</p>
-      <Link href="/community" onClick={onGo} className={cx(buttonClass(), "mt-6 w-full sm:w-auto")}>Post something</Link>
+      <p className="mx-auto mt-2 max-w-sm text-muted">{paused ? PAUSED : text.replace("{tool}", tool)}</p>
+      {!paused && <>
+        <p className="mx-auto mt-6 max-w-sm rounded-2xl bg-brand-soft px-5 py-4 font-medium text-balance">{offerAt(u.at)}</p>
+        <Link href="/community" onClick={onGo} className={cx(buttonClass(), "mt-6 w-full sm:w-auto")}>Post something</Link>
+        <p className="mx-auto mt-6 max-w-md text-sm text-balance text-muted">{RULE}</p>
+      </>}
       <p className="mt-4 text-sm text-muted">Your classes, live class and exams are always open.</p>
     </div>
   );
@@ -34,7 +35,7 @@ export function PublicLock({ path }: { path: string }) {
   const router = useRouter(), raw = useSyncExternalStore(listen, read, () => null), [now] = useState(() => Date.now()), tool = lockedName(path);
   const u = raw ? (JSON.parse(raw) as Unlock) : null;
   if (!u || !tool || u.open || now - u.at > 6 * 3_600_000) return null;
-  return <Modal title="Locked for now" open onOpenChange={() => router.push("/dashboard")}><UnlockCard unlock={u} tool={tool} /></Modal>;
+  return <Modal title="Locked for now" open onOpenChange={() => router.push("/dashboard")}><UnlockCard unlock={{ ...u, at: now }} tool={tool} /></Modal>;
 }
 export const forgetUnlock = () => { try { localStorage.removeItem(KEY); } catch { /* private window */ } };
 /** Opens over whatever page the student is on, when they press something locked. */

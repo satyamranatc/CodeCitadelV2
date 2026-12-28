@@ -8,7 +8,7 @@ import type * as A from "@/lib/app-api";
 import { connectDb } from "@/lib/db";
 import { labWeeks, langOf } from "@/lib/labs";
 import { gradeOf, kindsOf } from "@/lib/performance";
-import { GOAL, jokeFor } from "@/lib/unlock";
+import { jokeFor, offerAt, PAUSED, RULE } from "@/lib/unlock";
 import { attemptsAllowed, defaultMonitoring, examPhase } from "@/lib/exam-core";
 import { SITE_URL } from "@/lib/site";
 import { dayKey, isPast, plural, youtubeId } from "@/lib/format";
@@ -91,8 +91,8 @@ async function me(): Promise<A.Me> {
 async function locked(user: ReadyUser): Promise<A.Locked | null> {
   const u = await unlockOf(user);
   if (!u || u.open) return null;
-  const [face, title, text] = jokeFor(u, "Practice");
-  return { done: u.done, goal: GOAL, paused: u.until === 0 && !u.open, face, title, text };
+  const [face, title, text] = jokeFor(u, "Practice"), paused = !u.until;
+  return { paused, face, title, text: paused ? PAUSED : text, offer: offerAt(u.at), rule: RULE, done: 0, goal: 1 };
 }
 
 /** The report card, with the joined score on top unless one subject was asked for. */

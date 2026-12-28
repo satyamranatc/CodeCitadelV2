@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { freeUntil, likeness, lockAt, lockedName, normalized, quality, unlockFrom } from "@/lib/unlock";
+import { BANK, CREDIT, dueFrom, freeUntil, likeness, lockAt, lockedName, normalized, offerAt, quality, unlockFrom } from "@/lib/unlock";
 
 const at = (s: string) => new Date(`${s}+05:30`), t = (s: string) => +at(s);
 /** Someone who joined long enough ago that the free week is behind them. */
@@ -10,20 +10,53 @@ test("the first seven days are free, and lockAt extends daytime expiry to midnig
   expect(unlockFrom([], at("2027-02-10T14:59"), joined).open).toBe(true);
   // Raw expiry at 15:00 extends to midnight in India time
   expect(lockAt(t("2027-02-10T15:00"))).toBe(t("2027-02-11T00:00"));
-  expect(unlockFrom([], at("2027-02-11T00:01"), joined)).toMatchObject({ open: false, state: "locked", done: 0 });
+  expect(unlockFrom([], at("2027-02-11T00:01"), joined)).toMatchObject({ open: false, state: "locked" });
   expect(freeUntil(t("2025-06-01T00:00"))).toBe(t("2026-12-28T00:00"));
 });
 
-test("each counted post adds 56 hours, capped at 7 days, max one post per day", () => {
-  const monday = [t("2027-01-11T10:00")];
-  expect(after([], at("2027-01-11T09:00"))).toMatchObject({ open: false, state: "locked", done: 0 });
-  // Monday 10:00 + 56h = Wednesday 18:00 -> lockAt extends to Thursday 00:00
-  expect(after(monday, at("2027-01-13T23:59")).open).toBe(true);
-  expect(after(monday, at("2027-01-14T00:01"))).toMatchObject({ open: false, done: 1 });
-  // Three posts on the same day only count once
-  expect(after([1, 2, 3].map((h) => t(`2027-01-11T0${h}:00`)), at("2027-01-12T09:00")).done).toBe(1);
+const HOUR = 3_600_000, first = t("2027-01-11T10:00"), hours = (n: number) => first + n * HOUR;
+test("the next post is due 56 hours after one post, and posts add up", () => {
+  expect(CREDIT).toBe(56 * HOUR);
+  expect(dueFrom([])).toBe(0); expect(dueFrom([], first)).toBe(first); // nothing posted leaves only the time they had
+  expect(dueFrom([first])).toBe(hours(56));
+  expect(dueFrom([first, hours(0.1)])).toBe(hours(112)); // two close together, on the same day
+  expect(dueFrom([first, first, first])).toBe(hours(168));
+  expect(dueFrom([hours(0.1), first])).toBe(hours(112)); // in any order
+});
+test("a post before the due time adds to it, and one after it starts fresh", () => {
+  expect(dueFrom([first, hours(55)])).toBe(hours(112));
+  expect(dueFrom([first, hours(56)])).toBe(hours(112)); // at the exact edge both ways of counting agree
+  expect(dueFrom([first, hours(57)])).toBe(hours(57 + 56)); // the hour in between is not paid back
+  expect(dueFrom([first, hours(1000)])).toBe(hours(1056));
+  expect(dueFrom([hours(1)], hours(24))).toBe(hours(24 + 56)); // a post in the free week adds to it
+});
+test("time is saved up to seven days after the newest post, and another post never takes any away", () => {
+  expect(dueFrom([first, first, first, first])).toBe(first + BANK);
+  expect(dueFrom([first, first, first, hours(100)])).toBe(hours(168 + 56));
+  let seed = 7; const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+  for (let i = 0; i < 300; i++) {
+    const posts = Array.from({ length: 1 + Math.floor(random() * 12) }, () => hours(random() * 600)), more = hours(random() * 600);
+    expect(dueFrom([...posts, more])).toBeGreaterThanOrEqual(dueFrom(posts));
+    expect(dueFrom(posts)).toBeGreaterThanOrEqual(Math.max(...posts) + CREDIT); // so one post always opens everything
+  }
+});
+test("everything is open until the next post is due, and one post opens it again", () => {
+  expect(after([], new Date(first))).toMatchObject({ open: false, state: "locked" });
+  // Monday 10:00 and 56 hours is Wednesday 18:00, which lasts until midnight
+  expect(after([first], at("2027-01-13T23:59"))).toMatchObject({ open: true, until: t("2027-01-14T00:00") });
+  expect(after([first], at("2027-01-14T00:00"))).toMatchObject({ open: false, state: "locked" });
+  expect(after([first, t("2027-01-20T09:00")], at("2027-01-20T09:00")).open).toBe(true);
+  // At night there is no midnight to wait for: Monday 20:00 and 56 hours is Thursday 4:00 to the minute
+  const night = t("2027-01-11T20:00");
+  expect(after([night], new Date(night + CREDIT - 1)).open).toBe(true); expect(after([night], new Date(night + CREDIT)).open).toBe(false);
+  expect(after([night], new Date(night - 1)).open).toBe(false); // a post that isn't there yet gives nothing
+  // Two on one day: Monday 10:00 and 112 hours is Saturday 2:00
+  expect(after([first, hours(1)], at("2027-01-15T12:00"))).toMatchObject({ open: true, until: hours(112) });
   // Excused accounts are always open
   expect(unlockFrom([], at("2027-01-11T09:00"), t("2026-11-01T00:00"), true)).toMatchObject({ open: true, state: "excused" });
+});
+test("the lock screen says when the next post would be due", () => {
+  expect(offerAt(first)).toContain("due by Wednesday night"); expect(offerAt(t("2027-01-11T20:00"))).toMatch(/due by 14 Jan, 4:00/);
 });
 
 test("a good post that couldn't be checked keeps everything open for a day, and no longer", () => {

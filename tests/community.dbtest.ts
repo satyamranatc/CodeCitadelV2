@@ -174,10 +174,15 @@ test("practice opens for a student after a post, and never asks staff", async ()
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
   try {
   expect([(await unlockOf(asha))?.open, await unlockOf(teacher)]).toEqual([false, null]);
-  await postAs(asha, { text: short });
+  expect(await as(asha, () => act.createPost({ text: short }))).toMatchObject({ ok: true, message: expect.stringContaining("doesn't open your tools yet") });
   expect((await unlockOf(asha))?.open).toBe(false); // too short to count
-  expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python and wrote one" }))).toMatchObject({ ok: true, message: expect.stringContaining("open") });
+  expect(await as(asha, () => act.createPost({ text: "Today I learnt how loops work in Python and wrote one" }))).toMatchObject({ ok: true, message: expect.stringContaining("your next post is due by") });
   expect((await unlockOf(asha))?.open).toBe(true);
+  // A second post on the same day adds its own 56 hours, and takes them away again when it is deleted.
+  const one = (await unlockOf(asha))!.until, second = await as(asha, () => act.createPost({ text: "Then I used the same loop to print a table of seven, line by line" })), two = (await unlockOf(asha))!.until;
+  expect((two - one) / 3_600_000).toBeGreaterThan(37); expect((two - one) / 3_600_000).toBeLessThan(75); // 56, give or take the wait until midnight
+  await as(asha, () => act.deletePost({ id: (second as { data: { id: string } }).data.id }));
+  expect((await unlockOf(asha))?.until).toBe(one);
   } finally { vi.useRealTimers(); }
 });
 
@@ -245,7 +250,7 @@ test("a post another app saved in this collection is passed over, and breaks no 
     await around(u);
   }
   expect((await insightsFor(teacher, [])).posts).toContainEqual(expect.objectContaining({ id, text: "Today I learnt #Python loops" }));
-  expect(await unlockOf(asha)).toMatchObject({ done: 0 }); // real, but too short to earn time
+  expect(await unlockOf(asha)).toMatchObject({ state: "free" }); // real, but too short to earn time
   expect(await profile(asha.id, ravi)).toMatchObject({ posts: 1 });
   await Post.updateMany({ text: { $exists: true } }, { $set: { checkedAt: new Date() } });
   expect(await as(admin, () => act.checkOldPosts())).toMatchObject({ ok: true, message: "0 checked, 0 to review" });

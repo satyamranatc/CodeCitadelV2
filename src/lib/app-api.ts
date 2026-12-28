@@ -10,7 +10,8 @@ type At = string | null;
 
 export interface Me { id: string; name: string; email: string; role: Role | null; approved: boolean; className: string; rollNumber: string; hasAi: boolean; inExam: boolean; photo: string; photoHidden: boolean;
   /** Set while the practice tools are closed to a student until they post. Newer servers only. `{tool}` stands for the tool's name. */ unlock?: Locked | null }
-export interface Locked { done: number; goal: number; paused: boolean; face: string; title: string; text: string }
+export interface Locked { paused: boolean; face: string; title: string; text: string; /** What one post now gives, with when the next one is due. */ offer: string; /** How posts add up. */ rule: string;
+  /** For phones with an older copy of the app, which draws one circle for every post that is needed. One is always enough. */ done: number; goal: number }
 export interface ClassCard { id: string; name: string; code: string; section: string; room: string; teacher: string; subject: string; students: number; live: boolean; plan?: { done: number; total: number; next: string } | null }
 export interface WeekItem { at: string; title: string; href: string; what: string }
 export interface StudentHome {

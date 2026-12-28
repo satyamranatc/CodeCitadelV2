@@ -6,14 +6,15 @@ import { connectDb } from "@/lib/db";
 import { Member, OUR_POST, Post } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { PostDoc } from "@/lib/types";
-import { LOOKBACK, quality, unlockFrom, type Unlock } from "@/lib/unlock";
+import { BEGAN, quality, unlockFrom, type Unlock } from "@/lib/unlock";
 import { memberOf } from "./once";
 
 const find = cache(async (id: string): Promise<Unlock> => {
   await connectDb();
-  const now = new Date(), since = mongoose.Types.ObjectId.createFromTime(Math.floor((+now - LOOKBACK) / 1000));
-  const [posts, member] = await Promise.all([Post.find({ author: id, _id: { $gte: since }, ...OUR_POST }).select("text code image createdAt").limit(60).lean<PostDoc[]>(), memberOf(id)]);
-  if (member?.paused) return { open: false, state: "locked", until: 0, done: 0, at: +now };
+  const now = new Date(), since = mongoose.Types.ObjectId.createFromTime(BEGAN / 1000);
+  // Every post since the rule began, because each one adds to the time the ones before it left.
+  const [posts, member] = await Promise.all([Post.find({ author: id, _id: { $gte: since }, ...OUR_POST }).select("text code image createdAt").lean<PostDoc[]>(), memberOf(id)]);
+  if (member?.paused) return { open: false, state: "locked", until: 0, at: +now };
   return unlockFrom(posts.filter((p) => quality(p).ok).map((p) => +new Date(p.createdAt)), now, +new mongoose.Types.ObjectId(id).getTimestamp(), false, +new Date(member?.triedAt ?? 0));
 });
 /** Whether the practice tools are open for this person. Null means the rule isn't for them: it is only for students. Exams, classes and live classes never ask. */

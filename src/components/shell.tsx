@@ -177,7 +177,7 @@ function SideMenu({ folded, onFold, role, news, id, name, photo }: { folded: boo
 
 /** A teacher's coding problem opens in Labs by its id, and homework is never locked. */
 const isWork = (path: string) => /^\/labs\/[a-f\d]{24}$/.test(path);
-/** Whether the practice tools are open this week, kept where every press on a link can look. */
+/** Whether the practice tools are open right now, kept where every press on a link can look. */
 function Lock({ unlock, shutRef, tool, close }: { unlock: Unlock | null; shutRef: RefObject<boolean>; tool: string | null; close: () => void }) {
   useEffect(() => { shutRef.current = unlock?.open === false; }, [shutRef, unlock]);
   return <><RememberUnlock unlock={unlock} />{unlock?.open === false && <UnlockPopup unlock={unlock} tool={tool} close={close} />}</>;

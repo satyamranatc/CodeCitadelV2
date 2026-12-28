@@ -73,7 +73,7 @@ test("the phone gets its own day, and nobody else's", async () => {
   expect((await see<A.Me>(asha, "me")).unlock).toBeNull();
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * 86_400_000 }); // the free week is over
   for (const p of ["labs", "practice", "leaderboard"]) await expect(see(asha, p)).rejects.toThrow("Post something");
-  expect((await see<A.Me>(asha, "me")).unlock).toMatchObject({ done: 0, goal: 3, paused: false });
+  expect((await see<A.Me>(asha, "me")).unlock).toMatchObject({ done: 0, goal: 1, paused: false, offer: expect.stringContaining("Your next post is then due by"), rule: expect.stringContaining("56 hours") });
   await Post.create({ author: asha.id, text: "Today I learnt how loops work and wrote one myself" } as object);
   expect((await see<A.Me>(asha, "me")).unlock).toBeNull();
   vi.useRealTimers();
