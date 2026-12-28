@@ -57,10 +57,10 @@ export async function chatRows(user: ReadyUser): Promise<ChatRow[]> {
   const people = new Map((await User.find({ _id: { $in: shown.map((x) => x.other) } }).select(PERSON_FIELDS).lean<UserDoc[]>()).map((u) => [String(u._id), person(u)]));
   return shown.flatMap(({ c, other }) => { const p = people.get(other), mine = String(c.last!.from) === user.id; return p ? [{ person: p, last: c.last!.text, mine, at: new Date(c.last!.at).toISOString(), unread: c.unread?.[user.id] ?? 0, isNew: !c.open && String(c.startedBy) !== user.id }] : []; });
 }
-/** How many people have written something this user hasn't read. */
+/** How many people have written something this user hasn't read. Only chats that chatRows shows count, or the menu has a number that nothing can clear. */
 export async function unreadChats(user: ReadyUser) {
   const apart = await apartFrom(user.id);
-  return Chat.countDocuments({ people: user.id, [`unread.${user.id}`]: { $gt: 0 }, ...(apart.length && { _id: { $nin: apart.map((id) => chatOf(user.id, id)) } }) });
+  return Chat.countDocuments({ people: user.id, [`unread.${user.id}`]: { $gt: 0 }, last: { $ne: null }, $expr: { $gt: ["$last.at", { $ifNull: [`$cleared.${user.id}`, new Date(0)] }] }, ...(apart.length && { _id: { $nin: apart.map((id) => chatOf(user.id, id)) } }) });
 }
 
 const photo = (i: ChatImage | null | undefined): { image?: PhotoView } => (i ? { image: { id: String(i.id), width: i.width, height: i.height } } : {});

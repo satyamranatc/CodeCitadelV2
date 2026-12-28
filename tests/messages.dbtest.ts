@@ -78,8 +78,8 @@ test("a message that was taken back leaves no number behind, and the menu never 
   await write(asha, ravi); expect(await unreadChats(ravi)).toBe(1);
   await back(asha, ravi); expect(await chatRows(ravi)).toEqual([]); expect(await unreadChats(ravi)).toBe(0);
   // Two unread and one taken back leaves one. Taking back something that was read already changes nothing.
-  await write(asha, ravi, "First"); await write(asha, ravi, "Second"); await back(asha, ravi); expect(await chatRows(ravi)).toMatchObject([{ last: "First", unread: 1 }]);
-  await as(ravi, () => act.readChat({ id: asha.id })); await write(asha, ravi, "Third"); const read = (await chatWith(asha, ravi.id))!.messages.find((m) => m.text === "First")!.id;
+  await write(ravi, asha, "Hi"); await write(asha, ravi, "First"); await write(asha, ravi, "Second"); await back(asha, ravi); expect(await chatRows(ravi)).toMatchObject([{ last: "First", unread: 1 }]);
+  await as(ravi, () => act.readChat({ id: asha.id })); expect((await write(asha, ravi, "Third")).ok).toBe(true); const read = (await chatWith(asha, ravi.id))!.messages.find((m) => m.text === "First")!.id;
   await as(asha, () => act.takeBack({ id: read })); expect(await chatRows(ravi)).toMatchObject([{ last: "Third", unread: 1 }]);
   // Numbers that were left behind before this was fixed go away by themselves: in an empty chat, and in one that was deleted.
   await Chat.updateOne({ people: ravi.id }, { $set: { last: null, [`unread.${ravi.id}`]: 1 } }); expect(await unreadChats(ravi)).toBe(0);

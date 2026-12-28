@@ -85,7 +85,12 @@ export async function takeBack(input: unknown) {
   return run([], one, input, async ({ id }, user) => {
     const m = await ChatMessage.findOneAndUpdate({ _id: id, from: user.id, gone: { $ne: true } }, { $set: { gone: true, text: "" }, $unset: { image: 1 } }).lean<ChatMessageDoc>();
     if (!m) return;
-    const last = await ChatMessage.findOne({ chat: m.chat, gone: { $ne: true } }).sort({ _id: -1 }).lean<ChatMessageDoc>();
+    const to = m.chat.split(":").find((p) => p !== user.id)!, [last, newer] = await Promise.all([
+      ChatMessage.findOne({ chat: m.chat, gone: { $ne: true } }).sort({ _id: -1 }).lean<ChatMessageDoc>(),
+      ChatMessage.countDocuments({ chat: m.chat, from: { $ne: to }, gone: { $ne: true }, _id: { $gt: m._id } }),
+    ]);
+    // The unread ones are the newest, so this was one of them when fewer came after it than are unread. Then it no longer counts.
+    await Chat.updateOne({ _id: m.chat, [`unread.${to}`]: { $gt: newer } }, { $inc: { [`unread.${to}`]: -1 } });
     await Chat.updateOne({ _id: m.chat }, { $push: { gone: { $each: [id], $slice: -40 } }, $set: { last: last && { text: lineOf(last), from: last.from, at: last.createdAt } } });
     if (m.image) await forgetChatPhotos([m.image.id]);
   });
