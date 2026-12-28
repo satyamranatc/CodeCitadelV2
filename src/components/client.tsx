@@ -26,7 +26,8 @@ export function useAction() {
     try {
       const r = await call();
       if (!r.ok) { toast.error(r.message); return; }
-      if (r.message) toast.success(r.message);
+      // More than a few words need longer than the usual four seconds.
+      if (r.message) toast.success(r.message, r.message.length > 60 ? { duration: 10_000 } : undefined);
       onDone?.(r.data);
     } catch (e) { toast.error(failed(e).message, isOldPage(e) ? { duration: Infinity, action: { label: "Refresh", onClick: () => location.reload() } } : undefined); }
     finally { setPending(false); }

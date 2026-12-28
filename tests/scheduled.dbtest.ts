@@ -62,6 +62,9 @@ test("a scheduled one waits where nobody sees it, then goes out every way its ty
   await due(p._id); await woken(String(p._id)); await settle();
   const a = (await Announcement.findOne().lean<AnnouncementDoc>())!; expect(String(a._id)).toBe(String(p._id)); expect(a).toMatchObject({ message: "No class today", kind: "off" }); expect(Date.now() - +new Date(a.createdAt)).toBeLessThan(10_000);
   expect(hosts()).toEqual([email, telegram, calls].sort()); expect(pushed).toMatchObject([{ to: [asha.id], title: "Python · Class Off" }]); expect((await onlyPlan()).status).toBe("published");
+  // Nobody watched it go out, so what became of the calls stands in the teacher's list.
+  expect((await plansOf(id))[0]).toMatchObject({ status: "published", why: "1 phone will ring within a minute." });
+  await post({ kind: "off", at: later(DAY) }); const next = (await PlannedPost.findOne({ status: "scheduled" }).lean<PlannedPostDoc>())!; expect(await sendAnnouncementNow({ id, planId: String(next._id) })).toMatchObject({ ok: true, message: expect.stringMatching(/^Announcement posted\. No phone rings again/) }); await settle();
 });
 test("however many try at once, and however often, it goes out once", async () => {
   await post({ kind: "timing", message: "Class at 6 pm", at: later(HOUR) }); const p = await onlyPlan(); await due(p._id);

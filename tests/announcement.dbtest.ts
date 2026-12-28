@@ -1,6 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Announcement, Attempt, Batch, CallNumber, Exam, Member, TelegramLink, User } from "@/lib/models";
+import { Announcement, Attempt, Batch, CallNumber, Exam, Fault, Member, TelegramLink, User } from "@/lib/models";
+import { toLocalInput } from "@/lib/format";
 import type { ReadyUser } from "@/lib/session";
 import type { AnnouncementDoc, Role } from "@/lib/types";
 import { forgetCallNumber, saveCallNumber } from "@/server/actions/calls";
@@ -11,7 +12,7 @@ import { classNews, newInClass, unreadInClasses } from "@/server/class-news";
 import { studentHome } from "@/server/dashboard";
 import { studentCards } from "@/server/home";
 
-let me: ReadyUser, jobs: Promise<unknown>[] = [], hour = 12;
+let me: ReadyUser, jobs: Promise<unknown>[] = [], hour = 12, fast2sms: () => Response = () => Response.json({ return: true });
 const out: { to: string; body: Record<string, unknown> }[] = [];
 const pushed: { title: string; body: string; browserOnly?: boolean }[] = [];
 // These remember an answer for some seconds, and a test changes it sooner than that.
@@ -36,9 +37,9 @@ const post = async (more: object) => { me = teacher; pushed.length = out.length 
 const last = () => Announcement.findOne({ batchId: id }).sort({ _id: -1 }).lean<AnnouncementDoc>();
 beforeAll(async () => { await mongoose.connect(uri); });
 beforeEach(async () => {
-  await mongoose.connection.dropDatabase(); jobs = []; hour = 12;
+  await mongoose.connection.dropDatabase(); jobs = []; hour = 12; fast2sms = () => Response.json({ return: true });
   vi.stubEnv("RESEND_API_KEY", "test"); vi.stubEnv("TELEGRAM_BOT_TOKEN", "1:made-up"); vi.stubEnv("TELEGRAM_BOT_NAME", "made_up_bot"); vi.stubEnv("FAST2SMS_API_KEY", "made-up"); vi.stubEnv("FAST2SMS_VOICE_FILE", "30023");
-  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => { out.push({ to: new URL(url).host, body: [JSON.parse(init.body)].flat()[0] }); return Response.json({ ok: true, result: {}, return: true }); });
+  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => { out.push({ to: new URL(url).host, body: [JSON.parse(init.body)].flat()[0] }); return url.includes("fast2sms") ? fast2sms() : Response.json({ ok: true, result: {} }); });
   [teacher, asha] = await Promise.all([make("Kavita Joshi", "teacher"), make("Asha Rao")]); const _id = new Types.ObjectId(); id = String(_id);
   await Batch.collection.insertOne({ _id, name: "Python", code: id, teacherId: new Types.ObjectId(teacher.id), students: [new Types.ObjectId(asha.id)], lectures: [] } as never);
   await TelegramLink.create({ _id: asha.id, chat: 77 } as object); await CallNumber.create({ _id: asha.id, number: "9876543210" } as object);
@@ -60,10 +61,26 @@ test("a Class Off goes out by email, Telegram and a call", async () => {
   const said = (host: string) => out.find((o) => o.to === host)!.body;
   expect(said(at.telegram).text).toBe("Python · Class Off, from Kavita Joshi\n\nNo class today"); expect(said(at.email).subject).toBe("Python · Class Off: No class today"); expect(said(at.email).html).toContain("Class off: Python");
   // Fast2SMS learns the number and nothing else: no name, no class, no words.
-  expect(said(at.calls)).toEqual({ file_id: "30023", numbers: "9876543210", campaign_name: "Class off" });
+  expect(said(at.calls)).toEqual({ file_id: 30023, numbers: "9876543210" });
 });
 test("the call says today, so from 9 PM nobody is called, and the rest still goes out", async () => {
   hour = 21; await post({ kind: "off" }); expect(hosts()).toEqual([at.email, at.telegram].sort()); hour = 0; await post({ kind: "off" }); expect(hosts()).toContain(at.calls);
+});
+test("whoever posts a Class Off reads whether phones ring, and why not", async () => {
+  const again = () => mongoose.connection.collection("ratelimits").deleteMany({}), said = async (more: object = {}) => ((await post({ kind: "off", ...more })) as { message: string }).message;
+  expect(await said()).toBe("Announcement posted. 1 phone will ring within a minute."); expect(await said()).toMatch(/No phone rings again, .* once in 10 minutes/);
+  await again(); hour = 8; expect(await said()).toBe("Announcement posted. 1 phone will ring at 10 AM.");
+  await again(); hour = 21; expect(await said()).toMatch(/^Announcement posted\. No phone rings, because calls stop at 9 PM\./);
+  // A time that is still to come is checked as well, before it is too late.
+  expect(await said({ at: toLocalInput(new Date(Date.now() + 3 * 3600_000)) })).toMatch(/^It goes out on .*\. No phone rings, because calls stop at 9 PM\./); hour = 12;
+  // Do Not Disturb: Fast2SMS says yes, and rings fewer phones than it was given.
+  fast2sms = () => Response.json({ return: true, request_id: "V1", numbers: 0, removed: 1, dnd: 1 }); expect(await said()).toBe("Announcement posted. No phone rings. 1 number can't be called, most likely because of Do Not Disturb.");
+  // A no still posts the announcement, and its reason is kept for the Architect without anybody's number.
+  await again(); fast2sms = () => Response.json({ return: false, status_code: 416, message: "Not enough balance to call 9876543210" }, { status: 400 }); const before = await Announcement.countDocuments();
+  expect(await said()).toBe("Announcement posted. The calls didn't go through. The Architect can see why under Activity."); expect(await Announcement.countDocuments()).toBe(before + 1);
+  const why = (await Fault.findOne({ place: "class calls" }).lean<{ message: string }>())!.message; expect(why).toContain("(416): Not enough balance to call NUMBER"); expect(why).not.toContain("9876543210");
+  await CallNumber.deleteMany({}); await again(); expect(await said()).toMatch(/nobody in this class has turned calls on/);
+  expect(await said({ kind: "timing" })).toBe("Announcement posted"); vi.stubEnv("FAST2SMS_VOICE_FILE", ""); expect(await said()).toBe("Announcement posted");
 });
 test("a Resource and a Casual one stay on CodeCitadel and in browsers", async () => {
   for (const kind of ["resource", "casual"]) { expect(await post({ kind })).toMatchObject({ ok: true }); expect((await last())!.kind).toBe(kind); expect(hosts()).toEqual([]); expect(pushed).toMatchObject([{ browserOnly: true }]); }

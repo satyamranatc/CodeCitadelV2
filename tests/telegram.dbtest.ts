@@ -1,16 +1,16 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { POST } from "@/app/api/integrations/telegram/route";
-import { Announcement, Attempt, Batch, ClassFile, Exam, TelegramLink, TelegramSend, TelegramUse, User } from "@/lib/models";
+import { Announcement, Attempt, Batch, CallNumber, ClassFile, Exam, TelegramLink, TelegramSend, TelegramUse, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import { connectUrl, hookSecret, MONTH_MOST, readConnect, telegramReady } from "@/lib/telegram";
 import type { Role } from "@/lib/types";
 import { postAnnouncement } from "@/server/actions/classes";
-import { disconnectTelegram, sendTelegram } from "@/server/actions/telegram";
+import { askForNumbers, disconnectTelegram, sendTelegram } from "@/server/actions/telegram";
 import { GET as ask } from "@/app/api/telegram/route";
 import { mustConnect, reserve, usedThisMonth } from "@/server/telegram";
 
-let me: ReadyUser, jobs: Promise<unknown>[] = [], sent: { chat: string; text: string; button?: { text: string; url: string } }[] = [], blocked: string[] = [];
+let me: ReadyUser, jobs: Promise<unknown>[] = [], sent: { chat: string; text: string; button?: { text: string; url: string }; asks?: boolean }[] = [], blocked: string[] = [];
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void jobs.push(Promise.resolve(f())) }));
 vi.hoisted(() => { process.env.APP_BASE_URL = "https://site.example"; });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -31,7 +31,7 @@ let admin: ReadyUser, asha: ReadyUser, ravi: ReadyUser;
 beforeAll(async () => { await mongoose.connect(uri); });
 beforeEach(async () => {
   await mongoose.connection.dropDatabase(); jobs = []; sent = []; blocked = []; [admin, asha, ravi] = await Promise.all([make("admin"), make("student"), make("student")]);
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => { const b = JSON.parse(init.body); if (blocked.includes(b.chat_id)) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 }); sent.push({ chat: b.chat_id, text: b.text, ...(b.reply_markup && { button: b.reply_markup.inline_keyboard[0][0] }) }); return Response.json({ ok: true }); });
+  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => { const b = JSON.parse(init.body); if (blocked.includes(b.chat_id)) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 }); sent.push({ chat: b.chat_id, text: b.text, ...(b.reply_markup?.inline_keyboard && { button: b.reply_markup.inline_keyboard[0][0] }), ...(b.reply_markup?.keyboard && { asks: b.reply_markup.keyboard[0][0].request_contact }) }); return Response.json({ ok: true }); });
 });
 afterAll(async () => { vi.unstubAllGlobals(); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
@@ -45,6 +45,34 @@ test("Start connects, a second account takes the chat over, and Stop ends it", a
   await write(7, `/start ${code(ravi)}`); expect(await chatOf(asha)).toBeUndefined(); expect(await chatOf(ravi)).toBe("7");
   await write(7, "/stop"); expect(await TelegramLink.countDocuments()).toBe(0);
   await write(7, `/start ${code(asha, Date.now() - 7 * 3600_000)}`); expect(await TelegramLink.countDocuments()).toBe(0); expect(sent.at(-1)!.text).toContain("too old");
+});
+describe("the number for calls", () => {
+  const share = (chat: number, phone: string, { owner = chat, secret = hookSecret(), type = "private" } = {}) => POST(new Request("http://x", { method: "POST", headers: { "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify({ message: { contact: { phone_number: phone, user_id: owner }, from: { id: chat }, chat: { id: chat, type } } }) }));
+  const numberOf = async (u: ReadyUser) => (await CallNumber.findById(u.id).lean<{ number: string }>())?.number, waits = async (u: ReadyUser) => { me = u; return (await (await ask(new Request("http://x/api/telegram"))).json()) as object; };
+  beforeEach(() => { vi.stubEnv("FAST2SMS_API_KEY", "made-up"); vi.stubEnv("FAST2SMS_VOICE_FILE", "30023"); }); afterEach(() => { vi.unstubAllEnvs(); });
+  test("Start asks a student for it, one tap turns calls on, and nothing asks again", async () => {
+    await write(7, `/start ${code(asha)}`); expect(sent.at(-1)).toMatchObject({ asks: true, text: expect.stringContaining("Share my number") }); expect(await numberOf(asha)).toBeUndefined(); expect(await waits(asha)).toEqual({ connected: true, share: true });
+    await share(7, "919876543210"); expect(await numberOf(asha)).toBe("9876543210"); expect(sent.at(-1)!.text).toContain("Calls are on for 98765 43210"); expect(await waits(asha)).toEqual({ connected: true });
+    await write(7, "hello"); expect(sent.at(-1)!.asks).toBeUndefined(); await write(7, `/start ${code(asha)}`); expect(sent.at(-1)!.asks).toBeUndefined();
+    // A new number takes the old one's place, and Stop ends the calls with the messages.
+    await share(7, "+91 90000 00001"); expect(await numberOf(asha)).toBe("9000000001"); await write(7, "/stop"); expect(await CallNumber.countDocuments()).toBe(0);
+  });
+  test("nobody can sign somebody else up, and only Telegram can say it was tapped", async () => {
+    await write(7, `/start ${code(asha)}`);
+    await share(7, "919876543210", { owner: 8 }); expect(sent.at(-1)).toMatchObject({ asks: true, text: expect.stringContaining("somebody else's") });
+    expect((await share(7, "919876543210", { secret: "guess" })).status).toBe(401); await share(7, "919876543210", { type: "group" }); await share(9, "919876543210"); expect(sent.at(-1)!.text).toContain("Connect Telegram"); await share(7, "14155550100"); expect(sent.at(-1)!.text).toContain("Indian mobile");
+    expect(await CallNumber.countDocuments()).toBe(0);
+  });
+  test("staff aren't asked or called, and nobody is before calls are set up", async () => {
+    const teacher = await make("teacher"); await write(5, `/start ${code(teacher)}`); expect(sent.at(-1)!.asks).toBeUndefined(); await share(5, "919876543210"); expect(await CallNumber.countDocuments()).toBe(0);
+    vi.stubEnv("FAST2SMS_VOICE_FILE", ""); await write(7, `/start ${code(asha)}`); expect(sent.at(-1)!.asks).toBeUndefined(); await share(7, "919876543210"); expect(await CallNumber.countDocuments()).toBe(0); expect(await waits(asha)).toEqual({ connected: true });
+  });
+  test("the office asks those who connected earlier, once, and only who has no number", async () => {
+    const teacher = await make("teacher"); await TelegramLink.create([[asha, "1"], [ravi, "2"], [teacher, "3"]].map(([u, chat]) => ({ _id: (u as ReadyUser).id, chat, at: new Date() })) as never); await CallNumber.create({ _id: ravi.id, number: "9876543210" } as object);
+    me = teacher; expect(await askForNumbers()).toMatchObject({ ok: false }); expect(sent).toEqual([]);
+    me = admin; expect(await askForNumbers()).toMatchObject({ ok: true, message: "Asking 1 student" }); await Promise.all(jobs); expect(sent).toEqual([{ chat: "1", text: expect.stringContaining("Share my number"), asks: true }]); expect(await usedThisMonth()).toBe(1);
+    await share(1, "919000000002"); expect(await numberOf(asha)).toBe("9000000002"); expect(await askForNumbers()).toMatchObject({ ok: false });
+  });
 });
 test("only Telegram is listened to, and never in a group", async () => {
   expect((await write(7, `/start ${code(asha)}`, { secret: "guess" })).status).toBe(401); await write(-7, `/start ${code(asha)}`, { type: "group" });

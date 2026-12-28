@@ -38,14 +38,14 @@ async function put(_id: Id | string, batch: Id, by: Id | string, d: Draft) {
 }
 /** A teacher who names Aethria gets her answer right under the announcement, where the whole class reads it. */
 function callHer(batch: Class, by: { id: string; name: string }, id: Id | string, d: Draft) { if (callsAethria(d.message)) after(() => aethriaInClass({ batch, parent: String(id), from: by, text: d.message })); }
-/** Tells the students of this class and nobody else, each way its type goes out. */
-function tell(batch: Class, teacher: string, id: Id | string, d: Draft) {
+/** Tells the students of this class and nobody else, each way its type goes out. Gives back what the teacher should know about the calls, if anything. */
+async function tell(batch: Class, teacher: string, id: Id | string, d: Draft) {
   // A class that moves or is off can't wait. The other two wait on CodeCitadel, and in the browsers that asked for them.
   const now = isUrgent(d.kind);
   push(batch.students, { title: withKind(batch.name, d.kind), body: d.message, href: `/classes/${String(batch._id)}`, channel: "reminders", tag: `news:${String(id)}`, card: true, ...(d.kind && !now && { browserOnly: true }) });
   if (isUrgent(d.kind)) { mailUrgent(batch, teacher, d.message, d.kind); tellClass(batch, teacher, d.told ?? d.message, d.kind); }
   // The one recording there is says that classes are off today, so nothing else may ring.
-  if (d.kind === "off") callClass(batch);
+  return d.kind === "off" ? callClass(batch) : "";
 }
 const keep = (files: PostFile[]) => files.length > 0 && ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true } });
 
@@ -58,9 +58,9 @@ export async function wentThrough(key: string, batch: Id, by: string) {
 }
 export async function postNow(batch: Class, by: { id: string; name: string }, d: Draft, key?: string) {
   const id = key ?? String(new Types.ObjectId());
-  if (!(await put(id, batch._id, by.id, d))) return;
-  await keep(d.files);
-  tell(batch, by.name, id, d); callHer(batch, by, id, d);
+  if (!(await put(id, batch._id, by.id, d))) return "";
+  await keep(d.files); callHer(batch, by, id, d);
+  return tell(batch, by.name, id, d);
 }
 
 /* ---- Later ---- */
@@ -99,7 +99,10 @@ export async function deliver(id: Id | string) {
   await put(p._id, p.batch, p.by, d);
   const mine = await PlannedPost.findOneAndUpdate({ _id: p._id, ...claim }, { $set: { status: "published", publishedAt: new Date() }, $unset: { claimedAt: 1 } }).lean();
   // The class is read just now, so it reaches who is in it today and not who was in it when it was written.
-  if (mine) { const name = teacher?.name ?? "Your teacher"; tell(batch, name, p._id, d); callHer(batch, { id: String(p.by), name }, p._id, d); }
+  if (mine) { const name = teacher?.name ?? "Your teacher"; callHer(batch, { id: String(p.by), name }, p._id, d);
+    // Nobody was looking when it went out, so what became of the calls stands beside it in the teacher's list.
+    const calls = await tell(batch, name, p._id, d); if (calls) await PlannedPost.updateOne({ _id: p._id }, { $set: { why: calls } }).catch((e) => fault("announcement", e));
+  }
   return Boolean(mine);
 }
 export async function deliverDue() {
@@ -123,6 +126,7 @@ export async function cancelPlan(batch: Id, id: string) {
 export async function sendPlanNow(batch: Id, id: string) {
   const p = await PlannedPost.findOneAndUpdate({ _id: id, batch, status: "scheduled" }, { $set: { at: new Date() } }).lean<PlannedPostDoc>();
   if (!p || !(await deliver(id))) throw new UserError("This one went out or was cancelled already. Reload the page.");
+  return (await PlannedPost.findById(id).select("why").lean<PlannedPostDoc>())?.why ?? "";
 }
 export interface PlanView { id: string; status: "scheduled" | "published" | "cancelled"; kind?: NewsKind; message: string; at: string; attached: number; today: boolean; why?: string }
 /** For the teacher: what waits, soonest first, then what went out or was cancelled in the last two weeks. */

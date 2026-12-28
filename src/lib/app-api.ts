@@ -202,7 +202,7 @@ export interface LiveActivity {
 }
 export type Live = { live: false } | { live: true; id: string; title: string; startedAt: number; presentCount: number; joined: boolean; roster: { id: string; name: string; photo?: string; present: boolean; /** When they tapped, after the teacher asked. */ marked?: { at: number; how: "offline" | "online" } | null; /** The teacher has marked them absent or off since asking. */ away?: boolean }[]; /** Asking for attendance. For a student, open means they still have to answer. */ roll?: { key: string; open: boolean; at: number } | null; activities: LiveActivity[] };
 /** Whether a student still has to connect Telegram, and their own link for it. The website's window reads the same. */
-export interface TelegramAsk { connected: boolean; /** Not now: an exam is running. */ wait?: boolean; url?: string; /** For a computer without Telegram: the phone's camera opens the same link. */ qr?: string }
+export interface TelegramAsk { connected: boolean; /** Connected, but the bot still waits for Share my number, which turns calls on. */ share?: boolean; /** Not now: an exam is running. */ wait?: boolean; url?: string; /** For a computer without Telegram: the phone's camera opens the same link. */ qr?: string }
 /** What the app asks for now and then: whether a teacher is taking attendance. */
 export interface Roll { live: boolean; asks: { key: string; classId: string; className: string }[] }
 export interface MonitorRow { id: string; name: string; state: "submitted" | "online" | "away"; answered: number; total: number; deadline: number; score: number; totalMarks: number; risk: number; band: "high" | "medium" | "low"; violations: number; events: { id: string; label: string; at: number }[] }

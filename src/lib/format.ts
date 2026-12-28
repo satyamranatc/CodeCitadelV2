@@ -28,7 +28,7 @@ export function dayParts(d: D) {
 }
 /** The date in India as yyyy-mm-dd, for comparing days. */
 export const dayKey = (d: D) => toLocalInput(d).slice(0, 10);
-export const hourInIndia = () => new Date(Date.now() + 5.5 * 3600_000).getUTCHours();
+export const hourInIndia = (at: Date | number = Date.now()) => new Date(+at + 5.5 * 3600_000).getUTCHours();
 export function fmtAgo(d: D) {
   const s = Math.max(0, (Date.now() - +new Date(d)) / 1000);
   return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : s < 604800 ? `${Math.floor(s / 86400)} d` : fmtDay(d);

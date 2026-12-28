@@ -73,6 +73,20 @@ test("two students write only while both follow, and everyone else is open", asy
   await as(zoya, () => follow({ id: asha.id, on: false })); expect((await write(asha, zoya)).ok).toBe(false); expect((await chatWith(asha, zoya.id))!.messages).toHaveLength(1);
   expect((await write(zoya, teacher)).ok).toBe(true); expect((await write(teacher, ravi)).ok).toBe(true); expect((await write(admin, zoya)).ok).toBe(true);
 });
+test("a message that was taken back leaves no number behind, and the menu never counts a chat the list doesn't show", async () => {
+  const last = async (from: ReadyUser, to: ReadyUser) => (await chatWith(from, to.id))!.messages.at(-1)!.id, back = async (from: ReadyUser, to: ReadyUser) => as(from, async () => act.takeBack({ id: await last(from, to) }));
+  await write(asha, ravi); expect(await unreadChats(ravi)).toBe(1);
+  await back(asha, ravi); expect(await chatRows(ravi)).toEqual([]); expect(await unreadChats(ravi)).toBe(0);
+  // Two unread and one taken back leaves one. Taking back something that was read already changes nothing.
+  await write(asha, ravi, "First"); await write(asha, ravi, "Second"); await back(asha, ravi); expect(await chatRows(ravi)).toMatchObject([{ last: "First", unread: 1 }]);
+  await as(ravi, () => act.readChat({ id: asha.id })); await write(asha, ravi, "Third"); const read = (await chatWith(asha, ravi.id))!.messages.find((m) => m.text === "First")!.id;
+  await as(asha, () => act.takeBack({ id: read })); expect(await chatRows(ravi)).toMatchObject([{ last: "Third", unread: 1 }]);
+  // Numbers that were left behind before this was fixed go away by themselves: in an empty chat, and in one that was deleted.
+  await Chat.updateOne({ people: ravi.id }, { $set: { last: null, [`unread.${ravi.id}`]: 1 } }); expect(await unreadChats(ravi)).toBe(0);
+  await write(asha, ravi, "Fourth"); expect(await unreadChats(ravi)).toBe(1); await as(ravi, () => act.clearChat({ id: asha.id }));
+  await Chat.updateOne({ people: ravi.id }, { $set: { [`unread.${ravi.id}`]: 1 } }); expect(await chatRows(ravi)).toEqual([]); expect(await unreadChats(ravi)).toBe(0);
+  await write(asha, ravi, "Fifth"); expect(await unreadChats(ravi)).toBe(1); // and a new message counts again
+});
 test("a block stops both sides, hides posts and follows, and isn't given away", async () => {
   await write(asha, ravi); await write(ravi, asha);
   await as(asha, () => follow({ id: ravi.id, on: true }));

@@ -20,6 +20,7 @@ import type { AnnouncementDoc, BatchDoc, ClassworkDoc, LiveSessionDoc, Submissio
 import { MOST } from "@/lib/homework";
 import { aethriaInClass } from "../aethria";
 import { cancelPlan, plan, postNow, sendPlanNow, wentThrough } from "../announcements";
+import { noCallsAt } from "../calls";
 import { dropFilesOf, filesToPost } from "../class-files";
 import { classForAction } from "../classes";
 import { inExam } from "../community";
@@ -145,9 +146,10 @@ const zAnnouncement = z.object({
   files: z.array(zAttached).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]), links: z.array(z.object({ label: zText(120, "The name of each link"), url: zUrl })).max(MOST_LINKS, `Add at most ${MOST_LINKS} links.`).default([]),
   /** When it goes out, in India's time. Empty means now. */ at: zDate, mentions: zMentions,
 });
+const POSTED = "Announcement posted", withCalls = (calls: string) => ({ message: `${POSTED}. ${calls}` });
 export async function postAnnouncement(input: unknown) {
   return run([...STAFF], zAnnouncement, input, async ({ id, key, message: words, kind, files: asked, links, at, mentions }, user) => {
-    const { batch } = await classForAction(id, user, true), when = at ? fromLocalInput(at) : null, done = { message: when ? `It goes out on ${fmtDateTime(when)}` : "Announcement posted" };
+    const { batch } = await classForAction(id, user, true), when = at ? fromLocalInput(at) : null, quiet = when && kind === "off" ? noCallsAt(when) : "", done = { message: when ? `It goes out on ${fmtDateTime(when)}${quiet && `. ${quiet}`}` : POSTED };
     if (key && (await wentThrough(key, batch._id, user.id))) return done;
     if (words.includes(BLANK)) throw new UserError(`Write the time where it says ${BLANK}.`);
     if (links.length && kind !== "resource") throw new UserError("Links with a name go on a Resource.");
@@ -157,9 +159,9 @@ export async function postAnnouncement(input: unknown) {
     if (!words && !files.length && !links.length) throw new UserError("Write something, or add a file or a link.");
     const added = !files.length && !links.length ? "" : kind === "resource" ? resourcesInWords([...files.map((f) => f.title ?? f.name), ...links.map((l) => l.label)]) : filesInWords(files);
     const draft = { kind, message: words || added, ...kept(await keepMentions(user, words, mentions)), files, links, ...(words && files.length && { told: `${words}\n\n${added}` }) };
-    if (when) await plan(batch, user, draft, when, key); else await postNow(batch, user, draft, key);
+    const calls = when ? await plan(batch, user, draft, when, key) : await postNow(batch, user, draft, key);
     refresh(id);
-    return done;
+    return calls ? withCalls(calls) : done;
   });
 }
 const onePlan = z.object({ id: zId, planId: zId });
@@ -167,7 +169,7 @@ export async function cancelAnnouncement(input: unknown) {
   return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); await cancelPlan(batch._id, planId); refresh(id); return { message: "Cancelled. Nobody was told." }; });
 }
 export async function sendAnnouncementNow(input: unknown) {
-  return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); await sendPlanNow(batch._id, planId); refresh(id); return { message: "Announcement posted" }; });
+  return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); const calls = await sendPlanNow(batch._id, planId); refresh(id); return calls ? withCalls(calls) : { message: POSTED }; });
 }
 /** They opened the class, so nothing in it is new any more. */
 export async function sawClass(input: unknown) {

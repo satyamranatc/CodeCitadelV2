@@ -11,9 +11,9 @@ const EVERY_MS = 4000, FOR_MS = 5 * 60_000;
 const STEPS = ["Press Connect Telegram.", "In the chat that opens, press Start.", "Come back here. This closes for good once you’re connected."];
 
 export default function TelegramWindow({ url, qr, onClose }: { url: string; qr: string; onClose: (connected: boolean) => void }) {
-  const [connected, setConnected] = useState(false), [went, setWent] = useState(false), path = usePathname(), router = useRouter();
+  const [connected, setConnected] = useState(false), [share, setShare] = useState(false), [went, setWent] = useState(false), path = usePathname(), router = useRouter();
   const cue = useMemo(() => ({ n: Number(connected), mood: connected ? "hop" as const : "talk" as const, ms: 2400, line: "" }), [connected]);
-  const check = useEffectEvent(async () => { if (!document.hidden && (await askServer())?.connected) setConnected(true); });
+  const check = useEffectEvent(async () => { if (document.hidden) return; const now = await askServer(); if (now?.connected) { setShare(Boolean(now.share)); setConnected(true); } });
   useEffect(() => {
     if (connected) return;
     let until = Date.now() + FOR_MS;
@@ -27,7 +27,7 @@ export default function TelegramWindow({ url, qr, onClose }: { url: string; qr: 
     <Modal title={connected ? "Telegram is connected" : "Urgent: connect your Telegram"} open onOpenChange={(o) => { if (!o) close(); }}>
       <div className="flex items-start gap-4">
         <div aria-hidden inert className="-mt-1 shrink-0"><AethriaMascot quiet gentle cue={cue} className="size-20" /></div>
-        <p role="status" className="min-w-0 flex-1 text-pretty text-muted">{connected ? "Thank you! When a class moves or is cancelled, you’ll hear about it on Telegram." : "When a class moves or is cancelled, we tell you on Telegram. You haven’t connected it yet, so you can miss that message."}</p>
+        <p role="status" className="min-w-0 flex-1 text-pretty text-muted">{connected ? "Thank you! When a class moves or is cancelled, you’ll hear about it on Telegram." + (share ? " One more step: tap Share my number there, and we also ring you when your class is off for the day." : "") : "When a class moves or is cancelled, we tell you on Telegram. You haven’t connected it yet, so you can miss that message."}</p>
       </div>
       {connected ? <Button className="mt-6 w-full sm:w-auto" onClick={close}>Done</Button> : <>
         <div className="mt-6 flex items-center gap-6">
@@ -38,7 +38,7 @@ export default function TelegramWindow({ url, qr, onClose }: { url: string; qr: 
           <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => setWent(true)} className={buttonClass("primary")}>{went ? "Open Telegram again" : "Connect Telegram"}</a>
           <Button variant="quiet" onClick={close}>Remind me soon</Button>
         </div>
-        <p className="mt-4 text-sm text-muted">{went ? "Waiting for you to press Start in Telegram." : "It’s free, and your phone number isn’t needed. No Telegram yet? Install it first."}</p>
+        <p className="mt-4 text-sm text-muted">{went ? "Waiting for you to press Start in Telegram." : "It’s free. No Telegram yet? Install it first."}</p>
       </>}
     </Modal>
   );

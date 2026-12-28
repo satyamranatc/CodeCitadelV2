@@ -44,9 +44,9 @@ export function TelegramAsk() {
 }
 
 function TelegramWindow({ url, onClose }: { url: string; onClose: (connected: boolean) => void }) {
-  const c = useColors(), inset = useSafeAreaInsets(), toast = useToast(), [connected, setConnected] = useState(false), [went, setWent] = useState(false);
+  const c = useColors(), inset = useSafeAreaInsets(), toast = useToast(), [connected, setConnected] = useState(false), [share, setShare] = useState(false), [went, setWent] = useState(false);
   const close = () => onClose(connected), back = useEffectEvent(() => { close(); return true; });
-  const check = useEffectEvent(async () => { if (AppState.currentState === "active" && (await ask())?.connected) setConnected(true); });
+  const check = useEffectEvent(async () => { if (AppState.currentState !== "active") return; const now = await ask(); if (now?.connected) { setShare(Boolean(now.share)); setConnected(true); } });
   useEffect(() => { const b = BackHandler.addEventListener("hardwareBackPress", () => back()); return () => b.remove(); }, []);
   useEffect(() => {
     if (connected) return;
@@ -67,11 +67,11 @@ function TelegramWindow({ url, onClose }: { url: string; onClose: (connected: bo
             <T size="h2" accessibilityRole="header" style={{ flex: 1 }}>{connected ? "Telegram is connected" : "Urgent: connect your Telegram"}</T>
             <View style={{ alignSelf: "flex-start", marginTop: -8, marginRight: -10 }}><Press label="Close" onPress={close} style={ui.icon}><X size={20} color={c.muted} /></Press></View>
           </View>
-          <Muted>{connected ? "Thank you! When a class moves or is cancelled, you'll hear about it on Telegram." : "When a class moves or is cancelled, we tell you on Telegram. You haven't connected it yet, so you can miss that message."}</Muted>
+          <Muted>{connected ? "Thank you! When a class moves or is cancelled, you'll hear about it on Telegram." + (share ? " One more step: tap Share my number there, and we also ring you when your class is off for the day." : "") : "When a class moves or is cancelled, we tell you on Telegram. You haven't connected it yet, so you can miss that message."}</Muted>
           {connected ? <Button onPress={close}>Done</Button> : <>
             <View style={{ gap: 12 }}>{STEPS.map((s, i) => <View key={s} style={[ui.row, { gap: 12, alignItems: "flex-start" }]}><View style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: c.brandSoft }}><T size="small" weight="semi" color={c.brandStrong}>{i + 1}</T></View><T style={{ flex: 1 }}>{s}</T></View>)}</View>
             <View style={{ gap: 6 }}><Button onPress={connect}>{went ? "Open Telegram again" : "Connect Telegram"}</Button><Button kind="quiet" onPress={close}>Remind me soon</Button></View>
-            <Muted size="small" center>{went ? "Waiting for you to press Start in Telegram." : "It's free, and your phone number isn't needed. No Telegram yet? Install it first."}</Muted>
+            <Muted size="small" center>{went ? "Waiting for you to press Start in Telegram." : "It's free. No Telegram yet? Install it first."}</Muted>
           </>}
         </ScrollView>
       </Animated.View>

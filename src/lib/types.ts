@@ -247,7 +247,7 @@ export interface AnnouncementDoc {
 /** An announcement that waits for its time. It gets the same id on the stream. `sending` lasts only while it goes out. */
 export interface PlannedPostDoc {
   _id: Id; batch: Id; by: Id; kind?: NewsKind; message: string; mentions?: Mention[]; told?: string; files?: PostFile[]; links?: LinkItem[]; at: Date;
-  status: "scheduled" | "sending" | "published" | "cancelled"; claimedAt?: Date; publishedAt?: Date; cancelledAt?: Date; /** Why it was cancelled, when no teacher did it. */ why?: string; createdAt: Date;
+  status: "scheduled" | "sending" | "published" | "cancelled"; claimedAt?: Date; publishedAt?: Date; cancelledAt?: Date; /** Why it was cancelled, when no teacher did it. On a Class Off that went out, what became of the calls. */ why?: string; createdAt: Date;
 }
 /** One file of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
 export interface ClassFileDoc { _id: Id; batch: Id; owner: Id; kind: PostFile["kind"]; name: string; bytes: number; width?: number; height?: number; cloud: boolean; posted: boolean; data?: Buffer; createdAt: Date }
