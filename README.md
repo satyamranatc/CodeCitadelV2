@@ -188,7 +188,7 @@ A teacher posts from the class's Stream, and every announcement goes through `sr
 
 - **Resource**: files or links, each with a name. They are also under the class's Resources tab, to search, filter and download (`src/server/class-resources.ts`). **Casual**: words and photos. Both show on CodeCitadel and in browsers that asked for it.
 - **Class time**: a class that moves also goes out by email and Telegram, and a cancelled class rings the students who asked for calls.
-- **Connecting Telegram**: a student who hasn't is asked to in a window that comes back 5 minutes after it was closed, until they connect (`src/lib/telegram-ask.ts`). Never during an exam, a live class, a battle or a recording.
+- **Connecting Telegram**: a student who hasn't is asked to in a window that comes back 5 minutes after it was closed, until they connect (`src/lib/telegram-ask.ts`). Never during an exam, a live class, a battle or a recording. The phone app does the same (`mobile/src/components/telegram.tsx`).
 - **Scheduled ones** wait in `plannedposts`, never in `announcements`, because the original site shows everything in there. When it is time, one gets the same id on the stream, so it can't go out twice, and it reaches whoever is in the class then.
 - **On time** is the job of Vercel Queues (the `functions` part of `vercel.json`; nothing to set up). If it fails, any open page and the daily job send what is due. On your own computer there is no queue, so a page has to be open. A Class time announcement more than 6 hours late is cancelled instead, and the teacher sees why.
 - After the first deploy run `npm run db:indexes`.

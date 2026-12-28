@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { UserError } from "@/lib/action";
 import { type NewsKind, withKind } from "@/lib/announcement";
+import type { TelegramAsk } from "@/lib/app-api";
 import { dayKey } from "@/lib/format";
 import { connectDb } from "@/lib/db";
 import { Batch, TelegramLink, TelegramSend, TelegramUse, User } from "@/lib/models";
@@ -36,7 +37,6 @@ export async function mustConnect(user: Pick<ReadyUser, "id" | "role">) {
   await connectDb();
   return !(await TelegramLink.exists({ _id: user.id }));
 }
-export interface TelegramAsk { connected: boolean; /** Not now: an exam is running. */ wait?: boolean; url?: string; /** For a computer without Telegram: the phone's camera opens the same link. */ qr?: string }
 export async function askTelegram(user: ReadyUser, qr: boolean): Promise<TelegramAsk> {
   if (!(await mustConnect(user))) return { connected: true };
   if (await inExam(user)) return { connected: false, wait: true };

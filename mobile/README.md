@@ -101,6 +101,7 @@ src/lib          sign-in, server calls, exam saving, colours and dates
 - **Sign-in** happens on the website in the phone's own browser window, so the app never sees a password. It gets a one-use code that only this phone can exchange for a token, kept in the Keychain or Keystore. Tokens last 90 days. Website settings has a button that ends them all.
 - **Exams** (`src/lib/exam.ts`) follow the website's exam room. The server owns the clock, and unsent answers stay on the phone until it has them. Leaving the app is recorded. In strict exams screenshots are blocked.
 - **Reminders** (`src/lib/reminders.ts`) for what is planned need no Firebase. The server sends what to say and when (`/api/app/view/reminders`), and the phone keeps the next ones itself. It asks again when the app opens and about once an hour while it is closed, so without push a new result can take an hour or so to be announced.
+- **Connecting Telegram** (`src/components/telegram.tsx`): a student who hasn't is asked to, again and again, until they have. It asks the website whether they have, stays away from exams, class pages and places to write, and comes back 5 minutes after it was closed.
 - **Push** (`src/server/push.ts` on the website) is for what just happened. Titles and short texts travel through Expo and Google, so a message only says who wrote, never what. Students writing an exam get none. Both can be turned off under More. They only work in a built app, not in the browser preview.
 - The `com.codecitadel.app` ids in `app.json` can't be changed after the first store release.
 

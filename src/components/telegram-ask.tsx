@@ -2,8 +2,8 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { TelegramAsk as Asked } from "@/lib/app-api";
 import { mayAskHere, waitFor } from "@/lib/telegram-ask";
-import type { TelegramAsk as Asked } from "@/server/telegram";
 import { isBusy } from "./aethria-home";
 import { useLiveDock } from "./live-dock-store";
 
