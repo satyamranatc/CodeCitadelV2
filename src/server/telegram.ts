@@ -3,11 +3,13 @@ import { after } from "next/server";
 import { UserError } from "@/lib/action";
 import { type NewsKind, withKind } from "@/lib/announcement";
 import { dayKey } from "@/lib/format";
+import { connectDb } from "@/lib/db";
 import { Batch, TelegramLink, TelegramSend, TelegramUse, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
 import { SITE_URL } from "@/lib/site";
-import { type Button, MONTH_MOST, readConnect, telegramReady, tell, tellAll, TEXT_MOST } from "@/lib/telegram";
+import { type Button, connectUrl, MONTH_MOST, readConnect, telegramReady, tell, tellAll, TEXT_MOST } from "@/lib/telegram";
 import type { BatchDoc, TelegramLinkDoc, TelegramSendDoc } from "@/lib/types";
-import { writersAmong } from "./community";
+import { inExam, writersAmong } from "./community";
 
 const month = () => dayKey(new Date()).slice(0, 7);
 export const usedThisMonth = async () => (await TelegramUse.findById(month()).lean())?.used ?? 0;
@@ -28,6 +30,19 @@ export async function heardFromTelegram(chat: string, text: string) {
   return tell(chat, "To hear about your class timings here, open Settings on CodeCitadel and press Connect Telegram.");
 }
 
+/** Every student is asked to connect until they have. A tester of the phone app and the staff are left alone. */
+export async function mustConnect(user: Pick<ReadyUser, "id" | "role">) {
+  if (user.role !== "student" || !telegramReady()) return false;
+  await connectDb();
+  return !(await TelegramLink.exists({ _id: user.id }));
+}
+export interface TelegramAsk { connected: boolean; /** Not now: an exam is running. */ wait?: boolean; url?: string; /** For a computer without Telegram: the phone's camera opens the same link. */ qr?: string }
+export async function askTelegram(user: ReadyUser, qr: boolean): Promise<TelegramAsk> {
+  if (!(await mustConnect(user))) return { connected: true };
+  if (await inExam(user)) return { connected: false, wait: true };
+  const url = connectUrl(user.id);
+  return { connected: false, url, ...(qr && { qr: await (await import("qrcode")).default.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "L" }) }) };
+}
 /** Everyone who is connected, or those of one class. */
 export async function audience(batch: string | null) {
   if (!batch) return { name: "Everyone", links: await TelegramLink.find().lean<TelegramLinkDoc[]>() };

@@ -3,6 +3,7 @@ import Form from "next/form";
 import { ActionButton } from "@/components/client";
 import { RoadArt } from "@/components/roadmap-art";
 import { AddTeacher, ManagePerson } from "@/components/office-forms";
+import { InviteStaff, OpenInvite } from "@/components/staff-invite";
 import { pageUrl } from "@/components/teacher-picker";
 import { Avatar, Badge, Button, Choices, Empty, FIRST, LinkButton, List, PageHeader, Panel, Row } from "@/components/ui";
 import { adminEmails, roleOf } from "@/lib/admins";
@@ -15,6 +16,7 @@ import { can, roleLabel } from "@/lib/rbac";
 import { requirePagePermission } from "@/lib/session";
 import type { DeletionRequestDoc, UserDoc } from "@/lib/types";
 import { finishDeletion, removeTeacher, setTeacherApproval } from "@/server/actions/office";
+import { openInvites } from "@/server/staff-invite";
 export const metadata: Metadata = { title: "People" };
 type Group = "" | "student" | "teacher" | "management" | "fellowship" | "tester" | "unfinished";
 const GROUPS: [id: Group, name: string][] = [["", "Everyone"], ["student", "Learners"], ["teacher", "Educators"], ["management", "Management"], ["fellowship", "Fellowship"], ["tester", "Testers"], ["unfinished", "Not finished"]];
@@ -40,10 +42,12 @@ export default async function AdminPeople({ searchParams }: PageProps<"/admin/pe
   ]);
   const count = new Map(GROUPS.map(([id], n) => [id, counts[n]!])), total = count.get(show)!, pages = Math.max(1, Math.ceil(total / FIRST)), url = (role: string, n = 1) => pageUrl("/admin/people", { role, q, page: n > 1 && String(n) });
   const asked = full ? await DeletionRequest.find().sort({ at: 1 }).lean<DeletionRequestDoc[]>() : [], askers = asked.length ? await User.find({ _id: { $in: asked.map((a) => a._id) } }).select("name email photo role").lean<UserDoc[]>() : [];
+  const invites = full ? await openInvites() : [];
   const leaving = asked.flatMap((a) => { const u = askers.find((p) => String(p._id) === String(a._id)); return u ? [{ u, at: a.at }] : []; });
   return (
-    <><PageHeader title="People" lead="Everyone with an account, the newest first." art={<RoadArt name="network" />}>{full && <AddTeacher canEmail={emailConfigured()} />}</PageHeader>
+    <><PageHeader title="People" lead="Everyone with an account, the newest first." art={<RoadArt name="network" />}>{full && <><InviteStaff canEmail={emailConfigured()} /><AddTeacher canEmail={emailConfigured()} /></>}</PageHeader>
       {leaving.length > 0 && <section className="mb-12"><h2>Asked to be deleted</h2><p className="mt-1 mb-3 text-muted">Finish each one within 30 days of the day they asked.</p><Panel><ul>{leaving.map(({ u, at }) => <li key={String(u._id)} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 first:border-0"><Avatar name={u.name} photo={u.photo} /><div className="min-w-0 flex-1"><p className="font-medium">{u.name}</p><p className="truncate text-sm text-muted">{u.email}, asked {fmtDate(at)}</p></div><ActionButton size="sm" variant="danger" action={finishDeletion.bind(null, { id: String(u._id) })} confirm={{ title: `Delete ${u.name}'s account for good?`, cta: "Delete for good", body: `Everything saved for ${u.email} is deleted, including exam answers, marks, attendance, posts and messages. Nobody can undo this. Certificates stay. Afterwards, also delete their sign-in under User Management in Auth0.` }}>Delete account</ActionButton></li>)}</ul></Panel></section>}
+      {invites.length > 0 && <section className="mb-12"><h2>Open invites</h2><p className="mt-1 mb-3 text-muted">Nobody has used these links yet. Each one works once.</p><Panel><ul>{invites.map((i) => <li key={i.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 first:border-0"><div className="min-w-0 flex-1 max-sm:basis-full"><p className="font-medium [overflow-wrap:anywhere]">{i.name || i.email || "Anyone with the link"}</p><p className="text-sm [overflow-wrap:anywhere] text-muted">{roleLabel(i.role)}{i.name && i.email && `, ${i.email}`}, until {i.until}</p></div><div className="flex flex-wrap gap-2"><OpenInvite invite={i} canEmail={emailConfigured()} /></div></li>)}</ul></Panel></section>}
       {waiting.length > 0 && <section className="mb-12"><h2 className="mb-3">Waiting to be let in</h2><Panel><ul>{waiting.map((t) => <li key={String(t._id)} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 first:border-0"><Avatar name={t.name} photo={t.photo} /><div className="min-w-0 flex-1"><p className="font-medium">{t.name}</p><p className="text-sm break-all text-muted">{t.email}</p></div><ActionButton size="sm" action={setTeacherApproval.bind(null, { id: String(t._id), approved: true })} confirm={{ title: `Approve ${t.name}?`, body: `${t.email} will be able to create classes and exams, and see results for their own students.`, cta: "Approve" }}>Approve</ActionButton>{full && <Remove u={t} label="Delete request" />}</li>)}</ul></Panel></section>}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Form action="/admin/people" className="flex gap-2 max-sm:w-full"><input key={q} type="search" className="field sm:w-72" name="q" defaultValue={q} aria-label="Search people" placeholder="Name or email" />{show && <input type="hidden" name="role" value={show} />}<Button type="submit" variant="secondary">Search</Button></Form>

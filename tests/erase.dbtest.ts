@@ -56,6 +56,7 @@ async function fill(s: string, friend: string, teacher: string) {
   await put(M.Group, { name: "shared", owner: S, members: [S, F] }); await put(M.Group, { name: "alone", owner: S, members: [S] });
   await put(M.Chat, { _id: chat, people: [S, F] }); await put(M.ChatMessage, { chat, from: F }); await put(M.ChatMessage, { chat, from: S });
   await put(M.Block, { _id: `${friend}:${s}`, by: F, who: S }); await put(M.ChatReport, { _id: `z:${friend}`, by: F, author: S });
+  await put(M.StaffInvite, { usedBy: S }); await put(M.StaffInvite, { email: (await M.User.findById(s).lean<{ email: string }>())!.email, usedBy: null }); await put(M.StaffInvite, { email: "somebody@example.com", usedBy: F });
   await put(M.Device, { _id: "phone", user: S }); await put(M.AppSession, { _id: "token", user: S }); await put(M.Certificate, { certificateId: "TPS-1", studentName: "student" });
   return { theirs, photo };
 }
@@ -72,7 +73,7 @@ test("a deleted student leaves no trace anywhere, and nobody else loses anything
   expect(await M.Reply.findOne({ text: "answer" }).lean()).not.toHaveProperty("under");
   expect((await M.Group.find().lean()).map((g) => [g.name, String(g.owner)])).toEqual([["shared", admin.id]]);
   expect(await M.Batch.findOne().lean()).toMatchObject({ students: [new Types.ObjectId(friend.id)] });
-  expect(await M.Certificate.countDocuments()).toBe(1);
+  expect(await M.Certificate.countDocuments()).toBe(1); expect(await M.StaffInvite.countDocuments()).toBe(1);
 });
 
 test("only someone who asked can be deleted, and only by the admin", async () => {

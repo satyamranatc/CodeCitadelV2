@@ -70,6 +70,7 @@ docs             plan for the notes module
 ```
 
 - **Invites.** `/join/<class code>` is the class code as a link and a QR code (`src/server/invite.ts`). Only the class's own teacher and The Architect see them. Opening the link shows the class; the student joins with the button. A new class code ends the old link.
+- **Inviting a teacher or the management.** The Architect makes a link on the People page and sends it on WhatsApp or by email (`src/server/staff-invite.ts`, `/invite/<link>`). It works once, for 7 days, and only for the invited address if one was given. The link is signed with `AUTH0_SECRET` and its signature is never stored; a new secret ends the open links.
 - **Identity** comes only from the Auth0 session cookie (`src/lib/session.ts`). Every write goes through `run()` in `src/lib/action.ts`, which checks the role and the input.
 - **Live class** is one open stream per person (`/api/live/[id]/stream`). Each server instance watches a class once, every 2 seconds, however many people are in it (`src/server/live-hub.ts`). If a network blocks streams, the screen asks every 5 seconds instead.
 - **Aethria looks in** on each student at most twice in a live class (`src/components/live-check-in.tsx`, times and words in `src/lib/check-in.ts`), and nobody is told the answer. She also asks out loud, on that student's device only and only while the class's video is on (`src/components/check-in-voice.ts`). Students can turn her voice off in the video's settings. `npm run voice:record` makes the recordings in `public/voice` with Cartesia, once; until they are there, or after the words change, the browser's own voice asks.
@@ -187,6 +188,7 @@ A teacher posts from the class's Stream, and every announcement goes through `sr
 
 - **Resource**: files or links, each with a name. They are also under the class's Resources tab, to search, filter and download (`src/server/class-resources.ts`). **Casual**: words and photos. Both show on CodeCitadel and in browsers that asked for it.
 - **Class time**: a class that moves also goes out by email and Telegram, and a cancelled class rings the students who asked for calls.
+- **Connecting Telegram**: a student who hasn't is asked to in a window that comes back 5 minutes after it was closed, until they connect (`src/lib/telegram-ask.ts`). Never during an exam, a live class, a battle or a recording.
 - **Scheduled ones** wait in `plannedposts`, never in `announcements`, because the original site shows everything in there. When it is time, one gets the same id on the stream, so it can't go out twice, and it reaches whoever is in the class then.
 - **On time** is the job of Vercel Queues (the `functions` part of `vercel.json`; nothing to set up). If it fails, any open page and the daily job send what is due. On your own computer there is no queue, so a page has to be open. A Class time announcement more than 6 hours late is cancelled instead, and the teacher sees why.
 - After the first deploy run `npm run db:indexes`.

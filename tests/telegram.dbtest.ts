@@ -7,7 +7,8 @@ import { connectUrl, hookSecret, MONTH_MOST, readConnect, telegramReady } from "
 import type { Role } from "@/lib/types";
 import { postAnnouncement } from "@/server/actions/classes";
 import { disconnectTelegram, sendTelegram } from "@/server/actions/telegram";
-import { reserve, usedThisMonth } from "@/server/telegram";
+import { GET as ask } from "@/app/api/telegram/route";
+import { mustConnect, reserve, usedThisMonth } from "@/server/telegram";
 
 let me: ReadyUser, jobs: Promise<unknown>[] = [], sent: { chat: string; text: string; button?: { text: string; url: string } }[] = [], blocked: string[] = [];
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void jobs.push(Promise.resolve(f())) }));
@@ -17,7 +18,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }))
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   const who = async (...roles: Role[]) => { if (roles.length && !roles.includes(me.role)) throw new AuthError("Not allowed."); return me; };
-  return { AuthError, ForbiddenError: class extends AuthError {}, isStaff: (u: ReadyUser) => u.role !== "student", requireUser: who, requirePermission: who };
+  return { AuthError, ForbiddenError: class extends AuthError {}, isStaff: (u: ReadyUser) => u.role !== "student", requireUser: who, requirePermission: who, requirePollingUser: who };
 });
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
@@ -93,4 +94,20 @@ describe("an announcement", () => {
     for (const name of ["", "CodeCitadel"]) { vi.stubEnv("TELEGRAM_BOT_NAME", name); expect(telegramReady()).toBe(false); expect((await post("Hi")).ok).toBe(true); }
     expect(sent).toEqual([]); vi.stubEnv("TELEGRAM_BOT_NAME", "@codecitadel_bot"); expect(telegramReady()).toBe(true);
   });
+});
+
+test("every student is asked to connect until they have, and nobody else is", async () => {
+  const asked = async (u: ReadyUser, qr = "") => { me = u; const r = await ask(new Request(`http://x/api/telegram${qr}`)); return { status: r.status, ...((await r.json()) as { connected?: boolean; wait?: boolean; url?: string; qr?: string }) }; };
+  const [teacher, tester] = await Promise.all([make("teacher"), make("tester")]);
+  for (const u of [admin, teacher, tester]) expect(await mustConnect(u)).toBe(false);
+  expect(await mustConnect(asha)).toBe(true); expect((await asked(teacher)).status).not.toBe(200);
+  const first = await asked(asha, "?qr"); expect(first).toMatchObject({ connected: false, qr: expect.stringContaining("<svg") }); expect((await asked(asha)).qr).toBeUndefined();
+  // The link in the window is the student's own, and pressing Start with it ends the asking.
+  const start = new URL(first.url!).searchParams.get("start")!; expect(readConnect(start)).toBe(asha.id); await write(77, `/start ${start}`);
+  expect(await asked(asha)).toEqual({ status: 200, connected: true }); expect(await mustConnect(asha)).toBe(false); expect(await mustConnect(ravi)).toBe(true);
+  // Not while an exam runs. After it, the asking goes on.
+  const exam = await Exam.collection.insertOne({ title: "Loops", duration: 60, kind: "exam" }), one = await Attempt.collection.insertOne({ examId: exam.insertedId, studentId: new Types.ObjectId(ravi.id), status: "in-progress", startedAt: new Date() });
+  expect(await asked(ravi)).toEqual({ status: 200, connected: false, wait: true }); await Attempt.collection.updateOne({ _id: one.insertedId }, { $set: { status: "submitted" } }); expect((await asked(ravi)).url).toBeTruthy();
+  // Whoever writes Stop or disconnects is asked again, and without a bot nobody is.
+  await write(77, "/stop"); expect(await mustConnect(asha)).toBe(true); vi.stubEnv("TELEGRAM_BOT_NAME", ""); expect(await mustConnect(asha)).toBe(false); vi.unstubAllEnvs();
 });

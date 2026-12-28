@@ -9,6 +9,7 @@ const ASKS = /\b(run|runWithPermission)(<[\s\S]*?>)?\(|\b(requireUser|requirePol
 const OPEN_ACTIONS: Record<string, string> = {
   startAsStudent: "somebody without a role yet, and only their own account", pickRole: "the same choice in the phone app",
   devSignIn: "works only on a developer's own computer", requestCallback: "the public enquiry form, with a rate limit",
+  acceptStaffInvite: "somebody without a role yet, who holds an invite's secret link and has a confirmed email address",
 };
 const OPEN_ROUTES: Record<string, string> = {
   "app/token": "hands the phone app its session for a one-time code", "app/view/[...path]": "asks through the app's own token", "cron/aethria": "the host's timer, with a secret", "email/off": "a mail app's Unsubscribe button, with a signature", "cron/exams": "the host's timer, with a secret",

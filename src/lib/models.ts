@@ -405,6 +405,8 @@ export const ChatReport = model<T.ChatReportDoc>("ChatReport", new Schema({ _id:
 
 /** Someone asked for their account to be deleted. _id is the person. The office finishes it, and this goes with everything else. */
 export const DeletionRequest = model<T.DeletionRequestDoc>("DeletionRequest", new Schema({ _id: Ref, at: { type: Date, default: Date.now } }), "deletionrequests");
+/** An invitation to teach or to help run the place. The secret half of its link is never stored: see server/staff-invite.ts. */
+export const StaffInvite = model<T.StaffInviteDoc>("StaffInvite", new Schema({ role: { type: String, enum: ["teacher", "management"], required: true }, email: str(), name: str(), by: ref("User"), byName: str(), endsAt: { type: Date, required: true }, usedBy: { type: Ref, default: null }, usedAt: { type: Date, default: null } }), "staffinvites");
 /** Phones signed in to the app. Only a hash is stored, so a copy of the database can't sign in as anyone. */
 export const AppSession = model<{ _id: string; user: T.Id; verified: boolean; kind: "code" | "token" | "sheet"; challenge: string; expiresAt: Date }>("AppSession", new Schema({
   _id: String, user: ref("User"), verified: Boolean, kind: String, challenge: String, expiresAt: Date,

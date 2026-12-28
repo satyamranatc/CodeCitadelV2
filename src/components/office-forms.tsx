@@ -21,11 +21,11 @@ export function CertificateEditor({ value, trigger }: { value: CertValues; trigg
       <Field label="Remarks (optional)"><input className="field" name="remarks" maxLength={300} defaultValue={value.remarks} /></Field><Button type="submit" disabled={pending}>{value.id ? "Save certificate" : "Issue certificate"}</Button></form>}</Modal>
   );
 }
-/** Teachers can't sign themselves up, so this is the only door. */
+/** Teachers can't sign themselves up. This gives an address you know a teacher account at once; the other door is an invite by link (staff-invite.tsx). */
 export function AddTeacher({ canEmail }: { canEmail: boolean }) {
   const { pending, run } = useAction();
   return (
-    <Modal title="Add a teacher" trigger={<Button>Add a teacher</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => addTeacher({ email: f.get("email"), name: f.get("name"), invite: f.get("invite") === "on" }), close); }}>
+    <Modal title="Add a teacher" trigger={<Button variant="secondary">Add a teacher</Button>}>{(close) => <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => addTeacher({ email: f.get("email"), name: f.get("name"), invite: f.get("invite") === "on" }), close); }}>
       <p className="text-muted">If this person already has an account, it becomes a teacher account now. If not, it&rsquo;s ready the first time they sign in with this email.</p>
       <Field label="Email they sign in with"><input className="field" type="email" name="email" required maxLength={200} autoComplete="off" placeholder="name@gmail.com" /></Field>
       <Field label="Name (optional)" hint="Used only if they don't have an account yet."><input className="field" name="name" maxLength={100} autoComplete="off" /></Field>

@@ -5,9 +5,9 @@ import { dropFile, dropMedia } from "@/lib/cloud-photos";
 import { personHref } from "@/lib/mentions";
 import {
   AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
-  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, Submission, Talk, TelegramLink, User, Watch,
+  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, Submission, Talk, TelegramLink, User, Watch,
 } from "@/lib/models";
-import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc } from "@/lib/types";
+import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc, UserDoc } from "@/lib/types";
 import { Journey } from "./path";
 
 /** Days the office gives itself to finish a request. The privacy page says the same number. */
@@ -36,6 +36,7 @@ export async function eraseStudent(id: string, admin: string) {
     Reply.aggregate<{ _id: unknown; n: number }>([{ $match: { author: new Types.ObjectId(id) } }, { $group: { _id: "$post", n: { $sum: 1 } } }]),
     Chat.find({ people: id }).select("_id").lean<ChatDoc[]>(),
   ]);
+  const address = (await User.findById(id).select("email").lean<UserDoc>())?.email;
   const passedOn = await Post.find({ author: id, plain: true }).select("repost").lean<PostDoc[]>();
   if (passedOn.length) await Post.updateMany({ _id: { $in: passedOn.map((p) => p.repost!) } }, { $inc: { reposts: -1 } }, { timestamps: false });
   const postIds = posts.map((p) => p._id), chatIds = chats.map((c) => c._id);
@@ -55,7 +56,7 @@ export async function eraseStudent(id: string, admin: string) {
     Group.updateMany({ members: id }, { $pull: { members: id } }),
     Block.deleteMany({ $or: [{ by: id }, { who: id }] }), ChatReport.deleteMany({ $or: [{ by: id }, { author: id }] }),
     ChatMessage.deleteMany({ chat: { $in: chatIds } }), ChatPhoto.deleteMany({ chat: { $in: chatIds } }), PostImage.deleteMany({ owner: id }),
-    TelegramLink.deleteOne({ _id: id }), CallNumber.deleteOne({ _id: id }), Device.deleteMany({ user: id }), Browser.deleteMany({ user: id }), GoogleMeetAuth.deleteOne({ _id: id }), AppSession.deleteMany({ user: id }),
+    StaffInvite.deleteMany({ $or: [{ usedBy: id }, ...(address ? [{ email: address }] : [])] } as object), TelegramLink.deleteOne({ _id: id }), CallNumber.deleteOne({ _id: id }), Device.deleteMany({ user: id }), Browser.deleteMany({ user: id }), GoogleMeetAuth.deleteOne({ _id: id }), AppSession.deleteMany({ user: id }),
   ]);
   // A group others still use goes on, looked after by the office.
   await Group.deleteMany({ owner: id, members: { $size: 0 } }); await Group.updateMany({ owner: id }, { $set: { owner: admin } });
