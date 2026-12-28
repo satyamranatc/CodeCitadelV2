@@ -17,7 +17,7 @@ const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 export function RoadmapView({ tracks, evidence, first }: { tracks: RoadmapTrack[]; evidence: Evidence; /** The path a shared link asks for. */ first?: string }) {
   const [trackId, setTrackId] = useState(tracks.find((t) => t.id === first)?.id ?? tracks[0]!.id), [open, setOpen] = useState<string | null>(null), tabs = useId();
-  const [done, toggle] = useStops();
+  const [done, toggle] = useStops(), /* The road whose stop was ticked a moment ago. */ [just, setJust] = useState("");
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0]!, steps = track.steps, count = steps.filter((s) => done[s.id]).length;
   const here = steps.findIndex((s) => !done[s.id]), finished = here < 0;
 
@@ -44,11 +44,11 @@ export function RoadmapView({ tracks, evidence, first }: { tracks: RoadmapTrack[
             <p className="mt-4 font-medium" aria-live="polite">{finished ? "You walked the whole road!" : count ? `${count} of ${steps.length} stops done. Next: ${steps[here]!.title}` : "Your little citadel is ready when you are."}</p>
           </section>
 
-          <ol className="mt-4">{steps.map((s, i) => <Stop key={s.id} step={s} index={i} first={i === 0} done={Boolean(done[s.id])} passed={i > 0 && Boolean(done[steps[i - 1]!.id])} here={i === here} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)} onDone={() => toggle(s.id)} />)}</ol>
+          <ol className="mt-4">{steps.map((s, i) => <Stop key={s.id} step={s} index={i} first={i === 0} done={Boolean(done[s.id])} passed={i > 0 && Boolean(done[steps[i - 1]!.id])} here={i === here} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)} onDone={() => { setJust(done[s.id] ? "" : trackId); toggle(s.id); }} />)}</ol>
 
           <div className="relative grid grid-cols-[3.5rem_minmax(0,1fr)] md:grid-cols-1">
             <span className="relative h-full md:mx-auto md:h-16 md:w-28"><Road half="top" side={steps.length % 2 ? 1 : -1} passed={finished} /></span>
-            <div className={cx("my-4 flex flex-col items-center rounded-3xl border-2 border-dashed px-6 py-8 text-center transition-colors md:mx-auto md:mt-0 md:w-full md:max-w-xl", finished ? "border-brand bg-brand-soft" : "border-line bg-surface")}><Buddy mood={finished ? "great" : "good"} className="size-28" /><h3 className="mt-3 text-xl">{finished ? "You made it. The citadel is yours." : "The citadel waits here"}</h3><p className="mt-1 max-w-[44ch] text-muted">{finished ? "Pick another path, or go and show someone what you built." : "Nobody runs this road. One small stop at a time gets you here."}</p></div>
+            <div className={cx("my-4 flex flex-col items-center rounded-3xl border-2 border-dashed px-6 py-8 text-center transition-colors md:mx-auto md:mt-0 md:w-full md:max-w-xl", finished ? "border-brand bg-brand-soft" : "border-line bg-surface")}><Buddy key={String(finished)} mood={finished ? "great" : "good"} cheer={finished && just === trackId} className="size-28" /><h3 className="mt-3 text-xl">{finished ? "You made it. The citadel is yours." : "The citadel waits here"}</h3><p className="mt-1 max-w-[44ch] text-muted">{finished ? "Pick another path, or go and show someone what you built." : "Nobody runs this road. One small stop at a time gets you here."}</p></div>
           </div>
           <p className="mt-2 text-sm text-muted">Your stops are remembered on this device.</p>
         </m.div>

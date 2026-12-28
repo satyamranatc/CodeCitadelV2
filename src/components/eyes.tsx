@@ -1,11 +1,12 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { pointed, tapped } from "./tricks";
 
 /**
  * Every character on the site looks at the pointer: any drawing with the class `looks`, on any page, without that page
  * doing anything (globals.css moves the `face` inside it). One listener for all of them, and its sums are done once a frame
- * at most. An exam is left still, and so is everything for people who asked for less motion.
+ * at most. Pointing at one, or tapping it, also makes it do its trick (tricks.ts). An exam is left still, and so is everything for people who asked for less motion.
  */
 export function Eyes() {
   const still = /\/(take|attempt)(\/|$)/.test(usePathname());
@@ -23,7 +24,8 @@ export function Eyes() {
     };
     const move = (e: PointerEvent) => { x = e.clientX; y = e.clientY; frame ||= requestAnimationFrame(look); };
     addEventListener("pointermove", move, { passive: true }); addEventListener("pointerdown", move, { passive: true });
-    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", move); cancelAnimationFrame(frame); };
+    addEventListener("pointerover", pointed, { passive: true }); addEventListener("pointerdown", tapped, { passive: true });
+    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", move); removeEventListener("pointerover", pointed); removeEventListener("pointerdown", tapped); cancelAnimationFrame(frame); };
   }, [still]);
   return null;
 }

@@ -12,6 +12,7 @@ import { profileOf, RichText, RoleMark } from "./community";
 import { Flag, MoreHorizontal, Send, Smile, Trash2, X } from "./icons";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
+import { Sparks } from "./sparks";
 import { Avatar, Button, cx, Panel } from "./ui";
 
 const MOST = 600, /** Answers shown before the rest wait behind a button. */ FEW = 2;
@@ -49,7 +50,7 @@ function React({ now, change }: { now: Reacted; change: (next: Reacted) => void 
   return (
     <div ref={all} className="relative flex items-center">
       <button type="button" aria-pressed={Boolean(mine)} aria-label={mine ? `Take back your reaction: ${mine[1]}` : "Like"} onClick={() => pick(mine ? null : "like")} className={cx(small, mine ? "text-brand-strong" : "text-muted hover:text-ink")}>
-        {mine && <span key={hit} aria-hidden className={cx("text-base leading-none", hit > 0 && "animate-[burst_320ms_ease-out]")}>{mine[0]}</span>}{mine ? mine[1] : "Like"}
+        {mine && <span key={hit} aria-hidden className={cx("relative text-base leading-none", hit > 0 && "animate-[burst_320ms_ease-out]")}>{mine[0]}{hit > 0 && <Sparks />}</span>}{mine ? mine[1] : "Like"}
       </button>
       <button ref={face} type="button" aria-label="React with an emoji" title="React" aria-expanded={open} onClick={() => setOpen(!open)} className={cx("tap grid size-8 place-items-center rounded-full transition-colors", open ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}><Smile className="size-4.5" aria-hidden /></button>
       {open && (

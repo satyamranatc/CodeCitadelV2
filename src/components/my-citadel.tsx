@@ -25,14 +25,16 @@ export function MyCitadel({ blocks: total, seen, me, className }: { blocks: numb
     look.observe(svg.current!);
     return () => look.disconnect();
   }, [mark]);
+  /** A tap sends a small wave through the walls, from the back to the front. */
+  const wave = () => { if (!matchMedia("(prefers-reduced-motion: reduce)").matches) svg.current?.querySelectorAll<SVGGElement>("[data-turn]").forEach((el) => el.animate?.({ translate: ["0 0", "0 -6px", "0 1px", "0 0"] }, { duration: 480, delay: Number(el.dataset.turn) * 55, easing: "ease-in-out" })); };
   return (
-    <svg ref={svg} viewBox={`${left} -54 ${-left * 2} ${SIZE * 2 * D + 62}`} className={cx("overflow-visible", className)} role="img" aria-label={`Your citadel, ${built} of ${FULL} blocks built`}>
+    <svg ref={svg} onPointerDown={wave} viewBox={`${left} -54 ${-left * 2} ${SIZE * 2 * D + 62}`} className={cx("overflow-visible", className)} role="img" aria-label={`Your citadel, ${built} of ${FULL} blocks built`}>
       <polygon points={poly(at(-0.35, -0.35, 0), at(SIZE + 0.35, -0.35, 0), at(SIZE + 0.35, SIZE + 0.35, 0), at(-0.35, SIZE + 0.35, 0))} fill="#fff" fillOpacity="0.09" stroke="#fff" strokeOpacity="0.28" strokeWidth="0.7" />
       {Array.from({ length: SIZE - 1 }, (_, i) => i + 1).map((i) => <g key={i} stroke="#fff" strokeOpacity="0.16" strokeWidth="0.5"><path d={`M${at(i, 0, 0)}L${at(i, SIZE, 0)}`} /><path d={`M${at(0, i, 0)}L${at(SIZE, i, 0)}`} /></g>)}
       {blocks.map(({ x, y, z, fresh }) => {
         const top = poly(at(x, y, z + 1), at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x, y + 1, z + 1));
         return (
-          <g key={`${x}${y}${z}`} style={fresh !== null ? wait(fresh) : undefined}>
+          <g key={`${x}${y}${z}`} data-turn={x + y + z / 2} style={fresh !== null ? wait(fresh) : undefined}>
             <g className={fresh !== null ? "block-new" : first ? "block-in" : undefined} style={{ "--i": z } as CSSProperties} stroke="#312e81" strokeOpacity="0.22" strokeWidth="0.4" strokeLinejoin="round">
               <polygon points={poly(at(x, y + 1, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x, y + 1, z))} fill="#a5b4fc" style={{ "--wl": "#fbbf24" } as CSSProperties} />
               <polygon points={poly(at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x + 1, y, z))} fill="#7c83f5" style={{ "--wl": "#d99a0b" } as CSSProperties} />
@@ -42,7 +44,7 @@ export function MyCitadel({ blocks: total, seen, me, className }: { blocks: numb
           </g>
         );
       })}
-      {built >= FULL && <g className={first || fresh ? "block-in" : undefined} style={first ? { "--i": 8 } as CSSProperties : fresh ? { animationDelay: `${450 + Math.min(fresh, 9) * 160 + 400}ms` } : undefined}><path d={`M${fx} ${fy}v-17`} stroke="#eef2ff" strokeWidth="1.4" strokeLinecap="round" /><path d={`M${fx} ${fy - 17}l13 3.6-13 4.4z`} fill="#fbbf24" /></g>}
+      {built >= FULL && <g data-turn={8} className={first || fresh ? "block-in" : undefined} style={first ? { "--i": 8 } as CSSProperties : fresh ? { animationDelay: `${450 + Math.min(fresh, 9) * 160 + 400}ms` } : undefined}><path d={`M${fx} ${fy}v-17`} stroke="#eef2ff" strokeWidth="1.4" strokeLinecap="round" /><path d={`M${fx} ${fy - 17}l13 3.6-13 4.4z`} fill="#fbbf24" /></g>}
     </svg>
   );
 }

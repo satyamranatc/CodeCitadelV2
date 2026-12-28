@@ -7,7 +7,7 @@ import { cx } from "./ui";
 export const HAND = "[font-family:var(--font-hand)] leading-snug";
 export const Scribble = ({ className, up }: { className?: string; up?: boolean }) => <svg viewBox="0 0 34 30" aria-hidden className={cx("shrink-0 text-brand", up && "-scale-y-100", className ?? "h-7 w-8")}><path d="M3 4c1 11 8 18 25 18M21 15.5c3 2.6 5.200 4.400 8 6.400-3.200 1.300-5.600 3-8 5.600" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 /** A line under a heading, as if by a felt pen. */
-export const Wave = ({ className }: { className?: string }) => <svg viewBox="0 0 120 8" preserveAspectRatio="none" aria-hidden className={cx("h-2 w-28 text-gold-mark", className)}><path d="M2 5c12-5 18 3 30 0s18-3 30 0 18 3 30 0 14-3 26-1" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>;
+export const Wave = ({ className }: { className?: string }) => <svg viewBox="0 0 120 8" preserveAspectRatio="none" aria-hidden className={cx("h-2 w-28 text-gold-mark", className)}><path d="M2 5c12-5 18 3 30 0s18-3 30 0 18 3 30 0 14-3 26-1" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" pathLength={1} strokeDasharray={1} className="pen" /></svg>;
 
 /** A bubble with its tail towards whoever is speaking. */
 export const Bubble = ({ children, right, tone = "bg-surface border-line-strong", className }: { children: ReactNode; right?: boolean; tone?: string; className?: string }) => (

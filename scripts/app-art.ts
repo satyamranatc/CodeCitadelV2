@@ -17,6 +17,8 @@ const attrs = (list: string) => list.split(/\s+/).map((c) => {
   return `${what}="{${COLOR[name!]}}"`;
 }).filter(Boolean).join(" ");
 const names: ArtName[] = [...new Set<ArtName>([...COURSE_ART, "bubble", "trophy", "cup", "plant", "panda", "editor", "keyboard"])];
-const out = Object.fromEntries(names.map((name) => [name, renderToStaticMarkup(createElement(RoadArt, { name })).replace(/ class="([^"]*)"/g, (_, c: string) => ` ${attrs(c)}`).replace(' aria-hidden="true"', "")]));
+const out = Object.fromEntries(names.map((name) => [name, renderToStaticMarkup(createElement(RoadArt, { name })).replace(/ class="([^"]*)"/g, (_, c: string) => ` ${attrs(c)}`).replace(' aria-hidden="true"', "")
+  // The tricks the characters do on the website, and the parts only seen then, stay there.
+  .replace(/ data-trick="[^"]*"/, "").replace(/<(\w+) [^>]*opacity="0"[^>]*><\/\1>/g, "")]));
 writeFileSync(new URL("../mobile/src/lib/art.ts", import.meta.url), `/** Made by \`npm run app:art\` from the website's drawings. Don't change it by hand. */\nexport const ART: Record<string, string> = ${JSON.stringify(out, null, 2)};\n`);
 console.log(`${names.length} drawings, ${Math.round(JSON.stringify(out).length / 1024)} KB`);

@@ -73,14 +73,14 @@ export function Topics({ names }: { names: string[] }) {
 
 /** The end of a chapter: tick it, see how far the subject has come, and go on. */
 export function FinishChapter({ subject, name, at, all, next }: { subject: string; name: string; at: string; all: string[]; next?: { slug: string; title: string } }) {
-  const [done, toggle] = useRead(), id = `${subject}/${at}`, read = Boolean(done[id]), n = all.filter((c) => done[`${subject}/${c}`]).length;
+  const [done, toggle] = useRead(), [just, setJust] = useState(false), id = `${subject}/${at}`, read = Boolean(done[id]), n = all.filter((c) => done[`${subject}/${c}`]).length;
   return (
     <section aria-label="Finish this chapter" className={cx("mt-16 flex max-w-[52rem] flex-col items-center rounded-3xl border-2 px-6 py-9 text-center transition-colors sm:px-10", read ? "border-brand bg-brand-soft" : "border-dashed border-line-strong")}>
-      <m.span key={String(read)} initial={read ? { scale: 0.8 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}><Buddy mood={read ? "great" : "good"} className="size-24" /></m.span>
+      <m.span key={String(read)} initial={read ? { scale: 0.8 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}><Buddy mood={read ? "great" : "good"} cheer={just && read} className="size-24" /></m.span>
       <p aria-live="polite" className="mt-3 text-2xl font-semibold">{read ? (n === all.length ? `You finished all of ${name}!` : "Chapter finished. Nicely done.") : "You reached the end"}</p>
       <p className="mt-1.5 max-w-[46ch] text-muted">{read ? `That is ${n} of ${all.length} in ${name}.` : "Tick it when it makes sense to you. If it doesn’t yet, reading it once more tomorrow really helps."}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <button type="button" aria-pressed={read} onClick={() => toggle(id)} className={cx("inline-flex min-h-11 items-center gap-2.5 rounded-lg px-5 font-medium transition-colors", read ? "text-brand-strong hover:bg-surface" : "bg-brand text-on-brand hover:bg-brand-strong")}><Check aria-hidden className="size-5" />{read ? "Read" : "I finished this chapter"}</button>
+        <button type="button" aria-pressed={read} onClick={() => { setJust(!read); toggle(id); }} className={cx("inline-flex min-h-11 items-center gap-2.5 rounded-lg px-5 font-medium transition-colors", read ? "text-brand-strong hover:bg-surface" : "bg-brand text-on-brand hover:bg-brand-strong")}><Check aria-hidden className="size-5" />{read ? "Read" : "I finished this chapter"}</button>
         {read && next && <LinkButton href={`/notes/${subject}/${next.slug}`}>Next: {next.title}<ArrowRight aria-hidden /></LinkButton>}
       </div>
     </section>

@@ -489,7 +489,7 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
   const inputRef = useRef<HTMLTextAreaElement>(null), names = useRef<Mention[]>([]), emojiRef = useRef<HTMLDivElement>(null);
   const wanted = useSyncExternalStore(onTidy, tidyOn, () => false), ai = canTidy && wanted;
   // `ready` is a message that has been through the AI, so the next Send really sends it. `own` is what the person typed.
-  const [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [own, setOwn] = useState("");
+  const [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [own, setOwn] = useState(""), [gone, setGone] = useState(0);
   const [photo, setPhoto] = useState<Photo | null>(null), [opening, setOpening] = useState(false), picker = useRef<HTMLInputElement>(null);
   const add = async (file: File | undefined) => {
     if (!file) return;
@@ -508,7 +508,7 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
       if (!r.ok) toast.error(r.message); else if (r.data) { setOwn(text); setDraft(r.data); }
       return;
     }
-    const was = ready; setDraft(""); setReady(false); setOwn(""); setPhoto(null);
+    const was = ready; setGone((n) => n + 1); setDraft(""); setReady(false); setOwn(""); setPhoto(null);
     if (!(await send(text, photo, namedIn(text, names.current)))) { setDraft((d) => d || text); setPhoto((p) => p ?? photo); setReady(was); }
   };
 
@@ -635,9 +635,9 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
           type="submit"
           aria-label={ai && !ready && worthTidying(draft) ? "Write it neatly" : "Send"}
           disabled={(!draft.trim() && !photo) || busy || opening}
-          className="size-9! shrink-0 rounded-xl! px-0! transition-transform duration-150 active:scale-90 enabled:hover:scale-105"
+          className="size-9! shrink-0 overflow-hidden rounded-xl! px-0! transition-transform duration-150 active:scale-90 enabled:hover:scale-105"
         >
-          {ai && !ready && worthTidying(draft) ? <Sparkle className={cx("size-4!", busy && "animate-pulse")} aria-hidden /> : <Send className="size-4!" aria-hidden />}
+          {ai && !ready && worthTidying(draft) ? <Sparkle className={cx("size-4!", busy && "animate-pulse")} aria-hidden /> : <Send key={gone} className={cx("size-4!", gone > 0 && "plane")} aria-hidden />}
         </Button>
       </div>
     </form>

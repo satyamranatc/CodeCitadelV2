@@ -21,7 +21,7 @@ export function ProblemPanel({ p, lang, found, grade, checking, ready, onTurnIn,
         {checking ? <Busy>Running your program against {plural(p.tests.length, "test")}</Busy> : found ? <div className="mb-6 space-y-4 border-b border-line pb-6">
           <Score passed={found.passed} total={found.total} marks={found.marks} points={p.points} note={found.given ? "Turned in and marked." : p.closed ? "Just for practice." : "Not turned in yet."} />
           {!p.closed && !found.given && <div><Button className="w-full" disabled={!ready} onClick={onTurnIn}>{lower ? "Turn in anyway" : "Turn in"}</Button>{lower ? <p className="mt-2 text-sm text-warn">You already have {grade}. Turning this in would lower it to {found.marks}.</p> : found.passed < found.total && <p className="mt-2 text-sm text-muted">You can turn it in now and improve it later.</p>}</div>}
-          <TestResults rows={found.rows} />
+          <TestResults fresh rows={found.rows} />
         </div> : grade !== null && p.points ? <div className="mb-6 flex items-center gap-4 border-b border-line pb-6"><Ring value={(grade / p.points) * 100} className="size-20"><strong className="block text-xl leading-none font-semibold">{grade}</strong><span className="text-xs text-muted">of {p.points}</span></Ring><div><h2 className="text-xl">Your marks</h2><p className="text-muted">{p.closed ? "This problem has closed." : "Improve it and turn it in again."}</p></div></div> : null}
       </div>
       <p className="text-sm text-muted">{[p.points && plural(p.points, "point"), p.due && `due ${fmtDateTime(p.due)}`].filter(Boolean).join(", ")}</p>

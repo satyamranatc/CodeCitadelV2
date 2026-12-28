@@ -26,9 +26,12 @@ One rule behind all of it: **a calm, white classroom with one friendly face in i
 - Shadows only for what floats: menus, dialogs, tooltips.
 
 ## Motion
-- It shows what changed: something came, went, moved or was earned. Nothing moves only to be looked at.
+- It shows what changed: something came, went, moved or was earned. Only the characters may move for the joy of it, and briefly.
 - Bars, rings and their numbers fill when they are first seen: `grow-x`, `grow-y`, `ring-fill`. `PageMotion` holds back what is further down.
 - What floats leaves the way it came, a little faster: `sheet` for the box, `veil` for the dark behind it. Wrap the words in `Still`, so they don't change while it leaves.
+- Every character has one trick that suits its page: the rocket lifts off, the dice roll, the robot waves. It plays once when the page is first opened, and when someone points at it or taps it. A new drawing names its moving parts in `roadmap-art.tsx` and gets its trick in `tricks.css`. A part that is only seen during the trick has `opacity="0"` in the drawing.
+- What a person just did gets a small answer: `Sparks` round a heart or a full score, `stamp` for a tick, `ribbon` for a save, `plane` for a sent message. Only at the moment it happens, never when the page is opened again.
+- An exam stays still. No character plays by itself on a page with marks, and a failed test gets no show.
 - A block earned for the citadel falls once, in gold. Keep gold landings for things a student really earned.
 - Everything also works with less motion turned on, and on paper.
 

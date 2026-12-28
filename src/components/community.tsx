@@ -25,6 +25,7 @@ import { ActionButton, CodeInput, isOldPage, Modal, useAction, useInstant } from
 import Link from "./link";
 import { MentionBox } from "./mention-box";
 import { useLikeNudge } from "./use-like-nudge";
+import { Sparks } from "./sparks";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
 
 export const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/community");
@@ -302,7 +303,7 @@ function Mark({ on, count, label, offLabel, icon: Icon, act, tone }: { on: boole
   return (
     <button type="button" aria-pressed={now.on} aria-label={now.on ? offLabel : label} className={cx("flex min-h-11 min-w-11 items-center gap-2 rounded-full px-3 font-medium transition-colors", now.on ? tone : "text-muted hover:bg-sunken hover:text-ink")}
       onClick={() => { const next = { on: !now.on, count: now.count === undefined ? undefined : now.count + (now.on ? -1 : 1) }; setHit(hit + 1); change(next); }}>
-      <Icon key={hit} filled={now.on} className={cx("size-5", hit > 0 && now.on && "animate-[burst_320ms_ease-out]")} aria-hidden />{now.count ? <span className="num">{now.count}</span> : null}
+      <Icon key={hit} filled={now.on} className={cx("size-5", hit > 0 && now.on && "ribbon")} aria-hidden />{now.count ? <span className="num">{now.count}</span> : null}
     </button>
   );
 }
@@ -379,7 +380,7 @@ function RepostButton({ post, className }: { post: PostView; className: string }
   const item = "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-3 text-left hover:bg-sunken disabled:opacity-55 [&>svg]:size-6 [&>svg]:shrink-0";
   return (
     <>
-      <Modal title={words === null ? "Share it again" : "Say something about it"} open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} trigger={<button type="button" aria-label={`${now.on ? "You reposted this" : "Repost"}${now.count ? `, ${plural(now.count, "repost")}` : ""}`} className={cx(className, now.on ? "text-[#047857] dark:text-[#34d399]" : "text-ink hover:text-muted")}><Repeat key={hit} className={cx(hit > 0 && now.on && "animate-[burst_320ms_ease-out]")} />{now.count > 0 && <span className="num">{now.count}</span>}</button>}>
+      <Modal title={words === null ? "Share it again" : "Say something about it"} open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} trigger={<button type="button" aria-label={`${now.on ? "You reposted this" : "Repost"}${now.count ? `, ${plural(now.count, "repost")}` : ""}`} className={cx(className, now.on ? "text-[#047857] dark:text-[#34d399]" : "text-ink hover:text-muted")}><Repeat key={hit} className={cx(hit > 0 && now.on && "around")} />{now.count > 0 && <span className="num">{now.count}</span>}</button>}>
         {words === null ? <div>
           <button className={item} disabled={pending} onClick={() => pass(!now.on)}><Repeat aria-hidden /><span><span className="block font-semibold">{now.on ? "Undo repost" : "Repost"}</span><span className="block text-sm text-muted">{now.on ? "Take it off your profile and the feed" : "Everyone sees it again, with your name on top"}</span></span></button>
           <button className={item} onClick={() => setWords("")}><Marker aria-hidden /><span><span className="block font-semibold">Quote</span><span className="block text-sm text-muted">Add your own words above it</span></span></button>
@@ -459,7 +460,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
       {post.repost && <Quoted post={post.repost} />}{post.gone && <p className="mx-4 my-2 rounded-2xl border border-dashed border-line px-4 py-3 text-muted">The post this was about isn’t here any more.</p>}
       <div className="px-4 pt-1 pb-1.5">
         <div className="-mx-2.5 flex items-center gap-0.5">
-          <button type="button" aria-pressed={like.on} aria-label={`${like.on ? "Remove like" : "Like"}${like.count ? `, ${plural(like.count, "like")}` : ""}`} onClick={() => toggle(!like.on)} className={cx(mark, like.on ? "text-danger" : "text-ink hover:text-muted")}><Heart key={hit} filled={like.on} className={cx(hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} />{like.count > 0 && <span className="num">{like.count}</span>}</button>
+          <button type="button" aria-pressed={like.on} aria-label={`${like.on ? "Remove like" : "Like"}${like.count ? `, ${plural(like.count, "like")}` : ""}`} onClick={() => toggle(!like.on)} className={cx(mark, like.on ? "text-danger" : "text-ink hover:text-muted")}><span className="relative"><Heart key={hit} filled={like.on} className={cx(hit > 0 && like.on && "animate-[burst_320ms_ease-out]")} />{hit > 0 && like.on && <Sparks key={`s${hit}`} />}</span>{like.count > 0 && <span className="num">{like.count}</span>}</button>
           <Link href={whole ? "#comments" : here} aria-label={replies ? plural(replies, "comment") : "Comment"} className={cx(mark, "text-ink hover:text-muted")}><MessageCircle />{replies > 0 && <span className="num">{replies}</span>}</Link>
           <RepostButton post={post} className={mark} /><span className="ml-auto"><Mark on={post.saved} label="Save" offLabel="Remove from saved" icon={Bookmark} tone="text-ink" act={(on) => savePost({ id: post.id, on })} /></span>
         </div>

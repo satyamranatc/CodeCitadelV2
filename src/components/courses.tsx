@@ -11,19 +11,20 @@ import { CoursePlayer } from "./course-player";
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Check, Plus, Play, X } from "./icons";
 import Link from "./link";
 import { RoadArt } from "./roadmap-art";
+import { Sparks } from "./sparks";
 import { Button, cx, Empty, Field, LinkButton, Meter, Panel } from "./ui";
 
 /* ---- Watching ---- */
 type Sections = { name: string; items: LessonRow[] }[];
 /** The lessons of a course, with a tick on those that are done. `here` is the one that is open. */
-export function Lessons({ course, sections, done, here, tight }: { course: string; sections: Sections; done: string[]; here?: string; tight?: boolean }) {
+export function Lessons({ course, sections, done, here, tight, just }: { course: string; sections: Sections; done: string[]; here?: string; tight?: boolean; /** The lesson that was ticked a moment ago. */ just?: string }) {
   const all = sections.flatMap((s) => s.items);
   return <>{sections.map((s, k) => { const n = s.items.filter((l) => done.includes(l.id)).length; return (
     <div key={s.name || k} className={cx(k > 0 && "border-t border-line")}>
       {(s.name || sections.length > 1) && <div className={cx("flex items-baseline justify-between gap-4 bg-sunken/60", tight ? "px-4 py-2.5" : "px-5 py-3 sm:px-6")}><h3 className={tight ? "text-sm!" : "text-base!"}>{s.name || "Start here"}</h3><span className="num text-sm whitespace-nowrap text-muted">{n ? `${n} of ${s.items.length}` : s.items.length}</span></div>}
       <ol>{s.items.map((l) => { const on = l.id === here, read = done.includes(l.id), Kind = l.video ? Play : BookOpen; return (
         <li key={l.id}><Link href={`/learn/${course}/${l.id}`} aria-current={on ? "page" : undefined} className={cx("flex items-center gap-3.5 transition-colors", tight ? "min-h-12 px-4 py-2" : "min-h-14 px-5 py-2.5 sm:px-6", on ? "bg-brand-soft" : "hover:bg-sunken")}>
-          {read ? <Check filled aria-hidden className="size-7 shrink-0 text-brand" /> : <span aria-hidden className={cx("num grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold", on ? "bg-surface text-brand-strong" : "bg-sunken text-muted")}>{all.indexOf(l) + 1}</span>}
+          {read ? <Check filled aria-hidden className={cx("size-7 shrink-0 text-brand", l.id === just && "stamp")} /> : <span aria-hidden className={cx("num grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold", on ? "bg-surface text-brand-strong" : "bg-sunken text-muted")}>{all.indexOf(l) + 1}</span>}
           <span className={cx("min-w-0 flex-1 leading-snug", on ? "font-semibold text-brand-strong" : "font-medium", tight && "text-[0.9375rem]")}>{l.title}{read && <span className="sr-only">, done</span>}</span>
           <span className="num flex shrink-0 items-center gap-1.5 text-sm text-muted"><Kind aria-hidden className="size-4" />{l.seconds ? clock(l.seconds) : l.video ? <span className="sr-only">Video</span> : "Read"}</span>
         </Link></li>); })}</ol>
@@ -32,16 +33,16 @@ export function Lessons({ course, sections, done, here, tight }: { course: strin
 
 /** One lesson: the video, what to press next, the notes below and every other lesson beside it. */
 export function LessonRoom({ view: v, isStudent, children }: { view: LessonView; isStudent: boolean; children: ReactNode }) {
-  const router = useRouter(), { course, lesson } = v, [done, setDone] = useState(v.done), [busy, setBusy] = useState(false), read = done.includes(lesson.id), n = course.sections.flatMap((s) => s.items).filter((l) => done.includes(l.id)).length, all = n === course.count;
+  const router = useRouter(), { course, lesson } = v, [done, setDone] = useState(v.done), [busy, setBusy] = useState(false), [just, setJust] = useState(""), read = done.includes(lesson.id), n = course.sections.flatMap((s) => s.items).filter((l) => done.includes(l.id)).length, all = n === course.count;
   async function mark(on: boolean, quiet = false) {
     if (!isStudent || on === done.includes(lesson.id)) return true;
-    const old = done; setDone(on ? [...done, lesson.id] : done.filter((x) => x !== lesson.id)); setBusy(true);
+    const old = done; setJust(on ? lesson.id : ""); setDone(on ? [...done, lesson.id] : done.filter((x) => x !== lesson.id)); setBusy(true);
     const r = await markLesson({ id: course.id, lesson: lesson.id, on }).catch(() => ({ ok: false as const, message: "Couldn’t reach the server. Check your connection and try again." })); setBusy(false);
     if (!r.ok) { setDone(old); toast.error(r.message); return false; }
     if (on && r.data?.percent === 100) toast.success("That was the last one. You finished the course!"); else if (quiet) toast.success("Watched. This lesson is ticked.");
     return true;
   }
-  const list = <Lessons course={course.id} sections={course.sections} done={done} here={lesson.id} tight />;
+  const list = <Lessons course={course.id} sections={course.sections} done={done} here={lesson.id} just={just} tight />;
   const progress = isStudent && <div className="px-4 pb-3.5"><p className="num mb-2 flex justify-between text-sm text-muted"><span>{n} of {course.count} done</span><span>{Math.round((n / course.count) * 100)}%</span></p><div className="overflow-hidden rounded-full"><Meter value={(n / course.count) * 100} label={`${n} of ${course.count} lessons done`} /></div></div>;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
@@ -51,12 +52,12 @@ export function LessonRoom({ view: v, isStudent, children }: { view: LessonView;
           <div className="min-w-0 flex-1 basis-72"><p className="text-muted"><span className="num">Lesson {v.n} of {course.count}</span>{lesson.section && `, ${lesson.section}`}</p><h1 className="mt-1 text-2xl break-words sm:text-3xl">{lesson.title}</h1></div>
           <div className="flex flex-wrap gap-2 max-sm:w-full">
             {course.canEdit && <LinkButton variant="secondary" href={`/learn/${course.id}/edit/${lesson.id}`}>Edit lesson</LinkButton>}
-            {isStudent && (read ? <Button variant="secondary" disabled={busy} onClick={() => void mark(false)} title="Press to take the tick away"><Check filled aria-hidden className="text-brand" />Done</Button> : <Button variant={v.after ? "secondary" : "primary"} disabled={busy} onClick={() => void mark(true)}>Mark as done</Button>)}
+            {isStudent && (read ? <Button variant="secondary" disabled={busy} onClick={() => void mark(false)} title="Press to take the tick away"><span className="relative"><Check filled aria-hidden className={cx("text-brand", just && "stamp")} />{just && <Sparks size="size-9!" />}</span>Done</Button> : <Button variant={v.after ? "secondary" : "primary"} disabled={busy} onClick={() => void mark(true)}>Mark as done</Button>)}
             {v.after && <Button className="max-sm:flex-1" disabled={busy} onClick={() => void mark(true).then((ok) => { if (ok) router.push(`/learn/${course.id}/${v.after!.id}`); })}>Next lesson<ArrowRight aria-hidden /></Button>}
           </div>
         </header>
         <details className="group mt-5 overflow-hidden rounded-2xl border border-line bg-surface lg:hidden"><summary className="flex min-h-13 items-center justify-between gap-4 px-4 font-medium"><span>All lessons{isStudent && <span className="num ml-2 font-normal text-muted">{n} of {course.count} done</span>}</span></summary><div className="border-t border-line">{list}</div></details>
-        {all && isStudent && <div className="mt-6 flex items-center gap-5 rounded-3xl bg-brand-soft p-5 sm:p-6"><RoadArt name="trophy" className="size-20 shrink-0" /><div><h2 className="text-xl">You finished {course.title}</h2><p className="mt-1 text-muted">Tell the others what you learnt. Saying it in your own words is how it stays.</p><LinkButton size="sm" className="mt-3" href="/community?write=win">Share it</LinkButton></div></div>}
+        {all && isStudent && <div className="mt-6 flex items-center gap-5 rounded-3xl bg-brand-soft p-5 sm:p-6"><RoadArt name="trophy" cheer={Boolean(just)} className="size-20 shrink-0" /><div><h2 className="text-xl">You finished {course.title}</h2><p className="mt-1 text-muted">Tell the others what you learnt. Saying it in your own words is how it stays.</p><LinkButton size="sm" className="mt-3" href="/community?write=win">Share it</LinkButton></div></div>}
         {children}
         <nav aria-label="Lessons before and after" className="mt-14 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">{v.before ? <Link href={`/learn/${course.id}/${v.before.id}`} className="group flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-brand"><ArrowLeft aria-hidden className="size-5 shrink-0 text-muted" /><span className="min-w-0"><span className="block text-sm text-muted">Before this</span><span className="block truncate font-medium">{v.before.title}</span></span></Link> : <span />}{v.after && <Link href={`/learn/${course.id}/${v.after.id}`} className="group flex min-h-16 items-center justify-end gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-right hover:border-brand"><span className="min-w-0"><span className="block text-sm text-muted">After this</span><span className="block truncate font-medium">{v.after.title}</span></span><ArrowRight aria-hidden className="size-5 shrink-0 text-muted" /></Link>}</nav>
       </div>

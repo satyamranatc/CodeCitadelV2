@@ -1,11 +1,12 @@
 "use client";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { useEffect, type ReactNode } from "react";
+import { hello } from "./tricks";
 
 const features = () => import("./motion-features").then((m) => m.default);
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 /** What fills, counts or lands. Its styles are in globals.css. */
-const FILLS = ".grow-x, .grow-y, .ring-fill, .web-fill, .count, .counted, .block-in, .block-new, .block-new polygon, .block-glow";
+const FILLS = ".grow-x, .grow-y, .ring-fill, .web-fill, .count, .counted, .block-in, .block-new, .block-new polygon, .block-glow, .crowned, .pen, .taped";
 
 function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y") {
   // The browser's own animation: nothing to download, and it leaves nothing behind that could trap fixed and sticky children.
@@ -17,6 +18,7 @@ function enter(el: HTMLElement, delay = 0, distance = 12, axis: "x" | "y" = "y")
  * state, its sections rise in one after another. Parts marked data-reveal wait until scrolled to; a number there is their turn in a row.
  * Bars, rings and their numbers further down also wait, so they fill in front of the reader and not before. On paper they are always full.
  * What the server sent is never hidden, so pages read normally before, or without, JavaScript.
+ * The character at the top of a page says hello the first time that page is opened.
  * The exam screen is left still on purpose.
  */
 export function PageMotion({ children }: { children: ReactNode }) {
@@ -58,9 +60,9 @@ export function PageMotion({ children }: { children: ReactNode }) {
       });
       hidden.forEach((still, el) => { if (!el.isConnected) { still.cancel(); seen.unobserve(el); hidden.delete(el); } });
       waiting.forEach((_, box) => { if (!box.isConnected) { looked.unobserve(box); waiting.delete(box); } });
-      els.forEach(reveal);
+      els.forEach(reveal); els.forEach(hello);
     };
-    reveal(document); hold([document]);
+    reveal(document); hold([document]); if (!location.pathname.endsWith("/take")) hello(document);
     const watch = new MutationObserver((records) => {
       const added = records.flatMap((r) => [...r.addedNodes]).filter((n): n is HTMLElement => n instanceof HTMLElement && n.isConnected);
       const sections = added.flatMap((el) => {
