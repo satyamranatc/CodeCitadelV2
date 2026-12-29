@@ -14,6 +14,7 @@ import { domainOf, noNewNumbers } from "@/lib/news";
 import { Announcement, Chat, ChatMessage, Classwork, Comment, Member, Notice, NOT_QUIET, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import { isManagementRole, isStaffRole } from "@/lib/rbac";
+import { isSubstantiveDiscussion } from "@/lib/reflections";
 import type { AnnouncementDoc, BatchDoc, ChatDoc, ChatMessageDoc, ClassworkDoc, CommentDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, UserDoc } from "@/lib/types";
 import { CARD, drawCard } from "./aethria-card";
 import { apartFrom } from "./community";
@@ -201,9 +202,11 @@ Reply with JSON only: {"good": boolean, "mood": string, "reply": string}`, about
 /** Someone wrote under Aethria's own post, answered it, or called it by name. It answers like anyone would, right under their comment, a few times a day for each person. `at` says which comment they wrote under and whom they answered there. */
 export async function aethriaAnswersReply(postId: string, from: { id: string; name: string }, text: string, at?: { under: string; to: string | null }) {
   try {
-    const me = await ensureAethria(), post = await Post.findById(postId).select("author text code").lean<PostDoc>();
+    const me = await ensureAethria(), post = await Post.findById(postId).select("author kind text code reflection").lean<PostDoc>();
     if (!post || from.id === me || ((at?.to ?? String(post.author)) !== me && !/\baethria\b/i.test(text)) || !groqConfigured() || (await apartFrom(me)).includes(from.id)) return;
     const called = callsAethria(text), of = { post: postId };
+    // Under Aethria's intellectual reflections, engage selectively only when the comment adds real thought (unless called by name).
+    if (post.kind === "reflection" && !called && !inCrisis(text) && !isSubstantiveDiscussion(text)) return;
     // The first comment says what the thread is about, and the last few say where it stands. Then everybody in it, in one read.
     const [top, last] = await Promise.all([at ? Reply.findOne({ _id: at.under, ...of }).lean<ReplyDoc>() : null, Reply.find({ ...of, ...(at && { under: at.under }) }).sort({ _id: -1 }).limit(6).lean<ReplyDoc[]>()]);
     const thread = [...(top ? [top] : []), ...last.reverse()], people = await whoIs(from.id, post.author, ...thread.map((r) => r.author)), them = people.get(from.id), host = String(post.author) === me ? "you" as const : people.get(String(post.author)) ?? null;
@@ -220,7 +223,10 @@ export async function aethriaAnswersReply(postId: string, from: { id: string; na
       if (answer) await addReply(me, post, answer, from.id, place);
       return;
     }
-    const rules = [WHY_HERE(them, alone, text), them.staff ? TO_TEACHER(them) : "If they are joking, joke back: dry, a little sarcastic, about the situation or yourself, never about them.", host && host !== "you" && host !== them && host.staff ? OF_TEACHER(host) : ""].filter(Boolean).join("\n");
+    const reflectionVoice = post.kind === "reflection"
+      ? "This post is one of your 'Ideas Worth Thinking About' reflections. Respond with calm intellectual rigor: extend their reasoning, offer a nuance or gentle counterpoint, or ask one sharper follow-up. No generic praise, no motivational platitudes, and if the comment needs no reply, return an empty string."
+      : "";
+    const rules = [reflectionVoice, WHY_HERE(them, alone, text), them.staff ? TO_TEACHER(them) : "If they are joking, joke back: dry, a little sarcastic, about the situation or yourself, never about them.", host && host !== "you" && host !== them && host.staff ? OF_TEACHER(host) : ""].filter(Boolean).join("\n");
     const r = await askGroq(z.object({ reply: z.coerce.string() }), `${WHO}\nSomeone is talking to you under a post. Answer their last message in 1 to 3 short sentences, at most 350 characters. If it needs no answer, reply with an empty string.\n${rules}\n${speakLike(text, them.staff, `${post.text}\n${talk}`)}\nReply with JSON only: {"reply": string}`, `${scene}\nThe post:\n${fenced(post.text.slice(0, 1200))}\nThe comments so far. The last one is by ${them.called}, and it is the one to answer:\n${fenced(talk)}`, { quick: true, light: true, budgetMs: 20_000, job: "Aethria in the community" }).catch(warn("talk"));
     const plain = tidy(r?.reply ?? "", 450), answer = them.staff ? toTeacher(plain, them.name) : plain;
     if (await fit(answer, true)) await addReply(me, post, answer, from.id, place);
@@ -351,7 +357,7 @@ const DAILY = 2;
 export async function aethriaPosts({ gapHours = 6 } = {}) {
   try {
     if (!groqConfigured()) return null;
-    const me = await ensureAethria(), day = dayKey(new Date()), before = await Post.find({ author: me, ...OUR_POST }).sort({ _id: -1 }).limit(90).select("text createdAt").lean<PostDoc[]>();
+    const me = await ensureAethria(), day = dayKey(new Date()), before = await Post.find({ author: me, kind: { $ne: "reflection" }, ...OUR_POST }).sort({ _id: -1 }).limit(90).select("text createdAt").lean<PostDoc[]>();
     const today = before.filter((p) => dayKey(new Date(p.createdAt)) === day).length;
     if (today >= DAILY || (before[0] && Date.now() - +new Date(before[0].createdAt) < gapHours * 3600_000) || !(await within("aethria-post", `${day}:${today}`, 1, 600))) return null;
     return today === 0 ? await postLesson(me, before) : ((await postStory(me, before).catch(warn("story"))) ?? (await postLesson(me, before)));
@@ -364,11 +370,12 @@ export async function aethriaRound() {
   await followTeachers(me).catch(warn("follow"));
   const news = await gatherNews().catch(warn("news"));
   const posted = await aethriaPosts({ gapHours: 4 });
+  const reflection = await (await import("./aethria-reflections")).runScheduledReflection().catch(warn("reflection"));
   const since = new Date(Date.now() - 14 * 3600_000), answered = await Reply.distinct("post", { author: me, createdAt: { $gt: since } }), architect = await User.findOne({ email: ARCHITECT_EMAIL }).select("_id").lean<UserDoc>();
   const missed = await Post.find({ createdAt: { $gt: since }, author: { $ne: me }, likes: { $ne: me }, _id: { $nin: answered }, ...OUR_POST, ...NOT_QUIET, ...(architect && { $nor: [{ author: architect._id, text: { $not: /@aethria/i } }] }) }).sort({ _id: -1 }).limit(8).select("author text code kind tags image").lean<PostDoc[]>();
   let read = 0;
   for (const p of missed) { if (Date.now() > until || !(await within("aethria-missed", String(p._id), 1, 86_400))) continue; await aethriaReads(p); read++; }
   // Exam reports the AI was too busy for when they were due.
   const reports = await (await import("./feedback")).reportRecent({ until });
-  return { news, posted, read, reports };
+  return { news, posted, reflection, read, reports };
 }

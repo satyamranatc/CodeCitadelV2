@@ -12,6 +12,7 @@ export const KIND: Record<PostKind, { name: string; many: string; ask: string; n
   win: { name: "Small win", many: "Wins", ask: "What finally worked today?", none: "Something finally worked? Tell everyone." },
   placement: { name: "Placement", many: "Placements", ask: "Share an official placement drive, hiring update, or student selection...", none: "No placement updates yet. Official drives and selection news from The Prime Step will appear here." },
   pick: { name: "Recommendation", many: "Recommendations", ask: "Why is it worth it?", none: "Movies, videos, books and PDFs your teachers like will collect here." },
+  reflection: { name: "Idea Worth Thinking About", many: "Ideas Worth Thinking About", ask: "An idea worth sitting with.", none: "Aethria’s thoughtful reflections inspired by teacher recommendations will appear here." },
 };
 
 /** Suggested hashtags shown when composing a post: tech/languages plus research, self learning, life, and casual. */

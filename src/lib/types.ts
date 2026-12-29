@@ -2,6 +2,7 @@ import type { NewsKind } from "./announcement";
 import type { Mention } from "./mentions";
 import type { PostFile } from "./post-files";
 import type { PickMeta } from "./picks";
+import type { AttributionLabel, ReflectionDomain, ReflectionMeta } from "./reflections";
 import type { BattleKind, Tally } from "./battle";
 import type { Part } from "./design/compare";
 import type { CheckRow, CodeTask } from "./checks";
@@ -333,10 +334,45 @@ export interface BrowserDoc { _id: string; user: Id; p256dh: string; auth: strin
 export interface DeviceDoc { _id: string; user: Id; session: string; receipt: string; seenAt: Date }
 export interface CourseProgressDoc { _id: string; course: Id; user: Id; done: string[]; last: string; place: number; doneAt: Date | null; at: Date }
 
-export type PostKind = "talk" | "built" | "found" | "help" | "win" | "placement" | "pick";
+export type PostKind = "talk" | "built" | "found" | "help" | "win" | "placement" | "pick" | "reflection";
 export interface PlacementMeta { company: string; subject: string; link?: string }
 export interface PostMediaRef { id: Id; width: number; height: number; cloud?: boolean; /** Seconds, when it is a video. */ video?: number }
-export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; mentions?: Mention[]; code: string; tags: string[]; image: PostMediaRef | null; /** Set when a post has 2-4 photos; `image` always holds the first photo for compatibility. */ images?: PostMediaRef[]; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** Came with a long list: on the profile and under Recommendations, not in the main feed. */ quiet?: boolean; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; /** The post this one passes on. */ repost?: Id | null; /** Passed on without a word of its own. */ plain?: boolean; /** How many people passed this one on. */ reposts?: number; createdAt: Date }
+export interface PostDoc { _id: Id; author: Id; /** Missing on posts from before kinds existed, which read as "talk". */ kind?: PostKind; text: string; mentions?: Mention[]; code: string; tags: string[]; image: PostMediaRef | null; /** Set when a post has 2-4 photos; `image` always holds the first photo for compatibility. */ images?: PostMediaRef[]; group?: Id | null; placement?: PlacementMeta | null; /** Only on a teacher's recommendation. `text` then holds the same in words. */ pick?: PickMeta | null; /** Only on Aethria's intellectual reflections ("Ideas Worth Thinking About"). */ reflection?: ReflectionMeta | null; /** Came with a long list: on the profile and under Recommendations, not in the main feed. */ quiet?: boolean; /** When an admin last had the AI read it again. */ checkedAt?: Date; likes: Id[]; saves: Id[]; reports: Id[]; replies: number; /** The post this one passes on. */ repost?: Id | null; /** Passed on without a word of its own. */ plain?: boolean; /** How many people passed this one on. */ reposts?: number; createdAt: Date }
+
+export interface ReflectionConfigDoc {
+  _id: string;
+  enabled: boolean;
+  maxPerDay: number;
+  minGapHours: number;
+  moderationMode: boolean;
+  enabledDomains: ReflectionDomain[];
+  updatedBy?: Id | null;
+  updatedAt?: Date;
+}
+
+export type ReflectionRunStatus = "published" | "pending" | "rejected" | "failed" | "disabled";
+export interface ReflectionRunDoc {
+  _id: Id;
+  status: ReflectionRunStatus;
+  sourcePostId?: Id | null;
+  sourceTitle: string;
+  sourceType: string;
+  sourceAuthorId?: Id | null;
+  sourceLink?: string;
+  domain: ReflectionDomain;
+  label: AttributionLabel;
+  title: string;
+  reflection: string;
+  connection: string;
+  question?: string;
+  tags: string[];
+  postId?: Id | null;
+  validationIssues: string[];
+  error?: string;
+  triggeredBy: "schedule" | "admin";
+  publishedAt?: Date | null;
+  createdAt: Date;
+}
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; mentions?: Mention[]; /** The comment this one answers. Answers are one level deep, so it is always a comment that answers nothing itself. */ under?: Id; /** Who is answered, when that is somebody other than the writer of that comment. */ whom?: Id; /** One reaction for each person, by their id. */ reacts?: Record<string, string>; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean; video?: boolean; /** Sent, but not posted yet. */ waiting?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }

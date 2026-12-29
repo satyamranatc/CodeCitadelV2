@@ -6,6 +6,7 @@ import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { Attempt, Block, Exam, FEED_POST, Group, Member, Notice, NOT_QUIET, OUR_POST, Post, Reply, Subject, User } from "@/lib/models";
 import type { PickMeta } from "@/lib/picks";
+import type { ReflectionMeta } from "@/lib/reflections";
 import { photoUrl, videoUrl } from "@/lib/cloud-photos";
 import { AETHRIA } from "@/lib/aethria";
 import { bioOf } from "@/lib/aethria-fun";
@@ -26,7 +27,7 @@ export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
 export interface PostImageView { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string; /** When it is a video. The picture is then its first moment. */ video?: { url: string; seconds: number } }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; mentions?: Mention[]; code: string; tags: string[]; image: PostImageView | null; /** Present when a post has 2-4 photos; `image` stays the cover photo. */ images?: PostImageView[]; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
+  id: string; kind: PostKind; author: Person; text: string; mentions?: Mention[]; code: string; tags: string[]; image: PostImageView | null; /** Present when a post has 2-4 photos; `image` stays the cover photo. */ images?: PostImageView[]; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null; reflection?: ReflectionMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
   /** How many people passed it on, and whether the viewer did. */ reposts: number; reposted: boolean;
@@ -34,7 +35,7 @@ export interface PostView {
 }
 export interface ReplyView { id: string; author: Person; text: string; mentions?: Mention[]; at: string; canDelete: boolean; reported: boolean; reports: number; /** The comment it answers. */ under?: string; /** Who it answers, when that isn't the writer of that comment. */ to?: Pick<Person, "id" | "name">; reacted: Reacted }
 export interface FeedPage { posts: PostView[]; next: string | null }
-export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; /** Which kind of recommendation. */ type?: string; before?: string }
+export interface FeedQuery { tab?: string; kind?: string; tag?: string; by?: string; group?: string; company?: string; subject?: string; /** Which kind of recommendation. */ type?: string; /** Intellectual domain filter for Ideas Worth Thinking About. */ domain?: string; before?: string }
 
 export const isAethria = (u: Pick<UserDoc, "email">) => u.email === AETHRIA.email;
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
@@ -95,7 +96,7 @@ export async function mayWrite(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, mentions: 1, code: 1, tags: 1, image: 1, images: 1, group: 1, placement: 1, pick: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, mentions: 1, code: 1, tags: 1, image: 1, images: 1, group: 1, placement: 1, pick: 1, reflection: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
@@ -123,6 +124,7 @@ async function views(all: Shaped[], user: ReadyUser, inside = false): Promise<Po
       id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, ...(r.mentions?.length && { mentions: r.mentions }), code: r.code, tags: r.tags ?? [], image: r.image ? imageView(r.image) : (gallery?.[0] ?? null), ...(gallery && { images: gallery }), group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       placement: r.placement?.company || r.placement?.subject ? { company: r.placement.company ?? "", subject: r.placement.subject ?? "", ...(r.placement.link ? { link: r.placement.link } : {}) } : null,
       pick: r.pick?.title ? { type: r.pick.type, title: r.pick.title, link: r.pick.link ?? "", why: r.pick.why ?? "" } : null,
+      reflection: r.reflection?.title ? { title: r.reflection.title, domain: r.reflection.domain, label: r.reflection.label, sourceTitle: r.reflection.sourceTitle, sourceType: r.reflection.sourceType, ...(r.reflection.sourcePostId ? { sourcePostId: String(r.reflection.sourcePostId) } : {}), ...(r.reflection.sourceLink ? { sourceLink: r.reflection.sourceLink } : {}), connection: r.reflection.connection ?? "", ...(r.reflection.question ? { question: r.reflection.question } : {}) } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,
       isOwn: author.id === user.id, followingAuthor: Boolean(author.id && followed.has(author.id)),
       reposts: r.reposts ?? 0, reposted: mine.has(String(r._id)), ...(r.plain && { plain: true as const }), ...(r.repost && !inside && (passed.has(String(r.repost)) ? { repost: passed.get(String(r.repost)) } : { gone: true as const })),
@@ -144,6 +146,7 @@ export async function feed(user: ReadyUser, q: FeedQuery, passedOn = true): Prom
   if (q.tag) match.tags = q.tag.toLowerCase().slice(0, 30);
   if (q.kind) match.kind = q.kind === "talk" ? { $in: [null, "talk"] } : q.kind;
   if (q.tab === "placement") match.kind = "placement";
+  if (q.tab === "ideas") { match.kind = "reflection"; if (q.domain) match["reflection.domain"] = q.domain; }
   if (q.tab === "picks") { match.kind = "pick"; if (q.type) match["pick.type"] = q.type; }
   if (!q.by && q.tab !== "picks" && q.tab !== "saved") Object.assign(match, NOT_QUIET);
   // Recommendations have a tab of their own on a profile.

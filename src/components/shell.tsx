@@ -35,13 +35,13 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
-  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
-  management_plus: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  management_plus: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER, AETHRIA]],
-    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/telegram", "Telegram", Send], ["/admin/youtube", "YouTube", Film], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
+    ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/telegram", "Telegram", Send], ["/admin/youtube", "YouTube", Film], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */

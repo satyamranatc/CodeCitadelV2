@@ -11,6 +11,7 @@ import { addName, callsAethria, cutAt, namedIn, type Mention } from "@/lib/menti
 import { mix } from "@/lib/mix";
 import { videoOf } from "@/lib/courses";
 import { cleanLink, guessType, LIMIT, linkProblem, needsLink, PICK, PICKS, type PickMeta, type PickType } from "@/lib/picks";
+import { DOMAIN_META, extractReflectionBody, type ReflectionMeta } from "@/lib/reflections";
 import { inviteFor, kindFor, KINDS, PUBLIC_KINDS, tagsFor } from "@/lib/post-kinds";
 import { extractFirstLink, hasFormattingSyntax, MAX_POST_IMAGES, safeHttpUrl, tokenizeInline, youtubeId } from "@/lib/post-format";
 import type { PostKind, Role, SocialLinks } from "@/lib/types";
@@ -424,6 +425,81 @@ function PickBox({ start, onPosted }: { start?: PickType; onPosted: (p: PostView
 }
 
 const aKind = (t: PickType) => (t === "pdf" ? "a PDF" : `a ${PICK[t].name.toLowerCase()}`);
+
+/** Editorial card for Aethria's "Ideas Worth Thinking About" intellectual reflections. */
+function ReflectionView({ reflection, text }: { reflection: ReflectionMeta; text: string }) {
+  const domain = DOMAIN_META[reflection.domain];
+  const body = extractReflectionBody(text, reflection);
+  const SourceIcon = reflection.sourceType !== "resource" && reflection.sourceType in PICK_ICON ? PICK_ICON[reflection.sourceType as PickType] : Book;
+  const sourceLabel = reflection.sourceType !== "resource" && reflection.sourceType in PICK ? PICK[reflection.sourceType as PickType].name : "Resource";
+  const safeExternal = reflection.sourceLink ? cleanLink(reflection.sourceLink) : null;
+  return (
+    <div className="mx-3 mb-2 overflow-hidden rounded-2xl border border-line bg-surface sm:mx-4">
+      <div className="border-b border-line/70 bg-sunken/45 px-4 py-2.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href={`/community?tab=ideas&domain=${reflection.domain}`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong transition-colors hover:bg-brand-soft/80"
+          >
+            <span>{domain.name}</span>
+          </Link>
+          <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[0.72rem] font-medium text-muted">
+            {reflection.label}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-3.5 px-4 py-4 sm:px-5 sm:py-5">
+        <h2 className="text-[1.15rem]! leading-snug font-semibold tracking-tight text-ink sm:text-xl!">
+          {reflection.title}
+        </h2>
+        <div className="space-y-3 text-[0.97rem] leading-relaxed text-ink/90 whitespace-pre-line">
+          {body}
+        </div>
+        {reflection.question && (
+          <div className="rounded-xl border-l-2 border-brand bg-brand-soft/45 px-3.5 py-2.5">
+            <p className="text-[0.72rem] font-semibold tracking-wide text-brand-strong uppercase">Question to consider</p>
+            <p className="mt-1 text-[0.94rem] leading-snug font-medium text-ink">{reflection.question}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-line/70 bg-sunken/35 px-4 py-3 sm:px-5">
+        <div className="flex items-start gap-2.5">
+          <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-brand-strong">
+            <SourceIcon className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted">
+              <span className="font-medium text-ink">{reflection.sourceTitle}</span>
+              <span aria-hidden> · </span>
+              <span>{sourceLabel}</span>
+            </p>
+            {reflection.connection && (
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">{reflection.connection}</p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+              {reflection.sourcePostId && (
+                <Link href={`/community/${reflection.sourcePostId}`} className="text-brand-strong hover:underline">
+                  Explore recommendation
+                </Link>
+              )}
+              {safeExternal && (
+                <a href={safeExternal} target="_blank" rel="noopener noreferrer nofollow ugc" className="inline-flex items-center gap-1 text-brand-strong hover:underline">
+                  <span>Open source</span>
+                  <ExternalLink className="size-3.5" aria-hidden />
+                </a>
+              )}
+              <Link href={`/community?tab=ideas&domain=${reflection.domain}`} className="text-muted hover:text-ink hover:underline">
+                More in {domain.short}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 /**
  * What is recommended, set on a warm shelf of its own so it never looks like an ordinary post: a tall poster or cover beside the
  * words, or a wide picture above them. YouTube gives a picture, and nothing of YouTube's runs until someone presses play.
@@ -674,13 +750,13 @@ function JoinGroup({ id, joined }: { id: string; joined: boolean }) {
 }
 const quietly = (on: boolean) => cx("inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold transition-colors", on ? "text-muted hover:text-ink" : "text-brand-strong hover:underline");
 
-const TONE: Record<PostKind, string> = { talk: "", built: "text-brand-strong", found: "text-gold", help: "text-danger", win: "text-warn", placement: "text-brand-strong", pick: "text-gold" };
+const TONE: Record<PostKind, string> = { talk: "", built: "text-brand-strong", found: "text-gold", help: "text-danger", win: "text-warn", placement: "text-brand-strong", pick: "text-gold", reflection: "text-brand-strong" };
 /** What a post passes on: small, framed, and one tap from the real one. */
 function Quoted({ post }: { post: PostView }) {
   return (
     <Link href={`/community/${post.id}`} className="mx-4 mt-2 mb-2 block overflow-hidden rounded-2xl border border-line transition-colors hover:border-brand-mid hover:bg-brand-soft/30">
       <span className="flex items-center gap-2 px-3.5 pt-3 text-sm"><Avatar name={post.author.name} photo={post.author.photo} className="size-6 text-[0.625rem]" /><strong className="truncate font-semibold">{post.author.name}</strong><span className="shrink-0 text-muted">{fmtAgo(post.at)}</span></span>
-      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.pick?.title ?? (post.text || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
+      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.reflection?.title ?? post.pick?.title ?? (post.text || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
       {post.code && <span className="block max-h-24 overflow-hidden bg-[#1e1b4b] px-3.5 py-2.5 font-mono text-sm leading-relaxed whitespace-pre text-[#e0e7ff]">{post.code.slice(0, 300)}</span>}
     </Link>
   );
@@ -707,7 +783,7 @@ function RepostButton({ post, className }: { post: PostView; className: string }
   );
 }
 /** Every post of this kind. Recommendations have their own section. */
-const kindHref = (k: PostKind) => (k === "pick" ? "/community?tab=picks" : `/community?kind=${k}`);
+const kindHref = (k: PostKind) => (k === "pick" ? "/community?tab=picks" : k === "reflection" ? "/community?tab=ideas" : `/community?kind=${k}`);
 /** A repost is the post itself, with who passed it on written above. */
 export function PostCard(p: Parameters<typeof Card>[0]) {
   const { post } = p; if (!post.plain || !post.repost) return <Card {...p} />;
@@ -720,10 +796,10 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
   const { save, written, popup } = useLikeNudge(post, Boolean(whole), card), replies = post.replies + written;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => save(next.on)), [hit, setHit] = useState(0);
   const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
-  const yt = youtubeId(post.text), link = post.pick ? null : extractFirstLink(post.text);
+  const yt = youtubeId(post.text), link = post.pick || post.reflection ? null : extractFirstLink(post.text);
   const hasMedia = Boolean(post.image || post.images?.length);
-  const isWall = !post.repost && !post.gone && !hasMedia && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
-  const words = Boolean(post.text && !isWall && !post.pick);
+  const isWall = !post.repost && !post.gone && !hasMedia && !post.code && !yt && !link && !post.placement && !post.reflection && post.text.length <= SHORT;
+  const words = Boolean(post.text && !isWall && !post.pick && !post.reflection);
   const mark = "inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-[color,background-color,scale] hover:bg-sunken active:scale-95 [&_svg]:size-5.5";
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
   return (
@@ -757,7 +833,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
           {post.placement.subject && <Link href={`/community?tab=placement&subject=${encodeURIComponent(post.placement.subject)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3.5 text-sm font-medium hover:underline">{post.placement.subject}</Link>}
         </p>
       )}
-      {post.pick ? <PickView key={post.pick.link} pick={post.pick} image={post.image} eager={whole || eager} /> : (post.repost || post.gone) && !post.image && !post.code && !yt ? null : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
+      {post.reflection ? <ReflectionView reflection={post.reflection} text={post.text} /> : post.pick ? <PickView key={post.pick.link} pick={post.pick} image={post.image} eager={whole || eager} /> : (post.repost || post.gone) && !post.image && !post.code && !yt ? null : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
       {(words || link || post.placement?.link || extraTags.length > 0) && (
         <div className={cx("px-4", (post.image || post.code || yt) && !post.pick ? "pt-3 pb-1" : "pt-1 pb-2")}>
           {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} mentions={post.mentions} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
@@ -794,6 +870,7 @@ function Tile({ post: given }: { post: PostView }) {
     <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${post.text.slice(0, 60) || (post.image ? (post.image.video ? "a video" : "a photo") : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
       {post.image ? <Picture image={post.image} alt="" sizes="(min-width: 640px) 192px, 33vw" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
         : post.code ? <pre className="size-full overflow-hidden bg-[#1e1b4b] p-3 font-mono text-[0.625rem] leading-relaxed text-[#e0e7ff] sm:text-xs">{post.code.slice(0, 400)}</pre>
+        : post.reflection ? <span className="flex size-full flex-col items-center justify-center gap-1.5 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="text-[0.68rem] font-semibold tracking-wide text-brand-strong uppercase">{DOMAIN_META[post.reflection.domain].short}</span><span className="line-clamp-4">{post.reflection.title}</span></span>
         : post.pick ? <span className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base">{(() => { const I = PICK_ICON[post.pick.type]; return <I className="size-6 shrink-0 text-muted" aria-label={PICK[post.pick.type].name} />; })()}<span className="line-clamp-4">{post.pick.title}</span></span>
         : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{post.text}</span></span>}
       {post.image?.video && <span aria-hidden className="absolute top-2 left-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Play filled className="size-4" /></span>}

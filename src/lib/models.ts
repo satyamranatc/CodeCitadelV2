@@ -3,6 +3,7 @@ import "server-only";
 import mongoose, { Schema, type Model } from "mongoose";
 import { NEWS_KIND_IDS } from "./announcement";
 import { PICKS } from "./picks";
+import { ATTRIBUTION_LABELS, REFLECTION_DOMAINS } from "./reflections";
 import type * as T from "./types";
 
 /**
@@ -358,14 +359,61 @@ export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new S
 
 /* Community. `likes`, `saves` and `reports` hold user ids, so one atomic $addToSet can never count anyone twice. */
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
-  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement", "pick"], default: "talk" }, text: { ...str(), maxlength: 1000 }, mentions, code: { ...str(), maxlength: 4000 }, tags: [String],
+  author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement", "pick", "reflection"], default: "talk" }, text: { ...str(), maxlength: 1000 }, mentions, code: { ...str(), maxlength: 4000 }, tags: [String],
   image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean, /** Seconds. Set when it is a video, and then the picture is its first moment. */ video: Number }, noId), default: null },
   images: { type: [new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean }, noId)], default: undefined },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
   placement: { type: new Schema({ company: str(), subject: str(), link: str() }, noId), default: null },
   pick: { type: new Schema({ type: { type: String, enum: PICKS }, title: str(), link: str(), why: str() }, noId), default: null },
+  reflection: {
+    type: new Schema({
+      title: str(),
+      domain: { type: String, enum: REFLECTION_DOMAINS },
+      label: { type: String, enum: ATTRIBUTION_LABELS },
+      sourceTitle: str(),
+      sourceType: str(),
+      sourcePostId: str(),
+      sourceLink: str(),
+      connection: str(),
+      question: str(),
+    }, noId),
+    default: null,
+  },
   repost: { type: Ref, default: undefined }, plain: { type: Boolean, default: undefined }, reposts: { type: Number, default: undefined }, quiet: { type: Boolean, default: undefined },
 }, timestamps), "communityposts");
+
+/** Admin settings for Aethria's "Ideas Worth Thinking About" intellectual reflections. */
+export const ReflectionConfig = model<T.ReflectionConfigDoc>("ReflectionConfig", new Schema({
+  _id: String,
+  enabled: { type: Boolean, default: true },
+  maxPerDay: { type: Number, default: 1 },
+  minGapHours: { type: Number, default: 18 },
+  moderationMode: { type: Boolean, default: false },
+  enabledDomains: { type: [String], default: [...REFLECTION_DOMAINS] },
+  updatedBy: { type: Ref, default: null },
+}, timestamps), "reflectionconfig");
+
+/** Audit trail, duplicate guard, and moderation preview queue for Aethria's intellectual reflections. */
+export const ReflectionRun = model<T.ReflectionRunDoc>("ReflectionRun", new Schema({
+  status: { type: String, enum: ["published", "pending", "rejected", "failed", "disabled"], required: true },
+  sourcePostId: { type: Ref, default: null },
+  sourceTitle: str(),
+  sourceType: str(),
+  sourceAuthorId: { type: Ref, default: null },
+  sourceLink: str(),
+  domain: { type: String, enum: REFLECTION_DOMAINS, required: true },
+  label: { type: String, enum: ATTRIBUTION_LABELS, default: "Original Reflection" },
+  title: str(),
+  reflection: str(),
+  connection: str(),
+  question: str(),
+  tags: [String],
+  postId: { type: Ref, default: null },
+  validationIssues: [String],
+  error: str(),
+  triggeredBy: { type: String, enum: ["schedule", "admin"], default: "schedule" },
+  publishedAt: { type: Date, default: null },
+}, timestamps), "reflectionruns");
 /** Another app sharing this database saves its own kind of post here, with `content` in place of `text`. Every list of posts asks for this, so only ours are read. */
 export const OUR_POST = { text: { $type: "string" as const }, plain: { $ne: true } };
 /** The same, with reposts that have no words of their own. Only the feed shows those: nobody wrote anything, so nothing else counts them as a post. */
