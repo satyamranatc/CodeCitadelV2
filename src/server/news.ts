@@ -2,9 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { askGroq, groqConfigured } from "@/lib/ai";
 import { badWord } from "@/lib/clean-words";
+import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { News } from "@/lib/models";
-import { choose, DOMAINS, FEEDS, grounded, readNews, type Domain, type Chosen } from "@/lib/news";
+import { choose, DOMAINS, FEEDS, grounded, NEWS_HOUR_WINDOW_MS, pickNewsOfTheHour, readNews, type Domain, type Chosen } from "@/lib/news";
+import { rateLimit } from "@/lib/rate-limit";
 import type { NewsDoc } from "@/lib/types";
 import { tidy } from "@/lib/aethria";
 
@@ -55,8 +57,37 @@ export const markPosted = (id: string) => News.updateOne({ _id: id }, { $set: { 
 
 export const NEWS_PAGE = 20;
 export interface NewsView { url: string; domain: Domain; title: string; summary: string; why: string; from: string; official: boolean; also: { from: string; url: string }[]; at: string }
+const toView = (r: NewsDoc): NewsView => ({ url: r._id, domain: r.domain as Domain, title: r.title, summary: r.summary, why: r.why, from: r.from, official: r.official, also: r.also.map(({ from, url }) => ({ from, url })), at: new Date(r.at).toISOString() });
+
 export async function newsFor(domain: Domain | null, page: number): Promise<{ list: NewsView[]; more: boolean }> {
   await connectDb();
   const rows = await News.find(domain ? { domain } : {}).sort({ at: -1, _id: 1 }).skip(page * NEWS_PAGE).limit(NEWS_PAGE + 1).select("-notes").lean<NewsDoc[]>();
-  return { more: rows.length > NEWS_PAGE, list: rows.slice(0, NEWS_PAGE).map((r) => ({ url: r._id, domain: r.domain as Domain, title: r.title, summary: r.summary, why: r.why, from: r.from, official: r.official, also: r.also.map(({ from, url }) => ({ from, url })), at: new Date(r.at).toISOString() })) };
+  return { more: rows.length > NEWS_PAGE, list: rows.slice(0, NEWS_PAGE).map(toView) };
+}
+
+export interface HourlyNews { story: NewsView; inWindow: boolean }
+
+/** Peak, most important tech story from the last 2 hours (falling back gracefully to the top recent story if quiet). */
+export async function newsOfTheHour(): Promise<HourlyNews | null> {
+  return cached("news:hour", 300_000, async () => {
+    await connectDb();
+    const rows = await News.find({}).sort({ found: -1, at: -1 }).limit(40).select("-notes").lean<NewsDoc[]>();
+    const picked = pickNewsOfTheHour(rows);
+    return picked ? { story: toView(picked.item), inWindow: picked.inWindow } : null;
+  });
+}
+
+/** Keeps the 2-hour News of the Hour pool fresh in the background without blocking dashboard loads (at most once every 2 hours). */
+export async function maybeRefreshHourlyNews() {
+  if (!groqConfigured()) return;
+  try {
+    await connectDb();
+    const fresh = await News.exists({ found: { $gt: new Date(Date.now() - NEWS_HOUR_WINDOW_MS) } });
+    if (fresh) return;
+    const allowed = await rateLimit("news-hourly", "all", 1, Math.round(NEWS_HOUR_WINDOW_MS / 1000)).then(() => true, () => false);
+    if (!allowed) return;
+    await gatherNews();
+  } catch (err) {
+    console.warn("[news-hour]", err instanceof Error ? err.message : String(err));
+  }
 }

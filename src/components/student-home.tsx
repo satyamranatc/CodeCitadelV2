@@ -1,19 +1,24 @@
 import type { ReactNode } from "react";
 import { span, WEEKDAYS } from "@/lib/attendance";
 import { FULL, progressOf, stoodAt } from "@/lib/citadel";
-import { dayParts, fmtDateTime, initials, plural } from "@/lib/format";
+import { dayParts, fmtAgo, fmtDateTime, initials, plural } from "@/lib/format";
 import { spent } from "@/lib/labs";
+import { domainOf } from "@/lib/news";
+import type { NewsVibe } from "@/lib/news-vibe";
+import type { HourlyNews } from "@/server/news";
 import type { Course, MonthDay, NextUp, Soon } from "@/server/student-home";
 import { MyCitadel } from "./my-citadel";
-import { colorOf, Cover } from "./cover";
-import { ArrowRight } from "./icons";
+import { colorOf } from "./cover";
+import { HeroVibeCover } from "./hero-vibe";
+import { ArrowRight, ExternalLink } from "./icons";
 import Link from "./link";
+import { RoadArt } from "./roadmap-art";
 import { Badge, buttonClass, cx, DateTile, LiveDot, Meter, Panel, Ring } from "./ui";
 
 /** The one thing to do next, with something beside it. Where the card itself is narrow, that something goes below. */
-export function Hero({ next, children }: { next: NextUp; children: ReactNode }) {
+export function Hero({ next, vibe, children }: { next: NextUp; vibe?: NewsVibe | null; children: ReactNode }) {
   return (
-    <div className="@container grid"><Cover id="brand" className="grid items-center gap-x-4 rounded-3xl @xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:grid-cols-[minmax(0,1fr)_15.5rem]">
+    <div className="@container grid"><HeroVibeCover id="brand" vibe={vibe} className="grid items-center gap-x-4 rounded-3xl @xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:grid-cols-[minmax(0,1fr)_15.5rem]">
       <div className="flex h-full w-full flex-col items-start justify-center p-6 @xl:py-9 @xl:pr-0 @xl:pl-9">
         <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium">{next.live && <LiveDot />}{next.label}</p>
         <h2 className="mt-4 text-[1.75rem] leading-tight break-words @xl:text-[2.125rem]">{next.title}</h2>
@@ -23,14 +28,14 @@ export function Hero({ next, children }: { next: NextUp; children: ReactNode }) 
       <div className="px-6 pb-6 text-center @max-xl:flex @max-xl:items-center @max-xl:gap-5 @max-xl:self-end @max-xl:border-t @max-xl:border-white/20 @max-xl:pt-5 @max-xl:text-left @xl:py-6 @xl:pr-8 @xl:pl-0">
         {children}
       </div>
-    </Cover></div>
+    </HeroVibeCover></div>
   );
 }
 /** A student's next step, beside the citadel they are building. */
-export function NextStep({ next, blocks, seen, me }: { next: NextUp; blocks: number; /** How many blocks this device has shown before. */ seen: number | null; me: string }) {
+export function NextStep({ next, blocks, seen, me, vibe }: { next: NextUp; blocks: number; /** How many blocks this device has shown before. */ seen: number | null; me: string; vibe?: NewsVibe | null }) {
   const c = progressOf(blocks), fresh = c.built - stoodAt(blocks, seen);
   return (
-    <Hero next={next}>
+    <Hero next={next} vibe={vibe}>
         <MyCitadel blocks={blocks} seen={seen} me={me} className="mx-auto w-full @max-xl:mx-0 @max-xl:w-28 @max-xl:shrink-0" />
         <p className="leading-snug @xl:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">{fresh ? `${plural(fresh, "new block")} since your last visit.` : "Each class, exam and coding day adds one."}</span></p>
     </Hero>
@@ -89,5 +94,59 @@ export function ComingUp({ items }: { items: Soon[] }) {
     <Panel className="overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-base!">Coming up</h2>{items.length ? <ul className="pb-2">{items.slice(0, 4).map((x) => (
       <li key={x.href}><Link href={x.href} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken"><DateTile date={x.at} /><span className="min-w-0 flex-1 leading-snug"><span className="line-clamp-2 font-medium break-words">{x.title}</span><span className="text-sm text-muted">{x.kind}{x.at && `, ${x.what} ${fmtDateTime(x.at)}`}</span></span>{x.urgent && <Badge tone={x.urgent === "Late" ? "danger" : "brand"}>{x.urgent}</Badge>}</Link></li>
     ))}</ul> : <p className="px-5 pb-5 text-muted">Nothing else is due. Enjoy the quiet.</p>}</Panel>
+  );
+}
+
+/** The single peak, most important tech story from the last 2 hours, linked straight to the Tech news page. */
+export function NewsOfTheHour({ item }: { item: HourlyNews | null }) {
+  if (!item) {
+    return (
+      <Panel className="flex flex-col justify-between overflow-hidden p-5">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base!">News of the hour</h2>
+            <Link href="/news" className="text-sm font-medium text-brand-strong hover:underline">All news</Link>
+          </div>
+          <p className="mt-2 text-sm text-muted">Aethria scans trusted tech newsrooms for the top story of the last 2 hours. Check back shortly.</p>
+        </div>
+        <Link href="/news" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-strong hover:underline">Open Tech news<ArrowRight className="size-4" aria-hidden /></Link>
+      </Panel>
+    );
+  }
+  const { story, inWindow } = item;
+  const d = domainOf(story.domain);
+  const sources = story.also.length + 1;
+  return (
+    <Panel className="flex flex-col overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
+        <h2 className="flex items-center gap-2 text-base!">{inWindow && <LiveDot />}News of the hour</h2>
+        <Link href="/news" className="text-sm font-medium text-brand-strong hover:underline">All news</Link>
+      </div>
+      <Link href={`/news?about=${story.domain}`} className="group block flex-1 px-5 py-2 transition-colors hover:bg-sunken">
+        <div className="flex items-center gap-2.5">
+          <RoadArt name={d.art} className="size-9 shrink-0" />
+          <div className="min-w-0 leading-tight">
+            <span className="block truncate text-xs font-medium text-muted">{d.name}</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+              {inWindow && <Badge tone="brand">Last 2 hrs</Badge>}
+              {!inWindow && (story.official ? <Badge tone="brand">Official</Badge> : sources > 1 && <Badge tone="brand">{sources} sites</Badge>)}
+              <span>{fmtAgo(story.at)}</span>
+            </span>
+          </div>
+        </div>
+        <h3 className="mt-3 line-clamp-3 text-[1rem] leading-snug font-semibold break-words group-hover:text-brand-strong">{story.title}</h3>
+        <p className="mt-1.5 line-clamp-3 text-sm leading-snug text-muted">{story.summary}</p>
+        {story.why && <p className="mt-2 line-clamp-2 text-xs leading-snug text-muted"><span className="font-medium text-ink">Why it matters: </span>{story.why}</p>}
+      </Link>
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-line px-5 py-2.5 text-sm">
+        <a href={story.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 truncate font-medium text-brand-strong hover:underline">
+          <span className="truncate">{story.from}</span>
+          <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+        </a>
+        <Link href="/news" className="inline-flex shrink-0 items-center gap-1 font-medium text-muted hover:text-ink">
+          More<ArrowRight aria-hidden className="size-3.5" />
+        </Link>
+      </div>
+    </Panel>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { JoinClass, NewClass } from "@/components/class-forms";
 import { ClassList } from "@/components/class-list";
 import { Feed } from "@/components/community";
@@ -11,12 +12,13 @@ import { ManagementHome } from "@/components/management-dashboard";
 import Link from "@/components/link";
 import { RollHome } from "@/components/roll-call";
 import { Shortcuts } from "@/components/shortcuts";
-import { ComingUp, Courses, Hero, Month, NextStep, Progress } from "@/components/student-home";
+import { ComingUp, Courses, Hero, Month, NewsOfTheHour, NextStep, Progress } from "@/components/student-home";
 import { Today } from "@/components/timetable";
 import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Row, Section } from "@/components/ui";
 import { ClosedPage } from "@/components/wrong-link";
 import { readSeen, SEEN_COOKIE } from "@/lib/citadel";
 import { fmtDateTime, plural } from "@/lib/format";
+import { vibeForNews } from "@/lib/news-vibe";
 import { isLearnerRole, isManagementRole } from "@/lib/rbac";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
 import { subjectOptions, teacherOptions } from "@/server/classes";
@@ -24,6 +26,7 @@ import { missing, today } from "@/server/attendance";
 import { around, feed, inExam } from "@/server/community";
 import { studentHome, teacherHome } from "@/server/dashboard";
 import { insightsFor, studentCards } from "@/server/home";
+import { maybeRefreshHourlyNews, newsOfTheHour } from "@/server/news";
 import { readyPlans } from "@/server/plan";
 import { studentBoard, teacherNext } from "@/server/student-home";
 import { examsTaught } from "@/server/taught";
@@ -41,11 +44,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {
-  // The community part doesn't need the classes, so both halves are read side by side.
-  const [[closed, first, member], [home, board, cards]] = await Promise.all([
+  // The community part doesn't need the classes, so all sections load side by side.
+  const [[closed, first, member], [home, board, cards], hourlyNews] = await Promise.all([
     inExam(user).then((closed) => Promise.all([closed, closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)] as const)),
     studentHome(user).then((home) => Promise.all([home, today(home.classes).then((now) => studentBoard(user, home, now)), studentCards(user, home)] as const)),
+    newsOfTheHour(),
   ]), { classes, marked } = home;
+  after(() => maybeRefreshHourlyNews());
   const marks = marked.length ? { average: marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length, of: marked.length } : null;
   const seen = readSeen((await cookies()).get(SEEN_COOKIE)?.value, user.id);
   const side = "grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]";
@@ -55,12 +60,16 @@ async function StudentHome({ user }: { user: ReadyUser }) {
     <>
       <PageHeader title={greeting(user.name)} lead={`${board.day}. ${board.lead}`}>{classes.length > 0 && <JoinClass variant="secondary" />}</PageHeader>
       <RollHome live={classes.some((c) => c.live)} />
-      {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <div className={side}><NextStep next={board.next} blocks={board.blocks} seen={seen} me={user.id} /><ComingUp items={board.soon} /></div>}
+      <div className={side}>
+        {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <NextStep next={board.next} blocks={board.blocks} seen={seen} me={user.id} vibe={hourlyNews ? vibeForNews(hourlyNews.story) : null} />}
+        <NewsOfTheHour item={hourlyNews} />
+      </div>
       <Shortcuts role={user.role} className="mt-5" />
       {/* On a wide screen the news moves up beside the right column. On a phone, classes and progress come before it. */}
       <div className={`${side} mt-5 lg:grid-rows-[auto_1fr]`}>
         {classes.length > 0 && <Courses items={board.courses} />}
         <div className="space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {classes.length > 0 && <ComingUp items={board.soon} />}
           <Progress marks={marks} came={board.came} attendance={classes.length === 1 ? `/classes/${classes[0]!.id}/attendance` : "/classes"} coding={board.coding} />
           <InstagramCard />
           <aside className="space-y-5 max-lg:hidden lg:sticky lg:top-9">

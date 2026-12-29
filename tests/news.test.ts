@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { choose, DOMAINS, FEEDS, grounded, noNewNumbers, readNews, sameStory, type Found } from "@/lib/news";
+import { choose, DOMAINS, FEEDS, grounded, noNewNumbers, pickNewsOfTheHour, readNews, sameStory, type Found } from "@/lib/news";
 const now = Date.parse("2026-12-22T12:00:00Z"), feed = { domain: "web", url: "", site: "web.dev", name: "web.dev" } as const;
 const item = (link: string, title = "How &amp; why a page loads", about = "An explanation that is long enough to be worth retelling to students, with something in it.", date = "Tue, 22 Dec 2026 05:40:00 GMT") => `<item><title><![CDATA[ ${title} ]]></title><description><![CDATA[<p>${about}</p>]]></description><link>${link}</link><pubDate>${date}</pubDate></item>`;
 const story = (p: Partial<Found>): Found => ({ domain: "ai", title: "A new open model runs on small phones", about: "x".repeat(200), url: "https://a.example/1", from: "A", official: false, at: now - 3600_000, ...p });
@@ -31,4 +31,29 @@ test("a number or a name that the source doesn't have is caught", () => {
 test("every domain has at least three places to read, all on https", () => {
   for (const d of DOMAINS) expect(FEEDS.filter((f) => f.domain === d.id).length, d.id).toBeGreaterThanOrEqual(3);
   for (const f of FEEDS) expect(f.url).toMatch(/^https:\/\//);
+});
+test("news of the hour picks the peak story from the last 2 hours, falling back gracefully when quiet", () => {
+  const mk = (id: string, atOffsetMs: number, opts: { official?: boolean; also?: number; foundOffsetMs?: number; why?: string } = {}) => ({
+    id,
+    official: Boolean(opts.official),
+    also: Array.from({ length: opts.also ?? 0 }, (_, i) => ({ from: `S${i}` })),
+    why: opts.why ?? "",
+    at: new Date(now - atOffsetMs).toISOString(),
+    found: new Date(now - (opts.foundOffsetMs ?? atOffsetMs)).toISOString(),
+  });
+  // Within the last 2 hours, the major multi-source official story beats a slightly newer single-source note
+  const picked = pickNewsOfTheHour([
+    mk("newer-small", 20 * 60_000),
+    mk("peak-2h", 90 * 60_000, { official: true, also: 2, why: "Update today." }),
+    mk("older-huge", 5 * 3_600_000, { official: true, also: 5 }),
+  ], now);
+  expect(picked).toMatchObject({ inWindow: true, item: { id: "peak-2h" } });
+
+  // When nothing arrived in the last 2 hours, it falls back to the strongest recent story and flags inWindow: false
+  const fallback = pickNewsOfTheHour([
+    mk("old-plain", 4 * 3_600_000),
+    mk("old-peak", 6 * 3_600_000, { official: true, also: 3 }),
+  ], now);
+  expect(fallback).toMatchObject({ inWindow: false, item: { id: "old-peak" } });
+  expect(pickNewsOfTheHour([], now)).toBeNull();
 });

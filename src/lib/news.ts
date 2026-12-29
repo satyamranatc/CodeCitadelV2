@@ -77,3 +77,34 @@ export function grounded(said: string, source: string) {
 }
 /** For looser writing, such as a post in Hinglish: names may differ, but a figure may not be made up. */
 export const noNewNumbers = (said: string, source: string) => grounded((said.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[.,]$/, "")).join(" "), source);
+
+/** Window for "News of the hour" on the student dashboard: the last two hours. */
+export const NEWS_HOUR_WINDOW_MS = 2 * 3_600_000;
+
+export interface RankableNews {
+  official: boolean;
+  also: readonly unknown[];
+  why?: string;
+  at: string | Date | number;
+  found?: string | Date | number;
+}
+
+/**
+ * Picks the peak, most important tech story for "News of the hour":
+ * 1. Prefer stories published or picked up within the last 2 hours.
+ * 2. Within that window (or the broader fallback pool if the last 2 hours were quiet),
+ *    rank by multi-newsroom coverage, official primary source, actionable takeaway, and freshness.
+ */
+export function pickNewsOfTheHour<T extends RankableNews>(items: readonly T[], now = Date.now()): { item: T; inWindow: boolean } | null {
+  if (!items.length) return null;
+  const ts = (v: string | Date | number | undefined) => (v === undefined ? 0 : typeof v === "number" ? v : +new Date(v));
+  const recent = items.filter((s) => now - Math.max(ts(s.at), ts(s.found)) <= NEWS_HOUR_WINDOW_MS);
+  const inWindow = recent.length > 0;
+  const pool = inWindow ? recent : items;
+  const score = (s: T) => {
+    const ageHours = Math.max(0, (now - ts(s.at)) / 3_600_000);
+    return s.also.length * 3 + (s.official ? 2 : 0) + (s.why ? 0.5 : 0) - ageHours * (inWindow ? 0.25 : 0.08);
+  };
+  const best = [...pool].sort((a, b) => score(b) - score(a) || ts(b.at) - ts(a.at))[0]!;
+  return { item: best, inWindow };
+}

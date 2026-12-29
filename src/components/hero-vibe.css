@@ -1,0 +1,49 @@
+/* Aethria mascot tap-to-transform vibe effect on the student dashboard Hero card. */
+
+@keyframes vibe-swoop-in {
+  0% { opacity: 0; transform: translate3d(54px, -42px, 0) scale(0.55) rotate(14deg); }
+  65% { opacity: 1; transform: translate3d(-4px, 4px, 0) scale(1.04) rotate(-5deg); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes vibe-tap-boop {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  38% { transform: translate3d(-6px, 14px, 0) scale(1.08, 0.9) rotate(-10deg); }
+  70% { transform: translate3d(2px, -9px, 0) scale(0.96, 1.07) rotate(6deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes vibe-swoop-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  30% { opacity: 1; transform: translate3d(-6px, 4px, 0) scale(1.04) rotate(-6deg); }
+  100% { opacity: 0; transform: translate3d(62px, -48px, 0) scale(0.5) rotate(18deg); }
+}
+
+@keyframes vibe-wash-bloom {
+  0% { clip-path: circle(0% at 62% 24%); }
+  100% { clip-path: circle(155% at 62% 24%); }
+}
+
+@keyframes vibe-ring {
+  0% { opacity: 0.92; transform: translate(-50%, -50%) scale(0.18); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); }
+}
+
+@keyframes vibe-spark {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.5); }
+  75% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(1.1); }
+}
+
+.vibe-aethria-in { animation: vibe-swoop-in 680ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vibe-aethria-tap { animation: vibe-tap-boop 520ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.vibe-aethria-out { animation: vibe-swoop-out 620ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.vibe-wash-bloom { animation: vibe-wash-bloom 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vibe-ring { animation: vibe-ring 880ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vibe-spark { animation: vibe-spark 760ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vibe-aethria-in, .vibe-aethria-tap, .vibe-aethria-out, .vibe-wash-bloom, .vibe-ring, .vibe-spark {
+    animation: none !important;
+  }
+}
