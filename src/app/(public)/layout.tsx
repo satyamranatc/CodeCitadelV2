@@ -11,8 +11,8 @@ const READ = [["/practice", "Practice"], ["/notes", "Notes"]] as const;
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header data-shell className="sticky top-0 z-30 bg-bg pt-[env(safe-area-inset-top)] lg:static lg:bg-transparent"><div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-8 sm:py-4">
-        <Link href="/" className="inline-flex min-h-11 items-center"><Wordmark /></Link>
+      <header data-shell className="sticky top-0 z-30 bg-bg pt-[env(safe-area-inset-top)] lg:relative lg:bg-transparent"><div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-8 sm:py-4">
+        <Link href="/" className="relative isolate inline-flex min-h-11 items-center before:pointer-events-none before:absolute before:-inset-x-7 before:-inset-y-3 before:-z-10 before:rounded-full before:bg-[radial-gradient(closest-side,var(--bg)_58%,transparent_100%)] before:opacity-95"><Wordmark /></Link>
         <nav className="flex items-center gap-1">
           {READ.map(([href, name]) => <LinkButton key={href} href={href} variant="quiet" className="max-lg:hidden">{name}</LinkButton>)}
           <ThemeToggle /><WayIn />
