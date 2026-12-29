@@ -61,11 +61,24 @@ export interface RecordingLogEntry {
   lectureId?: string;
 }
 
+export type PendingPromptItem = Saved & { part: number; size: number };
+
 let stateMap: Record<string, UploadProgress> = {};
 let logsCache: RecordingLogEntry[] | null = null;
 let autoDeleteCache: boolean | null = null;
+let pendingPrompt: PendingPromptItem | null = null;
 const listeners = new Set<() => void>();
 const controllers = new Map<string, AbortController>();
+
+export function queueUploadPrompt(item: PendingPromptItem) {
+  pendingPrompt = item;
+  notify();
+}
+export function dismissUploadPrompt() {
+  if (!pendingPrompt) return;
+  pendingPrompt = null;
+  notify();
+}
 
 const notify = () => {
   for (const fn of [...listeners]) fn();
@@ -181,6 +194,7 @@ const EMPTY_LOGS: RecordingLogEntry[] = [];
 export const useUploads = () => useSyncExternalStore(subscribe, () => stateMap, () => EMPTY_MAP);
 export const useRecordingLogs = () => useSyncExternalStore(subscribe, readLogs, () => EMPTY_LOGS);
 export const useAutoDeleteAfterUpload = () => useSyncExternalStore(subscribe, getAutoDeleteAfterUpload, () => true);
+export const usePendingUploadPrompt = () => useSyncExternalStore(subscribe, () => pendingPrompt, () => null);
 
 export function pauseUpload(id: string) {
   controllers.get(id)?.abort();

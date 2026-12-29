@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { closeLive, reopenLive, useLiveDock, type LiveClass } from "./live-dock-store";
+import { RecordingTitlePrompt } from "./recording-title-prompt";
 import { X } from "./icons";
 import { cx } from "./ui";
 
@@ -22,7 +23,12 @@ const pipApi = () => (window as Window & { documentPictureInPicture?: PipApi }).
 export function LiveDock() {
   const { at } = useLiveDock();
   useEffect(reopenLive, []);
-  return at && <Docked key={`${at.sessionId}:${at.direct}`} at={at} />;
+  return (
+    <>
+      {at && <Docked key={`${at.sessionId}:${at.direct}`} at={at} />}
+      <RecordingTitlePrompt />
+    </>
+  );
 }
 
 /** Closing the window that floats over other apps is an answer: it never opens by itself again, until this person floats it again. */

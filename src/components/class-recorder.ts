@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { fileOf, fmtLength, FOLDER, holdOf, inParts, NET_GRACE_MS, noteOf, pickFormat, placeIn, readSaved, recordPlan, type Hold, type RecordPlan, type Saved } from "@/lib/class-recording";
+import { fileOf, FOLDER, holdOf, inParts, NET_GRACE_MS, noteOf, pickFormat, placeIn, readSaved, recordPlan, type Hold, type RecordPlan, type Saved } from "@/lib/class-recording";
 import type { WriterNews, WriterOrder } from "./class-recorder-worker";
 import { SENDS_NOTHING, taste, type Call, type Own } from "./live-call";
 import { dockSession, onDock, type LiveClass } from "./live-dock-store";
@@ -192,12 +192,11 @@ async function finish() {
   if (!job) window.removeEventListener("beforeunload", stay);
   show({ saving: false, ...(!job && { on: false, seconds: 0 }) });
   if (saved) {
-    toast.success(`Recording saved on this computer: ${fmtLength(saved.seconds)}.`, { description: "Uploading to YouTube (Unlisted) & adding to Lectures if connected.", duration: 10_000 });
     const all = await savedOf(saved.classId).catch(() => []);
     const matched = all.find((x) => x.id === saved.id) ?? { ...saved, part: 1, size: 0 };
-    void import("./youtube-uploader").then(({ recordSavedEvent, uploadRecording }) => {
+    void import("./youtube-uploader").then(({ queueUploadPrompt, recordSavedEvent }) => {
       recordSavedEvent(matched);
-      void uploadRecording(matched, { silentIfDisconnected: true });
+      queueUploadPrompt(matched);
     });
   }
 }
