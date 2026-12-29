@@ -125,7 +125,7 @@ function AppBar({ role }: { role: Role }) {
       <div className="flex h-14 items-center justify-between px-2">
         {back
           ? <Link href={back[0]} className="flex min-h-11 items-center gap-0.5 rounded-lg pr-3 font-medium text-brand-strong active:bg-brand-soft"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to </span>{back[1]}</Link>
-          : <Link href="/dashboard" aria-label="CodeCitadel home" className="flex min-h-11 items-center px-2"><Wordmark className="h-4.5" /></Link>}
+          : <Link href="/" aria-label="CodeCitadel landing page" className="flex min-h-11 items-center px-2"><Wordmark className="h-4.5" /></Link>}
         <ThemeToggle className="size-11!" />
       </div>
     </header>
@@ -164,7 +164,7 @@ function SideMenu({ folded, onFold, role, news, id, name, photo }: { folded: boo
   return (
     <aside data-shell className={cx("sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100dvh-1.5rem)] flex-col rounded-3xl border border-line bg-surface py-4 transition-[padding] duration-300 ease-out lg:flex print:hidden", folded ? "px-2.5" : "px-4")}>
       <button onClick={() => { setTip(null); onFold(); }} aria-expanded={!folded} aria-controls="side-menu" aria-label={folded ? "Open the menu" : "Fold the menu"} title={folded ? "Open the menu" : "Fold the menu"} className="absolute top-8 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-muted shadow-sm transition-colors before:absolute before:-inset-2 hover:border-brand hover:text-brand-strong"><ChevronLeft className={cx("size-4 transition-transform duration-300", folded && "rotate-180")} aria-hidden /></button>
-      <Link href="/dashboard" aria-label="CodeCitadel home" className="relative mb-5 flex min-h-11 items-center overflow-hidden px-4 pt-2"><span className={words}><Wordmark /></span><Image src="/icon.svg" alt="" width={32} height={32} unoptimized className={cx("absolute left-1/2 size-8 -translate-x-1/2 transition-[opacity,scale] duration-300", !folded && "scale-75 opacity-0")} /></Link>
+      <Link href="/" aria-label="CodeCitadel landing page" className="relative mb-5 flex min-h-11 items-center overflow-hidden px-4 pt-2"><span className={words}><Wordmark /></span><Image src="/icon.svg" alt="" width={32} height={32} unoptimized className={cx("absolute left-1/2 size-8 -translate-x-1/2 transition-[opacity,scale] duration-300", !folded && "scale-75 opacity-0")} /></Link>
       <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} news={news} folded={folded} tip={setTip} /></m.nav>
       {role !== "admin" && !isManagementRole(role) && !folded && <GetApp />}
       <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
