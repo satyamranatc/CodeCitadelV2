@@ -3,6 +3,7 @@ import type { ReadyUser } from "@/lib/session";
 import { connectDb } from "@/lib/db";
 import { dayKey, fmtAgo, fmtDay, plural } from "@/lib/format";
 import { langOf, spent } from "@/lib/labs";
+import { isManagementRole } from "@/lib/rbac";
 import { manage, manageLabs, type Area } from "@/server/manage";
 import { ArrowRight, ChevronLeft } from "./icons";
 import Link from "./link";
@@ -59,7 +60,7 @@ export async function ManageView({ user, area, path, sp, thing }: { user: ReadyU
 /** Labs for teachers: the last 30 days of coding, and the coding problems they gave. */
 export async function LabsReport({ user, sp }: { user: ReadyUser; sp: Query }) {
   await connectDb();
-  const cls = classIn(sp), looks = user.role === "management", idle = sp.show === "idle", m = await manageLabs(user, cls), all = m.rows.length, today = dayKey(new Date()), coded = m.rows.filter((r) => r.days > 0).length, rows = idle ? m.rows.filter((r) => !r.days) : m.rows, most = Math.max(1, ...m.langs.map((l) => l.seconds)), shown = sp.all === "1" ? rows : rows.slice(0, FIRST);
+  const cls = classIn(sp), looks = isManagementRole(user.role), idle = sp.show === "idle", m = await manageLabs(user, cls), all = m.rows.length, today = dayKey(new Date()), coded = m.rows.filter((r) => r.days > 0).length, rows = idle ? m.rows.filter((r) => !r.days) : m.rows, most = Math.max(1, ...m.langs.map((l) => l.seconds)), shown = sp.all === "1" ? rows : rows.slice(0, FIRST);
   const url = (c: string, q: boolean) => { const x = new URLSearchParams({ ...(c && { class: c }), ...(q && { show: "idle" }) }).toString(); return x ? `/labs?${x}` : "/labs"; }, when = (d: string | null) => (!d ? "Not in 30 days" : d === today ? "Today" : fmtDay(d));
   if (!all && !cls) return <NoStudents />;
   return (

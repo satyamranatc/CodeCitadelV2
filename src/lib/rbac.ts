@@ -6,7 +6,7 @@
  * CodeCitadel's branded hierarchy: The Architect, The Prime Step Management, The Educator, The Learner.
  */
 
-export const ROLES = ["fellowship", "tester", "student", "teacher", "management", "admin"] as const;
+export const ROLES = ["fellowship", "tester", "student", "teacher", "management", "management_plus", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = [
@@ -44,10 +44,16 @@ export interface RoleMeta {
 
 export const ROLE_META: Record<Role, RoleMeta> = {
   admin: {
-    rank: 4,
+    rank: 5,
     name: "The Architect",
     short: "The Architect",
     tagline: "Platform owner with complete control over CodeCitadel.",
+  },
+  management_plus: {
+    rank: 4,
+    name: "ManagementPlus",
+    short: "ManagementPlus",
+    tagline: "Extended management role with elevated institute oversight and controls.",
   },
   management: {
     rank: 3,
@@ -129,6 +135,17 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "events:manage",
     "users:manage:limited",
   ],
+  management_plus: [
+    "classes:attend",
+    "classes:manage",
+    "reports:view:own",
+    "reports:view:assigned",
+    "reports:view:institute",
+    "announcements:class",
+    "announcements:official",
+    "events:manage",
+    "users:manage:limited",
+  ],
   admin: [...PERMISSIONS],
 };
 
@@ -165,8 +182,11 @@ export function roleLabel(role: Role | null | undefined, style: "full" | "short"
   return style === "full" ? ROLE_META[role].name : ROLE_META[role].short;
 }
 
+export const isManagementRole = (role: Role | null | undefined): boolean =>
+  role === "management" || role === "management_plus";
+
 export const isStaffRole = (role: Role | null | undefined): boolean =>
-  role === "admin" || role === "management" || role === "teacher";
+  role === "admin" || isManagementRole(role) || role === "teacher";
 
 /** Recording a live class is only for the Architect for now, and only in a class they teach. */
 export const mayRecord = (user: { role: Role }, canTeach: boolean): boolean => canTeach && user.role === "admin";
@@ -174,9 +194,9 @@ export const mayRecord = (user: { role: Role }, canTeach: boolean): boolean => c
 export const isLearnerRole = (role: Role | null | undefined): boolean =>
   role === "student" || role === "tester";
 
-/** Whether a page kept for these roles is also this person's. The tester does everything a student does, so nothing has to name both. */
+/** Whether a page kept for these roles is also this person's. The tester does everything a student does, and ManagementPlus inherits management routes. */
 export const roleAllowed = (role: Role, roles: readonly Role[]): boolean =>
-  !roles.length || roles.includes(role) || (role === "tester" && roles.includes("student"));
+  !roles.length || roles.includes(role) || (role === "tester" && roles.includes("student")) || (role === "management_plus" && roles.includes("management"));
 
 /** Reads about the whole institute: The Architect and management. It never means they may change anything. */
 export const seesInstitute = (actor: Actor): boolean => can(actor, "reports:view:institute");

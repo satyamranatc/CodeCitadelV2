@@ -10,7 +10,7 @@ import { RoadArt } from "@/components/roadmap-art";
 import { cx, Empty, PageHeader } from "@/components/ui";
 import { PICK, PICKS } from "@/lib/picks";
 import { KIND, kindFor, KINDS, PUBLIC_KINDS } from "@/lib/post-kinds";
-import { isStaffRole } from "@/lib/rbac";
+import { isManagementRole, isStaffRole } from "@/lib/rbac";
 import { allTeachers, feed, followingPeople, openCommunity, placementMeta, unreadCount } from "@/server/community";
 export const metadata: Metadata = { title: "Community" };
 const TABS = [["all", "Everyone"], ["picks", "Recommendations"], ["teachers", "Teachers"], ["following", "Following"], ["saved", "Saved"], ["placement", "Placement"]] as const;
@@ -46,11 +46,11 @@ export default async function Community({ searchParams }: PageProps<"/community"
     feed(user, query),
     followingPeople(user.id),
     listed ? allTeachers(user) : [],
-    isPlacementTab || user.role === "management" || user.role === "admin" ? placementMeta() : Promise.resolve({ companies: [], subjects: [], allSubjects: [] }),
+    isPlacementTab || isManagementRole(user.role) || user.role === "admin" ? placementMeta() : Promise.resolve({ companies: [], subjects: [], allSubjects: [] }),
     tab === "all" && !tag && !by && !kind ? winners().catch(() => null) : null,
     unreadCount(user.id),
   ]);
-  const canPostPlacement = user.role === "management" || user.role === "admin";
+  const canPostPlacement = isManagementRole(user.role) || user.role === "admin";
   const staff = isStaffRole(user.role), empty = (staff && EMPTY_STAFF[tab]) || (canPostPlacement && tab === "placement" ? ["No placement updates yet", "Share the first hiring drive or selection."] : EMPTY[tab]);
   const chosen = by ? following.find((p) => p.id === by) : null;
   const canPostHere = !tag && !by && tab !== "saved" && tab !== "picks" && (tab === "placement" ? canPostPlacement : tab !== "teachers" || isStaffRole(user.role));

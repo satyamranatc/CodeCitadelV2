@@ -11,6 +11,7 @@ export const SHORTCUTS: Record<Exclude<Role, "fellowship">, Shortcut[]> = {
   student: LEARNER, tester: LEARNER,
   teacher: [TIMES, BANK, LECTURES, LABS, ["/reading", "Notes", BookOpen], COURSES, ["/leaderboard", "Leaderboard", Trophy], MAIL],
   management: [TIMES, ["/exams", "Exams", ClipboardList], PEOPLE, ["/admin/enquiries", "Enquiries", MessageSquare], ["/community", "Community", UsersRound], ["/interview-prep", "Interviews", Briefcase], ["/notes", "Notes", BookOpen], MAIL],
+  management_plus: [TIMES, ["/exams", "Exams", ClipboardList], PEOPLE, ["/admin/enquiries", "Enquiries", MessageSquare], ["/community", "Community", UsersRound], ["/interview-prep", "Interviews", Briefcase], ["/notes", "Notes", BookOpen], MAIL],
   admin: [["/attendance", "Attendance", Hand], TIMES, PEOPLE, ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/subjects", "Subjects", BookOpen], BANK, ["/admin/telegram", "Telegram", Send], MAIL],
 };
 

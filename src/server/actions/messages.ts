@@ -67,7 +67,7 @@ export async function sendMessage(input: unknown) {
 }
 /** Staff can have a rough message written neatly before they send it. They see it first, and sending stays a step of its own. */
 export async function tidy(input: unknown) {
-  return run(["teacher", "management", "admin"], z.object({ text: zText(1000, "Your message") }), input, async ({ text }, user) => {
+  return run(["teacher", "management", "management_plus", "admin"], z.object({ text: zText(1000, "Your message") }), input, async ({ text }, user) => {
     refuseBadWords(text); await refuseShut(user);
     await Promise.all([rateLimit("tidy", user.id, 10, 60), rateLimit("tidy-day", user.id, 200, 86_400)]);
     return { data: await tidyMessage(text) };

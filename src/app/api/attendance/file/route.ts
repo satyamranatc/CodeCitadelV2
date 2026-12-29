@@ -13,7 +13,7 @@ import { attendanceSheets, sheetClasses } from "@/server/attendance-sheet";
 export async function GET(req: Request) {
   let made: { body: BodyInit; type: string; name: string } | null = null;
   const refused = await api(async () => {
-    const user = await requireUser("admin", "management", "teacher"), q = new URL(req.url).searchParams, month = q.get("month"), cls = q.get("class") ?? "", csv = q.get("as") === "csv";
+    const user = await requireUser("admin", "management", "management_plus", "teacher"), q = new URL(req.url).searchParams, month = q.get("month"), cls = q.get("class") ?? "", csv = q.get("as") === "csv";
     if (month ? !isMonth(month) : !cls || csv) throw new UserError("Choose a month.");
     await rateLimit("attendance-file", user.id, 40, 600);
     const classes = await sheetClasses(user, { teacher: q.get("teacher") ?? "", cls }), months = await attendanceSheets(classes, month);

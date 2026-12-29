@@ -14,7 +14,7 @@ import { User } from "./models";
 import { nameProblem, tidyName } from "./person-name";
 import { withReturnTo } from "./nav";
 import { googlePhoto } from "./photo";
-import { canAny, isStaffRole, roleAllowed, type Permission, type PermissionOverrides } from "./rbac";
+import { canAny, isManagementRole, isStaffRole, roleAllowed, type Permission, type PermissionOverrides } from "./rbac";
 import type { Role, UserDoc } from "./types";
 
 export interface SessionUser {
@@ -31,7 +31,7 @@ export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
   return {
     id: String(user._id), name: user.name, email: user.email, photo: user.photo || "", photoHidden: Boolean(user.photoHidden),
     // Staff accounts given to an email address open only once that address is confirmed.
-    role, approved: (role !== "teacher" && role !== "management") || (user.isApproved && (emailVerified || !user.addedAsTeacher)), rollNumber: user.rollNumber || "",
+    role, approved: (role !== "teacher" && !isManagementRole(role)) || (user.isApproved && (emailVerified || !user.addedAsTeacher)), rollNumber: user.rollNumber || "",
     className: user.class || "", ...(user.permissions && { permissions: user.permissions }),
   };
 }

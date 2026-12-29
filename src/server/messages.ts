@@ -27,7 +27,7 @@ export const chatOf = (a: string, b: string) => [a, b].sort().join(":");
 const person = (u: UserDoc): Person => ({ id: String(u._id), name: u.name, role: roleOf(u) ?? "student", photo: u.photo, ...(isAethria(u) && { ai: true as const }) });
 export const PERSON_FIELDS = "name role photo isApproved email";
 /** Someone who can be written to. Tester accounts are intentionally excluded. */
-export const canBeFound = () => ({ $or: [{ role: { $in: ["student", "fellowship", "admin", "management"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
+export const canBeFound = () => ({ $or: [{ role: { $in: ["student", "fellowship", "admin", "management", "management_plus"] as const } }, { role: "teacher" as const, isApproved: true }, { email: { $in: adminEmails() } }] });
 export const reachable = (id: string) => (isValidObjectId(id) ? User.findOne({ _id: id, ...canBeFound() }).select(PERSON_FIELDS).lean<UserDoc>() : null);
 
 /** Messages follow the community's rules: shut while an exam runs, for tester accounts, and for anyone a teacher removed. */

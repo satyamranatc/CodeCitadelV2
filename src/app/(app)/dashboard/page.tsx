@@ -17,7 +17,7 @@ import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Pa
 import { ClosedPage } from "@/components/wrong-link";
 import { readSeen, SEEN_COOKIE } from "@/lib/citadel";
 import { fmtDateTime, plural } from "@/lib/format";
-import { isLearnerRole } from "@/lib/rbac";
+import { isLearnerRole, isManagementRole } from "@/lib/rbac";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
 import { subjectOptions, teacherOptions } from "@/server/classes";
 import { missing, today } from "@/server/attendance";
@@ -35,7 +35,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   const user = await requirePageUser(), { closed, view, teacher } = await searchParams;
   if (user.role === "fellowship") redirect("/community");
   // The Architect has a home of their own, and reaches this one from the menu.
-  const looksOver = user.role === "management" || (user.role === "admin" && (view === "teachers" || view === "students"));
+  const looksOver = isManagementRole(user.role) || (user.role === "admin" && (view === "teachers" || view === "students"));
   if (isLearnerRole(user.role)) return <><ClosedPage who={closed} /><StudentHome user={user} /></>;
   return <><ClosedPage who={closed} />{looksOver ? <ManagementHome user={user} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}<InstagramCard className="mt-10 sm:max-w-sm" /></>;
 }

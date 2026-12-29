@@ -367,5 +367,5 @@ export interface FeedbackDoc {
 }
 export interface DeletionRequestDoc { _id: Id; at: Date }
 /** `email` is empty when anybody who holds the link may use it. */
-export interface StaffInviteDoc { _id: Id; role: "teacher" | "management"; email: string; name: string; by: Id; byName: string; endsAt: Date; usedBy?: Id | null; usedAt?: Date | null }
+export interface StaffInviteDoc { _id: Id; role: "teacher" | "management" | "management_plus"; email: string; name: string; by: Id; byName: string; endsAt: Date; usedBy?: Id | null; usedAt?: Date | null }
 export interface NewsDoc { _id: string; domain: string; title: string; summary: string; why: string; from: string; official: boolean; also: { from: string; url: string }[]; notes: string; at: Date; found: Date; posted: boolean }

@@ -10,7 +10,7 @@ import { clashes, registerId } from "../attendance";
 import { classForAction } from "../classes";
 import { dropRoll, teacherMarked } from "../roll";
 
-const STAFF = ["teacher", "management", "admin"] as const;
+const STAFF = ["teacher", "management", "management_plus", "admin"] as const;
 const refresh = (id: string) => { revalidatePath(`/classes/${id}`, "layout"); revalidatePath("/dashboard"); revalidatePath("/timetable"); };
 const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a start and an end time.");
 

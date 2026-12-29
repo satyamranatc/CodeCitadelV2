@@ -4,7 +4,7 @@ import { AETHRIA } from "@/lib/aethria";
 import { roleOf } from "@/lib/admins";
 import { aethriaTyped, best, MOST_MENTIONS, namedIn, personHref, personIn, type Mention, type Suggestion } from "@/lib/mentions";
 import { Batch, Course, Group, Member, Notice, User } from "@/lib/models";
-import { can, roleLabel } from "@/lib/rbac";
+import { can, isManagementRole, roleLabel } from "@/lib/rbac";
 import { rateLimit } from "@/lib/rate-limit";
 import { RESOURCES } from "@/lib/resources";
 import type { ReadyUser } from "@/lib/session";
@@ -30,7 +30,7 @@ const seen = (user: ReadyUser) => (can(user, "courses:manage") ? {} : { publishe
 /** Who is in a class: its students and its teacher. Nobody, for someone who isn't in it. */
 async function classmates(user: ReadyUser, id: string) {
   const b = await Batch.findById(id).select("students teacherId").lean<BatchDoc>(), all = b ? [String(b.teacherId), ...b.students.map(String)] : [];
-  return all.includes(user.id) || user.role === "admin" || user.role === "management" ? all : [];
+  return all.includes(user.id) || user.role === "admin" || isManagementRole(user.role) ? all : [];
 }
 
 /** People first, then courses, notes and pages. In a class only the people of that class are offered, because nobody else can open it. Aethria is at home everywhere. */

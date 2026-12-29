@@ -11,7 +11,7 @@ import { isLocked } from "../unlock";
 
 /** Ticks a DSA topic once all its questions are right. The answers are checked here again, not taken on trust. */
 export async function learnDsa(input: unknown) {
-  return run(["student", "tester", "fellowship", "teacher", "management", "admin"], z.object({ topic: z.string().max(40), answers: z.array(z.number().int().min(0).max(5)).max(6) }), input, async ({ topic, answers }, user) => {
+  return run(["student", "tester", "fellowship", "teacher", "management", "management_plus", "admin"], z.object({ topic: z.string().max(40), answers: z.array(z.number().int().min(0).max(5)).max(6) }), input, async ({ topic, answers }, user) => {
     const t = topicOf(topic); if (!t) throw new UserError("This topic isn’t here any more.");
     if (await inExam(user)) throw new UserError("Practice is closed to you until your exam ends.");
     if (await isLocked(user)) throw new UserError("Post something in the community first, and Practice opens again.");

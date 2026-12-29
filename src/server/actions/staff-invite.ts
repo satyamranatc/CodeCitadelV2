@@ -21,7 +21,7 @@ const DAY = 86_400_000, GONE = "This invite doesn’t work any more. Ask for a n
 
 /** Makes a link that turns one person into a teacher or a member of the management, once. With an email, only the owner of that address can use it. */
 export async function inviteStaff(input: unknown) {
-  const schema = z.object({ role: z.enum(["teacher", "management"], "Choose what they will be."), email: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email("Enter a full email address, like name@gmail.com.").max(200)])).default(""), name: zOptional(60) });
+  const schema = z.object({ role: z.enum(["teacher", "management", "management_plus"], "Choose what they will be."), email: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email("Enter a full email address, like name@gmail.com.").max(200)])).default(""), name: zOptional(60) });
   return run<typeof schema, InviteView>(["admin"], schema, input, async ({ role, email, name }, user) => {
     const known = email ? await User.findOne({ email }).lean<UserDoc>() : null, now = known && roleOf(known);
     if (email === AETHRIA.email) throw new UserError("That address belongs to Aethria.");

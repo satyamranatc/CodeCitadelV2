@@ -9,6 +9,7 @@ export const LASTS_DAYS = 7;
 export const OFFER: Record<InviteRole, { /** "as a teacher" */ as: string; heading: string; about: string }> = {
   teacher: { as: "as a teacher", heading: "You’re invited to teach on CodeCitadel", about: "You can create classes, give homework and hold exams, and see how your own students are doing." },
   management: { as: "as a member of the management", heading: "You’re invited to help run CodeCitadel", about: "You can see every teacher and class, and share news with students." },
+  management_plus: { as: "as ManagementPlus", heading: "You’re invited to join CodeCitadel as ManagementPlus", about: "You get extended management access across every teacher, class and institute report." },
 };
 /** What the People page needs to show an open invite. */
 export interface InviteView { id: string; role: InviteRole; email: string; name: string; url: string; until: string }

@@ -8,13 +8,13 @@ import { Avatar, Badge, Choices, cx, Empty, LinkButton, List, LiveDot, PageHeade
 import { dayParts, plural } from "@/lib/format";
 import { colorOf } from "@/components/cover";
 import { clock, dayNames, grouped, span } from "@/lib/attendance";
-import { seesInstitute } from "@/lib/rbac";
+import { isManagementRole, seesInstitute } from "@/lib/rbac";
 import { isStaff, requirePageUser } from "@/lib/session";
 import { weekOf } from "@/server/attendance";
 import { listClasses, type ClassCard } from "@/server/classes";
 export const metadata: Metadata = { title: "Timetable" };
 export default async function Timetable({ searchParams }: PageProps<"/timetable">) {
-  const user = await requirePageUser(), staff = isStaff(user), looks = user.role === "management", [all, { teacher, view }] = await Promise.all([listClasses(user), searchParams]);
+  const user = await requirePageUser(), staff = isStaff(user), looks = isManagementRole(user.role), [all, { teacher, view }] = await Promise.all([listClasses(user), searchParams]);
   const teachers = seesInstitute(user) ? [...new Map(all.map((c) => [c.teacherId, { id: c.teacherId, name: c.teacher, photo: c.teacherPhoto }])).values()].sort((a, b) => a.name.localeCompare(b.name)) : [], who = teachers.find((t) => t.id === teacher)?.id ?? "", classes = who ? all.filter((c) => c.teacherId === who) : all;
   const week = weekOf(classes), timed = classes.filter((c) => c.slots.length), without = classes.filter((c) => !c.slots.length), total = week.reduce((n, d) => n + d.items.length, 0);
   return (

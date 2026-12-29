@@ -73,7 +73,7 @@ describe("how it talks", () => {
 });
 it("is in everybody's menu, and behind the sign-in", () => {
   const shell = readFileSync("src/components/shell.tsx", "utf8"), nav = shell.slice(shell.indexOf("const NAV:"), shell.indexOf("const TABS"));
-  for (const role of ["fellowship", "tester", "student", "teacher", "management", "admin"]) { const from = nav.indexOf(`  ${role}: [`), next = nav.slice(from + 5).search(/\n  \w+: \[/); expect(nav.slice(from, next < 0 ? undefined : from + 5 + next), role).toContain("AETHRIA"); }
+  for (const role of ["fellowship", "tester", "student", "teacher", "management", "management_plus", "admin"]) { const from = nav.indexOf(`  ${role}: [`), next = nav.slice(from + 5).search(/\n  \w+: \[/); expect(nav.slice(from, next < 0 ? undefined : from + 5 + next), role).toContain("AETHRIA"); }
   expect(readFileSync("src/app/(app)/companion/page.tsx", "utf8")).toContain("requirePageUser()"); expect(readFileSync("src/app/(public)/page.tsx", "utf8")).toContain('signedIn("/companion")');
 });
 describe("the voice", () => {

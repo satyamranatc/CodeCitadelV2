@@ -1,5 +1,5 @@
 /** What the phone app and the server agree on. Types only, so the app can import this file directly. */
-export type Role = "admin" | "management" | "teacher" | "student" | "tester" | "fellowship";
+export type Role = "admin" | "management" | "management_plus" | "teacher" | "student" | "tester" | "fellowship";
 export type ExamPhase = "draft" | "upcoming" | "open" | "closed";
 /** Tech news Aethria found, twenty at a time. */
 export interface NewsPage { domains: { id: string; name: string }[]; more: boolean; list: { url: string; domain: string; about: string; art: string; title: string; summary: string; why: string; official: boolean; sites: { from: string; url: string }[]; at: string }[] }

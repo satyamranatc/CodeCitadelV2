@@ -6,7 +6,7 @@ import { acceptStaffInvite, emailStaffInvite, inviteStaff, withdrawStaffInvite }
 import { ActionButton, CopyButton, Modal, useAction } from "./client";
 import { Button, buttonClass, Field } from "./ui";
 
-const ROLES: [InviteRole, string, string][] = [["teacher", "Teacher", "Runs classes and exams, and sees their own students."], ["management", "Management", "Sees every teacher and class, and shares with students."]];
+const ROLES: [InviteRole, string, string][] = [["teacher", "Teacher", "Runs classes and exams, and sees their own students."], ["management", "Management", "Sees every teacher and class, and shares with students."], ["management_plus", "ManagementPlus", "Extended management role with elevated institute oversight."]];
 
 /** The three ways to send one invite. */
 function Send({ invite, canEmail }: { invite: InviteView; canEmail: boolean }) {

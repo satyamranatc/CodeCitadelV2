@@ -10,7 +10,7 @@ import { connectDb } from "@/lib/db";
 import { effectiveCloseAt, examPhase, type ExamPhase } from "@/lib/exam-core";
 import { fmtDateTime, plural } from "@/lib/format";
 import { Attempt, Exam, Subject } from "@/lib/models";
-import { can, isStaffRole } from "@/lib/rbac";
+import { can, isManagementRole, isStaffRole } from "@/lib/rbac";
 import { sameSubject } from "@/lib/self-practice";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
 import type { ExamDoc, SubjectDoc } from "@/lib/types";
@@ -59,7 +59,7 @@ export default async function Exams({ searchParams }: PageProps<"/exams">) {
   const user = await requirePageUser(), sp = await searchParams, self = sp.tab === "self", subject = typeof sp.subject === "string" ? sp.subject.trim().slice(0, 100) : "";
   if (user.role === "fellowship") redirect("/community");
   // Management reads how exams go, teacher by teacher. The papers belong to the teachers.
-  if (user.role === "management" && !can(user, "exams:manage")) return <ManagementExams teacher={typeof sp.teacher === "string" ? sp.teacher : ""} cls={typeof sp.class === "string" ? sp.class : ""} />;
+  if (isManagementRole(user.role) && !can(user, "exams:manage")) return <ManagementExams teacher={typeof sp.teacher === "string" ? sp.teacher : ""} cls={typeof sp.class === "string" ? sp.class : ""} />;
   await connectDb();
   after(async () => { await maybeCloseExams(); await reportRecent(); });
   const staff = isStaffRole(user.role), canCreate = staff && can(user, "exams:manage");

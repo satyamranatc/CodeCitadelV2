@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, Suspense, use, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { isWide, MENU_COOKIE, writeMenu, type MenuChoice } from "@/lib/nav";
-import { roleLabel, isLearnerRole, isStaffRole } from "@/lib/rbac";
+import { roleLabel, isLearnerRole, isManagementRole, isStaffRole } from "@/lib/rbac";
 import { ANDROID_APP, PRIME_STEP } from "@/lib/site";
 import type { Role } from "@/lib/types";
 import { BrowserNewsAsk } from "./browser-news";
@@ -36,6 +36,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
   management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  management_plus: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
@@ -44,7 +45,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], management_plus: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number }
@@ -108,7 +109,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "career" && parts[1]) return ["/career", "Career"];
   if (parts[0] === "interview-prep" && parts[1]) return ["/interview-prep", "Interview prep"];
   // Management has it in its own menu, and Career is about your own resume.
-  if (parts[0] === "interview-prep") return role === "management" ? null : ["/career", "Career"];
+  if (parts[0] === "interview-prep") return isManagementRole(role) ? null : ["/career", "Career"];
   if (parts[0] === "community" && parts[1]) return ["/community", "Community"];
   if (parts[0] === "messages" && parts[1]) return ["/messages", "Messages"];
   if (parts[0] === "certificates") return ["/students", "Student progress"];
@@ -165,7 +166,7 @@ function SideMenu({ folded, onFold, role, news, id, name, photo }: { folded: boo
       <button onClick={() => { setTip(null); onFold(); }} aria-expanded={!folded} aria-controls="side-menu" aria-label={folded ? "Open the menu" : "Fold the menu"} title={folded ? "Open the menu" : "Fold the menu"} className="absolute top-8 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-muted shadow-sm transition-colors before:absolute before:-inset-2 hover:border-brand hover:text-brand-strong"><ChevronLeft className={cx("size-4 transition-transform duration-300", folded && "rotate-180")} aria-hidden /></button>
       <Link href="/dashboard" aria-label="CodeCitadel home" className="relative mb-5 flex min-h-11 items-center overflow-hidden px-4 pt-2"><span className={words}><Wordmark /></span><Image src="/icon.svg" alt="" width={32} height={32} unoptimized className={cx("absolute left-1/2 size-8 -translate-x-1/2 transition-[opacity,scale] duration-300", !folded && "scale-75 opacity-0")} /></Link>
       <m.nav ref={list} id="side-menu" layoutRoot onScroll={() => setTip(null)} className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 [scrollbar-width:none]" aria-label="Main"><NavList role={role} news={news} folded={folded} tip={setTip} /></m.nav>
-      {role !== "admin" && role !== "management" && !folded && <GetApp />}
+      {role !== "admin" && !isManagementRole(role) && !folded && <GetApp />}
       <div className={cx("mt-4 flex items-center border-t border-line pt-4", folded ? "flex-col gap-1" : "gap-0.5 pl-1")}>
         {folded ? <Link href={profileOf(id)} aria-label={`${name}, your profile`} title="Your profile" className="order-last mt-1 rounded-full"><Avatar name={name} photo={photo} className="size-10 text-sm" /></Link> : <div className="min-w-0 flex-1"><Person id={id} name={name} photo={photo} role={role} /></div>}
         <ThemeToggle className="shrink-0 rounded-full!" /><SignOutForm><button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-5" /></button></SignOutForm>

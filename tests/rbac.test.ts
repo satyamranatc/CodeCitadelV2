@@ -7,6 +7,7 @@ import {
   hasMinRole,
   isFellowshipRole,
   isLearnerRole,
+  isManagementRole,
   isStaffRole,
   PERMISSIONS,
   roleLabel,
@@ -17,6 +18,8 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(roleLabel("admin", "full")).toBe("The Architect");
     expect(roleLabel("management", "full")).toBe("The Prime Step Management");
     expect(roleLabel("management", "short")).toBe("Management");
+    expect(roleLabel("management_plus", "full")).toBe("ManagementPlus");
+    expect(roleLabel("management_plus", "short")).toBe("ManagementPlus");
     expect(roleLabel("teacher", "full")).toBe("The Educator");
     expect(roleLabel("student", "full")).toBe("The Learner");
     expect(roleLabel("tester", "full")).toBe("The Tester");
@@ -24,6 +27,9 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(roleLabel("fellowship", "short")).toBe("Fellowship");
     expect(roleLabel(null)).toBe("Not finished");
 
+    expect(hasMinRole("admin", "management_plus")).toBe(true);
+    expect(hasMinRole("management_plus", "management")).toBe(true);
+    expect(hasMinRole("management", "management_plus")).toBe(false);
     expect(hasMinRole("admin", "management")).toBe(true);
     expect(hasMinRole("management", "teacher")).toBe(true);
     expect(hasMinRole("teacher", "student")).toBe(true);
@@ -31,7 +37,12 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(hasMinRole("student", "teacher")).toBe(false);
 
     expect(isStaffRole("admin")).toBe(true);
+    expect(isStaffRole("management_plus")).toBe(true);
     expect(isStaffRole("management")).toBe(true);
+    expect(isManagementRole("management")).toBe(true);
+    expect(isManagementRole("management_plus")).toBe(true);
+    expect(isManagementRole("admin")).toBe(false);
+    expect(isManagementRole("teacher")).toBe(false);
     expect(isStaffRole("teacher")).toBe(true);
     expect(isStaffRole("student")).toBe(false);
     expect(isStaffRole("tester")).toBe(false);
@@ -71,6 +82,11 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(can(management, "exams:manage")).toBe(false);
     expect(can(management, "courses:manage")).toBe(false);
     expect(can(management, "permissions:manage")).toBe(false);
+
+    const managementPlus = { role: "management_plus" as const };
+    expect(canAll(managementPlus, ["announcements:official", "events:manage", "reports:view:institute", "users:manage:limited", "classes:manage"])).toBe(true);
+    expect(can(managementPlus, "exams:manage")).toBe(false);
+    expect(can(managementPlus, "permissions:manage")).toBe(false);
 
     const architect = { role: "admin" as const };
     for (const p of PERMISSIONS) expect(can(architect, p), p).toBe(true);

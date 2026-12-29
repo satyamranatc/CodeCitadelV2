@@ -13,7 +13,7 @@ import { zMentions } from "@/lib/mentions";
 import { photoBytes, zPhoto, type SentPhoto } from "@/lib/sent-photo";
 import { roleOf } from "@/lib/admins";
 import { withJi } from "@/lib/names";
-import { isStaffRole } from "@/lib/rbac";
+import { isManagementRole, isStaffRole, type Role } from "@/lib/rbac";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { Id, PostDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { quality, untilLabel } from "@/lib/unlock";
@@ -94,7 +94,7 @@ export async function createPost(input: unknown) {
     if (image && video) throw new UserError("Add a photo or a video, not both.");
     let placementDoc: { company: string; subject: string; link?: string } | null = null;
     if (kind === "placement") {
-      if (user.role !== "management" && user.role !== "admin") {
+      if (!isManagementRole(user.role) && user.role !== "admin") {
         throw new UserError("Only Management and The Architect can post in Placement.");
       }
       const company = placement?.company?.trim() ?? "";
@@ -124,7 +124,7 @@ export async function createPost(input: unknown) {
     const around = [tags.map((t) => `#${t}`).join(" "), placementDoc ? [placementDoc.company, placementDoc.subject, placementDoc.link].filter(Boolean).join("\n") : ""];
     await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photo: data, video: clip }).catch(async (err) => {
       if (!(err instanceof Unchecked) || user.role !== "student" || !quality({ text, code, image: image || video }).ok) throw err;
-      await keepOpen(user.id); revalidatePath("/", "layout");
+      await keepOpen(user.id); revalidatePath("/(app)", "layout");
       throw new UserError(`${err.message} Meanwhile, Labs, notes, interviews and practice stay open for a day.`);
     });
     let saved: PostDoc["image"] = image && data ? await keepPhoto(user, image, data) : null;
@@ -147,7 +147,7 @@ export async function createPost(input: unknown) {
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
     const good = quality({ text, code, image: saved }), now = user.role === "student" ? await unlockOf(user) : null;
-    if (now && good.ok) revalidatePath("/", "layout");
+    if (now && good.ok) revalidatePath("/(app)", "layout");
     const message = now?.open && now.until && good.ok ? `Posted. Everything is open, and your next post is due by ${untilLabel(now.until)}` : now && !now.open && !good.ok ? `Posted, but it doesn't open your tools yet. ${good.why}` : "Posted";
     return { message, data: await onePost(String(post._id), user) };
   });
@@ -160,7 +160,7 @@ const pickSchema = z.object({
 });
 /** A teacher recommends something, or changes what they recommended. Only its writer may change it; anyone who may delete posts can take it down. */
 export async function savePick(input: unknown) {
-  return run(["teacher", "management", "admin"], pickSchema, input, async ({ id, type, link, image, ...words }, user) => {
+  return run(["teacher", "management", "management_plus", "admin"], pickSchema, input, async ({ id, type, link, image, ...words }, user) => {
     const problem = linkProblem(type, link);
     if (problem) throw new UserError(problem);
     const mine = { _id: id, author: user.id, kind: "pick" as const };
@@ -188,7 +188,7 @@ export async function savePick(input: unknown) {
 
 /** The heading over someone's own recommendations. Without a title there is no heading. */
 export async function savePicksHeading(input: unknown) {
-  return run(["teacher", "management", "admin"], z.object({ title: zOptional(LIMIT.heading), about: zOptional(LIMIT.about) }), input, async ({ title, about }, user) => {
+  return run(["teacher", "management", "management_plus", "admin"], z.object({ title: zOptional(LIMIT.heading), about: zOptional(LIMIT.about) }), input, async ({ title, about }, user) => {
     if (!title && about) throw new UserError("Add a title too, or clear both.");
     await mayWrite(user);
     await rateLimit("bio", user.id, 10, 3600);
@@ -356,7 +356,7 @@ export interface FollowPerson {
   id: string;
   name: string;
   photo: string;
-  role: "admin" | "management" | "teacher" | "student" | "tester" | "fellowship";
+  role: Role;
   followed: boolean;
   isMe: boolean;
 }

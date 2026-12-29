@@ -31,6 +31,16 @@ const LOOK: Record<Role, RoleStyle> = {
       </svg>
     ),
   },
+  management_plus: {
+    pill: "bg-indigo-500/15 text-indigo-800 border-indigo-500/35 dark:bg-indigo-400/15 dark:text-indigo-200",
+    ring: "bg-indigo-500",
+    logo: (cls) => (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+        <path d="M12 2.5L19.5 5.8V11.6C19.5 16.4 16.3 20.2 12 21.8C7.7 20.2 4.5 16.4 4.5 11.6V5.8L12 2.5Z" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M12 8.2V15.8M8.2 12H15.8" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+      </svg>
+    ),
+  },
   teacher: {
     pill: "bg-sky-500/15 text-sky-800 border-sky-500/35 dark:bg-sky-400/15 dark:text-sky-200",
     ring: "bg-sky-500",

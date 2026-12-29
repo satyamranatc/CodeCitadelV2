@@ -11,7 +11,7 @@ import { UnlockCard } from "@/components/unlock";
 import { TASKS as DESIGN_TASKS } from "@/lib/design/tasks";
 import { TOPICS } from "@/lib/dsa";
 import { Batch } from "@/lib/models";
-import { isStaffRole } from "@/lib/rbac";
+import { isManagementRole, isStaffRole } from "@/lib/rbac";
 import type { BatchDoc } from "@/lib/types";
 import { mayBattle } from "@/server/battle";
 import { dataPaths } from "@/server/data-lab";
@@ -29,7 +29,7 @@ export default async function Problems({ searchParams }: PageProps<"/problems">)
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="lifter" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const sp = await searchParams, { stage } = sp, staff = isStaffRole(user.role);
-  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="lifter" />} lead={`The workbook of small programs. ${user.role === "management" ? "See how far each class is." : "Give questions from it as homework inside a class."}`}><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/problems/dsa">DSA</LinkButton><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
+  if (staff && !asStudent(sp)) return <><PageHeader title="Practice" art={<RoadArt name="lifter" />} lead={`The workbook of small programs. ${isManagementRole(user.role) ? "See how far each class is." : "Give questions from it as homework inside a class."}`}><SeeAsStudent href="/problems" /><LinkButton variant="secondary" href="/problems/dsa">DSA</LinkButton><LinkButton variant="secondary" href="/design">Web design</LinkButton><LinkButton variant="secondary" href="/data-lab">Data labs</LinkButton></PageHeader><ManageView user={user} area="practice" path="/problems" sp={sp} thing="question" /></>;
   const [b, s, design, da, dsa] = await Promise.all([workbook(user, typeof stage === "string" && /^\d$/.test(stage) ? Number(stage) : undefined), logicSummary(user.id), designProgress(user.id), dataPaths(user), dsaProgress(user.id)]), now = b.stages[b.shown]!;
   const mine = staff ? [] : await Batch.find({ students: user.id, archivedAt: null }).select("subjectId").sort({ createdAt: -1 }).lean<BatchDoc[]>(), onNow = [...(await syllabusOf(mine.map((c) => ({ id: String(c._id), subjectId: c.subjectId })), user)).values()].flatMap((x) => partNow(x) ?? []).filter((p) => p.links.some((l) => l.label === "Practise"));
   // One level is unfolded when the page arrives: the one being worked on.

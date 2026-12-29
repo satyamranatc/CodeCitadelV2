@@ -12,7 +12,7 @@ import { callsAethria } from "@/lib/mentions";
 import { domainOf, noNewNumbers } from "@/lib/news";
 import { Announcement, Chat, ChatMessage, Classwork, Comment, Member, Notice, NOT_QUIET, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
-import { isStaffRole } from "@/lib/rbac";
+import { isManagementRole, isStaffRole } from "@/lib/rbac";
 import type { AnnouncementDoc, BatchDoc, ChatDoc, ChatMessageDoc, ClassworkDoc, CommentDoc, MemberDoc, PostDoc, PostKind, ReplyDoc, UserDoc } from "@/lib/types";
 import { CARD, drawCard } from "./aethria-card";
 import { apartFrom } from "./community";
@@ -38,7 +38,7 @@ const POLITE_HINGLISH = "Write in polite, respectful Hinglish (Hindi in English 
 interface Who { name: string; staff: boolean; architect: boolean; /** "Asha", or "Kavita ji". */ called: string; is: string }
 function known(u: Pick<UserDoc, "name" | "role" | "email">): Who {
   const role = roleOf(u), staff = isStaffRole(role), architect = role === "admin";
-  return { name: u.name, staff, architect, called: staff ? withJi(u.name) : firstName(u.name), is: architect ? "the Architect, who built CodeCitadel and runs all of it, you included" : role === "management" ? "from the management" : staff ? "a teacher here" : "a learner" };
+  return { name: u.name, staff, architect, called: staff ? withJi(u.name) : firstName(u.name), is: architect ? "the Architect, who built CodeCitadel and runs all of it, you included" : isManagementRole(role) ? "from the management" : staff ? "a teacher here" : "a learner" };
 }
 /** Everybody in a thread, in one read. Two with the same first name also get a last letter, so she can tell them apart. The AI is told no more than that. */
 async function whoIs(...ids: unknown[]) {
