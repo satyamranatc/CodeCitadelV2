@@ -5,11 +5,14 @@ import { PLAIN, readTaste, type Taste } from "@/lib/live-fit";
 /** A moving picture, wherever it comes from. */
 export interface Picture { /** This person's whole display, which has this very page on it: drawn here, it would show itself for ever. */ whole?: boolean; sid?: string | undefined; attach: (el: HTMLVideoElement) => unknown; detach: (el: HTMLVideoElement) => unknown }
 export interface Tile { id: string; name: string; teacher: boolean; me: boolean; speaking: boolean; mic: boolean; /** Their turn among the raised hands, from 1. 0 when it isn't up. */ hand: number; cam: Picture | null; screen: Picture | null }
+/** What this person sends into the class themselves, before it is made small for the internet. */
+export interface Own { screen: MediaStreamTrack | null; /** The sound of the tab or screen they share. */ noise: MediaStreamTrack | null; mic: MediaStreamTrack | null }
+export const SENDS_NOTHING: Own = { screen: null, noise: null, mic: null };
 /** One live class as the screen sees it. A small class is sent straight from browser to browser, a large one through LiveKit, and both look the same. */
 export interface Call {
-  state: "connecting" | "on" | "again" | "off"; /** Why it stopped, or what is being waited for. */ why: string; /** It is taking long, so there is a button to start over. */ slow?: boolean; weak: boolean; tiles: Tile[]; /** The browser wants a tap before it plays sound. */ silent: boolean; busy: boolean; /** Faces can be sent too. */ cameras: boolean;
+  state: "connecting" | "on" | "again" | "off"; /** Why it stopped, or what is being waited for. */ why: string; /** It is taking long, so there is a button to start over. */ slow?: boolean; weak: boolean; tiles: Tile[]; /** The browser wants a tap before it plays sound. */ silent: boolean; busy: boolean; /** Faces can be sent too. */ cameras: boolean; own: Own; /** The teacher is recording this class. */ filmed: boolean;
   mic: () => void; cam: () => void; share: () => void; hand: () => void; lower: (id: string) => void; /** One student, or everybody but the teachers. */ mute: (id?: string) => void;
-  cheer: (k: Cheer) => void; hear: () => void; again: () => void; device: (kind: MediaDeviceKind, id: string) => Promise<unknown>; light: (on: boolean) => void;
+  cheer: (k: Cheer) => void; hear: () => void; again: () => void; device: (kind: MediaDeviceKind, id: string) => Promise<unknown>; light: (on: boolean) => void; /** Tells everybody in the video whether the class is being recorded. */ film: (on: boolean) => void;
 }
 
 const TASTE = "live-taste";

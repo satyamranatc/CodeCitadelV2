@@ -1,13 +1,14 @@
 "use client";
 import { ConnectionQuality, ConnectionState, DisconnectReason, LocalVideoTrack, ParticipantEvent, Room, RoomEvent, Track, VideoPreset, type Participant, type RemoteTrack } from "livekit-client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cameraPlan, screenPlan } from "@/lib/live-fit";
 import { CHEER_GAP_MS, isCheer, joinText } from "@/lib/live-direct";
 import { muteStudents, sendDirect } from "@/server/actions/live";
-import CitadelLiveScreen, { handUp, type ScreenProps } from "./citadel-live-screen";
+import { useClassRecording } from "./class-recorder";
+import CitadelLiveScreen, { handUp, tellStopped, type ScreenProps } from "./citadel-live-screen";
 import { useAction } from "./client";
-import { askPass, HERE_MS, MOVED, REFUSED, shareRefused, taste, tellPresence, type Call, type Tile } from "./live-call";
+import { askPass, HERE_MS, MOVED, REFUSED, SENDS_NOTHING, shareRefused, taste, tellPresence, type Call, type Own, type Tile } from "./live-call";
 import { showCheer } from "./live-cheer";
 import { wholeScreen } from "./screen-codec";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
@@ -15,6 +16,7 @@ import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 const encode = (o: object) => new TextEncoder().encode(JSON.stringify(o));
 const isTeacher = (p: Participant) => { try { return (JSON.parse(p.metadata || "{}") as { role?: string }).role === "teacher"; } catch { return false; } };
 const shown = (p: Participant, source: Track.Source) => { const t = p.getTrackPublication(source); return t?.track && !t.isMuted ? (p.isLocal && source === Track.Source.ScreenShare ? Object.assign(t.track, { whole: wholeScreen(t.track.mediaStreamTrack) }) : t.track) : null; };
+const ownTrack = (r: Room, source: Track.Source) => r.localParticipant.getTrackPublication(source)?.track?.mediaStreamTrack ?? null;
 /** Why the video stopped, in words for the person looking at it. */
 const WHY: Partial<Record<DisconnectReason, string>> = {
   [DisconnectReason.DUPLICATE_IDENTITY]: MOVED,
@@ -27,6 +29,7 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
   const { page } = useLiveDock(), room = useRef<Room | null>(null), hands = useRef(new Set<string>()), here = useRef(page), muting = useAction();
   const [state, setState] = useState<Call["state"]>("connecting"), [why, setWhy] = useState(""), [round, setRound] = useState(0), [weak, setWeak] = useState(false);
   const [tiles, setTiles] = useState<Tile[]>([]), [silent, setSilent] = useState(false), [busy, setBusy] = useState(false);
+  const [own, setOwn] = useState<Own>(SENDS_NOTHING), [filmed, setFilmed] = useState(false), filming = useRef(false), /** The button was pressed, so nobody needs to hear that the sharing stopped. */ byHand = useRef(false), shareAgain = useRef<() => Promise<unknown>>(() => Promise.resolve());
   useEffect(() => { here.current = page; });
 
   useEffect(() => {
@@ -46,22 +49,31 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
     const draw = () => {
       drawing = 0;
       if (gone) return;
+      const sends = { screen: ownTrack(r, Track.Source.ScreenShare), noise: ownTrack(r, Track.Source.ScreenShareAudio), mic: ownTrack(r, Track.Source.Microphone) };
+      setOwn((was) => (was.screen === sends.screen && was.noise === sends.noise && was.mic === sends.mic ? was : sends));
       setTiles([r.localParticipant, ...r.remoteParticipants.values()].map((p) => ({ id: p.identity, name: p.name || "Someone", teacher: isTeacher(p), me: p === r.localParticipant, speaking: p.isSpeaking, mic: p.isMicrophoneEnabled, hand: [...raised].indexOf(p.identity) + 1, cam: shown(p, Track.Source.Camera), screen: shown(p, Track.Source.ScreenShare) }))
         .sort((a, b) => Number(b.teacher) - Number(a.teacher) || Number(b.speaking && !!b.cam) - Number(a.speaking && !!a.cam) || a.name.localeCompare(b.name)));
     };
     // A full class makes many small changes at once. They are drawn together, a few times a second at most.
     const sync = () => { if (!drawing) drawing = window.setTimeout(draw, 120); };
     const tellHand = (to?: string[]) => r.localParticipant.publishData(encode({ hand: raised.has(r.localParticipant.identity) }), { reliable: true, ...(to && { destinationIdentities: to }) }).catch(() => {});
-    r.on(RoomEvent.ParticipantConnected, (p) => { if (raised.has(r.localParticipant.identity)) void tellHand([p.identity]); sync(); })
-      .on(RoomEvent.ParticipantDisconnected, (p) => { raised.delete(p.identity); sync(); })
+    const tellFilm = (to?: string[]) => r.localParticipant.publishData(encode({ film: filming.current }), { reliable: true, ...(to && { destinationIdentities: to }) }).catch(() => {});
+    r.on(RoomEvent.ParticipantConnected, (p) => { if (filming.current) void tellFilm([p.identity]); if (raised.has(r.localParticipant.identity)) void tellHand([p.identity]); sync(); })
+      .on(RoomEvent.ParticipantDisconnected, (p) => { raised.delete(p.identity); if (isTeacher(p)) setFilmed(false); sync(); })
+      .on(RoomEvent.LocalTrackUnpublished, (t) => {
+        // A connection that comes back publishes the same screen again. Only one that has really ended is worth a word.
+        if (t.source !== Track.Source.ScreenShare || t.track?.mediaStreamTrack.readyState !== "ended" || r.state !== ConnectionState.Connected) return;
+        if (byHand.current) byHand.current = false; else tellStopped("Your screen is no longer shared. The window was closed, or sharing was stopped.", () => shareAgain.current());
+      })
       .on(RoomEvent.TrackSubscribed, (t: RemoteTrack) => { if (t.kind === Track.Kind.Audio) bin.append(t.attach()); sync(); })
       .on(RoomEvent.TrackUnsubscribed, (t: RemoteTrack) => { t.detach().forEach((el) => el.remove()); sync(); })
       .on(RoomEvent.TrackMuted, sync)
       .on(RoomEvent.AudioPlaybackStatusChanged, () => setSilent(!r.canPlaybackAudio))
       .on(RoomEvent.DataReceived, (bytes, p) => {
         if (!p) return;
-        let said: { hand?: unknown; lower?: unknown; cheer?: unknown } | null; try { said = JSON.parse(new TextDecoder().decode(bytes)) as typeof said; } catch { return; }
+        let said: { hand?: unknown; lower?: unknown; cheer?: unknown; film?: unknown } | null; try { said = JSON.parse(new TextDecoder().decode(bytes)) as typeof said; } catch { return; }
         if (isCheer(said?.cheer)) { const now = Date.now(); if (now - (cheered.get(p.identity) ?? 0) >= CHEER_GAP_MS) { cheered.set(p.identity, now); showCheer(said.cheer, p.name || "Someone", canTeach); } return; }
+        if (typeof said?.film === "boolean") { if (isTeacher(p)) setFilmed(said.film); return; }
         const on = said?.hand, mine = r.localParticipant.identity;
         // Who is a teacher is written in their pass, which our server signed, so no student can lower someone's hand.
         if (said?.lower === true && isTeacher(p) && raised.delete(mine)) { void tellHand(); return sync(); }
@@ -71,7 +83,7 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
       })
       .on(RoomEvent.ConnectionQualityChanged, (q, p) => { if (p === r.localParticipant) setWeak(q === ConnectionQuality.Poor); })
       .on(RoomEvent.Reconnecting, () => setState("again")).on(RoomEvent.Reconnected, () => { setState("on"); sync(); })
-      .on(RoomEvent.Disconnected, (reason) => { if (gone) return; raised.clear(); setTiles([]); const known = reason !== undefined && WHY[reason];
+      .on(RoomEvent.Disconnected, (reason) => { if (gone) return; raised.clear(); setTiles([]); setOwn(SENDS_NOTHING); const known = reason !== undefined && WHY[reason];
         if (known && !here.current) { toast(known); return closeLive(); }
         setWhy(known || "The connection to the live screen was lost."); setState("off"); });
     // The laptop is busy, perhaps compiling something. The face gives way first: the shared code stays sharp.
@@ -118,14 +130,16 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
     const like = taste(), plan = cameraPlan(canTeach, like.light);
     return r.localParticipant.setCameraEnabled(true, { resolution: { width: plan.width, height: plan.height, frameRate: plan.fps }, ...(like.cam && { deviceId: { ideal: like.cam } }) }, { videoEncoding: { maxBitrate: plan.bitrate, maxFramerate: plan.fps } });
   }, () => REFUSED);
-  const share = () => flip(async (r) => {
-    if (me?.screen) return r.localParticipant.setScreenShareEnabled(false);
+  const film = useCallback((on: boolean) => { const r = room.current; if (filming.current === on) return; filming.current = on; if (r?.state === ConnectionState.Connected) void r.localParticipant.publishData(encode({ film: on }), { reliable: true }).catch(() => {}); }, []);
+  const shareIn = async (r: Room) => {
+    if (r.localParticipant.isScreenShareEnabled) { byHand.current = true; return r.localParticipant.setScreenShareEnabled(false); }
     const like = taste(), plan = screenPlan(like);
-    return r.localParticipant.setScreenShareEnabled(true, { audio: true, selfBrowserSurface: "include", surfaceSwitching: "include", resolution: { width: plan.width, height: plan.height, frameRate: plan.fps }, contentHint: like.moving ? "motion" : "detail" }, {
+    return r.localParticipant.setScreenShareEnabled(true, { audio: { restrictOwnAudio: true }, selfBrowserSurface: "include", surfaceSwitching: "include", resolution: { width: plan.width, height: plan.height, frameRate: plan.fps }, contentHint: like.moving ? "motion" : "detail" }, {
       degradationPreference: like.moving ? "maintain-framerate" : "maintain-resolution",
       screenShareEncoding: { maxBitrate: plan.bitrate, maxFramerate: plan.fps }, screenShareSimulcastLayers: [new VideoPreset(1280, 720, 700_000, Math.min(10, plan.fps))],
     });
-  }, shareRefused);
+  }, share = () => flip(shareIn, shareRefused);
+  useEffect(() => { shareAgain.current = async () => { const r = room.current; if (r && !r.localParticipant.isScreenShareEnabled) await shareIn(r); }; });
   const hand = () => flip(async (r) => {
     const id = r.localParticipant.identity, up = !hands.current.has(id); if (up) hands.current.add(id); else hands.current.delete(id);
     setTiles((all) => all.map((t) => (t.me ? { ...t, hand: up ? hands.current.size : 0 } : t)));
@@ -136,10 +150,10 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
 
 
   return {
-    state, why, weak, tiles, silent, busy: busy || muting.pending, cameras: true, mic: () => void mic(), cam: () => void cam(), share: () => void share(), hand: () => void hand(), cheer, lower, mute: (student) => muting.run(() => muteStudents({ id: classId, ...(student && { student }) })),
-    hear: () => void room.current?.startAudio().then(() => setSilent(false)).catch(() => {}), again: () => { setState("connecting"); setRound((n) => n + 1); }, device: (kind, id) => room.current?.switchActiveDevice(kind, id) ?? Promise.resolve(),
+    state, why, weak, tiles, silent, own, filmed, film, busy: busy || muting.pending, cameras: true, mic: () => void mic(), cam: () => void cam(), share: () => void share(), hand: () => void hand(), cheer, lower, mute: (student) => muting.run(() => muteStudents({ id: classId, ...(student && { student }) })),
+    hear: () => void room.current?.startAudio().then(() => setSilent(false)).catch(() => {}), again: () => { setState("connecting"); setOwn(SENDS_NOTHING); setRound((n) => n + 1); }, device: (kind, id) => room.current?.switchActiveDevice(kind, id) ?? Promise.resolve(),
     // Applies to the camera at once. A shared screen takes it the next time it is shared.
     light: (on) => { const plan = cameraPlan(canTeach, on), t = room.current?.localParticipant.getTrackPublication(Track.Source.Camera)?.track; if (t instanceof LocalVideoTrack) void t.restartTrack({ resolution: { width: plan.width, height: plan.height, frameRate: plan.fps } }).catch(() => {}); },
   };
 }
-export default function LiveKitScreen(p: ScreenProps) { return <CitadelLiveScreen {...p} call={useKitCall(p.at)} />; }
+export default function LiveKitScreen(p: ScreenProps) { const call = useKitCall(p.at); useClassRecording(p.at, call); return <CitadelLiveScreen {...p} call={call} />; }

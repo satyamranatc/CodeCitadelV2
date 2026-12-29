@@ -22,8 +22,8 @@ const csp = [
   "font-src 'self' data:",
   // The speaking coach plays its voice from memory, after one silent sound that lets phones play it.
   "media-src 'self' blob: data: https://res.cloudinary.com",
-  // Face tracker model + LiveKit Cloud WebRTC signaling for native live classrooms.
-  "connect-src 'self' https://storage.googleapis.com/mediapipe-models/ wss://*.livekit.cloud https://*.livekit.cloud https://api.cloudinary.com",
+  // Face tracker model + LiveKit Cloud WebRTC signaling + direct browser-to-YouTube resumable uploads.
+  "connect-src 'self' https://storage.googleapis.com/mediapipe-models/ wss://*.livekit.cloud https://*.livekit.cloud https://api.cloudinary.com https://www.googleapis.com/upload/youtube/v3/",
   "frame-src https://onecompiler.com https://www.youtube-nocookie.com https://www.youtube.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

@@ -51,3 +51,7 @@ test("claps and small words pass, anything else is dropped", () => {
   expect(readDown(JSON.stringify({ t: "cheer", k: "heart", name: "x".repeat(200) }))).toEqual({ t: "cheer", k: "heart", name: "x".repeat(80) }); expect(readDown('{"t":"cheer","k":"heart"}')).toBeNull();
 });
 test("a class of forty still fits a teacher's internet", () => { const p = directPlan(DIRECT_MOST, { light: false, moving: false }); expect(p.bitrate * DIRECT_MOST).toBeLessThanOrEqual(18_000_030); expect(p.width).toBeGreaterThanOrEqual(1600); });
+test("students hear that the class is recorded, and only a plain yes counts", () => {
+  expect(readDown(JSON.stringify({ t: "all", people: [], film: true }))).toEqual({ t: "all", people: [], film: true });
+  for (const film of [false, 1, "yes", null]) expect(readDown(JSON.stringify({ t: "all", people: [], film }))).toEqual({ t: "all", people: [] });
+});

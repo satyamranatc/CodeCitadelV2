@@ -416,6 +416,7 @@ export const Browser = model<T.BrowserDoc>("Browser", new Schema({ _id: String, 
 export const Device = model<T.DeviceDoc>("Device", new Schema({ _id: String, user: ref("User"), session: String, receipt: { type: String, default: "" }, seenAt: Date }), "appdevices");
 /** Who pressed Start in our Telegram bot, what the office sent, and how much of each month ("2026-12") is used. */
 export const TelegramLink = model<T.TelegramLinkDoc>("TelegramLink", new Schema({ _id: Ref, chat: String, at: Date }), "telegramlinks");
+export const YouTubeLink = model<T.YouTubeLinkDoc>("YouTubeLink", new Schema({ _id: String, key: String, channel: String, title: String, at: Date }), "youtubelinks");
 export const CallNumber = model<T.CallNumberDoc>("CallNumber", new Schema({ _id: Ref, number: String, at: Date }), "callnumbers");
 export const TelegramSend = model<T.TelegramSendDoc>("TelegramSend", new Schema({ by: Ref, name: String, to: String, text: String, people: num(), sent: num(), done: { type: Boolean, default: false }, at: Date }), "telegramsends");
 export const TelegramUse = model<{ _id: string; used: number }>("TelegramUse", new Schema({ _id: String, used: num() }), "telegramuse");

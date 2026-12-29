@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { LiveRoom } from "@/components/live-room";
 import { aiConfigured } from "@/lib/ai";
 import { livekitConfigured } from "@/lib/livekit";
+import { mayRecord } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 import { plain } from "@/lib/types";
 import { classForPage } from "@/server/classes";
@@ -25,6 +26,7 @@ export default async function Live({ params, searchParams }: PageProps<"/live/[i
       canTeach={canTeach}
       hasAi={aiConfigured()}
       livekitReady={livekitReady}
+      records={mayRecord(user, canTeach)}
       tab={initialTab}
     />
   );

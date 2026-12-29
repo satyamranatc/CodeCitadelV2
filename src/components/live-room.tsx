@@ -20,6 +20,7 @@ import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo 
 import { within } from "./live-call";
 import { ping } from "./ping";
 import { RollCall, RollDesk } from "./roll-call";
+import { SavedRecordings } from "./saved-recordings";
 import { LabTab, type Shared } from "./live-lab";
 import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
@@ -138,6 +139,7 @@ export function LiveRoom({
   canTeach,
   hasAi,
   livekitReady = false,
+  records = false,
   tab: first,
 }: {
   classId: string;
@@ -147,6 +149,8 @@ export function LiveRoom({
   canTeach: boolean;
   hasAi: boolean;
   livekitReady?: boolean;
+  /** May record the class on this computer. */
+  records?: boolean;
   tab: LiveTab;
 }) {
   const { data, error, mutate, shared, peers } = useLive(classId, me, canTeach, initial), { nudge } = peers;
@@ -175,12 +179,12 @@ export function LiveRoom({
   const go = useCallback((t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); }, [classId]);
   // The video belongs to the whole site (live-dock.tsx). This page starts it and gives it a place, and it goes on when the page is left.
   const video = useLiveVideo(), session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
-  useEffect(() => { if (!session) closeLive(); else if (livekitReady) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct }); }, [session, livekitReady, classId, className, canTeach, me, starter, direct]);
+  useEffect(() => { if (!session) closeLive(); else if (livekitReady) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct, records }); }, [session, livekitReady, classId, className, canTeach, me, starter, direct, records]);
   useEffect(() => { setPage({ back: () => go("screen"), chat: () => { setWanted((n) => n + 1); go("discussion"); }, told: () => void mutate() }); return () => setPage(null); }, [go, mutate]);
 
   // The teacher's screen has the whole window, on anything but a phone held upright: there it is as wide as it can be already.
   const roomy = useSyncExternalStore(onRoomy, () => matchMedia(ROOMY).matches, () => false), broad = Boolean(room) && roomy && tab === "screen" && on && video.wide, quiet = useQuiet(broad), [bar, height] = useHeight();
-  if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty></main>;
+  if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty>{records && <SavedRecordings classId={classId} className="mt-8" />}</main>;
   const news = current && current !== read.current ? "New question" : unread ? plural(unread, "new message") : "";
   const tabs = [
     ...(livekitReady ? [["screen", "Screen", Video, ""]] as const : []),

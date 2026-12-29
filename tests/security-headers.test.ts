@@ -9,5 +9,6 @@ it("lets the speaking coach play its voice on the live site", async () => {
   const connect = csp.split("; ").find((d) => d.startsWith("connect-src")) ?? "";
   expect(connect).toContain("wss://*.livekit.cloud");
   expect(connect).toContain("https://*.livekit.cloud");
+  expect(connect).toContain("https://www.googleapis.com/upload/youtube/v3/");
   vi.unstubAllEnvs();
 });

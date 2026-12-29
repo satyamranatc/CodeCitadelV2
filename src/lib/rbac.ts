@@ -168,6 +168,9 @@ export function roleLabel(role: Role | null | undefined, style: "full" | "short"
 export const isStaffRole = (role: Role | null | undefined): boolean =>
   role === "admin" || role === "management" || role === "teacher";
 
+/** Recording a live class is only for the Architect for now, and only in a class they teach. */
+export const mayRecord = (user: { role: Role }, canTeach: boolean): boolean => canTeach && user.role === "admin";
+
 export const isLearnerRole = (role: Role | null | undefined): boolean =>
   role === "student" || role === "tester";
 

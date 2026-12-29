@@ -323,6 +323,8 @@ export interface CourseDoc { _id: Id; author: Id; topic: string; title: string; 
 /** _id is "course:student". `last` is the lesson that was open and `place` how many seconds into it. */
 /** _id is the person. */
 export interface TelegramLinkDoc { _id: Id; chat: string; at: Date }
+/** The YouTube channel recordings go to. `key` is locked: see lib/youtube.ts. */
+export interface YouTubeLinkDoc { _id: string; key: string; channel: string; title: string; at: Date }
 /** The number a student gave for calls when a class is off. */
 export interface CallNumberDoc { _id: Id; number: string; at: Date }
 export interface TelegramSendDoc { _id: Id; by: Id; name: string; to: string; text: string; people: number; sent: number; done: boolean; at: Date }

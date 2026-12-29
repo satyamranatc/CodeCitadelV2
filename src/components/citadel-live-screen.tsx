@@ -7,14 +7,16 @@ import { canStretch, CORNER, fit, moveSpot, nearlyFits, spotAt, type Taste } fro
 import type { LiveState } from "@/server/live";
 import { AskPop } from "./live-ask";
 import { LOOK } from "./news-cards";
+import { fmtLength } from "@/lib/class-recording";
+import { decide, useRecording } from "./class-recorder";
 import { CheerPad, Cheers } from "./live-cheer";
 import { Crowd } from "./live-crowd";
 import { Moments, useMicNews, Voice } from "./live-moments";
-import { keepTaste, taste, type Call, type Picture as Moving, type Tile } from "./live-call";
+import { keepTaste, shareRefused, taste, type Call, type Picture as Moving, type Tile } from "./live-call";
 import { closeLive, liveDo, setVideo, useLiveDock, type LiveClass } from "./live-dock-store";
 import { ping } from "./ping";
 import { canSendScreen } from "./screen-codec";
-import { Hand, Maximize, MessageCircle, Mic, MicOff, Minimize, PopOut, ScreenShare, Settings, Smile, Stretch, Video, VideoOff, Volume, X, ZoomIn, ZoomOut } from "./icons";
+import { Hand, Maximize, MessageCircle, Mic, MicOff, Minimize, Pause, PopOut, ScreenShare, Settings, Smile, Stretch, Video, VideoOff, Volume, X, ZoomIn, ZoomOut } from "./icons";
 import { Avatar, Button, cx, LiveDot } from "./ui";
 
 /** Around somebody's screen it is dark, so only the picture is bright. Any other time the live screen has the page's own colours. */
@@ -25,6 +27,10 @@ const MOST = 9;
 /** How often a small window looks for questions. */
 const NEWS_MS = 10_000;
 export const handUp = (name: string, id: string) => { ping(); toast(`${name} raised a hand`, { id: `hand:${id}` }); };
+/** The sharing stopped without anybody pressing the button. A browser only lets a person start it again, so here is the button for that. */
+export function tellStopped(text: string, share: () => Promise<unknown>) {
+  ping(); toast(text, { id: "share-stopped", duration: 30_000, action: { label: "Share again", onClick: () => void share().catch((e: unknown) => { const why = shareRefused(e); if (why) toast.error(why); }) } });
+}
 /** In a window of its own, over other apps, when `window` is set. */
 export interface ScreenProps { at: LiveClass; small: boolean; window: boolean; pop: () => void; back: (tab?: string) => void }
 
@@ -69,6 +75,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
         <Cheers small />
         {picture && <div className={cx("relative min-h-0", own ? "flex-1" : "aspect-video")}><Picture key={picture.sid} track={picture} mirror={seen.me} />{wide && seen.cam && <div className="absolute right-2 bottom-2 size-14 overflow-hidden rounded-full ring-2 ring-white/85"><Picture track={seen.cam} className="object-cover!" /></div>}<span className="absolute bottom-2 left-2 max-w-[90%] truncate rounded-full bg-black/60 px-2.5 py-0.5 text-sm">{seen.me ? "You" : wide ? `${seen.name.split(" ")[0]}’s screen` : seen.name}</span></div>}
         {own && !picture && <div className="grid flex-1 place-items-center"><Mic className="size-10 text-white/40" aria-hidden /></div>}
+        {at.records && <div className="empty:hidden flex bg-white/10 px-3 py-1.5"><RecordingLight className="text-white" /></div>}
         {me?.screen && <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">You are sharing your screen</span><button type="button" disabled={busy} onClick={screen} className="min-h-8 cursor-pointer rounded-md px-2 font-medium hover:bg-white/15">Stop</button></div>}
         {sound && <div className="p-2">{sound}</div>}
         {/* On the class's own page the switches are at the top already. */}
@@ -98,6 +105,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
       <div data-bar style={wide ? { "--soft": "#1d2329" } as CSSProperties : undefined} className={cx(over, "relative group-data-broad/live:pointer-events-none group-data-broad/live:top-(--bar) group-data-broad/live:*:pointer-events-auto", "flex min-h-13 shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:px-4 short:min-h-8 short:py-1")}>
         {/* How many are here is on the right, with their faces. */}
         <span role="status" className={cx("flex items-center gap-2 text-sm", state === "on" && !weak ? "sr-only" : wide && "rounded-full bg-[#1d2329] px-3 py-1", weak && on ? (wide ? "text-[#f5c451]" : "text-warn") : "text-(--on)/75")}>{status}</span>
+        {at.records ? <RecordingLight className={cx("rounded-full px-3 py-1", pill)} /> : call.filmed && <span className={cx("flex items-center gap-2 rounded-full px-3 py-1 text-sm", pill)}><LiveDot />Your teacher is recording</span>}
         {/* Up here and not over the picture, where it would hide the first lines of code. */}
         {sharing && !sharing.me && <span className={cx("flex min-w-0 items-center gap-1.5 truncate rounded-full px-3 py-1 text-sm group-data-broad/live:hidden", pill)}><ScreenShare className="size-4 shrink-0" aria-hidden />{sharing.name.split(" ")[0]}’s screen</span>}
         {talking.length > 0 && <span className={cx("flex min-w-0 animate-[pop_200ms_ease-out] items-center gap-2 truncate rounded-full px-3 py-1 text-sm", pill)}><Voice className={wide ? "text-[#4db6ac]" : "text-brand"} /><span className="truncate"><span className="sr-only">Speaking: </span>{firsts(talking)}</span></span>}
@@ -132,7 +140,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
       {unread > 0 && page && <button type="button" onClick={chat} className="absolute right-4 bottom-4 z-20 hidden min-h-10 cursor-pointer items-center gap-2 rounded-full bg-[#4db6ac] px-4 text-sm font-semibold text-[#06201e] shadow-lg group-data-quiet/live:flex"><MessageCircle className="size-4" aria-hidden />{plural(unread, "new message")}</button>}
       <div data-bar className={cx("relative z-20 transition-opacity duration-300 group-data-quiet/live:pointer-events-none group-data-quiet/live:opacity-0 motion-reduce:transition-none", wide && "group-data-broad/live:absolute group-data-broad/live:bottom-3 group-data-broad/live:left-1/2 group-data-broad/live:w-max group-data-broad/live:max-w-[calc(100%-1rem)] group-data-broad/live:-translate-x-1/2 group-data-broad/live:rounded-3xl group-data-broad/live:bg-[#101418] group-data-broad/live:px-3 group-data-broad/live:pb-2.5! group-data-broad/live:shadow-[0_10px_40px_rgb(0_0_0/0.4)] group-data-broad/live:ring-1 group-data-broad/live:ring-white/15 short:group-data-broad/live:bottom-2 short:group-data-broad/live:pb-1.5!", "flex shrink-0 items-start justify-center gap-1 px-2 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:gap-3 short:pt-1.5 short:pb-1.5")}>
         {pad && <CheerPad canTeach={canTeach} send={cheer} ask={() => { cheer("question"); if (!me?.hand) hand(); }} close={() => setPad(false)} />}
-        {setup && <Setup canTeach={canTeach} call={call} close={() => setSetup(false)} />}
+        {setup && <Setup canTeach={canTeach} records={Boolean(at.records)} call={call} close={() => setSetup(false)} />}
         <Control label={me?.mic ? "Mute" : "Unmute"} on={Boolean(me?.mic)} heard={Boolean(me?.mic && me.speaking)} off={!on || busy} onClick={mic}>{me?.mic ? <Mic aria-hidden /> : <MicOff aria-hidden />}</Control>
         {cameras && <Control label={me?.cam ? "Stop camera" : "Camera"} on={Boolean(me?.cam)} off={!on || busy} onClick={cam}>{me?.cam ? <Video aria-hidden /> : <VideoOff aria-hidden />}</Control>}
         {canShare && <Control label={me?.screen ? "Stop sharing" : "Share screen"} on={Boolean(me?.screen)} off={!on || busy} onClick={screen}><ScreenShare aria-hidden /></Control>}
@@ -148,6 +156,12 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   );
 }
 
+/** Whether the recording runs, for the one who makes it. It says why when it waits. */
+function RecordingLight({ className }: { className?: string }) {
+  const { on, hold, seconds, saving, trouble } = useRecording(), time = <span className="num">{fmtLength(seconds)}</span>;
+  if (!on && !saving && !trouble) return null;
+  return <span role="status" className={cx("flex items-center gap-2 text-sm", className)}>{trouble && !on ? "Not recording" : saving && !on ? "Saving the recording…" : hold ? <><Pause className="size-4 shrink-0" aria-hidden /><span>{hold === "share" ? "Recording waits for your screen" : hold === "net" ? "Recording waits for the internet" : "Recording paused"} <span aria-hidden>{time}</span></span></> : <><LiveDot />Recording <span aria-hidden>{time}</span></>}</span>;
+}
 /** The first two names, and how many more. */
 const firsts = (all: Tile[]) => all.slice(0, 2).map((t) => t.name.split(" ")[0]).join(", ") + (all.length > 2 ? ` and ${all.length - 2} more` : "");
 const screenTurn = () => (typeof screen === "undefined" ? undefined : (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }));
@@ -248,7 +262,7 @@ function OwnScreen({ track }: { track: Moving }) {
 }
 
 /** Which microphone, camera and speaker, and how the screen is sent. Kept on this device for the next class. */
-function Setup({ canTeach, call, close }: { canTeach: boolean; call: Call; close: () => void }) {
+function Setup({ canTeach, records, call, close }: { canTeach: boolean; records: boolean; call: Call; close: () => void }) {
   const [like, setLike] = useState(taste), [found, setFound] = useState<MediaDeviceInfo[]>([]);
   useEffect(() => {
     const look = () => void navigator.mediaDevices.enumerateDevices().then((all) => setFound(all.filter((d) => d.deviceId)), () => {});
@@ -269,6 +283,10 @@ function Setup({ canTeach, call, close }: { canTeach: boolean; call: Call; close
       <label className="flex cursor-pointer gap-3"><input type="checkbox" checked={like.ping} onChange={(e) => { keep({ ping: e.target.checked }); ping(); }} className="mt-1 size-4.5 shrink-0 accent-brand" /><span>Sound for new messages</span></label>
       {!canTeach && <label className="flex cursor-pointer gap-3"><input type="checkbox" checked={like.aloud} onChange={(e) => keep({ aloud: e.target.checked })} className="mt-1 size-4.5 shrink-0 accent-brand" /><span>Aethria’s voice<span className="block text-sm text-muted">She asks out loud if you’re still with us. Only you hear it.</span></span></label>}
       {canTeach && <label className="flex cursor-pointer gap-3"><input type="checkbox" checked={like.moving} onChange={(e) => keep({ moving: e.target.checked })} className="mt-1 size-4.5 shrink-0 accent-brand" /><span>I’m sharing a video<span className="block text-sm text-muted">Smooth movement instead of the sharpest text. Counts from your next share.</span></span></label>}
+      {records && <>
+        <label className="flex cursor-pointer gap-3"><input type="checkbox" checked={like.record} onChange={(e) => { keep({ record: e.target.checked }); decide(); }} className="mt-1 size-4.5 shrink-0 accent-brand" /><span>Record this class<span className="block text-sm text-muted">Your screen and your voice, saved on this computer. It waits while you aren’t sharing.</span></span></label>
+        {like.record && <label className="flex cursor-pointer gap-3"><input type="checkbox" checked={like.fill} onChange={(e) => { keep({ fill: e.target.checked }); decide(); }} className="mt-1 size-4.5 shrink-0 accent-brand" /><span>Fill the whole video<span className="block text-sm text-muted">No bars at the sides. Your screen is made a little wider, and nothing is cut off.</span></span></label>}
+      </>}
       {(canTeach || call.cameras) && <label className="flex cursor-pointer gap-3"><input type="checkbox" checked={like.light} onChange={(e) => light(e.target.checked)} className="mt-1 size-4.5 shrink-0 accent-brand" /><span>Save power<span className="block text-sm text-muted">{canTeach ? "A smaller picture, for heavy work beside the class or a low battery." : "A smaller picture from your camera, for a low battery or little data."}</span></span></label>}
     </section>
   );

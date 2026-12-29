@@ -1,12 +1,12 @@
 "use client";
 import { answerWait, CHEER_GAP_MS, directPlan, joinText, pace, readDown, readUp, retryWait, tryOf, VIDEO_TAB, type Cheer, type Down, type JoinStep, type Person, type Up } from "@/lib/live-direct";
 import type { Signal } from "@/lib/live-sync";
-import { MOVED, taste, tellSlow, within, type Call, type Picture, type Tile } from "./live-call";
+import { MOVED, SENDS_NOTHING, taste, tellSlow, within, type Call, type Picture, type Tile } from "./live-call";
 import { wakeEncoder, canWatch, ScreenReceiver, ScreenSender, streamPicture } from "./screen-codec";
 
 /** Someone watching, as the teacher's browser knows them. */
 interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout>; /** Runs out when this try has taken too long. */ wait?: ReturnType<typeof setTimeout>; cheerAt?: number }
-export type CallNews = Pick<Call, "state" | "why" | "slow" | "weak" | "tiles" | "silent">;
+export type CallNews = Pick<Call, "state" | "why" | "slow" | "weak" | "tiles" | "silent" | "own" | "filmed">;
 interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; /** The screen went away without the button here being pressed. */ stopped: (why: string) => void; cheer: (k: Cheer, name: string) => void; joined: () => void }
 
 const GATHER_MS = 1500, GIVE_UP_MS = 25_000, ROUTE_MS = 15_000, /** People breathe between words. Without this, a name would blink. */ BREATH_MS = 1200, POST_MS = 8000, LATE_MS = 5000, TALK = 0.02;
@@ -25,12 +25,12 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>((done) => {
 
 /**
  * The video of a small class with nobody in between. Our server only introduces the browsers (`/api/live/[id]/peer`); after that the
- * teacher's sends its screen and the voices straight to each student's. Nothing is recorded or kept, here or on the way.
+ * teacher's sends its screen and the voices straight to each student's. Nothing is kept on the way. Only the Architect's browser may make a recording, for itself (`class-recorder.ts`).
  */
 export function directCall(o: Setup) {
   const tab = VIDEO_TAB + crypto.randomUUID(), mine = `${o.me}.${tab}`, links = new Map<string, Link>(), hands = new Set<string>(), voiced = new Map<string, number>(), seen = new Map<string, number>();
   const bin = document.createElement("div"); bin.hidden = true; document.body.append(bin);
-  let host = o.host, claimedAt = 0, state: CallNews["state"] = "connecting", why = "", weak = false, silent = false, over = false, told = false;
+  let host = o.host, claimedAt = 0, state: CallNews["state"] = "connecting", why = "", weak = false, silent = false, over = false, told = false, film = false, filming = false;
   let events: EventSource | null = null, retry: ReturnType<typeof setTimeout> | undefined, tries = 0, target = "", drawing: ReturnType<typeof setTimeout> | undefined, roster = "";
   let people: Person[] = [], micTrack: MediaStreamTrack | null = null, micOn = false, sound: AudioContext | null = null, micNode: MediaStreamAudioSourceNode | null = null, screenSound: MediaStreamAudioSourceNode | null = null, meter: AnalyserNode | null = null;
   let sender: ScreenSender | null = null, ownScreen: Picture | null = null, receiver: ScreenReceiver | null = null, up: Link | null = null, load = { step: 0, bad: 0, good: 0 };
@@ -42,13 +42,13 @@ export function directCall(o: Setup) {
     if (host) {
       const order = [...hands];
       people = [{ id: o.me, name: o.name, teacher: true, mic: micOn, speaking: talks(o.me, micOn, loud(meter)), hand: 0 }, ...[...links.values()].filter((l) => l.say?.readyState === "open").map((l) => ({ id: l.id, name: l.name, teacher: l.staff, mic: l.mic, speaking: talks(l.id, l.mic, speaking(l.receiver)), hand: order.indexOf(l.id) + 1 }))];
-      const text = JSON.stringify({ t: "all", people } satisfies Down);
+      const text = JSON.stringify({ t: "all", people, ...(film && { film }) } satisfies Down);
       if (text !== roster) { roster = text; for (const l of links.values()) tell(l, text); }
     }
     const from = host ? o.me : up?.id;
     const tiles: Tile[] = people.map((p) => ({ ...p, me: p.id === o.me, cam: null, screen: p.id !== from ? null : host ? ownScreen : receiver?.show ? receiver.picture : null }));
     tiles.sort((a, b) => Number(b.teacher) - Number(a.teacher) || a.name.localeCompare(b.name));
-    o.news({ state, why, slow: !told && Date.now() - began > SLOW_MS, weak, silent, tiles });
+    o.news({ state, why, slow: !told && Date.now() - began > SLOW_MS, weak, silent, tiles, filmed: film, own: state === "off" ? SENDS_NOTHING : { screen: sender?.track ?? null, noise: screenSound?.mediaStream.getAudioTracks()[0] ?? null, mic: micTrack } });
   };
   const sync = () => { if (!drawing && !over) drawing = setTimeout(draw, 80); };
   const set = (s: CallNews["state"], text = "") => { state = s; why = text; sync(); };
@@ -111,9 +111,10 @@ export function directCall(o: Setup) {
   };
   const share = async () => {
     if (sender) return stopShare();
-    const like = taste(), p = directPlan(1, like), stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: p.width }, height: { max: p.height }, frameRate: { max: p.fps } }, audio: true, selfBrowserSurface: "include", surfaceSwitching: "include" } as DisplayMediaStreamOptions);
+    const like = taste(), p = directPlan(1, like), stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: p.width }, height: { max: p.height }, frameRate: { max: p.fps } }, audio: { restrictOwnAudio: true }, selfBrowserSurface: "include", surfaceSwitching: "include" } as DisplayMediaStreamOptions);
     if (over) return stream.getTracks().forEach((t) => t.stop());
     if (!host) await claim();
+    // Without `restrictOwnAudio` the sound of a whole screen would bring the students' voices back into the class, and into a recording.
     const track = stream.getVideoTracks()[0]!, noise = stream.getAudioTracks()[0]; track.contentHint = like.moving ? "motion" : "detail";
     track.onended = () => { if (!sender) return; stopShare(); o.stopped("Your screen is no longer shared. The window was closed, or sharing was stopped."); };
     if (noise) { screenSound = context().createMediaStreamSource(new MediaStream([noise])); for (const l of links.values()) if (l.ear) screenSound.connect(l.ear); }
@@ -184,7 +185,7 @@ export function directCall(o: Setup) {
 
   /** Says to the class "watch this browser". The server writes down when, so the last to say it is the one. */
   const claim = async () => {
-    host = true; void wakeEncoder(); clearTimeout(retry); if (up) drop(up); receiver?.close(); receiver = null; people = []; hands.clear(); claimedAt = Infinity;
+    host = true; void wakeEncoder(); clearTimeout(retry); if (up) drop(up); receiver?.close(); receiver = null; people = []; film = filming; hands.clear(); claimedAt = Infinity;
     for (let wait = 1000; !over && host; wait = Math.min(15_000, wait * 2)) {
       const at = await post("*", "host");
       if (at) { claimedAt = at; listen(); if (micTrack) void openMic().catch(() => {}); set("on"); return; }
@@ -225,7 +226,7 @@ export function directCall(o: Setup) {
   };
   let raisedByMe = false;
   const said = (m: Down) => {
-    if (m.t === "all") people = m.people;
+    if (m.t === "all") { people = m.people; film = m.film === true; }
     else if (m.t === "cheer") return o.cheer(m.k, m.name);
     else if (m.t === "slow") weak = m.on;
     else if (m.t === "mute") void setMic(false);
@@ -308,7 +309,7 @@ export function directCall(o: Setup) {
 
   return {
     close, share, lower, mute, setMic, cheer: (k: Cheer) => (host ? cheerAll(k, o.name) : tell(up, { t: "cheer", k })),
-    micOn: () => micOn, sharing: () => Boolean(sender),
+    micOn: () => micOn, sharing: () => Boolean(sender), film: (on: boolean) => { filming = on; if (host && film !== on) { film = on; sync(); } },
     hand: () => { if (host || !up) return; raisedByMe = !people.find((p) => p.id === o.me)?.hand; tell(up, { t: "hand", on: raisedByMe }); },
     hear: () => { silent = false; void sound?.resume(); for (const el of bin.querySelectorAll("audio")) void el.play().catch(() => {}); sync(); },
     device: async (kind: MediaDeviceKind, id: string) => {

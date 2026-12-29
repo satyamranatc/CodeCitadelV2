@@ -8,7 +8,7 @@ const processor = () => (globalThis as { MediaStreamTrackProcessor?: new (o: { t
 /** Any laptop browser of the last two years. Phones can't share their screen from a website, whichever browser they use. Watching works everywhere. */
 export const canSendScreen = () => Boolean(typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined" && navigator.mediaDevices?.getDisplayMedia);
 
-interface Pictures { next: () => Promise<VideoFrame | null>; stop: () => void }
+export interface Pictures { next: () => Promise<VideoFrame | null>; stop: () => void }
 /** Chrome and Edge hand over each picture of a screen, even while the class's tab is behind other windows. */
 function handed(track: MediaStreamTrack, Maker: NonNullable<ReturnType<typeof processor>>): Pictures {
   const reader = new Maker({ track }).readable.getReader();
@@ -30,6 +30,19 @@ function looked(track: MediaStreamTrack, fps: () => number): Pictures {
     try { const f = new VideoFrame(video, { timestamp: Math.round(now * 1000) }), to = give; count = shown; due = now + 1000 / (document.hidden ? Math.min(4, fps()) : fps()); give = null; to(f); } catch { /* The next look works. */ }
   };
   return { next: () => new Promise((ok) => { if (over) ok(null); else give = ok; }), stop: () => { over = true; clock.terminate(); video.srcObject = null; video.remove(); give?.(null); give = null; } };
+}
+
+/** Every picture of a shared screen, by whichever way this browser has. */
+export const picturesOf = (track: MediaStreamTrack, fps: () => number): Pictures => { const Maker = processor(); return Maker ? handed(track, Maker) : looked(track, fps); };
+/** The other way round: pictures go in, and a video comes out that can be shown or recorded. */
+export function videoOf(): { stream: MediaStream; put: (f: VideoFrame) => void; stop: () => void } {
+  const Maker = (globalThis as { MediaStreamTrackGenerator?: new (o: { kind: "video" }) => MediaStreamTrack & { writable: WritableStream<VideoFrame> } }).MediaStreamTrackGenerator;
+  if (Maker) {
+    const track = new Maker({ kind: "video" }), w = track.writable.getWriter();
+    return { stream: new MediaStream([track]), put: (f) => void w.write(f.clone()).catch(() => {}), stop: () => { void w.close().catch(() => {}); track.stop(); } };
+  }
+  const c = document.createElement("canvas"), pen = c.getContext("2d", { alpha: false }), stream = c.captureStream();
+  return { stream, put: (f) => { if (c.width !== f.displayWidth || c.height !== f.displayHeight) { c.width = f.displayWidth; c.height = f.displayHeight; } pen?.drawImage(f, 0, 0); }, stop: () => stream.getTracks().forEach((t) => t.stop()) };
 }
 
 /** Whether a whole display is shared, and not one window or tab. Safari and Firefox may not say. */
@@ -66,7 +79,7 @@ export class ScreenSender {
   constructor(readonly track: MediaStreamTrack, private plan: Plan, private out: { show: (s: Show) => void; piece: (all: Uint8Array<ArrayBuffer>[], key: boolean) => void; broke: () => void }) { void this.run(); }
 
   private async run() {
-    const Maker = processor(); this.from = Maker ? handed(this.track, Maker) : looked(this.track, () => this.plan.fps);
+    this.from = picturesOf(this.track, () => this.plan.fps);
     for (;;) {
       const value = await this.from.next();
       if (!value || this.closed) { value?.close(); return; }
@@ -129,15 +142,7 @@ export class ScreenReceiver {
   private dec: VideoDecoder | null = null; private join = joiner(); private ready = false; private last: VideoFrame | null = null; private put: (f: VideoFrame) => void; private n = 0; private stop: () => void;
   readonly picture: Picture; show: Exclude<Show, { off: true }> | null = null;
   constructor(private lost: () => void) {
-    const Maker = (globalThis as { MediaStreamTrackGenerator?: new (o: { kind: "video" }) => MediaStreamTrack & { writable: WritableStream<VideoFrame> } }).MediaStreamTrackGenerator;
-    let stream: MediaStream;
-    if (Maker) {
-      const track = new Maker({ kind: "video" }), w = track.writable.getWriter(); stream = new MediaStream([track]);
-      this.put = (f) => void w.write(f.clone()).catch(() => {}); this.stop = () => { void w.close().catch(() => {}); track.stop(); };
-    } else {
-      const c = document.createElement("canvas"), pen = c.getContext("2d", { alpha: false }); stream = c.captureStream();
-      this.put = (f) => { if (c.width !== f.displayWidth || c.height !== f.displayHeight) { c.width = f.displayWidth; c.height = f.displayHeight; } pen?.drawImage(f, 0, 0); }; this.stop = () => stream.getTracks().forEach((t) => t.stop());
-    }
+    const { stream, put, stop } = videoOf(); this.put = put; this.stop = stop;
     const plain = streamPicture(stream);
     // A screen where nothing moves sends nothing, so a video that has just been placed is given the last picture again.
     this.picture = { ...plain, attach: (el) => { plain.attach(el); for (const ms of [60, 400]) setTimeout(() => { if (this.last) this.put(this.last); }, ms); } };
