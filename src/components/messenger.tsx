@@ -3,18 +3,19 @@
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { CHAT_TTL_HOURS } from "@/lib/chat-retention";
 import { fmtAgo, fmtDay, fmtTimeShort } from "@/lib/format";
 import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
 import { isStaffRole } from "@/lib/rbac";
 import { shrink, type Photo } from "@/lib/shrink";
 import type { Person } from "@/server/community";
-import type { ChatRow, ChatView, MessageView, PhotoView } from "@/server/messages";
+import type { ChatRow, ChatView, FollowingContact, MessageView, PhotoView } from "@/server/messages";
 import { follow } from "@/server/actions/community";
 import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack, tidy } from "@/server/actions/messages";
 import { asked } from "./aethria-call";
 import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
-import { ArrowDown, Check, Flag, ImagePlus, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Sparkle, Trash2, X } from "./icons";
+import { ArrowDown, Check, Clock, Flag, ImagePlus, Lock, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Sparkle, Trash2, X } from "./icons";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
 import { AvatarZoom } from "./avatar-zoom";
@@ -29,10 +30,25 @@ const pace = (quiet: number) => (quiet < 60_000 ? 2_000 : quiet < 300_000 ? 6_00
 const FULL_EVERY = 8;
 const first = (name: string) => name.split(" ")[0]!;
 const roleOf = (p: Person) => (p.ai ? <AethriaBadge size="sm" /> : p.role === "student" ? null : <RoleBadge role={p.role} size="sm" full={false} />);
+
+function PresenceDot({ online, className = "size-3" }: { online: boolean; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={online ? "Online" : "Offline"}
+      title={online ? "Online" : "Offline"}
+      className={cx(
+        "block rounded-full border-2 border-surface",
+        online ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600",
+        className,
+      )}
+    />
+  );
+}
 const round = "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-all duration-150 hover:bg-sunken hover:text-ink active:scale-90";
 const item = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left font-medium hover:bg-sunken disabled:opacity-55 [&_svg]:size-5";
 
-type InboxFilter = "all" | "unread" | "staff" | "peers";
+type InboxFilter = "all" | "unread" | "following" | "staff" | "peers";
 
 const EMOJI_GROUPS: { label: string; items: string[] }[] = [
   { label: "Popular", items: ["😊", "😂", "❤️", "👍", "🔥", "🎉", "🙏", "🙌", "✨", "😎", "🤔", "😅", "👋", "💯"] },
@@ -48,34 +64,64 @@ export function BlockButton({ id, name, on }: { id: string; name: string; on: bo
     : <ActionButton variant="quiet" confirm={{ title: `Block ${first(name)}?`, body: "You won’t get messages from each other, and you won’t see each other’s posts and replies. They aren’t told. You can undo this whenever you like.", cta: "Block" }} action={setBlock.bind(null, { id, on: true })}>Block</ActionButton>;
 }
 
-export function Messenger({ rows: given, chat, blocked, helper, say = "", staff }: { /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; chat: ChatView | null; blocked: Person[] }) {
+export function Messenger({ rows: given, following: givenFollowing = [], chat, blocked, helper, say = "", staff }: { /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; /** People this user follows in Community, shown automatically so they can start a private chat in one tap. */ following?: FollowingContact[]; chat: ChatView | null; blocked: Person[] }) {
   const [rows, setRows] = useState(given), [from, setFrom] = useState(given), open = chat?.person.id;
+  const [following, setFollowing] = useState(givenFollowing), [fromFollowing, setFromFollowing] = useState(givenFollowing);
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [search, setSearch] = useState("");
   // Blocking someone or deleting a chat draws the page again, and its list is then the newest one.
   if (from !== given) { setFrom(given); setRows(given); }
+  if (fromFollowing !== givenFollowing) { setFromFollowing(givenFollowing); setFollowing(givenFollowing); }
   // The list is asked for on its own while no chat is open. With one open, the chat brings it along.
   useEffect(() => {
     if (open) return;
-    const t = setInterval(async () => { if (document.hidden) return; const r = await fetch("/api/messages?list=1").catch(() => null); if (r?.ok) setRows(((await r.json()) as { rows: ChatRow[] }).rows); }, 15_000);
+    const t = setInterval(async () => {
+      if (document.hidden) return;
+      const r = await fetch("/api/messages?list=1").catch(() => null);
+      if (!r?.ok) return;
+      const got = (await r.json()) as { rows: ChatRow[]; following?: FollowingContact[] | null };
+      if (got.rows) setRows(got.rows);
+      if (got.following) setFollowing(got.following);
+    }, 15_000);
     return () => clearInterval(t);
   }, [open]);
 
   const unreadTotal = useMemo(() => rows.filter((r) => r.unread > 0 && r.person.id !== open).length, [rows, open]);
+  const followingIds = useMemo(() => new Set(following.map((f) => f.person.id)), [following]);
+  const chatIds = useMemo(() => new Set(rows.map((r) => r.person.id)), [rows]);
+
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (filter === "unread" && !(r.unread > 0 && r.person.id !== open)) return false;
+      if (filter === "following" && !followingIds.has(r.person.id)) return false;
       if (filter === "staff" && !isStaffRole(r.person.role)) return false;
       if (filter === "peers" && isStaffRole(r.person.role)) return false;
       if (!q) return true;
       return r.person.name.toLowerCase().includes(q) || r.last.toLowerCase().includes(q);
     });
-  }, [rows, filter, search, open]);
+  }, [rows, filter, search, open, followingIds]);
+
+  /** Followed people who don't have an active chat thread yet — automatically listed below active chats. */
+  const visibleFollowing = useMemo(() => {
+    if (filter === "unread") return [];
+    const q = search.trim().toLowerCase();
+    return following.filter((f) => {
+      if (chatIds.has(f.person.id)) return false;
+      if (filter === "staff" && !isStaffRole(f.person.role)) return false;
+      if (filter === "peers" && isStaffRole(f.person.role)) return false;
+      if (!q) return true;
+      return f.person.name.toLowerCase().includes(q);
+    });
+  }, [following, chatIds, filter, search]);
+
+  const hasAnyList = rows.length > 0 || following.length > 0;
+  const hasVisibleAny = visibleRows.length > 0 || visibleFollowing.length > 0;
 
   const filters: { id: InboxFilter; label: string; count?: number }[] = [
     { id: "all", label: "All" },
     { id: "unread", label: "Unread", count: unreadTotal },
+    ...(following.length > 0 ? [{ id: "following" as const, label: "Following", count: following.length }] : []),
     { id: "staff", label: "Staff" },
     { id: "peers", label: "Peers" },
   ];
@@ -84,19 +130,25 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
     <div className="flex h-[calc(100dvh-8.1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden bg-surface shadow-sm max-lg:-mx-4 max-lg:-my-6 sm:max-lg:-mx-8 sm:max-lg:-my-9 lg:h-[calc(100dvh-4.5rem)] lg:rounded-3xl lg:border lg:border-line">
       <section aria-label="Your chats" className={cx("flex w-full flex-col bg-surface lg:w-[21rem] lg:shrink-0 lg:border-r lg:border-line", open && "max-lg:hidden")}>
         <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl tracking-tight">Messages</h1>
-            {unreadTotal > 0 && (
-              <span className="num rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-on-brand">
-                {unreadTotal}
-              </span>
-            )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl tracking-tight">Messages</h1>
+              {unreadTotal > 0 && (
+                <span className="num rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-on-brand">
+                  {unreadTotal}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 flex items-center gap-1 text-[0.72rem] text-muted">
+              <Lock className="size-3 shrink-0 text-brand-strong" aria-hidden />
+              <span>Private · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
+            </p>
           </div>
-          <div className="flex items-center gap-0.5">{blocked.length > 0 && <Blocked people={blocked} />}<NewChat /></div>
+          <div className="flex items-center gap-0.5">{blocked.length > 0 && <Blocked people={blocked} />}<NewChat following={following} /></div>
         </header>
 
         {/* Search & Filter Bar */}
-        {rows.length > 0 && (
+        {hasAnyList && (
           <div className="space-y-2.5 border-b border-line/80 px-3 py-2.5">
             <div className="relative">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -136,7 +188,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
                   >
                     <span>{f.label}</span>
                     {f.count ? (
-                      <span className={cx("num rounded-full px-1.5 text-[0.68rem]", active ? "bg-brand text-on-brand" : "bg-brand text-on-brand")}>
+                      <span className={cx("num rounded-full px-1.5 text-[0.68rem]", f.id === "unread" ? "bg-brand text-on-brand" : active ? "bg-brand/15 text-brand-strong" : "bg-surface text-muted")}>
                         {f.count}
                       </span>
                     ) : null}
@@ -150,7 +202,10 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
         {helper && helper.id !== open && !rows.some((r) => r.person.id === helper.id) && filter === "all" && !search && (
           <div className="p-2.5 pb-0">
             <Link href={`/messages/${helper.id}`} className="group flex items-center gap-3 rounded-2xl border border-brand/20 bg-brand-soft/80 px-3 py-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:bg-brand-soft hover:shadow-xs active:scale-[0.99]">
-              <Avatar name={helper.name} photo={helper.photo} className="size-10 text-sm" />
+              <span className="relative shrink-0">
+                <Avatar name={helper.name} photo={helper.photo} className="size-10 text-sm" />
+                <PresenceDot online className="absolute -right-0.5 -bottom-0.5 size-3" />
+              </span>
               <span className="min-w-0 flex-1 leading-snug">
                 <span className="block text-sm font-semibold text-brand-strong">Talk to Aethria</span>
                 <span className="block truncate text-xs text-muted">{staff ? "AI helper for ideas and writing" : "AI study friend for doubts or plans"}</span>
@@ -159,46 +214,91 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
           </div>
         )}
 
-        {rows.length ? (
-          visibleRows.length ? (
-            <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
-              {visibleRows.map((r) => {
-                const on = r.person.id === open, fresh = r.unread > 0 && !on;
-                return (
-                  <li key={r.person.id}>
-                    <Link
-                      href={`/messages/${r.person.id}`}
-                      aria-current={on ? "page" : undefined}
-                      className={cx(
-                        "group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-all duration-150 active:scale-[0.99]",
-                        on ? "bg-brand-soft shadow-2xs ring-1 ring-brand/20" : "hover:bg-sunken/70",
-                      )}
-                    >
-                      <span className="relative shrink-0">
-                        <Avatar name={r.person.name} photo={r.person.photo} className="size-11 text-sm transition-transform duration-150 group-hover:scale-[1.03]" />
-                        {fresh && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-brand" />}
-                      </span>
-                      <span className="min-w-0 flex-1 leading-snug">
-                        <span className="flex items-baseline justify-between gap-2">
-                          <span className={cx("truncate text-[0.9375rem]", fresh || on ? "font-semibold text-ink" : "font-medium")}>{r.person.name}</span>
-                          <span suppressHydrationWarning className={cx("shrink-0 text-xs", fresh ? "font-semibold text-brand-strong" : "text-muted")}>{fmtAgo(r.at)}</span>
-                        </span>
-                        <span className="mt-0.5 flex items-center justify-between gap-2">
-                          <span className={cx("truncate text-xs sm:text-sm", fresh ? "font-medium text-ink" : "text-muted")}>
-                            {r.isNew ? "Wants to talk: " : r.mine ? "You: " : ""}{r.last}
-                          </span>
-                          {fresh && (
-                            <span aria-label={`${r.unread} unread`} className="num grid min-w-5 shrink-0 place-items-center rounded-full bg-brand px-1.5 py-0.5 text-[0.7rem] leading-none font-semibold text-on-brand">
-                              {r.unread > 99 ? "99+" : r.unread}
-                            </span>
+        {hasAnyList ? (
+          hasVisibleAny ? (
+            <div className="min-h-0 flex-1 overflow-y-auto p-2">
+              {visibleRows.length > 0 && (
+                <ul className="space-y-0.5">
+                  {visibleRows.map((r) => {
+                    const on = r.person.id === open, fresh = r.unread > 0 && !on;
+                    return (
+                      <li key={r.person.id}>
+                        <Link
+                          href={`/messages/${r.person.id}`}
+                          aria-current={on ? "page" : undefined}
+                          className={cx(
+                            "group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-all duration-150 active:scale-[0.99]",
+                            on ? "bg-brand-soft shadow-2xs ring-1 ring-brand/20" : "hover:bg-sunken/70",
                           )}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        >
+                          <span className="relative shrink-0">
+                            <Avatar name={r.person.name} photo={r.person.photo} className="size-11 text-sm transition-transform duration-150 group-hover:scale-[1.03]" />
+                            {fresh && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-brand" />}
+                            <PresenceDot online={r.online} className="absolute -right-0.5 -bottom-0.5 size-3.5" />
+                          </span>
+                          <span className="min-w-0 flex-1 leading-snug">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className={cx("truncate text-[0.9375rem]", fresh || on ? "font-semibold text-ink" : "font-medium")}>{r.person.name}</span>
+                              <span suppressHydrationWarning className={cx("shrink-0 text-xs", fresh ? "font-semibold text-brand-strong" : "text-muted")}>{fmtAgo(r.at)}</span>
+                            </span>
+                            <span className="mt-0.5 flex items-center justify-between gap-2">
+                              <span className={cx("truncate text-xs sm:text-sm", fresh ? "font-medium text-ink" : "text-muted")}>
+                                {r.isNew ? "Wants to talk: " : r.mine ? "You: " : ""}{r.last}
+                              </span>
+                              {fresh && (
+                                <span aria-label={`${r.unread} unread`} className="num grid min-w-5 shrink-0 place-items-center rounded-full bg-brand px-1.5 py-0.5 text-[0.7rem] leading-none font-semibold text-on-brand">
+                                  {r.unread > 99 ? "99+" : r.unread}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {visibleFollowing.length > 0 && (
+                <div className={cx(visibleRows.length > 0 && "mt-3 border-t border-line/70 pt-2.5")}>
+                  <p className="mb-1 flex items-center justify-between px-3 text-[0.72rem] font-semibold tracking-wide text-muted uppercase">
+                    <span>People you follow</span>
+                    <span className="num font-normal">{visibleFollowing.length}</span>
+                  </p>
+                  <ul className="space-y-0.5">
+                    {visibleFollowing.map((f) => {
+                      const on = f.person.id === open;
+                      return (
+                        <li key={f.person.id}>
+                          <Link
+                            href={`/messages/${f.person.id}`}
+                            aria-current={on ? "page" : undefined}
+                            className={cx(
+                              "group flex items-center gap-3 rounded-2xl px-3 py-2 transition-all duration-150 active:scale-[0.99]",
+                              on ? "bg-brand-soft shadow-2xs ring-1 ring-brand/20" : "hover:bg-sunken/70",
+                            )}
+                          >
+                            <span className="relative shrink-0">
+                              <Avatar name={f.person.name} photo={f.person.photo} className="size-10 text-sm transition-transform duration-150 group-hover:scale-[1.03]" />
+                              <PresenceDot online={f.online} className="absolute -right-0.5 -bottom-0.5 size-3" />
+                            </span>
+                            <span className="min-w-0 flex-1 leading-snug">
+                              <span className="flex items-center gap-1.5">
+                                <span className={cx("truncate text-[0.9375rem]", on ? "font-semibold text-ink" : "font-medium")}>{f.person.name}</span>
+                                {roleOf(f.person)}
+                              </span>
+                              <span className="mt-0.5 block truncate text-xs text-muted">
+                                {f.canChat ? "Start a private chat" : "Waiting for follow back"}
+                              </span>
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="grid flex-1 place-items-center p-6 text-center">
               <div>
@@ -217,21 +317,25 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
                 <MessageCircle className="size-6" aria-hidden />
               </div>
               <p className="font-semibold">No chats yet</p>
-              <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">{staff ? "Write to a student or a colleague." : "Write to a classmate or a teacher."} Only the two of you can read it.</p>
-              <NewChat big />
+              <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">{staff ? "Write to a student or a colleague." : "Write to a classmate or a teacher, or follow people in Community to see them here."} Only the two of you can read it.</p>
+              <NewChat big following={following} />
             </div>
           </div>
         )}
       </section>
 
       {chat ? (
-        <Thread key={`${chat.person.id}${chat.blocked}`} staff={staff} chat={chat} onRows={setRows} say={say} />
+        <Thread key={`${chat.person.id}${chat.blocked}`} staff={staff} chat={chat} onRows={setRows} onFollowing={setFollowing} say={say} />
       ) : (
         <div className="hidden flex-1 place-items-center bg-sunken/25 p-8 text-center text-muted lg:grid">
           <div className="max-w-xs">
             <RoadArt name="bubble" className="mx-auto mb-3 size-24" />
-            <p className="font-semibold text-ink">{rows.length > 0 ? "Select a conversation" : "Start a conversation"}</p>
-            <p className="mt-1 text-sm text-muted">Pick a chat on the left or press the plus to message {staff ? "a student, a colleague" : "a classmate, teacher"}, or Aethria.</p>
+            <p className="font-semibold text-ink">{hasAnyList ? "Select a conversation" : "Start a conversation"}</p>
+            <p className="mt-1 text-sm text-muted">Pick a chat or someone you follow on the left, or press the plus to message {staff ? "a student, a colleague" : "a classmate, teacher"}, or Aethria.</p>
+            <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
+              <Lock className="size-3.5 text-brand-strong" aria-hidden />
+              <span>Private chats · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
+            </p>
           </div>
         </div>
       )}
@@ -239,7 +343,7 @@ export function Messenger({ rows: given, chat, blocked, helper, say = "", staff 
   );
 }
 
-function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; chat: ChatView; onRows: (r: ChatRow[]) => void }) {
+function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say: string; chat: ChatView; onRows: (r: ChatRow[]) => void; onFollowing: (f: FollowingContact[]) => void }) {
   const { person } = chat, name = first(person.name), router = useRouter(), following = useAction();
   const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [sending, setSending] = useState<{ key: number; text: string; photo?: Photo | null }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false), [picked, setPicked] = useState<MessageView | null>(null), [looking, setLooking] = useState<PhotoView | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -268,16 +372,16 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
         const r = await fetch(`/api/messages?${new URLSearchParams({ with: person.id, ...(latest.current && { after: latest.current }), ...(n++ % FULL_EVERY === 0 ? { list: "1" } : { v: version.current }) })}`);
         if (r.status === 401) return router.refresh();
         if (!r.ok) throw new Error();
-        const got = (await r.json()) as { chat: ChatView | null; rows: ChatRow[] | null };
+        const got = (await r.json()) as { chat: ChatView | null; rows: ChatRow[] | null; following?: FollowingContact[] | null };
         if (stopped) return;
-        setLost(false); if (got.chat) take(got.chat); if (got.rows) onRows(got.rows);
+        setLost(false); if (got.chat) take(got.chat); if (got.rows) onRows(got.rows); if (got.following) onFollowing(got.following);
       } catch { if (!stopped) setLost(true); }
       if (!stopped) timer = setTimeout(look, pace(Date.now() - active.current));
     };
     const back = () => { if (!document.hidden) { active.current = Date.now(); void look(); } };
     timer = setTimeout(look, 2_000); document.addEventListener("visibilitychange", back);
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
-  }, [person.id, onRows, router, take]);
+  }, [person.id, onRows, onFollowing, router, take]);
 
   // New messages keep the end in view, unless the reader has gone up to read something older.
   const last = messages.at(-1)?.id, away = useRef(false);
@@ -321,20 +425,36 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
   return (
     <section aria-label={`Chat with ${person.name}`} className="relative flex min-w-0 flex-1 flex-col bg-sunken/20">
       <header className="z-10 flex items-center gap-3 border-b border-line bg-surface/95 py-2.5 pr-3 pl-4 backdrop-blur-sm lg:pl-5">
-        <AvatarZoom
-          name={person.name}
-          photo={person.photo}
-          className="size-10 text-sm"
-          ringClassName={`block rounded-full ${chat.ai ? AETHRIA_RING : roleRing(person.role)} p-[2px] [&>span]:border-2 [&>span]:border-surface`}
-        />
-        <Link href={`/community/people/${person.id}`} className="tap group flex min-w-0 flex-1 items-center gap-2">
-          <span className="truncate font-semibold transition-colors group-hover:text-brand-strong">{person.name}</span>
-          {roleOf(person)}
+        <span className="relative shrink-0">
+          <AvatarZoom
+            name={person.name}
+            photo={person.photo}
+            className="size-10 text-sm"
+            ringClassName={`block rounded-full ${chat.ai ? AETHRIA_RING : roleRing(person.role)} p-[2px] [&>span]:border-2 [&>span]:border-surface`}
+          />
+          <PresenceDot online={info.online} className="pointer-events-none absolute -right-0.5 -bottom-0.5 size-3.5" />
+        </span>
+        <Link href={`/community/people/${person.id}`} className="tap group flex min-w-0 flex-1 flex-col">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-semibold transition-colors group-hover:text-brand-strong">{person.name}</span>
+            {roleOf(person)}
+          </span>
+          <span className="flex items-center gap-1.5 text-xs text-muted">
+            <span aria-hidden className={cx("size-1.5 rounded-full", info.online ? "bg-emerald-500" : "bg-slate-400/70")} />
+            <span>{info.online ? "Online" : "Offline"}</span>
+          </span>
         </Link>
+        <span className="hidden items-center gap-1.5 rounded-full border border-line bg-sunken/70 px-2.5 py-1 text-[0.72rem] font-medium text-muted sm:inline-flex" title={chat.ai ? `Private chat with Aethria — history auto-deletes after ${CHAT_TTL_HOURS} hours` : `Private chat — only you and ${name} can read this. Messages auto-delete after ${CHAT_TTL_HOURS} hours.`}>
+          <Lock className="size-3 text-brand-strong" aria-hidden />
+          <span>Private</span>
+          <span aria-hidden className="text-line-strong">·</span>
+          <Clock className="size-3 text-brand-strong" aria-hidden />
+          <span>{CHAT_TTL_HOURS}h</span>
+        </span>
         <Modal title={person.name} trigger={<button aria-label="Chat options" className={round}><MoreHorizontal className="size-5" /></button>}>
           {(close) => (
             <div className="space-y-5">
-              <p className="text-muted">{chat.ai ? "Aethria is an AI, not a person, and it can be wrong. What you write here, and photos you send, go to an AI service so that it can answer. Staff see a message only if you report it. Messages are kept for a year." : <>Only you and {name} can read this chat. An AI service checks photos for safety before they’re sent. Staff see a message only if one of you reports it. Messages are kept for a year.{staff && " With AI message on, what you write goes to an AI service first."}</>}</p>
+              <p className="text-muted">{chat.ai ? `Aethria is an AI, not a person, and it can be wrong. What you write here, and photos you send, go to an AI service so that it can answer. Staff see a message only if you report it. Chat history auto-deletes after ${CHAT_TTL_HOURS} hours.` : <>Only you and {name} can read this chat. An AI service checks photos for safety before they’re sent. Staff see a message only if one of you reports it. Chat history auto-deletes after {CHAT_TTL_HOURS} hours for both of you.{staff && " With AI message on, what you write goes to an AI service first."}</>}</p>
               <div className="flex flex-wrap gap-2">
                 <BlockButton id={person.id} name={person.name} on={info.blocked} />
                 <ActionButton variant="danger" goTo="/messages" confirm={{ title: "Delete this chat?", body: `It’s emptied for you. ${name} still has their copy.`, cta: "Delete for me" }} action={clearChat.bind(null, { id: person.id })}>Delete chat</ActionButton>
@@ -356,18 +476,35 @@ function Thread({ chat, onRows, say, staff }: { staff: boolean; say: string; cha
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 lg:px-6"
       >
         {more && <div className="mb-4 text-center"><Button variant="secondary" size="sm" disabled={loading} onClick={() => void older()}>{loading ? "Loading…" : "Load older messages"}</Button></div>}
+        {!more && messages.length > 0 && (
+          <div className="mb-5 flex justify-center">
+            <p className="inline-flex max-w-md items-center gap-1.5 rounded-full border border-line/80 bg-surface/90 px-3.5 py-1.5 text-center text-xs text-muted shadow-2xs">
+              <Clock className="size-3.5 shrink-0 text-brand-strong" aria-hidden />
+              <span>{chat.ai ? `Private chat with Aethria — not public. History auto-deletes after ${CHAT_TTL_HOURS} hours.` : `Private chat — not public. Only you and ${name} can see it, and messages auto-delete after ${CHAT_TTL_HOURS} hours.`}</span>
+            </p>
+          </div>
+        )}
         {!messages.length && !sending.length && (
           <div className="grid h-full place-items-center text-center">
             <div className="max-w-sm rounded-3xl border border-line bg-surface p-6 shadow-xs">
               <div className="flex justify-center">
-                {chat.ai ? <AethriaMascot className="size-24" /> : <AvatarZoom
-                  name={person.name}
-                  photo={person.photo}
-                  className="size-16 text-xl"
-                  ringClassName={`block rounded-full ${roleRing(person.role)} p-[3px] [&>span]:border-3 [&>span]:border-surface`}
-                />}
+                {chat.ai ? <AethriaMascot className="size-24" /> : (
+                  <span className="relative inline-block">
+                    <AvatarZoom
+                      name={person.name}
+                      photo={person.photo}
+                      className="size-16 text-xl"
+                      ringClassName={`block rounded-full ${roleRing(person.role)} p-[3px] [&>span]:border-3 [&>span]:border-surface`}
+                    />
+                    <PresenceDot online={info.online} className="pointer-events-none absolute right-0.5 bottom-0.5 size-4" />
+                  </span>
+                )}
               </div>
               <p className="mt-4 text-lg font-semibold">{info.follow ? "Follow each other to chat" : `Say hello to ${name}`}</p>
+              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-sunken px-3 py-1 text-xs font-medium text-muted">
+                <Clock className="size-3.5 text-brand-strong" aria-hidden />
+                <span>Private · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
+              </p>
               <p className="mt-1 text-sm text-muted">
                 {info.follow
                   ? "Students can write to each other when both follow. That way nobody gets messages from people they don’t know."
@@ -670,7 +807,7 @@ function Options({ m, name, close, onGone }: { m: MessageView | null; name: stri
   );
 }
 
-function NewChat({ big }: { big?: boolean }) {
+function NewChat({ big, following = [] }: { big?: boolean; following?: FollowingContact[] }) {
   const [words, setWords] = useState(""), [found, setFound] = useState<{ words: string; people: Person[] } | null>(null), q = words.trim();
   useEffect(() => {
     if (q.length < 2) return;
@@ -680,10 +817,32 @@ function NewChat({ big }: { big?: boolean }) {
   }, [q]);
   const shown = q.length >= 2 && found ? found.people : [];
   return (
-    <Modal title="New message" trigger={big ? <Button><Plus aria-hidden />New message</Button> : <button aria-label="New message" title="New message" className={round}><Plus className="size-5.5" /></button>}>{(close) => <>
+    <Modal title="New private message" trigger={big ? <Button><Plus aria-hidden />New message</Button> : <button aria-label="New message" title="New message" className={round}><Plus className="size-5.5" /></button>}>{(close) => <>
       <Field label="Who do you want to write to?"><input className="field" autoFocus autoComplete="off" value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} placeholder="Type a name" /></Field>
-      <ul aria-live="polite" className="mt-4 min-h-40 space-y-0.5">{shown.map((p) => <li key={p.id}><Link href={`/messages/${p.id}`} onClick={close} className="flex min-h-14 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-sunken"><Avatar name={p.name} photo={p.photo} className="size-10 text-sm" /><span className="truncate font-medium">{p.name}</span>{roleOf(p)}</Link></li>)}
-        {q.length >= 2 && found?.words === q && !shown.length && <li className="px-2 text-muted">Nobody by that name. Check the spelling.</li>}</ul></>}</Modal>
+      {q.length < 2 && following.length > 0 ? (
+        <div className="mt-4">
+          <p className="mb-1.5 px-2 text-xs font-semibold tracking-wide text-muted uppercase">People you follow</p>
+          <ul className="max-h-64 space-y-0.5 overflow-y-auto">
+            {following.map((f) => (
+              <li key={f.person.id}>
+                <Link href={`/messages/${f.person.id}`} onClick={close} className="flex min-h-14 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-sunken">
+                  <span className="relative shrink-0">
+                    <Avatar name={f.person.name} photo={f.person.photo} className="size-10 text-sm" />
+                    <PresenceDot online={f.online} className="absolute -right-0.5 -bottom-0.5 size-3" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5"><span className="truncate font-medium">{f.person.name}</span>{roleOf(f.person)}</span>
+                    <span className="block truncate text-xs text-muted">{f.canChat ? "Start a private chat" : "Waiting for follow back"}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <ul aria-live="polite" className="mt-4 min-h-40 space-y-0.5">{shown.map((p) => <li key={p.id}><Link href={`/messages/${p.id}`} onClick={close} className="flex min-h-14 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-sunken"><Avatar name={p.name} photo={p.photo} className="size-10 text-sm" /><span className="truncate font-medium">{p.name}</span>{roleOf(p)}</Link></li>)}
+          {q.length >= 2 && found?.words === q && !shown.length && <li className="px-2 text-muted">Nobody by that name. Check the spelling.</li>}</ul>
+      )}</>}</Modal>
   );
 }
 const Blocked = ({ people }: { people: Person[] }) => (

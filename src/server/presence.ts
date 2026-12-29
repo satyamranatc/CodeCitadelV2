@@ -36,6 +36,14 @@ async function namesOf(all: { kind: Look; id: string }[]) {
   ]);
   return ({ kind, id }: { kind: Look; id: string }) => (kind === "problem" ? problemOf(id)?.title : kind === "design" ? taskOf(id)?.title : kind === "data" ? findTask(id)?.task.title : kind === "path" ? PATHS.find((p) => p.id === id)?.name : map.get(`${kind}:${id}`)) ?? "";
 }
+/** Returns the subset of user IDs currently active on CodeCitadel (within HERE_MS). */
+export async function onlineIds(ids: string[]): Promise<Set<string>> {
+  const uniq = [...new Set(ids.filter(Boolean))];
+  if (!uniq.length) return new Set();
+  const rows = await Presence.find({ _id: { $in: uniq }, at: { $gt: new Date(Date.now() - HERE_MS) } }).select("_id").lean<{ _id: string }[]>();
+  return new Set(rows.map((r) => String(r._id)));
+}
+
 /** Everybody who is here, and who left within the hour. For The Architect only; whoever calls this has checked. */
 export async function whoIsOnline(): Promise<OnlineNow> {
   const now = Date.now(), rows = await Presence.find({ at: { $gt: new Date(now - KEEP_SECONDS * 1000) } }).sort({ at: -1 }).limit(500).lean<PresenceDoc[]>();

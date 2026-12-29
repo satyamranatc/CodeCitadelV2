@@ -22,6 +22,7 @@ import { closeReport } from "@/server/actions/messages";
 import { asked } from "./aethria-call";
 import { colorOf, Rampart } from "./cover";
 import { AethriaBadge } from "./role-badge";
+import { CommunityEmojiPicker, CustomEmoji } from "./community-emoji";
 import { ActionButton, CodeInput, isOldPage, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
@@ -45,6 +46,7 @@ export function RichInline({ text, mentions }: { text: string; /** Who and what 
         if (tok.type === "bold") return <strong key={i} className="font-semibold text-ink"><Named text={tok.value} all={mentions} /></strong>;
         if (tok.type === "highlight") return <mark key={i} className="rounded-md bg-amber-200/90 px-1.5 py-0.5 font-semibold text-[#1e1b4b] ring-1 ring-amber-300/70 dark:bg-amber-400/25 dark:text-amber-100 dark:ring-amber-400/35"><Named text={tok.value} all={mentions} /></mark>;
         if (tok.type === "code") return <code key={i} className="rounded bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] text-ink">{tok.value}</code>;
+        if (tok.type === "emoji") return <CustomEmoji key={i} code={tok.code} className="mx-0.5 size-[1.35em]" />;
         return <span key={i}><a href={tok.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline decoration-brand/45 underline-offset-4 hover:decoration-brand break-words">{tok.label}</a>{tok.tail}</span>;
       })}
     </>
@@ -207,6 +209,26 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
       el?.setSelectionRange(caret, caret);
     });
   }
+  function insertToken(token: string) {
+    const el = textareaRef.current;
+    setOpen(true);
+    const startIdx = el?.selectionStart ?? text.length;
+    const endIdx = el?.selectionEnd ?? text.length;
+    const isCode = token.startsWith(":") && token.endsWith(":");
+    const padBefore = isCode && startIdx > 0 && !/\s/.test(text[startIdx - 1]!) ? " " : "";
+    const padAfter = isCode && endIdx < text.length && !/\s/.test(text[endIdx]!) ? " " : "";
+    const nextText = text.slice(0, startIdx) + padBefore + token + padAfter + text.slice(endIdx);
+    if (nextText.length > 1000) {
+      toast.error("Your post can be at most 1000 characters.");
+      return;
+    }
+    setText(nextText);
+    const caret = startIdx + padBefore.length + token.length + padAfter.length;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(caret, caret);
+    });
+  }
   async function pick(files: FileList | null) {
     if (!files?.length) return;
     const room = MAX_POST_IMAGES - photos.length;
@@ -279,6 +301,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
               }
               setLinkOpen((v) => !v);
             }} className={cx("inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors", linkOpen ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-ink hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong")}><Link2 className="size-3.5" aria-hidden />Add link</button>
+            <CommunityEmojiPicker onPick={insertToken} />
             {canFormatPreview && (
               <button type="button" aria-pressed={preview} onClick={() => setPreview((v) => !v)} className={cx("ml-auto inline-flex min-h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors", preview ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{preview ? "Hide preview" : "Preview"}</button>
             )}

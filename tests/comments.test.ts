@@ -11,6 +11,9 @@ describe("reactions on a comment", () => {
     const two = reactWith(one, "like"); expect(two).toEqual({ counts: { like: 2 }, mine: "like" }); expect(reactWith(two, null)).toEqual({ counts: { like: 1 }, mine: null });
   });
   it("shows the most chosen first", () => { expect(summary({ love: 1, haha: 3, like: 1 })).toEqual({ list: ["haha", "like", "love"], total: 5 }); expect(summary({})).toEqual({ list: [], total: 0 }); });
+  it("supports CodeCitadel custom logo reactions alongside classic ones", () => {
+    expect(tally({ a: "citadel", b: "aethria", c: "rocket", d: "citadel" }, "a")).toEqual({ counts: { citadel: 2, aethria: 1, rocket: 1 }, mine: "citadel" });
+  });
 });
 describe("comments that come in later", () => {
   const ids = (l: { id: string }[]) => l.map((r) => r.id).join("");

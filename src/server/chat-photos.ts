@@ -1,5 +1,6 @@
 import "server-only";
 import { UserError } from "@/lib/action";
+import { chatCutoff } from "@/lib/chat-retention";
 import { cloudPhotos, dropFile, getFile, putFile } from "@/lib/cloud-photos";
 import { ChatMessage, ChatPhoto, ChatReport, User } from "@/lib/models";
 import { roleOf } from "@/lib/admins";
@@ -9,7 +10,7 @@ import type { ChatPhotoDoc, ChatReportDoc, UserDoc } from "@/lib/types";
 import { canModerate } from "./community";
 
 /** Without Cloudinary they stand in the small free database, so they may not fill it. */
-const MOST_KEPT = 300, YEAR = 365 * 86_400_000;
+const MOST_KEPT = 300;
 
 /**
  * Photos in private messages are kept apart from the community's. On Cloudinary they are locked files that only our own server can
@@ -25,7 +26,7 @@ export async function keepChatPhoto(chat: string, { width, height }: SentPhoto, 
 }
 
 const inReport = (id: string) => ({ $or: [{ "image.id": id }, { "before.image.id": id }] }) as object;
-const inChat = (p: Pick<ChatPhotoDoc, "_id" | "chat">) => ChatMessage.exists({ chat: p.chat, "image.id": p._id, gone: { $ne: true } } as object);
+const inChat = (p: Pick<ChatPhotoDoc, "_id" | "chat">) => ChatMessage.exists({ chat: p.chat, "image.id": p._id, gone: { $ne: true }, createdAt: { $gt: chatCutoff() } } as object);
 /** The photo's bytes for one of the two people, or for staff who were sent it in a report. Null for everyone else. */
 export async function openChatPhoto(user: ReadyUser, id: string) {
   const row = await ChatPhoto.findById(id).lean<Omit<ChatPhotoDoc, "data"> & { data?: { buffer: Uint8Array<ArrayBuffer> } }>();
@@ -53,5 +54,10 @@ export async function forgetChatPhotos(ids: unknown[]) {
   const needed = await Promise.all(rows.map(async (p) => Boolean((await inChat(p)) || (await ChatReport.exists(inReport(String(p._id)))))));
   await drop(rows.filter((_, i) => !needed[i]));
 }
-/** The database lets go of messages after a year by itself. Their photos go here. */
-export const dropOldChatPhotos = async () => { await drop(await ChatPhoto.find({ createdAt: { $lt: new Date(Date.now() - YEAR) } }).select("cloud").limit(100).lean<ChatPhotoDoc[]>()); };
+/** Chat history auto-deletes after 6 hours. Expired photos go here unless held by an open report. */
+export const dropOldChatPhotos = async () => {
+  const old = await ChatPhoto.find({ createdAt: { $lte: chatCutoff() } }).select("cloud").limit(100).lean<ChatPhotoDoc[]>();
+  if (!old.length) return;
+  const removable = (await Promise.all(old.map(async (p) => ((await ChatReport.exists(inReport(String(p._id)))) ? null : p)))).filter((p): p is ChatPhotoDoc => p !== null);
+  await drop(removable);
+};

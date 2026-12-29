@@ -67,10 +67,13 @@ test("a reported photo stays for the staff until they close the report", async (
   const r = (await reportedMessages(teacher)).find((x) => x.author.id === asha.id)!; expect(r.image).toMatchObject({ id: p });
   await as(teacher, () => act.closeReport({ id: r.id })); expect(await ChatPhoto.findById(p)).toBeNull();
 });
-test("photos close during an exam, and go after a year", async () => {
+test("photos close during an exam, and auto-delete after 6 hours", async () => {
   await sendPhoto(asha, ravi); const { p } = await newest(), examId = new Types.ObjectId();
-  await ChatPhoto.collection.updateOne({ _id: new Types.ObjectId(p) }, { $set: { createdAt: new Date(Date.now() - 366 * 86_400_000) } });
   await Exam.collection.insertOne({ _id: examId, title: "T", duration: 60, kind: "exam" } as never); await Attempt.collection.insertOne({ examId, studentId: new Types.ObjectId(ravi.id), status: "in-progress", startedAt: new Date() } as never);
   expect((await look(ravi, p)).status).toBe(404); expect((await look(asha, p)).status).toBe(200);
+  const oldAt = new Date(Date.now() - 6 * 3_600_000 - 60_000);
+  await ChatMessage.collection.updateMany({}, { $set: { createdAt: oldAt } });
+  await ChatPhoto.collection.updateOne({ _id: new Types.ObjectId(p) }, { $set: { createdAt: oldAt } });
+  expect((await look(asha, p)).status).toBe(404);
   await dropOldChatPhotos(); expect(await ChatPhoto.findById(p)).toBeNull();
 });

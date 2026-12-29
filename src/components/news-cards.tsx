@@ -34,18 +34,20 @@ function Waiting({ close }: { close: () => void }) {
 
 /** Someone did something with what you shared: their face, their words, and one tap to answer. Several people who did the same share a card. */
 export function NewsCard({ b: { n, people }, close }: { b: Bunch; close: () => void }) {
-  const Icon = ICON[n.kind], others = people.length - 1, href = n.kind !== "follow" ? `/community/${n.post}` : others ? "/community/activity" : `/community/people/${n.from.id}`;
+  const Icon = ICON[n.kind], others = people.length - 1, profileHref = `/community/people/${n.from.id}`, href = n.kind !== "follow" ? `/community/${n.post}` : others ? "/community/activity" : profileHref;
+  const action = n.kind === "reply" && !n.mine ? "answered you" : n.kind === "follow" && others ? "follow you now" : DID[n.kind];
   return (
     <div className="relative w-full rounded-2xl border border-line bg-surface text-ink shadow-[0_12px_32px_-12px_rgb(15_23_42/0.35)] sm:w-92">
-      <Link href={href} onClick={close} className="group flex gap-3.5 rounded-2xl p-4 pr-12">
-        <span className="relative shrink-0 self-start"><Avatar name={n.from.name} photo={n.from.photo} className="size-12 text-base" /><span className={cx("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full border-2 border-surface text-white", n.kind === "like" ? "bg-danger" : "bg-[#4f46e5]")}><Icon filled className="size-3" aria-hidden /></span></span>
-        <span className="min-w-0 flex-1">
-          <span className="block leading-snug"><strong className="font-semibold">{n.from.name}</strong>{others > 0 && ` and ${upTo10(others)} ${others === 1 ? "other" : "others"}`} {n.kind === "reply" && !n.mine ? "answered you" : n.kind === "follow" && others ? "follow you now" : DID[n.kind]}</span>
+      <div className="group relative flex gap-3.5 rounded-2xl p-4 pr-12">
+        <Link href={href} onClick={close} aria-label={`${n.from.name} ${action}`} className="absolute inset-0 z-0 rounded-2xl" />
+        <Link href={profileHref} onClick={close} aria-label={`${n.from.name}'s profile`} className="relative z-10 shrink-0 self-start rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"><Avatar name={n.from.name} photo={n.from.photo} className="size-12 text-base" /><span className={cx("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full border-2 border-surface text-white", n.kind === "like" ? "bg-danger" : "bg-[#4f46e5]")}><Icon filled className="size-3" aria-hidden /></span></Link>
+        <span className="pointer-events-none relative min-w-0 flex-1">
+          <span className="block leading-snug"><Link href={profileHref} onClick={close} className="pointer-events-auto relative z-10 font-semibold hover:text-brand-strong hover:underline">{n.from.name}</Link>{others > 0 && ` and ${upTo10(others)} ${others === 1 ? "other" : "others"}`} {action}</span>
           {n.text && <span className={cx("mt-1.5 block text-[0.9375rem] leading-snug", n.kind === "reply" || n.kind === "mention" ? "w-fit rounded-2xl rounded-tl-sm bg-brand-soft px-3 py-2" : "text-muted")}><span className="line-clamp-2 [overflow-wrap:anywhere]">{n.text}</span></span>}
           {n.kind !== "like" && n.kind !== "repost" && n.kind !== "react" && <span className="mt-2 block font-medium text-brand-strong group-hover:underline">{n.kind === "mention" ? "Read it" : n.kind === "reply" ? (others ? "Read them" : "Reply") : others ? "See who" : "See profile"}</span>}
         </span>
-      </Link>
-      <button aria-label="Close" onClick={close} className="absolute top-1.5 right-1.5 grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4.5" aria-hidden /></button>
+      </div>
+      <button aria-label="Close" onClick={close} className="absolute top-1.5 right-1.5 z-20 grid size-10 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4.5" aria-hidden /></button>
       <Waiting close={close} />
     </div>
   );

@@ -9,6 +9,7 @@ import type { CommentPage, ReplyView } from "@/server/community";
 import { asked } from "./aethria-call";
 import { Modal, useAction, useInstant } from "./client";
 import { profileOf, RichText, RoleMark } from "./community";
+import { CommunityEmojiPicker, ReactionMark } from "./community-emoji";
 import { Flag, MoreHorizontal, Send, Smile, Trash2, X } from "./icons";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
@@ -22,11 +23,24 @@ const small = "tap inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 te
 export function Write({ label, placeholder, sending, answer, onSend, onCancel }: { label: string; placeholder: string; sending: boolean; /** Opened to answer someone, so it is ready to type in. */ answer?: boolean; onSend: (text: string, names: Mention[], sent: () => void) => void; onCancel?: () => void }) {
   const [text, setText] = useState(""), box = useRef<HTMLTextAreaElement>(null), names = useRef<Mention[]>([]), left = MOST - text.length;
   useEffect(() => { if (answer) box.current?.focus(); }, [answer]);
+  function insertEmoji(val: string) {
+    const el = box.current;
+    const s = el?.selectionStart ?? text.length, e = el?.selectionEnd ?? text.length;
+    const isCode = val.startsWith(":") && val.endsWith(":");
+    const pre = isCode && s > 0 && !/\s/.test(text[s - 1]!) ? " " : "";
+    const post = isCode && e < text.length && !/\s/.test(text[e]!) ? " " : "";
+    const next = text.slice(0, s) + pre + val + post + text.slice(e);
+    if (next.length > MOST) return;
+    setText(next);
+    const caret = s + pre.length + val.length + post.length;
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(caret, caret); });
+  }
   return (
     <form className="flex min-w-0 flex-1 items-end gap-1 rounded-2xl border border-line-strong/60 bg-surface py-1 pr-1 pl-3.5 transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"
       onSubmit={(e) => { e.preventDefault(); if (text.trim()) onSend(text, namedIn(text, names.current), () => setText("")); }} onKeyDown={(e) => { if (e.key === "Escape" && !text.trim()) onCancel?.(); }}>
       <MentionBox ref={box} onName={(m) => { names.current = addName(names.current, m); }} rows={1} aria-label={label} placeholder={placeholder} maxLength={MOST} value={text} readOnly={sending} onText={setText} className="max-h-48 min-h-9 resize-none bg-transparent py-1.5 leading-normal outline-none [field-sizing:content]" />
       {left <= 100 && <span className="num self-center px-1 text-xs text-muted" aria-label={`${left} letters left`}>{left}</span>}
+      <CommunityEmojiPicker compact align="right" direction="up" onPick={insertEmoji} />
       {onCancel && <button type="button" aria-label="Don't answer" onClick={onCancel} className="tap grid size-9 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-sunken hover:text-ink"><X className="size-4.5" aria-hidden /></button>}
       <Button type="submit" aria-label={sending ? "Sending" : "Send"} title="Send" disabled={sending || !text.trim()} className="tap size-9! min-h-9! shrink-0 rounded-xl! px-0! disabled:bg-sunken! disabled:text-muted! disabled:opacity-100!"><Send className={cx("size-4.5!", sending && "animate-pulse")} aria-hidden /></Button>
     </form>
@@ -50,12 +64,19 @@ function React({ now, change }: { now: Reacted; change: (next: Reacted) => void 
   return (
     <div ref={all} className="relative flex items-center">
       <button type="button" aria-pressed={Boolean(mine)} aria-label={mine ? `Take back your reaction: ${mine[1]}` : "Like"} onClick={() => pick(mine ? null : "like")} className={cx(small, mine ? "text-brand-strong" : "text-muted hover:text-ink")}>
-        {mine && <span key={hit} aria-hidden className={cx("relative text-base leading-none", hit > 0 && "animate-[burst_320ms_ease-out]")}>{mine[0]}{hit > 0 && <Sparks />}</span>}{mine ? mine[1] : "Like"}
+        {now.mine && <span key={hit} aria-hidden className={cx("relative inline-flex items-center leading-none", hit > 0 && "animate-[burst_320ms_ease-out]")}><ReactionMark kind={now.mine} size="sm" />{hit > 0 && <Sparks />}</span>}{mine ? mine[1] : "Like"}
       </button>
       <button ref={face} type="button" aria-label="React with an emoji" title="React" aria-expanded={open} onClick={() => setOpen(!open)} className={cx("tap grid size-8 place-items-center rounded-full transition-colors", open ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}><Smile className="size-4.5" aria-hidden /></button>
       {open && (
-        <div role="group" aria-label="Reactions" className="absolute bottom-full left-0 z-20 mb-1.5 flex animate-[pop_160ms_ease-out] rounded-full border border-line bg-surface p-1 shadow-[0_12px_32px_-12px_rgb(15_23_42/0.35)]">
-          {REACTION_KEYS.map((k) => <button key={k} type="button" data-reaction aria-label={REACTIONS[k][1]} title={REACTIONS[k][1]} aria-pressed={now.mine === k} onClick={() => pick(now.mine === k ? null : k)} className={cx("grid size-10 place-items-center rounded-full text-[1.375rem] leading-none transition-[background-color,scale] hover:scale-115 hover:bg-sunken active:scale-95", now.mine === k && "bg-brand-soft")}>{REACTIONS[k][0]}</button>)}
+        <div role="group" aria-label="Reactions" className="absolute bottom-full left-0 z-20 mb-1.5 flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 animate-[pop_160ms_ease-out] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_-12px_rgb(15_23_42/0.35)] sm:flex-nowrap sm:rounded-full sm:p-1">
+          {REACTION_KEYS.map((k, idx) => (
+            <span key={k} className="inline-flex items-center">
+              {idx === 6 && <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-line sm:inline-block" />}
+              <button type="button" data-reaction aria-label={REACTIONS[k][1]} title={REACTIONS[k][1]} aria-pressed={now.mine === k} onClick={() => pick(now.mine === k ? null : k)} className={cx("grid size-9 place-items-center rounded-full transition-[background-color,scale] hover:scale-115 hover:bg-sunken active:scale-95 sm:size-10", now.mine === k && "bg-brand-soft")}>
+                <ReactionMark kind={k} size="lg" />
+              </button>
+            </span>
+          ))}
         </div>
       )}
     </div>
@@ -79,7 +100,7 @@ function Comment({ c, answers = 0, inner, onAnswer, onGone, onReported }: { c: R
           </Modal>
         </div>
         <div className="mt-0.5 flex items-center gap-0.5 pl-1.5"><React now={now} change={change} /><button type="button" onClick={onAnswer} aria-label={`Reply to ${c.author.name}`} className={cx(small, "text-muted hover:text-ink")}>Reply</button>
-          {total > (now.mine ? 1 : 0) && <span role="img" aria-label={list.map((k) => `${now.counts[k]} ${REACTIONS[k][1]}`).join(", ")} title={list.map((k) => `${REACTIONS[k][0]} ${now.counts[k]}`).join("  ")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-2 pl-1.5 text-sm text-muted"><span aria-hidden className="leading-none tracking-tight">{list.slice(0, 3).map((k) => REACTIONS[k][0]).join("")}</span><span className="num font-medium">{total}</span></span>}
+          {total > (now.mine ? 1 : 0) && <span role="img" aria-label={list.map((k) => `${now.counts[k]} ${REACTIONS[k][1]}`).join(", ")} title={list.map((k) => `${REACTIONS[k][0]} ${now.counts[k]}`).join("  ")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-2 pl-1.5 text-sm text-muted"><span aria-hidden className="inline-flex items-center gap-0.5 leading-none">{list.slice(0, 3).map((k) => <ReactionMark key={k} kind={k} size="sm" />)}</span><span className="num font-medium">{total}</span></span>}
         </div>
       </div>
     </div>

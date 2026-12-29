@@ -39,16 +39,19 @@ const SOUNDS = {
 } satisfies Record<string, Sound>;
 export type SoundName = keyof typeof SOUNDS;
 
-const KEY = "cc-sound", hearers = new Set<() => void>();
+const KEY = "cc-sound", hearers = new Set<() => void>(), chimeHearers = new Set<() => void>();
 let context: AudioContext | null = null, hush: GainNode | null = null, rush: AudioBuffer | null = null;
 export const soundOn = () => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } };
 export const watchSound = (f: () => void) => { hearers.add(f); addEventListener("storage", f); return () => { hearers.delete(f); removeEventListener("storage", f); }; };
+/** Notifies listeners (e.g. landing page background music) whenever a sound effect plays so music can gently duck. */
+export const onChime = (f: () => void) => { chimeHearers.add(f); return () => { chimeHearers.delete(f); }; };
 export function setSound(on: boolean) { try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* Forgotten after this visit. */ } hearers.forEach((f) => f()); if (on) chime("mend"); else hush?.gain.setTargetAtTime(0, context!.currentTime, 0.02); }
 
 /** Plays one sound, in place of the one before. Only ever called for something the visitor did, and a name without a sound is quietly skipped. */
 export function chime(name: string) {
   const sound: Sound | undefined = Object.hasOwn(SOUNDS, name) ? SOUNDS[name as SoundName] : undefined;
   if (!sound || !soundOn() || document.hidden) return;
+  chimeHearers.forEach((f) => f());
   try {
     const c = (context ??= new AudioContext()); void c.resume().catch(() => {});
     hush?.gain.setTargetAtTime(0, c.currentTime, 0.04);

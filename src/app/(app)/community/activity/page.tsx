@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { ChevronRight } from "@/components/icons";
+import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { Seen } from "@/components/community";
-import { Avatar, cx, Empty, List, PageHeader, Row } from "@/components/ui";
+import { Avatar, cx, Empty, List, PageHeader } from "@/components/ui";
 import { fmtAgo } from "@/lib/format";
 import { activity, openCommunity } from "@/server/community";
 export const metadata: Metadata = { title: "Activity" };
@@ -12,7 +14,30 @@ export default async function Activity() {
   const rows = await activity(user);
   return (
     <><PageHeader title="Activity" art={<RoadArt name="network" />} /><Seen />
-      {rows.length ? <List>{rows.map((r) => <Row key={r.id} href={r.kind === "follow" ? `/community/people/${r.from.id}` : `/community/${r.post}`} lead={<Avatar name={r.from.name} photo={r.from.photo} className="size-11 text-base" />} title={<><strong className="font-semibold">{r.from.name}</strong> <span className="font-normal">{r.kind === "reply" && !r.mine ? "answered you" : DID[r.kind]}</span></>} sub={r.text && <span className={r.kind === "reply" || r.kind === "mention" ? "line-clamp-2" : "line-clamp-1"}>{r.kind === "reply" || r.kind === "mention" ? <>&ldquo;{r.text}&rdquo;</> : r.text}</span>} end={<span className={cx("text-sm", r.isNew ? "font-semibold text-brand-strong" : "text-muted")}>{fmtAgo(r.at)}</span>} />)}</List>
+      {rows.length ? <List>{rows.map((r) => {
+        const profileHref = `/community/people/${r.from.id}`;
+        const rowHref = r.kind === "follow" ? profileHref : `/community/${r.post}`;
+        const action = r.kind === "reply" && !r.mine ? "answered you" : DID[r.kind];
+        return (
+          <li key={r.id} className="group relative border-t border-line transition-colors first:border-0 hover:bg-sunken">
+            <Link href={rowHref} aria-label={`${r.from.name} ${action}`} className="absolute inset-0 z-0" />
+            <div className="pointer-events-none relative flex min-h-18 items-center gap-4 px-4 py-3 sm:px-5">
+              <Link href={profileHref} aria-label={`${r.from.name}'s profile`} className="pointer-events-auto relative z-10 shrink-0 rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Avatar name={r.from.name} photo={r.from.photo} className="size-11 text-base" />
+              </Link>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium break-words">
+                  <Link href={profileHref} className="pointer-events-auto relative z-10 font-semibold hover:text-brand-strong hover:underline">{r.from.name}</Link>{" "}
+                  <span className="font-normal">{action}</span>
+                </span>
+                {r.text && <span className="block text-sm text-muted"><span className={r.kind === "reply" || r.kind === "mention" ? "line-clamp-2" : "line-clamp-1"}>{r.kind === "reply" || r.kind === "mention" ? <>&ldquo;{r.text}&rdquo;</> : r.text}</span></span>}
+              </span>
+              <span className="shrink-0 text-right"><span className={cx("text-sm", r.isNew ? "font-semibold text-brand-strong" : "text-muted")}>{fmtAgo(r.at)}</span></span>
+              <ChevronRight aria-hidden className="size-4.5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand max-sm:hidden" />
+            </div>
+          </li>
+        );
+      })}</List>
         : <Empty title="All quiet">Likes, replies, mentions and new followers will show up here.</Empty>}</>
   );
 }

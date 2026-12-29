@@ -13,8 +13,8 @@ import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/type
 import { aethriaAnswers, aethriaJoinsChat } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
 import { keepMentions, kept as named } from "../mentions";
-import { ASKS, chatOf, chatWith, findPeople, followGap, isAethria, lineOf, messagesShut, reachable } from "../messages";
-import { forgetChatPhotos, keepChatPhoto } from "../chat-photos";
+import { ASKS, chatOf, chatWith, dropExpiredChats, findPeople, followGap, isAethria, lineOf, messagesShut, reachable } from "../messages";
+import { dropOldChatPhotos, forgetChatPhotos, keepChatPhoto } from "../chat-photos";
 import { checkChatPhoto, refuseBadWords } from "../moderate";
 import { push } from "../push";
 import { tidyMessage } from "../tidy";
@@ -62,6 +62,8 @@ export async function sendMessage(input: unknown) {
     if (!isAethria(other)) push([to], { title: user.name, body: kept ? "Sent you a photo" : "Sent you a message", href: `/messages/${user.id}`, channel: "messages", tag: `chat:${user.id}` });
     if (isAethria(other)) later(() => aethriaAnswers({ id: user.id, name: user.name }, bytes));
     else if (callsAethria(text)) later(() => aethriaJoinsChat({ id: user.id, name: user.name }, { id: to, name: other.name }, text));
+    // Opportunistically sweep messages & photos older than 6 hours (throttled to every 15 min per instance).
+    later(() => dropExpiredChats().then((r) => (r.messages > 0 ? dropOldChatPhotos() : undefined)).catch(() => {}));
     return { data: await chatWith(user, to, { after }) };
   });
 }

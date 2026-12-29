@@ -10,4 +10,4 @@ const own = (user: ReadyUser) => (can(user, "reports:view:institute") ? {} : { t
 export const classesTaught = cache((user: ReadyUser) => Batch.find({ ...own(user), archivedAt: null }).select("name students teacherId").sort({ name: 1 }).lean<BatchDoc[]>().exec());
 export const examsTaught = cache((user: ReadyUser) => Exam.find(own(user)).sort({ startDate: -1 }).limit(300).lean<ExamDoc[]>().exec());
 export const studentIds = cache(async (user: ReadyUser) => [...new Set((await classesTaught(user)).flatMap((c) => c.students.map(String)))].slice(0, 400));
-export const studentsTaught = cache(async (user: ReadyUser) => User.find({ _id: { $in: await studentIds(user) } }).select("name photo").lean<UserDoc[]>().exec());
+export const studentsTaught = cache(async (user: ReadyUser) => User.find({ _id: { $in: await studentIds(user) } }).select("name photo email rollNumber").lean<UserDoc[]>().exec());

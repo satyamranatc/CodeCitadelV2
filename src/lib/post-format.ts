@@ -8,6 +8,8 @@
  * - `inline code` and #hashtags
  */
 
+import { customEmojiOf } from "./community-emojis";
+
 export const MAX_POST_IMAGES = 6;
 
 export type InlineToken =
@@ -16,6 +18,7 @@ export type InlineToken =
   | { type: "highlight"; value: string }
   | { type: "code"; value: string }
   | { type: "tag"; value: string }
+  | { type: "emoji"; code: string }
   | { type: "link"; url: string; label: string; tail: string };
 
 /** Only http(s) URLs are ever turned into links. */
@@ -33,7 +36,7 @@ export function safeHttpUrl(raw: string): string | null {
 }
 
 const TOKEN_RE =
-  /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)<>"]+)\)|(https?:\/\/[^\s<>"]+)|(?<=^|\s)(#[\p{L}\p{N}_]{2,30})|==([^=\n]+)==|\*\*([^*\n]+)\*\*|(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)|`([^`\n]+)`/gu;
+  /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)<>"]+)\)|(https?:\/\/[^\s<>"]+)|(?<=^|\s)(#[\p{L}\p{N}_]{2,30})|==([^=\n]+)==|\*\*([^*\n]+)\*\*|(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)|`([^`\n]+)`|:([a-z][a-z0-9_]{1,19}):/gu;
 
 export function tokenizeInline(text: string): InlineToken[] {
   const out: InlineToken[] = [];
@@ -66,6 +69,9 @@ export function tokenizeInline(text: string): InlineToken[] {
       out.push({ type: "bold", value: m[7] });
     } else if (m[8] !== undefined) {
       out.push({ type: "code", value: m[8] });
+    } else if (m[9] !== undefined) {
+      if (customEmojiOf(m[9])) out.push({ type: "emoji", code: m[9].toLowerCase() });
+      else out.push({ type: "text", value: m[0] });
     }
 
     cursor = at + m[0].length;
@@ -92,7 +98,7 @@ export function extractFirstLink(text: string): { url: string; label?: string } 
   return null;
 }
 
-/** True when the caption contains formatting syntax worth previewing before publishing. */
+/** True when the caption contains formatting syntax or custom logos worth previewing before publishing. */
 export function hasFormattingSyntax(text: string): boolean {
-  return tokenizeInline(text).some((t) => t.type === "bold" || t.type === "highlight" || t.type === "code" || t.type === "link");
+  return tokenizeInline(text).some((t) => t.type === "bold" || t.type === "highlight" || t.type === "code" || t.type === "link" || t.type === "emoji");
 }

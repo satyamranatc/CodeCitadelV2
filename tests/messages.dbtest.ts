@@ -1,12 +1,12 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Attempt, Chat, ChatMessage, ChatReport, Exam, Member, User } from "@/lib/models";
+import { Attempt, Chat, ChatMessage, ChatReport, Exam, Member, Presence, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { createPost, follow, replyTo } from "@/server/actions/community";
 import * as act from "@/server/actions/messages";
 import { feed, onePost } from "@/server/community";
-import { blockedPeople, chatRows, chatWith, findPeople, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
+import { blockedPeople, chatRows, chatWith, dropExpiredChats, findPeople, followingContacts, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
 
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: () => {} }));
@@ -135,4 +135,51 @@ test("deleting a chat empties it for one person only", async () => {
 test("search treats typed symbols as plain letters and leaves out people who can't be written to", async () => {
   expect(await findPeople(asha, ".*")).toEqual([]); expect((await findPeople(asha, "ravi")).some((p) => p.id === ravi.id)).toBe(true); expect(JSON.stringify(await findPeople(asha, "ravi"))).not.toContain("@");
   await User.create({ name: "Waiting Teacher", email: `${new Types.ObjectId()}@example.com`, role: "teacher", isApproved: false } as object); expect(await findPeople(asha, "Waiting")).toEqual([]);
+});
+test("people you follow appear automatically in the list with accurate chat readiness and privacy", async () => {
+  // Asha already mutually follows Ravi (from beforeEach); now Asha also follows Zoya (one-way) and Meera (teacher).
+  await as(asha, () => follow({ id: zoya.id, on: true }));
+  await as(asha, () => follow({ id: teacher.id, on: true }));
+  const list = await followingContacts(asha);
+  // Ready-to-chat contacts (Meera, Ravi) appear before one-way student follows (Zoya).
+  expect(list.map((x) => ({ id: x.person.id, canChat: x.canChat }))).toEqual([
+    { id: teacher.id, canChat: true },
+    { id: ravi.id, canChat: true },
+    { id: zoya.id, canChat: false },
+  ]);
+  // Blocking removes the person from the followed contacts list too.
+  await as(asha, () => act.setBlock({ id: ravi.id, on: true }));
+  expect((await followingContacts(asha)).some((x) => x.person.id === ravi.id)).toBe(false);
+});
+test("chat history automatically expires and deletes after 6 hours", async () => {
+  await write(asha, ravi, "Temporary note");
+  const oldAt = new Date(Date.now() - 6 * 3_600_000 - 60_000);
+  await ChatMessage.collection.updateMany({}, { $set: { createdAt: oldAt } });
+  await Chat.collection.updateMany({}, { $set: { "last.at": oldAt } });
+  // Immediately hidden from threads, inbox list, and unread counts once past 6 hours.
+  expect((await chatWith(ravi, asha.id))!.messages).toEqual([]);
+  expect(await chatRows(ravi)).toEqual([]);
+  expect(await unreadChats(ravi)).toBe(0);
+  // Background sweep deletes expired message documents and clears stale chat metadata.
+  const swept = await dropExpiredChats(true);
+  expect(swept.messages).toBeGreaterThanOrEqual(1);
+  expect(await ChatMessage.countDocuments({ text: "Temporary note" })).toBe(0);
+});
+test("online and offline presence status is reflected accurately in chats and following list", async () => {
+  await write(asha, ravi, "Are you online?");
+  // Neither Ravi nor Zoya has a recent heartbeat yet -> offline.
+  expect((await chatRows(asha))[0]!.online).toBe(false);
+  expect((await chatWith(asha, ravi.id))!.online).toBe(false);
+  // Ravi sends a fresh presence heartbeat -> online; Zoya has an old one -> offline.
+  await Presence.updateOne({ _id: ravi.id }, { $set: { at: new Date(), since: new Date(), path: "/messages" } }, { upsert: true });
+  await Presence.updateOne({ _id: zoya.id }, { $set: { at: new Date(Date.now() - 10 * 60_000), since: new Date(Date.now() - 15 * 60_000), path: "/dashboard" } }, { upsert: true });
+  await as(asha, () => follow({ id: zoya.id, on: true }));
+  expect((await chatRows(asha))[0]!.online).toBe(true);
+  expect((await chatWith(asha, ravi.id))!.online).toBe(true);
+  const followed = await followingContacts(asha);
+  expect(followed.find((f) => f.person.id === ravi.id)?.online).toBe(true);
+  expect(followed.find((f) => f.person.id === zoya.id)?.online).toBe(false);
+  // Blocking hides online status.
+  await as(asha, () => act.setBlock({ id: ravi.id, on: true }));
+  expect((await chatWith(asha, ravi.id))!.online).toBe(false);
 });

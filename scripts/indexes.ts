@@ -6,6 +6,7 @@
  *   npm run db:indexes -- --all   also the original collections, for a fresh local database
  */
 import mongoose from "mongoose";
+import { CHAT_TTL_SECONDS } from "@/lib/chat-retention";
 import { connectDb } from "@/lib/db";
 
 type Spec = [collection: string, keys: Record<string, 1 | -1>, options?: { unique?: true; expireAfterSeconds?: number; sparse?: true }];
@@ -19,7 +20,7 @@ const OWN: Spec[] = [
   ["monitorevents", { examId: 1, _id: 1 }], ["monitorevents", { attemptId: 1, at: 1 }],
   ["communityposts", { author: 1, _id: -1 }], ["communityposts", { tags: 1, _id: -1 }], ["communityposts", { saves: 1, _id: -1 }], ["communityreplies", { post: 1, _id: 1 }],
   ["communitymembers", { following: 1 }], ["communitynotices", { to: 1, at: -1 }], ["communitynotices", { at: 1 }, { expireAfterSeconds: 90 * 86_400 }],
-  ["communitychats", { people: 1, "last.at": -1 }], ["communitychatmessages", { chat: 1, _id: -1 }], ["communitychatmessages", { createdAt: 1 }, { expireAfterSeconds: 365 * 86_400 }],
+  ["communitychats", { people: 1, "last.at": -1 }], ["communitychatmessages", { chat: 1, _id: -1 }], ["communitychatmessages", { createdAt: 1 }, { expireAfterSeconds: CHAT_TTL_SECONDS }],
   ["communitychatphotos", { chat: 1 }], ["communitychatphotos", { createdAt: 1 }], ["communityblocks", { by: 1 }], ["communityblocks", { who: 1 }],
   ["solves", { user: 1, solvedAt: 1 }], ["designs", { user: 1, solvedAt: 1 }], ["projectideas", { published: 1, _id: -1 }], ["projectbuilds", { idea: 1 }], ["videocourses", { published: 1, _id: -1 }], ["videocourseprogress", { course: 1 }], ["videocourseprogress", { user: 1, at: -1 }], ["communityposts", { kind: 1, _id: -1 }], ["communityposts", { group: 1, _id: -1 }],
   ["appsessions", { user: 1 }], ["appdevices", { user: 1 }], ["appdevices", { session: 1 }], ["appdevices", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appbrowsers", { user: 1 }], ["appbrowsers", { seenAt: 1 }, { expireAfterSeconds: 90 * 86_400 }], ["appsessions", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
@@ -45,7 +46,19 @@ const ORIGINAL: Spec[] = [
 
 export async function createIndexes(all: boolean) {
   const db = mongoose.connection.db!;
-  for (const [name, keys, options] of [...OWN, ...FASTER, ...(all ? ORIGINAL : [])]) await db.collection(name).createIndex(keys, options ?? {});
+  for (const [name, keys, options] of [...OWN, ...FASTER, ...(all ? ORIGINAL : [])]) {
+    try {
+      await db.collection(name).createIndex(keys, options ?? {});
+    } catch (err) {
+      // If a TTL index already exists with an older duration (e.g. 1 year -> 6 hours), update its TTL in place.
+      const code = (err as { code?: number; codeName?: string }).codeName;
+      if (options?.expireAfterSeconds !== undefined && code === "IndexOptionsConflict") {
+        await db.command({ collMod: name, index: { keyPattern: keys, expireAfterSeconds: options.expireAfterSeconds } });
+      } else {
+        throw err;
+      }
+    }
+  }
 }
 
 if (process.argv[1]?.endsWith("indexes.ts")) {

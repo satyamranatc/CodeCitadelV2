@@ -1,7 +1,25 @@
-/** What people can answer a comment with, in the order they are offered. The words are for screen readers and for the button once it is chosen. */
-export const REACTIONS = { like: ["👍", "Like"], love: ["❤️", "Love"], haha: ["😂", "Funny"], clap: ["👏", "Well done"], idea: ["💡", "Helpful"], wow: ["😮", "Wow"] } as const satisfies Record<string, readonly [emoji: string, name: string]>;
+/** What people can answer a comment with, in the order they are offered. Includes classic emojis plus CodeCitadel's own custom logo reactions. */
+export const REACTIONS = {
+  like: ["👍", "Like"],
+  love: ["❤️", "Love"],
+  haha: ["😂", "Funny"],
+  clap: ["👏", "Well done"],
+  idea: ["💡", "Helpful"],
+  wow: ["😮", "Wow"],
+  citadel: ["🏰", "Citadel"],
+  aethria: ["✨", "Aethria"],
+  rocket: ["🚀", "Shipped"],
+  trophy: ["🏆", "Champion"],
+} as const satisfies Record<string, readonly [emoji: string, name: string]>;
 export type Reaction = keyof typeof REACTIONS;
 export const REACTION_KEYS = Object.keys(REACTIONS) as [Reaction, ...Reaction[]];
+/** Maps custom CodeCitadel reactions to their custom emoji shortcode in community-emojis.ts. */
+export const CUSTOM_REACTION_EMOJI: Partial<Record<Reaction, string>> = {
+  citadel: "citadel",
+  aethria: "aethria_star",
+  rocket: "rocket",
+  trophy: "trophy",
+};
 
 export interface Reacted { /** How many chose each one. Those nobody chose are left out. */ counts: Partial<Record<Reaction, number>>; mine: Reaction | null }
 /** Counts what is saved by person. Anything that isn't on the list any more is passed over. */

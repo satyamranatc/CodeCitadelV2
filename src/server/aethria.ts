@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ARCHITECT_EMAIL, isArchitectEmail, roleOf } from "@/lib/admins";
 import { ADDRESS, AETHRIA, CARE, inCrisis, isHinglish, isTender, LESSONS, tidy, tongueOf, toTeacher } from "@/lib/aethria";
+import { CHAT_TTL_MS } from "@/lib/chat-retention";
 import { firstName, withJi } from "@/lib/names";
 import { askGroq, groqConfigured, screenPhoto } from "@/lib/ai";
 import { badWord } from "@/lib/clean-words";
@@ -274,7 +275,8 @@ export async function aethriaAnswers(user: { id: string; name: string }, photo: 
     await new Promise((r) => setTimeout(r, process.env.NODE_ENV === "test" ? 0 : 1800));
     if (String((await newest())?._id) !== String(asked._id)) return;
     const since = (await Chat.findById(chat).select("cleared").lean<ChatDoc>())?.cleared?.[user.id];
-    const rows = (await ChatMessage.find({ chat, gone: { $ne: true }, ...(since && { createdAt: { $gt: since } }) }).sort({ _id: -1 }).limit(18).lean<ChatMessageDoc[]>()).filter(((left) => (m) => (left -= m.text.length) > 0)(5000)).reverse();
+    const floor = new Date(Math.max(since ? +new Date(since) : 0, Date.now() - CHAT_TTL_MS));
+    const rows = (await ChatMessage.find({ chat, gone: { $ne: true }, createdAt: { $gt: floor } }).sort({ _id: -1 }).limit(18).lean<ChatMessageDoc[]>()).filter(((left) => (m) => (left -= m.text.length) > 0)(5000)).reverse();
     // It looks at a photo once, when it arrives. After that only the words around it are left to go by.
     const seen = photo && !inCrisis(asked.text) ? (await screenPhoto(z.object({ shows: z.coerce.string().trim().min(8) }), CHAT_LOOK, photo, "", "Say what this picture shows.").catch(warn("look")))?.shows?.slice(0, 1500) : "";
     const lineFor = (m: ChatMessageDoc) => (!m.image ? m.text : `[a photo${String(m._id) !== String(asked._id) ? "" : seen ? `, which shows: ${seen}` : " you couldn't see. Say so, and ask what is in it"}] ${m.text}`.trim());

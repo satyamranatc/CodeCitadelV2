@@ -42,4 +42,19 @@ describe("Community rich caption formatting", () => {
     });
     expect(extractFirstLink("Only video https://youtu.be/dQw4w9WgXcQ")).toBeNull();
   });
+
+  test("parses CodeCitadel custom logo shortcodes while leaving unknown colons and timestamps untouched", () => {
+    const tokens = tokenizeInline("Built with :py: and :react: :aethria_star: at 10:30:00 :not_a_logo:");
+    expect(tokens).toEqual([
+      { type: "text", value: "Built with " },
+      { type: "emoji", code: "py" },
+      { type: "text", value: " and " },
+      { type: "emoji", code: "react" },
+      { type: "text", value: " " },
+      { type: "emoji", code: "aethria_star" },
+      { type: "text", value: " at 10:30:00 " },
+      { type: "text", value: ":not_a_logo:" },
+    ]);
+    expect(hasFormattingSyntax("Shipped :citadel:")).toBe(true);
+  });
 });
