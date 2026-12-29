@@ -122,7 +122,7 @@ const UNSENT = "unsent-post";
 interface Draft { text: string; mentions?: Mention[]; code: string | null; photo: Photo | null; clip?: Pick<Clip, "id" | "seconds"> | null; tags: string[]; kind: PostKind; group?: string }
 
 function Compose({ name, face, role, group, start, lockedKind, canPostPlacement, placementSubjects = [], onPosted }: { name: string; face?: string; role?: Role; group?: string; start?: PostKind; lockedKind?: PostKind; canPostPlacement?: boolean; placementSubjects?: string[]; onPosted: (p: PostView) => void }) {
-  const { pending, run } = useAction();
+  const { pending, run } = useAction(), router = useRouter();
   const initialKind: PostKind = lockedKind ?? start ?? "talk";
   const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start || lockedKind)), [kind, setKind] = useState<PostKind>(initialKind);
   const [company, setCompany] = useState(""), [subject, setSubject] = useState(""), [applyLink, setApplyLink] = useState("");
@@ -166,7 +166,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
   }
   return (
     <Panel className="p-4 transition-[border-color] focus-within:border-brand-mid sm:p-5">
-      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, mentions: namedIn(text, names.current), code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) { onPosted(p); if (callsAethria(text)) void asked({ where: "post", id: p.id, href: `/community/${p.id}` }); } reset(); }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, mentions: namedIn(text, names.current), code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) { onPosted(p); router.refresh(); if (callsAethria(text)) void asked({ where: "post", id: p.id, href: `/community/${p.id}` }); } reset(); }); }}>
         {isPlacement && (
           <div className="mb-4 grid gap-3 border-b border-line pb-4 sm:grid-cols-2">
             <Field label="Company"><input className="field" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Which company is hiring?" /></Field>

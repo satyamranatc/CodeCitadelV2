@@ -76,14 +76,15 @@ const wordsOf = (s: string) => s.replace(URL_RE, " ").toLowerCase().split(/[^\p{
 /** A Latin word of four or more letters without a vowel is almost always keys pressed at random. */
 const junk = (w: string) => /^[a-z]{4,}$/.test(w) && !/[aeiouy]/.test(w);
 export type Quality = { ok: true } | { ok: false; why: string };
-/** Whether a post is worth time, read the same way in the composer and on the server. Mostly words: at least eight real ones. A photo or code needs a line about it. */
+/** Whether a post is worth time, read the same way in the composer and on the server. Any approved photo, video, or real code post counts; text-only posts need at least eight real words (or a shared link). */
 export function quality(p: { text: string; code: string; image: unknown }): Quality {
-  const words = wordsOf(p.text), letters = lettersOf(p.text), extra = Boolean(p.image) || p.code.trim().length >= 20;
+  const words = wordsOf(p.text), letters = lettersOf(p.text), hasMedia = Boolean(p.image), hasCode = p.code.trim().length >= 20, hasLink = URL_RE.test(p.text);
+  URL_RE.lastIndex = 0;
   if (words.length >= 4 && words.filter(junk).length / words.length > 0.3) return { ok: false, why: "Some of this doesn't look like real words." };
   if (words.length >= 8 && new Set(words).size / words.length < 0.5) return { ok: false, why: "It repeats the same words a lot." };
-  if (extra && letters >= 15 && words.length >= 3) return { ok: true };
+  if (hasMedia || hasCode || hasLink) return { ok: true };
   if (words.length >= 8 && letters >= 40) return { ok: true };
-  return { ok: false, why: extra ? "Add a line or two about your photo or code." : "Write a little more: a couple of sentences about what you learnt, built or got stuck on." };
+  return { ok: false, why: "Write a little more (a couple of sentences), or attach a photo, video, code, or link." };
 }
 /** The words of a post, cleaned, for spotting the same post twice. */
 export const normalized = (text: string, code = "") => [...wordsOf(text), ...wordsOf(code)].join(" ");
@@ -105,7 +106,7 @@ export const LOCKED: [href: string, name: string][] = [
   ["/learn", "Courses"], ["/course", "Courses"], ["/roadmap", "Roadmap"], ["/projects", "Project ideas"], ["/communication", "Communication"],
 ];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
-export const RULE = "Every good post is worth 56 hours, and posts add up: two give 112 hours, three give a full week. That is the most you can save. A good post is a couple of sentences, or a photo or code with a line about it.";
+export const RULE = "Every good post is worth 56 hours, and posts add up: two give 112 hours, three give a full week. That is the most you can save. Share a couple of sentences, a photo, a video, code, or a helpful link.";
 /** What one post now would give somebody who is locked out. */
 export const offerAt = (now: number) => `Post once and it opens right away. Your next post is then due by ${untilLabel(lockAt(dueFrom([now])), now)}.`;
 /** Shown in place of the joke to someone who can't post, so nobody is asked for what they can't do. */

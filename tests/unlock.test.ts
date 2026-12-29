@@ -66,9 +66,11 @@ test("a good post that couldn't be checked keeps everything open for a day, and 
   expect(open("2027-01-11T10:00", 0)).toBe(false);
 });
 
-test("quality checks require real words or code/photo with a line about it, and likeness spots duplicates", () => {
+test("quality checks count approved photos, videos, code, links, or real text, while rejecting tiny text-only posts", () => {
   expect(quality({ text: "hi", code: "", image: null }).ok).toBe(false);
-  expect(quality({ text: "https://example.com/aaaaaaaaaaaaaaa", code: "", image: null }).ok).toBe(false);
+  expect(quality({ text: "", code: "", image: { id: "photo1" } }).ok).toBe(true);
+  expect(quality({ text: "", code: "const sum = (a, b) => a + b;", image: null }).ok).toBe(true);
+  expect(quality({ text: "https://flexboxfroggy.com/", code: "", image: null }).ok).toBe(true);
   expect(quality({ text: "Today I learnt how SQL joins combine rows from two tables cleanly.", code: "", image: null }).ok).toBe(true);
   expect(quality({ text: "My React state hook demo", code: "const [x, setX] = useState(0);", image: null }).ok).toBe(true);
   expect(likeness(normalized("Today I learnt SQL joins"), normalized("Today I learnt SQL joins"))).toBe(1);

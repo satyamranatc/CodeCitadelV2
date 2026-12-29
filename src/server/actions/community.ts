@@ -124,7 +124,7 @@ export async function createPost(input: unknown) {
     const around = [tags.map((t) => `#${t}`).join(" "), placementDoc ? [placementDoc.company, placementDoc.subject, placementDoc.link].filter(Boolean).join("\n") : ""];
     await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photo: data, video: clip }).catch(async (err) => {
       if (!(err instanceof Unchecked) || user.role !== "student" || !quality({ text, code, image: image || video }).ok) throw err;
-      await keepOpen(user.id); revalidatePath("/(app)", "layout");
+      await keepOpen(user.id); revalidatePath("/", "layout");
       throw new UserError(`${err.message} Meanwhile, Labs, notes, interviews and practice stay open for a day.`);
     });
     let saved: PostDoc["image"] = image && data ? await keepPhoto(user, image, data) : null;
@@ -147,7 +147,7 @@ export async function createPost(input: unknown) {
     refresh();
     // The menu on every page shows what is locked, so it has to be drawn again.
     const good = quality({ text, code, image: saved }), now = user.role === "student" ? await unlockOf(user) : null;
-    if (now && good.ok) revalidatePath("/(app)", "layout");
+    if (now && good.ok) revalidatePath("/", "layout");
     const message = now?.open && now.until && good.ok ? `Posted. Everything is open, and your next post is due by ${untilLabel(now.until)}` : now && !now.open && !good.ok ? `Posted, but it doesn't open your tools yet. ${good.why}` : "Posted";
     return { message, data: await onePost(String(post._id), user) };
   });
