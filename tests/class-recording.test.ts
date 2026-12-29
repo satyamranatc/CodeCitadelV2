@@ -52,13 +52,21 @@ test("recording and filling are on until someone turns them off", () => {
 test("YouTube upload metadata is validated safely and titles/ranges parse cleanly", () => {
   const base = { id: "a-1", classId: "c", sessionId: "s", className: "SQL <Evening>", at: Date.parse("2026-12-29T13:00:00Z"), seconds: 90, type: FORMATS[0], done: true };
   const validUrl = `${YOUTUBE_UPLOAD_PREFIX}?uploadType=resumable&upload_id=abc123`;
-  expect(readSaved(JSON.stringify({ ...base, uploadUrl: validUrl, videoId: "dQw4w9WgXcQ" }))).toMatchObject({ uploadUrl: validUrl, videoId: "dQw4w9WgXcQ" });
-  // Untrusted upload URLs or malformed videoIds are stripped
-  const stripped = readSaved(JSON.stringify({ ...base, uploadUrl: "https://evil.example/upload", videoId: "../bad" }))!;
+  const validLectureId = "6b335648e9ce55b30df051f9";
+  expect(readSaved(JSON.stringify({ ...base, title: "SQL Joins Deep Dive", uploadUrl: validUrl, videoId: "dQw4w9WgXcQ", lectureId: validLectureId }))).toMatchObject({
+    title: "SQL Joins Deep Dive",
+    uploadUrl: validUrl,
+    videoId: "dQw4w9WgXcQ",
+    lectureId: validLectureId,
+  });
+  // Untrusted upload URLs or malformed videoIds/lectureIds are stripped
+  const stripped = readSaved(JSON.stringify({ ...base, uploadUrl: "https://evil.example/upload", videoId: "../bad", lectureId: "not-an-object-id" }))!;
   expect(stripped.uploadUrl).toBeUndefined();
   expect(stripped.videoId).toBeUndefined();
+  expect(stripped.lectureId).toBeUndefined();
 
   expect(youtubeTitle({ ...base, part: 1 })).toBe("SQL Evening — 2026-12-29");
+  expect(youtubeTitle({ ...base, title: "Custom <Lecture> Title", part: 1 })).toBe("Custom Lecture Title");
   expect(youtubeTitle({ ...base, part: 2 })).toBe("SQL Evening — 2026-12-29 (Part 2)");
   expect(youtubeTitle({ ...base, className: "A".repeat(140), part: 3 }).length).toBeLessThanOrEqual(100);
   expect(parseUploadedRange("bytes=0-8388607")).toBe(8388608);

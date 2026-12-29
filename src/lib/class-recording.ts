@@ -55,25 +55,33 @@ export interface Saved {
   seconds: number;
   type: string;
   done: boolean;
+  /** Optional custom title for YouTube & Lectures (defaults to `youtubeTitle`). */
+  title?: string;
   /** Capability-scoped Google resumable upload session URI, kept so interrupted uploads resume from the last chunk. */
   uploadUrl?: string;
   /** Set once YouTube accepts the video as Unlisted. */
   videoId?: string;
+  /** Set once the video is published into the class's Lectures tab. */
+  lectureId?: string;
 }
 export const YOUTUBE_UPLOAD_PREFIX = "https://www.googleapis.com/upload/youtube/v3/videos";
 export const fileOf = (s: Pick<Saved, "id" | "type">) => `${s.id}.${endingOf(s.type)}`, noteOf = (id: string) => `${id}.json`;
 export function readSaved(raw: string): Saved | null {
   let s: Partial<Record<keyof Saved, unknown>> | null; try { s = JSON.parse(raw) as typeof s; } catch { return null; }
   if (!s || typeof s.id !== "string" || !/^[\w-]{1,60}$/.test(s.id) || typeof s.classId !== "string" || typeof s.sessionId !== "string" || typeof s.type !== "string" || typeof s.at !== "number" || !Number.isFinite(s.at)) return null;
+  const title = typeof s.title === "string" && s.title.trim() ? s.title.trim().slice(0, 100) : undefined;
   const uploadUrl = typeof s.uploadUrl === "string" && s.uploadUrl.startsWith(YOUTUBE_UPLOAD_PREFIX) ? s.uploadUrl : undefined;
   const videoId = typeof s.videoId === "string" && /^[\w-]{6,20}$/.test(s.videoId) ? s.videoId : undefined;
+  const lectureId = typeof s.lectureId === "string" && /^[a-f0-9]{24}$/i.test(s.lectureId) ? s.lectureId : undefined;
   return {
     id: s.id, classId: s.classId, sessionId: s.sessionId,
     className: typeof s.className === "string" ? s.className : "Class",
     at: s.at, seconds: typeof s.seconds === "number" && Number.isFinite(s.seconds) ? s.seconds : 0,
     type: s.type, done: s.done === true,
+    ...(title ? { title } : {}),
     ...(uploadUrl ? { uploadUrl } : {}),
     ...(videoId ? { videoId } : {}),
+    ...(lectureId ? { lectureId } : {}),
   };
 }
 /** The newest first. A class whose page was closed and opened again has more than one part, and they are counted in the order they were made. */
@@ -90,8 +98,11 @@ export const fmtSize = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFix
 /** 4:07, or 1:04:07 in a long class. */
 export const fmtLength = (seconds: number) => { const s = Math.max(0, Math.floor(seconds)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = (n: number) => String(n).padStart(2, "0"); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
 
-/** Clean YouTube title (max 100 chars, no < or > which YouTube rejects), with India date. */
-export function youtubeTitle(s: Pick<Saved, "className" | "at"> & { part: number }): string {
+/** Clean YouTube title (max 100 chars, no < or > which YouTube rejects), with India date. Honors custom `title` if set. */
+export function youtubeTitle(s: Pick<Saved, "className" | "at" | "title"> & { part: number }): string {
+  if (s.title?.trim()) {
+    return s.title.replace(/[<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+  }
   const day = new Date(s.at + 5.5 * 3600_000).toISOString().slice(0, 10);
   const clean = s.className.replace(/[<>]+/g, " ").replace(/\s+/g, " ").trim() || "Live Class";
   const suffix = s.part > 1 ? ` (Part ${s.part})` : "";

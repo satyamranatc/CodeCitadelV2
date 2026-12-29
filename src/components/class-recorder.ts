@@ -29,15 +29,16 @@ const EMPTY = 10_000;
 const lockOf = (id: string) => `class-recording:${id}`;
 const folder = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(FOLDER, { create: true });
 export const openSaved = async (s: Saved) => (await (await folder()).getFileHandle(fileOf(s))).getFile();
-/** Updates fields on a finished recording's sidecar `.json` note (e.g. YouTube `uploadUrl` or `videoId`). */
-export async function updateSavedNote(id: string, patch: Partial<Pick<Saved, "uploadUrl" | "videoId">>) {
+/** Updates fields on a finished recording's sidecar `.json` note (e.g. custom `title`, `uploadUrl`, `videoId`, `lectureId`). */
+export async function updateSavedNote(id: string, patch: Partial<Pick<Saved, "title" | "uploadUrl" | "videoId" | "lectureId">>) {
   const all = await folder();
   const handle = await all.getFileHandle(noteOf(id));
   const current = readSaved(await (await handle.getFile()).text().catch(() => ""));
   if (!current) return null;
   const next: Saved = { ...current, ...patch };
-  if (patch.uploadUrl === undefined && "uploadUrl" in patch) delete next.uploadUrl;
-  if (patch.videoId === undefined && "videoId" in patch) delete next.videoId;
+  for (const k of ["title", "uploadUrl", "videoId", "lectureId"] as const) {
+    if (patch[k] === undefined && k in patch) delete next[k];
+  }
   const w = await handle.createWritable();
   await w.write(JSON.stringify(next));
   await w.close();
@@ -50,17 +51,20 @@ export async function deleteSaved(s: Saved) {
   for (const name of [fileOf(s), noteOf(s.id)]) await all.removeEntry(name).catch((e: Error) => { if (e.name !== "NotFoundError") throw e; });
   changed();
 }
-/** The finished ones of a class with their sizes, the newest first. One that is being made right now, in any tab, isn't here yet. */
-export async function savedOf(classId: string) {
+/** All finished recordings stored in this browser (optionally filtered to one class), newest first. */
+export async function allSaved(classId?: string) {
   const busy = new Set((await navigator.locks.query()).held?.map((l) => l.name)), all: (Saved & { size: number })[] = [];
   const files = (await folder()) as unknown as AsyncIterable<[string, FileSystemFileHandle]>;
   for await (const [name, h] of files) {
     if (!name.endsWith(".json") || busy.has(lockOf(name.slice(0, -5)))) continue;
-    const s = readSaved(await (await h.getFile()).text().catch(() => "")); if (s?.classId !== classId) continue;
+    const s = readSaved(await (await h.getFile()).text().catch(() => ""));
+    if (!s || (classId && s.classId !== classId)) continue;
     const size = await openSaved(s).then((f) => f.size, () => 0); if (size > EMPTY) all.push({ ...s, size });
   }
   return inParts(all);
 }
+/** The finished ones of a class with their sizes, the newest first. One that is being made right now, in any tab, isn't here yet. */
+export const savedOf = (classId: string) => allSaved(classId);
 export const onSaved = (tell: () => void) => { window.addEventListener(CHANGED, tell); return () => window.removeEventListener(CHANGED, tell); };
 
 /** One video, from the first shared screen until the class ends. */
@@ -188,11 +192,13 @@ async function finish() {
   if (!job) window.removeEventListener("beforeunload", stay);
   show({ saving: false, ...(!job && { on: false, seconds: 0 }) });
   if (saved) {
-    toast.success(`Recording saved on this computer: ${fmtLength(saved.seconds)}.`, { description: "Uploading to YouTube as Unlisted if connected — also on the Live class tab.", duration: 10_000 });
-    // Auto-start direct browser-to-YouTube Unlisted upload in the background (silently skipped if YouTube isn't connected yet).
+    toast.success(`Recording saved on this computer: ${fmtLength(saved.seconds)}.`, { description: "Uploading to YouTube (Unlisted) & adding to Lectures if connected.", duration: 10_000 });
     const all = await savedOf(saved.classId).catch(() => []);
-    const matched = all.find((x) => x.id === saved.id) ?? { ...saved, part: 1 };
-    void import("./youtube-uploader").then(({ uploadRecording }) => uploadRecording(matched, { silentIfDisconnected: true }));
+    const matched = all.find((x) => x.id === saved.id) ?? { ...saved, part: 1, size: 0 };
+    void import("./youtube-uploader").then(({ recordSavedEvent, uploadRecording }) => {
+      recordSavedEvent(matched);
+      void uploadRecording(matched, { silentIfDisconnected: true });
+    });
   }
 }
 if (typeof window !== "undefined") {

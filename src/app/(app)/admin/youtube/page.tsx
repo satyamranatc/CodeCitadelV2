@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ActionButton, CopyButton } from "@/components/client";
 import { Film } from "@/components/icons";
 import { RoadArt } from "@/components/roadmap-art";
+import { SavedRecordings } from "@/components/saved-recordings";
 import { buttonClass, Empty, List, PageHeader, Row, Section } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
@@ -56,6 +57,7 @@ export default async function YouTubePage({ searchParams }: PageProps<"/admin/yo
           end={<ActionButton action={disconnectYouTube} variant="quiet" size="sm" confirm={{ title: "Disconnect YouTube?", body: "New recordings can’t go to your channel until you connect again. Videos that are there stay there.", cta: "Disconnect" }}>Disconnect</ActionButton>} /></List>
       </Section>
       <div className="mt-5"><Connect quiet>{channel ? "Choose another channel" : "Connect again"}</Connect></div>
+      <SavedRecordings youtubeConnected={Boolean(channel)} className="mt-10" />
     </div>
   );
 }

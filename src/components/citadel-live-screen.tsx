@@ -9,6 +9,7 @@ import { AskPop } from "./live-ask";
 import { LOOK } from "./news-cards";
 import { fmtLength } from "@/lib/class-recording";
 import { decide, useRecording } from "./class-recorder";
+import { useUploads } from "./youtube-uploader";
 import { CheerPad, Cheers } from "./live-cheer";
 import { Crowd } from "./live-crowd";
 import { Moments, useMicNews, Voice } from "./live-moments";
@@ -156,11 +157,63 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   );
 }
 
-/** Whether the recording runs, for the one who makes it. It says why when it waits. */
+/** Whether the recording runs, for the one who makes it. It says why when it waits, and also shows active background YouTube uploads. */
 function RecordingLight({ className }: { className?: string }) {
-  const { on, hold, seconds, saving, trouble } = useRecording(), time = <span className="num">{fmtLength(seconds)}</span>;
-  if (!on && !saving && !trouble) return null;
-  return <span role="status" className={cx("flex items-center gap-2 text-sm", className)}>{trouble && !on ? "Not recording" : saving && !on ? "Saving the recording…" : hold ? <><Pause className="size-4 shrink-0" aria-hidden /><span>{hold === "share" ? "Recording waits for your screen" : hold === "net" ? "Recording waits for the internet" : "Recording paused"} <span aria-hidden>{time}</span></span></> : <><LiveDot />Recording <span aria-hidden>{time}</span></>}</span>;
+  const { on, hold, seconds, saving, trouble } = useRecording();
+  const uploads = useUploads();
+  const activeUpload = Object.values(uploads).find(
+    (u) => u.state === "starting" || u.state === "uploading" || u.state === "publishing" || u.state === "cleaning",
+  );
+  const time = <span className="num font-semibold">{fmtLength(seconds)}</span>;
+  if (!on && !saving && !trouble && !activeUpload) return null;
+
+  const recPill = on || saving || trouble ? (
+    <span
+      role="status"
+      className={cx(
+        "inline-flex items-center gap-2 text-sm font-medium",
+        on && !hold ? "bg-[#be123c]! text-white!" : hold ? "bg-amber-500/20 text-amber-200" : "",
+        className,
+      )}
+    >
+      {trouble && !on ? (
+        "Not recording"
+      ) : saving && !on ? (
+        "Saving recording…"
+      ) : hold ? (
+        <>
+          <Pause className="size-4 shrink-0" aria-hidden />
+          <span>
+            {hold === "share" ? "REC paused · waiting for screen" : hold === "net" ? "REC paused · waiting for internet" : "REC paused"}{" "}
+            <span aria-hidden>{time}</span>
+          </span>
+        </>
+      ) : (
+        <>
+          <LiveDot />
+          <span>REC</span> <span aria-hidden>{time}</span>
+        </>
+      )}
+    </span>
+  ) : null;
+
+  const uploadPill = activeUpload ? (
+    <span role="status" className={cx("inline-flex items-center gap-1.5 text-xs font-medium", className)}>
+      <span className="size-2 animate-pulse rounded-full bg-brand-mid" aria-hidden />
+      {activeUpload.state === "publishing"
+        ? "Adding to Lectures…"
+        : activeUpload.state === "cleaning"
+          ? "Cleaning local file…"
+          : `YouTube ${activeUpload.percent}%`}
+    </span>
+  ) : null;
+
+  return (
+    <>
+      {recPill}
+      {uploadPill}
+    </>
+  );
 }
 /** The first two names, and how many more. */
 const firsts = (all: Tile[]) => all.slice(0, 2).map((t) => t.name.split(" ")[0]).join(", ") + (all.length > 2 ? ` and ${all.length - 2} more` : "");

@@ -8,7 +8,7 @@ import { Batch, Deed, RateLimit, YouTubeLink } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { lock, unlock, YouTubeError } from "@/lib/youtube";
-import { disconnectYouTube } from "@/server/actions/youtube";
+import { disconnectYouTube, publishRecordedLecture } from "@/server/actions/youtube";
 import { channelNow, linkNow } from "@/server/youtube";
 
 let me: Pick<ReadyUser, "id" | "name" | "role"> | null = null;
@@ -116,4 +116,16 @@ test("only The Architect can start a YouTube upload, and the response never cont
   expect(body.uploadUrl).toContain("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable");
   expect(JSON.stringify(body)).not.toContain(LASTING);
   expect(JSON.stringify(body)).not.toContain("hour");
+
+  // Architect publishes uploaded video to that class's Lectures tab (idempotent per videoId)
+  me = { ...admin, role: "teacher" };
+  expect((await publishRecordedLecture({ classId: String(batch._id), videoId: "dQw4w9WgXcQ", title: "SQL Joins", recordedAt: Date.now(), seconds: 320 })).ok).toBe(false);
+  me = admin;
+  const first = await publishRecordedLecture({ classId: String(batch._id), videoId: "dQw4w9WgXcQ", title: "SQL Joins", recordedAt: Date.now(), seconds: 320 });
+  expect(first.ok).toBe(true);
+  const second = await publishRecordedLecture({ classId: String(batch._id), videoId: "dQw4w9WgXcQ", title: "SQL Joins", recordedAt: Date.now(), seconds: 320 });
+  expect(second.ok).toBe(true);
+  const fresh = await Batch.findById(batch._id).lean();
+  expect(fresh?.lectures).toHaveLength(1);
+  expect(fresh?.lectures[0]?.youtubeUrl).toBe("https://youtu.be/dQw4w9WgXcQ");
 });
