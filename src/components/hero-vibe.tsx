@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import type { NewsVibe } from "@/lib/news-vibe";
 import { AethriaBody, type Mood } from "./aethria-mascot";
 import { colorOf, Rampart } from "./cover";
+import { HeroSakura } from "./hero-sakura";
 import { cx } from "./ui";
 import "./hero-vibe.css";
 
@@ -145,6 +146,9 @@ export function HeroVibeCover({ id, vibe, className, children }: { id: string; v
 
       {/* Existing Citadel battlements keep shining cleanly on top of whichever gradient is active */}
       <Rampart id={id} className="-z-10" />
+
+      {/* Serene cherry blossom canopy + drifting petals for all user roles (no cursor effect) */}
+      <HeroSakura />
 
       {/* Subtle company/topic vibe pill in top-right while transformed */}
       {vibe && (
