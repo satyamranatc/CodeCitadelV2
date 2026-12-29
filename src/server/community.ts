@@ -24,8 +24,9 @@ import { classesOf, facesOf, memberOf } from "./once";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
+export interface PostImageView { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string; /** When it is a video. The picture is then its first moment. */ video?: { url: string; seconds: number } }
 export interface PostView {
-  id: string; kind: PostKind; author: Person; text: string; mentions?: Mention[]; code: string; tags: string[]; image: { id: string; width: number; height: number; /** On the photo CDN, with {w} where the width goes. */ url?: string; /** When it is a video. The picture is then its first moment. */ video?: { url: string; seconds: number } } | null; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
+  id: string; kind: PostKind; author: Person; text: string; mentions?: Mention[]; code: string; tags: string[]; image: PostImageView | null; /** Present when a post has 2-4 photos; `image` stays the cover photo. */ images?: PostImageView[]; group?: { id: string; name: string; joined: boolean } | null; placement?: PlacementMeta | null; pick?: PickMeta | null;
   likes: number; liked: boolean; saved: boolean; replies: number; at: string; canDelete: boolean; reported: boolean; reports: number;
   isOwn: boolean; followingAuthor: boolean;
   /** How many people passed it on, and whether the viewer did. */ reposts: number; reposted: boolean;
@@ -94,7 +95,7 @@ export async function mayWrite(user: ReadyUser) {
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */
 const shape = (me: string): PipelineStage[] => [{ $project: {
-  author: 1, kind: 1, text: 1, mentions: 1, code: 1, tags: 1, image: 1, group: 1, placement: 1, pick: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
+  author: 1, kind: 1, text: 1, mentions: 1, code: 1, tags: 1, image: 1, images: 1, group: 1, placement: 1, pick: 1, repost: 1, plain: 1, reposts: 1, replies: 1, createdAt: 1, likes: { $size: "$likes" }, reports: { $size: "$reports" },
   liked: { $in: [oid(me), "$likes"] }, saved: { $in: [oid(me), "$saves"] }, reported: { $in: [oid(me), "$reports"] },
 } }];
 type Shaped = Omit<PostDoc, "likes" | "reports" | "saves"> & { likes: number; reports: number; liked: boolean; saved: boolean; reported: boolean };
@@ -111,10 +112,15 @@ async function views(all: Shaped[], user: ReadyUser, inside = false): Promise<Po
     Post.find({ author: user.id, plain: true, repost: { $in: rows.map((r) => r._id) } }).select("repost").lean<PostDoc[]>(),
   ]);
   const followed = new Set((me?.following ?? []).map(String)), mine = new Set(own.map((r) => String(r.repost)));
+  const imageView = (img: NonNullable<PostDoc["image"]>): PostImageView => ({
+    id: String(img.id), width: img.width, height: img.height,
+    ...(img.video ? { video: { url: videoUrl(String(img.id)) ?? "", seconds: img.video } } : img.cloud && { url: photoUrl(String(img.id)) ?? undefined }),
+  });
   return rows.map((r) => {
     const author = who(r.author), group = r.group && groups.get(String(r.group)), canDelete = mayDelete(user, author.id);
+    const gallery = r.images?.length && r.images.length > 1 ? r.images.map(imageView) : undefined;
     return {
-      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, ...(r.mentions?.length && { mentions: r.mentions }), code: r.code, tags: r.tags ?? [], image: r.image && { id: String(r.image.id), width: r.image.width, height: r.image.height, ...(r.image.video ? { video: { url: videoUrl(String(r.image.id)) ?? "", seconds: r.image.video } } : r.image.cloud && { url: photoUrl(String(r.image.id)) ?? undefined }) }, group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
+      id: String(r._id), kind: r.kind ?? "talk", author, text: r.text, ...(r.mentions?.length && { mentions: r.mentions }), code: r.code, tags: r.tags ?? [], image: r.image ? imageView(r.image) : (gallery?.[0] ?? null), ...(gallery && { images: gallery }), group: group ? { id: String(r.group), name: group.name, joined: group.joined } : null,
       placement: r.placement?.company || r.placement?.subject ? { company: r.placement.company ?? "", subject: r.placement.subject ?? "", ...(r.placement.link ? { link: r.placement.link } : {}) } : null,
       pick: r.pick?.title ? { type: r.pick.type, title: r.pick.title, link: r.pick.link ?? "", why: r.pick.why ?? "" } : null,
       likes: r.likes, liked: r.liked, saved: r.saved, replies: r.replies, at: new Date(r.createdAt).toISOString(), canDelete, reported: r.reported, reports: isStaff(user) ? r.reports : 0,

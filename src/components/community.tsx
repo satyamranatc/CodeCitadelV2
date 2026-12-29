@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
-import { Book, Bookmark, BookOpen, Briefcase, Check, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Link2, Marker, MessageCircle, MoreHorizontal, Play, Plus, Repeat, Trash2, Video, X, type Icon } from "./icons";
+import { Book, Bookmark, BookOpen, Briefcase, Check, ChevronLeft, ChevronRight, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Layers, Link2, Marker, Maximize, MessageCircle, MoreHorizontal, Pause, Play, Plus, Repeat, Trash2, Video, X, type Icon } from "./icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { mix } from "@/lib/mix";
 import { videoOf } from "@/lib/courses";
 import { cleanLink, guessType, LIMIT, linkProblem, needsLink, PICK, PICKS, type PickMeta, type PickType } from "@/lib/picks";
 import { inviteFor, kindFor, KINDS, PUBLIC_KINDS, tagsFor } from "@/lib/post-kinds";
+import { extractFirstLink, hasFormattingSyntax, MAX_POST_IMAGES, safeHttpUrl, tokenizeInline, youtubeId } from "@/lib/post-format";
 import type { PostKind, Role, SocialLinks } from "@/lib/types";
 import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile } from "@/server/community";
@@ -32,33 +33,19 @@ export const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/
 import { roleLabel } from "@/lib/rbac";
 export const RoleMark = ({ p: { role, ai } }: { p: Pick<Person, "role" | "ai"> }) => (ai ? <AethriaBadge size="sm" /> : role === "student" ? null : <Badge tone="brand">{roleLabel(role)}</Badge>);
 
-/** Extracts a YouTube video ID from watch, share, shorts, or embed URLs. */
-function youtubeId(text: string): string | null {
-  const m = text.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/i);
-  return m?.[1] ?? null;
-}
-/** First non-YouTube HTTP(S) URL in the post, shown as a clean link card. */
-function firstLink(text: string): string | null {
-  for (const m of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
-    const url = m[0].replace(/[),.!?;:]+$/, "");
-    if (!youtubeId(url)) return url;
-  }
-  return null;
-}
-
-/** Links, #topics, **bold**, and `inline code` render cleanly while staying pure React nodes (never raw HTML). */
+/** Links (named or bare), #topics, **bold** / *bold*, ==highlight==, and `inline code` render cleanly as pure React nodes (never raw HTML). */
 const Named = ({ text, all }: { text: string; all?: Mention[] }) => cutAt(text, all).map((p, i) => (typeof p === "string" ? p : <Link key={i} href={p.href} className="name-tag font-medium hover:underline">@{p.name}</Link>));
 export function RichInline({ text, mentions }: { text: string; /** Who and what is named in it. */ mentions?: Mention[] }) {
-  const parts = text.split(/(https?:\/\/[^\s<>"]+|(?<=^|\s)#[\p{L}\p{N}_]{2,30}|\*\*[^*\n]+\*\*|`[^`\n]+`)/gu);
+  const tokens = tokenizeInline(text);
   return (
     <>
-      {parts.map((p, i) => {
-        if (i % 2 === 0) return <Named key={i} text={p} all={mentions} />;
-        if (p.startsWith("#")) return <Link key={i} href={`/community?tag=${encodeURIComponent(p.slice(1).toLowerCase())}`} className="font-medium text-brand-strong hover:underline">{p}</Link>;
-        if (p.startsWith("**") && p.endsWith("**")) return <strong key={i} className="font-semibold text-ink"><Named text={p.slice(2, -2)} all={mentions} /></strong>;
-        if (p.startsWith("`") && p.endsWith("`")) return <code key={i} className="rounded bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] text-ink">{p.slice(1, -1)}</code>;
-        const url = p.replace(/[),.!?;:]+$/, ""), tail = p.slice(url.length);
-        return <span key={i}><a href={url} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline underline-offset-4 break-all">{url.replace(/^https?:\/\/(www\.)?/, "")}</a>{tail}</span>;
+      {tokens.map((tok, i) => {
+        if (tok.type === "text") return <Named key={i} text={tok.value} all={mentions} />;
+        if (tok.type === "tag") return <Link key={i} href={`/community?tag=${encodeURIComponent(tok.value.slice(1).toLowerCase())}`} className="font-medium text-brand-strong hover:underline">{tok.value}</Link>;
+        if (tok.type === "bold") return <strong key={i} className="font-semibold text-ink"><Named text={tok.value} all={mentions} /></strong>;
+        if (tok.type === "highlight") return <mark key={i} className="rounded-md bg-amber-200/90 px-1.5 py-0.5 font-semibold text-[#1e1b4b] ring-1 ring-amber-300/70 dark:bg-amber-400/25 dark:text-amber-100 dark:ring-amber-400/35"><Named text={tok.value} all={mentions} /></mark>;
+        if (tok.type === "code") return <code key={i} className="rounded bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] text-ink">{tok.value}</code>;
+        return <span key={i}><a href={tok.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline decoration-brand/45 underline-offset-4 hover:decoration-brand break-words">{tok.label}</a>{tok.tail}</span>;
       })}
     </>
   );
@@ -119,21 +106,23 @@ function send(file: File, to: { url: string; fields: Record<string, string> }, x
 
 /** A post that couldn't be sent because the site was updated while this page was open. It waits here while the page refreshes. */
 const UNSENT = "unsent-post";
-interface Draft { text: string; mentions?: Mention[]; code: string | null; photo: Photo | null; clip?: Pick<Clip, "id" | "seconds"> | null; tags: string[]; kind: PostKind; group?: string }
+interface Draft { text: string; mentions?: Mention[]; code: string | null; photos: Photo[]; clip?: Pick<Clip, "id" | "seconds"> | null; tags: string[]; kind: PostKind; group?: string }
 
 function Compose({ name, face, role, group, start, lockedKind, canPostPlacement, placementSubjects = [], onPosted }: { name: string; face?: string; role?: Role; group?: string; start?: PostKind; lockedKind?: PostKind; canPostPlacement?: boolean; placementSubjects?: string[]; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction(), router = useRouter();
   const initialKind: PostKind = lockedKind ?? start ?? "talk";
-  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start || lockedKind)), [kind, setKind] = useState<PostKind>(initialKind);
+  const [text, setText] = useState(""), [code, setCode] = useState<string | null>(null), [photos, setPhotos] = useState<Photo[]>([]), [tags, setTags] = useState<string[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(Boolean(start || lockedKind)), [kind, setKind] = useState<PostKind>(initialKind);
   const [company, setCompany] = useState(""), [subject, setSubject] = useState(""), [applyLink, setApplyLink] = useState("");
+  const [linkOpen, setLinkOpen] = useState(false), [linkLabel, setLinkLabel] = useState(""), [linkUrl, setLinkUrl] = useState(""), [preview, setPreview] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const names = useRef<Mention[]>([]), [kept, setKept] = useState<Mention[]>([]), picker = useRef<HTMLInputElement>(null), films = useRef<HTMLInputElement>(null), sending = useRef<XMLHttpRequest | null>(null), [clip, setClip] = useState<Clip | null>(null);
-  const reset = () => { setText(""); setCode(null); setPhoto(null); forget(); setTags([]); setCompany(""); setSubject(""); setApplyLink(""); setOpen(Boolean(lockedKind)); setKind(initialKind); };
+  const reset = () => { setText(""); setCode(null); setPhotos([]); forget(); setTags([]); setCompany(""); setSubject(""); setApplyLink(""); setLinkOpen(false); setLinkLabel(""); setLinkUrl(""); setPreview(false); setOpen(Boolean(lockedKind)); setKind(initialKind); };
   function forget() { sending.current?.abort(); sending.current = null; setClip((c) => { if (c?.url) URL.revokeObjectURL(c.url); return null; }); }
   async function film(file?: File) {
     if (!file) return;
     const url = URL.createObjectURL(file), seconds = await lengthOf(url), wrong = videoProblem(file, seconds);
     if (wrong) { URL.revokeObjectURL(url); toast.error(wrong); return; }
-    forget(); setPhoto(null); setOpen(true); setClip({ id: null, seconds, url, sent: 0 });
+    forget(); setPhotos([]); setOpen(true); setClip({ id: null, seconds, url, sent: 0 });
     const x = new XMLHttpRequest(); sending.current = x;
     try {
       const place = await startVideo();
@@ -147,26 +136,103 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
   const isPlacement = kind === "placement";
   const toggleTag = (t: string) => setTags((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : prev.length < 10 ? [...prev, t] : prev);
   useEffect(() => {
-    let d: Draft | null = null;
+    let d: (Draft & { photo?: Photo | null }) | null = null;
     try { d = JSON.parse(sessionStorage.getItem(UNSENT) ?? "null"); if (d && d.group === group) sessionStorage.removeItem(UNSENT); else d = null; } catch { /* private window */ }
     if (!d) return;
-    const { text, code, photo, tags, kind, clip } = d; names.current = d.mentions ?? [];
-    queueMicrotask(() => { setText(text); setKept(names.current); setCode(code); setPhoto(photo); if (clip) setClip({ ...clip, sent: 1 }); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
+    const { text, code, photos: savedPhotos, photo: legacyPhoto, tags, kind, clip } = d; names.current = d.mentions ?? [];
+    const restored = savedPhotos?.length ? savedPhotos : legacyPhoto ? [legacyPhoto] : [];
+    queueMicrotask(() => { setText(text); setKept(names.current); setCode(code); setPhotos(restored); if (clip) setClip({ ...clip, sent: 1 }); setTags(tags); setKind(kind); setOpen(true); toast("CodeCitadel was just updated. Your post is still here, press Post again."); });
   }, [group]);
   /** The page is too old for the server. It keeps what was written, refreshes by itself, and puts the words back. */
   function keep(e: unknown): never {
-    if (isOldPage(e)) { try { sessionStorage.setItem(UNSENT, JSON.stringify({ text, mentions: names.current, code, photo, clip: clip?.id ? { id: clip.id, seconds: clip.seconds } : null, tags, kind, group } satisfies Draft)); location.reload(); } catch { /* No room to keep it, so the person is asked to refresh. */ } }
+    if (isOldPage(e)) { try { sessionStorage.setItem(UNSENT, JSON.stringify({ text, mentions: names.current, code, photos, clip: clip?.id ? { id: clip.id, seconds: clip.seconds } : null, tags, kind, group } satisfies Draft)); location.reload(); } catch { /* No room to keep it, so the person is asked to refresh. */ } }
     throw e;
   }
-  async function pick(file?: File) {
-    if (!file) return;
+  function wrapSelection(prefix: string, suffix: string, fallback: string) {
+    const el = textareaRef.current;
+    setOpen(true);
+    setPreview(false);
+    const startIdx = el?.selectionStart ?? text.length;
+    const endIdx = el?.selectionEnd ?? text.length;
+    const selected = text.slice(startIdx, endIdx);
+    let nextText: string, selStart: number, selEnd: number;
+    if (selected && selected.startsWith(prefix) && selected.endsWith(suffix) && selected.length > prefix.length + suffix.length) {
+      const inner = selected.slice(prefix.length, -suffix.length);
+      nextText = text.slice(0, startIdx) + inner + text.slice(endIdx);
+      selStart = startIdx;
+      selEnd = startIdx + inner.length;
+    } else {
+      const inner = selected || fallback;
+      const inserted = `${prefix}${inner}${suffix}`;
+      nextText = text.slice(0, startIdx) + inserted + text.slice(endIdx);
+      selStart = startIdx + prefix.length;
+      selEnd = selStart + inner.length;
+    }
+    if (nextText.length > 1000) {
+      toast.error("Your post can be at most 1000 characters.");
+      return;
+    }
+    setText(nextText);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(selStart, selEnd);
+    });
+  }
+  function insertLink() {
+    const clean = safeHttpUrl(linkUrl);
+    if (!clean) {
+      toast.error("Enter a valid link, like https://example.com");
+      return;
+    }
+    const el = textareaRef.current;
+    const startIdx = el?.selectionStart ?? text.length;
+    const endIdx = el?.selectionEnd ?? text.length;
+    const label = linkLabel.trim();
+    const snippet = label ? `[${label}](${clean})` : clean;
+    const padBefore = startIdx > 0 && !/\s/.test(text[startIdx - 1]!) ? " " : "";
+    const padAfter = endIdx < text.length && !/\s/.test(text[endIdx]!) ? " " : "";
+    const nextText = text.slice(0, startIdx) + padBefore + snippet + padAfter + text.slice(endIdx);
+    if (nextText.length > 1000) {
+      toast.error("Your post can be at most 1000 characters.");
+      return;
+    }
+    setText(nextText);
+    setLinkLabel("");
+    setLinkUrl("");
+    setLinkOpen(false);
+    setPreview(false);
+    const caret = startIdx + padBefore.length + snippet.length + padAfter.length;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(caret, caret);
+    });
+  }
+  async function pick(files: FileList | null) {
+    if (!files?.length) return;
+    const room = MAX_POST_IMAGES - photos.length;
+    if (room <= 0) {
+      toast.error(`You can add up to ${MAX_POST_IMAGES} photos per post.`);
+      return;
+    }
+    const chosen = [...files].slice(0, room);
+    if (files.length > room) toast(`Only the first ${plural(room, "photo")} fit (max ${MAX_POST_IMAGES} per post).`);
     setBusy(true); setOpen(true);
-    try { const p = await shrink(file); forget(); setPhoto(p); } catch { toast.error("That photo couldn't be opened. Try a JPEG or PNG."); }
+    const added: Photo[] = [];
+    let failed = 0;
+    for (const file of chosen) {
+      try { added.push(await shrink(file)); } catch { failed++; }
+    }
+    if (added.length) {
+      forget();
+      setPhotos((prev) => [...prev, ...added].slice(0, MAX_POST_IMAGES));
+    }
+    if (failed) toast.error(failed === chosen.length ? "That photo couldn't be opened. Try a JPEG or PNG." : `${plural(failed, "photo")} couldn't be opened.`);
     setBusy(false);
   }
+  const canFormatPreview = hasFormattingSyntax(text);
   return (
     <Panel className="p-4 transition-[border-color] focus-within:border-brand-mid sm:p-5">
-      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, mentions: namedIn(text, names.current), code: code ?? "", tags, image: photo && { data: photo.data, width: photo.width, height: photo.height }, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) { onPosted(p); router.refresh(); if (callsAethria(text)) void asked({ where: "post", id: p.id, href: `/community/${p.id}` }); } reset(); }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, mentions: namedIn(text, names.current), code: code ?? "", tags, images: photos.length ? photos.map(({ data, width, height }) => ({ data, width, height })) : undefined, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) { onPosted(p); router.refresh(); if (callsAethria(text)) void asked({ where: "post", id: p.id, href: `/community/${p.id}` }); } reset(); }); }}>
         {isPlacement && (
           <div className="mb-4 grid gap-3 border-b border-line pb-4 sm:grid-cols-2">
             <Field label="Company"><input className="field" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Which company is hiring?" /></Field>
@@ -177,12 +243,84 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
         )}
         <div className="flex gap-3">
           <Avatar name={name} photo={face} className="size-10 text-sm" />
-          <MentionBox id="write" names={kept} onName={(m) => { names.current = addName(names.current, m); }} aria-label={isPlacement ? "Placement description" : "Write a post"} className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? kindFor(kind, role).ask : inviteFor(role)} value={text} onFocus={() => setOpen(true)} onText={setText} />
+          <MentionBox
+            ref={textareaRef}
+            id="write"
+            names={kept}
+            onName={(m) => { names.current = addName(names.current, m); }}
+            aria-label={isPlacement ? "Placement description" : "Write a post"}
+            className="min-h-11 w-full resize-none bg-transparent py-2 text-lg leading-snug outline-none [field-sizing:content]"
+            rows={open ? 3 : 1}
+            maxLength={1000}
+            placeholder={open ? kindFor(kind, role).ask : inviteFor(role)}
+            value={text}
+            onFocus={() => setOpen(true)}
+            onText={setText}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "b") {
+                e.preventDefault();
+                wrapSelection("**", "**", "bold text");
+              } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "h") {
+                e.preventDefault();
+                wrapSelection("==", "==", "highlighted text");
+              }
+            }}
+          />
         </div>
+        {open && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
+            <button type="button" title="Bold (**text** or Ctrl+B)" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSelection("**", "**", "bold text")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink transition-colors hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong">B<span className="font-medium">Bold</span></button>
+            <button type="button" title="Highlight (==text== or Ctrl+Shift+H)" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSelection("==", "==", "highlighted text")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-100/80 px-2.5 text-xs font-semibold text-[#1e1b4b] transition-colors hover:bg-amber-200/90 dark:border-amber-400/35 dark:bg-amber-400/20 dark:text-amber-100 dark:hover:bg-amber-400/30"><Marker className="size-3.5" aria-hidden />Highlight</button>
+            <button type="button" aria-expanded={linkOpen} title="Add a link" onClick={() => {
+              if (!linkOpen) {
+                const el = textareaRef.current;
+                const sel = el ? text.slice(el.selectionStart, el.selectionEnd).trim() : "";
+                if (sel && !/^https?:\/\//i.test(sel)) setLinkLabel(sel);
+              }
+              setLinkOpen((v) => !v);
+            }} className={cx("inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors", linkOpen ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-ink hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong")}><Link2 className="size-3.5" aria-hidden />Add link</button>
+            {canFormatPreview && (
+              <button type="button" aria-pressed={preview} onClick={() => setPreview((v) => !v)} className={cx("ml-auto inline-flex min-h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors", preview ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{preview ? "Hide preview" : "Preview"}</button>
+            )}
+          </div>
+        )}
+        {open && linkOpen && (
+          <div className="mt-2.5 grid gap-2 rounded-xl border border-line bg-sunken/60 p-3 sm:grid-cols-[1fr_1.4fr_auto]">
+            <input className="field min-h-9! py-1.5! text-sm" maxLength={80} value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="Link text (optional)" aria-label="Link text" />
+            <input className="field min-h-9! py-1.5! text-sm" type="url" maxLength={400} value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertLink(); } }} placeholder="https://example.com" aria-label="Link URL" autoFocus />
+            <div className="flex gap-1.5">
+              <Button type="button" size="sm" onClick={insertLink}>Insert</Button>
+              <Button type="button" size="sm" variant="quiet" onClick={() => setLinkOpen(false)}>Cancel</Button>
+            </div>
+          </div>
+        )}
+        {open && preview && canFormatPreview && (
+          <div className="mt-2.5 rounded-xl border border-line bg-sunken/40 px-4 py-3">
+            <p className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">Caption preview</p>
+            <RichText text={text} mentions={namedIn(text, names.current)} />
+          </div>
+        )}
         {open && !lockedKind && <div role="group" aria-label="What is this post about?" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{allowedKinds.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors", k === kind ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted hover:border-brand-mid hover:text-ink")}>{kindFor(k, role).name}</button>)}</div>}
         {open && <div role="group" aria-label="Topics" className="fade-x -mx-4 mt-2 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-5 sm:px-5">{tagsFor(role).map((t) => { const on = tags.includes(t); return <button key={t} type="button" aria-pressed={on} onClick={() => toggleTag(t)} className={cx("min-h-10 shrink-0 rounded-full px-3 text-sm font-medium transition-colors", on ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>#{t}</button>; })}</div>}
         {code !== null && <div className="relative mt-3"><CodeInput aria-label="Code" value={code} onChange={setCode} maxLength={4000} className="min-h-36" placeholder="Paste your code" /><button type="button" aria-label="Remove code" onClick={() => setCode(null)} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg bg-surface text-muted hover:text-ink"><X className="size-4" /></button></div>}
-        {photo && <div className="relative mt-3 overflow-hidden rounded-2xl border border-line"><img src={photo.url} alt="Your photo" className="max-h-96 w-full object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-[#020617]/70 text-white"><X className="size-5" /></button></div>}
+        {photos.length > 0 && (
+          <div className="mt-3">
+            <div className={cx("grid gap-1.5 rounded-2xl border border-line bg-sunken/60 p-1.5", photos.length === 1 ? "grid-cols-1" : photos.length <= 4 ? "grid-cols-2" : "grid-cols-3")}>
+              {photos.map((p, idx) => (
+                <div key={`${p.url}-${idx}`} className={cx("relative overflow-hidden rounded-xl bg-sunken", photos.length === 1 ? "max-h-96" : photos.length === 3 && idx === 0 ? "row-span-2 aspect-4/5" : "aspect-square")}>
+                  <img src={p.url} alt={`Photo ${idx + 1} of ${photos.length}`} className="size-full object-cover" />
+                  <button type="button" aria-label={`Remove photo ${idx + 1}`} onClick={() => setPhotos((prev) => prev.filter((_, j) => j !== idx))} className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/75 text-white transition-transform hover:scale-105"><X className="size-3.5" /></button>
+                </div>
+              ))}
+            </div>
+            {photos.length < MAX_POST_IMAGES && (
+              <div className="mt-2 flex items-center justify-between text-xs text-muted">
+                <span>{photos.length} of {MAX_POST_IMAGES} photos added</span>
+                <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="inline-flex items-center gap-1 font-medium text-brand-strong hover:underline"><Plus className="size-3.5" aria-hidden />Add another photo</button>
+              </div>
+            )}
+          </div>
+        )}
         {clip && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line">
             {clip.url && <video src={clip.url} controls playsInline muted preload="metadata" aria-label="Your video" className="max-h-96 w-full bg-[#0b1020]" />}
@@ -192,20 +330,20 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
             </div>
           </div>
         )}
-        {!photo && !clip && youtubeId(text) && (
+        {!photos.length && !clip && youtubeId(text) && (
           <div className="mt-3 aspect-video overflow-hidden rounded-2xl border border-line bg-black">
             <iframe src={`https://www.youtube-nocookie.com/embed/${youtubeId(text)}`} title="YouTube video preview" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
         )}
         <div className="mt-3 flex items-center border-t border-line pt-3 sm:gap-1 [&_button]:max-sm:px-2.5">
-          <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a photo" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-          <Button variant="quiet" size="sm" disabled={busy} onClick={() => picker.current?.click()}><ImagePlus />{busy ? "Preparing" : "Photo"}</Button>
+          <input ref={picker} type="file" accept="image/*" multiple className="hidden" aria-label="Choose photos" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
+          <Button variant="quiet" size="sm" disabled={busy || photos.length >= MAX_POST_IMAGES} onClick={() => picker.current?.click()}><ImagePlus />{busy ? "Preparing" : photos.length ? `Photos (${photos.length}/${MAX_POST_IMAGES})` : "Photos"}</Button>
           <input ref={films} type="file" accept="video/*" className="hidden" aria-label="Choose a video" onChange={(e) => { void film(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="quiet" size="sm" disabled={Boolean(clip && !clip.id)} onClick={() => films.current?.click()}><Video />Video</Button>
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
-          {open && <span className="ml-1 hidden min-w-0 truncate text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "@ for people, # for topics"}</span>}
+          {open && <span className="ml-1 hidden min-w-0 truncate text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "**bold**, ==highlight==, @people, #topics"}</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
-          <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || Boolean(clip && !clip.id) || (!text.trim() && !code?.trim() && !photo && !clip) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
+          <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || Boolean(clip && !clip.id) || (!text.trim() && !code?.trim() && !photos.length && !clip) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
         </div>
       </form>
     </Panel>
@@ -325,17 +463,169 @@ function Menu({ post, onGone, onEdit }: { post: PostView; onGone: () => void; on
 const SHORT = 180;
 const wall = (id: string) => ({ background: `color-mix(in oklab, ${colorOf(id)} 11%, var(--surface))` });
 
-/** The big part of a post: its photo, its code, a YouTube embed, or a short text wall. Tapping twice likes it. */
+/** Expandable interactive slideshow for viewing post photo collages with swipe, keyboard, autoplay, and thumbnails. */
+function PhotoSlideshow({ photos, index, alt, onChange, onClose }: { photos: NonNullable<PostView["image"]>[]; index: number; alt: string; onChange: (n: number) => void; onClose: () => void }) {
+  const [playing, setPlaying] = useState(false);
+  const swipeX = useRef<number | null>(null);
+  const step = (delta: number) => onChange((index + delta + photos.length) % photos.length);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft" && photos.length > 1) { setPlaying(false); onChange((index - 1 + photos.length) % photos.length); }
+      else if (e.key === "ArrowRight" && photos.length > 1) { setPlaying(false); onChange((index + 1) % photos.length); }
+      else if (e.key === " " && photos.length > 1) { e.preventDefault(); setPlaying((p) => !p); }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [index, photos.length, onChange, onClose]);
+
+  useEffect(() => {
+    if (!playing || photos.length <= 1) return;
+    const t = setInterval(() => onChange((index + 1) % photos.length), 3500);
+    return () => clearInterval(t);
+  }, [playing, index, photos.length, onChange]);
+
+  const current = photos[index];
+  if (!current) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo slideshow"
+      onClick={onClose}
+      onTouchStart={(e) => { swipeX.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => {
+        if (swipeX.current === null || photos.length <= 1) return;
+        const dx = (e.changedTouches[0]?.clientX ?? swipeX.current) - swipeX.current;
+        swipeX.current = null;
+        if (Math.abs(dx) > 42) { setPlaying(false); step(dx < 0 ? 1 : -1); }
+      }}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#050816]/92 p-4 backdrop-blur-md sm:p-6"
+    >
+      {/* Top bar: counter, slideshow autoplay toggle, close */}
+      <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-4xl items-center justify-between gap-3">
+        <span className="num inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-sm font-medium text-white">
+          <Layers className="size-4 text-white/80" aria-hidden />
+          {index + 1} / {photos.length}
+        </span>
+        <div className="flex items-center gap-2">
+          {photos.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setPlaying((p) => !p)}
+              aria-pressed={playing}
+              className={cx("inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors", playing ? "bg-brand text-on-brand" : "bg-white/12 text-white hover:bg-white/20")}
+            >
+              {playing ? <Pause className="size-4" aria-hidden /> : <Play filled className="size-4" aria-hidden />}
+              <span>{playing ? "Pause" : "Slideshow"}</span>
+            </button>
+          )}
+          <button type="button" aria-label="Close slideshow" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/22"><X className="size-5" /></button>
+        </div>
+      </div>
+
+      {/* Main slide stage */}
+      <div className="relative flex min-h-0 w-full flex-1 items-center justify-center py-4">
+        {photos.length > 1 && (
+          <button type="button" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); setPlaying(false); step(-1); }} className="absolute left-0 z-10 grid size-11 place-items-center rounded-full bg-white/14 text-white backdrop-blur-xs transition-all hover:scale-105 hover:bg-white/25 sm:left-4"><ChevronLeft className="size-6" /></button>
+        )}
+        <div key={current.id} onClick={(e) => e.stopPropagation()} className="animate-[fade_220ms_ease-out] overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/15">
+          <Picture image={current} first sizes="92vw" alt={`${alt} (${index + 1} of ${photos.length})`} className="max-h-[68dvh] max-w-[88vw] object-contain sm:max-h-[72dvh]" />
+        </div>
+        {photos.length > 1 && (
+          <button type="button" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); setPlaying(false); step(1); }} className="absolute right-0 z-10 grid size-11 place-items-center rounded-full bg-white/14 text-white backdrop-blur-xs transition-all hover:scale-105 hover:bg-white/25 sm:right-4"><ChevronRight className="size-6" /></button>
+        )}
+      </div>
+
+      {/* Bottom clickable filmstrip thumbnails */}
+      {photos.length > 1 ? (
+        <div onClick={(e) => e.stopPropagation()} className="flex max-w-full items-center gap-2 overflow-x-auto rounded-2xl bg-white/10 p-2 backdrop-blur-xs [scrollbar-width:none]">
+          {photos.map((img, i) => (
+            <button
+              key={img.id}
+              type="button"
+              aria-label={`Show photo ${i + 1}`}
+              aria-current={i === index ? "true" : undefined}
+              onClick={() => { setPlaying(false); onChange(i); }}
+              className={cx("relative size-12 shrink-0 overflow-hidden rounded-xl transition-all sm:size-14", i === index ? "scale-105 opacity-100 ring-2 ring-white" : "opacity-55 hover:opacity-90")}
+            >
+              <Picture image={img} sizes="64px" alt="" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      ) : <span aria-hidden className="h-2" />}
+    </div>
+  );
+}
+
+/** The big part of a post: its cute photo collage / single photo, its code, a YouTube embed, or a short text wall. Tapping twice likes it. */
 function Media({ post, whole, eager, onLike }: { post: PostView; whole?: boolean; eager?: boolean; onLike: () => void }) {
   const [hit, setHit] = useState(0);
+  const [viewer, setViewer] = useState<number | null>(null);
   const yt = youtubeId(post.text);
+  const photos = post.images?.length ? post.images : post.image && !post.image.video ? [post.image] : [];
+  const alt = post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`;
   const love = { onDoubleClick: () => { getSelection()?.removeAllRanges(); setHit(hit + 1); onLike(); }, className: "relative touch-manipulation" };
   const heart = hit > 0 && <span key={hit} aria-hidden className="love pointer-events-none absolute inset-0 grid place-items-center text-white"><Heart filled className="size-28" /></span>;
   if (post.image?.video) return <div className="relative bg-[#0b1020]" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><Film90 image={post.image} by={post.author.name} first={whole || eager} /></div>;
-  if (post.image) return <div {...love} className="relative touch-manipulation bg-sunken" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><Picture image={post.image} first={whole || eager} sizes="(min-width: 640px) 576px, 100vw" alt={post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`} className="size-full object-cover" />{heart}</div>;
+  if (photos.length > 1) {
+    const shown = photos.slice(0, 4);
+    const extra = photos.length - shown.length;
+    return (
+      <>
+        <div {...love} className="relative mx-3 mb-1 touch-manipulation overflow-hidden rounded-2xl border border-line/80 bg-sunken/60 p-1.5 sm:mx-4">
+          <div className="grid grid-cols-2 gap-1.5">
+            {shown.map((img, idx) => {
+              const moreHere = extra > 0 && idx === shown.length - 1;
+              return (
+                <button
+                  key={img.id}
+                  type="button"
+                  aria-label={`Open photo ${idx + 1} of ${photos.length} in slideshow`}
+                  onClick={() => setViewer(idx)}
+                  className={cx(
+                    "group relative block w-full overflow-hidden rounded-xl bg-surface text-left shadow-2xs ring-1 ring-black/5 dark:ring-white/10",
+                    shown.length === 2 ? "aspect-[4/4.5]" : shown.length === 3 && idx === 0 ? "row-span-2 h-full min-h-60" : "aspect-square",
+                  )}
+                >
+                  <Picture image={img} first={idx === 0 && (whole || eager)} sizes="(min-width: 640px) 280px, 48vw" alt={`${alt} (${idx + 1}/${photos.length})`} className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.035]" />
+                  {moreHere && (
+                    <span className="num absolute inset-0 grid place-items-center bg-[#050816]/58 text-2xl font-bold text-white backdrop-blur-[2px] transition-colors group-hover:bg-[#050816]/48">
+                      +{extra}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setViewer(0)}
+            className="absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#050816]/72 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-xs transition-all hover:scale-[1.03] hover:bg-[#050816]/88"
+          >
+            <Maximize className="size-3.5" aria-hidden />
+            <span className="num">{photos.length} photos · Slideshow</span>
+          </button>
+          {heart}
+        </div>
+        {viewer !== null && <PhotoSlideshow photos={photos} index={viewer} alt={alt} onChange={setViewer} onClose={() => setViewer(null)} />}
+      </>
+    );
+  }
+  if (photos.length === 1) return (
+    <>
+      <div {...love} className="group relative touch-manipulation bg-sunken" style={{ aspectRatio: Math.max(photos[0]!.width / photos[0]!.height, 0.8) }}>
+        <Picture image={photos[0]!} first={whole || eager} sizes="(min-width: 640px) 576px, 100vw" alt={alt} className="size-full object-cover" />
+        <button type="button" aria-label="View full photo" onClick={() => setViewer(0)} className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#050816]/65 px-2.5 py-1 text-xs font-medium text-white opacity-0 backdrop-blur-xs transition-opacity hover:bg-[#050816]/85 focus-visible:opacity-100 sm:group-hover:opacity-100"><Maximize className="size-3.5" aria-hidden />Expand</button>
+        {heart}
+      </div>
+      {viewer !== null && <PhotoSlideshow photos={photos} index={viewer} alt={alt} onChange={setViewer} onClose={() => setViewer(null)} />}
+    </>
+  );
   if (post.code) return <div {...love}><pre className={cx("code-block rounded-none! bg-[#1e1b4b]! px-5! py-6! text-[0.9375rem]! text-[#e0e7ff]", !whole && "max-h-96")}>{post.code}</pre>{heart}</div>;
   if (yt) return <div className="aspect-video w-full bg-black"><iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title={`Video shared by ${post.author.name}`} loading="lazy" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
-  if (post.text.length <= SHORT && !firstLink(post.text)) return <div {...love} style={wall(post.author.id)} className="relative isolate grid min-h-56 touch-manipulation place-items-center overflow-hidden px-6 py-10 sm:px-10"><Rampart id={post.id} fill={colorOf(post.author.id)} strong={1.1} className="-z-10" /><RichText text={post.text} mentions={post.mentions} className="text-center text-2xl leading-snug font-semibold text-balance [font-stretch:108%] sm:text-[1.75rem]" />{heart}</div>;
+  if (post.text.length <= SHORT && !extractFirstLink(post.text)) return <div {...love} style={wall(post.author.id)} className="relative isolate grid min-h-56 touch-manipulation place-items-center overflow-hidden px-6 py-10 sm:px-10"><Rampart id={post.id} fill={colorOf(post.author.id)} strong={1.1} className="-z-10" /><RichText text={post.text} mentions={post.mentions} className="text-center text-2xl leading-snug font-semibold text-balance [font-stretch:108%] sm:text-[1.75rem]" />{heart}</div>;
   return null;
 }
 
@@ -407,8 +697,9 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
   const { save, written, popup } = useLikeNudge(post, Boolean(whole), card), replies = post.replies + written;
   const [like, setLike] = useInstant({ on: post.liked, count: post.likes }, (next) => save(next.on)), [hit, setHit] = useState(0);
   const toggle = (on: boolean) => { if (on === like.on) return; setHit(hit + 1); setLike({ on, count: like.count + (on ? 1 : -1) }); };
-  const yt = youtubeId(post.text), link = post.pick ? null : firstLink(post.text);
-  const isWall = !post.repost && !post.gone && !post.image && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
+  const yt = youtubeId(post.text), link = post.pick ? null : extractFirstLink(post.text);
+  const hasMedia = Boolean(post.image || post.images?.length);
+  const isWall = !post.repost && !post.gone && !hasMedia && !post.code && !yt && !link && !post.placement && post.text.length <= SHORT;
   const words = Boolean(post.text && !isWall && !post.pick);
   const mark = "inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-[color,background-color,scale] hover:bg-sunken active:scale-95 [&_svg]:size-5.5";
   const extraTags = (post.tags ?? []).filter((t) => !new RegExp(`#${t}\\b`, "i").test(post.text));
@@ -453,7 +744,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
               <span className="min-w-0 flex-1"><span className="block font-semibold text-brand-strong">Apply</span><span className="block truncate text-sm text-muted">{post.placement.link.replace(/^https?:\/\/(www\.)?/, "")}</span></span><ExternalLink className="size-4.5 shrink-0 text-brand-strong" aria-hidden />
             </a>
           )}
-          {link && link !== post.placement?.link && <LinkCard url={link} />}
+          {link && link.url !== post.placement?.link && <LinkCard url={link.url} label={link.label} />}
           {extraTags.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{extraTags.map((t) => <Link key={t} href={`/community?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-9 items-center rounded-full bg-sunken px-3 text-sm font-medium text-brand-strong hover:bg-brand-soft">#{t}</Link>)}</div>}
         </div>
       )}
@@ -483,7 +774,8 @@ function Tile({ post: given }: { post: PostView }) {
         : post.pick ? <span className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base">{(() => { const I = PICK_ICON[post.pick.type]; return <I className="size-6 shrink-0 text-muted" aria-label={PICK[post.pick.type].name} />; })()}<span className="line-clamp-4">{post.pick.title}</span></span>
         : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{post.text}</span></span>}
       {post.image?.video && <span aria-hidden className="absolute top-2 left-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Play filled className="size-4" /></span>}
-      {given.plain && <span role="img" aria-label="Reposted" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Repeat className="size-4" /></span>}
+      {post.images && post.images.length > 1 && <span aria-label={`${post.images.length} photos`} className="num absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#020617]/65 px-2 py-0.5 text-xs font-semibold text-white"><Layers className="size-3.5" aria-hidden />{post.images.length}</span>}
+      {given.plain && !(post.images && post.images.length > 1) && <span role="img" aria-label="Reposted" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Repeat className="size-4" /></span>}
       <span aria-hidden className="num absolute inset-0 flex items-center justify-center gap-5 bg-[#020617]/55 font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><span className="flex items-center gap-1.5"><Heart filled className="size-5" />{post.likes}</span><span className="flex items-center gap-1.5"><MessageCircle filled className="size-5" />{post.replies}</span></span>
     </Link>
   );

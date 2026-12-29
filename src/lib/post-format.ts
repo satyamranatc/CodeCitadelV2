@@ -1,0 +1,98 @@
+/**
+ * Pure, safe inline formatter for Community post captions (no raw HTML ever).
+ *
+ * Supports:
+ * - **bold** and *bold* (without breaking arithmetic like "2 * 3")
+ * - ==highlighted text== (contrasting warm amber-gold highlight pill)
+ * - [Link label](https://example.com) named links and bare https:// URLs
+ * - `inline code` and #hashtags
+ */
+
+export const MAX_POST_IMAGES = 6;
+
+export type InlineToken =
+  | { type: "text"; value: string }
+  | { type: "bold"; value: string }
+  | { type: "highlight"; value: string }
+  | { type: "code"; value: string }
+  | { type: "tag"; value: string }
+  | { type: "link"; url: string; label: string; tail: string };
+
+/** Only http(s) URLs are ever turned into links. */
+export function safeHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : /^[\w-]+(\.[\w-]+)+([/?#].*)?$/i.test(trimmed) ? `https://${trimmed}` : "";
+  if (!withProto) return null;
+  try {
+    const u = new URL(withProto);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const TOKEN_RE =
+  /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)<>"]+)\)|(https?:\/\/[^\s<>"]+)|(?<=^|\s)(#[\p{L}\p{N}_]{2,30})|==([^=\n]+)==|\*\*([^*\n]+)\*\*|(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)|`([^`\n]+)`/gu;
+
+export function tokenizeInline(text: string): InlineToken[] {
+  const out: InlineToken[] = [];
+  let cursor = 0;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const at = m.index ?? 0;
+    if (at > cursor) out.push({ type: "text", value: text.slice(cursor, at) });
+
+    if (m[1] !== undefined && m[2] !== undefined) {
+      const url = safeHttpUrl(m[2]);
+      if (url) out.push({ type: "link", url, label: m[1].trim() || url.replace(/^https?:\/\/(www\.)?/, ""), tail: "" });
+      else out.push({ type: "text", value: m[0] });
+    } else if (m[3] !== undefined) {
+      const url = m[3].replace(/[),.!?;:]+$/, "");
+      const tail = m[3].slice(url.length);
+      const valid = safeHttpUrl(url);
+      if (valid) out.push({ type: "link", url: valid, label: url.replace(/^https?:\/\/(www\.)?/, ""), tail });
+      else out.push({ type: "text", value: m[0] });
+    } else if (m[4] !== undefined) {
+      out.push({ type: "tag", value: m[4] });
+    } else if (m[5] !== undefined) {
+      const inner = m[5].trim();
+      if (inner) out.push({ type: "highlight", value: m[5] });
+      else out.push({ type: "text", value: m[0] });
+    } else if (m[6] !== undefined) {
+      const inner = m[6].trim();
+      if (inner) out.push({ type: "bold", value: m[6] });
+      else out.push({ type: "text", value: m[0] });
+    } else if (m[7] !== undefined) {
+      out.push({ type: "bold", value: m[7] });
+    } else if (m[8] !== undefined) {
+      out.push({ type: "code", value: m[8] });
+    }
+
+    cursor = at + m[0].length;
+  }
+  if (cursor < text.length) out.push({ type: "text", value: text.slice(cursor) });
+  return out;
+}
+
+/** Extracts a YouTube video ID from watch, share, shorts, or embed URLs. */
+export function youtubeId(text: string): string | null {
+  const m = text.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/i);
+  return m?.[1] ?? null;
+}
+
+/** First non-YouTube HTTP(S) URL in the caption (supports both [label](https://...) and bare URLs). */
+export function extractFirstLink(text: string): { url: string; label?: string } | null {
+  for (const tok of tokenizeInline(text)) {
+    if (tok.type === "link" && !youtubeId(tok.url)) {
+      const bare = tok.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+      const cleanLabel = tok.label.replace(/\/$/, "");
+      return { url: tok.url, ...(cleanLabel !== bare && { label: tok.label }) };
+    }
+  }
+  return null;
+}
+
+/** True when the caption contains formatting syntax worth previewing before publishing. */
+export function hasFormattingSyntax(text: string): boolean {
+  return tokenizeInline(text).some((t) => t.type === "bold" || t.type === "highlight" || t.type === "code" || t.type === "link");
+}

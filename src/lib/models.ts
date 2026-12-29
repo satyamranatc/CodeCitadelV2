@@ -360,6 +360,7 @@ export const CourseProgress = model<T.CourseProgressDoc>("CourseProgress", new S
 export const Post = model<T.PostDoc>("CommunityPost", new Schema({
   author: ref("User"), kind: { type: String, enum: ["talk", "built", "found", "help", "win", "placement", "pick"], default: "talk" }, text: { ...str(), maxlength: 1000 }, mentions, code: { ...str(), maxlength: 4000 }, tags: [String],
   image: { type: new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean, /** Seconds. Set when it is a video, and then the picture is its first moment. */ video: Number }, noId), default: null },
+  images: { type: [new Schema({ id: Ref, width: Number, height: Number, cloud: Boolean }, noId)], default: undefined },
   likes: [Ref], saves: [Ref], reports: [Ref], replies: num(), group: { type: Ref, default: null }, checkedAt: Date,
   placement: { type: new Schema({ company: str(), subject: str(), link: str() }, noId), default: null },
   pick: { type: new Schema({ type: { type: String, enum: PICKS }, title: str(), link: str(), why: str() }, noId), default: null },

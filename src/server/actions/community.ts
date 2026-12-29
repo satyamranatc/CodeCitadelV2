@@ -7,6 +7,7 @@ import { REACTION_KEYS, REACTIONS } from "@/lib/comments";
 import { deed } from "@/lib/log";
 import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/models";
 import { KINDS } from "@/lib/post-kinds";
+import { MAX_POST_IMAGES } from "@/lib/post-format";
 import { cleanLink, LIMIT, linkProblem, PICKS, wordsOf } from "@/lib/picks";
 import { rateLimit } from "@/lib/rate-limit";
 import { zMentions } from "@/lib/mentions";
@@ -81,7 +82,8 @@ const postSchema = z.object({
   /** The post these words are about. */ quote: zId.nullish(),
   text: zOptional(1000), mentions: zMentions, code: z.string().max(4000, "Code can be at most 4000 characters.").default(""),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
-  image: zPhoto.nullish(), /** From startVideo, after the video was sent. */ video: zId.nullish(),
+  image: zPhoto.nullish(), images: z.array(zPhoto).max(MAX_POST_IMAGES, `You can add at most ${MAX_POST_IMAGES} photos per post.`).optional(),
+  /** From startVideo, after the video was sent. */ video: zId.nullish(),
   placement: z.object({
     company: z.string().trim().max(120).default(""),
     subject: z.string().trim().max(100).default(""),
@@ -89,9 +91,10 @@ const postSchema = z.object({
   }).nullish(),
 });
 export async function createPost(input: unknown) {
-  return run([], postSchema, input, async ({ kind, group, text, mentions, code, tags: extraTags, image, video, placement, quote }, user) => {
-    if (!text && !code.trim() && !image && !video) throw new UserError("Write something, or add a photo, a video or some code.");
-    if (image && video) throw new UserError("Add a photo or a video, not both.");
+  return run([], postSchema, input, async ({ kind, group, text, mentions, code, tags: extraTags, image, images, video, placement, quote }, user) => {
+    const sentPhotos = images?.length ? images : image ? [image] : [];
+    if (!text && !code.trim() && !sentPhotos.length && !video) throw new UserError("Write something, or add a photo, a video or some code.");
+    if (sentPhotos.length && video) throw new UserError("Add photos or a video, not both.");
     let placementDoc: { company: string; subject: string; link?: string } | null = null;
     if (kind === "placement") {
       if (!isManagementRole(user.role) && user.role !== "admin") {
@@ -119,28 +122,33 @@ export async function createPost(input: unknown) {
     if (user.role !== "fellowship") await rateLimit("post", user.id, 12, 3600);
     if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
-    const data = image ? await openPhoto(user, image) : null, clip = video ? await readVideo(video, user.id) : null;
+    const photoBuffers: Buffer[] = [];
+    for (const p of sentPhotos) photoBuffers.push(await openPhoto(user, p));
+    const clip = video ? await readVideo(video, user.id) : null;
     // Everything people will be able to read is checked, so nothing can hide in a topic or a company's name.
     const around = [tags.map((t) => `#${t}`).join(" "), placementDoc ? [placementDoc.company, placementDoc.subject, placementDoc.link].filter(Boolean).join("\n") : ""];
-    await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photo: data, video: clip }).catch(async (err) => {
-      if (!(err instanceof Unchecked) || user.role !== "student" || !quality({ text, code, image: image || video }).ok) throw err;
+    await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photos: photoBuffers, video: clip }).catch(async (err) => {
+      if (!(err instanceof Unchecked) || user.role !== "student" || !quality({ text, code, image: sentPhotos.length > 0 || video }).ok) throw err;
       await keepOpen(user.id); revalidatePath("/(app)", "layout");
       throw new UserError(`${err.message} Meanwhile, Labs, notes, interviews and practice stay open for a day.`);
     });
-    let saved: PostDoc["image"] = image && data ? await keepPhoto(user, image, data) : null;
+    const savedPhotos: NonNullable<PostDoc["image"]>[] = sentPhotos.length
+      ? (await Promise.all(sentPhotos.map((p, i) => keepPhoto(user, p, photoBuffers[i]!)))).filter((x): x is NonNullable<PostDoc["image"]> => Boolean(x))
+      : [];
+    let saved: PostDoc["image"] = savedPhotos[0] ?? null;
     if (video && clip) {
       await claimVideo(video, user.id);
       saved = { id: video as unknown as PostDoc["_id"], width: clip.width, height: clip.height, cloud: true, video: Math.max(1, clip.seconds) };
       after(() => readyVideo(video).catch((err: Error) => console.warn("[video]", err.message)));
     }
     const names = await keepMentions(user, text, mentions);
-    const post = await Post.create({ author: user.id, kind, text, ...named(names), code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(original && { repost: original._id }) });
+    const post = await Post.create({ author: user.id, kind, text, ...named(names), code: code.trimEnd(), group: group || null, placement: placementDoc, checkedAt: new Date(), tags, image: saved, ...(savedPhotos.length > 1 && { images: savedPhotos }), ...(original && { repost: original._id }) });
     if (original) await tell(original.author, user, "repost", { id: String(original._id), text: original.text });
     after(async () => {
       await tellMentioned({ from: user, post: String(post._id), text, mentions: names, told: original ? [String(original.author)] : [] });
       // Somebody who called Aethria is waiting for her, so she doesn't wait for the emails. A teacher's post goes to every student, unless it was meant for one group.
       const mails = isStaff(user) && !group ? tellTeacherPost(user, String(post._id), text).catch((err: Error) => console.warn("[teacher post]", err.message)) : null;
-      await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags, image: saved }, { photo: data ?? clip?.sheets[0], spoken: clip?.spoken });
+      await aethriaReads({ _id: post._id, author: user.id, text, code: code.trimEnd(), kind, tags, image: saved }, { photo: photoBuffers[0] ?? clip?.sheets[0], spoken: clip?.spoken });
       await mails;
       await aethriaPosts();
     });
@@ -277,12 +285,13 @@ function refuseOthers(authorId: unknown, user: ReadyUser) {
 }
 export async function deletePost(input: unknown) {
   return run([], z.object({ id: zId }), input, async ({ id }, user) => {
-    const post = await Post.findById(id).select("author image").lean<PostDoc>();
+    const post = await Post.findById(id).select("author image images").lean<PostDoc>();
     if (!post) return;
     refuseOthers(post.author, user);
     await Post.deleteOne({ _id: id });
     await Post.deleteMany({ repost: id, plain: true });
-    await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), dropImage(post.image)]);
+    const media = post.images?.length ? post.images : post.image ? [post.image] : [];
+    await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), ...media.map(dropImage)]);
     refresh();
     return { message: "Post deleted" };
   });

@@ -50,9 +50,9 @@ async function refuse(user: ReadyUser, why: Verdict["why"], pick = false): Promi
  * Nothing goes up unread: if the AI can't be reached, the person is asked to try again in a minute. `own` is what they wrote when
  * `texts` has words of ours around it.
  */
-export async function checkPost(user: ReadyUser, { texts, photo, video, kind = "post", own }: { texts: string[]; photo?: Buffer | null; /** Pictures from the video on a few sheets, and what is said in it. */ video?: { sheets: Buffer[]; spoken: string } | null; kind?: "post" | "reply" | "bio" | "pick"; own?: string }) {
+export async function checkPost(user: ReadyUser, { texts, photo, photos, video, kind = "post", own }: { texts: string[]; photo?: Buffer | null; /** Multiple photos uploaded on one post; every single one is screened. */ photos?: Buffer[]; /** Pictures from the video on a few sheets, and what is said in it. */ video?: { sheets: Buffer[]; spoken: string } | null; kind?: "post" | "reply" | "bio" | "pick"; own?: string }) {
   const text = texts.filter((t) => t.trim()).join("\n\n");
-  const openCommunity = user.role === "fellowship", seen = photo ? [photo] : (video?.sheets ?? []);
+  const openCommunity = user.role === "fellowship", seen = photos?.length ? photos : photo ? [photo] : (video?.sheets ?? []);
   if (texts.some(badWord) || (video && badWord(video.spoken))) await refuse(user, "abuse");
   if (!openCommunity && kind === "post" && !seen.length && lowEffort(own ?? text)) await refuse(user, "off");
   // "Thanks, that worked" needs nobody to read it. Everything else does.
