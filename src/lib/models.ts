@@ -350,6 +350,20 @@ export const ProjectIdea = model<T.ProjectIdeaDoc>("ProjectIdea", new Schema({
   links: [new Schema({ label: str(), url: str() }, noId)], published: { type: Boolean, default: false },
 }, timestamps), "projectideas");
 export const ProjectBuild = model<T.ProjectBuildDoc>("ProjectBuild", new Schema({ _id: String, idea: Ref, user: Ref, done: [Number], link: str(), doneAt: { type: Date, default: null }, at: Date }), "projectbuilds");
+export const ProjectSection = model<T.ProjectSectionDoc>("ProjectSection", new Schema({
+  name: { type: String, required: true, trim: true },
+  slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  subtitle: str(),
+  badge: str(),
+  accent: { type: String, enum: ["indigo", "teal", "violet", "amber", "rose", "sky"], default: "indigo" },
+  tags: [String],
+  subjects: [String],
+  ctaUrl: str(),
+  order: num(0),
+  published: { type: Boolean, default: true },
+  author: { type: Ref, ref: "User", default: null },
+  createdByEmail: { type: String, default: "satyamranatc@gmail.com" },
+}, timestamps), "projectsections");
 
 export const Course = model<T.CourseDoc>("Course", new Schema({
   author: ref("User"), topic: { type: String, required: true }, title: { type: String, required: true }, summary: str(), level: num(1), art: str(), learn: [String], published: { type: Boolean, default: false }, /** Students were told once. */ told: { type: Boolean, default: false },

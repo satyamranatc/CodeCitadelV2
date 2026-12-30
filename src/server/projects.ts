@@ -1,14 +1,89 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
-import { Batch, ProjectBuild, ProjectIdea, Subject, User } from "@/lib/models";
+import { ARCHITECT_EMAIL, isArchitectEmail } from "@/lib/admins";
+import { Batch, ProjectBuild, ProjectIdea, ProjectSection, Subject, User } from "@/lib/models";
+import { DEFAULT_PROJECT_SECTIONS } from "@/lib/project-sections";
 import type { ReadyUser } from "@/lib/session";
-import type { BatchDoc, Id, ProjectBuildDoc, ProjectIdeaDoc, UserDoc } from "@/lib/types";
+import type {
+  BatchDoc,
+  Id,
+  ProjectBuildDoc,
+  ProjectIdeaDoc,
+  ProjectSectionAccent,
+  ProjectSectionDoc,
+  UserDoc,
+} from "@/lib/types";
 import { isStaffRole, classScope, seesInstitute } from "@/lib/rbac";
 
 export const buildId = (idea: string, user: string) => `${idea}:${user}`;
 /** Everyone sees what is published. Drafts are the admin's, who is the only one to make or change an idea. */
 const seen = (u: ReadyUser) => (u.role === "admin" ? {} : { published: true });
 export const mayEdit = (u: ReadyUser) => u.role === "admin";
+export const isArchitectUser = (u: Pick<ReadyUser, "role" | "email">) =>
+  u.role === "admin" && isArchitectEmail(u.email);
+
+export interface ProjectSectionView {
+  id: string;
+  name: string;
+  slug: string;
+  subtitle: string;
+  badge: string;
+  accent: ProjectSectionAccent;
+  tags: string[];
+  subjects: string[];
+  ctaUrl: string;
+  order: number;
+  published: boolean;
+  createdByEmail: string;
+}
+
+const sectionView = (s: ProjectSectionDoc): ProjectSectionView => ({
+  id: String(s._id),
+  name: s.name,
+  slug: s.slug,
+  subtitle: s.subtitle ?? "",
+  badge: s.badge ?? "",
+  accent: (s.accent || "indigo") as ProjectSectionAccent,
+  tags: s.tags ?? [],
+  subjects: s.subjects ?? [],
+  ctaUrl: s.ctaUrl ?? "",
+  order: s.order ?? 0,
+  published: Boolean(s.published),
+  createdByEmail: s.createdByEmail || ARCHITECT_EMAIL,
+});
+
+/** Seeds starter [React, Backend] sections attributed to The Architect when the collection is brand new. */
+export async function ensureStarterProjectSections() {
+  const count = await ProjectSection.estimatedDocumentCount();
+  if (count > 0) return;
+  const architect = await User.findOne({ email: ARCHITECT_EMAIL }).select("_id").lean<UserDoc>();
+  await Promise.all(
+    DEFAULT_PROJECT_SECTIONS.map((sec) =>
+      ProjectSection.updateOne(
+        { slug: sec.slug },
+        {
+          $setOnInsert: {
+            ...sec,
+            author: architect?._id ?? null,
+            createdByEmail: ARCHITECT_EMAIL,
+          },
+        },
+        { upsert: true },
+      ),
+    ),
+  );
+}
+
+/** Dynamic card sections for /projects. Only The Architect sees hidden drafts. */
+export async function projectSections(user: ReadyUser): Promise<ProjectSectionView[]> {
+  await ensureStarterProjectSections();
+  const filter = isArchitectUser(user) ? {} : { published: true };
+  const rows = await ProjectSection.find(filter)
+    .sort({ order: 1, createdAt: 1 })
+    .limit(40)
+    .lean<ProjectSectionDoc[]>();
+  return rows.map(sectionView);
+}
 
 export interface IdeaView { id: string; subject: string; title: string; summary: string; level: 1 | 2 | 3; days: number; steps: string[]; skills: string[]; links: { label: string; url: string }[]; published: boolean; by: string; canEdit: boolean }
 const view = (u: ReadyUser, i: ProjectIdeaDoc, by: string): IdeaView => ({ id: String(i._id), subject: i.subject, title: i.title, summary: i.summary, level: i.level, days: i.days, steps: i.steps, skills: i.skills, links: i.links.map((l) => ({ label: l.label, url: l.url })), published: i.published, by, canEdit: mayEdit(u) });
@@ -38,8 +113,16 @@ export async function buildersOf(user: ReadyUser, id: string) {
   const who = new Map((await User.find({ _id: { $in: rows.map((r) => r.user) } }).select("name photo").lean<UserDoc[]>()).map((u) => [String(u._id), u]));
   return rows.flatMap((r) => { const u = who.get(String(r.user)); return u ? [{ id: String(u._id), name: u.name, photo: u.photo, done: r.done, link: r.link, finished: Boolean(r.doneAt), at: r.at }] : []; });
 }
-/** Names to pick from when adding an idea: the institute's subjects and any a teacher typed before. */
+/** Names to pick from when adding an idea: the institute's subjects, dynamic project sections, and any typed before. */
 export async function subjectNames() {
-  const [a, b] = await Promise.all([Subject.distinct("name"), ProjectIdea.distinct("subject")]);
-  return [...new Map([...(b as string[]), ...(a as string[])].map((n) => [n.toLowerCase(), n])).values()].sort((x, y) => x.localeCompare(y));
+  const [a, b, c] = await Promise.all([
+    Subject.distinct("name"),
+    ProjectIdea.distinct("subject"),
+    ProjectSection.distinct("name"),
+  ]);
+  return [
+    ...new Map(
+      [...(b as string[]), ...(c as string[]), ...(a as string[])].map((n) => [n.toLowerCase(), n]),
+    ).values(),
+  ].sort((x, y) => x.localeCompare(y));
 }

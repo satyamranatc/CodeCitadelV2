@@ -316,6 +316,25 @@ export const plain = <T,>(value: T): Json<T> => JSON.parse(JSON.stringify(value)
 export interface ProjectIdeaDoc { _id: Id; author: Id; subject: string; title: string; summary: string; level: 1 | 2 | 3; days: number; steps: string[]; skills: string[]; links: { label: string; url: string }[]; published: boolean; createdAt: Date }
 /** A student building one. _id is "idea:student", so starting twice can't make two. */
 export interface ProjectBuildDoc { _id: string; idea: Id; user: Id; done: number[]; link: string; doneAt: Date | null; at: Date }
+/** Dynamic showcase/filter cards on /projects controlled exclusively by The Architect (satyamranatc@gmail.com). */
+export type ProjectSectionAccent = "indigo" | "teal" | "violet" | "amber" | "rose" | "sky";
+export interface ProjectSectionDoc {
+  _id: Id;
+  name: string;
+  slug: string;
+  subtitle: string;
+  badge: string;
+  accent: ProjectSectionAccent;
+  tags: string[];
+  subjects: string[];
+  ctaUrl: string;
+  order: number;
+  published: boolean;
+  author?: Id | null;
+  createdByEmail: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 /* ---- Courses ---- */
 /** `video` is YouTube's own id, and empty for a lesson that is only to read. `seconds` is learnt from the player. */
