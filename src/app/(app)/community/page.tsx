@@ -35,7 +35,6 @@ const EMPTY = {
 
 export default async function Community({ searchParams }: PageProps<"/community">) {
   const user = await openCommunity(), sp = await searchParams;
-  if (!user) return null;
   const tag = typeof sp.tag === "string" ? sp.tag.slice(0, 30) : "";
   const by = typeof sp.by === "string" && isValidObjectId(sp.by) ? sp.by : "";
   const company = typeof sp.company === "string" ? sp.company.trim().slice(0, 120) : "";
@@ -67,10 +66,10 @@ export default async function Community({ searchParams }: PageProps<"/community"
   return (
     <div className="max-sm:[&>header]:mb-5 max-sm:[&>header]:flex-nowrap max-sm:[&>header]:items-center max-sm:[&>header>div:last-child]:flex-nowrap">
       <PageHeader title={tag ? `#${tag}` : "Community"} art={<RoadArt name="network" />}><Link href="/community/groups" aria-label="Groups" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Users className="size-5" /></Link><Link href="/messages" aria-label="Messages" className="grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><MessageCircle className="size-5" /></Link><Link href="/community/activity" aria-label={unread ? "Activity, something new" : "Activity"} className="relative grid size-11 place-items-center rounded-full border border-line bg-surface lg:hidden"><Bell className="size-5" />{unread > 0 && <span aria-hidden className="absolute top-2.5 right-2.5 size-2.5 rounded-full border-2 border-surface bg-danger" />}</Link></PageHeader>
-      {tag ? <p className="-mt-4 mb-5"><Link href="/community" className="font-medium text-brand-strong hover:underline">See all posts</Link></p>
+      {tag ? <p className="-mt-4 mb-5"><Link href="/community" className="tap font-medium text-brand-strong hover:underline">See all posts</Link></p>
         : <><PeopleRow me={{ id: user.id, name: user.name, photo: user.photo }} following={following} selectedBy={by} />
           {best && <WinnerRow {...best} me={user.id} />}
-          {chosen && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm"><span>Showing posts by <strong className="font-semibold">{chosen.name}</strong></span><span className="flex items-center gap-3"><Link href={`/community/people/${chosen.id}`} className="font-medium text-brand-strong hover:underline">View profile</Link><Link href="/community" className="font-medium text-muted hover:text-ink">Show all</Link></span></div>}
+          {chosen && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm"><span>Showing posts by <strong className="font-semibold">{chosen.name}</strong></span><span className="flex items-center gap-3"><Link href={`/community/people/${chosen.id}`} className="tap font-medium text-brand-strong hover:underline">View profile</Link><Link href="/community" className="font-medium text-muted hover:text-ink">Show all</Link></span></div>}
           <InView on={by ? "" : tab} aria-label="Posts to show" className="mb-5 flex overflow-x-auto border-b border-line [scrollbar-width:none] max-sm:-mx-4 max-sm:fade-x max-sm:px-4">{TABS.map(([t, label]) => <Link key={t} href={t === "all" ? "/community" : `/community?tab=${t}`} aria-current={!by && t === tab ? "page" : undefined} className={cx("flex min-h-11 flex-1 shrink-0 items-center justify-center px-2 border-b-2 font-medium whitespace-nowrap transition-colors", !by && t === tab ? "border-brand text-brand-strong" : "border-transparent text-muted hover:text-ink")}>{label}</Link>)}</InView>
           {isIdeas && (
             <div className="mb-5 space-y-3">

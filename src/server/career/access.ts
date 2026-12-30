@@ -3,7 +3,7 @@ import { cache } from "react";
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { requirePageUser, requireUser, type ReadyUser } from "@/lib/session";
-import { inExam } from "../community";
+import { backToExam, inExam } from "../community";
 
 /** Ids start with the owner's, so nobody can name somebody else's, and the built-in index finds all of one person's. */
 export const ownId = (user: ReadyUser, id: string) => `${user.id}:${id}`;
@@ -15,4 +15,4 @@ export async function careerUser() {
   if (await inExam(user)) throw new UserError("Career is closed to you until your exam ends.");
   return user;
 }
-export const openCareer = cache(async () => { const user = await requirePageUser(); await connectDb(); return (await inExam(user)) ? null : user; });
+export const openCareer = cache(async () => { const user = await requirePageUser(); await connectDb(); await backToExam(user); return user; });

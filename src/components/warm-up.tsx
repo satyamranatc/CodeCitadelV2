@@ -13,12 +13,12 @@ export function WarmUp({ subject }: { subject: string }) {
   useEffect(() => { const t = setInterval(() => setFact((n) => n + 1), FACT_MS); return () => clearInterval(t); }, []);
   const quiz = set.quizzes[at % set.quizzes.length]!, answered = picked >= 0, good = picked === quiz.right;
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <section aria-label="Quick quiz" className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg!">Warm up while you wait</h2>{at + Number(answered) > 0 && <p className="num rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand-strong">{right} right</p>}</div>
         <p className="mt-4 text-lg font-medium">{quiz.q}</p>
         {quiz.code && <pre className="code-block mt-3">{quiz.code}</pre>}
-        <div role="group" aria-label="Options" className="mt-4 grid gap-2 sm:grid-cols-2">{quiz.options.map((o, i) => { const is = answered && i === quiz.right, wrong = i === picked && !good; return (
+        <div role="group" aria-label="Options" className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">{quiz.options.map((o, i) => { const is = answered && i === quiz.right, wrong = i === picked && !good; return (
           <button key={o} type="button" disabled={answered} onClick={() => { setPicked(i); if (i === quiz.right) setRight((n) => n + 1); }} className={cx("min-h-12 cursor-pointer rounded-2xl border px-4 py-2 text-left font-medium break-words transition-[background-color,border-color,scale] active:scale-98 disabled:cursor-default", is ? "border-brand bg-brand-soft text-brand-strong" : wrong ? "border-danger bg-danger-soft text-danger" : answered ? "border-line text-muted" : "border-line hover:border-brand hover:bg-brand-soft")}>{o}</button>); })}</div>
         <div role="status" className="mt-4 flex min-h-16 flex-wrap items-center justify-between gap-3">{answered && <><p className="min-w-0 flex-1 basis-56"><strong className="font-semibold">{good ? "Yes! 🎉" : "Not quite."}</strong> <span className="text-muted">{quiz.why}</span></p><Button onClick={() => { setAt(at + 1); setPicked(-1); }}>Next one</Button></>}</div>
       </section>

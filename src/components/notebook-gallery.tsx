@@ -41,7 +41,7 @@ function Gallery({ chapters, onPick }: { chapters: SyllabusChapter[]; onPick: (w
       <p className="-mt-2 mb-5 text-muted">Pick one and change anything you like. Students write it in their own words, and AI gives you a first look at each one.</p>
       <div className="flex flex-wrap gap-3"><input type="search" className="field min-w-0 flex-1 basis-56" aria-label="Search templates" placeholder="Search, like joins or resume" value={find} onChange={(e) => setFind(e.target.value)} /><Button variant="secondary" onClick={() => onPick(BLANK)}>Start with a blank page</Button></div>
       {!words.length && <div role="group" aria-label="Subject" className="my-5 flex gap-1 overflow-x-auto rounded-xl bg-sunken p-1 [scrollbar-width:none]">{shelves.map(([k, label]) => <button key={k} type="button" aria-pressed={k === shelf} onClick={() => setShelf(k)} className={cx("min-h-10 shrink-0 rounded-lg px-3.5 font-medium whitespace-nowrap transition-colors", k === shelf ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{label}</button>)}</div>}
-      <ul className={cx("grid gap-3 sm:grid-cols-2", words.length > 0 && "mt-5")}>
+      <ul className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2", words.length > 0 && "mt-5")}>
         {own.map((c, i) => <Card key={`${i}${c.title}`} art={<span className="num grid size-full place-items-center rounded-2xl bg-brand-soft text-xl font-semibold text-brand-strong">{chapters.indexOf(c) + 1}</span>} title={c.title} about={c.topics.slice(0, 3).join(", ").replace(/`/g, "")} end={`From your syllabus. ${plural(c.topics.length, "topic")}`} onClick={() => onPick(fromChapter(c))} />)}
         {list.map((t) => <Card key={t.id} art={<RoadArt name={NOTEBOOK_SHELVES[t.shelf][1]} />} title={t.title} about={t.about} end={`${plural(t.topics.length, "topic")}, ${time(t.minutes)}`} onClick={() => onPick(fromTemplate(t))} />)}
       </ul>
@@ -85,7 +85,7 @@ export function NotebookAssignmentModal({ classId, topics, value, trigger, chapt
           <Lines label="What you mark on" hint="AI looks at each of these first. The final marks are always yours." add="Has a drawing or a table" value={w.notebook.criteria} most={12} long={200} onChange={(criteria) => book({ criteria })} />
           <div><p className="mb-2 font-medium">Paper</p><PaperPicker value={w.notebook.theme ?? "cream"} onChange={(theme) => book({ theme })} /></div>
           <LinkFields value={w.links} onChange={(links) => set({ links })} />
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Group (optional)"><input className="field" list="nb-topics" maxLength={80} value={w.topic} onChange={(e) => set({ topic: e.target.value })} /><datalist id="nb-topics">{topics.map((t) => <option key={t} value={t} />)}</datalist></Field>
             <Field label="Points"><input className="field" type="number" min={1} max={1000} value={w.points ?? ""} onChange={(e) => set({ points: e.target.value ? Number(e.target.value) : null })} /></Field>
             <Field label="Due (optional)" hint="India time."><input className="field" type="datetime-local" value={w.dueAt} onChange={(e) => set({ dueAt: e.target.value })} /></Field>

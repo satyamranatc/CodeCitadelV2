@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: PageProps<"/course/[course]/[
 export default async function Chapter({ params, searchParams }: PageProps<"/course/[course]/[chapter]">) {
   const { course, chapter } = await params, p = pathOf(course);
   if (!p) notFound();
-  const user = await openLabs(); if (!user) redirect(`/course/${p.id}`);
+  const user = await openLabs();
   const v = await roomOf(user, p, chapter), from = Number((await searchParams).step);
   if (!v) notFound();
   if (v === "closed") redirect(`/course/${p.id}`);

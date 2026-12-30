@@ -23,7 +23,7 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
       {looks && who ? <Path steps={[["All teachers", "/timetable"], [teachers.find((t) => t.id === who)!.name, pageUrl("/timetable", { teacher: who })]]} /> : !looks && teachers.length > 1 && <div className="mb-6"><TeacherPicker teachers={teachers} on={who} url={(t) => pageUrl("/timetable", { teacher: t })} /></div>}
       {looks && !who && all.length > 0 && <div className="mb-6"><Choices label="Show" items={[{ href: "/timetable", label: "Teachers and batches", on: view !== "week" }, { href: "/timetable?view=week", label: "Whole week", on: view === "week" }]} /></div>}
       {looks && !who && all.length > 0 && view !== "week" ? <TeacherBoards teachers={teachers} all={all} week={week} /> : looks && !who && teachers.length > 1 && timed.length > 0 ? <ByTeacher teachers={teachers} week={week} /> : timed.length ? (
-        <ol className="grid gap-x-3 gap-y-6 lg:grid-cols-7">
+        <ol className="grid grid-cols-1 gap-x-3 gap-y-6 lg:grid-cols-7">
           {week.map(({ day, at, items }, i) => { const p = dayParts(at); return (
             <li key={day} className={cx("min-w-0 max-lg:grid max-lg:grid-cols-[3.25rem_minmax(0,1fr)] max-lg:gap-3", !items.length && "max-lg:hidden")}>
               <p className="lg:mb-3"><span className={cx("block text-sm", i ? "text-muted" : "font-semibold text-brand-strong")}>{i ? p.weekday : "Today"}</span><span className={cx("num mt-1 grid size-9 place-items-center rounded-full text-lg font-semibold", i ? "lg:-ml-1.5" : "bg-brand text-on-brand")}>{p.day}</span></p>
@@ -44,7 +44,7 @@ function TeacherBoards({ teachers, all, week }: { teachers: TeacherOption[]; all
   const rows = teachers.map((t) => ({ t, own: all.filter((c) => c.teacherId === t.id), today: week[0]!.items.filter(({ c }) => c.teacherId === t.id), n: week.reduce((sum, d) => sum + d.items.filter(({ c }) => c.teacherId === t.id).length, 0) }))
     .sort((a, b) => (a.today[0]?.slot.start ?? "99").localeCompare(b.today[0]?.slot.start ?? "99") || a.t.name.localeCompare(b.t.name));
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-2">{rows.map(({ t, own, today, n }) => (
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">{rows.map(({ t, own, today, n }) => (
       <Panel key={t.id} className="overflow-hidden">
         <Link href={pageUrl("/timetable", { teacher: t.id })} className="group flex items-center gap-4 p-4 transition-colors hover:bg-sunken sm:p-5">
           <Avatar name={t.name} photo={t.photo} className="size-13 text-lg" />

@@ -1,5 +1,5 @@
 import "server-only";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, Types } from "mongoose";
 import { adminEmails } from "@/lib/admins";
 import { addDays, isAttended, tally, type Mark } from "@/lib/attendance";
 import { cached } from "@/lib/cached";
@@ -110,212 +110,338 @@ interface RawBatch {
   createdAt?: Date;
 }
 
+/** The days asked for, and as many before them to compare with. */
+function windowOf(today: string, days: DateWindow) {
+  const curDays = daySeries(today, days);
+  const curFrom = curDays[0]!;
+  const prevDays = daySeries(addDays(curFrom, -1), days);
+  return { today, days, curDays, prevDays, curFrom, prevFrom: prevDays[0]!, sinceBoth: new Date(Date.now() - days * 2 * DAY_MS), weekAgo: addDays(today, -6) };
+}
+
 /**
- * Loads one batched, 60-second cached institute snapshot covering the requested window PLUS the
- * immediately preceding window (so current-vs-previous period trends are computed with zero extra DB trips).
+ * Rows whose id is "student:day", between two days. One range for each student and not one id for each day: with 400 students
+ * and 90 days that is 400 ranges in place of 72,000 ids, which were megabytes of text for every look at a page.
  */
-async function loadInstituteSnapshot(days: DateWindow) {
+const daysOf = (students: string[], from: string, to: string) => ({ $or: students.map((id) => ({ _id: { $gte: `${id}:${from}`, $lte: `${id}:${to}` } })) });
+
+/** A course's lessons hold their whole text. Here only their number matters, so the database counts them. */
+interface RawCourse { _id: CourseDoc["_id"]; title: string; topic: string; lessonCount: number }
+const publishedCourses = () => Course.aggregate<RawCourse>([{ $match: { published: true } }, { $project: { title: 1, topic: 1, lessonCount: { $size: { $ifNull: ["$lessons", []] } } } }]);
+
+/**
+ * The whole institute with everything worked out, kept for a minute. Every management page starts from this one answer, so a manager who
+ * goes from page to page, or two managers at once, read and count it once.
+ */
+async function institute(days: DateWindow) {
   await connectDb();
   const today = dayKey(new Date());
   return cached(`mgmt-ops:${today}:${days}`, 60_000, async () => {
-    const curDays = daySeries(today, days);
-    const curFrom = curDays[0]!;
-    const prevEnd = addDays(curFrom, -1);
-    const prevDays = daySeries(prevEnd, days);
-    const prevFrom = prevDays[0]!;
-    const sinceBoth = new Date(Date.now() - days * 2 * DAY_MS);
-    const weekAgo = addDays(today, -6);
-    const todayStart = new Date(`${today}T00:00:00+05:30`);
-    const onlineCutoff = new Date(Date.now() - 270_000);
-
-    const [teachersRaw, batchesRaw, subjectsRaw] = await Promise.all([
-      User.find({
-        $or: [
-          { role: "teacher", isApproved: true },
-          { role: "admin" },
-          { email: { $in: adminEmails() } },
-        ],
-      })
-        .select("name email photo role")
-        .sort({ name: 1 })
-        .lean<UserDoc[]>(),
-      Batch.aggregate<RawBatch>([
-        { $match: { archivedAt: null } },
-        {
-          $project: {
-            name: 1,
-            section: 1,
-            teacherId: 1,
-            subjectId: 1,
-            students: 1,
-            slots: 1,
-            createdAt: 1,
-            lecturesCount: { $size: { $ifNull: ["$lectures", []] } },
-          },
-        },
-      ]),
-      Subject.find().select("name modules").lean<SubjectDoc[]>(),
-    ]);
-
-    const batchIds = batchesRaw.map((b) => b._id);
-    const studentIdSet = new Set(batchesRaw.flatMap((b) => b.students.map(String)));
-    const studentIds = [...studentIdSet];
-
-    const [
-      studentsRaw,
-      registersRaw,
-      liveSessionsRaw,
-      examsRaw,
-      classworkRaw,
-      labDaysRaw,
-      readDaysRaw,
-      watchesRaw,
-      solvesRaw,
-      designsRaw,
-      courseProgRaw,
-      coursesRaw,
-      interventionsRaw,
-      presenceTodayRaw,
-      onlineTodayRaw,
-      membersSeenTodayRaw,
-    ] = await Promise.all([
-      studentIds.length
-        ? User.find({ _id: { $in: studentIds } })
-            .select("name email photo rollNumber class createdAt")
-            .lean<UserDoc[]>()
-        : Promise.resolve([] as UserDoc[]),
-      batchIds.length
-        ? Register.find({
-            $or: batchesRaw.map((b) => ({
-              _id: { $gte: registerId(String(b._id), prevFrom), $lte: registerId(String(b._id), today) },
-            })),
-          })
-            .select("held kind by marks.student marks.mark updatedAt")
-            .sort({ _id: 1 })
-            .lean<RegisterDoc[]>()
-        : Promise.resolve([] as RegisterDoc[]),
-      batchIds.length
-        ? LiveSession.find({ batch: { $in: batchIds }, startedAt: { $gte: sinceBoth } })
-            .select("batch teacher title status startedAt endedAt lastActivityAt attendance")
-            .sort({ startedAt: -1 })
-            .lean<LiveSessionDoc[]>()
-        : Promise.resolve([] as LiveSessionDoc[]),
-      Exam.find({ selfPractice: { $ne: true }, status: { $ne: "draft" } })
-        .select("title subject teacherId status startDate endDate duration batches totalMarks")
-        .sort({ startDate: -1 })
-        .lean<ExamDoc[]>(),
-      batchIds.length
-        ? Classwork.find({ batch: { $in: batchIds }, status: "published", type: "assignment" })
-            .select("batch createdBy title points dueAt createdAt")
-            .sort({ createdAt: -1 })
-            .lean<ClassworkDoc[]>()
-        : Promise.resolve([] as ClassworkDoc[]),
-      studentIds.length
-        ? LabDay.find({
-            _id: { $in: studentIds.flatMap((id) => [...prevDays, ...curDays].map((d) => `${id}:${d}`)) },
-          })
-            .select("seconds runs lines langs")
-            .lean<LabDayDoc[]>()
-        : Promise.resolve([] as LabDayDoc[]),
-      studentIds.length
-        ? ReadDay.find({
-            _id: { $in: studentIds.flatMap((id) => [...prevDays, ...curDays].map((d) => `${id}:${d}`)) },
-          })
-            .select("seconds")
-            .lean<ReadDayDoc[]>()
-        : Promise.resolve([] as ReadDayDoc[]),
-      studentIds.length
-        ? Watch.find({ user: { $in: studentIds }, at: { $gte: sinceBoth } })
-            .select("user length percent at")
-            .lean<WatchDoc[]>()
-        : Promise.resolve([] as WatchDoc[]),
-      studentIds.length
-        ? Solve.find({ user: { $in: studentIds }, solvedAt: { $ne: null } })
-            .select("user problem solvedAt at")
-            .lean<SolveDoc[]>()
-        : Promise.resolve([] as SolveDoc[]),
-      studentIds.length
-        ? Design.find({ user: { $in: studentIds }, solvedAt: { $ne: null } })
-            .select("user solvedAt at")
-            .lean<DesignDoc[]>()
-        : Promise.resolve([] as DesignDoc[]),
-      studentIds.length
-        ? CourseProgress.find({ user: { $in: studentIds } })
-            .select("course user done doneAt at")
-            .lean<CourseProgressDoc[]>()
-        : Promise.resolve([] as CourseProgressDoc[]),
-      Course.find({ published: true }).select("title topic lessons").lean<CourseDoc[]>(),
-      studentIds.length
-        ? AcademicIntervention.find({ studentId: { $in: studentIds } })
-            .sort({ createdAt: -1 })
-            .limit(200)
-            .lean<AcademicInterventionDoc[]>()
-        : Promise.resolve([] as AcademicInterventionDoc[]),
-      Presence.find({ at: { $gte: todayStart } }).select("_id at").lean<{ _id: string; at: Date }[]>(),
-      Online.find({ learner: true, at: { $gte: todayStart } }).select("_id").lean<{ _id: string }[]>(),
-      Member.find({ seenAt: { $gte: todayStart } }).select("_id").lean<{ _id: unknown }[]>(),
-    ]);
-
-    const examIds = examsRaw.map((e) => e._id);
-    const classworkIds = classworkRaw.map((w) => w._id);
-
-    const [attemptsRaw, submissionsRaw] = await Promise.all([
-      examIds.length && studentIds.length
-        ? Attempt.find({
-            examId: { $in: examIds },
-            studentId: { $in: studentIds },
-            status: { $ne: "in-progress" },
-            submittedAt: { $gte: sinceBoth },
-          })
-            .select("studentId examId percentage score totalMarks submittedAt answers.needsReview")
-            .sort({ submittedAt: 1 })
-            .lean<AttemptDoc[]>()
-        : Promise.resolve([] as AttemptDoc[]),
-      classworkIds.length && studentIds.length
-        ? Submission.find({
-            classwork: { $in: classworkIds },
-            student: { $in: studentIds },
-          })
-            .select("classwork batch student status grade feedback turnedInAt returnedAt aiReview.marks aiReview.maxMarks")
-            .lean<SubmissionDoc[]>()
-        : Promise.resolve([] as SubmissionDoc[]),
-    ]);
-
-    return {
-      today,
-      days,
-      curDays,
-      prevDays,
-      curFrom,
-      prevFrom,
-      weekAgo,
-      teachersRaw,
-      batchesRaw,
-      subjectsRaw,
-      studentsRaw,
-      registersRaw,
-      liveSessionsRaw,
-      examsRaw,
-      classworkRaw,
-      attemptsRaw,
-      submissionsRaw,
-      labDaysRaw,
-      readDaysRaw,
-      watchesRaw,
-      solvesRaw,
-      designsRaw,
-      courseProgRaw,
-      coursesRaw,
-      interventionsRaw,
-      presenceTodayRaw,
-      onlineTodayRaw,
-      membersSeenTodayRaw,
-      onlineCutoffMs: +onlineCutoff,
-    };
+    const snap = await loadInstituteSnapshot(today, days);
+    return { snap, core: computeCoreMetrics(snap) };
   });
 }
 
+/** Reads the window asked for and the one before it together, so comparing the two needs no more trips to the database. */
+async function loadInstituteSnapshot(today: string, days: DateWindow) {
+  const { sinceBoth, ...span } = windowOf(today, days), { prevFrom } = span;
+  const todayStart = new Date(`${today}T00:00:00+05:30`);
+  const onlineCutoff = new Date(Date.now() - 270_000);
+
+  const [teachersRaw, batchesRaw, subjectsRaw] = await Promise.all([
+    User.find({
+      $or: [
+        { role: "teacher", isApproved: true },
+        { role: "admin" },
+        { email: { $in: adminEmails() } },
+      ],
+    })
+      .select("name email photo role")
+      .sort({ name: 1 })
+      .lean<UserDoc[]>(),
+    Batch.aggregate<RawBatch>([
+      { $match: { archivedAt: null } },
+      { $sort: { _id: 1 } },
+      {
+        $project: {
+          name: 1,
+          section: 1,
+          teacherId: 1,
+          subjectId: 1,
+          students: 1,
+          slots: 1,
+          createdAt: 1,
+          lecturesCount: { $size: { $ifNull: ["$lectures", []] } },
+        },
+      },
+    ]),
+    Subject.find().select("name modules").lean<SubjectDoc[]>(),
+  ]);
+
+  const batchIds = batchesRaw.map((b) => b._id);
+  const studentIdSet = new Set(batchesRaw.flatMap((b) => b.students.map(String)));
+  const studentIds = [...studentIdSet];
+
+  const [
+    studentsRaw,
+    registersRaw,
+    liveSessionsRaw,
+    examsRaw,
+    classworkRaw,
+    labDaysRaw,
+    readDaysRaw,
+    watchesRaw,
+    solvesRaw,
+    designsRaw,
+    courseProgRaw,
+    coursesRaw,
+    interventionsRaw,
+    presenceTodayRaw,
+    onlineTodayRaw,
+    membersSeenTodayRaw,
+  ] = await Promise.all([
+    studentIds.length
+      ? User.find({ _id: { $in: studentIds } })
+          .select("name email photo rollNumber class createdAt")
+          .lean<UserDoc[]>()
+      : Promise.resolve([] as UserDoc[]),
+    batchIds.length
+      ? Register.find({
+          $or: batchesRaw.map((b) => ({
+            _id: { $gte: registerId(String(b._id), prevFrom), $lte: registerId(String(b._id), today) },
+          })),
+        })
+          .select("held kind by marks.student marks.mark updatedAt")
+          .sort({ _id: 1 })
+          .lean<RegisterDoc[]>()
+      : Promise.resolve([] as RegisterDoc[]),
+    batchIds.length
+      ? LiveSession.find({ batch: { $in: batchIds }, startedAt: { $gte: sinceBoth } })
+          .select("batch teacher title status startedAt endedAt lastActivityAt attendance")
+          .sort({ startedAt: -1 })
+          .lean<LiveSessionDoc[]>()
+      : Promise.resolve([] as LiveSessionDoc[]),
+    Exam.find({ selfPractice: { $ne: true }, status: { $ne: "draft" } })
+      .select("title subject teacherId status startDate endDate duration batches totalMarks")
+      .sort({ startDate: -1 })
+      .lean<ExamDoc[]>(),
+    batchIds.length
+      ? Classwork.find({ batch: { $in: batchIds }, status: "published", type: "assignment" })
+          .select("batch createdBy title points dueAt createdAt")
+          .sort({ createdAt: -1 })
+          .lean<ClassworkDoc[]>()
+      : Promise.resolve([] as ClassworkDoc[]),
+    studentIds.length
+      ? LabDay.find(daysOf(studentIds, prevFrom, today))
+          .select("seconds runs lines langs")
+          .lean<LabDayDoc[]>()
+      : Promise.resolve([] as LabDayDoc[]),
+    studentIds.length
+      ? ReadDay.find(daysOf(studentIds, prevFrom, today))
+          .select("seconds")
+          .lean<ReadDayDoc[]>()
+      : Promise.resolve([] as ReadDayDoc[]),
+    studentIds.length
+      ? Watch.find({ user: { $in: studentIds }, at: { $gte: sinceBoth } })
+          .select("user length percent at")
+          .lean<WatchDoc[]>()
+      : Promise.resolve([] as WatchDoc[]),
+    studentIds.length
+      ? Solve.find({ user: { $in: studentIds }, solvedAt: { $ne: null } })
+          .select("user problem solvedAt at")
+          .lean<SolveDoc[]>()
+      : Promise.resolve([] as SolveDoc[]),
+    studentIds.length
+      ? Design.find({ user: { $in: studentIds }, solvedAt: { $ne: null } })
+          .select("user solvedAt at")
+          .lean<DesignDoc[]>()
+      : Promise.resolve([] as DesignDoc[]),
+    studentIds.length
+      ? CourseProgress.find({ user: { $in: studentIds } })
+          .select("course user done doneAt at")
+          .lean<CourseProgressDoc[]>()
+      : Promise.resolve([] as CourseProgressDoc[]),
+    publishedCourses(),
+    studentIds.length
+      ? AcademicIntervention.find({ studentId: { $in: studentIds } })
+          .sort({ createdAt: -1 })
+          .limit(200)
+          .lean<AcademicInterventionDoc[]>()
+      : Promise.resolve([] as AcademicInterventionDoc[]),
+    Presence.find({ at: { $gte: todayStart } }).select("_id at").lean<{ _id: string; at: Date }[]>(),
+    Online.find({ learner: true, at: { $gte: todayStart } }).select("_id").lean<{ _id: string }[]>(),
+    Member.find({ seenAt: { $gte: todayStart } }).select("_id").lean<{ _id: unknown }[]>(),
+  ]);
+
+  const examIds = examsRaw.map((e) => e._id);
+  const classworkIds = classworkRaw.map((w) => w._id);
+
+  const [attemptsRaw, submissionsRaw] = await Promise.all([
+    examIds.length && studentIds.length
+      ? Attempt.find({
+          examId: { $in: examIds },
+          studentId: { $in: studentIds },
+          status: { $ne: "in-progress" },
+          submittedAt: { $gte: sinceBoth },
+        })
+          .select("studentId examId percentage score totalMarks submittedAt answers.needsReview")
+          .sort({ submittedAt: 1, _id: 1 })
+          .lean<AttemptDoc[]>()
+      : Promise.resolve([] as AttemptDoc[]),
+    classworkIds.length && studentIds.length
+      ? Submission.find({
+          classwork: { $in: classworkIds },
+          student: { $in: studentIds },
+        })
+          .select("classwork batch student status grade feedback turnedInAt returnedAt aiReview.marks aiReview.maxMarks")
+          .lean<SubmissionDoc[]>()
+      : Promise.resolve([] as SubmissionDoc[]),
+  ]);
+
+  return {
+    ...span,
+    teachersRaw,
+    batchesRaw,
+    subjectsRaw,
+    studentsRaw,
+    registersRaw,
+    liveSessionsRaw,
+    examsRaw,
+    classworkRaw,
+    attemptsRaw,
+    submissionsRaw,
+    labDaysRaw,
+    readDaysRaw,
+    watchesRaw,
+    solvesRaw,
+    designsRaw,
+    courseProgRaw,
+    coursesRaw,
+    interventionsRaw,
+    presenceTodayRaw,
+    onlineTodayRaw,
+    membersSeenTodayRaw,
+    onlineCutoffMs: +onlineCutoff,
+  };
+}
+
 type Snapshot = Awaited<ReturnType<typeof loadInstituteSnapshot>>;
+
+/**
+ * The same kind of snapshot for one student, from that student's own rows only. The numbers come out of the same sums as in the lists, so
+ * a profile and a list never disagree. What a profile shows besides the numbers comes along, so nothing is read twice.
+ */
+async function loadStudent(studentId: string) {
+  await connectDb();
+  const me = new Types.ObjectId(studentId);
+  const { sinceBoth, ...span } = windowOf(dayKey(new Date()), 90);
+  const { today, prevFrom } = span;
+
+  const [user, batches, attempts, submissions, labDays, readDays, watches, solves, designs, courseProgs, courses, interventions, feedbacks] = await Promise.all([
+    User.findById(studentId).select("name email photo rollNumber class createdAt").lean<UserDoc>(),
+    Batch.aggregate<Omit<RawBatch, "students"> & { progress: BatchDoc["studentProgress"] }>([
+      { $match: { students: me, archivedAt: null } },
+      // Oldest first, here and in the lists. The first class is the one whose teacher a profile names.
+      { $sort: { _id: 1 } },
+      {
+        $project: {
+          name: 1,
+          section: 1,
+          teacherId: 1,
+          subjectId: 1,
+          slots: 1,
+          createdAt: 1,
+          lecturesCount: { $size: { $ifNull: ["$lectures", []] } },
+          progress: { $filter: { input: { $ifNull: ["$studentProgress", []] }, cond: { $eq: ["$$this.studentId", me] } } },
+        },
+      },
+    ]),
+    Attempt.find({ studentId, status: { $ne: "in-progress" } })
+      .sort({ submittedAt: -1, _id: -1 })
+      .select("studentId examId score totalMarks percentage submittedAt answers.needsReview")
+      .lean<AttemptDoc[]>(),
+    Submission.find({ student: studentId })
+      .sort({ turnedInAt: -1, updatedAt: -1 })
+      .select("classwork batch student status grade feedback turnedInAt returnedAt late aiReview.marks aiReview.maxMarks aiReview.summary")
+      .lean<SubmissionDoc[]>(),
+    LabDay.find(daysOf([studentId], prevFrom, today)).select("seconds runs lines langs").lean<LabDayDoc[]>(),
+    ReadDay.find(daysOf([studentId], prevFrom, today)).select("seconds").lean<ReadDayDoc[]>(),
+    Watch.find({ user: studentId, at: { $gte: sinceBoth } }).select("user length percent at").lean<WatchDoc[]>(),
+    Solve.find({ user: studentId, solvedAt: { $ne: null } }).select("user problem solvedAt at").lean<SolveDoc[]>(),
+    Design.find({ user: studentId, solvedAt: { $ne: null } }).select("user solvedAt at").lean<DesignDoc[]>(),
+    CourseProgress.find({ user: studentId }).select("course user done doneAt at").lean<CourseProgressDoc[]>(),
+    publishedCourses(),
+    AcademicIntervention.find({ studentId }).sort({ createdAt: -1 }).limit(200).lean<AcademicInterventionDoc[]>(),
+    Feedback.find({ student: studentId }).sort({ readyAt: -1 }).limit(12).select("exam content readyAt").lean<FeedbackDoc[]>(),
+  ]);
+  if (!user) return null;
+
+  const batchIds = batches.map((b) => b._id);
+  const [exams, classworks, teachers, subjects, registers, liveSessions] = await Promise.all([
+    attempts.length
+      ? Exam.find({ _id: { $in: attempts.map((a) => a.examId) } })
+          .select("title subject startDate totalMarks teacherId batches status selfPractice")
+          .lean<ExamDoc[]>()
+      : Promise.resolve([] as ExamDoc[]),
+    // What their classes were given, and what they handed in lately, which may be from a class they have left.
+    batches.length || submissions.length
+      ? Classwork.find({
+          $or: [
+            { batch: { $in: batchIds }, status: "published", type: "assignment" },
+            { _id: { $in: submissions.slice(0, 40).map((s) => s.classwork) } },
+          ],
+        })
+          .select("batch createdBy title points dueAt createdAt status type")
+          .lean<ClassworkDoc[]>()
+      : Promise.resolve([] as ClassworkDoc[]),
+    batches.length ? User.find({ _id: { $in: batches.map((b) => b.teacherId) } }).select("name email photo role").lean<UserDoc[]>() : Promise.resolve([] as UserDoc[]),
+    batches.length
+      ? Subject.find({ _id: { $in: batches.flatMap((b) => (b.subjectId ? [b.subjectId] : [])) } }).select("name modules").lean<SubjectDoc[]>()
+      : Promise.resolve([] as SubjectDoc[]),
+    batches.length
+      ? Register.find({ $or: batchIds.map((b) => ({ _id: { $gte: registerId(String(b), prevFrom), $lte: registerId(String(b), today) } })) })
+          .select({ held: 1, kind: 1, by: 1, updatedAt: 1, marks: { $elemMatch: { student: me } } })
+          .sort({ _id: 1 })
+          .lean<RegisterDoc[]>()
+      : Promise.resolve([] as RegisterDoc[]),
+    batches.length
+      ? LiveSession.find({ batch: { $in: batchIds }, startedAt: { $gte: sinceBoth } })
+          .select("batch teacher title status startedAt endedAt lastActivityAt")
+          .lean<LiveSessionDoc[]>()
+      : Promise.resolve([] as LiveSessionDoc[]),
+  ]);
+
+  // The lists leave out drafts and what a student practised alone, so the numbers here do too.
+  const counted = exams.filter((e) => !e.selfPractice && e.status !== "draft");
+  const countedIds = new Set(counted.map((e) => String(e._id)));
+  const given = new Set(batchIds.map(String));
+  const snap: Snapshot = {
+    ...span,
+    teachersRaw: teachers,
+    batchesRaw: batches.map((b) => ({ ...b, students: [me] })) as RawBatch[],
+    subjectsRaw: subjects,
+    studentsRaw: [user],
+    // A register without this student comes back with no marks at all.
+    registersRaw: registers.map((r) => ({ ...r, marks: r.marks ?? [] })),
+    liveSessionsRaw: liveSessions,
+    examsRaw: counted,
+    classworkRaw: classworks.filter((w) => given.has(String(w.batch)) && w.status === "published" && w.type === "assignment"),
+    attemptsRaw: attempts.filter((a) => a.submittedAt && +new Date(a.submittedAt) >= +sinceBoth && countedIds.has(String(a.examId))).reverse(),
+    submissionsRaw: submissions,
+    labDaysRaw: labDays,
+    readDaysRaw: readDays,
+    watchesRaw: watches,
+    solvesRaw: solves,
+    designsRaw: designs,
+    courseProgRaw: courseProgs,
+    coursesRaw: courses,
+    interventionsRaw: interventions,
+    presenceTodayRaw: [],
+    onlineTodayRaw: [],
+    membersSeenTodayRaw: [],
+    onlineCutoffMs: 0,
+  };
+  return { snap, user, batches, attempts: attempts.slice(0, 40), submissions: submissions.slice(0, 40), exams, classworks, teachers, subjects, courses, courseProgs, interventions: interventions.slice(0, 30), feedbacks };
+}
 
 export interface ManagementStudentRow {
   id: string;
@@ -436,7 +562,7 @@ function computeCoreMetrics(snap: Snapshot) {
   const studentById = new Map(studentsRaw.map((s) => [String(s._id), s]));
   const examById = new Map(examsRaw.map((e) => [String(e._id), e]));
   const classworkById = new Map(classworkRaw.map((w) => [String(w._id), w]));
-  const courseLessonCount = new Map(coursesRaw.map((c) => [String(c._id), c.lessons?.length ?? 0]));
+  const courseLessonCount = new Map(coursesRaw.map((c) => [String(c._id), c.lessonCount]));
 
   // Partition registers into current vs previous window.
   const curRegisters = registersRaw.filter((r) => dayOf(r) >= curFrom);
@@ -992,8 +1118,8 @@ function computeCoreMetrics(snap: Snapshot) {
     events.push({
       id: `live:${String(ls._id)}`,
       kind: "class",
-      title: `${bname} — ${ls.status === "live" ? "Live class in progress" : "Class completed"}`,
-      detail: `${tname}${mins > 0 ? ` · ${fmtHours(mins)}` : ""} · ${ls.attendance?.length ?? 0} joined`,
+      title: ls.status === "live" ? `${bname} is live now` : `${bname} had a live class`,
+      detail: `${tname}${mins > 0 ? `, ${fmtHours(mins)}` : ""}, ${ls.attendance?.length ?? 0} joined`,
       at: new Date(ls.endedAt ?? ls.startedAt).toISOString(),
       href: `/management/classrooms/${String(ls.batch)}`,
     });
@@ -1011,8 +1137,8 @@ function computeCoreMetrics(snap: Snapshot) {
     events.push({
       id: `reg:${r._id}`,
       kind: "attendance",
-      title: `Attendance recorded — ${bname}`,
-      detail: `${present} of ${active.length} attended (${dayOf(r)})`,
+      title: `Attendance marked in ${bname}`,
+      detail: `${present} of ${active.length} came`,
       at: new Date(r.updatedAt ?? `${dayOf(r)}T12:00:00Z`).toISOString(),
       href: `/management/classrooms/${bid}`,
     });
@@ -1025,8 +1151,8 @@ function computeCoreMetrics(snap: Snapshot) {
     events.push({
       id: `exam:${String(ex._id)}`,
       kind: "exam",
-      title: `Exam: ${ex.title}`,
-      detail: `${ex.subject} · ${exAtts.length} graded${avg !== null ? ` · ${avg}% avg` : ""}`,
+      title: ex.title,
+      detail: `${exAtts.length} ${exAtts.length === 1 ? "paper" : "papers"} marked${avg !== null ? `, ${avg}% average` : ""}`,
       at: new Date(ex.startDate).toISOString(),
       href: `/management/exams/${String(ex._id)}`,
     });
@@ -1043,8 +1169,8 @@ function computeCoreMetrics(snap: Snapshot) {
     events.push({
       id: `fb:${String(s._id)}`,
       kind: "feedback",
-      title: `Feedback returned to ${stu.name}`,
-      detail: `${cw.title}${s.grade !== null && s.grade !== undefined && cw.points ? ` · ${s.grade}/${cw.points}` : ""}`,
+      title: `${stu.name} got homework back`,
+      detail: `${cw.title}${s.grade !== null && s.grade !== undefined && cw.points ? `, ${s.grade} of ${cw.points}` : ""}`,
       at: new Date(s.returnedAt!).toISOString(),
       href: `/management/students/${String(s.student)}`,
     });
@@ -1056,8 +1182,8 @@ function computeCoreMetrics(snap: Snapshot) {
     events.push({
       id: `iv:${String(iv._id)}`,
       kind: "intervention",
-      title: `Academic follow-up — ${stu.name}`,
-      detail: `${iv.category} · ${iv.status.replace("_", " ")} by ${iv.createdByName}`,
+      title: `Note about ${stu.name}`,
+      detail: `${{ open: "To do", in_progress: "Going on", resolved: "Done" }[iv.status]}, by ${iv.createdByName}`,
       at: new Date(iv.createdAt).toISOString(),
       href: `/management/students/${String(iv.studentId)}`,
     });
@@ -1306,8 +1432,7 @@ function computeCoreMetrics(snap: Snapshot) {
 
 export async function getManagerDashboardData(user: ReadyUser, days: DateWindow = 30) {
   assertInstitute(user);
-  const snap = await loadInstituteSnapshot(days);
-  const core = computeCoreMetrics(snap);
+  const { core } = await institute(days);
   return {
     days: core.days,
     today: core.today,
@@ -1326,8 +1451,7 @@ export async function getManagerDashboardData(user: ReadyUser, days: DateWindow 
 
 export async function getManagementStudents(user: ReadyUser, days: DateWindow = 30) {
   assertInstitute(user);
-  const snap = await loadInstituteSnapshot(days);
-  const core = computeCoreMetrics(snap);
+  const { core } = await institute(days);
   return {
     days: core.days,
     students: core.studentRows,
@@ -1338,8 +1462,7 @@ export async function getManagementStudents(user: ReadyUser, days: DateWindow = 
 
 export async function getManagementTeachers(user: ReadyUser, days: DateWindow = 30) {
   assertInstitute(user);
-  const snap = await loadInstituteSnapshot(days);
-  const core = computeCoreMetrics(snap);
+  const { core } = await institute(days);
   return {
     days: core.days,
     teachers: core.teacherRows,
@@ -1350,8 +1473,7 @@ export async function getManagementTeachers(user: ReadyUser, days: DateWindow = 
 export async function getManagementTeacherProfile(user: ReadyUser, teacherId: string, days: DateWindow = 30) {
   assertInstitute(user);
   if (!isValidObjectId(teacherId)) return null;
-  const snap = await loadInstituteSnapshot(days);
-  const core = computeCoreMetrics(snap);
+  const { snap, core } = await institute(days);
   const teacher = core.teacherRows.find((t) => t.id === teacherId);
   if (!teacher) return null;
 
@@ -1412,8 +1534,7 @@ export async function getManagementTeacherProfile(user: ReadyUser, teacherId: st
 
 export async function getManagementClassrooms(user: ReadyUser, days: DateWindow = 30) {
   assertInstitute(user);
-  const snap = await loadInstituteSnapshot(days);
-  const core = computeCoreMetrics(snap);
+  const { core } = await institute(days);
   return {
     days: core.days,
     classrooms: core.classroomRows,
@@ -1425,8 +1546,7 @@ export async function getManagementClassrooms(user: ReadyUser, days: DateWindow 
 export async function getManagementClassroomDetail(user: ReadyUser, batchId: string, days: DateWindow = 30) {
   assertInstitute(user);
   if (!isValidObjectId(batchId)) return null;
-  const snap = await loadInstituteSnapshot(days);
-  const core = computeCoreMetrics(snap);
+  const { snap, core } = await institute(days);
   const classroom = core.classroomRows.find((c) => c.id === batchId);
   if (!classroom) return null;
 
@@ -1493,65 +1613,17 @@ export async function getManagementClassroomDetail(user: ReadyUser, batchId: str
 export async function getManagementStudentProfile(user: ReadyUser, studentId: string) {
   assertInstitute(user);
   if (!isValidObjectId(studentId)) return null;
-  await connectDb();
-
-  const snap = await loadInstituteSnapshot(90);
-  const core = computeCoreMetrics(snap);
-  const summary = core.studentRows.find((s) => s.id === studentId);
-  const userDoc = await User.findById(studentId)
-    .select("name email photo rollNumber class createdAt")
-    .lean<UserDoc>();
-  if (!userDoc) return null;
-
-  const enrolledBatches = await Batch.find({ students: studentId, archivedAt: null })
-    .select("name section teacherId subjectId lectures studentProgress slots createdAt")
-    .lean<BatchDoc[]>();
-
+  const found = await loadStudent(studentId);
+  if (!found) return null;
+  const { snap, user: userDoc, batches: enrolledBatches, attempts: allAttempts, submissions: allSubmissions, feedbacks, courses, courseProgs, interventions } = found;
+  const summary = computeCoreMetrics(snap).studentRows.find((s) => s.id === studentId);
   const batchIds = enrolledBatches.map((b) => String(b._id));
-  const [teacherDocs, subjectDocs, allAttempts, allSubmissions, feedbacks, courses, courseProgs, interventions, recentLabs] =
-    await Promise.all([
-      User.find({ _id: { $in: enrolledBatches.map((b) => b.teacherId) } }).select("name photo").lean<UserDoc[]>(),
-      Subject.find({
-        _id: { $in: enrolledBatches.map((b) => b.subjectId).filter((x): x is NonNullable<typeof x> => Boolean(x)) },
-      })
-        .select("name modules")
-        .lean<SubjectDoc[]>(),
-      Attempt.find({ studentId, status: { $ne: "in-progress" } })
-        .sort({ submittedAt: -1 })
-        .limit(40)
-        .select("examId score totalMarks percentage submittedAt answers.needsReview")
-        .lean<AttemptDoc[]>(),
-      Submission.find({ student: studentId })
-        .sort({ turnedInAt: -1, updatedAt: -1 })
-        .limit(40)
-        .select("classwork batch status grade feedback turnedInAt returnedAt late aiReview")
-        .lean<SubmissionDoc[]>(),
-      Feedback.find({ student: studentId })
-        .sort({ readyAt: -1 })
-        .limit(12)
-        .select("exam content readyAt")
-        .lean<FeedbackDoc[]>(),
-      Course.find({ published: true }).select("title topic lessons").lean<CourseDoc[]>(),
-      CourseProgress.find({ user: studentId }).select("course done doneAt at").lean<CourseProgressDoc[]>(),
-      AcademicIntervention.find({ studentId }).sort({ createdAt: -1 }).limit(30).lean<AcademicInterventionDoc[]>(),
-      LabDay.find({
-        _id: { $in: daySeries(dayKey(new Date()), 30).map((d) => `${studentId}:${d}`) },
-      })
-        .select("seconds runs lines langs")
-        .lean<LabDayDoc[]>(),
-    ]);
-
-  const teacherMap = new Map(teacherDocs.map((t) => [String(t._id), t]));
-  const subjectMap = new Map(subjectDocs.map((s) => [String(s._id), s]));
-
-  const examIds = [...new Set(allAttempts.map((a) => String(a.examId)))];
-  const cwIds = [...new Set(allSubmissions.map((s) => String(s.classwork)))];
-  const [examDocs, cwDocs] = await Promise.all([
-    examIds.length ? Exam.find({ _id: { $in: examIds } }).select("title subject startDate totalMarks").lean<ExamDoc[]>() : [],
-    cwIds.length ? Classwork.find({ _id: { $in: cwIds } }).select("title batch points dueAt").lean<ClassworkDoc[]>() : [],
-  ]);
-  const examMap = new Map(examDocs.map((e) => [String(e._id), e]));
-  const cwMap = new Map(cwDocs.map((c) => [String(c._id), c]));
+  const monthAgo = addDays(snap.today, -29);
+  const recentLabs = snap.labDaysRaw.filter((l) => l._id.slice(-10) >= monthAgo);
+  const teacherMap = new Map(found.teachers.map((t) => [String(t._id), t]));
+  const subjectMap = new Map(found.subjects.map((s) => [String(s._id), s]));
+  const examMap = new Map(found.exams.map((e) => [String(e._id), e]));
+  const cwMap = new Map(found.classworks.map((c) => [String(c._id), c]));
 
   // Attendance history (last 45 held registers across enrolled batches)
   const attendanceHistory = snap.registersRaw
@@ -1562,8 +1634,9 @@ export async function getManagementStudentProfile(user: ReadyUser, studentId: st
       const b = enrolledBatches.find((x) => String(x._id) === classIdOf(r));
       return [{ day: dayOf(r), batchId: classIdOf(r), batchName: b?.name ?? "Classroom", mark: m.mark, attended: isAttended(m.mark) }];
     })
-    .slice(-45)
-    .reverse();
+    // Registers come class by class, so somebody in two classes needs them put in order of days first.
+    .sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0))
+    .slice(0, 45);
 
   // Course & roadmap progress
   const courseById = new Map(courses.map((c) => [String(c._id), c]));
@@ -1571,7 +1644,7 @@ export async function getManagementStudentProfile(user: ReadyUser, studentId: st
     .flatMap((cp) => {
       const c = courseById.get(String(cp.course));
       if (!c) return [];
-      const total = c.lessons?.length ?? 0;
+      const total = c.lessonCount;
       const done = cp.done?.length ?? 0;
       return [{ courseId: String(c._id), title: c.title, topic: c.topic, done, total, percent: total ? Math.round((done / total) * 100) : 0, doneAt: cp.doneAt ? new Date(cp.doneAt).toISOString() : null }];
     })
@@ -1580,7 +1653,7 @@ export async function getManagementStudentProfile(user: ReadyUser, studentId: st
   const roadmapProgress = enrolledBatches.map((b) => {
     const subj = b.subjectId ? subjectMap.get(String(b.subjectId)) : null;
     const totalSteps = subj?.modules?.reduce((n, m) => n + (m.roadmapSteps?.length ?? 0), 0) ?? 0;
-    const prog = b.studentProgress?.find((sp) => String(sp.studentId) === studentId);
+    const prog = b.progress?.[0];
     const doneSteps = prog?.completedSteps?.length ?? 0;
     return {
       batchId: String(b._id),
@@ -1590,7 +1663,7 @@ export async function getManagementStudentProfile(user: ReadyUser, studentId: st
       totalSteps,
       percent: totalSteps > 0 ? Math.min(100, Math.round((doneSteps / totalSteps) * 100)) : null,
       lecturesCompleted: prog?.completedLectures?.length ?? 0,
-      lecturesTotal: b.lectures?.length ?? 0,
+      lecturesTotal: b.lecturesCount,
     };
   });
 
@@ -1645,10 +1718,10 @@ export async function getManagementStudentProfile(user: ReadyUser, studentId: st
   const remarks = [
     ...assignments
       .filter((a) => a.feedback.trim())
-      .map((a) => ({ id: `sub:${a.id}`, source: `Assignment · ${a.title}`, text: a.feedback, at: a.at })),
+      .map((a) => ({ id: `sub:${a.id}`, source: a.title, text: a.feedback, at: a.at })),
     ...feedbacks.map((f) => ({
       id: `fb:${String(f._id)}`,
-      source: `Exam feedback · ${examMap.get(String(f.exam))?.title ?? "Exam"}`,
+      source: examMap.get(String(f.exam))?.title ?? "An exam",
       text: f.content?.summary ?? "",
       at: new Date(f.readyAt ?? Date.now()).toISOString(),
     })),
@@ -1710,8 +1783,7 @@ export interface PerformanceFilters {
 
 export async function getManagementPerformance(user: ReadyUser, filters: PerformanceFilters) {
   assertInstitute(user);
-  const snap = await loadInstituteSnapshot(filters.days);
-  const core = computeCoreMetrics(snap);
+  const { core } = await institute(filters.days);
 
   // Scope classrooms & students cleanly according to active filters
   const scopedClassrooms = core.classroomRows.filter((c) => {
@@ -1860,8 +1932,7 @@ export async function buildManagementReport(
   filters: { days: DateWindow; teacherId?: string; batchId?: string },
 ): Promise<ManagementReportTable> {
   assertInstitute(user);
-  const snap = await loadInstituteSnapshot(filters.days);
-  const core = computeCoreMetrics(snap);
+  const { snap, core } = await institute(filters.days);
   const generatedAt = new Date().toISOString();
   const stamp = core.today;
 
@@ -1881,11 +1952,11 @@ export async function buildManagementReport(
     case "students":
       return {
         kind,
-        title: "Student Performance Report",
-        subtitle: `Last ${filters.days} days · ${students.length} active students`,
+        title: "Students",
+        subtitle: `Last ${filters.days} days`,
         filename: `student-performance-${filters.days}d-${stamp}`,
         generatedAt,
-        headers: ["Student", "Roll No", "Batch(es)", "Teacher(s)", "Attendance %", "Exam Avg %", "Assignments", "Classroom Hrs", "Coding Hrs", "Total Learning Hrs", "Status", "Attention Reasons"],
+        headers: ["Student", "Roll number", "Classes", "Teachers", "Attendance %", "Exams %", "Homework", "In class", "Coding labs", "Learning time", "Status", "Why"],
         rows: students.map((s) => [
           s.name,
           s.rollNumber || "—",
@@ -1905,16 +1976,16 @@ export async function buildManagementReport(
     case "teachers":
       return {
         kind,
-        title: "Teacher Activity Report",
-        subtitle: `Last ${filters.days} days · ${teachers.length} active teachers`,
+        title: "Teachers",
+        subtitle: `Last ${filters.days} days`,
         filename: `teacher-activity-${filters.days}d-${stamp}`,
         generatedAt,
-        headers: ["Teacher", "Batches", "Students", "Scheduled Classes", "Conducted Classes", "Teaching Hours", "Attendance Completion %", "Exams Created", "Assignments Created", "Avg Attendance %", "Avg Exam Score %", "Students Needing Attention"],
+        headers: ["Teacher", "Classes", "Students", "Planned", "Held", "Time taught", "Attendance marked %", "Exams set", "Homework set", "Students came %", "Exams %", "Need attention"],
         rows: teachers.map((t) => [
           t.name,
           t.batchCount,
           t.studentCount,
-          t.hasSchedule ? t.scheduledClasses : "Unscheduled",
+          t.hasSchedule ? t.scheduledClasses : "No timings",
           t.conductedClasses,
           fmtHours(t.conductedMinutes),
           t.attendanceCompletionPercent ?? "—",
@@ -1929,17 +2000,17 @@ export async function buildManagementReport(
     case "classrooms":
       return {
         kind,
-        title: "Classroom Performance Report",
-        subtitle: `Last ${filters.days} days · ${classrooms.length} active classrooms`,
+        title: "Classes",
+        subtitle: `Last ${filters.days} days`,
         filename: `classroom-performance-${filters.days}d-${stamp}`,
         generatedAt,
-        headers: ["Classroom", "Subject", "Teacher", "Students", "Scheduled", "Conducted", "Teaching Hours", "Avg Attendance %", "Avg Exam Score %", "Assignment Completion %", "Overall Progress %", "Needs Attention"],
+        headers: ["Class", "Subject", "Teacher", "Students", "Planned", "Held", "Time taught", "Attendance %", "Exams %", "Homework %", "Overall %", "Need attention"],
         rows: classrooms.map((c) => [
           c.name,
           c.subjectName,
           c.teacherName,
           c.studentCount,
-          c.hasSchedule ? c.scheduledClasses : "Unscheduled",
+          c.hasSchedule ? c.scheduledClasses : "No timings",
           c.conductedClasses,
           fmtHours(c.conductedMinutes),
           c.avgAttendancePercent ?? "—",
@@ -1953,11 +2024,11 @@ export async function buildManagementReport(
     case "attendance":
       return {
         kind,
-        title: "Attendance Summary Report",
-        subtitle: `Last ${filters.days} days · ${students.length} students`,
+        title: "Attendance",
+        subtitle: `Last ${filters.days} days`,
         filename: `attendance-report-${filters.days}d-${stamp}`,
         generatedAt,
-        headers: ["Student", "Roll No", "Batch(es)", "Held Classes", "Attended", "Attendance %", "Consecutive Absences", "Classroom Hours"],
+        headers: ["Student", "Roll number", "Classes", "Held", "Came to", "Attendance %", "Missed in a row", "Time in class"],
         rows: [...students]
           .sort((a, b) => (a.attendancePercent ?? 101) - (b.attendancePercent ?? 101))
           .map((s) => [
@@ -1982,11 +2053,11 @@ export async function buildManagementReport(
       const teacherNameMap = new Map(core.teacherRows.map((t) => [t.id, t.name]));
       return {
         kind,
-        title: "Examination Performance Report",
-        subtitle: `Last ${filters.days} days · ${scopedExams.length} exams`,
+        title: "Exams",
+        subtitle: `Last ${filters.days} days`,
         filename: `examination-report-${filters.days}d-${stamp}`,
         generatedAt,
-        headers: ["Exam Title", "Subject", "Teacher", "Start Date", "Status", "Graded Attempts", "Average %", "Highest %", "Lowest %"],
+        headers: ["Exam", "Subject", "Teacher", "Date", "State", "Papers marked", "Average %", "Highest %", "Lowest %"],
         rows: scopedExams.slice(0, 100).map((e) => {
           const atts = core.curAttempts.filter((a) => String(a.examId) === String(e._id));
           const scores = atts.map((a) => Math.round(a.percentage));
@@ -2009,18 +2080,18 @@ export async function buildManagementReport(
     default:
       return {
         kind: "monthly",
-        title: "Monthly Academic Summary",
-        subtitle: `Last ${filters.days} days · Institute-wide overview`,
+        title: "The whole institute",
+        subtitle: `Last ${filters.days} days`,
         filename: `monthly-academic-summary-${filters.days}d-${stamp}`,
         generatedAt,
-        headers: ["Metric", "Current Period", "Details"],
+        headers: ["What", "Now", "More"],
         rows: [
-          ["Active Students", core.kpis.activeStudents, `${core.kpis.studentsRequiringAttention} requiring attention, ${core.kpis.studentsWatch} on watch`],
-          ["Active Teachers", core.kpis.activeTeachers, `${teachers.reduce((n, t) => n + t.conductedClasses, 0)} classes conducted`],
-          ["Active Classrooms", core.kpis.activeClassrooms, `${fmtHours(classrooms.reduce((n, c) => n + c.conductedMinutes, 0))} total conducted classroom hours`],
-          ["Overall Attendance", core.kpis.attendancePercent !== null ? `${core.kpis.attendancePercent}%` : "Unavailable", core.kpis.attendanceDelta !== null ? `${core.kpis.attendanceDelta >= 0 ? "+" : ""}${core.kpis.attendanceDelta} pts vs previous period` : "No prior period baseline"],
-          ["Average Examination Score", core.kpis.examAverage !== null ? `${core.kpis.examAverage}%` : "Unavailable", core.kpis.examDelta !== null ? `${core.kpis.examDelta >= 0 ? "+" : ""}${core.kpis.examDelta} pts vs previous period` : "No prior period baseline"],
-          ["Total Verified Learning Hours", fmtHours(core.kpis.totalVerifiedMinutes), `Classroom ${fmtHours(core.kpis.classroomMinutes)} · Coding ${fmtHours(core.kpis.codingMinutes)} · Lectures ${fmtHours(core.kpis.lectureMinutes)} · Reading ${fmtHours(core.kpis.readingMinutes)}`],
+          ["Students", core.kpis.activeStudents, `${core.kpis.studentsRequiringAttention} need attention, ${core.kpis.studentsWatch} to watch`],
+          ["Teachers", core.kpis.activeTeachers, `${teachers.reduce((n, t) => n + t.conductedClasses, 0)} classes held`],
+          ["Classes", core.kpis.activeClassrooms, `${fmtHours(classrooms.reduce((n, c) => n + c.conductedMinutes, 0))} taught`],
+          ["Attendance", core.kpis.attendancePercent !== null ? `${core.kpis.attendancePercent}%` : "None yet", core.kpis.attendanceDelta !== null ? `${Math.abs(core.kpis.attendanceDelta)} points ${core.kpis.attendanceDelta < 0 ? "down on" : "up on"} the days before` : "Nothing to compare with yet"],
+          ["Average in exams", core.kpis.examAverage !== null ? `${core.kpis.examAverage}%` : "None yet", core.kpis.examDelta !== null ? `${Math.abs(core.kpis.examDelta)} points ${core.kpis.examDelta < 0 ? "down on" : "up on"} the days before` : "Nothing to compare with yet"],
+          ["Learning time", fmtHours(core.kpis.totalVerifiedMinutes), `In class ${fmtHours(core.kpis.classroomMinutes)}, coding labs ${fmtHours(core.kpis.codingMinutes)}, lectures ${fmtHours(core.kpis.lectureMinutes)}, notes ${fmtHours(core.kpis.readingMinutes)}`],
         ],
       };
   }

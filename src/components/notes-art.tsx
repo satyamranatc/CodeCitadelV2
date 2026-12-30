@@ -20,7 +20,7 @@ function Flow({ items, back, plain }: Items<[string, string][]> & { back?: strin
   return <div className="mx-auto max-w-md"><ol>{items.map(([a, b], i) => <li key={a}>{i > 0 && (plain ? <div className="h-3" /> : <Down />)}<div className={cx("rounded-2xl px-5 py-3.5", i % 2 || plain ? "bg-sunken" : "bg-brand-soft")}><p className="font-semibold">{a}</p><p className="text-base text-muted">{b}</p></div></li>)}</ol>{back && <p className="mt-4 text-center text-base font-medium text-brand-strong">{back}</p>}</div>;
 }
 
-const Family = ({ items }: Items<string[][]>) => <ul className="grid gap-3 sm:grid-cols-2">{items.map(([a, b, c, d]) => <li key={a} className={cx("rounded-2xl bg-sunken px-5 py-4", items.length % 2 && "sm:first:col-span-2 sm:first:bg-brand-soft")}><p className="text-2xl font-semibold tracking-[-0.02em] [font-stretch:118%]">{a}</p><p className="text-base text-muted">{b}. {c}</p><p className="mt-2 font-mono text-sm text-brand-strong">{d}</p></li>)}</ul>;
+const Family = ({ items }: Items<string[][]>) => <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{items.map(([a, b, c, d]) => <li key={a} className={cx("rounded-2xl bg-sunken px-5 py-4", items.length % 2 && "sm:first:col-span-2 sm:first:bg-brand-soft")}><p className="text-2xl font-semibold tracking-[-0.02em] [font-stretch:118%]">{a}</p><p className="text-base text-muted">{b}. {c}</p><p className="mt-2 font-mono text-sm text-brand-strong">{d}</p></li>)}</ul>;
 
 /** Rows on two sides and a line for every pair that matches, which is all a join is. */
 function Match({ left, right, links, keep }: { left: [string, string[]]; right: [string, string[]]; links: [number, number][]; keep: "inner" | "left" | "all" }) {
@@ -85,7 +85,7 @@ function Compare({ left, right }: { left: { title: string; sub: string; points: 
       </ul>
     </div>
   );
-  return <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">{card(left, false)}{card(right, true)}</div>;
+  return <div className="mx-auto grid grid-cols-1 max-w-2xl gap-4 sm:grid-cols-2">{card(left, false)}{card(right, true)}</div>;
 }
 
 /** Visual Self-Attention diagram: shows how "it" connects strongly back to "trophy" instead of "suitcase". */

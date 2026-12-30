@@ -1,10 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { toast } from "sonner";
-import useSWR from "swr";
 import { plural } from "@/lib/format";
 import { canStretch, CORNER, fit, moveSpot, nearlyFits, spotAt, type Taste } from "@/lib/live-fit";
-import type { LiveState } from "@/server/live";
 import { AskPop } from "./live-ask";
 import { LOOK } from "./news-cards";
 import { fmtLength } from "@/lib/class-recording";
@@ -13,6 +11,7 @@ import { useUploads } from "./youtube-uploader";
 import { CheerPad, Cheers } from "./live-cheer";
 import { Crowd } from "./live-crowd";
 import { Moments, useMicNews, Voice } from "./live-moments";
+import { FloatingTalk, useLiveNews } from "./live-talk";
 import { keepTaste, shareRefused, taste, type Call, type Picture as Moving, type Tile } from "./live-call";
 import { closeLive, liveDo, setVideo, useLiveDock, type LiveClass } from "./live-dock-store";
 import { ping } from "./ping";
@@ -26,7 +25,6 @@ const LIGHT = { "--on": "var(--ink)", "--under": "color-mix(in oklab, var(--bran
 /** Pictures shown at once. Everybody else is still heard, and whoever speaks comes to the front. */
 const MOST = 9;
 /** How often a small window looks for questions. */
-const NEWS_MS = 10_000;
 export const handUp = (name: string, id: string) => { ping(); toast(`${name} raised a hand`, { id: `hand:${id}` }); };
 /** The sharing stopped without anybody pressing the button. A browser only lets a person start it again, so here is the button for that. */
 export function tellStopped(text: string, share: () => Promise<unknown>) {
@@ -51,6 +49,9 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   const { name: className, canTeach } = at, { page, unread } = useLiveDock(), stage = useRef<HTMLDivElement>(null), { state, why, slow, weak, tiles, silent, busy, cameras, mic, cam, share: screen, hand, lower, mute, cheer, hear, again } = call;
   const [full, setFull] = useState(false), [setup, setSetup] = useState(false), [pad, setPad] = useState(false), view = useView();
 
+  const { on: recording } = useRecording(), sends = canTeach && Boolean(call.own.screen);
+  // A reload or a closed tab would stop the shared screen for everybody, so the browser asks first.
+  useEffect(() => { if (!sends) return; const ask = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", ask); return () => window.removeEventListener("beforeunload", ask); }, [sends]);
   useEffect(() => { const on = () => setFull(document.fullscreenElement === stage.current); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
 
   const me = tiles.find((t) => t.me), on = state === "on" || state === "again";
@@ -75,9 +76,12 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
       <div style={DARK} className={cx("relative flex flex-col overflow-hidden bg-[#101418] text-white", own ? "h-full" : "rounded-2xl")}>
         <Cheers small />
         {picture && <div className={cx("relative min-h-0", own ? "flex-1" : "aspect-video")}><Picture key={picture.sid} track={picture} mirror={seen.me} />{wide && seen.cam && <div className="absolute right-2 bottom-2 size-14 overflow-hidden rounded-full ring-2 ring-white/85"><Picture track={seen.cam} className="object-cover!" /></div>}<span className="absolute bottom-2 left-2 max-w-[90%] truncate rounded-full bg-black/60 px-2.5 py-0.5 text-sm">{seen.me ? "You" : wide ? `${seen.name.split(" ")[0]}’s screen` : seen.name}</span></div>}
-        {own && !picture && <div className="grid flex-1 place-items-center"><Mic className="size-10 text-white/40" aria-hidden /></div>}
-        {at.records && <div className="empty:hidden flex bg-white/10 px-3 py-1.5"><RecordingLight className="text-white" /></div>}
-        {me?.screen && <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">You are sharing your screen</span><button type="button" disabled={busy} onClick={screen} className="min-h-8 cursor-pointer rounded-md px-2 font-medium hover:bg-white/15">Stop</button></div>}
+        {own && !picture && (canTeach ? <FloatingTalk at={at} /> : <div className="grid flex-1 place-items-center"><Mic className="size-10 text-white/40" aria-hidden /></div>)}
+        {/* What this person sends into the class, in one line: whether it is recorded, and their screen. */}
+        <div className="flex flex-wrap items-center gap-x-2 bg-white/10 px-3 py-1.5 text-sm empty:hidden">
+          {at.records && <RecordingLight className="rounded-full px-2.5 py-0.5 text-white" />}
+          {me?.screen && <span className="flex min-w-40 flex-1 items-center gap-2"><span className="min-w-0 flex-1 truncate">Sharing your screen</span><button type="button" disabled={busy} onClick={screen} className="-my-1.5 min-h-11 cursor-pointer rounded-md px-2 font-medium hover:bg-white/15">Stop</button></span>}
+        </div>
         {sound && <div className="p-2">{sound}</div>}
         {/* On the class's own page the switches are at the top already. */}
         {(own || !page) && <div className="flex items-center gap-1 py-2 pr-2 pl-3">
@@ -87,7 +91,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
             {!canTeach && <Little label={me?.hand ? "Lower hand" : "Raise hand"} on={Boolean(me?.hand)} off={!on || busy} onClick={hand}><Hand /></Little>}
             {!own && ("documentPictureInPicture" in window || (picture && document.pictureInPictureEnabled)) && <Little label="Float over other apps" onClick={pop}><PopOut /></Little>}
             <Little label="Back to the class" onClick={() => back()}><Maximize /></Little></>}
-          {!own && <Little label="Leave the video" onClick={() => { closeLive(); toast("You left the video. The class is still live.", { action: { label: "Go back", onClick: () => back() } }); }}><X /></Little>}
+          {!own && <Little label="Leave the video" onClick={() => { closeLive(); toast(`You left the video. The class is still live${recording ? ", and its recording waits for you" : ""}.`, { action: { label: "Go back", onClick: () => back() } }); }}><X /></Little>}
         </div>}
       </div>
     );
@@ -220,10 +224,11 @@ const firsts = (all: Tile[]) => all.slice(0, 2).map((t) => t.name.split(" ")[0])
 const screenTurn = () => (typeof screen === "undefined" ? undefined : (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }));
 /** One line under the class's name: what needs this person now, or how the video is doing. It only looks while they are on another page. */
 function Now({ at, away, status, hand, go }: { at: LiveClass; away: boolean; status: string; hand: string; go: (tab?: string) => void }) {
-  const { data, mutate } = useSWR(away ? `/api/live/${at.classId}` : null, async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(); return (await r.json()) as LiveState; }, { refreshInterval: NEWS_MS }), { unread } = useLiveDock(), [last, setLast] = useState<string | null>(null), rung = useRef("");
+  const { data, mutate } = useLiveNews(at, away), { unread } = useLiveDock(), [last, setLast] = useState<string | null>(null), rung = useRef("");
   const live = data?.live ? data : null, theirs = live?.messages.filter((m) => !m.mine) ?? [], newest = theirs.at(-1)?.id ?? "";
   if (live && last === null) setLast(newest);
-  const over = data && !data.live;
+  // A class that ended while the page was away may have a new one after it, and that isn't this one.
+  const over = data && (!data.live || data.id !== at.sessionId);
   useEffect(() => { if (over) { closeLive(); toast("The live class has ended."); } }, [over]);
   // The page under this window shows the attendance card. It looks now and then, and this has just heard of it.
   const asked = !at.canTeach && live?.roll?.open ? live.roll.key : "";
@@ -232,7 +237,8 @@ function Now({ at, away, status, hand, go }: { at: LiveClass; away: boolean; sta
   useEffect(() => { if (!newest) return; if (rung.current && rung.current !== newest) ping(); rung.current = newest; }, [newest]);
   const pop = away && !at.canTeach && live && <AskPop classId={at.classId} a={live.activities[0]} away refresh={() => void mutate()} open={() => go("discussion")} />;
   if (!away && unread) return <p role="status" className="truncate text-sm text-[#f5c451]">{plural(unread, "new message")}</p>;
-  if (news) return <>{pop}<button type="button" onClick={() => go("discussion")} className="flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium text-[#f5c451] hover:underline"><LiveDot /><span className="truncate">{news}</span></button></>;
+  // A teacher reads the comments themselves, right above this window (live-talk.tsx).
+  if (news && !at.canTeach) return <>{pop}<button type="button" onClick={() => go("discussion")} className="flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium text-[#f5c451] hover:underline"><LiveDot /><span className="truncate">{news}</span></button></>;
   return <>{pop}<p role="status" className={cx("truncate text-sm", hand ? "text-[#f5c451]" : "text-white/70")}>{hand || status}</p></>;
 }
 

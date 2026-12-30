@@ -76,7 +76,7 @@ export function KeyPeek() {
   return (
     <section aria-label="All shortcuts" className="mt-8 rounded-3xl border border-line bg-surface p-4 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">Every shortcut at a glance</h2><div className="flex flex-wrap gap-3"><Pick label="Where you use them" items={AREAS} on={area} onPick={setArea} /><OsPick os={os} /></div></div>
-      <div className="mt-6 grid gap-7 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="sticky top-0 z-10 -mx-4 bg-surface px-4 py-3 sm:-mx-7 sm:px-7 lg:top-6 lg:mx-0 lg:self-start lg:p-0"><Trainer key={`${os}:${s.id}`} s={s} os={os} done={done === `${os}:${s.id}`} onDone={() => setDone(`${os}:${s.id}`)} /></div>
         <div className="space-y-6">{[...Map.groupBy(list, (x) => x.group)].map(([group, rows]) => <div key={group}><h3 className="mb-1.5 text-lg font-semibold">{group}</h3><ul>{rows.map((x) => <li key={x.id}><button type="button" aria-pressed={x.id === s.id} onClick={() => setId(x.id)} onPointerEnter={(e) => { if (e.pointerType === "mouse") setId(x.id); }} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setId(x.id); }} className={cx("flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-1.5 text-left transition-colors", x.id === s.id ? "bg-brand-soft" : "hover:bg-sunken")}><span className="min-w-0">{x.name}</span>{x[os] ? <span className="shrink-0"><Caps keys={x[os]} os={os} small /></span> : <span className="shrink-0 text-sm text-muted">Only on {os === "mac" ? "Windows" : "a Mac"}</span>}</button></li>)}</ul></div>)}</div>
       </div>

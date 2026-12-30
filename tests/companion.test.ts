@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { manner, mouthFor, resting } from "@/lib/aethria-acts";
-import { CATCH, COPY, COMPANION_MODES, helloFor, inPieces, QUIZ_SUBJECTS, quizFor, RECALL, recentTurns, type CompanionMode, type Look } from "@/lib/companion";
+import { sceneFor, toldIn, type Lesson } from "@/lib/board";
+import { CATCH, COPY, COMPANION_MODES, helloFor, inPieces, QUIZ_SUBJECTS, quizFor, RECALL, recentTurns, SCENE_CHARS, TURN_CHARS, type CompanionMode, type Look } from "@/lib/companion";
+import { goesOn, orderIn } from "@/lib/orders";
 import { armsOf, fingersUp, isPinching, isPointing, lookOf, makeHold, makeNod, NOTHING, onScreen, type Dot } from "@/lib/sight";
 
 const limits = vi.hoisted(() => ({ rateLimit: vi.fn(async (..._: unknown[]) => {}), aiDay: vi.fn(async (..._: unknown[]) => {}) }));
@@ -82,5 +84,22 @@ describe("the voice", () => {
     const text = "An inner join keeps only the rows that match in both tables. Think of two guest lists. Only the names on both lists come in."; const [first, rest] = inPieces(text);
     expect(first).toBe("An inner join keeps only the rows that match in both tables."); expect(`${first} ${rest}`).toBe(text); expect(inPieces("Haan, bilkul!")).toEqual(["Haan, bilkul!"]); expect(inPieces("  ")).toEqual([]);
     for (const p of inPieces("word ".repeat(400))) expect(p.length).toBeLessThanOrEqual(690);
+  });
+});
+describe("a follow-up question", () => {
+  it("is never taken for the name of a new topic", () => {
+    for (const t of ["aur batao", "aur samjhao", "iske baare mein batao", "explain in hindi", "hindi mein samjhao", "dobara samjhao", "explain the second one", "explain step 2", "explain the code", "explain me this thing in detail", "kyun hota hai aisa samjhao", "explain it again", "what is the second one", "इसके बारे में बताओ"]) expect(orderIn(t), t).toBeNull();
+    for (const t of ["why", "tell me more", "yes", "example", "in hindi", "step 2", "show it again", "aur batao", "got it", "क्यों"]) expect(goesOn(t), t).toBe(true);
+  });
+  it("leaves real topics alone", () => {
+    for (const [t, topic] of [["explain sql joins", "sql joins"], ["explain first normal form", "first normal form"], ["explain how git works", "git works"], ["teach me same origin policy", "same origin policy"], ["explain simple interest", "simple interest"], ["explain english grammar", "english grammar"]] as const) expect(orderIn(t), t).toEqual({ do: "teach", topic });
+    for (const t of ["sql joins", "recursion", "python loops", "first normal form", "next js", "line charts"]) expect(goesOn(t), t).toBe(false);
+  });
+  const lesson: Lesson = { id: "x", title: "Joins", from: null, beats: [{ say: "A join puts two tables together.", show: { kind: "map", nodes: [{ id: "0", label: "Joins" }] } }, { say: "An inner join keeps only the rows that match." }, { say: "A left join keeps every row of the first table." }] };
+  it("knows which step is on the board, and what the others were", () => { const s = sceneFor(lesson, 1, SCENE_CHARS); expect(s).toContain("step 2, which says: An inner join"); expect(s).toContain("3. A left join keeps every row"); expect(s.length).toBeLessThanOrEqual(SCENE_CHARS); });
+  it("still knows a lesson once the board is gone", () => { expect(toldIn(lesson, TURN_CHARS)).toMatch(/taught this at the board: "Joins"\. 1\. A join.*3\. A left join/); expect(toldIn({ ...lesson, beats: Array.from({ length: 60 }, () => lesson.beats[1]!) }, TURN_CHARS).length).toBeLessThanOrEqual(TURN_CHARS); });
+  it("can be about a picture that was shown before", async () => {
+    ai.screenPhoto.mockResolvedValueOnce({ shows: "Python code with print(x) on line 3 and no x." }); ai.askGroq.mockResolvedValue(replySchema.parse({ reply: "Look at line 3." }));
+    const r = await answerInPerson({ user: { id: "1", name: "Asha" }, mode: "talk", topic: "", lang: "english", text: "What is wrong here?", history: [], photo: { data: Buffer.from("x"), kind: "photo" } }); expect(r.saw).toContain("line 3");
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { HeroTree } from "./hero-tree";
 
 const ATLAS_SRC = "/sakura/petals-atlas.webp?v=2";
 const COLS = 4;
@@ -35,7 +36,7 @@ function makePetals(w: number, h: number): Petal[] {
   for (let i = 0; i < PETAL_COUNT; i++) {
     const depth = i < 7 ? 0 : i < 18 ? 1 : 2; // far, mid, foreground
     const tile = i % (COLS * ROWS);
-    const baseSize = depth === 0 ? 11 + seeded(i, 1) * 5 : depth === 1 ? 16 + seeded(i, 2) * 8 : 24 + seeded(i, 3) * 8;
+    const small = Math.min(1, Math.max(0.62, w / 640)), baseSize = small * (depth === 0 ? 11 + seeded(i, 1) * 5 : depth === 1 ? 16 + seeded(i, 2) * 8 : 24 + seeded(i, 3) * 8);
     const speed = depth === 0 ? 18 + seeded(i, 4) * 10 : depth === 1 ? 28 + seeded(i, 5) * 16 : 38 + seeded(i, 6) * 16;
     out.push({
       x: seeded(i, 7) * (w + 80) - 40,
@@ -107,7 +108,7 @@ export function HeroSakura() {
         return;
       }
       if (!lastTime) lastTime = now;
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(now - lastTime, 0) / 1000);
       lastTime = now;
 
       ctx.clearRect(0, 0, width, height);
@@ -211,24 +212,10 @@ export function HeroSakura() {
 
   return (
     <div ref={hostRef} aria-hidden className="pointer-events-none absolute inset-0 -z-[5] overflow-hidden">
-      {/* Anchored lavender Sakura bough framing the upper-left corner, softly masked to keep headline text crisp */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/sakura/branch-main.webp?v=2"
-        alt=""
-        decoding="async"
-        className="absolute -top-3 -left-3 w-[64%] max-w-[24rem] origin-top-left select-none opacity-40 brightness-135 saturate-90 [mask-image:radial-gradient(ellipse_85%_82%_at_14%_10%,black_32%,transparent_84%)]"
-      />
-      {/* Subtle bottom-left blossom bokeh accent */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/sakura/branch-fg-bokeh.webp?v=2"
-        alt=""
-        decoding="async"
-        className="absolute -bottom-3 -left-3 hidden w-[30%] max-w-[13rem] origin-bottom-left select-none opacity-25 brightness-135 sm:block [mask-image:radial-gradient(ellipse_80%_80%_at_16%_88%,black_30%,transparent_82%)]"
-      />
+      {/* The cherry tree comes in from the right, over the top of the citadel, and leaves the words alone */}
+      <HeroTree season="sakura" />
       {/* Gentle drifting Sakura petals (no cursor/mouse effect) */}
-      <canvas ref={canvasRef} className="absolute inset-0 size-full brightness-125" />
+      <canvas ref={canvasRef} className="hero-drift absolute inset-0 size-full -scale-x-100 brightness-125" />
     </div>
   );
 }

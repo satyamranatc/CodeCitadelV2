@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Battle" };
 
 export default async function BattleRoomPage({ params }: PageProps<"/problems/battle/[id]">) {
   const user = await openLabs(), { id } = await params;
-  if (!user || !mayBattle(user)) redirect("/problems");
+  if (!mayBattle(user)) redirect("/problems");
   if (!/^[a-f\d]{24}$/i.test(id)) notFound();
   const b = await battleView(user, id);
   if (!b || b === "same") notFound();

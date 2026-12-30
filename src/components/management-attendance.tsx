@@ -64,7 +64,7 @@ function Glance({ d, view, to }: { d: AttendanceReport; view: AttendanceView; to
         </div>
         {!single && <Bars d={d} to={to} />}
       </Panel>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-3">{tiles.map(([n, label, sub, href, tone]) => (
+      <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">{tiles.map(([n, label, sub, href, tone]) => (
         <li key={label}><Link href={`${href}#list`} className="group flex h-full items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4 transition-colors hover:bg-sunken sm:items-start">
           <span className="flex min-w-0 flex-1 items-center gap-4 sm:block"><span className={cx("num block min-w-12 text-3xl font-semibold [font-stretch:112%]", n > 0 ? tone : "text-muted")}>{n}</span><span className="block min-w-0"><span className="block font-medium">{label}</span><span className="block text-sm text-muted">{sub}</span></span></span>
           <ArrowRight aria-hidden className="size-5 shrink-0 text-brand-strong transition-transform group-hover:translate-x-1" />

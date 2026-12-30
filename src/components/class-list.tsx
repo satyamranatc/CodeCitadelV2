@@ -7,7 +7,7 @@ import { Avatar, LiveDot, Meter } from "./ui";
 
 export function ClassList({ classes, showTeacher }: { classes: ClassCard[]; showTeacher: boolean }) {
   return (
-    <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {classes.map((c) => (
         <li key={c.id}><Link href={c.live ? `/classes/${c.id}/live` : `/classes/${c.id}`} className="lift flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
           <Cover id={c.id} className="flex min-h-32 flex-col justify-between p-5">

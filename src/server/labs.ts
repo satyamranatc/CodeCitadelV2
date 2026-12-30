@@ -10,7 +10,7 @@ import { requirePageUser, type ReadyUser } from "@/lib/session";
 import type { BatchDoc, ClassPlanDoc, ClassworkDoc, LabDayDoc, LabDoc, SubmissionDoc } from "@/lib/types";
 import { isLearnerRole } from "@/lib/rbac";
 import { findClass } from "./classes";
-import { inExam } from "./community";
+import { backToExam } from "./community";
 import { dayState } from "./plan";
 import { studentIds, studentsTaught } from "./taught";
 
@@ -19,7 +19,7 @@ const of = (user: string) => ({ $gte: `${user}:`, $lt: `${user};` });
 export const labId = (user: ReadyUser, id: string) => `${user.id}:${id}`;
 
 /** For pages: the person, or null while their exam runs, since Labs would work out the answers. */
-export const openLabs = cache(async () => { const user = await requirePageUser(); await connectDb(); return (await inExam(user)) ? null : user; });
+export const openLabs = cache(async () => { const user = await requirePageUser(); await connectDb(); await backToExam(user); return user; });
 
 const view = ({ _id, seconds, runs, lines, langs }: LabDayDoc): Day => ({ day: _id.slice(-10), seconds, runs, lines, langs: langs ?? {} });
 export const labDays = async (user: string) => (await LabDay.find({ _id: of(user) }).lean<LabDayDoc[]>()).map(view);

@@ -28,6 +28,8 @@ import { Avatar, Button, cx, Field } from "./ui";
 const pace = (quiet: number) => (quiet < 60_000 ? 2_000 : quiet < 300_000 ? 6_000 : 20_000);
 /** Every so often it asks for everything, which also brings the list, a new follow or a block. */
 const FULL_EVERY = 8;
+/** Whom they follow, who is online and who is blocked change slowly, and asking for them costs the most. */
+const PEOPLE_MS = 120_000;
 const first = (name: string) => name.split(" ")[0]!;
 const roleOf = (p: Person) => (p.ai ? <AethriaBadge size="sm" /> : p.role === "student" ? null : <RoleBadge role={p.role} size="sm" full={false} />);
 
@@ -75,11 +77,13 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
   // The list is asked for on its own while no chat is open. With one open, the chat brings it along.
   useEffect(() => {
     if (open) return;
+    let seen = "", asked = Date.now();
     const t = setInterval(async () => {
       if (document.hidden) return;
-      const r = await fetch("/api/messages?list=1").catch(() => null);
+      const all = Date.now() - asked >= PEOPLE_MS, r = await fetch(`/api/messages?${new URLSearchParams({ list: "1", ...(all ? { people: "1" } : seen && { lv: seen }) })}`).catch(() => null);
       if (!r?.ok) return;
-      const got = (await r.json()) as { rows: ChatRow[]; following?: FollowingContact[] | null };
+      const got = (await r.json()) as { rows: ChatRow[] | null; following?: FollowingContact[] | null; lv?: string };
+      seen = got.lv ?? ""; if (all) asked = Date.now();
       if (got.rows) setRows(got.rows);
       if (got.following) setFollowing(got.following);
     }, 15_000);
@@ -139,7 +143,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
                 </span>
               )}
             </div>
-            <p className="mt-0.5 flex items-center gap-1 text-[0.72rem] text-muted">
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
               <Lock className="size-3 shrink-0 text-brand-strong" aria-hidden />
               <span>Private · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
             </p>
@@ -261,7 +265,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
 
               {visibleFollowing.length > 0 && (
                 <div className={cx(visibleRows.length > 0 && "mt-3 border-t border-line/70 pt-2.5")}>
-                  <p className="mb-1 flex items-center justify-between px-3 text-[0.72rem] font-semibold tracking-wide text-muted uppercase">
+                  <p className="mb-1 flex items-center justify-between px-3 text-xs font-semibold tracking-wide text-muted uppercase">
                     <span>People you follow</span>
                     <span className="num font-normal">{visibleFollowing.length}</span>
                   </p>
@@ -364,12 +368,13 @@ function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say
 
   useEffect(() => {
     active.current = Date.now(); void readChat({ id: person.id });
-    let n = 0, timer: ReturnType<typeof setTimeout>, stopped = false;
+    let n = 0, asked = Date.now(), timer: ReturnType<typeof setTimeout>, stopped = false;
     const look = async () => {
       clearTimeout(timer);
       if (document.hidden) return;
+      const full = n++ % FULL_EVERY === 0, people = full && Date.now() - asked >= PEOPLE_MS; if (people) asked = Date.now();
       try {
-        const r = await fetch(`/api/messages?${new URLSearchParams({ with: person.id, ...(latest.current && { after: latest.current }), ...(n++ % FULL_EVERY === 0 ? { list: "1" } : { v: version.current }) })}`);
+        const r = await fetch(`/api/messages?${new URLSearchParams({ with: person.id, ...(latest.current && { after: latest.current }), ...(full ? { list: "1", ...(people && { people: "1" }) } : { v: version.current }) })}`);
         if (r.status === 401) return router.refresh();
         if (!r.ok) throw new Error();
         const got = (await r.json()) as { chat: ChatView | null; rows: ChatRow[] | null; following?: FollowingContact[] | null };
@@ -444,7 +449,7 @@ function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say
             <span>{info.online ? "Online" : "Offline"}</span>
           </span>
         </Link>
-        <span className="hidden items-center gap-1.5 rounded-full border border-line bg-sunken/70 px-2.5 py-1 text-[0.72rem] font-medium text-muted sm:inline-flex" title={chat.ai ? `Private chat with Aethria — history auto-deletes after ${CHAT_TTL_HOURS} hours` : `Private chat — only you and ${name} can read this. Messages auto-delete after ${CHAT_TTL_HOURS} hours.`}>
+        <span className="hidden items-center gap-1.5 rounded-full border border-line bg-sunken/70 px-2.5 py-1 text-xs font-medium text-muted sm:inline-flex" title={chat.ai ? `Private chat with Aethria — history auto-deletes after ${CHAT_TTL_HOURS} hours` : `Private chat — only you and ${name} can read this. Messages auto-delete after ${CHAT_TTL_HOURS} hours.`}>
           <Lock className="size-3 text-brand-strong" aria-hidden />
           <span>Private</span>
           <span aria-hidden className="text-line-strong">·</span>

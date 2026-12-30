@@ -77,7 +77,7 @@ export function MentionBox({ value, onText, onName, names = NONE, inClass, quiet
   }
   return (
     <div className={cx("relative min-w-0 flex-1", wrap)}>
-      {tagged && <div aria-hidden className={cx("w-full", className, "pointer-events-none absolute! inset-0 overflow-hidden! break-words whitespace-pre-wrap")}>
+      {tagged && <div data-mirror aria-hidden className={cx("w-full", className, "pointer-events-none absolute! inset-0 overflow-hidden! break-words whitespace-pre-wrap")}>
         <div ref={drawn}>{parts.map((p, i) => (typeof p === "string" ? p : <span key={i} className="name-tag">@{p.name}</span>))}{"\u200b"}</div>
       </div>}
       <textarea data-writes {...rest} ref={box} className={cx("relative block w-full", className, tagged && "bg-transparent! text-transparent! caret-ink")} value={value} onScroll={follow} aria-autocomplete="list" aria-controls={open ? id : undefined} aria-activedescendant={open && on >= 0 ? `${id}-${on}` : undefined}

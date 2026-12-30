@@ -64,7 +64,7 @@ export function Tour() {
       {staff && <div role="group" aria-label="Whose tour" className="mb-8 flex w-fit gap-1 rounded-xl bg-sunken p-1">{([["student", "As a student"], ["teacher", "As a teacher"]] as const).map(([w, name]) => (
         <button key={w} type="button" aria-pressed={who === w} onClick={() => pick(w)} className={cx("min-h-11 rounded-lg px-4 font-medium transition-colors", who === w ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{name}</button>
       ))}</div>}
-      <div ref={box} data-beat={beat} data-still={playing ? undefined : ""} style={spots(now)} className="tour grid items-start gap-x-12 gap-y-7 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <div ref={box} data-beat={beat} data-still={playing ? undefined : ""} style={spots(now)} className="tour grid grid-cols-1 items-start gap-x-12 gap-y-7 lg:grid-cols-[19rem_minmax(0,1fr)]">
         <div className="max-sm:mx-auto max-sm:w-full max-sm:max-w-72 lg:order-2">
           <div className="overflow-hidden rounded-2xl border border-line bg-surface max-sm:rounded-[2rem] max-sm:border-[6px] max-sm:border-line">
             <div aria-hidden className="flex h-9 items-center gap-1.5 border-b border-line bg-sunken px-4 max-sm:hidden">{[0, 1, 2].map((n) => <span key={n} className="size-2.5 rounded-full bg-line" />)}</div>

@@ -149,7 +149,7 @@ export default async function Projects({ searchParams }: PageProps<"/projects">)
               {groups.map(([subject, list]) => (
                 <section key={subject}>
                   {!(on && by.length > 1) && <h2 className="mb-4">{subject}</h2>}
-                  <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {list.map((i) => (
                       <li key={i.id}>
                         <Link

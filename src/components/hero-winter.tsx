@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { HeroTree } from "./hero-tree";
 
 const ATLAS_SRC = "/sakura/petals-atlas.webp?v=2";
 const COLS = 4;
@@ -87,7 +88,7 @@ function makeWinterPetals(w: number, h: number): WinterPetal[] {
   for (let i = 0; i < PETAL_COUNT; i++) {
     const depth = i < 5 ? 0 : i < 13 ? 1 : 2;
     const tile = i % (COLS * ROWS);
-    const size = depth === 0 ? 11 + seeded(i, 31) * 5 : depth === 1 ? 15 + seeded(i, 32) * 7 : 22 + seeded(i, 33) * 7;
+    const size = Math.min(1, Math.max(0.62, w / 640)) * (depth === 0 ? 11 + seeded(i, 31) * 5 : depth === 1 ? 15 + seeded(i, 32) * 7 : 22 + seeded(i, 33) * 7);
     const speed = depth === 0 ? 16 + seeded(i, 34) * 9 : depth === 1 ? 25 + seeded(i, 35) * 14 : 34 + seeded(i, 36) * 14;
     out.push({
       x: seeded(i, 37) * (w + 80) - 40,
@@ -217,7 +218,7 @@ export function HeroWinter() {
         return;
       }
       if (!lastTime) lastTime = now;
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(now - lastTime, 0) / 1000);
       lastTime = now;
 
       ctx.clearRect(0, 0, width, height);
@@ -372,24 +373,10 @@ export function HeroWinter() {
             "radial-gradient(ellipse 72% 48% at 18% 0%, rgba(186, 230, 253, 0.24), transparent 72%), radial-gradient(ellipse 55% 42% at 88% 100%, rgba(224, 242, 254, 0.14), transparent 70%)",
         }}
       />
-      {/* Frost-kissed silver-ice winter blossom canopy framing the upper-left corner */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/sakura/branch-main.webp?v=2"
-        alt=""
-        decoding="async"
-        className="absolute -top-3 -left-3 w-[64%] max-w-[24rem] origin-top-left select-none opacity-44 brightness-165 contrast-95 hue-rotate-[-34deg] saturate-45 [mask-image:radial-gradient(ellipse_85%_82%_at_14%_10%,black_32%,transparent_84%)]"
-      />
-      {/* Subtle bottom-left frosted winter flower bokeh accent */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/sakura/branch-fg-bokeh.webp?v=2"
-        alt=""
-        decoding="async"
-        className="absolute -bottom-3 -left-3 hidden w-[30%] max-w-[13rem] origin-bottom-left select-none opacity-26 brightness-165 hue-rotate-[-34deg] saturate-45 sm:block [mask-image:radial-gradient(ellipse_80%_80%_at_16%_88%,black_30%,transparent_82%)]"
-      />
+      {/* The cherry tree comes in from the right, over the top of the citadel, and leaves the words alone */}
+      <HeroTree season="winter" />
       {/* Gentle drifting snowfall & frosted winter flower petals (no cursor effect) */}
-      <canvas ref={canvasRef} className="absolute inset-0 size-full" />
+      <canvas ref={canvasRef} className="hero-drift absolute inset-0 size-full -scale-x-100" />
     </div>
   );
 }

@@ -1,205 +1,57 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "@/components/icons";
+import { Cover } from "@/components/cover";
+import { Path } from "@/components/institute";
 import Link from "@/components/link";
-import { AcademicStatusBadge, KpiCard, MetricPct, WindowSwitch } from "@/components/management/charts";
-import { Avatar, Empty, LinkButton, Panel, Section, TableWrap, cx, td, th } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
-import { fmtHours } from "@/lib/management-analytics";
+import { held, LOW_MARKS, nameLink, Percent, planned, Stats, StatusBadge, time, WindowSwitch } from "@/components/management/charts";
+import { Avatar, cx, DateTile, Empty, LinkButton, List, Row, Section, TableWrap, td, th } from "@/components/ui";
+import { LOW } from "@/lib/attendance";
+import { fmtDay, plural } from "@/lib/format";
 import { requirePagePermission } from "@/lib/session";
 import { getManagementClassroomDetail, normalizeDays } from "@/server/management-ops";
 
-export const metadata: Metadata = { title: "Classroom Overview · Academic Management" };
+export const metadata: Metadata = { title: "Class" };
 
-export default async function ManagementClassroomDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const user = await requirePagePermission("reports:view:institute");
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const days = normalizeDays(sp.days, 30);
-
-  const detail = await getManagementClassroomDetail(user, id, days);
+export default async function ManagementClassroomDetailPage({ params, searchParams }: PageProps<"/management/classrooms/[id]">) {
+  const user = await requirePagePermission("reports:view:institute"), [{ id }, sp] = await Promise.all([params, searchParams]), days = normalizeDays(sp.days, 30), detail = await getManagementClassroomDetail(user, id, days);
   if (!detail) notFound();
-
-  const { classroom, students, exams, assignments, registers } = detail;
-
+  const { classroom: c, students, exams, assignments, registers } = detail, share = (n: number | null) => (n === null ? "None yet" : `${n}%`);
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/management/classrooms?days=${days}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-          <ArrowLeft className="size-4" /> Back to Classrooms
-        </Link>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <WindowSwitch days={days} basePath={`/management/classrooms/${classroom.id}`} />
-          <LinkButton href={`/management/reports?kind=students&batch=${classroom.id}&days=${days}`} variant="secondary" size="sm">
-            Export batch
-          </LinkButton>
-        </div>
-      </div>
+    <>
+      <Path steps={[["Classes", `/management/classrooms?days=${days}`], [c.name, `/management/classrooms/${c.id}`]]} />
+      <Cover id={c.id} className="rounded-2xl px-5 py-6 sm:px-7 sm:py-8">
+        <h1 className="max-w-[24ch] break-words">{c.name}</h1>
+        <p className="mt-1">{[c.subjectName, c.section].filter(Boolean).join(", ")}</p>
+        <p className="mt-3"><Link href={`/management/teachers/${c.teacherId}?days=${days}`} className="font-medium underline underline-offset-4">{c.teacherName}</Link>, {plural(c.studentCount, "student")}, {plural(c.lecturesCount, "lecture")}</p>
+      </Cover>
+      <div className="my-5 flex flex-wrap items-center justify-between gap-3"><WindowSwitch days={days} basePath={`/management/classrooms/${c.id}`} /><LinkButton href={`/management/reports?kind=students&batch=${c.id}&days=${days}`} variant="secondary">Download</LinkButton></div>
+      <Stats items={[
+        { label: "Classes held", value: held(c), sub: `Last ${days} days` },
+        { label: "Time taught", value: time(c.conductedMinutes), sub: planned(c) },
+        { label: "Attendance", value: share(c.avgAttendancePercent), bad: c.avgAttendancePercent !== null && c.avgAttendancePercent < LOW },
+        { label: "Average in exams", value: share(c.avgExamScore), bad: c.avgExamScore !== null && c.avgExamScore < LOW_MARKS },
+        { label: "Homework done", value: share(c.assignmentCompletionPercent), sub: `${c.assignmentTotal} given`, bad: c.assignmentCompletionPercent !== null && c.assignmentCompletionPercent < LOW_MARKS },
+        { label: c.studentsNeedingAttention === 1 ? "Needs attention" : "Need attention", value: c.studentsNeedingAttention, sub: `of ${c.studentCount} students`, bad: c.studentsNeedingAttention > 0 },
+      ]} />
 
-      {/* Classroom Header */}
-      <Panel className="p-5 sm:p-6">
-        <p className="text-xs font-medium tracking-wider text-teal-700 uppercase dark:text-teal-400">
-          {classroom.subjectName}
-          {classroom.section ? ` · ${classroom.section}` : ""}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold">{classroom.name}</h1>
-        <p className="mt-1 text-sm text-muted">
-          Assigned teacher:{" "}
-          <Link href={`/management/teachers/${classroom.teacherId}?days=${days}`} className="font-medium text-ink hover:underline">
-            {classroom.teacherName}
-          </Link>{" "}
-          · {classroom.studentCount} enrolled students · {classroom.lecturesCount} lectures posted
-        </p>
-
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <KpiCard
-            label="Conducted / Sched."
-            value={`${classroom.conductedClasses} / ${classroom.hasSchedule ? classroom.scheduledClasses : "—"}`}
-            sub={`Last ${days} days`}
-          />
-          <KpiCard
-            label="Actual Teaching Hrs"
-            value={fmtHours(classroom.conductedMinutes)}
-            sub={classroom.hasSchedule ? `of ${fmtHours(classroom.scheduledMinutes)} sched.` : "No slots"}
-            accent="teal"
-          />
-          <KpiCard
-            label="Avg Attendance"
-            value={classroom.avgAttendancePercent !== null ? `${classroom.avgAttendancePercent}%` : "—"}
-          />
-          <KpiCard
-            label="Avg Exam Score"
-            value={classroom.avgExamScore !== null ? `${classroom.avgExamScore}%` : "—"}
-          />
-          <KpiCard
-            label="Assignments"
-            value={classroom.assignmentCompletionPercent !== null ? `${classroom.assignmentCompletionPercent}%` : "—"}
-            sub={`${classroom.assignmentTotal} published`}
-          />
-          <KpiCard
-            label="Need Attention"
-            value={classroom.studentsNeedingAttention}
-            accent={classroom.studentsNeedingAttention > 0 ? "danger" : "teal"}
-          />
-        </div>
-      </Panel>
-
-      {/* Student-Level Performance */}
-      <Section title={`Student-Level Performance (${students.length})`}>
-        {students.length === 0 ? (
-          <Empty title="No students enrolled in this classroom" />
-        ) : (
-          <TableWrap pin>
-            <thead>
-              <tr className="border-b border-line bg-sunken/60">
-                <th className={th}>Student</th>
-                <th className={th}>Attendance</th>
-                <th className={th}>Exam Avg</th>
-                <th className={th}>Assignments</th>
-                <th className={th}>Class Hrs</th>
-                <th className={th}>Coding Hrs</th>
-                <th className={th}>Status & Signals</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.map((s) => (
-                <tr key={s.id}>
-                  <td className={td}>
-                    <Link href={`/management/students/${s.id}`} className="flex items-center gap-3 hover:text-teal-700 dark:hover:text-teal-300">
-                      <Avatar name={s.name} photo={s.photo} className="size-8 text-xs" />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{s.name}</span>
-                        {s.rollNumber && <span className="block text-xs text-muted">{s.rollNumber}</span>}
-                      </span>
-                    </Link>
-                  </td>
-                  <td className={td}><MetricPct value={s.attendancePercent} /></td>
-                  <td className={td}><MetricPct value={s.examAverage} warnAt={65} dangerAt={50} /></td>
-                  <td className={cx(td, "num text-sm")}>
-                    {s.assignmentTotal > 0 ? `${s.assignmentCompleted}/${s.assignmentTotal}` : <span className="text-muted">—</span>}
-                  </td>
-                  <td className={cx(td, "num text-sm")}>{fmtHours(s.classroomMinutes)}</td>
-                  <td className={cx(td, "num text-sm")}>{fmtHours(s.codingMinutes)}</td>
-                  <td className={td}>
-                    <AcademicStatusBadge status={s.status} />
-                    {s.signals[0] && (
-                      <span className="mt-1 block max-w-[14rem] truncate text-[11px] text-muted">{s.signals[0].label}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
-        )}
+      <Section title="Students" className="mt-10">
+        {students.length ? <TableWrap pin>
+          <thead><tr><th className={th}>Student</th><th className={th}>Attendance</th><th className={th}>Exams</th><th className={th}>Homework</th><th className={th}>In class</th><th className={th}>In coding labs</th><th className={th}>Status</th></tr></thead>
+          <tbody>{students.map((s) => <tr key={s.id}>
+            <td className={td}><span className="flex items-center gap-3"><Avatar name={s.name} photo={s.photo} className="size-9 text-sm max-sm:hidden" /><span className="min-w-0"><Link href={`/management/students/${s.id}`} className={nameLink}>{s.name}</Link>{s.rollNumber && <span className="block text-sm text-muted">{s.rollNumber}</span>}</span></span></td>
+            <td className={td}><Percent value={s.attendancePercent} /></td><td className={td}><Percent value={s.examAverage} low={LOW_MARKS} /></td>
+            <td className={cx(td, "num whitespace-nowrap")}>{s.assignmentTotal ? `${s.assignmentCompleted} of ${s.assignmentTotal}` : <span className="text-sm text-muted">None yet</span>}</td>
+            <td className={cx(td, "num whitespace-nowrap")}>{time(s.classroomMinutes)}</td><td className={cx(td, "num whitespace-nowrap")}>{time(s.codingMinutes)}</td>
+            <td className={td}><StatusBadge status={s.status} />{s.signals[0] && <span className="mt-1 block max-w-44 text-sm leading-snug text-muted">{s.signals[0].label}</span>}</td>
+          </tr>)}</tbody>
+        </TableWrap> : <Empty title="No students yet">Students show up here once they join the class.</Empty>}
       </Section>
 
-      {/* Attendance Registers, Exams, Assignments */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Section title="Recent Attendance Registers">
-          {registers.length === 0 ? (
-            <Empty title="No held registers in this window" />
-          ) : (
-            <Panel className="divide-y divide-line overflow-hidden">
-              {registers.map((r) => (
-                <div key={r.day} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                  <span className="num font-medium">{r.day}</span>
-                  <span className="num text-xs text-muted">
-                    {r.present}/{r.total} present
-                  </span>
-                  <MetricPct value={r.percent} />
-                </div>
-              ))}
-            </Panel>
-          )}
-        </Section>
-
-        <Section title="Classroom Exams">
-          {exams.length === 0 ? (
-            <Empty title="No exams assigned to this batch" />
-          ) : (
-            <Panel className="divide-y divide-line overflow-hidden">
-              {exams.map((e) => (
-                <Link key={e.id} href={`/management/exams/${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-sunken/60">
-                  <div className="min-w-0">
-                    <span className="block truncate font-medium">{e.title}</span>
-                    <span className="num block text-xs text-muted">
-                      {fmtDate(new Date(e.startDate))} · {e.submissions} graded
-                    </span>
-                  </div>
-                  <MetricPct value={e.average} warnAt={65} dangerAt={50} />
-                </Link>
-              ))}
-            </Panel>
-          )}
-        </Section>
-
-        <Section title="Published Assignments">
-          {assignments.length === 0 ? (
-            <Empty title="No published assignments yet" />
-          ) : (
-            <Panel className="divide-y divide-line overflow-hidden">
-              {assignments.map((a) => (
-                <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <div className="min-w-0">
-                    <span className="block truncate font-medium">{a.title}</span>
-                    <span className="num block text-xs text-muted">
-                      {a.dueAt ? `Due ${fmtDate(new Date(a.dueAt))}` : "No due date"}
-                    </span>
-                  </div>
-                  <span className="num shrink-0 text-xs font-medium">
-                    {a.submitted}/{a.totalStudents}
-                  </span>
-                </div>
-              ))}
-            </Panel>
-          )}
-        </Section>
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-10 lg:grid-cols-3">
+        <Section title="Attendance">{registers.length ? <List>{registers.map((r) => <Row key={r.day} title={fmtDay(`${r.day}T12:00:00+05:30`)} sub={`${r.present} of ${r.total} came`} end={<Percent value={r.percent} />} />)}</List> : <Empty title="Nothing marked yet">Days show up here once the teacher marks attendance.</Empty>}</Section>
+        <Section title="Exams">{exams.length ? <List>{exams.map((e) => <Row key={e.id} href={`/management/exams/${e.id}`} lead={<DateTile date={e.startDate} />} title={e.title} sub={`${plural(e.submissions, "paper")} marked`} end={<Percent value={e.average} low={LOW_MARKS} />} />)}</List> : <Empty title="No exams yet">Exams of this class show up here.</Empty>}</Section>
+        <Section title="Homework">{assignments.length ? <List>{assignments.map((a) => <Row key={a.id} title={a.title} sub={a.dueAt ? `Due ${fmtDay(a.dueAt)}` : "No due date"} end={<span className="num whitespace-nowrap font-semibold">{a.submitted} of {a.totalStudents}</span>} />)}</List> : <Empty title="No homework yet">Homework of this class shows up here.</Empty>}</Section>
       </div>
-    </div>
+    </>
   );
 }

@@ -4,7 +4,7 @@ import { Empty, Meter } from "@/components/ui";
 import { isLearnerRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
 import { classForPage, listClasses } from "@/server/classes";
-import { inExam } from "@/server/community";
+import { backToExam } from "@/server/community";
 import { lecturesFor, syllabusSectionsFor } from "@/server/lectures";
 
 export const metadata: Metadata = { title: "Lectures" };
@@ -14,7 +14,7 @@ export default async function ClassLecturesPage({ params }: PageProps<"/classes/
   const [user, { id }] = await Promise.all([requirePageUser(), params]);
   const { batch, canTeach } = await classForPage(id, user);
   const student = isLearnerRole(user.role);
-  if (await inExam(user)) return <Empty title="Lectures are closed during your exam">They open again as soon as you submit.</Empty>;
+  await backToExam(user);
 
   const one = { id, name: batch.name };
   const [{ list }, sections, teachableClasses] = await Promise.all([

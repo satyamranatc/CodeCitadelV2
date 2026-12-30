@@ -6,7 +6,7 @@ import { Choices, Empty, PageHeader } from "@/components/ui";
 import { connectDb } from "@/lib/db";
 import { isLearnerRole } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
-import { inExam } from "@/server/community";
+import { backToExam } from "@/server/community";
 import { lecturesFor, syllabusSectionsFor } from "@/server/lectures";
 
 export const metadata: Metadata = { title: "Lectures" };
@@ -17,7 +17,7 @@ export default async function LecturesPage({ searchParams }: PageProps<"/lecture
   if (!student && !teaches) redirect("/dashboard");
   await connectDb();
   const art = <RoadArt name="browser" />;
-  if (await inExam(user)) return <><PageHeader title="Lectures" art={art} /><Empty title="Lectures are closed during your exam">They open again as soon as you submit.</Empty></>;
+  await backToExam(user);
   const [{ classes, allClasses, list }, sp] = await Promise.all([lecturesFor(user), searchParams]), on = classes.find((c) => c.id === sp.class)?.id ?? "", shown = on ? list.filter((l) => l.classId === on) : list;
   const sections = teaches ? await syllabusSectionsFor(allClasses) : {}, names = allClasses.map(({ id, name }) => ({ id, name }));
   return (

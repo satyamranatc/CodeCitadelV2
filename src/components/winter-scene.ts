@@ -1,13 +1,14 @@
 import {
   AdditiveBlending, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
   InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, NormalBlending, Object3D,
-  PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3,
+  PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, type Texture, Vector2, Vector3,
   WebGLRenderer,
 } from "three";
 import {
   createPetalSeeds, createPetalWake, evaluateCamera, evaluatePetal, stepPetalWake,
   type PetalSeed, type PetalWake, type SakuraView, type WindNode,
 } from "@/lib/sakura-physics";
+import { keepPace, over, plantCherry, sheet } from "./cherry-tree";
 
 const PETALS_ATLAS = "/sakura/petals-atlas.webp?v=2";
 
@@ -24,15 +25,6 @@ function loadPetalAtlas(): Promise<HTMLImageElement> {
     });
   }
   return cachedAtlas;
-}
-
-function makeTexture(img: HTMLImageElement, maxAniso: number): Texture {
-  const tex = new Texture(img);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = Math.min(4, maxAniso);
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 /**
@@ -61,8 +53,7 @@ function createCurvedPetalGeometry(): BufferGeometry {
  */
 function createWinterPetalMaterial(atlas: Texture): ShaderMaterial {
   return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    ...over,
     side: DoubleSide,
     uniforms: {
       uAtlas: { value: atlas },
@@ -147,6 +138,7 @@ function createWinterPetalMaterial(atlas: Texture): ShaderMaterial {
         }
 
         if (tex.a < 0.015) discard;
+        tex.rgb /= tex.a; // The picture is stored multiplied by its alpha, so its edges carry no grey.
 
         vec3 N = gl_FrontFacing ? normalize(vWorldNormal) : -normalize(vWorldNormal);
         vec3 V = normalize(vViewDir);
@@ -161,9 +153,9 @@ function createWinterPetalMaterial(atlas: Texture): ShaderMaterial {
         // snowdrop ice-white, glacial sky-blue, and crisp cool periwinkle-silver.
         float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
         float detail = clamp((lum - 0.35) * 1.15 + 0.55, 0.35, 1.08);
-        vec3 snowdrop = vec3(0.84, 0.92, 1.0);
-        vec3 frostSky = vec3(0.47, 0.72, 0.99);
-        vec3 icePeriwinkle = vec3(0.60, 0.74, 0.99);
+        vec3 snowdrop = vec3(0.87, 0.91, 1.0);
+        vec3 frostSky = vec3(0.62, 0.71, 1.0);
+        vec3 icePeriwinkle = vec3(0.72, 0.78, 1.0);
         vec3 petalPalette = mix(mix(snowdrop, icePeriwinkle, tintMix), frostSky, smoothstep(0.32, 0.92, tintMix));
 
         vec3 base = petalPalette * detail;
@@ -176,7 +168,7 @@ function createWinterPetalMaterial(atlas: Texture): ShaderMaterial {
         }
 
         float outAlpha = tex.a * alphaIn * mix(0.96, 0.74, blur * 0.85);
-        gl_FragColor = vec4(lit, outAlpha);
+        gl_FragColor = vec4(lit * outAlpha, outAlpha);
       }
     `,
   });
@@ -212,7 +204,7 @@ function createFlakeSeeds(count: number): FlakeSeed[] {
   for (let i = 0; i < count; i++) {
     const layer: FlakeSeed["layer"] = i < farEnd ? "far" : i < midEnd ? "mid" : "fore";
     const r = (s: number) => hash(i + 1, s);
-    const kind = layer === "fore" ? (r(1) < 0.62 ? 2 : 0) : r(1) < 0.48 ? 0 : r(1) < 0.80 ? 1 : 2;
+    const kind = layer === "fore" ? 2 : r(1) < 0.13 ? 0 : r(1) < 0.2 ? 1 : 2; // Falling snow is mostly soft little clumps; a whole crystal is a rare find.
     const z =
       layer === "far"
         ? -2.8 - r(2) * 1.8
@@ -221,10 +213,10 @@ function createFlakeSeeds(count: number): FlakeSeed[] {
           : 2.3 + r(2) * 1.9;
     const size =
       layer === "far"
-        ? 0.13 + r(3) * 0.11
+        ? 0.05 + r(3) * 0.05
         : layer === "mid"
-          ? 0.19 + r(3) * 0.18
-          : 0.42 + r(3) * 0.38;
+          ? (kind === 2 ? 0.07 + r(3) * r(14) * 0.13 : 0.15 + r(3) * 0.12)
+          : 0.2 + r(3) * 0.26;
 
     out.push({
       x0: (r(4) - 0.48) * 17.5,
@@ -296,10 +288,10 @@ function createSnowflakeMaterial(): ShaderMaterial {
         float sparkle = 0.0;
 
         if (kind > 1.5 || blur > 0.55) {
-          float core = smoothstep(1.0, 0.12, r);
-          float rim = smoothstep(0.95, 0.58, r) * smoothstep(0.28, 0.65, r) * 0.25;
-          mask = pow(core, 1.65) + rim;
-          sparkle = smoothstep(0.45, 0.0, r) * 0.35;
+          // No two clumps are alike: the edge bulges in and out, and the lower side lies in blue shade.
+          float way = atan(p.y, p.x), bulge = 0.10 * sin(way * 3.0 + tint * 40.0) + 0.07 * sin(way * 5.0 + tint * 90.0);
+          mask = smoothstep(0.86 + bulge, mix(0.42, 0.05, blur) + bulge, r);
+          sparkle = smoothstep(-0.5, 0.75, p.y + p.x * -0.4) * mask;
         } else {
           float a = atan(p.y, p.x);
           float sector = 3.14159265 / 3.0;
@@ -329,8 +321,8 @@ function createSnowflakeMaterial(): ShaderMaterial {
 
         if (mask < 0.015) discard;
 
-        vec3 colLight = mix(vec3(0.47, 0.69, 0.98), vec3(0.62, 0.75, 0.99), tint);
-        colLight = mix(colLight, vec3(0.92, 0.96, 1.0), sparkle * 0.55);
+        vec3 colLight = mix(vec3(0.58, 0.68, 0.98), vec3(0.68, 0.75, 1.0), tint);
+        colLight = mix(colLight, vec3(0.90, 0.935, 1.0), sparkle * 0.8);
 
         vec3 colDark = mix(vec3(0.84, 0.93, 1.0), vec3(0.97, 0.99, 1.0), tint * 0.6 + sparkle * 0.4);
         vec3 col = mix(colLight, colDark, uDark);
@@ -345,9 +337,7 @@ function createSnowflakeMaterial(): ShaderMaterial {
 /** Cool winter morning volumetric sunlight shafts & frosty glow under the floating CodeCitadel. */
 function createWinterSkyMaterial(): ShaderMaterial {
   return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: NormalBlending,
+    ...over,
     uniforms: {
       uTime: { value: 0 },
       uProgress: { value: 0 },
@@ -367,6 +357,8 @@ function createWinterSkyMaterial(): ShaderMaterial {
       varying vec2 vUv;
 
       void main() {
+        // A grain finer than one step of colour: without it this faint light shows as rings.
+        float grain = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
         vec2 origin = vec2(-0.08 + uProgress * 0.08, 1.08);
         vec2 d = vUv - origin;
         float dist = length(d);
@@ -384,11 +376,11 @@ function createWinterSkyMaterial(): ShaderMaterial {
         if (uDark < 0.5) {
           vec3 tint = mix(vec3(0.73, 0.86, 1.0), vec3(0.84, 0.92, 1.0), shafts);
           float alpha = shafts * cone * 0.095 + frostMist * 0.115 + citadelAura * 0.14 + bottomLeftMist * 0.11;
-          gl_FragColor = vec4(tint, alpha);
+          gl_FragColor = vec4(tint * alpha, alpha) + grain;
         } else {
           vec3 tint = mix(vec3(0.24, 0.46, 0.88), vec3(0.54, 0.78, 1.0), shafts);
           float alpha = shafts * cone * 0.12 + frostMist * 0.10 + citadelAura * 0.16 + bottomLeftMist * 0.10;
-          gl_FragColor = vec4(tint, alpha);
+          gl_FragColor = vec4(tint * alpha, alpha) + grain;
         }
       }
     `,
@@ -614,6 +606,7 @@ export async function startWinter(
   frontCanvas: HTMLCanvasElement,
   host: HTMLElement,
   view: SakuraView,
+  treeBox: HTMLElement,
   onReady: () => void,
   onLost: () => void,
 ): Promise<() => void> {
@@ -632,8 +625,8 @@ export async function startWinter(
   const frontScene = new Scene();
   const camera = new PerspectiveCamera(38, 16 / 9, 0.2, 60);
 
-  const texAtlasBack = makeTexture(imgAtlas, backRenderer.capabilities.getMaxAnisotropy());
-  const texAtlasFront = makeTexture(imgAtlas, frontRenderer.capabilities.getMaxAnisotropy());
+  const texAtlasBack = sheet(imgAtlas);
+  const texAtlasFront = sheet(imgAtlas);
 
   // 1. Cool winter morning volumetric sunlight & Citadel frost halo (back scene)
   const skyGeo = new PlaneGeometry(1, 1);
@@ -651,7 +644,7 @@ export async function startWinter(
   backScene.add(motesPoints);
 
   // 3. True 3D curved Winter Flower Petals (same scroll & orbital choreography as Sakura)
-  const allPetalSeeds = createPetalSeeds(isSmall ? 64 : 104);
+  const allPetalSeeds = createPetalSeeds(isSmall ? 24 : 40);
   const backPetalSeeds = allPetalSeeds.filter((s) => s.layer === "back");
   const frontPetalSeeds = allPetalSeeds.filter((s) => s.layer === "front");
 
@@ -663,7 +656,7 @@ export async function startWinter(
   frontScene.add(frontPetals.mesh);
 
   // 4. 3D Crystalline Snowflakes (6-fold dendritic crystals, star plates & soft bokeh snow)
-  const allFlakeSeeds = createFlakeSeeds(isSmall ? 60 : 108);
+  const allFlakeSeeds = createFlakeSeeds(isSmall ? 130 : 280);
   const backFlakeSeeds = allFlakeSeeds.filter((s) => s.layer !== "fore");
   const frontFlakeSeeds = allFlakeSeeds.filter((s) => s.layer === "fore");
 
@@ -689,7 +682,10 @@ export async function startWinter(
     camera.updateProjectionMatrix();
     backRenderer.setSize(r.width, r.height, false);
     frontRenderer.setSize(r.width, r.height, false);
+    tree?.place();
   };
+  // The cherry tree stands in front of all this, in the same canvas.
+  const tree = await plantCherry(backRenderer, host, treeBox, "winter", { small: window.innerWidth < 768 });
   const sizeWatch = new ResizeObserver(resize);
   sizeWatch.observe(host);
   resize();
@@ -704,6 +700,7 @@ export async function startWinter(
     backFlakes.mat.uniforms.uDark!.value = isDark;
     frontFlakes.mat.uniforms.uDark!.value = isDark;
     windRibbon.mat.uniforms.uDark!.value = isDark;
+    tree.dark(isDark === 1);
   };
   syncTheme();
   const themeWatch = new MutationObserver(syncTheme);
@@ -883,7 +880,7 @@ export async function startWinter(
       rig.mesh.setMatrixAt(i, dummy.matrix);
 
       const blur = isFore ? MathUtils.clamp((s.z + wake.oz - 2.0) / 2.2, 0.25, 0.92) : s.layer === "far" ? 0.22 : 0.04;
-      const edgeFade = MathUtils.smoothstep(Math.abs(y), 6.0, 4.7);
+      const edgeFade = 1 - MathUtils.smoothstep(Math.abs(y), 4.7, 6);
       arr[i * 4] = s.alpha * edgeFade;
       arr[i * 4 + 1] = blur;
     }
@@ -893,11 +890,12 @@ export async function startWinter(
     rig.mat.uniforms.uTime!.value = t;
   };
 
+  const pace = keepPace(dpr, (sharp) => { backRenderer.setPixelRatio(sharp); frontRenderer.setPixelRatio(sharp); resize(); }, tree.plain);
   let frame = 0, last = 0, time = 0, smoothP = view.progress, smoothBreeze = view.breeze, shown = false, visible = true;
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); // The first picture can carry a time from just before `last`.
     last = now;
     time += dt;
 
@@ -924,7 +922,9 @@ export async function startWinter(
     updateFlakeLayer(frontFlakes, dt, time, smoothP, smoothBreeze, aspectScaleX);
 
     backRenderer.render(backScene, camera);
+    tree.draw(dt, view.breeze);
     frontRenderer.render(frontScene, camera);
+    pace(dt);
     if (!shown) {
       shown = true;
       onReady();
@@ -963,6 +963,7 @@ export async function startWinter(
     seen.disconnect();
     sizeWatch.disconnect();
     themeWatch.disconnect();
+    tree.dispose();
     [skyGeo, motes.geo, backPetalGeo, frontPetalGeo, backFlakeGeo, frontFlakeGeo, windRibbon.geo].forEach((g) => g.dispose());
     [skyMat, motes.mat, backPetals.mat, frontPetals.mat, backFlakes.mat, frontFlakes.mat, windRibbon.mat].forEach((m) => m.dispose());
     [texAtlasBack, texAtlasFront].forEach((t) => t.dispose());

@@ -1,7 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { ARCHITECT_EMAIL } from "@/lib/admins";
-import { Post, RateLimit, ReflectionConfig, ReflectionRun, User } from "@/lib/models";
+import { Notice, Post, RateLimit, ReflectionConfig, ReflectionRun, Reply, User } from "@/lib/models";
 import {
   disableReflectionRun,
   generateReflection,
@@ -145,4 +145,26 @@ test("prevents duplicate scheduled publications and respects the enable toggle",
   const second = await runScheduledReflection();
   expect(second).toBeNull();
   expect(await Post.countDocuments({ kind: "reflection" })).toBe(1);
+});
+
+test("a draft whose post couldn't be made waits for another try", async () => {
+  const run = await generateReflection({ publish: false, triggeredBy: "admin" }), id = run!.id;
+  const broken = vi.spyOn(Post, "create").mockRejectedValueOnce(new Error("database away") as never);
+  await expect(publishPendingReflection(id)).rejects.toThrow("database away"); broken.mockRestore();
+  expect(await ReflectionRun.findById(id).lean()).toMatchObject({ status: "pending", publishedAt: null });
+  expect((await publishPendingReflection(id))!.postId).toBeTruthy(); expect(await Post.countDocuments({ kind: "reflection" })).toBe(1);
+});
+
+test("taking one down takes everything about it along, and a refused one stays as it is", async () => {
+  const run = await generateReflection({ publish: true, triggeredBy: "admin" }), post = run!.postId!;
+  await Post.create({ author: architectId, text: "", plain: true, repost: post } as object); await Reply.create({ post, author: architectId, text: "Good one" } as object); await Notice.create({ to: architectId, from: architectId, kind: "like", post, at: new Date() } as object);
+  expect((await disableReflectionRun(run!.id))!.status).toBe("disabled");
+  expect([await Post.countDocuments({ repost: post }), await Reply.countDocuments({ post }), await Notice.countDocuments({ post })]).toEqual([0, 0, 0]);
+  mockAiResponse = null; const failed = await generateReflection({ publish: true, triggeredBy: "schedule" }); expect(failed!.status).toBe("failed"); expect((await disableReflectionRun(failed!.id))!.status).toBe("failed");
+});
+
+test("a bad day at the AI is not tried again all day long", async () => {
+  await saveReflectionConfig({ enabled: true, moderationMode: false, maxPerDay: 1, minGapHours: 18 }, architectId); mockAiResponse = null;
+  for (let i = 0; i < 9; i++) { await RateLimit.deleteMany({}); await runScheduledReflection(); }
+  expect(await ReflectionRun.countDocuments({ status: "failed" })).toBe(5);
 });

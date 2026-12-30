@@ -33,6 +33,14 @@ export function unfold(l: Lesson, given?: Given): Lesson {
   return { ...l, beats };
 }
 
+/** The steps of a lesson in a few words each, in order, as far as they fit. */
+function stepsOf(l: Lesson, room: number) { let out = ""; for (const [i, b] of l.beats.entries()) { const words = b.quick ? "" : firstWords(plainWords(b.text || b.say), 56).replace(/[.:]$/, ""), next = words && `${out && "; "}${i + 1}. ${words}`; if (out.length + next.length > room) break; out += next; } return out; }
+const LOOKS_LIKE: Partial<Record<Show["kind"], string>> = { map: "a mind map", model: "a 3D model they can hold", run: "an algorithm, step by step", code: "code", table: "a table", words: "a few lines of text" };
+/** What stands on the board while somebody asks, so that "this" and "the second step" mean something. */
+export function sceneFor(l: Lesson, at: number, most: number): string { const n = Math.min(at, l.beats.length - 1), said = `It is at step ${n + 1}, which says: ${plainWords(l.beats[n]?.text || l.beats[n]?.say || "").slice(0, 260)}`, head = `A lesson called "${l.title}" (${LOOKS_LIKE[showAt(l, n)?.kind ?? "draw"] ?? "a drawing"}). `; return `${head}${said} All steps: ${stepsOf(l, Math.max(0, most - head.length - said.length - 14))}`.slice(0, most); }
+/** What a lesson leaves behind in the talk once the board is gone. */
+export const toldIn = (l: Lesson, most: number) => `(taught this at the board: "${l.title}". ${stepsOf(l, most - l.title.length - 40)})`.slice(0, most);
+
 /* ---- Words ---- */
 /** Without the marks that our notes are written with. */
 export const plainWords = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[`*]{1,3}([^`*]+)[`*]{1,3}/g, "$1").replace(/(^|[^\w])_{1,3}([^_]+)_{1,3}(?!\w)/g, "$1$2").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();

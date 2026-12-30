@@ -11,7 +11,7 @@ import { Button, cx } from "./ui";
 
 /** What every activity is given. `sight` is null without a camera, and then fingers on the screen do the same. */
 export interface PlayProps { sight: SightEngine | null; room: RefObject<Room | null>; at: (d: Dot) => { x: number; y: number }; /** Said out loud when it is over. */ tell: (words: string) => void; close: () => void }
-export const CARD = "pointer-events-auto w-full rounded-3xl border border-line bg-surface/95 p-4 text-ink shadow-sm backdrop-blur-md sm:p-5";
+export const CARD = "pointer-events-auto w-full rounded-3xl border border-line bg-surface/95 p-4 text-ink shadow-sm sm:p-5";
 
 /** Calls back with every look at the camera's picture, for as long as it is on the page. */
 export function useSight(sight: SightEngine | null, look: (s: Sight, at: number) => void) {
@@ -29,7 +29,7 @@ export function FingerCard({ check, sight, onPick, head }: { check: FingerCheck;
   return (
     <section aria-label="Question" className={CARD}>
       {head}<p className="font-medium text-balance">{check.question}</p>{check.code && <pre className="mt-2 overflow-x-auto rounded-xl bg-sunken p-3 text-sm">{check.code}</pre>}
-      <ol className="mt-3 grid gap-2 sm:grid-cols-2">{check.options.map((o, i) => {
+      <ol className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{check.options.map((o, i) => {
         const right = picked !== null && i === check.right, wrong = picked === i && !right, on = held === i + 1;
         return <li key={i}><button type="button" disabled={picked !== null} onClick={() => pick(i)} className={cx("relative flex min-h-12 w-full items-center gap-3 overflow-hidden rounded-xl border px-3 py-2 text-left", right ? "border-brand bg-brand-soft font-medium" : wrong ? "border-danger bg-danger-soft" : on ? "border-brand" : "border-line bg-surface hover:border-brand")}>
           {on && <span key={held} aria-hidden style={{ animationDuration: `${HOLD}ms` }} className="absolute inset-0 origin-left animate-[held_linear_both] bg-brand-soft" />}
@@ -65,7 +65,7 @@ export function CatchWords({ sight, room, at, tell, close }: PlayProps) {
   useEffect(() => {
     if (!running || !round) return; let frame = 0, last = performance.now(), next = 0, id = 0, lane = 0; const end = last + CATCH_SECONDS * 1000;
     const tick = (now: number) => {
-      frame = requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000), h = innerHeight; last = now;
+      frame = requestAnimationFrame(tick); const dt = Math.min(0.05, Math.max(now - last, 0) / 1000), h = innerHeight; last = now;
       if (now > next && live.current.length < 6) {
         next = now + 1150; const right = Math.random() < 0.58, shown = new Set(live.current.map((f) => f.word)), word = mixed(right ? round.right : round.wrong).find((w) => !shown.has(w)); lane = (lane + 1 + Math.floor(Math.random() * 3)) % 5;
         if (word) { live.current = [...live.current, { id: id++, word, right, x: 0.14 + lane * 0.18, y: 70, speed: h * (0.13 + Math.random() * 0.06) }]; setItems(live.current); }

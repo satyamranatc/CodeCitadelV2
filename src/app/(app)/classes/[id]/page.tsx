@@ -52,7 +52,7 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
     !canTeach && newInClass(user.id, id, posts.find((p) => !p.liveMeta)?.createdAt),
   ]);
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
       <div className="space-y-5">
         {/* A newer one makes it a new one, so a page left open says it again. */fresh && <SawClass key={String(posts[0]!._id)} id={id} />}
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}

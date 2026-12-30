@@ -25,7 +25,7 @@ export interface Seen {
   phase: "stage" | "search" | "aim" | "here";
   line: string; tall: string; /** Out of sight to the left (-1) or right (1). */ away: -1 | 0 | 1; /** The phone doesn't know where it is. */ lost: boolean;
 }
-interface Parts { canvas: HTMLCanvasElement; video: HTMLVideoElement; /** Stays on the screen in AR. */ overlay: HTMLElement; /** Fingers land here. */ pad: HTMLElement; bubble: HTMLElement; /** Two marks that show what the hands would do. */ rings?: HTMLElement | null; /** A phone where words cover the lower half, so it stands higher. */ high?: boolean; /** Nothing by itself, for people who asked for less motion. */ gentle: boolean; tell: (s: Seen) => void; onLost: () => void }
+interface Parts { canvas: HTMLCanvasElement; video: HTMLVideoElement; /** Stays on the screen in AR. */ overlay: HTMLElement; /** Fingers land here. */ pad: HTMLElement; bubble: HTMLElement; /** Two marks that show what the hands would do. */ rings?: HTMLElement | null; /** A phone where words cover the lower half, so it stands higher. */ high?: boolean; /** Nothing by itself, for people who asked for less motion. */ gentle: boolean; tell: (s: Seen) => void; onLost: () => void; /** The browser gives the drawing back. The room has to be made again. */ onBack?: () => void }
 
 const pick = <X,>(list: readonly X[]) => list[Math.floor(Math.random() * list.length)]!, UP = new Vector3(0, 1, 0), EYES = 0.57;
 const HEIGHT = 1.35, BITS = 40, PORTAL = 0.6;
@@ -35,7 +35,7 @@ const STAGE = 2.05, PALM = 0.62;
 export interface Perch { x: number; y: number; tall: number }
 
 /** Aethria's room. It starts on the page's own stage, and the same Aethria can then walk into the real one. */
-export function openRoom({ canvas, video, overlay, pad, bubble, rings = null, gentle, tell, onLost, high = false }: Parts) {
+export function openRoom({ canvas, video, overlay, pad, bubble, rings = null, gentle, tell, onLost, onBack, high = false }: Parts) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0, 0); renderer.toneMapping = NeutralToneMapping; renderer.localClippingEnabled = true; renderer.shadowMap.enabled = true; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType("local");
   const scene = new Scene(), camera = new PerspectiveCamera(38, 1, 0.05, 40), far = makeFar(), floor = new Plane(new Vector3(0, 1, 0), 0), owned: { dispose(): void }[] = [], keep = <X extends { dispose(): void }>(x: X) => { owned.push(x); return x; };
@@ -230,26 +230,40 @@ export function openRoom({ canvas, video, overlay, pad, bubble, rings = null, ge
   let stream: MediaStream | null = null, heading: number | null = null; const turned = new Quaternion(), e3 = new Euler(), flatBack = new Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), Z = new Vector3(0, 0, 1);
   const felt = (e: DeviceOrientationEvent) => {
     if (e.alpha === null || e.beta === null || e.gamma === null) return; const r = MathUtils.degToRad;
-    turned.setFromEuler(e3.set(r(e.beta), r(e.alpha), -r(e.gamma), "YXZ")).multiply(flatBack).multiply(q.setFromAxisAngle(Z, -r(screen.orientation?.angle ?? 0)));
+    turned.setFromEuler(e3.set(r(e.beta), r(e.alpha), -r(e.gamma), "YXZ")).multiply(flatBack).multiply(q.setFromAxisAngle(Z, -r(screen.orientation?.angle ?? Number(window.orientation ?? 0))));
     if (heading === null) { v.set(0, 0, -1).applyQuaternion(turned); if (Math.hypot(v.x, v.z) < 0.25) v.set(0, 1, 0).applyQuaternion(turned); heading = Math.atan2(-v.x, -v.z); } turned.premultiply(q.setFromAxisAngle(UP, -heading));
   };
   const small = document.createElement("canvas"); small.width = small.height = 8; const brush = small.getContext("2d", { willReadFrequently: true }); let nextLight = 0;
   /** How bright the camera's picture is, so that Aethria is not a lamp in a dark room. */
   const readLight = () => { try { brush!.drawImage(video, 0, 0, 8, 8); const d = brush!.getImageData(0, 0, 8, 8).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i]! * 0.3 + d[i + 1]! * 0.6 + d[i + 2]! * 0.1; dim = clamp(0.35 + (sum / 64 / 255) * 1.35, 0.4, 1.2); } catch { /* The usual light. */ } };
+  /** Asks for a camera. Thirty pictures a second are enough, and keep a phone cool. */
+  let wanted: MediaTrackConstraints | null = null, away = -1e9;
+  const cameraFor = (video: MediaTrackConstraints) => { if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("no camera here", "NotSupportedError"); wanted = { ...video, frameRate: { ideal: 30 } }; return navigator.mediaDevices.getUserMedia({ audio: false, video: wanted }); };
+  const film = (s: MediaStream) => { stream = s; video.srcObject = s; void video.play().catch(() => { /* It starts by itself once there is a picture. */ }); s.getVideoTracks()[0]?.addEventListener("ended", () => { if (stream !== s) return; if (document.hidden || performance.now() - away < 4000) void refilm(s); else void leave(); }); };
+  /** Phones take the camera away while another app is open or the screen is locked. Coming back, the same view goes on. */
+  async function refilm(old: MediaStream) {
+    if (document.hidden || stream !== old || !wanted) return; old.getTracks().forEach((t) => t.stop());
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: wanted }); if (disposed || stream !== old) { s.getTracks().forEach((t) => t.stop()); return; } film(s); } catch { if (stream === old) void leave(); }
+  }
+  const seenAgain = () => {
+    if (document.hidden) return; away = performance.now(); const s = stream, t = s?.getVideoTracks()[0]; if (!s || !t) return; if (t.readyState === "ended") { void refilm(s); return; }
+    void video.play().catch(() => { /* Tried again below. */ }); const at = video.currentTime; setTimeout(() => { if (stream === s && !document.hidden && (t.muted || video.paused || video.currentTime === at)) void refilm(s); }, 1500);
+  };
+  document.addEventListener("visibilitychange", seenAgain);
   async function enterCamera() {
     const ask = (typeof DeviceOrientationEvent === "undefined" ? undefined : DeviceOrientationEvent) as (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> }) | undefined;
     // iPhones want to be asked about motion in the very moment of the tap, before the camera.
     const motion = ask?.requestPermission?.().catch(() => "denied");
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } }); await motion;
+    const s = await cameraFor({ facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }); await motion;
     if (disposed) { s.getTracks().forEach((t) => t.stop()); return; }
-    stream = s; video.srcObject = s; void video.play().catch(() => { /* It starts by itself once there is a picture. */ }); heading = null; turned.setFromEuler(e3.set(-0.5, 0, 0, "YXZ")); addEventListener("deviceorientation", felt);
-    s.getVideoTracks()[0]?.addEventListener("ended", () => leave()); at.set(0, 0, 0); without = 1; sizeTo = size = SIZE.usual; set({ way: "camera" }); resize(); lookForFloor();
+    film(s); heading = null; turned.setFromEuler(e3.set(-0.5, 0, 0, "YXZ")); addEventListener("deviceorientation", felt);
+    at.set(0, 0, 0); without = 1; sizeTo = size = SIZE.usual; set({ way: "camera" }); resize(); lookForFloor();
   }
   /** The front camera, as a mirror. Aethria comes up beside you and stays there. */
   async function enterMirror() {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const s = await cameraFor({ facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } });
     if (disposed) { s.getTracks().forEach((t) => t.stop()); return; }
-    stream = s; video.srcObject = s; void video.play().catch(() => { /* It starts by itself once there is a picture. */ }); s.getVideoTracks()[0]?.addEventListener("ended", () => leave());
+    film(s);
     sizeTo = size = SIZE.usual; orbitTo.yaw = orbit.yaw = 0; orbitTo.pitch = orbit.pitch = 0.1; aim.set(0, 0, 0); at.set(0, 0, 0); set({ way: "mirror" }); resize(); letIn();
   }
   /** Back on the page. */
@@ -434,7 +448,7 @@ export function openRoom({ canvas, video, overlay, pad, bubble, rings = null, ge
     renderer.render(scene, camera);
   }
   video.addEventListener("resize", resize); resize(); setTier(); play("wave"); renderer.setAnimationLoop(frame);
-  const lostGl = (e: Event) => { e.preventDefault(); renderer.setAnimationLoop(null); onLost(); }; canvas.addEventListener("webglcontextlost", lostGl);
+  const lostGl = (e: Event) => { e.preventDefault(); renderer.setAnimationLoop(null); onLost(); }, foundGl = () => onBack?.(); canvas.addEventListener("webglcontextlost", lostGl); canvas.addEventListener("webglcontextrestored", foundGl);
 
   const api = {
     enterXR, enterCamera, enterMirror, leave,
@@ -484,7 +498,7 @@ export function openRoom({ canvas, video, overlay, pad, bubble, rings = null, ge
     again() { if (seen.way === "studio" || gone) return; burst(24, 0.5, 1.2, 1.4); chime("poof"); without = 1; lookForFloor(); },
     comeHere() { if (gone || held || seen.phase !== "here" || act?.name === "arrive") return; v.copy(eye).sub(at); v.y = 0; const d = v.length(), to = eye.clone(); way.set(0, 0, -1).transformDirection(lens().matrixWorld); way.y = 0; if (way.lengthSq() < 0.01) return; to.addScaledVector(way.normalize(), Math.max(1.1, size * 1.6)); to.y = Number.isFinite(lowest) ? lowest : at.y; if (d < 0.2) return; asked = true; go(to); chime("mend"); },
     dispose() {
-      disposed = true; person.dispose(); parts.clear(); clearTimeout(pressed); video.removeEventListener("resize", resize); magic.dispose(); renderer.setAnimationLoop(null); if (session) void session.end().catch(() => {}); stream?.getTracks().forEach((t) => t.stop()); video.srcObject = null; removeEventListener("deviceorientation", felt); watch.disconnect(); canvas.removeEventListener("webglcontextlost", lostGl);
+      disposed = true; person.dispose(); parts.clear(); clearTimeout(pressed); video.removeEventListener("resize", resize); magic.dispose(); renderer.setAnimationLoop(null); if (session) void session.end().catch(() => {}); stream?.getTracks().forEach((t) => t.stop()); video.srcObject = null; removeEventListener("deviceorientation", felt); watch.disconnect(); canvas.removeEventListener("webglcontextlost", lostGl); canvas.removeEventListener("webglcontextrestored", foundGl); document.removeEventListener("visibilitychange", seenAgain);
       pad.removeEventListener("pointerdown", down); pad.removeEventListener("pointermove", move); pad.removeEventListener("pointerup", up); pad.removeEventListener("pointercancel", up); pad.removeEventListener("wheel", wheel);
       body.dispose(); bits.dispose(); guess.dispose(); farMap?.dispose(); sun.shadow.map?.dispose(); owned.forEach((x) => x.dispose()); renderer.dispose();
     },

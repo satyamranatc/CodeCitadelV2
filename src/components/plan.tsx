@@ -161,7 +161,7 @@ function DayEditor({ classId, change, pending, plan, day, after, part, trigger }
   return (
     <Modal wide title={day ? "Edit this class" : "Add a class"} trigger={trigger}>{(close) => (
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; change(() => saveDay({ ...f, id: classId, day: day?.id, after, points: f.points!.split("\n") }), close); }}>
-        <div className="grid gap-5 sm:grid-cols-2"><Field label="Topic"><input name="title" required maxLength={160} defaultValue={day?.title} className="field" /></Field><Field label="Part of the course"><input name="part" maxLength={120} defaultValue={part} list="plan-parts" className="field" /></Field></div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2"><Field label="Topic"><input name="title" required maxLength={160} defaultValue={day?.title} className="field" /></Field><Field label="Part of the course"><input name="part" maxLength={120} defaultValue={part} list="plan-parts" className="field" /></Field></div>
         <datalist id="plan-parts">{[...new Set(plan.days.map((d) => d.part))].filter(Boolean).map((p) => <option key={p} value={p} />)}</datalist>
         <Field label="What students can do after it"><input name="goal" maxLength={300} defaultValue={day?.goal} className="field" /></Field>
         <Field label="What you will cover" hint="One point on each line. Four or five fit in 45 minutes."><textarea name="points" rows={5} defaultValue={day?.points.join("\n")} className="field" /></Field>
@@ -192,10 +192,10 @@ export function AddPlan({ classId, choices }: { classId: string; choices: PlanCh
   return (
     <section>
       <h2>Add a syllabus</h2><p className="mt-1 mb-5 max-w-[62ch] text-muted">Each one is planned class by class, 45 minutes at a time, for complete beginners. You can change anything after adding it.</p>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {choices.map((c) => <li key={c.key}><Modal wide title={c.name} trigger={<button type="button" className="lift flex h-full w-full flex-col rounded-2xl border border-line bg-surface p-5 text-left"><span className="text-xl font-semibold [font-stretch:110%]">{c.name}</span><span className="mt-1 flex-1 text-muted">{c.about}</span><span className="num mt-5 flex items-center justify-between font-medium text-brand-strong">{c.days} classes<ArrowRight className="size-5" /></span></button>}>{(close) => <>
           <p className="num text-muted">{c.days} classes of 45 minutes. With five classes a week, about {Math.ceil(c.days / 5)} weeks.</p>
-          <div className="mt-5 space-y-5">{c.parts.map((p) => <div key={p.name}><h3 className="text-base!">{p.name}</h3><ul className="mt-1.5 grid list-disc gap-x-8 gap-y-1 pl-5 text-muted marker:text-brand sm:grid-cols-2">{p.titles.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
+          <div className="mt-5 space-y-5">{c.parts.map((p) => <div key={p.name}><h3 className="text-base!">{p.name}</h3><ul className="mt-1.5 grid grid-cols-1 list-disc gap-x-8 gap-y-1 pl-5 text-muted marker:text-brand sm:grid-cols-2">{p.titles.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
           <div className="sticky bottom-0 -mx-5 mt-6 border-t border-line bg-surface px-5 py-4 sm:-mx-7 sm:-mb-7 sm:px-7"><Button disabled={pending} onClick={() => run(() => startPlan({ id: classId, key: c.key }), close)}>Add this syllabus</Button></div>
         </>}</Modal></li>)}
         <li><Modal title="Write your own syllabus" trigger={<button type="button" className="lift flex h-full w-full flex-col rounded-2xl border border-dashed border-line-strong p-5 text-left"><span className="text-xl font-semibold [font-stretch:110%]">Write your own</span><span className="mt-1 flex-1 text-muted">For any other subject. Type one topic for each class.</span><span className="mt-5 flex items-center justify-between font-medium text-brand-strong">Start<Plus className="size-5" /></span></button>}>{(close) => (

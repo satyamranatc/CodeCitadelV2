@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/components/link";
 import { ChevronLeft } from "@/components/icons";
+import { FindTopic } from "@/components/notes-find";
 import { NotesRoad } from "@/components/notes-progress";
 import { RoadArt } from "@/components/roadmap-art";
-import { isReady, listOf, LOOKS, notesFor, SUBJECTS } from "@/lib/notes";
+import { exampleOf, isReady, listOf, LOOKS, notesFor, SUBJECTS } from "@/lib/notes";
 import { bodyFor } from "@/lib/notes-body";
 import { crumbs, JsonLd, PERSON, seo } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -33,6 +34,7 @@ export default async function SubjectNotes({ params }: PageProps<"/notes/[subjec
           : isReady(s) ? `${s.chapters.length} chapters that start ${s.slug === "java-advanced" ? "right after OOP and end where Spring Boot begins" : "from zero and go all the way to interview questions"}. Each idea comes with an everyday example, a drawing, and ${s.slug === "sql" ? "queries" : s.slug === "excel" ? "the exact clicks" : s.slug === "tally" ? "the exact keys" : s.slug === "power-bi-dax" ? "formulas" : s.slug === "networking" || s.slug === "git" ? "commands" : "code"}${["sql", "python", "java-advanced", "pandas"].includes(s.slug) ? " you can run on the page" : s.slug === "pyspark" ? " to paste into a free notebook" : s.slug === "networking" || s.slug === "git" ? " to try on your own computer" : s.slug === "excel" ? ", shown on real screenshots" : s.slug === "tally" ? " to press" : " to read along with"}.`
           : `${s.chapters.length} chapters, in the order they make sense. The notes are coming soon. Until then, this shows what each chapter will cover.`}</p>
       </div><RoadArt name={LOOKS[s.slug]![0]} className="size-44 shrink-0 max-md:hidden lg:size-52" /></header>
+      <FindTopic subject={s.slug} name={s.name} example={exampleOf(s)} className="mt-6 max-w-xl" />
       <NotesRoad subject={s.slug} name={s.name} stops={s.chapters.map((c) => ({ slug: c.slug, title: c.title, about: c.about, part: c.part, topics: c.covers.length, guides: c.guides?.length ?? 0, minutes: bodyFor(s.slug, c.slug)?.minutes ?? 0 }))} />
       <JsonLd graph={[crumbs([["Home", "/"], ["Notes", "/notes"], [s.name, `/notes/${s.slug}`]]), ...(s.slug === "devops" ? [{ "@type": "CollectionPage", "@id": `${SITE_URL}/notes/devops#page`, url: `${SITE_URL}/notes/devops`, name: "DevOps notes", inLanguage: "en-IN", author: PERSON }] : [])]} />
     </div>

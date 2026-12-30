@@ -21,12 +21,12 @@ export interface Board { title: string; points: string[]; code: string }
 export interface FingerCheck { question: string; code?: string; options: string[]; right: number; why: string }
 export interface CompanionTurn { who: "you" | "aethria"; text: string }
 export interface CompanionReply {
-  /** What the student said, as it was understood. */ heard: string;
+  /** What the student said, as it was understood. */ heard: string; /** What is in a picture they showed, so that the talk can go on about it. */ saw: string;
   reply: string; /** The same for the voice, with Hindi in its own letters. */ say: string;
   act: Gesture; board: Board | null; /** What goes on the large board, beat by beat. */ lesson: { title: string; beats: Beat[] } | null; check: FingerCheck | null; /** Chapters in Notes about this. */ read: { path: string; title: string; subject: string }[];
 }
 /** As much of the talk as Aethria needs to follow it. The server takes no more than this. */
-export const RECALL = 8, TURN_CHARS = 700, ASK_CHARS = 1500, SCENE_CHARS = 500;
+export const RECALL = 12, TURN_CHARS = 700, ASK_CHARS = 1500, SCENE_CHARS = 900;
 export const recentTurns = (turns: CompanionTurn[]) => turns.slice(-RECALL).map((t) => ({ who: t.who, text: t.text.slice(0, TURN_CHARS) }));
 
 /** Tells Whisper what it is about to hear, so that names and terms are written the way they are here. */

@@ -9,7 +9,7 @@ import {
   type ReportKind,
 } from "@/server/management-ops";
 
-export const metadata: Metadata = { title: "Reports · Academic Management" };
+export const metadata: Metadata = { title: "Reports" };
 
 export default async function ManagementReportsPage({
   searchParams,

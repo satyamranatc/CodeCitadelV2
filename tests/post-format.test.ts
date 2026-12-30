@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { extractFirstLink, hasFormattingSyntax, safeHttpUrl, tokenizeInline } from "@/lib/post-format";
+import { cutCaption, extractFirstLink, hasFormattingSyntax, plainWords, safeHttpUrl, tokenizeInline } from "@/lib/post-format";
 
 describe("Community rich caption formatting", () => {
   test("parses **bold**, *bold*, ==highlight==, `code`, #tags, and links cleanly", () => {
@@ -56,5 +56,28 @@ describe("Community rich caption formatting", () => {
       { type: "text", value: ":not_a_logo:" },
     ]);
     expect(hasFormattingSyntax("Shipped :citadel:")).toBe(true);
+  });
+});
+
+describe("Links and long captions", () => {
+  const label = (text: string) => tokenizeInline(text).flatMap((t) => (t.type === "link" ? [t.label] : []))[0];
+  test("a link can't pretend to lead somewhere else", () => {
+    expect(label("[google.com](https://evil.example/login)")).toBe("evil.example/login");
+    expect(label("[https://www.codecitadel.in/exams](https://evil.example)")).toBe("evil.example/");
+    expect(label("[codecitadel.in](https://www.codecitadel.in/demo)")).toBe("codecitadel.in");
+    expect(label("[github.com/me](https://gist.github.com/me)")).toBe("github.com/me");
+    expect(label("[My site](https://evil.example)")).toBe("My site");
+    expect(label("[Node.js notes](https://nodejs.org)")).toBe("Node.js notes");
+  });
+  test("the words alone have no signs in them", () => {
+    expect(plainWords("**Hi** ==all== :py: see [my app](https://a.example), `npm i`")).toBe("Hi all see my app, npm i");
+    expect(plainWords("2 * 3 = 6")).toBe("2 * 3 = 6");
+  });
+  test("a long caption never ends inside a link, something bold or a word", () => {
+    expect(cutCaption("short", 480)).toBe("short");
+    expect(cutCaption(`${"word ".repeat(20)}`, 52)).toBe(`${"word ".repeat(10).trim()}…`);
+    expect(cutCaption(`Look at [my portfolio](https://a.example/a/long/one) now`, 20)).toBe("Look at…");
+    expect(cutCaption(`Read **all of this part** first`, 12)).toBe("Read…");
+    expect(cutCaption("a".repeat(600), 480)).toBe(`${"a".repeat(480)}…`);
   });
 });

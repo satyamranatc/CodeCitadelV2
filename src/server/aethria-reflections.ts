@@ -6,7 +6,7 @@ import { askGroq, groqConfigured } from "@/lib/ai";
 import { badWord } from "@/lib/clean-words";
 import { connectDb } from "@/lib/db";
 import { dayKey } from "@/lib/format";
-import { OUR_POST, Post, ReflectionConfig, ReflectionRun, Reply, User } from "@/lib/models";
+import { Notice, OUR_POST, Post, ReflectionConfig, ReflectionRun, Reply, User } from "@/lib/models";
 import { PICK, type PickType } from "@/lib/picks";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -379,8 +379,9 @@ Write an original reflection in "${DOMAIN_META[domain].name}" inspired by this $
 
   const modIssues = [...check.issues];
   if (check.ok) {
-    const safe = !badWord(`${title} ${reflection} ${connection} ${question}`) && Boolean(await checkAgain(`${title}\n\n${reflection}`, false).catch(() => false));
-    if (!safe) modIssues.push("Did not pass community safety moderation.");
+    const safe = !badWord(`${title} ${reflection} ${connection} ${question}`) && (await checkAgain([title, reflection, connection, question].filter(Boolean).join("\n\n"), false).catch(() => null));
+    if (safe === null) modIssues.push("The AI that checks posts was busy, so this one wasn't checked. Make it again.");
+    else if (!safe) modIssues.push("Did not pass community safety moderation.");
   }
 
   if (modIssues.length > 0) {
@@ -469,8 +470,11 @@ export async function publishPendingReflection(runId: string): Promise<Reflectio
     ...(claimed.question && { question: claimed.question }),
   };
 
-  const me = await ensureAethria();
-  const postId = await publishReflectionPost(me, meta, claimed.reflection, claimed.tags ?? []);
+  // If the post can't be made, the draft waits for another try. It would otherwise count as published with nothing to read.
+  const postId = await ensureAethria().then((me) => publishReflectionPost(me, meta, claimed.reflection, claimed.tags ?? [])).catch(async (err) => {
+    await ReflectionRun.updateOne({ _id: runId, status: "published" }, { $set: { status: "pending", publishedAt: null } }).catch(() => {});
+    throw err;
+  });
   const updated = await ReflectionRun.findByIdAndUpdate(
     runId,
     { $set: { postId } },
@@ -486,11 +490,13 @@ export async function disableReflectionRun(runId: string): Promise<ReflectionRun
   const existing = await ReflectionRun.findById(runId).lean<ReflectionRunDoc>();
   if (!existing) return null;
 
+  // One that failed or was refused was never up, so there is nothing to take down.
+  if (existing.status !== "pending" && existing.status !== "published") return toRunView(existing);
   if (existing.postId) {
-    await Promise.all([
-      Post.deleteOne({ _id: existing.postId, kind: "reflection" }),
-      Reply.deleteMany({ post: existing.postId }),
-    ]);
+    const post = String(existing.postId);
+    await Post.deleteOne({ _id: post, kind: "reflection" });
+    // The same goes with it as with any post that is deleted: comments, news about it, and reposts of nothing.
+    await Promise.all([Post.deleteMany({ repost: post, plain: true }), Reply.deleteMany({ post }), Notice.deleteMany({ post })]);
   }
   const nextStatus: ReflectionRunStatus = existing.status === "pending" ? "rejected" : "disabled";
   const updated = await ReflectionRun.findByIdAndUpdate(
@@ -501,6 +507,7 @@ export async function disableReflectionRun(runId: string): Promise<ReflectionRun
   return updated ? toRunView(updated) : null;
 }
 
+const MOST_TRIES = 5;
 /**
  * Idempotent scheduled runner called from `aethriaRound()`.
  * Respects enable toggle, maxPerDay, minGapHours, moderation mode, and distributed lock.
@@ -519,6 +526,10 @@ export async function runScheduledReflection(): Promise<string | null> {
 
   const todayCount = recent.filter((r) => dayKey(new Date(r.createdAt)) === day).length;
   if (todayCount >= config.maxPerDay) return null;
+
+  // What fails or is refused doesn't count for the day, but it isn't tried all day long either: every try costs AI calls that lessons need too.
+  const tries = await ReflectionRun.countDocuments({ triggeredBy: "schedule", status: { $in: ["failed", "rejected"] }, createdAt: { $gt: new Date(Date.now() - 86_400_000) } });
+  if (tries >= MOST_TRIES) return null;
 
   const latest = recent[0];
   if (latest && Date.now() - +new Date(latest.createdAt) < config.minGapHours * 3_600_000) return null;

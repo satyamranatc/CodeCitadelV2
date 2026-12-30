@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RoadArt } from "@/components/roadmap-art";
 import { notFound, redirect } from "next/navigation";
-import { CareerClosed, Points, ScoreRing, ScoreRow, Todo } from "@/components/career-bits";
+import { Points, ScoreRing, ScoreRow, Todo } from "@/components/career-bits";
 import { ProgressChart, QuestionChart } from "@/components/career-charts";
 import { ActionButton } from "@/components/client";
 import { PrintButton } from "@/components/print-button";
@@ -17,7 +17,6 @@ const Fact = ({ label, value, note }: { label: string; value: string; note: stri
 const Note = ({ title, children }: { title: string; children: React.ReactNode }) => children ? <div><h3 className="text-sm! text-muted">{title}</h3><p className="mt-0.5 whitespace-pre-wrap">{children}</p></div> : null;
 export default async function InterviewReport({ params }: PageProps<"/career/interview/[id]">) {
   const user = await openCareer(), { id } = await params;
-  if (!user) return <CareerClosed />;
   const d = await interviewFor(user, id);
   if (!d) notFound();
   const r = d.report;
@@ -37,11 +36,11 @@ export default async function InterviewReport({ params }: PageProps<"/career/int
     <>
       <PageHeader title={`${d.role} interview`} art={<RoadArt name="bubble" />} lead={`${LEVELS[levelOf(d.level)].name} level, ${LANGS[d.lang ?? "english"].name}, ${FOCUS[d.focus].name.toLowerCase()}, ${fmtDate(d.createdAt)}, ${turns.length} of ${plural(d.length, "question")} answered`}><PrintButton /><LinkButton href={`/career/interview${d.resume ? `?resume=${d.resume}` : ""}`} className="print:hidden">Practise again</LinkButton></PageHeader>
       {d.status === "left" && <p className="mb-6 rounded-xl bg-danger-soft px-5 py-3.5 text-danger"><span className="font-semibold">Incomplete.</span> This interview ended early, so it isn&rsquo;t counted in your progress.</p>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-6">
           <Panel className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:gap-8 sm:p-7"><ScoreRing score={r.overall} /><div><p className="text-lg">{r.summary}</p>{last && <p className="mt-2 text-muted">{change === 0 ? "The same score as last time." : `${Math.abs(change)} ${change > 0 ? "higher" : "lower"} than last time.`}</p>}</div></Panel>
           <dl className="grid grid-cols-2 gap-3 xl:grid-cols-5"><Fact label="Answered" value={`${turns.filter((t) => t.answer).length} of ${d.length}`} note="questions" /><Fact label="Speaking speed" value={pace ? `${pace.perMinute}` : "–"} note={pace ? "words a minute" : "Answers were typed"} /><Fact label="Eyes on screen" value={here.eyes === null ? "–" : `${here.eyes}%`} note={here.eyes === null ? "Camera was off" : "of the time"} /><Fact label="Left the page" value={here.known ? `${here.left}` : "–"} note={!here.known ? "Not tracked" : here.left ? `${here.away} seconds away` : "Stayed throughout"} /><Fact label="Warnings" value={here.known ? `${here.warned}` : "–"} note="for eyes, face or company" /></dl>
-          <div className="grid gap-6 xl:grid-cols-2"><Panel className="p-5 sm:p-6"><h2 className="mb-1">Score by question</h2><p className="mb-5 text-sm text-muted">Out of 10. Choose a bar to read that answer.</p><QuestionChart turns={turns.map((t) => ({ topic: t.topic, score: t.score!, followUp: t.followUp }))} /></Panel>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2"><Panel className="p-5 sm:p-6"><h2 className="mb-1">Score by question</h2><p className="mb-5 text-sm text-muted">Out of 10. Choose a bar to read that answer.</p><QuestionChart turns={turns.map((t) => ({ topic: t.topic, score: t.score!, followUp: t.followUp }))} /></Panel>
             <Panel className="p-5 sm:p-6"><h2 className="mb-1">Your progress</h2>{past.length > 1 ? <><p className="mb-5 text-sm text-muted">Overall score, out of 100, in your last {past.length} interviews.</p><ProgressChart rows={past} now={id} /></> : <p className="mt-2 text-muted">Finish one more interview to see how your score moves.</p>}</Panel></div>
           {r.improve.length > 0 && <Panel className="p-5 sm:p-7"><h2 className="mb-5">Work on these</h2><Todo items={r.improve} /></Panel>}
           <section><h2 className="mb-4">Question by question</h2><Panel className="overflow-hidden">{turns.map((t, i) => (

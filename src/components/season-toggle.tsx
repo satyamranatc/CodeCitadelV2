@@ -82,7 +82,7 @@ export function SeasonToggle({
       aria-label={nextLabel}
       title={nextLabel}
       className={cx(
-        "absolute right-3.5 bottom-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/18 px-2.5 py-1 text-xs font-medium text-white/90 backdrop-blur-xs transition-[background-color,transform] hover:bg-black/30 active:scale-95 print:hidden",
+        "absolute right-3.5 bottom-3.5 z-20 after:absolute after:-inset-x-2 after:-inset-y-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/18 px-2.5 py-1 text-xs font-medium text-white/90 backdrop-blur-xs transition-[background-color,transform] hover:bg-black/30 active:scale-95 print:hidden",
         className,
       )}
     >

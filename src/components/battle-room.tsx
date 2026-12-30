@@ -107,7 +107,7 @@ function LogicTurn({ q, id, at, shut, late, solved, code, type, landed, picker, 
     setShown({ rows, sent }); landed(battle, passed === total);
   };
   return (
-    <div inert={shut && !late} className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+    <div inert={shut && !late} className="grid grid-cols-1 min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
       <Panel aria-label="Question" className="overflow-y-auto p-5">
         <div className="mb-5">{picker}</div>
         <div aria-live="polite">{late ? <p className="mb-5 rounded-xl bg-gold-soft p-4 font-medium text-gold">Time is up. Counting the answers.</p> : busy ? <p className="mb-5 rounded-xl bg-sunken p-4">Running your program</p> : shown && <div className="mb-6"><p className="mb-3 font-medium">{shown.rows.every((r) => r.pass) ? (shown.sent ? "Every test passed" : "The examples work. Submit it to count.") : `${shown.rows.filter((r) => r.pass).length} of ${plural(shown.rows.length, "test")} passed`}</p><TestResults fresh rows={shown.rows} /></div>}</div>

@@ -49,7 +49,7 @@ export function PacketPlay() {
     const put = (x: number, y: number) => block.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      const dt = Math.min((now - last) / 1000, 0.05); last = now;
+      const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); last = now;
       if (s.wait > 0) { s.wait -= dt * 1000; if (s.wait > 0) return; if (s.at === "site") { s.at = "you"; s.wait = 250; block.style.opacity = "0"; put(spot.you.x, spot.you.y - spot.you.tall); return; } }
       block.style.opacity = "1";
       if (!s.to) {

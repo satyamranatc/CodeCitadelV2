@@ -13,7 +13,7 @@ export function ExamAnalytics({ examId, rows, stats, passMarks, total, watched }
   const left = rows.filter((r) => r.leaves > 0 || r.band !== "low").sort((a, b) => b.leaves - a.leaves || Number(b.band === "high") - Number(a.band === "high"));
   const pass = total ? Math.round((passMarks / total) * 100) : 0;
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Panel className="p-5 sm:p-6"><h2>Class average</h2>
         {avg === null ? <p className="mt-3 text-muted">The average shows here once the answers are marked.</p> : <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-5"><Ring value={avg} className="size-36"><strong className="block text-4xl font-semibold">{avg}%</strong></Ring>
           <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-4">{([["Passed", `${passed} of ${done.length}`], ["Pass mark", `${pass}%`], ["Highest", `${Math.round(Math.max(...percents))}%`], ["Lowest", `${Math.round(Math.min(...percents))}%`]] as const).map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="num text-xl font-semibold whitespace-nowrap">{v}</dd></div>)}</dl></div>}
@@ -29,7 +29,7 @@ export function ExamAnalytics({ examId, rows, stats, passMarks, total, watched }
       </Panel>
       {watched && <Panel className="p-5 sm:p-6 lg:col-span-2"><div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><h2>Monitoring</h2><Link href={`/exams/${examId}/monitor`} className="font-medium text-brand-strong underline underline-offset-4">Open the full monitor</Link></div>
         {!left.length ? <p className="mt-2 text-muted">Nobody left the exam, and nothing else needs a look.</p> : <><p className="text-muted">{plural(rows.filter((r) => r.leaves > 0).length, "student")} left the exam at least once. These are signs to check, not proof.</p>
-          <ul className="mt-3 grid gap-x-10 sm:grid-cols-2">{left.slice(0, 8).map((r) => <li key={r.id} className="border-t border-line"><Link href={`/attempts/${r.id}`} className="flex min-h-12 items-center gap-3 py-2 hover:text-brand-strong"><span className="min-w-0 flex-1 truncate font-medium">{r.name}</span><span className="text-sm text-muted">{r.reason === "left" ? `Ended, left more than ${MAX_LEAVES} times` : r.leaves ? `Left ${plural(r.leaves, "time")}` : "Other activity"}</span>{r.band !== "low" && <Badge tone={r.band === "high" ? "danger" : "warn"}>{r.band === "high" ? "High" : "Medium"}</Badge>}</Link></li>)}</ul>
+          <ul className="mt-3 grid grid-cols-1 gap-x-10 sm:grid-cols-2">{left.slice(0, 8).map((r) => <li key={r.id} className="border-t border-line"><Link href={`/attempts/${r.id}`} className="flex min-h-12 items-center gap-3 py-2 hover:text-brand-strong"><span className="min-w-0 flex-1 truncate font-medium">{r.name}</span><span className="text-sm text-muted">{r.reason === "left" ? `Ended, left more than ${MAX_LEAVES} times` : r.leaves ? `Left ${plural(r.leaves, "time")}` : "Other activity"}</span>{r.band !== "low" && <Badge tone={r.band === "high" ? "danger" : "warn"}>{r.band === "high" ? "High" : "Medium"}</Badge>}</Link></li>)}</ul>
           {left.length > 8 && <p className="mt-3 text-sm text-muted">And {left.length - 8} more in the full monitor.</p>}</>}
       </Panel>}
     </div>

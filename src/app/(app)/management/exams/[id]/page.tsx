@@ -5,7 +5,7 @@ import { isManagementRole, roleLabel } from "@/lib/rbac";
 import { requirePagePermission } from "@/lib/session";
 import { getManagementExamDetail } from "@/server/management-ops";
 
-export const metadata: Metadata = { title: "Exam Report Card · Academic Management" };
+export const metadata: Metadata = { title: "Exam report" };
 
 export default async function ManagementExamDetailPage({
   params,

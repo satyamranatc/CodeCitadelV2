@@ -42,12 +42,12 @@ export function DsaPlayer({ toy, python, java }: { toy: Toy; python: Code; java:
           </div>
           <div className="border-t border-line px-4 py-3 sm:px-5">
             <input type="range" min={0} max={last} value={at} onChange={(e) => go(Number(e.target.value))} aria-label="Step" aria-valuetext={`Step ${at + 1} of ${steps.length}`} className="block h-6 w-full accent-brand" />
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex items-center gap-2 max-[22.5rem]:gap-1">
               <Button variant="secondary" aria-label="Step back" className="size-11 shrink-0 px-0" disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft aria-hidden /></Button>
-              <Button className="min-w-24" onClick={() => { if (playing) { setPlaying(false); return; } if (at === last) setAt(0); setPlaying(true); }}>{playing ? <svg viewBox="0 0 24 24" className="size-4.5" fill="currentColor" aria-hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg> : at === last ? <RefreshCw aria-hidden className="size-4.5" /> : <Play aria-hidden className="size-4.5" />}{playing ? "Pause" : at === last ? "Again" : "Play"}</Button>
+              <Button className="min-w-24 max-[22.5rem]:min-w-0" onClick={() => { if (playing) { setPlaying(false); return; } if (at === last) setAt(0); setPlaying(true); }}>{playing ? <svg viewBox="0 0 24 24" className="size-4.5" fill="currentColor" aria-hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg> : at === last ? <RefreshCw aria-hidden className="size-4.5" /> : <Play aria-hidden className="size-4.5" />}{playing ? "Pause" : at === last ? "Again" : "Play"}</Button>
               <Button variant="secondary" aria-label="Next step" className="size-11 shrink-0 px-0" disabled={at === last} onClick={() => go(at + 1)}><ChevronRight aria-hidden /></Button>
               <span className="num ml-auto text-sm whitespace-nowrap text-muted">{at + 1} of {steps.length}</span>
-              <button type="button" onClick={() => setSpeed((speed + 1) % SPEEDS.length)} aria-label={`Speed: ${SPEEDS[speed]![0]}. Press to change.`} className="min-h-11 rounded-xl px-2.5 text-sm font-medium text-brand-strong hover:bg-sunken">{SPEEDS[speed]![0]}</button>
+              <button type="button" onClick={() => setSpeed((speed + 1) % SPEEDS.length)} aria-label={`Speed: ${SPEEDS[speed]![0]}. Press to change.`} className="min-h-11 rounded-xl px-2.5 max-[22.5rem]:px-1.5 text-sm font-medium text-brand-strong hover:bg-sunken">{SPEEDS[speed]![0]}</button>
             </div>
           </div>
         </div>

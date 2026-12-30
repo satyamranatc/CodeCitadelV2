@@ -4,7 +4,7 @@ import { ActionButton, CopyButton } from "@/components/client";
 import { Film } from "@/components/icons";
 import { RoadArt } from "@/components/roadmap-art";
 import { SavedRecordings } from "@/components/saved-recordings";
-import { buttonClass, Empty, List, PageHeader, Row, Section } from "@/components/ui";
+import { Badge, buttonClass, Empty, PageHeader, Panel } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
 import { type Trouble, YOUTUBE_BACK, YOUTUBE_PATH, youtubeReady } from "@/lib/youtube";
@@ -45,18 +45,22 @@ export default async function YouTubePage({ searchParams }: PageProps<"/admin/yo
       <Empty title="Connect your channel" action={<Connect>Connect YouTube</Connect>}>Google asks you once. CodeCitadel may then add videos and see which channel it is. It can’t change or delete your videos, and it never sees your password.</Empty>
     </div>
   );
-  const channel = "channel" in now ? now.channel : null, broken = "trouble" in now ? now.trouble : null;
+  const channel = "channel" in now ? now.channel : null, broken = "trouble" in now ? now.trouble : null, say = why ?? broken;
   return (
-    <div className="max-w-3xl">{head(channel ? "Your channel is connected. Finished class recordings upload here as Unlisted." : "Your channel needs a look.")}
-      {(why ?? broken) && <Trouble why={(why ?? broken)!} />}
-      {channel && !channel.long && <p role="alert" className="mb-5 rounded-2xl bg-gold-soft px-5 py-4"><strong className="font-semibold">Videos over 15 minutes aren’t allowed yet.</strong> A whole class is longer. Confirm your phone number at <a href="https://www.youtube.com/verify" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-strong underline">youtube.com/verify</a>, then open this page again.</p>}
-      <Section title="Channel">
-        <List><Row lead={<span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Film className="size-5" aria-hidden /></span>}
-          title={<a href={`https://www.youtube.com/channel/${encodeURIComponent(link.channel)}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{channel?.title ?? link.title}</a>}
-          sub={[channel ? "Works" : "Not working", channel?.long && "long videos allowed", `connected ${fmtDateTime(link.at)}`].filter(Boolean).join(", ")}
-          end={<ActionButton action={disconnectYouTube} variant="quiet" size="sm" confirm={{ title: "Disconnect YouTube?", body: "New recordings can’t go to your channel until you connect again. Videos that are there stay there.", cta: "Disconnect" }}>Disconnect</ActionButton>} /></List>
-      </Section>
-      <div className="mt-5"><Connect quiet>{channel ? "Choose another channel" : "Connect again"}</Connect></div>
+    <div className="max-w-3xl">{head(channel ? "Your live classes go to your channel and into Lectures from here." : "Your channel needs a look.")}
+      {say && <Trouble why={say} />}
+      {channel && !channel.long && <p role="alert" className="mb-5 rounded-2xl bg-gold-soft px-5 py-4"><strong className="font-semibold">Videos over 15 minutes aren’t allowed yet.</strong> A whole class is longer. Confirm your phone number at <a href="https://www.youtube.com/verify" target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">youtube.com/verify</a>, then open this page again.</p>}
+      <Panel className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Film className="size-5" aria-hidden /></span>
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-lg!"><a href={`https://www.youtube.com/channel/${encodeURIComponent(link.channel)}`} target="_blank" rel="noopener noreferrer" className="break-words hover:underline">{channel?.title ?? link.title}</a><Badge tone={channel ? "brand" : "danger"}>{channel ? "Connected" : "Not working"}</Badge></h2>
+          <p className="mt-0.5 text-sm text-muted">Since {fmtDateTime(link.at)}. New videos are Unlisted: only people with the link can open them.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1 max-sm:w-full">
+          <Connect quiet={Boolean(channel)}>{channel ? "Change channel" : "Connect again"}</Connect>
+          <ActionButton action={disconnectYouTube} variant="quiet" confirm={{ title: "Disconnect YouTube?", body: "New recordings can’t go to your channel until you connect again. Videos that are there stay there.", cta: "Disconnect" }}>Disconnect</ActionButton>
+        </div>
+      </Panel>
       <SavedRecordings youtubeConnected={Boolean(channel)} className="mt-10" />
     </div>
   );

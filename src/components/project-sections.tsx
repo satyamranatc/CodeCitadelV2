@@ -153,7 +153,7 @@ export function ProjectSectionForm({
       trigger={children}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Section name" hint="e.g. React, Backend, Full Stack, AI">
             <input
               className="field"
@@ -210,7 +210,7 @@ export function ProjectSectionForm({
           </div>
         </fieldset>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Card tags (optional)" hint="Comma-separated pills shown on the card (up to 6).">
             <input
               className="field"
@@ -351,7 +351,7 @@ export function ProjectSectionsGrid({
           No dynamic project sections yet. Add a section like <strong>React</strong> or <strong>Backend</strong>.
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sections.map((sec, idx) => {
             const style = ACCENT_STYLES[sec.accent] ?? ACCENT_STYLES.indigo;
             const active = activeSlug === sec.slug;
@@ -445,7 +445,7 @@ export function ProjectSectionsGrid({
                       <ProjectSectionForm key={JSON.stringify(sec)} section={sec} subjects={subjects}>
                         <button
                           type="button"
-                          className="min-h-8 rounded-lg px-2 font-medium text-brand-strong hover:bg-brand-soft"
+                          className="tap min-h-8 rounded-lg px-2 font-medium text-brand-strong hover:bg-brand-soft"
                         >
                           Edit
                         </button>

@@ -14,7 +14,7 @@ export function EnquiryEditor({ value, kind: start = "student", trigger }: { val
     <Modal title={value ? "Change this enquiry" : "Add an enquiry"} trigger={trigger}>{(close) => (
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); run(() => saveEnquiry({ ...f, id: value?.id ?? "", kind }), close); }}>
         <div role="group" aria-label="Who is asking?" className="flex rounded-xl bg-sunken p-1">{([["student", "A student", Users], ["company", "A company", Briefcase]] as const).map(([k, label, I]) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={cx("flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg font-medium", k === kind ? "bg-surface text-ink shadow-xs" : "text-muted")}><I aria-hidden className="size-4.5" />{label}</button>)}</div>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label={firm ? "Company" : "Class or college"}><input className="field" name="classOrSchool" required maxLength={150} defaultValue={value?.place} /></Field>
           <Field label={firm ? "Person to call" : "Name"}><input className="field" name="name" required maxLength={100} defaultValue={value?.name} /></Field>
           <Field label="Phone number"><input className="field" name="contactNumber" type="tel" required defaultValue={value?.phone} /></Field>
@@ -22,7 +22,7 @@ export function EnquiryEditor({ value, kind: start = "student", trigger }: { val
           {firm && <><Field label="Hiring for"><input className="field" name="roles" maxLength={200} defaultValue={value?.roles} placeholder="Python developer, data analyst" /></Field><Field label="Openings (optional)"><input className="field" name="openings" type="number" min={1} max={5000} defaultValue={value?.openings ?? ""} /></Field></>}
         </div>
         <Field label={firm ? "What they need (optional)" : "What they want to learn (optional)"}><textarea className="field" name="message" rows={2} maxLength={500} defaultValue={value?.message} /></Field>
-        <div className="grid gap-5 sm:grid-cols-[10rem_1fr]"><Field label="Status"><select className="field" name="status" defaultValue={value?.status ?? "pending"}>{STATUS.map(([s, t]) => <option key={s} value={s}>{t}</option>)}</select></Field><Field label="Notes from the call"><input className="field" name="adminNotes" maxLength={1000} defaultValue={value?.notes} /></Field></div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-[10rem_1fr]"><Field label="Status"><select className="field" name="status" defaultValue={value?.status ?? "pending"}>{STATUS.map(([s, t]) => <option key={s} value={s}>{t}</option>)}</select></Field><Field label="Notes from the call"><input className="field" name="adminNotes" maxLength={1000} defaultValue={value?.notes} /></Field></div>
         <div className="flex justify-end gap-2"><Button variant="quiet" onClick={close}>Cancel</Button><Button type="submit" disabled={pending}>{pending ? "Saving" : value ? "Save" : "Add"}</Button></div>
       </form>
     )}</Modal>

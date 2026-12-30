@@ -7,7 +7,7 @@ import { connectDb } from "@/lib/db";
 import { requirePageUser } from "@/lib/session";
 import { getReflectionConfig, listReflectionRuns, loadTeacherRecommendations } from "@/server/aethria-reflections";
 
-export const metadata: Metadata = { title: "Aethria Insights" };
+export const metadata: Metadata = { title: "Aethria insights" };
 
 export default async function AdminAethriaPage() {
   await requirePageUser("admin", "management", "management_plus");
@@ -21,12 +21,12 @@ export default async function AdminAethriaPage() {
   return (
     <>
       <PageHeader
-        title="Aethria Insights"
+        title="Aethria insights"
         art={<RoadArt name="books" />}
-        lead="Configure, preview, and audit Aethria’s “Ideas Worth Thinking About” reflections without affecting her regular posts or comments."
+        lead="Short thoughts she writes for the community, about things teachers recommend."
       >
         <LinkButton variant="secondary" href="/community?tab=ideas">
-          Open Ideas feed
+          See them in the community
         </LinkButton>
       </PageHeader>
       <AethriaInsightsAdmin

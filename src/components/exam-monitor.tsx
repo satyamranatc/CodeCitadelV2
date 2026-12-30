@@ -31,7 +31,7 @@ export function ExamMonitor({ examId, initial }: { examId: string; initial: Moni
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><Facts items={[["Writing now", writing.length], ["Submitted", rows.length - writing.length], ["Need a look", rows.filter((r) => r.band !== "low").length]]} />
         <p className={cx("text-sm", error ? "text-danger" : "text-muted")} role="status">{error ? "Updates paused, reconnecting" : "Updates every 5 seconds"}</p></div>
       {data.monitoring === "off" && <p className="mb-6 rounded-lg bg-warn-soft px-4 py-3 text-warn">Monitoring is off for this exam. You can see progress, but no activity is recorded.</p>}
-      <div ref={top} className="grid scroll-mt-28 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
+      <div ref={top} className="grid grid-cols-1 scroll-mt-28 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
         <Panel className="overflow-hidden"><ul>{rows.map((r) => {
           const last = r.events.findLast((e) => e.weight > 0), [tone, label] = BAND[r.band];
           return <li key={r.id} className="border-t border-line first:border-0"><button onClick={() => choose(r.id)} aria-pressed={r === chosen} className={cx("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 text-left sm:grid-cols-[minmax(0,1.3fr)_8rem_5rem_5.5rem]", r === chosen ? cx("sm:bg-brand-soft", pick && "bg-brand-soft") : "hover:bg-sunken")}>

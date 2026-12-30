@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- photos are already small, and private to members, so the public optimiser can't be used */
 import { Book, Bookmark, BookOpen, Briefcase, Check, ChevronLeft, ChevronRight, Code2, ExternalLink, Film, Flag, Heart, ImagePlus, Layers, Link2, Marker, Maximize, MessageCircle, MoreHorizontal, Pause, Play, Plus, Repeat, Trash2, Video, X, type Icon } from "./icons";
 import { useRouter } from "next/navigation";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { shrink, type Photo } from "@/lib/shrink";
@@ -13,7 +14,7 @@ import { videoOf } from "@/lib/courses";
 import { cleanLink, guessType, LIMIT, linkProblem, needsLink, PICK, PICKS, type PickMeta, type PickType } from "@/lib/picks";
 import { DOMAIN_META, extractReflectionBody, type ReflectionMeta } from "@/lib/reflections";
 import { inviteFor, kindFor, KINDS, PUBLIC_KINDS, tagsFor } from "@/lib/post-kinds";
-import { extractFirstLink, hasFormattingSyntax, MAX_POST_IMAGES, safeHttpUrl, tokenizeInline, youtubeId } from "@/lib/post-format";
+import { cutCaption, extractFirstLink, hasFormattingSyntax, MAX_POST_IMAGES, plainWords, safeHttpUrl, tokenizeInline, youtubeId } from "@/lib/post-format";
 import type { PostKind, Role, SocialLinks } from "@/lib/types";
 import { SOCIAL_ITEMS, SocialIcon } from "./social-links";
 import type { FeedPage, Person, PostView, Profile } from "@/server/community";
@@ -29,7 +30,7 @@ import Link from "./link";
 import { MentionBox } from "./mention-box";
 import { useLikeNudge } from "./use-like-nudge";
 import { Sparks } from "./sparks";
-import { Avatar, Badge, Button, buttonClass, cx, Empty, Field, Panel } from "./ui";
+import { Avatar, Badge, Button, buttonClass, cx, Field, Panel } from "./ui";
 
 export const profileOf = (p: Person) => (p.id ? `/community/people/${p.id}` : "/community");
 import { roleLabel } from "@/lib/rbac";
@@ -111,6 +112,8 @@ function send(file: File, to: { url: string; fields: Record<string, string> }, x
 const UNSENT = "unsent-post";
 interface Draft { text: string; mentions?: Mention[]; code: string | null; photos: Photo[]; clip?: Pick<Clip, "id" | "seconds"> | null; tags: string[]; kind: PostKind; group?: string }
 
+/** The small buttons over a post that is being written. */
+const TOOL = "inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-ink text-sm font-medium transition-colors hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong sm:min-h-9";
 function Compose({ name, face, role, group, start, lockedKind, canPostPlacement, placementSubjects = [], onPosted }: { name: string; face?: string; role?: Role; group?: string; start?: PostKind; lockedKind?: PostKind; canPostPlacement?: boolean; placementSubjects?: string[]; onPosted: (p: PostView) => void }) {
   const { pending, run } = useAction(), router = useRouter();
   const initialKind: PostKind = lockedKind ?? start ?? "talk";
@@ -257,7 +260,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
     <Panel className="p-4 transition-[border-color] focus-within:border-brand-mid sm:p-5">
       <form onSubmit={(e) => { e.preventDefault(); run(() => createPost({ kind, group, text, mentions: namedIn(text, names.current), code: code ?? "", tags, images: photos.length ? photos.map(({ data, width, height }) => ({ data, width, height })) : undefined, video: clip?.id, ...(isPlacement && { placement: { company, subject, link: applyLink } }) }).catch(keep), (p) => { if (p) { onPosted(p); router.refresh(); if (callsAethria(text)) void asked({ where: "post", id: p.id, href: `/community/${p.id}` }); } reset(); }); }}>
         {isPlacement && (
-          <div className="mb-4 grid gap-3 border-b border-line pb-4 sm:grid-cols-2">
+          <div className="mb-4 grid grid-cols-1 gap-3 border-b border-line pb-4 sm:grid-cols-2">
             <Field label="Company"><input className="field" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Which company is hiring?" /></Field>
             <Field label="Subject or skill"><input className="field" required list="placement-subjects" maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Python, Java, SQL" /></Field>
             <datalist id="placement-subjects">{placementSubjects.map((s) => <option key={s} value={s} />)}</datalist>
@@ -291,9 +294,9 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
           />
         </div>
         {open && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
-            <button type="button" title="Bold (**text** or Ctrl+B)" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSelection("**", "**", "bold text")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink transition-colors hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong">B<span className="font-medium">Bold</span></button>
-            <button type="button" title="Highlight (==text== or Ctrl+Shift+H)" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSelection("==", "==", "highlighted text")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-100/80 px-2.5 text-xs font-semibold text-[#1e1b4b] transition-colors hover:bg-amber-200/90 dark:border-amber-400/35 dark:bg-amber-400/20 dark:text-amber-100 dark:hover:bg-amber-400/30"><Marker className="size-3.5" aria-hidden />Highlight</button>
+          <div className="relative mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2.5">
+            <button type="button" title="Bold (Ctrl B)" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSelection("**", "**", "bold text")} className={cx(TOOL, "font-bold!")}>Bold</button>
+            <button type="button" title="Highlight (Ctrl Shift H)" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSelection("==", "==", "highlighted text")} className={TOOL}><Marker className="size-4 text-gold" aria-hidden />Highlight</button>
             <button type="button" aria-expanded={linkOpen} title="Add a link" onClick={() => {
               if (!linkOpen) {
                 const el = textareaRef.current;
@@ -301,17 +304,17 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
                 if (sel && !/^https?:\/\//i.test(sel)) setLinkLabel(sel);
               }
               setLinkOpen((v) => !v);
-            }} className={cx("inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors", linkOpen ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-ink hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong")}><Link2 className="size-3.5" aria-hidden />Add link</button>
+            }} className={cx(TOOL, linkOpen && "border-brand! bg-brand-soft text-brand-strong")}><Link2 className="size-4" aria-hidden />Link</button>
             <CommunityEmojiPicker onPick={insertToken} />
             {canFormatPreview && (
-              <button type="button" aria-pressed={preview} onClick={() => setPreview((v) => !v)} className={cx("ml-auto inline-flex min-h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors", preview ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{preview ? "Hide preview" : "Preview"}</button>
+              <button type="button" aria-pressed={preview} onClick={() => setPreview((v) => !v)} className={cx("ml-auto inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-9", preview ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-sunken hover:text-ink")}>{preview ? "Hide preview" : "Preview"}</button>
             )}
           </div>
         )}
         {open && linkOpen && (
-          <div className="mt-2.5 grid gap-2 rounded-xl border border-line bg-sunken/60 p-3 sm:grid-cols-[1fr_1.4fr_auto]">
-            <input className="field min-h-9! py-1.5! text-sm" maxLength={80} value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="Link text (optional)" aria-label="Link text" />
-            <input className="field min-h-9! py-1.5! text-sm" type="url" maxLength={400} value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertLink(); } }} placeholder="https://example.com" aria-label="Link URL" autoFocus />
+          <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border border-line bg-sunken/60 p-3 sm:grid-cols-[1fr_1.4fr_auto]">
+            <input className="field" maxLength={80} value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="Link text (optional)" aria-label="Link text" />
+            <input className="field" type="url" maxLength={400} value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertLink(); } }} placeholder="https://example.com" aria-label="Link" autoFocus />
             <div className="flex gap-1.5">
               <Button type="button" size="sm" onClick={insertLink}>Insert</Button>
               <Button type="button" size="sm" variant="quiet" onClick={() => setLinkOpen(false)}>Cancel</Button>
@@ -320,7 +323,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
         )}
         {open && preview && canFormatPreview && (
           <div className="mt-2.5 rounded-xl border border-line bg-sunken/40 px-4 py-3">
-            <p className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">Caption preview</p>
+            <p className="mb-1.5 text-sm font-medium text-muted">How it will look</p>
             <RichText text={text} mentions={namedIn(text, names.current)} />
           </div>
         )}
@@ -333,14 +336,14 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
               {photos.map((p, idx) => (
                 <div key={`${p.url}-${idx}`} className={cx("relative overflow-hidden rounded-xl bg-sunken", photos.length === 1 ? "max-h-96" : photos.length === 3 && idx === 0 ? "row-span-2 aspect-4/5" : "aspect-square")}>
                   <img src={p.url} alt={`Photo ${idx + 1} of ${photos.length}`} className="size-full object-cover" />
-                  <button type="button" aria-label={`Remove photo ${idx + 1}`} onClick={() => setPhotos((prev) => prev.filter((_, j) => j !== idx))} className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/75 text-white transition-transform hover:scale-105"><X className="size-3.5" /></button>
+                  <button type="button" aria-label={`Remove photo ${idx + 1}`} onClick={() => setPhotos((prev) => prev.filter((_, j) => j !== idx))} className="tap absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-[#020617]/75 text-white transition-transform hover:scale-105"><X className="size-4" /></button>
                 </div>
               ))}
             </div>
             {photos.length < MAX_POST_IMAGES && (
-              <div className="mt-2 flex items-center justify-between text-xs text-muted">
+              <div className="mt-2 flex min-h-11 items-center justify-between gap-3 text-sm text-muted">
                 <span>{photos.length} of {MAX_POST_IMAGES} photos added</span>
-                <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="inline-flex items-center gap-1 font-medium text-brand-strong hover:underline"><Plus className="size-3.5" aria-hidden />Add another photo</button>
+                <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="tap inline-flex items-center gap-1 font-medium text-brand-strong hover:underline"><Plus className="size-4" aria-hidden />Add another</button>
               </div>
             )}
           </div>
@@ -365,7 +368,7 @@ function Compose({ name, face, role, group, start, lockedKind, canPostPlacement,
           <input ref={films} type="file" accept="video/*" className="hidden" aria-label="Choose a video" onChange={(e) => { void film(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="quiet" size="sm" disabled={Boolean(clip && !clip.id)} onClick={() => films.current?.click()}><Video />Video</Button>
           <Button variant="quiet" size="sm" onClick={() => { setOpen(true); setCode(code ?? ""); }}><Code2 />Code</Button>
-          {open && <span className="ml-1 hidden min-w-0 truncate text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "**bold**, ==highlight==, @people, #topics"}</span>}
+          {open && <span className="ml-1 hidden min-w-0 truncate text-sm text-muted sm:inline">{clip ? "Up to 1 minute 30 seconds" : "Name people with @ and topics with #"}</span>}
           {text.length > 800 && <span className="num text-sm text-muted">{1000 - text.length}</span>}
           <Button type="submit" size="sm" className="ml-auto px-5!" disabled={pending || busy || Boolean(clip && !clip.id) || (!text.trim() && !code?.trim() && !photos.length && !clip) || (isPlacement && (!company.trim() || !subject.trim()))}>{pending ? "Checking" : isPlacement ? "Publish" : "Post"}</Button>
         </div>
@@ -426,9 +429,11 @@ function PickBox({ start, onPosted }: { start?: PickType; onPosted: (p: PostView
 
 const aKind = (t: PickType) => (t === "pdf" ? "a PDF" : `a ${PICK[t].name.toLowerCase()}`);
 
+/** For a topic that is no longer in the list. One old post must never take the whole page down. */
+const IDEA = { name: "Ideas", short: "Ideas" };
 /** Editorial card for Aethria's "Ideas Worth Thinking About" intellectual reflections. */
 function ReflectionView({ reflection, text }: { reflection: ReflectionMeta; text: string }) {
-  const domain = DOMAIN_META[reflection.domain];
+  const domain = DOMAIN_META[reflection.domain] ?? IDEA;
   const body = extractReflectionBody(text, reflection);
   const SourceIcon = reflection.sourceType !== "resource" && reflection.sourceType in PICK_ICON ? PICK_ICON[reflection.sourceType as PickType] : Book;
   const sourceLabel = reflection.sourceType !== "resource" && reflection.sourceType in PICK ? PICK[reflection.sourceType as PickType].name : "Resource";
@@ -439,11 +444,11 @@ function ReflectionView({ reflection, text }: { reflection: ReflectionMeta; text
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/community?tab=ideas&domain=${reflection.domain}`}
-            className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong transition-colors hover:bg-brand-soft/80"
+            className="tap inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand-strong transition-colors hover:bg-brand-pale"
           >
             <span>{domain.name}</span>
           </Link>
-          <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[0.72rem] font-medium text-muted">
+          <span className="text-sm text-muted">
             {reflection.label}
           </span>
         </div>
@@ -453,13 +458,13 @@ function ReflectionView({ reflection, text }: { reflection: ReflectionMeta; text
         <h2 className="text-[1.15rem]! leading-snug font-semibold tracking-tight text-ink sm:text-xl!">
           {reflection.title}
         </h2>
-        <div className="space-y-3 text-[0.97rem] leading-relaxed text-ink/90 whitespace-pre-line">
+        <div className="leading-relaxed break-words whitespace-pre-line">
           {body}
         </div>
         {reflection.question && (
           <div className="rounded-xl border-l-2 border-brand bg-brand-soft/45 px-3.5 py-2.5">
-            <p className="text-[0.72rem] font-semibold tracking-wide text-brand-strong uppercase">Question to consider</p>
-            <p className="mt-1 text-[0.94rem] leading-snug font-medium text-ink">{reflection.question}</p>
+            <p className="text-sm font-semibold text-brand-strong">Think about it</p>
+            <p className="mt-0.5 leading-snug font-medium text-ink">{reflection.question}</p>
           </div>
         )}
       </div>
@@ -470,24 +475,19 @@ function ReflectionView({ reflection, text }: { reflection: ReflectionMeta; text
             <SourceIcon className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted">
-              <span className="font-medium text-ink">{reflection.sourceTitle}</span>
-              <span aria-hidden> · </span>
-              <span>{sourceLabel}</span>
-            </p>
+            <p className="text-sm text-muted">{sourceLabel}: <span className="font-medium text-ink">{reflection.sourceTitle}</span></p>
             {reflection.connection && (
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">{reflection.connection}</p>
+              <p className="mt-0.5 text-sm leading-relaxed text-muted">{reflection.connection}</p>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+            <div className="mt-1 flex flex-wrap items-center gap-x-5 text-sm font-medium [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center sm:[&_a]:min-h-8">
               {reflection.sourcePostId && (
                 <Link href={`/community/${reflection.sourcePostId}`} className="text-brand-strong hover:underline">
-                  Explore recommendation
+                  See the recommendation
                 </Link>
               )}
               {safeExternal && (
-                <a href={safeExternal} target="_blank" rel="noopener noreferrer nofollow ugc" className="inline-flex items-center gap-1 text-brand-strong hover:underline">
-                  <span>Open source</span>
-                  <ExternalLink className="size-3.5" aria-hidden />
+                <a href={safeExternal} target="_blank" rel="noopener noreferrer nofollow ugc" className="gap-1 text-brand-strong hover:underline">
+                  Open it<ExternalLink className="size-4" aria-hidden />
                 </a>
               )}
               <Link href={`/community?tab=ideas&domain=${reflection.domain}`} className="text-muted hover:text-ink hover:underline">
@@ -570,14 +570,12 @@ function PhotoSlideshow({ photos, index, alt, onChange, onClose }: { photos: Non
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft" && photos.length > 1) { setPlaying(false); onChange((index - 1 + photos.length) % photos.length); }
+      if (e.key === "ArrowLeft" && photos.length > 1) { setPlaying(false); onChange((index - 1 + photos.length) % photos.length); }
       else if (e.key === "ArrowRight" && photos.length > 1) { setPlaying(false); onChange((index + 1) % photos.length); }
-      else if (e.key === " " && photos.length > 1) { e.preventDefault(); setPlaying((p) => !p); }
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [index, photos.length, onChange, onClose]);
+  }, [index, photos.length, onChange]);
 
   useEffect(() => {
     if (!playing || photos.length <= 1) return;
@@ -587,11 +585,10 @@ function PhotoSlideshow({ photos, index, alt, onChange, onClose }: { photos: Non
 
   const current = photos[index];
   if (!current) return null;
+  // Drawn over the whole page and not inside the post, so the page behind it stays still and the keyboard stays in here.
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Photo slideshow"
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 animate-[fade_180ms_ease-out] bg-[#050816]/94" /><Dialog.Content
+      aria-describedby={undefined}
       onClick={onClose}
       onTouchStart={(e) => { swipeX.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => {
@@ -600,13 +597,14 @@ function PhotoSlideshow({ photos, index, alt, onChange, onClose }: { photos: Non
         swipeX.current = null;
         if (Math.abs(dx) > 42) { setPlaying(false); step(dx < 0 ? 1 : -1); }
       }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#050816]/92 p-4 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-50 flex animate-[fade_180ms_ease-out] flex-col items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none sm:px-6"
     >
+      <Dialog.Title className="sr-only">Photos</Dialog.Title>
       {/* Top bar: counter, slideshow autoplay toggle, close */}
       <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-4xl items-center justify-between gap-3">
         <span className="num inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-sm font-medium text-white">
           <Layers className="size-4 text-white/80" aria-hidden />
-          {index + 1} / {photos.length}
+          {index + 1} of {photos.length}
         </span>
         <div className="flex items-center gap-2">
           {photos.length > 1 && (
@@ -614,13 +612,13 @@ function PhotoSlideshow({ photos, index, alt, onChange, onClose }: { photos: Non
               type="button"
               onClick={() => setPlaying((p) => !p)}
               aria-pressed={playing}
-              className={cx("inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors", playing ? "bg-brand text-on-brand" : "bg-white/12 text-white hover:bg-white/20")}
+              className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors", playing ? "bg-brand text-on-brand" : "bg-white/12 text-white hover:bg-white/20")}
             >
               {playing ? <Pause className="size-4" aria-hidden /> : <Play filled className="size-4" aria-hidden />}
               <span>{playing ? "Pause" : "Slideshow"}</span>
             </button>
           )}
-          <button type="button" aria-label="Close slideshow" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/22"><X className="size-5" /></button>
+          <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/22"><X className="size-5" /></button>
         </div>
       </div>
 
@@ -654,8 +652,15 @@ function PhotoSlideshow({ photos, index, alt, onChange, onClose }: { photos: Non
           ))}
         </div>
       ) : <span aria-hidden className="h-2" />}
-    </div>
+    </Dialog.Content></Dialog.Portal></Dialog.Root>
   );
+}
+
+/** A YouTube video in a post. It is only a picture until somebody presses play, so a page with ten of them stays light on a phone. */
+function YouTube({ id, title }: { id: string; title: string }) {
+  const [on, setOn] = useState(false);
+  return <div className="relative aspect-video w-full bg-[#0b1020]">{on ? <iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`} title={title} className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+    : <button type="button" aria-label={`Play: ${title}`} onClick={() => setOn(true)} className="group block size-full overflow-hidden"><img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={480} height={360} className="size-full object-cover" /><span aria-hidden className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-[#020617]/70 text-white transition-transform group-hover:scale-105"><Play filled className="size-8" /></span></button>}</div>;
 }
 
 /** The big part of a post: its cute photo collage / single photo, its code, a YouTube embed, or a short text wall. Tapping twice likes it. */
@@ -664,7 +669,7 @@ function Media({ post, whole, eager, onLike }: { post: PostView; whole?: boolean
   const [viewer, setViewer] = useState<number | null>(null);
   const yt = youtubeId(post.text);
   const photos = post.images?.length ? post.images : post.image && !post.image.video ? [post.image] : [];
-  const alt = post.text ? `Photo with the post: ${post.text.slice(0, 80)}` : `Photo by ${post.author.name}`;
+  const alt = post.text ? `Photo with the post: ${plainWords(post.text).slice(0, 80)}` : `Photo by ${post.author.name}`;
   const love = { onDoubleClick: () => { getSelection()?.removeAllRanges(); setHit(hit + 1); onLike(); }, className: "relative touch-manipulation" };
   const heart = hit > 0 && <span key={hit} aria-hidden className="love pointer-events-none absolute inset-0 grid place-items-center text-white"><Heart filled className="size-28" /></span>;
   if (post.image?.video) return <div className="relative bg-[#0b1020]" style={{ aspectRatio: Math.max(post.image.width / post.image.height, 0.8) }}><Film90 image={post.image} by={post.author.name} first={whole || eager} /></div>;
@@ -701,10 +706,10 @@ function Media({ post, whole, eager, onLike }: { post: PostView; whole?: boolean
           <button
             type="button"
             onClick={() => setViewer(0)}
-            className="absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#050816]/72 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-xs transition-all hover:scale-[1.03] hover:bg-[#050816]/88"
+            className="absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#050816]/72 px-3 py-1.5 text-sm font-medium text-white shadow-sm backdrop-blur-xs transition-all hover:scale-[1.03] hover:bg-[#050816]/88 tap"
           >
-            <Maximize className="size-3.5" aria-hidden />
-            <span className="num">{photos.length} photos · Slideshow</span>
+            <Maximize className="size-4" aria-hidden />
+            <span className="num">{photos.length} photos</span>
           </button>
           {heart}
         </div>
@@ -716,14 +721,14 @@ function Media({ post, whole, eager, onLike }: { post: PostView; whole?: boolean
     <>
       <div {...love} className="group relative touch-manipulation bg-sunken" style={{ aspectRatio: Math.max(photos[0]!.width / photos[0]!.height, 0.8) }}>
         <Picture image={photos[0]!} first={whole || eager} sizes="(min-width: 640px) 576px, 100vw" alt={alt} className="size-full object-cover" />
-        <button type="button" aria-label="View full photo" onClick={() => setViewer(0)} className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#050816]/65 px-2.5 py-1 text-xs font-medium text-white opacity-0 backdrop-blur-xs transition-opacity hover:bg-[#050816]/85 focus-visible:opacity-100 sm:group-hover:opacity-100"><Maximize className="size-3.5" aria-hidden />Expand</button>
+        <button type="button" aria-label="View full photo" onClick={() => setViewer(0)} className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#050816]/65 px-2.5 py-1 tap text-sm font-medium text-white backdrop-blur-xs transition-opacity hover:bg-[#050816]/85 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"><Maximize className="size-4" aria-hidden />Expand</button>
         {heart}
       </div>
       {viewer !== null && <PhotoSlideshow photos={photos} index={viewer} alt={alt} onChange={setViewer} onClose={() => setViewer(null)} />}
     </>
   );
   if (post.code) return <div {...love}><pre className={cx("code-block rounded-none! bg-[#1e1b4b]! px-5! py-6! text-[0.9375rem]! text-[#e0e7ff]", !whole && "max-h-96")}>{post.code}</pre>{heart}</div>;
-  if (yt) return <div className="aspect-video w-full bg-black"><iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title={`Video shared by ${post.author.name}`} loading="lazy" className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>;
+  if (yt) return <YouTube id={yt} title={`Video shared by ${post.author.name}`} />;
   if (post.text.length <= SHORT && !extractFirstLink(post.text)) return <div {...love} style={wall(post.author.id)} className="relative isolate grid min-h-56 touch-manipulation place-items-center overflow-hidden px-6 py-10 sm:px-10"><Rampart id={post.id} fill={colorOf(post.author.id)} strong={1.1} className="-z-10" /><RichText text={post.text} mentions={post.mentions} className="text-center text-2xl leading-snug font-semibold text-balance [font-stretch:108%] sm:text-[1.75rem]" />{heart}</div>;
   return null;
 }
@@ -736,7 +741,7 @@ function LinkCard({ url, label }: { url: string; label?: string }) {
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-brand-strong"><Link2 className="size-4.5" aria-hidden /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-ink">{label ?? host}</span>
-        <span className="block truncate text-xs text-muted">{label ? host : url.replace(/^https?:\/\/(www\.)?/, "")}</span>
+        <span className="block truncate text-sm text-muted">{label ? host : url.replace(/^https?:\/\/(www\.)?/, "")}</span>
       </span>
       {label && <ExternalLink className="size-4.5 shrink-0 text-brand-strong" aria-hidden />}
     </a>
@@ -756,7 +761,7 @@ function Quoted({ post }: { post: PostView }) {
   return (
     <Link href={`/community/${post.id}`} className="mx-4 mt-2 mb-2 block overflow-hidden rounded-2xl border border-line transition-colors hover:border-brand-mid hover:bg-brand-soft/30">
       <span className="flex items-center gap-2 px-3.5 pt-3 text-sm"><Avatar name={post.author.name} photo={post.author.photo} className="size-6 text-[0.625rem]" /><strong className="truncate font-semibold">{post.author.name}</strong><span className="shrink-0 text-muted">{fmtAgo(post.at)}</span></span>
-      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.reflection?.title ?? post.pick?.title ?? (post.text || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
+      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.reflection?.title ?? post.pick?.title ?? (plainWords(post.text) || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
       {post.code && <span className="block max-h-24 overflow-hidden bg-[#1e1b4b] px-3.5 py-2.5 font-mono text-sm leading-relaxed whitespace-pre text-[#e0e7ff]">{post.code.slice(0, 300)}</span>}
     </Link>
   );
@@ -809,10 +814,10 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
       <div className="flex items-center gap-3 py-3 pr-2 pl-4">
         <Link href={profileOf(post.author)} tabIndex={-1} aria-hidden className="shrink-0"><Avatar name={post.author.name} photo={post.author.photo} className="size-10 text-sm" /></Link>
         <div className="min-w-0 flex-1 leading-snug">
-          <p className="flex items-center gap-1.5"><Link href={profileOf(post.author)} className="truncate font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /></p>
-          <p className="truncate text-sm text-muted">
-            {post.pick ? <><Link href={kindHref("pick")} className={cx("font-medium hover:underline", TONE.pick)}>Recommends {aKind(post.pick.type)}</Link>{" · "}</> : post.kind !== "talk" && !hideKind ? <><Link href={kindHref(post.kind)} className={cx("font-medium hover:underline", TONE[post.kind])}>{kindFor(post.kind, post.author.role).name}</Link>{" · "}</> : null}
-            <Link href={here} title={fmtDateTime(post.at)} className="hover:underline">{fmtAgo(post.at)}</Link>
+          <p className="flex items-center gap-1.5"><Link href={profileOf(post.author)} className="-my-2 truncate py-2 font-semibold hover:underline">{post.author.name}</Link><RoleMark p={post.author} /></p>
+          <p className="flex gap-2 text-sm text-muted">
+            {post.pick ? <Link href={kindHref("pick")} className={cx("truncate font-medium hover:underline", TONE.pick)}>Recommends {aKind(post.pick.type)}</Link> : post.kind !== "talk" && !hideKind ? <Link href={kindHref(post.kind)} className={cx("truncate font-medium hover:underline", TONE[post.kind])}>{kindFor(post.kind, post.author.role).name}</Link> : null}
+            <Link href={here} title={fmtDateTime(post.at)} className="tap shrink-0 hover:underline">{fmtAgo(post.at)}</Link>
           </p>
         </div>
         {!post.isOwn && post.author.id && (post.followingAuthor
@@ -836,7 +841,7 @@ function Card({ post: given, onGone, whole, eager, hideGroup, hideKind, above }:
       {post.reflection ? <ReflectionView reflection={post.reflection} text={post.text} /> : post.pick ? <PickView key={post.pick.link} pick={post.pick} image={post.image} eager={whole || eager} /> : (post.repost || post.gone) && !post.image && !post.code && !yt ? null : <Media post={post} whole={whole} eager={eager} onLike={() => toggle(true)} />}
       {(words || link || post.placement?.link || extraTags.length > 0) && (
         <div className={cx("px-4", (post.image || post.code || yt) && !post.pick ? "pt-3 pb-1" : "pt-1 pb-2")}>
-          {words && <RichText text={long ? `${post.text.slice(0, 480).trimEnd()}…` : post.text} mentions={post.mentions} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
+          {words && <RichText text={long ? cutCaption(post.text, 480) : post.text} mentions={post.mentions} className={cx(!post.image && !post.code && !yt && "text-[1.03125rem]")} />}
           {long && <Link href={here} className="tap mt-1.5 inline-block text-sm font-semibold text-brand-strong hover:underline">Read more</Link>}
           {post.placement?.link && (
             <a href={post.placement.link} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-line px-4 py-2.5 transition-colors hover:border-brand-mid hover:bg-brand-soft">
@@ -867,12 +872,12 @@ const inside = (p: PostView) => (p.plain && p.repost ? p.repost.id : p.id);
 function Tile({ post: given }: { post: PostView }) {
   const post = given.plain && given.repost ? given.repost : given;
   return (
-    <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${post.text.slice(0, 60) || (post.image ? (post.image.video ? "a video" : "a photo") : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
+    <Link href={`/community/${post.id}`} aria-label={`Post by ${post.author.name}: ${plainWords(post.text).slice(0, 60) || (post.image ? (post.image.video ? "a video" : "a photo") : "code")}`} className="group relative block aspect-square overflow-hidden bg-sunken" style={post.image || post.code ? undefined : wall(post.author.id)}>
       {post.image ? <Picture image={post.image} alt="" sizes="(min-width: 640px) 192px, 33vw" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
         : post.code ? <pre className="size-full overflow-hidden bg-[#1e1b4b] p-3 font-mono text-[0.625rem] leading-relaxed text-[#e0e7ff] sm:text-xs">{post.code.slice(0, 400)}</pre>
-        : post.reflection ? <span className="flex size-full flex-col items-center justify-center gap-1.5 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="text-[0.68rem] font-semibold tracking-wide text-brand-strong uppercase">{DOMAIN_META[post.reflection.domain].short}</span><span className="line-clamp-4">{post.reflection.title}</span></span>
+        : post.reflection ? <span className="flex size-full flex-col items-center justify-center gap-1.5 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="text-sm font-semibold text-brand-strong">{(DOMAIN_META[post.reflection.domain] ?? IDEA).short}</span><span className="line-clamp-4">{post.reflection.title}</span></span>
         : post.pick ? <span className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base">{(() => { const I = PICK_ICON[post.pick.type]; return <I className="size-6 shrink-0 text-muted" aria-label={PICK[post.pick.type].name} />; })()}<span className="line-clamp-4">{post.pick.title}</span></span>
-        : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{post.text}</span></span>}
+        : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{plainWords(post.text)}</span></span>}
       {post.image?.video && <span aria-hidden className="absolute top-2 left-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Play filled className="size-4" /></span>}
       {post.images && post.images.length > 1 && <span aria-label={`${post.images.length} photos`} className="num absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#020617]/65 px-2 py-0.5 text-xs font-semibold text-white"><Layers className="size-3.5" aria-hidden />{post.images.length}</span>}
       {given.plain && !(post.images && post.images.length > 1) && <span role="img" aria-label="Reposted" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Repeat className="size-4" /></span>}
@@ -1007,7 +1012,7 @@ export function EditBio({ bio, link = "", socials, cta = "Edit profile", variant
     <Field label="About you" hint={<span className="flex justify-between gap-4"><span>Everyone on CodeCitadel can read this. Leave out your phone number and address.</span><span className="num shrink-0">{160 - words.length}</span></span>}><textarea name="bio" className="field" rows={3} maxLength={160} value={words} onChange={(e) => setWords(e.target.value)} placeholder={staff ? "I teach Python and SQL. Ask me about projects and interviews." : "Second year BCA. Learning React and building a mess menu app."} /></Field>
     <div className="space-y-3">
       <p className="font-medium">Social links</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {SOCIAL_ITEMS.map((item) => (
           <label key={item.key} className="block">
             <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-muted"><SocialIcon kind={item.key} className="size-4" />{item.label}</span>
@@ -1035,7 +1040,7 @@ export function FollowStat({ userId, kind, count }: { userId: string; kind: "fol
   async function load() {
     setLoading(true);
     setError("");
-    const res = await followList({ id: userId, kind });
+    const res = await followList({ id: userId, kind }).catch(() => ({ ok: false as const, message: "The list didn’t load. Check your internet and open it again." }));
     setLoading(false);
     if (!res.ok) setError(res.message);
     else setPeople(res.data ?? []);
@@ -1097,4 +1102,3 @@ export function ReviewButtons({ id, what }: { id: string; what: "post" | "reply"
 }
 export const CloseReport = ({ id }: { id: string }) => <ActionButton size="sm" variant="secondary" action={closeReport.bind(null, { id })}>Close report</ActionButton>;
 export const CheckOld = () => <ActionButton variant="secondary" action={checkOldPosts}>Check older posts</ActionButton>;
-export const ClosedForExam = () => <Empty title="Closed until your exam ends">The community opens again as soon as you submit. Good luck.</Empty>;

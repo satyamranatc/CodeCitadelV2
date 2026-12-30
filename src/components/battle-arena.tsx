@@ -52,7 +52,7 @@ export function DesignTurn({ task: t, id, at, shut, late, solved, code, type, la
   }
   const pane = (name: string, html: string, css: string, height: number, on: (h: number) => void) => <section aria-label={name} className="flex min-h-0 min-w-0 flex-1 flex-col"><h3 className="border-b border-line px-4 py-2 text-sm">{name}</h3><div className="min-h-0 flex-1 overflow-auto bg-sunken"><Stage width={t.width} height={height}><Page html={html} css={css} width={t.width} height={t.height} title={name} onSize={on} /></Stage></div></section>;
   return (
-    <div inert={shut && !late} className="grid min-h-0 flex-1 gap-3 lg:grid-cols-2">
+    <div inert={shut && !late} className="grid grid-cols-1 min-h-0 flex-1 gap-3 lg:grid-cols-2">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <Panel aria-label="Design" className="shrink-0 space-y-3 p-4 lg:max-h-[45%] lg:overflow-y-auto">
           <div className="flex items-start gap-3"><div className="min-w-0 flex-1">{picker}</div>{match !== null && <p className="num shrink-0 text-xl font-semibold" aria-live="polite">{match}%<span className="block text-right text-xs font-normal text-muted">match</span></p>}<Button disabled={busy || shut || solved} onClick={() => void submit()}>{busy ? "Checking" : solved ? "Solved" : "Submit"}</Button></div>
@@ -104,7 +104,7 @@ export function DataTurn({ q, id, at, shut, late, solved, code, type, landed, pi
     setChecks(list); landed(r.data!.battle, r.data!.solved);
   }
   return (
-    <div inert={shut && !late} className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
+    <div inert={shut && !late} className="grid grid-cols-1 min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
       <Panel aria-label="Question" className="space-y-5 overflow-y-auto p-5">
         {picker}
         <div aria-live="polite">{late ? <TimeUp /> : checks && <><p className="mb-2 font-medium">{checks.filter((c) => c.ok).length} of {checks.length} checks passed</p><ul className="space-y-2">{checks.map((c) => <li key={c.label} className="flex gap-2.5">{c.ok ? <Check aria-label="Passed" className="mt-0.5 size-5 shrink-0 text-brand" /> : <X aria-label="Not passed" className="mt-0.5 size-5 shrink-0 text-danger" />}<span className="min-w-0">{c.label}{!c.ok && c.note && <span className="block text-sm break-words text-muted">{c.note}</span>}</span></li>)}</ul></>}</div>

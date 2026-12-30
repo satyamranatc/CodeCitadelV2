@@ -9,7 +9,7 @@ import { Member, Notice, OUR_POST, Post, PostImage, Reply, User } from "@/lib/mo
 import { KINDS } from "@/lib/post-kinds";
 import { MAX_POST_IMAGES } from "@/lib/post-format";
 import { cleanLink, LIMIT, linkProblem, PICKS, wordsOf } from "@/lib/picks";
-import { rateLimit } from "@/lib/rate-limit";
+import { dayLimit, rateLimit } from "@/lib/rate-limit";
 import { zMentions } from "@/lib/mentions";
 import { photoBytes, zPhoto, type SentPhoto } from "@/lib/sent-photo";
 import { roleOf } from "@/lib/admins";
@@ -45,12 +45,17 @@ async function tell(to: Id | string, user: ReadyUser, kind: keyof typeof DID, po
   push([to], { title: `${user.name} ${DID[kind]}`, body: post ? post.text.trim() || "Open it in Community." : "See their profile, or follow them back.", href: post ? `/community/${post.id}` : `/community/people/${user.id}`, channel: "community", card: true, ...(post && { tag: `${kind}:${post.id}` }) });
 }
 
-/** The photo as bytes, once it is sure to be one and there is room for it. */
-async function openPhoto(user: ReadyUser, image: SentPhoto) {
-  const data = photoBytes(image);
-  // Teachers may add pictures to a whole list of recommendations in one sitting.
-  await rateLimit("photo", user.id, isStaff(user) ? 60 : 10, 86_400);
-  if (!cloudPhotos() && (await PostImage.estimatedDocumentCount()) >= MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
+/** Every photo counts, because each one is looked at by the AI. Teachers may add pictures to a whole list of recommendations in one sitting. */
+async function photosToday(user: ReadyUser, n: number) {
+  const most = isStaff(user) ? 60 : 10;
+  await dayLimit("photo", user.id, most, `You can add ${most} photos a day, and this would be more. Use fewer photos, or add the rest tomorrow.`, n);
+}
+/** The photos as bytes, once they are sure to be photos and there is room for them. */
+async function openPhotos(user: ReadyUser, images: SentPhoto[]) {
+  if (!images.length) return [];
+  const data = images.map(photoBytes);
+  await photosToday(user, data.length);
+  if (!cloudPhotos() && (await PostImage.estimatedDocumentCount()) + data.length > MAX_PHOTOS) throw new UserError("There's no space left for photos. Post without one, and tell the office.");
   return data;
 }
 /** Keeps a photo that has been checked. */
@@ -122,12 +127,13 @@ export async function createPost(input: unknown) {
     if (user.role !== "fellowship") await rateLimit("post", user.id, 12, 3600);
     if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
-    const photoBuffers: Buffer[] = [];
-    for (const p of sentPhotos) photoBuffers.push(await openPhoto(user, p));
+    const photoBuffers = await openPhotos(user, sentPhotos);
     const clip = video ? await readVideo(video, user.id) : null;
     // Everything people will be able to read is checked, so nothing can hide in a topic or a company's name.
     const around = [tags.map((t) => `#${t}`).join(" "), placementDoc ? [placementDoc.company, placementDoc.subject, placementDoc.link].filter(Boolean).join("\n") : ""];
     await checkPost(user, { texts: [text, code, ...around], own: [text, code].filter((t) => t.trim()).join("\n\n"), photos: photoBuffers, video: clip }).catch(async (err) => {
+      // Nobody could look at them just now, and the person is asked to try again, so these photos don't count for today.
+      if (err instanceof Unchecked && sentPhotos.length) await photosToday(user, -sentPhotos.length);
       if (!(err instanceof Unchecked) || user.role !== "student" || !quality({ text, code, image: sentPhotos.length > 0 || video }).ok) throw err;
       await keepOpen(user.id); revalidatePath("/(app)", "layout");
       throw new UserError(`${err.message} Meanwhile, Labs, notes, interviews and practice stay open for a day.`);
@@ -176,7 +182,7 @@ export async function savePick(input: unknown) {
     await mayWrite(user);
     await rateLimit(id ? "edit-post" : "post", user.id, id ? 30 : 12, 3600);
     const pick = { type, title: words.title.replace(/\s+/g, " "), link: cleanLink(link) ?? "", why: words.why }, text = wordsOf(pick), tags = tagsIn(pick.why);
-    const data = image ? await openPhoto(user, image) : null;
+    const [data = null] = image ? await openPhotos(user, [image]) : [];
     await checkPost(user, { texts: [text], photo: data, kind: "pick" });
     const picture = image && data ? await keepPhoto(user, image, data) : null, set = { text, pick, tags, checkedAt: new Date(), ...(image !== undefined && { image: picture }) };
     if (id) {
@@ -285,11 +291,13 @@ function refuseOthers(authorId: unknown, user: ReadyUser) {
 }
 export async function deletePost(input: unknown) {
   return run([], z.object({ id: zId }), input, async ({ id }, user) => {
-    const post = await Post.findById(id).select("author image images").lean<PostDoc>();
+    const post = await Post.findById(id).select("author image images kind").lean<PostDoc>();
     if (!post) return;
     refuseOthers(post.author, user);
     await Post.deleteOne({ _id: id });
     await Post.deleteMany({ repost: id, plain: true });
+    // Aethria's thoughts about a recommendation stay, without a link that leads to nothing.
+    if (post.kind === "pick") await Post.updateMany({ kind: "reflection", "reflection.sourcePostId": id }, { $unset: { "reflection.sourcePostId": 1 } }, { timestamps: false });
     const media = post.images?.length ? post.images : post.image ? [post.image] : [];
     await Promise.all([Reply.deleteMany({ post: id }), Notice.deleteMany({ post: id }), ...media.map(dropImage)]);
     refresh();

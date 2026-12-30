@@ -140,7 +140,7 @@ export function evaluateStudentAttention(input: {
     signals.push({
       code: "consecutive_absences",
       label: `Missed ${input.missedInARow} classes in a row`,
-      detail: `Absent for the last ${input.missedInARow} consecutive held classes.`,
+      detail: "Somebody should call and ask if everything is fine.",
       severity: "high",
     });
   }
@@ -148,23 +148,23 @@ export function evaluateStudentAttention(input: {
     signals.push({
       code: "low_attendance",
       label: `Low attendance (${input.attendancePercent}%)`,
-      detail: `Attended ${input.attendancePercent}% across ${input.attendanceHeld} held classes (below 75% threshold).`,
+      detail: `${input.attendanceHeld} classes were held. The line is 75%.`,
       severity: input.attendancePercent < 60 ? "high" : "medium",
     });
   }
   if (input.examCount >= 2 && input.examAverage !== null && input.examAverage < 50) {
     signals.push({
       code: "low_exam_avg",
-      label: `Low exam average (${input.examAverage}%)`,
-      detail: `Averaging ${input.examAverage}% across ${input.examCount} graded exams.`,
+      label: `Low marks (${input.examAverage}%)`,
+      detail: `The average of ${input.examCount} ${input.examCount === 1 ? "exam" : "exams"}.`,
       severity: input.examAverage < 35 ? "high" : "medium",
     });
   }
   if (input.examDelta !== null && input.examDelta <= -10) {
     signals.push({
       code: "declining_scores",
-      label: `Scores declining (${input.examDelta} pts)`,
-      detail: `Recent exam scores dropped by ${Math.abs(input.examDelta)} percentage points compared to earlier exams.`,
+      label: `Marks went down ${Math.abs(input.examDelta)} points`,
+      detail: "Compared with the exams before.",
       severity: input.examDelta <= -20 ? "high" : "medium",
     });
   }
@@ -173,8 +173,8 @@ export function evaluateStudentAttention(input: {
     if (pct < 60) {
       signals.push({
         code: "incomplete_assignments",
-        label: `Incomplete assignments (${input.assignmentsCompleted}/${input.assignmentsAssigned})`,
-        detail: `Completed only ${pct}% of published assignments (${input.assignmentsCompleted} of ${input.assignmentsAssigned}).`,
+        label: `Homework missing (${input.assignmentsCompleted} of ${input.assignmentsAssigned} done)`,
+        detail: `Only ${pct}% was turned in.`,
         severity: pct < 35 ? "high" : "medium",
       });
     }
@@ -182,11 +182,11 @@ export function evaluateStudentAttention(input: {
   if (input.weekCodingSeconds < 900 && input.weekSolved === 0 && input.attendanceHeld > 0) {
     signals.push({
       code: "low_activity",
-      label: "Low learning activity (7d)",
+      label: "Hardly practised this week",
       detail:
         input.monthCodingSeconds === 0
-          ? "No verified coding lab time or workbook solves recorded in the last 30 days."
-          : "Under 15 minutes of coding practice and zero problems solved this week.",
+          ? "No time in the coding labs for 30 days."
+          : "Less than 15 minutes in the coding labs, and no problem solved.",
       severity: input.monthCodingSeconds === 0 ? "medium" : "medium",
     });
   }

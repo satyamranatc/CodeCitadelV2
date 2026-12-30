@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { GET as start } from "@/app/api/integrations/youtube/route";
 import { GET as back } from "@/app/api/integrations/youtube/callback/route";
 import { POST as startUploadRoute } from "@/app/api/integrations/youtube/upload/route";
+import { GET as videosRoute } from "@/app/api/integrations/youtube/videos/route";
 import { Batch, Deed, RateLimit, YouTubeLink } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
@@ -14,6 +15,7 @@ import { channelNow, linkNow } from "@/server/youtube";
 let me: Pick<ReadyUser, "id" | "name" | "role"> | null = null;
 vi.hoisted(() => { process.env.APP_BASE_URL = "https://site.example"; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, updateTag: () => {} }));
+vi.mock("@/server/push", () => ({ push: () => {} }));
 vi.mock("@/lib/session", () => {
   class AuthError extends Error {}
   const who = async (...roles: Role[]) => { if (!me || (roles.length && !roles.includes(me.role))) throw new AuthError("Not allowed."); return me; };
@@ -25,7 +27,7 @@ process.env.MONGODB_URI = uri;
 
 const UP = "https://www.googleapis.com/auth/youtube.upload", READ = "https://www.googleapis.com/auth/youtube.readonly", LASTING = "1//made-up-lasting-key";
 /** A small Google: what it was asked, and what it answers. */
-let asked: { url: string; body: URLSearchParams }[] = [], google: { token: [number, object]; channels: [number, object]; revoke: number };
+let asked: { url: string; body: URLSearchParams }[] = [], google: { token: [number, object]; channels: [number, object]; videos?: [number, object]; revoke: number };
 const admin = { id: "6b335648e9ce55b30df051f5", name: "Office", role: "admin" as const };
 beforeAll(async () => { await mongoose.connect(uri); });
 beforeEach(async () => {
@@ -37,7 +39,7 @@ beforeEach(async () => {
     if (url.includes("/upload/youtube/v3/videos")) {
       return new Response(null, { status: 200, headers: { location: "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=u1" } });
     }
-    const [status, body] = url.includes("/revoke") ? [google.revoke, {}] : url.includes("/token") ? google.token : google.channels;
+    const [status, body] = url.includes("/revoke") ? [google.revoke, {}] : url.includes("/token") ? google.token : url.includes("/v3/videos") ? google.videos! : google.channels;
     return Response.json(body, { status });
   });
 });
@@ -128,4 +130,23 @@ test("only The Architect can start a YouTube upload, and the response never cont
   const fresh = await Batch.findById(batch._id).lean();
   expect(fresh?.lectures).toHaveLength(1);
   expect(fresh?.lectures[0]?.youtubeUrl).toBe("https://youtu.be/dQw4w9WgXcQ");
+
+  // YouTube refused that video, so the same lecture gets the new one. A lecture of another class is never touched.
+  const mend = (lectureId: string) => publishRecordedLecture({ classId: String(batch._id), videoId: "newVideo123", title: "SQL Joins", recordedAt: Date.now(), seconds: 320, lectureId });
+  const other = await Batch.create({ name: "Other", code: "OTHER2", teacherId: admin.id, students: [], lectures: [{ title: "Mine", youtubeUrl: "https://youtu.be/stays00" }] }), id = String(fresh!.lectures[0]!._id);
+  expect(await mend(id)).toMatchObject({ ok: true, data: { lectureId: id } }); expect((await Batch.findById(batch._id).lean())!.lectures.map((l) => l.youtubeUrl)).toEqual(["https://youtu.be/newVideo123"]);
+  await publishRecordedLecture({ classId: String(batch._id), videoId: "newVideo456", title: "SQL Joins", recordedAt: Date.now(), seconds: 1, lectureId: String(other.lectures[0]!._id) }); expect((await Batch.findById(other._id).lean())!.lectures[0]!.youtubeUrl).toBe("https://youtu.be/stays00");
+});
+test("a video counts as ready only when YouTube says that it is processed, and only The Architect may ask", async () => {
+  await connect(); asked = [];
+  const look = async (ids: string) => { const r = await videosRoute(new Request(`https://site.example/api/integrations/youtube/videos?ids=${ids}`)); return { status: r.status, body: await r.json() as { videos?: { id: string; state: string; why: string }[]; trouble?: string } }; };
+  for (const role of ["teacher", "management", "student"] as const) { me = { ...admin, role }; expect((await look("aaaaaa")).status).toBe(401); } me = admin;
+  for (const bad of ["", "a b", "x", "../../etc", Array.from({ length: 51 }, (_, i) => `video-${i}`).join(",")]) expect((await look(bad)).status).toBe(400); expect(asked).toEqual([]);
+  google.videos = [200, { items: [{ id: "played1", status: { uploadStatus: "processed" } }, { id: "working", status: { uploadStatus: "uploaded" } }, { id: "strange", status: { uploadStatus: "something new" } }, { id: "nothing" }, { id: "toolong", status: { uploadStatus: "rejected", rejectionReason: "length" } }, { id: "broken1", status: { uploadStatus: "failed", failureReason: "codec" } }, { id: "deleted", status: { uploadStatus: "deleted" } }] }];
+  const now = await look("played1,working,strange,nothing,toolong,broken1,deleted,unknown"); expect(now.status).toBe(200); expect(JSON.stringify(now.body)).not.toMatch(/hour|1\/\//);
+  expect(now.body.videos!.map((v) => [v.id, v.state, v.why])).toEqual([["played1", "ready", ""], ["working", "working", ""], ["strange", "working", ""], ["nothing", "working", ""], ["toolong", "refused", "length"], ["broken1", "refused", "codec"], ["deleted", "gone", "gone"], ["unknown", "gone", "gone"]]);
+  // An answer that isn't an answer is never read as "ready" or "gone".
+  for (const [answer, status, trouble] of [[[500, {}], 502, "google"], [[200, {}], 502, "google"], [[403, { error: { errors: [{ reason: "quotaExceeded" }] } }], 502, "quota"], [[401, {}], 409, "key"]] as [[number, object], number, string][]) { google.videos = answer; expect(await look("played1")).toMatchObject({ status, body: { trouble } }); }
+  google.token = [400, { error: "invalid_grant" }]; expect(await look("played1")).toMatchObject({ status: 409, body: { trouble: "key" } });
+  await disconnectYouTube(); expect(await look("played1")).toMatchObject({ status: 409, body: { trouble: "channel" } });
 });

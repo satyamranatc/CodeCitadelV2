@@ -438,6 +438,8 @@ export interface FeedbackDoc {
   _id: Id; student: Id; exam: Id; subject: string; status: "working" | "ready" | "failed" | "busy";
   startedAt: Date; tries: number; content?: FeedbackContent | null; withAnswers: boolean; basis: string; readyAt?: Date | null;
 }
+/** What management wrote to students after an exam. Chats are deleted after six hours, so this is the copy that stays, with the exam. */
+export interface ExamNoteDoc { _id: Id; exam: Id; from: Id; fromName: string; text: string; /** The students it was sent to. */ to: Id[]; at: Date }
 export interface DeletionRequestDoc { _id: Id; at: Date }
 /** `email` is empty when anybody who holds the link may use it. */
 export interface StaffInviteDoc { _id: Id; role: "teacher" | "management" | "management_plus"; email: string; name: string; by: Id; byName: string; endsAt: Date; usedBy?: Id | null; usedAt?: Date | null }

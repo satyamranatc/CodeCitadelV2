@@ -51,7 +51,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
-  experimental: { optimizePackageImports: ["lucide-react", "motion", "sonner"] },
+  // A post may have six photos. Together they are about 1.5 MB as text, and Next.js alone refuses everything over 1 MB.
+  experimental: { optimizePackageImports: ["lucide-react", "motion", "sonner"], serverActions: { bodySizeLimit: "2mb" } },
   serverExternalPackages: ["mongoose", "mammoth", "unpdf"],
   turbopack: {
     rules: {
@@ -72,6 +73,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/vision/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/:dir(design|email)/:file(.+\\.(?:svg|png))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      { source: "/:dir(sakura|audio)/:file", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/voice/:file", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/:file(icon-192.png|icon-512.png|icon-maskable.png|apple-icon.png|icon.svg)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];

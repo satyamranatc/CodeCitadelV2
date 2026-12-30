@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
+import { SlowDown } from "@/lib/action";
+import { connectDb } from "@/lib/db";
+import { deed, fault } from "@/lib/log";
 import { buildCsv, buildExcelXml } from "@/lib/management-analytics";
+import { rateLimit } from "@/lib/rate-limit";
 import { AuthError, ForbiddenError, requirePermission } from "@/lib/session";
 import { buildManagementReport, normalizeDays, REPORT_KINDS, type ReportKind } from "@/server/management-ops";
 
 export async function GET(request: Request) {
   try {
     const user = await requirePermission("reports:view:institute");
+    await connectDb();
+    // Every report in both formats, three times over, still fits in an hour. Copying everything again and again doesn't.
+    await rateLimit("mgmt-report", user.id, 40, 3600);
     const url = new URL(request.url);
 
     const rawKind = url.searchParams.get("kind") ?? "students";
@@ -17,6 +24,9 @@ export async function GET(request: Request) {
 
     const report = await buildManagementReport(user, kind, { days, teacherId, batchId });
     const safeName = report.filename.replace(/[^a-zA-Z0-9_-]/g, "");
+    // The file leaves CodeCitadel with students' names in it, so The Architect can see who took it.
+    const part = batchId ? " of one class" : teacherId ? " of one teacher" : "";
+    await deed(user, `Downloaded the report “${report.title}”${part}, last ${days} days (${format === "excel" ? "Excel" : "CSV"}, ${report.rows.length} ${report.rows.length === 1 ? "row" : "rows"})`);
 
     if (format === "excel") {
       const xml = buildExcelXml(report.title, report.headers, report.rows);
@@ -46,6 +56,10 @@ export async function GET(request: Request) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: 401 });
     }
+    if (err instanceof SlowDown) {
+      return NextResponse.json({ error: err.message }, { status: 429, headers: { "Retry-After": String(err.wait) } });
+    }
+    await fault("management-report", err);
     return NextResponse.json({ error: "Could not generate report." }, { status: 500 });
   }
 }

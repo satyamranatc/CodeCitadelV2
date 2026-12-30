@@ -124,7 +124,7 @@ export default function Landing() {
       </section>
 
       <section className={`${WIDE} ${GAP}`}>
-        <div data-reveal className="grid items-center gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.15fr]">
+        <div data-reveal className="grid grid-cols-1 items-center gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.15fr]">
           <div>
             <h2 className={H2}><span className="block">Don&rsquo;t just read it.</span> Play with it.</h2>
             <p className="mt-5 max-w-[44ch] text-lg text-muted sm:text-xl">Courses are made of small scenes you can touch. Pass a short test, and the next level opens.</p>
@@ -132,7 +132,7 @@ export default function Landing() {
           </div>
           <PacketPlay />
         </div>
-        <ul className="mt-16 grid gap-x-12 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3">{PATHS.map((p, n) => (
+        <ul className="mt-16 grid grid-cols-1 gap-x-12 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3">{PATHS.map((p, n) => (
           <li key={p.id} data-reveal={n % 3} className="border-t border-line py-6"><h3 className="text-xl">{p.name}</h3><p className="mt-1 text-muted">{p.line}</p></li>
         ))}</ul>
       </section>
@@ -162,14 +162,14 @@ export default function Landing() {
             <p className="mt-5 max-w-[42ch] text-lg text-muted sm:text-xl">Open your camera and Aethria stands beside you. Ask a doubt out loud, in English or Hinglish, and it answers in its own voice.</p>
             <p className="mt-8"><LinkButton href={signedIn("/companion")} className="min-h-13! px-6! text-lg">Sign in and say hi</LinkButton></p>
           </div>
-          <dl className="mt-10 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:mt-0">{IN_PERSON.map(([title, body]) => <div key={title}><dt className="text-xl font-semibold">{title}</dt><dd className="mt-1.5 text-muted">{body}</dd></div>)}</dl>
+          <dl className="mt-10 grid grid-cols-1 gap-x-10 gap-y-7 sm:grid-cols-2 lg:mt-0">{IN_PERSON.map(([title, body]) => <div key={title}><dt className="text-xl font-semibold">{title}</dt><dd className="mt-1.5 text-muted">{body}</dd></div>)}</dl>
         </div>
       </section>
 
       <section className={`${WIDE} ${GAP}`}>
         <div data-reveal className="rounded-[2rem] bg-sunken px-6 py-12 sm:px-14 sm:py-16">
           <h2 className={H2}>And a kind classroom</h2>
-          <dl className="mt-10 grid gap-x-16 gap-y-9 sm:grid-cols-2">{CLASSROOM.map(([title, body]) => <div key={title}><dt className="text-xl font-semibold">{title}</dt><dd className="mt-1.5 max-w-[46ch] text-lg text-muted">{body}</dd></div>)}</dl>
+          <dl className="mt-10 grid grid-cols-1 gap-x-16 gap-y-9 sm:grid-cols-2">{CLASSROOM.map(([title, body]) => <div key={title}><dt className="text-xl font-semibold">{title}</dt><dd className="mt-1.5 max-w-[46ch] text-lg text-muted">{body}</dd></div>)}</dl>
           <p className="mt-10 max-w-[60ch] text-muted">Teachers run all of it from the same place: live classes, exams, homework, marks and attendance.</p>
         </div>
       </section>

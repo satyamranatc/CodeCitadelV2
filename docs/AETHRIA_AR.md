@@ -581,6 +581,27 @@ microphone --> /api/aethria/talk --> Whisper --> line 1: what was heard
 
 The microphone works as in the practice interview. A pause ends the turn (2.2 seconds in a chat, 3.2 in a lesson or a quiz), and the last second is counted down. While somebody talks the words come from the browser, and on phones from `/api/aethria/hear` at each pause. When nothing follows that pause, those words are answered at once, without a second recording. The browser's words are only a preview: they are followed for fixed orders such as "stop", and answered only when Whisper can't be had. After a cough it says so and listens again, twice at most.
 
+### Follow-up questions
+
+The page keeps the talk and sends its last 12 lines along with each question (`RECALL` in `companion.ts`). So "why", "iska example" or "explain step 2" is understood. Three things are kept besides the words:
+
+- **A picture that was shown.** The picture is thrown away. What it had in it stays in the talk as words (`saw`), so "and line 3?" still works.
+- **A lesson.** `toldIn()` in `board.ts` leaves its steps in the talk, also after the board is closed.
+- **What stands on the board now.** `sceneFor()` says which step it is at, and names the others.
+
+`orders.ts` knows the words that point back ("in Hindi", "the second one", "aur batao"), so they are never taken for a new topic.
+
+### On a phone
+
+| What happens | What the code does |
+| --- | --- |
+| The phone is locked, or another app is open | `seenAgain()` in `aethria-room.ts` starts the picture again, and asks for the camera once more if the phone took it away |
+| The phone throws the drawing away to save memory | The room is made again (`onBack`), and the talk and the lesson go on |
+| The microphone comes back but hears nothing | `use-media.ts` asks for it again |
+| Nobody touches the screen during a talk | `useAwake()` keeps it on |
+| The keyboard opens on an iPhone | `useKeys()` lifts what stands at the bottom |
+| Lessons are told in the browser's own voice | `wake()` lets an iPhone speak, inside the first tap |
+
 ### Privacy
 
 The live picture is looked at only on the device. A picture is sent only when somebody presses **Take the picture** or **Guess what it is**. It is checked, read once and not kept. Talks are not saved.

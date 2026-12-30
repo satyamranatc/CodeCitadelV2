@@ -10,7 +10,6 @@ export const metadata: Metadata = { title: "Activity" };
 const DID = { like: "liked your post", reply: "replied to your post", follow: "started following you", repost: "reposted your post", react: "reacted to your comment", mention: "mentioned you" };
 export default async function Activity() {
   const user = await openCommunity();
-  if (!user) return null;
   const rows = await activity(user);
   return (
     <><PageHeader title="Activity" art={<RoadArt name="network" />} /><Seen />

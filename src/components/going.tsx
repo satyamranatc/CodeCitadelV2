@@ -1,6 +1,8 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { dockSession } from "./live-dock-store";
 
 /**
  * Which page was just asked for. A click shows on screen at once, before the server has answered.
@@ -26,7 +28,8 @@ function Watch() {
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
       set(url.pathname); clearTimeout(timer);
-      timer = setTimeout(() => { if (target === url.pathname) location.assign(url.href); }, STUCK_MS);
+      // Inside a live class it only waits: opening it the ordinary way would close the video and stop the shared screen.
+      timer = setTimeout(() => { if (target !== url.pathname) return; if (dockSession()) toast("That page is slow to open. Your class goes on.", { id: "slow-page" }); else location.assign(url.href); }, STUCK_MS);
     };
     const back = () => { clearTimeout(timer); set(""); };
     document.addEventListener("click", click, true); addEventListener("popstate", back);

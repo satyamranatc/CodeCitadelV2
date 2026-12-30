@@ -186,7 +186,7 @@ export function InterviewRoom({ initial }: { initial: Room }) {
   if (phase === "lobby") return (
     <div className="app min-h-dvh"><main id="main" className="mx-auto grid min-h-dvh max-w-4xl content-center gap-8 px-4 py-10 sm:px-8">
       <div><Link href="/career" className="mb-4 -ml-2 inline-flex min-h-11 items-center gap-1 pr-3 font-medium text-brand-strong"><ChevronLeft className="size-6" aria-hidden />Career</Link><h1>{room.role} interview</h1><p className="mt-1.5 text-muted">{room.focus}, {room.level} level in {LANGS[room.lang].name}, {room.length} questions with {who}.{answered > 0 && ` You have answered ${answered}.`}</p></div>
-      <Panel className="grid overflow-hidden md:grid-cols-2">
+      <Panel className="grid grid-cols-1 overflow-hidden md:grid-cols-2">
         <div className="relative grid aspect-video place-items-center bg-sunken md:aspect-auto md:min-h-72">{camera.stream ? <Mirror stream={camera.stream} className="absolute inset-0 size-full" /> : <div className="p-6 text-center"><Video className="mx-auto size-10 text-muted" aria-hidden /><p className="mt-2 text-muted">{blocked(camera.state, "camera") || "Your camera is off"}</p></div>}</div>
         <div className="flex flex-col gap-4 p-6 sm:p-7">
           <Button variant="secondary" onClick={setUp} disabled={(camera.state === "on" && recorder.state === "on") || camera.state === "asking" || recorder.state === "asking"}><Video aria-hidden />{camera.state === "on" && recorder.state === "on" ? "Camera and microphone are ready" : "Set up camera and microphone"}</Button>

@@ -10,7 +10,6 @@ export const metadata: Metadata = { title: "Labs" };
 
 export default async function OpenLab({ params }: PageProps<"/labs/[id]">) {
   const user = await openLabs();
-  if (!user) redirect("/labs");
   const { id } = await params, [lab, days, problem] = await Promise.all([labFor(user, id), labDays(user.id), labProblem(user, id)]), today = dayKey(new Date());
   if (!lab && !problem) notFound();
   if (!problem && (await isLocked(user))) redirect("/labs");

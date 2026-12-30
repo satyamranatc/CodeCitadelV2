@@ -65,7 +65,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
         <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted">{FROM.map(([name, tint]) => <span key={name} className="flex items-center gap-2"><Key tint={tint} />{name}</span>)}</div>
         <Panel className="overflow-hidden"><ol>{shown.map((r) => <Line key={r.id} r={r} me={r.id === user.id} max={max} />)}</ol></Panel>{shown.length < rows.length && <ShowAll n={rows.length} href={url(classId, period)} />}
         <details className="mt-4 rounded-2xl border border-line bg-surface"><summary className="min-h-12 px-5 py-3 font-medium">How points work</summary>
-          <dl className="grid gap-x-10 gap-y-4 border-t border-line p-5 sm:grid-cols-2">{HOW.map(([name, text]) => <div key={name}><dt className="flex items-center gap-2 font-medium"><Key tint={FROM.find((f) => f[0] === name)![1]} />{name}</dt><dd className="text-muted">{text}</dd></div>)}</dl>
+          <dl className="grid grid-cols-1 gap-x-10 gap-y-4 border-t border-line p-5 sm:grid-cols-2">{HOW.map(([name, text]) => <div key={name}><dt className="flex items-center gap-2 font-medium"><Key tint={FROM.find((f) => f[0] === name)![1]} />{name}</dt><dd className="text-muted">{text}</dd></div>)}</dl>
           <p className="max-w-[75ch] px-5 pb-5 text-muted">Points only add up. Nobody loses any for questions of a course they aren’t in. Exams, homework and interviews are in the report card and earn no points here.</p></details>
       </>}
     </>

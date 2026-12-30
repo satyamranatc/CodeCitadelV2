@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "New program" };
 export default async function NewLab({ searchParams }: PageProps<"/labs/new">) {
   const user = await openLabs(), sp = await searchParams;
   if (typeof sp.live === "string") redirect(`/live/${encodeURIComponent(sp.live)}?tab=lab`); // where the class lab opened before it had its own page
-  if (!user || (await isLocked(user))) redirect("/labs");
+  if (await isLocked(user)) redirect("/labs");
   const task = typeof sp.class === "string" && typeof sp.day === "string" ? await labTask(user, sp.class, sp.day) : null, lang = langOf(task?.lang ?? String(sp.lang));
   if (!lang) redirect("/labs");
   const today = dayKey(new Date()), seconds = (await labDays(user.id)).find((d) => d.day === today)?.seconds ?? 0;

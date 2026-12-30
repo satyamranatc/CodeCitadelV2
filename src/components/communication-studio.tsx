@@ -39,7 +39,7 @@ export function CommunicationStudio({ firstName, firstTopic, talks, children }: 
     <>
       <PageHeader title="Communication" art={<RoadArt name="bubble" />} lead="Two courses you learn by speaking. The coach listens, corrects you, and opens the next chapter when you are ready."><VoicePick value={voice} onChange={setVoice} /></PageHeader>
       {children}
-      <Section title="Just talk" className="mt-12"><p className="-mt-1 mb-4 text-muted">No chapters here. Pick something and have a conversation, as often as you like.</p><div className="grid gap-5 lg:grid-cols-2">
+      <Section title="Just talk" className="mt-12"><p className="-mt-1 mb-4 text-muted">No chapters here. Pick something and have a conversation, as often as you like.</p><div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Kind mode="english" talks={talks} label="Today’s question" topic={english} another={() => another("english")} start={() => start("english")} />
         <Kind mode="explain" talks={talks} label="Your topic" topic={explain} another={() => another("explain")} start={() => start("explain")}>
           <div className="grid grid-cols-2 gap-3"><label className="min-w-0"><span className="sr-only">Subject</span><select className="field" value={subjectId} onChange={(e) => { const s = CORE_TOPICS.find((x) => x.id === e.target.value)!; setSubjectId(s.id); setExplain(s.topics[0]!); }}>{CORE_TOPICS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>

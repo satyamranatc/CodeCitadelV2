@@ -4,6 +4,7 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { ExamFeedback, KeepFresh } from "@/components/feedback";
+import { ExamNotes } from "@/components/exam-notes";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
 import { Buddy } from "@/components/buddy";
@@ -18,6 +19,7 @@ import { plain } from "@/lib/types";
 import { resultsForStudent } from "@/server/dashboard";
 import { closeOverdue, feedbackFor } from "@/server/feedback";
 import { gradeLeftover } from "@/server/exams";
+import { examNotes } from "@/server/exam-notes";
 import { attemptForPage } from "@/server/results";
 export const metadata: Metadata = { title: "Result" };
 const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", left: "You left the exam more than 4 times, so it was ended with the answers you had saved. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
@@ -34,7 +36,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   if (a.status === "in-progress") return <><PageHeader title={exam.title} art={<RoadArt name="target" />} lead={staff ? `${r.student?.name} is still writing.` : "You're still writing this exam."} /><LinkButton href={staff ? `/exams/${exam._id}/monitor` : `/exams/${exam._id}`}>{staff ? "Open monitor" : "Continue exam"}</LinkButton></>;
   if (waiting && !r.archived) after(() => gradeLeftover(a));
   const passed = a.score >= exam.passingMarks, name = r.student?.name.split(" ")[0] ?? user.name.split(" ")[0]!;
-  const [feedback, all] = await Promise.all([feedbackFor(r), resultsForStudent(String(a.studentId))]);
+  const [feedback, all, notes] = await Promise.all([feedbackFor(r), resultsForStudent(String(a.studentId)), examNotes(String(exam._id), String(a.studentId))]);
   // What was right stays out of an exam whose answers aren't open, here as in the list below.
   const kinds = items.map(({ a: x, q }): Kind => { const coding = q.questionType === "practical"; return (coding ? !x.submittedCode?.trim() : !x.selectedAnswer) ? "skipped" : x.needsReview ? "marking" : !showKey && !coding ? "given" : x.isCorrect ? "right" : x.marksEarned ? "part" : "wrong"; });
   const before = all.filter((x) => !x.pending && x.exam?.subject === exam.subject && String(x.attempt._id) !== id && +new Date(x.attempt.submittedAt ?? 0) < +new Date(a.submittedAt ?? 0)).slice(0, 5).reverse();
@@ -45,7 +47,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
       <PageHeader title={exam.title} art={<RoadArt name="target" />} lead={staff ? `${r.student?.name}, submitted ${fmtDateTime(a.submittedAt!)}` : `Submitted ${a.submittedAt ? fmtDateTime(a.submittedAt) : ""}`}><LinkButton variant="secondary" href={staff ? `/exams/${exam._id}/results` : `/exams/${exam._id}`}>{staff ? "All results" : "Exam details"}</LinkButton></PageHeader>
       <Panel className="mb-6 overflow-hidden">
         {!staff && <div className="flex items-center gap-4 bg-brand-soft px-5 py-5 sm:gap-6 sm:px-7"><Buddy mood={mood} className="size-20 shrink-0 sm:size-24" /><div><h2 className="text-2xl">{title}</h2><p className="mt-1 max-w-[52ch]">{line}</p></div></div>}
-        <div className="grid gap-x-12 gap-y-7 p-5 sm:p-7 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-center">
+        <div className="grid grid-cols-1 gap-x-12 gap-y-7 p-5 sm:p-7 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-center">
           <AnswerRing percent={a.percentage} kinds={showKey || staff ? kinds : [...Array<Kind>(a.correctCount).fill("right"), ...Array<Kind>(a.wrongCount).fill("wrong"), ...Array<Kind>(a.skippedCount).fill("skipped")]} />
           <div><div className="mb-5 flex flex-wrap items-center gap-2.5">{waiting ? <Badge tone="warn">{plural(waiting, "answer")} still being marked</Badge> : <Badge tone={passed ? "brand" : "neutral"}>{passed ? "Passed" : "Below pass mark"}</Badge>}{!waiting && up !== 0 && last && <span className={up > 0 ? "font-medium text-brand-strong" : "text-muted"}>{Math.abs(up)} {up > 0 ? "points up from" : "points under"} your last {exam.subject} exam</span>}</div>
             <Facts items={[["Marks", `${a.score} of ${a.totalMarks}`], ["To pass", exam.passingMarks], ["Time taken", fmtDuration(a.timeTaken)]]} /></div>
@@ -53,8 +55,9 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
       </Panel>
       {before.length > 0 && !waiting && <Panel className="mb-6 p-5 sm:p-7"><h2 className="mb-5">{staff ? "Their" : "Your"} {exam.subject} exams so far</h2><ExamBars rows={[...before.map((x) => ({ id: String(x.attempt._id), title: x.exam!.title, percent: Math.round(x.attempt.percentage), now: false })), { id, title: exam.title, percent: Math.round(a.percentage), now: true }]} /></Panel>}
       {!staff && REASON[a.submitReason ?? ""] && <p className="mb-8 rounded-xl border border-line bg-surface px-5 py-4">{REASON[a.submitReason!]}</p>}
+      <ExamNotes notes={notes} />
       <ExamFeedback attemptId={id} view={feedback} staff={staff} />
-      {r.others.length > 0 && <p className="mb-8 text-muted">Other attempts: {r.others.map((o, i) => <span key={String(o._id)}>{i > 0 && ", "}<Link className="font-medium text-brand-strong underline" href={`/attempts/${o._id}`}>attempt {o.attemptNo}, {Math.round(o.percentage)}%</Link></span>)}</p>}
+      {r.others.length > 0 && <p className="mb-8 text-muted">Other attempts: {r.others.map((o, i) => <span key={String(o._id)}>{i > 0 && ", "}<Link className="tap font-medium text-brand-strong underline" href={`/attempts/${o._id}`}>attempt {o.attemptNo}, {Math.round(o.percentage)}%</Link></span>)}</p>}
       {staff && r.events.length > 0 && <Panel className="mb-8 overflow-hidden"><details><summary className="flex items-center gap-3 px-5 py-4"><span className="font-semibold">Activity during the exam</span><Badge tone={r.risk >= 50 ? "danger" : r.risk >= 20 ? "warn" : "neutral"}>Score {r.risk} of 100</Badge></summary><ol className="border-t border-line px-5 py-2">{r.events.map((e) => <li key={e.id} className="grid grid-cols-[5rem_1fr] gap-3 border-t border-line py-2 first:border-0"><span className="num text-muted">{fmtTime(e.at)}</span><span>{e.label}{e.durationMs >= 1000 && `, away ${fmtDuration(Math.round(e.durationMs / 1000))}`}{e.detail && <span className="block font-mono text-sm break-all text-muted">{e.detail}</span>}</span></li>)}</ol></details></Panel>}
       {!showKey && (exam.answerVisibility === "never" || exam.writing || examPhase(exam) !== "closed") && <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-4">{exam.answerVisibility === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers open here once everyone who started has submitted, or as soon as your teacher opens them. You can leave this page open."}{exam.answerVisibility !== "never" && <KeepFresh />}</p>}
       <Answers kinds={kinds}>{items.map(({ a: ans, q }, i) => {

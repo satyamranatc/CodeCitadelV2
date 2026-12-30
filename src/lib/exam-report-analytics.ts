@@ -9,9 +9,9 @@ import { BANDS, spread } from "./exam-stats";
 export type ObservedDifficulty = "easy" | "moderate" | "difficult" | "unrated";
 export type IntegrityReviewStatus = "no_flags" | "monitor_notice" | "review_required";
 export type SupportActionLabel =
-  | "Revision required"
-  | "Additional practice recommended"
-  | "Faculty follow-up suggested";
+  | "Needs revision"
+  | "More practice"
+  | "Talk to them";
 
 export interface DifficultyThresholds {
   /** Minimum accuracy % (inclusive) to classify a question/topic as Easy. */
@@ -298,16 +298,16 @@ export interface ExamAnalyticsSummary {
 }
 
 const QTYPE_LABEL: Record<string, string> = {
-  text: "Text MCQ",
-  code: "Code MCQ",
-  image: "Image MCQ",
-  practical: "Practical Coding",
+  text: "Choose the answer",
+  code: "Read the code",
+  image: "Look at a picture",
+  practical: "Write the code",
 };
 
 const DIFF_LABEL: Record<string, string> = {
-  easy: "Easy (Authored)",
-  medium: "Medium (Authored)",
-  hard: "Hard (Authored)",
+  easy: "Easy questions",
+  medium: "Medium questions",
+  hard: "Hard questions",
 };
 
 function round1(n: number): number {
@@ -805,10 +805,10 @@ export function buildExamReportAnalytics({
     else timeCounts[3]!++;
   }
   const timeDistribution: TimeBucket[] = [
-    { label: "Fast (< 25%)", rangeText: `Under ${q1}m`, count: timeCounts[0]! },
-    { label: "Brisk (25–50%)", rangeText: `${q1}–${q2}m`, count: timeCounts[1]! },
-    { label: "Steady (50–75%)", rangeText: `${q2}–${q3}m`, count: timeCounts[2]! },
-    { label: "Full Time (75%+)", rangeText: `${q3}–${exam.duration}m`, count: timeCounts[3]! },
+    { label: "Very fast", rangeText: `under ${q1} min`, count: timeCounts[0]! },
+    { label: "Fast", rangeText: `${q1} to ${q2} min`, count: timeCounts[1]! },
+    { label: "Steady", rangeText: `${q2} to ${q3} min`, count: timeCounts[2]! },
+    { label: "Almost all the time", rangeText: `${q3} to ${exam.duration} min`, count: timeCounts[3]! },
   ].map((b) => ({
     ...b,
     percent: timedSubmissions.length > 0 ? Math.round((b.count / timedSubmissions.length) * 100) : 0,
@@ -1006,7 +1006,7 @@ export function buildExamReportAnalytics({
 
     const belowPass = row.status === "failed";
     if (belowPass) {
-      criteria.push(`Below passing mark (${row.score}/${row.totalMarks}; pass is ${exam.passingMarks})`);
+      criteria.push(`Did not pass: ${row.score} of ${row.totalMarks}, ${exam.passingMarks} needed`);
     }
 
     const belowAvg =
@@ -1015,13 +1015,13 @@ export function buildExamReportAnalytics({
       row.percentage !== null &&
       row.percentage <= summary.avgScore - 15;
     if (belowAvg) {
-      criteria.push(`${summary.avgScore! - row.percentage!} pts below batch average (${summary.avgScore}%)`);
+      criteria.push(`${summary.avgScore! - row.percentage!} points under the average`);
     }
 
     const highUnanswered = totalQCount >= 4 && row.skippedCount / totalQCount >= 0.25;
     if (highUnanswered) {
       criteria.push(
-        `${row.skippedCount} of ${totalQCount} questions unanswered (${Math.round((row.skippedCount / totalQCount) * 100)}%)`,
+        `Left ${row.skippedCount} of ${totalQCount} questions empty`,
       );
     }
 
@@ -1048,23 +1048,23 @@ export function buildExamReportAnalytics({
           if (relevant.length >= 2) {
             const ok = relevant.filter((a) => a.isCorrect).length;
             const acc = Math.round((ok / relevant.length) * 100);
-            if (acc < 50) weakAreas.push(`Foundational Easy Qs (${acc}%)`);
+            if (acc < 50) weakAreas.push(`easy questions (${acc}%)`);
           }
         }
       }
     }
 
     if (weakAreas.length > 0 && criteria.length === 0 && (row.percentage ?? 100) < 70) {
-      criteria.push(`Low accuracy in ${weakAreas.join(", ")}`);
+      criteria.push(`Few right answers in ${weakAreas.join(", ")}`);
     }
 
     if (criteria.length > 0) {
       const highPriority = belowPass || (belowAvg && highUnanswered);
       const recommendedAction: SupportActionLabel = belowPass
-        ? "Revision required"
+        ? "Needs revision"
         : highUnanswered
-          ? "Faculty follow-up suggested"
-          : "Additional practice recommended";
+          ? "Talk to them"
+          : "More practice";
 
       supportCases.push({
         studentId: row.studentId,
@@ -1101,10 +1101,10 @@ export function buildExamReportAnalytics({
         id: "weak-topic",
         category: "topic",
         severity: "high",
-        observation: `Lowest performance observed in "${w.label}"`,
-        supportingMetric: `${w.avgAccuracy}% avg accuracy across ${w.questionCount} ${w.questionCount === 1 ? "question" : "questions"} (${w.strugglingCount} struggling)`,
-        explanation: `Students scored significantly lower on ${w.label} compared to other tested topics in ${exam.subject}.`,
-        suggestedAction: `Schedule a focused 15–20 minute revision segment on ${w.label} with 2 worked examples before advancing to the next module.`,
+        observation: `${w.label} was the hardest topic`,
+        supportingMetric: `${w.avgAccuracy}% right in ${w.questionCount} ${w.questionCount === 1 ? "question" : "questions"}`,
+        explanation: `${w.strugglingCount} ${w.strugglingCount === 1 ? "student" : "students"} got less than half of it right.`,
+        suggestedAction: `Take 15 minutes to go over ${w.label} again, with two solved examples, before the next topic.`,
       });
     }
   } else {
@@ -1114,10 +1114,10 @@ export function buildExamReportAnalytics({
         id: "weak-difficulty",
         category: "topic",
         severity: "medium",
-        observation: `Lower accuracy on ${weakDiff.label.toLowerCase()} questions`,
-        supportingMetric: `${weakDiff.avgAccuracy}% avg accuracy across ${weakDiff.questionCount} Qs (${weakDiff.strugglingCount} below 50%)`,
-        explanation: `This question tier produced the lowest batch accuracy. Note: per-question topic tags are not yet configured on this exam.`,
-        suggestedAction: `Review the missed ${weakDiff.label.toLowerCase()} questions in class and add topic tags to future exams to isolate exact syllabus gaps.`,
+        observation: `${weakDiff.label} went badly`,
+        supportingMetric: `${weakDiff.avgAccuracy}% right in ${weakDiff.questionCount} ${weakDiff.questionCount === 1 ? "question" : "questions"}`,
+        explanation: `${weakDiff.strugglingCount} ${weakDiff.strugglingCount === 1 ? "student" : "students"} got less than half of them right.`,
+        suggestedAction: `Go through the ${weakDiff.label.toLowerCase()} together in class.`,
       });
     }
   }
@@ -1133,22 +1133,22 @@ export function buildExamReportAnalytics({
       id: "hard-questions",
       category: "question",
       severity: "high",
-      observation: `${hardQs.length} ${hardQs.length === 1 ? "question showed" : "questions showed"} low accuracy (< ${thresholds.moderateMinAccuracy}%)`,
-      supportingMetric: `${topHard.map((q) => `Q${q.n}: ${q.accuracyPercent}%`).join(" · ")} (${worst.incorrectCount} incorrect, ${worst.unansweredCount} unanswered)`,
+      observation: `${hardQs.length} ${hardQs.length === 1 ? "question was" : "questions were"} too hard for most`,
+      supportingMetric: `${topHard.map((q) => `Question ${q.n}: ${q.accuracyPercent}% right`).join(", ")}`,
       explanation: worst.mostWrongOption
-        ? `On Q${worst.n}, option ${worst.mostWrongOption.id} was picked by ${worst.mostWrongOption.count} students (${worst.mostWrongOption.percent}%), pointing to a shared misconception.`
-        : `Multiple students either answered incorrectly or left these questions blank.`,
-      suggestedAction: `Open your next ${exam.subject} session by walking through ${topHard.map((q) => `Q${q.n}`).join(", ")} and clarifying why the distractor options fail.`,
+        ? `In question ${worst.n}, ${worst.mostWrongOption.count} ${worst.mostWrongOption.count === 1 ? "student" : "students"} chose the wrong answer ${worst.mostWrongOption.id}. They may share the same mix-up.`
+        : `In question ${worst.n}, ${worst.incorrectCount} answered wrong and ${worst.unansweredCount} left it empty.`,
+      suggestedAction: `Begin the next ${exam.subject} class with ${topHard.length === 1 ? "question" : "questions"} ${topHard.map((q) => q.n).join(", ")}, and show why the other answers are wrong.`,
     });
   } else if (summary.gradedCount > 0) {
     insights.push({
       id: "strong-questions",
       category: "strength",
       severity: "positive",
-      observation: `No question fell into the difficult band (< ${thresholds.moderateMinAccuracy}% accuracy)`,
-      supportingMetric: `${summary.avgScore}% average · ${summary.passRate}% pass rate (${summary.gradedCount} graded)`,
-      explanation: `Batch accuracy stayed consistently at or above moderate across every evaluated question.`,
-      suggestedAction: `Maintain momentum and introduce one applied or edge-case challenge in the next ${exam.subject} assessment.`,
+      observation: `No question was too hard`,
+      supportingMetric: `${summary.avgScore}% average, ${summary.passRate}% passed`,
+      explanation: `At least ${thresholds.moderateMinAccuracy}% got each question right.`,
+      suggestedAction: `Add one harder question to the next ${exam.subject} exam.`,
     });
   }
 
@@ -1159,10 +1159,10 @@ export function buildExamReportAnalytics({
       id: "student-support",
       category: "support",
       severity: highRiskCount > 0 ? "high" : "medium",
-      observation: `${supportCases.length} ${supportCases.length === 1 ? "student meets" : "students meet"} academic support criteria`,
-      supportingMetric: `${summary.failCount} below pass · ${supportCases.length} of ${summary.gradedCount} graded flagged for support`,
-      explanation: `Students in the support list scored below the passing threshold, trailed the batch average by 15+ points, or left 25%+ of questions unanswered.`,
-      suggestedAction: `Send tailored post-exam revision feedback via CodeCitadel and arrange brief 1-on-1 check-ins for the ${highRiskCount || supportCases.length} highest-priority learners.`,
+      observation: `${supportCases.length} ${supportCases.length === 1 ? "student needs" : "students need"} help`,
+      supportingMetric: `${summary.failCount} did not pass`,
+      explanation: summary.failCount < supportCases.length ? `The others are far under the average or left much of the paper empty.` : `None of them reached the marks needed to pass.`,
+      suggestedAction: `Send them a message, and talk to ${highRiskCount && highRiskCount < supportCases.length ? highRiskCount === 1 ? "the most urgent one" : `the ${highRiskCount} most urgent ones` : "each of them"} for a few minutes.`,
     });
   }
 
@@ -1175,20 +1175,20 @@ export function buildExamReportAnalytics({
         id: "pacing-fast",
         category: "pacing",
         severity: "medium",
-        observation: `Most students finished well ahead of the ${exam.duration}-minute limit`,
-        supportingMetric: `Avg completion ${avgMin}m (${Math.round(ratio * 100)}% of ${exam.duration}m across ${timedSubmissions.length} submitted)`,
-        explanation: `Very rapid completion can indicate either strong familiarity or rushing without reviewing answers.`,
-        suggestedAction: `Remind students to double-check tricky answers before submitting, or include 1–2 multi-step scenario questions next time.`,
+        observation: `Students finished early`,
+        supportingMetric: `${avgMin} of ${exam.duration} minutes on average`,
+        explanation: `They knew it well, or they rushed.`,
+        suggestedAction: `Ask students to check their answers before handing in, or make the next paper a little longer.`,
       });
     } else if (ratio > 0.85) {
       insights.push({
         id: "pacing-tight",
         category: "pacing",
         severity: "medium",
-        observation: `Students used nearly the full ${exam.duration}-minute window`,
-        supportingMetric: `Avg completion ${avgMin}m (${Math.round(ratio * 100)}% of ${exam.duration}m across ${timedSubmissions.length} submitted)`,
-        explanation: `High time utilization paired with unanswered questions suggests time pressure near the end of the paper.`,
-        suggestedAction: `Review question length and consider adding 5–10 minutes or slightly fewer items for similar multi-step papers.`,
+        observation: `Time was tight`,
+        supportingMetric: `${avgMin} of ${exam.duration} minutes on average`,
+        explanation: `On average, students needed almost all the time they had.`,
+        suggestedAction: `Give 5 to 10 minutes more next time, or fewer questions.`,
       });
     }
   }
@@ -1201,20 +1201,23 @@ export function buildExamReportAnalytics({
       severity: "medium",
       observation:
         summary.pendingReviewCount > 0
-          ? `${summary.pendingReviewCount} submitted ${summary.pendingReviewCount === 1 ? "paper awaits" : "papers await"} manual evaluation`
-          : `${summary.notTakenCount} registered ${summary.notTakenCount === 1 ? "student has" : "students have"} not taken this exam`,
+          ? `${summary.pendingReviewCount} ${summary.pendingReviewCount === 1 ? "paper still has" : "papers still have"} to be marked`
+          : `${summary.notTakenCount} ${summary.notTakenCount === 1 ? "student" : "students"} did not take the exam`,
       supportingMetric: [
-        summary.registeredCount !== null && `${summary.submittedCount}/${summary.registeredCount} submitted`,
-        summary.pendingReviewCount > 0 && `${summary.pendingReviewCount} pending marking`,
-        summary.notTakenCount > 0 && `${summary.notTakenCount} not taken`,
+        summary.registeredCount !== null && `${summary.submittedCount} of ${summary.registeredCount} handed in`,
+        summary.pendingReviewCount > 0 && `${summary.pendingReviewCount} to mark`,
+        summary.notTakenCount > 0 && `${summary.notTakenCount} did not take it`,
       ]
         .filter(Boolean)
-        .join(" · "),
-      explanation: `Pending evaluations are excluded from score averages and rankings so incomplete papers never distort batch metrics.`,
+        .join(", "),
+      explanation:
+        summary.pendingReviewCount > 0
+          ? `Papers that are not marked yet do not count in the average or the ranks.`
+          : `They do not count in the average.`,
       suggestedAction:
         summary.pendingReviewCount > 0
-          ? `Complete manual grading for pending papers so final averages and student report cards reflect the full cohort.`
-          : `Follow up with absent students to clarify whether they need a makeup slot or technical assistance.`,
+          ? `Mark these papers, so the numbers are true for everyone.`
+          : `Ask them why, and if they need another chance.`,
     });
   }
 

@@ -66,7 +66,6 @@ export function mailExam(exam: ExamDoc) {
 
 export function mailExamFeedback(params: {
   recipients: string[];
-  senderId: string;
   senderName: string;
   examId: string;
   examTitle: string;
@@ -79,10 +78,10 @@ export function mailExamFeedback(params: {
     art: "bubble",
     heading: `Feedback on ${clip(params.examTitle, 80)}`,
     body: `${params.senderName} from management sent feedback on your exam.`,
-    quote: clip(params.message, 500),
+    quote: clip(params.message, 850),
     from: params.senderName,
-    ctaLabel: "Open in Messages",
-    ctaPath: `/messages/${params.senderId}`,
+    ctaLabel: "Open the exam",
+    ctaPath: `/exams/${params.examId}`,
     why: "You get this because management sent feedback for an exam you were part of on CodeCitadel.",
   });
 }

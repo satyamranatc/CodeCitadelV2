@@ -98,7 +98,7 @@ export function StudentNotebook({ classId, workId, me, title, config, status, in
   const button = <Button disabled={pending || !words} onClick={turnIn}>{status === "returned" ? "Turn in again" : "Turn in"}</Button>;
   return (
     <div className={cx(big ? "fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-bg p-3 sm:p-5 lg:overflow-hidden" : "space-y-5")}>
-      <div className={cx("grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]", big ? "min-h-0 flex-1 max-lg:flex max-lg:flex-col-reverse" : "items-start max-lg:flex max-lg:flex-col-reverse max-lg:items-stretch")}>
+      <div className={cx("grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]", big ? "min-h-0 flex-1 max-lg:flex max-lg:flex-col-reverse" : "items-start max-lg:flex max-lg:flex-col-reverse max-lg:items-stretch")}>
         <div className={cx("min-w-0", big && "flex min-h-0 flex-1 flex-col")}>
           <PageEditor page={page} html={initialHtml} onChange={change} theme={paper} ownWords tall={big} label={`Your notebook for ${title}`} placeholder={config.topics.length ? "Choose a topic to begin, or just start writing" : "Start writing"}
             top={<button type="button" onClick={() => setBig(!big)} aria-label={big ? "Leave full screen" : "Write in full screen"} title={big ? "Leave full screen" : "Write in full screen"} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink sm:size-10">{big ? <X className="size-5" /> : <Maximize className="size-5" />}</button>} />
@@ -135,8 +135,8 @@ export function NotebookAiReport({ review, classId, workId, studentId, canRefres
     <section aria-label="First look by AI" className="rounded-2xl border border-line p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-5"><Ring value={review.maxMarks ? (review.marks / review.maxMarks) * 100 : 0} className="size-24"><strong className="block text-xl font-semibold">{review.marks}</strong><span className="text-sm text-muted">of {review.maxMarks}</span></Ring>
         <div className="min-w-0 flex-1 basis-60"><h4 className="text-lg font-semibold">First look by AI</h4><p className="mt-1">{review.summary}</p><p className="mt-1 text-sm text-muted">{studentId ? "Only a suggestion. The marks you give are the ones that count." : "Your teacher gives the final marks."}</p></div>{ask}</div>
-      {review.criteriaScores.length > 0 && <ul className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">{review.criteriaScores.map((c, i) => <li key={i}><p className="mb-1.5 flex justify-between gap-3"><span className="font-medium">{c.name}</span><span className="num shrink-0 text-muted">{c.score} of {c.max}</span></p><Meter value={c.max ? (c.score / c.max) * 100 : 0} label={`${c.score} of ${c.max}`} />{c.note && <p className="mt-1.5 text-sm text-muted">{c.note}</p>}</li>)}</ul>}
-      {(review.strengths.length > 0 || review.improvements.length > 0) && <div className="mt-6 grid gap-6 border-t border-line pt-5 sm:grid-cols-2">{list("What went well", review.strengths)}{list("What to add next", review.improvements)}</div>}
+      {review.criteriaScores.length > 0 && <ul className="mt-6 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">{review.criteriaScores.map((c, i) => <li key={i}><p className="mb-1.5 flex justify-between gap-3"><span className="font-medium">{c.name}</span><span className="num shrink-0 text-muted">{c.score} of {c.max}</span></p><Meter value={c.max ? (c.score / c.max) * 100 : 0} label={`${c.score} of ${c.max}`} />{c.note && <p className="mt-1.5 text-sm text-muted">{c.note}</p>}</li>)}</ul>}
+      {(review.strengths.length > 0 || review.improvements.length > 0) && <div className="mt-6 grid grid-cols-1 gap-6 border-t border-line pt-5 sm:grid-cols-2">{list("What went well", review.strengths)}{list("What to add next", review.improvements)}</div>}
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { InView } from "@/components/in-view";
 import Link from "@/components/link";
 import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
-import { Badge, cx, Empty, LinkButton, PageHeader, Panel, Ring } from "@/components/ui";
+import { Badge, cx, LinkButton, PageHeader, Panel, Ring } from "@/components/ui";
 import { BattleDoor } from "@/components/battle-door";
 import { PartLinks } from "@/components/syllabus-road";
 import { UnlockCard } from "@/components/unlock";
@@ -25,7 +25,6 @@ export const metadata: Metadata = { title: "Practice" };
 
 export default async function Problems({ searchParams }: PageProps<"/problems">) {
   const user = await openLabs();
-  if (!user) return <><PageHeader title="Practice" art={<RoadArt name="lifter" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Practice" art={<RoadArt name="lifter" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Practice" /></Panel></>;
   const sp = await searchParams, { stage } = sp, staff = isStaffRole(user.role);

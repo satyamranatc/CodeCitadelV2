@@ -3,7 +3,7 @@ import { PerformanceAnalyticsView, type PerfTab } from "@/components/management/
 import { requirePagePermission } from "@/lib/session";
 import { getManagementPerformance, normalizeDays } from "@/server/management-ops";
 
-export const metadata: Metadata = { title: "Performance Analytics · Academic Management" };
+export const metadata: Metadata = { title: "Performance" };
 
 const VALID_TABS: PerfTab[] = ["attendance", "hours", "assessments", "progress"];
 

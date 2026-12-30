@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/manage-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { ArrowRight, Play } from "@/components/icons";
-import { Empty, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
+import { LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
 import { HOSTS, TRACKS } from "@/lib/data-lab";
 import { isManagementRole, isStaffRole } from "@/lib/rbac";
@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: TITLE };
 
 export default async function DataLabHub({ searchParams }: PageProps<"/data-lab">) {
   const user = await openLabs();
-  if (!user) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} /><Empty title="Practice is closed during your exam">It opens again as soon as you submit.</Empty></>;
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title={TITLE} art={<RoadArt name="database" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Data labs" /></Panel></>;
   const staff = isStaffRole(user.role), sp = await searchParams;
@@ -25,7 +24,7 @@ export default async function DataLabHub({ searchParams }: PageProps<"/data-lab"
     <>
       {staff && <BackToManage href="/data-lab" />}
       <PageHeader title={TITLE} art={<RoadArt name="database" />} lead="Two paths, level by level. Start with SQL to get data out of a database, then use pandas to open a file, clean it, study it and draw it." />
-      <div className="grid gap-5 md:grid-cols-2">{([["sql", p.sql], ["python", p.python]] as const).map(([id, x]) => {
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{([["sql", p.sql], ["python", p.python]] as const).map(([id, x]) => {
         const t = TRACKS[id];
         return (
           <Panel key={id} className="flex flex-col overflow-hidden">

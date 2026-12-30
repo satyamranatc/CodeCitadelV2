@@ -6,8 +6,9 @@ import { run, UserError, zId } from "@/lib/action";
 import { examPhase } from "@/lib/exam-core";
 import { deed } from "@/lib/log";
 import { formatExamFeedbackMessage } from "@/lib/management-analytics";
-import { AcademicIntervention, Attempt, Batch, Chat, ChatMessage, Exam, User } from "@/lib/models";
+import { AcademicIntervention, Attempt, Batch, Chat, ChatMessage, Exam, ExamNote, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
+import { isLearnerRole, type Role } from "@/lib/rbac";
 import type { AttemptDoc, BatchDoc, ExamDoc } from "@/lib/types";
 import { mailExamFeedback } from "../email-notify";
 import { chatOf } from "../messages";
@@ -23,13 +24,14 @@ export async function logAcademicIntervention(input: unknown) {
       studentId: zId,
       batchId: zId.optional(),
       category: z.enum(["attendance", "academics", "assignments", "engagement", "mentoring"]),
-      note: z.string().trim().min(5, "Add a brief observation or action plan.").max(1000),
+      note: z.string().trim().min(5, "Write a few words more.").max(1000),
     }),
     input,
     async ({ studentId, batchId, category, note }, user) => {
       await rateLimit("mgmt-intervention", user.id, 60, 3600);
-      const exists = await User.exists({ _id: studentId });
-      if (!exists) throw new UserError("Student not found.");
+      const student = await User.findById(studentId).select("role").lean<{ role: Role }>();
+      if (!student || !isLearnerRole(student.role)) throw new UserError("Student not found.");
+      if (batchId && !(await Batch.exists({ _id: batchId, students: studentId }))) throw new UserError("That student isn't in this class.");
       const created = await AcademicIntervention.create({
         studentId,
         batchId: batchId ?? null,
@@ -53,7 +55,7 @@ export async function logAcademicIntervention(input: unknown) {
           createdAt: new Date(created.createdAt).toISOString(),
           resolvedAt: null,
         },
-        message: "Academic intervention logged.",
+        message: "Note saved.",
       };
     },
   );
@@ -69,7 +71,8 @@ export async function updateInterventionStatus(input: unknown) {
       outcome: z.string().trim().max(600).optional(),
     }),
     input,
-    async ({ id, studentId, status, outcome }) => {
+    async ({ id, studentId, status, outcome }, user) => {
+      await rateLimit("mgmt-intervention", user.id, 60, 3600);
       const updated = await AcademicIntervention.findOneAndUpdate(
         { _id: id, studentId },
         {
@@ -91,7 +94,7 @@ export async function updateInterventionStatus(input: unknown) {
           outcome: updated.outcome ?? "",
           resolvedAt: updated.resolvedAt ? new Date(updated.resolvedAt).toISOString() : null,
         },
-        message: status === "resolved" ? "Marked resolved." : "Status updated.",
+        message: status === "resolved" ? "Marked as done." : "Saved.",
       };
     },
   );
@@ -99,8 +102,8 @@ export async function updateInterventionStatus(input: unknown) {
 
 /**
  * Sends a management message & personalized feedback to students after an exam has ended.
- * Delivers cleanly via batched Messages (`Chat` + `ChatMessage`), push notifications, optional email,
- * and records an audit trail entry in the institute Activity Log.
+ * It is kept with the exam (`ExamNote`), where the student finds it for good. It also goes out as a chat message, which is deleted
+ * after 6 hours like every other, as a push notification and optionally by email. The institute Activity Log gets one entry.
  */
 export async function sendExamFeedback(input: unknown) {
   return run(
@@ -108,7 +111,7 @@ export async function sendExamFeedback(input: unknown) {
     z.object({
       examId: zId,
       audience: z.enum(["all", "submitted", "passed", "failed", "not_taken"]),
-      message: z.string().trim().min(5, "Write a short message or feedback (at least 5 characters).").max(850, "Keep the message under 850 characters."),
+      message: z.string().trim().min(5, "Write a few words more.").max(850, "Keep the message under 850 characters."),
       includeScore: z.boolean().default(true),
       alsoEmail: z.boolean().default(true),
     }),
@@ -193,6 +196,7 @@ export async function sendExamFeedback(input: unknown) {
         messageDocs.push({ chat: chatId, from: user.id, text, createdAt: now, updatedAt: now });
       }
 
+      await ExamNote.create({ exam: exam._id, from: user.id, fromName: user.name, text: message, to: validIds, at: now } as object);
       // Batched writes — zero N+1 DB loops.
       await Chat.bulkWrite(chatOps as never, { ordered: false });
       await ChatMessage.insertMany(messageDocs, { ordered: false });
@@ -200,7 +204,7 @@ export async function sendExamFeedback(input: unknown) {
       push(validIds, {
         title: `${user.name} · Exam feedback`,
         body: `${exam.title}: ${message.slice(0, 110)}`,
-        href: `/messages/${user.id}`,
+        href: `/exams/${examId}`,
         channel: "messages",
         tag: `exam-fb:${examId}`,
       });
@@ -208,7 +212,6 @@ export async function sendExamFeedback(input: unknown) {
       if (alsoEmail) {
         mailExamFeedback({
           recipients: validIds,
-          senderId: user.id,
           senderName: user.name,
           examId,
           examTitle: exam.title,

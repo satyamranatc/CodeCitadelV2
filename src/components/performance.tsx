@@ -26,7 +26,7 @@ export function PartCards({ parts, linked }: { parts: PartScore[]; linked: boole
   })}</ul>;
 }
 export const HowItCounts = ({ parts }: { parts: PartScore[] }) => (
-  <details className="mt-3 rounded-2xl border border-line bg-surface print:hidden"><summary className="min-h-12 px-5 py-3 font-medium">How the overall score is worked out</summary><dl className="grid gap-x-10 gap-y-4 border-t border-line p-5 sm:grid-cols-2">{parts.map((p) => <div key={p.key}><dt className="font-medium">{p.name} <span className="num font-normal text-muted">{p.weight} of 100</span></dt><dd className="text-muted">{p.how}</dd></div>)}</dl><p className="px-5 pb-5 text-muted">A part with nothing in it yet is left out, and the others share its weight. Exams have an average of their own and don’t change this score.</p></details>
+  <details className="mt-3 rounded-2xl border border-line bg-surface print:hidden"><summary className="min-h-12 px-5 py-3 font-medium">How the overall score is worked out</summary><dl className="grid grid-cols-1 gap-x-10 gap-y-4 border-t border-line p-5 sm:grid-cols-2">{parts.map((p) => <div key={p.key}><dt className="font-medium">{p.name} <span className="num font-normal text-muted">{p.weight} of 100</span></dt><dd className="text-muted">{p.how}</dd></div>)}</dl><p className="px-5 pb-5 text-muted">A part with nothing in it yet is left out, and the others share its weight. Exams have an average of their own and don’t change this score.</p></details>
 );
 
 /** What has been solved, branch by branch, and the points it earned. The same count as the leaderboard, so the two always agree. */
@@ -60,7 +60,7 @@ export const Months = ({ month }: { month: Performance["month"] }) => (
   <dl className="divide-y divide-line">{month.map((m) => { const up = m.now - m.before, part = m.before ? Math.round((Math.abs(up) / m.before) * 100) : 0; return <div key={m.name} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0"><dt className="text-muted">{m.name}</dt><dd className="text-right"><span className="num text-lg font-semibold">{m.text}</span>{m.before > 0 && part > 0 && <span className={cx("num block text-sm", up > 0 ? "text-brand-strong" : "text-muted")}>{part > 300 ? "far more" : `${part}% ${up > 0 ? "more" : "less"}`} than before</span>}</dd></div>; })}</dl>
 );
 export const NextSteps = ({ next }: { next: Performance["next"] }) => (
-  <ol className="grid gap-3 lg:grid-cols-3">{next.map((n) => { const I = ICON[n.key]; return <li key={n.key}><Link href={n.href} className="group flex h-full flex-col rounded-2xl bg-brand-soft p-5"><I filled className="mb-3 size-6 text-brand" /><span className="font-semibold">{n.title}</span><span className="mt-1 flex-1">{n.text}</span><span className="mt-3 flex items-center gap-1.5 font-medium text-brand-strong">{n.cta}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" /></span></Link></li>; })}</ol>
+  <ol className="grid grid-cols-1 gap-3 lg:grid-cols-3">{next.map((n) => { const I = ICON[n.key]; return <li key={n.key}><Link href={n.href} className="group flex h-full flex-col rounded-2xl bg-brand-soft p-5"><I filled className="mb-3 size-6 text-brand" /><span className="font-semibold">{n.title}</span><span className="mt-1 flex-1">{n.text}</span><span className="mt-3 flex items-center gap-1.5 font-medium text-brand-strong">{n.cta}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" /></span></Link></li>; })}</ol>
 );
 /** The strongest and the weakest part in one sentence, for whoever reads nothing else. */
 export function InShort({ parts, own }: { parts: PartScore[]; own: boolean }) {
@@ -79,7 +79,7 @@ export const Interviews = ({ talks, linked }: { talks: NonNullable<Performance["
 export function Stages({ logic, linked }: { logic: Performance["logic"]; linked: boolean }) {
   return (
     <div>
-      <ol className="grid gap-x-10 gap-y-4 sm:grid-cols-2">{logic.stages.map((s) => <li key={s.name}><p className="mb-1.5 flex justify-between gap-4"><span className="min-w-0 truncate font-medium">{s.name}</span><span className="num shrink-0 text-muted">{s.done} of {s.total}</span></p><Meter value={(s.done / s.total) * 100} label={`${s.done} of ${s.total} solved`} /></li>)}</ol>
+      <ol className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2">{logic.stages.map((s) => <li key={s.name}><p className="mb-1.5 flex justify-between gap-4"><span className="min-w-0 truncate font-medium">{s.name}</span><span className="num shrink-0 text-muted">{s.done} of {s.total}</span></p><Meter value={(s.done / s.total) * 100} label={`${s.done} of ${s.total} solved`} /></li>)}</ol>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">{logic.langs.length > 0 ? <p className="text-muted">Solved in {logic.langs.map(([k, n]) => `${langOf(k)?.name ?? k} (${n})`).join(", ")}.</p> : <span />}{linked && <LinkButton href="/problems" variant="secondary" size="sm" className="print:hidden">Open practice</LinkButton>}</div>
     </div>
   );

@@ -1,8 +1,7 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
-import { ARCHITECT_EMAIL, isArchitectEmail } from "@/lib/admins";
+import { isArchitectEmail } from "@/lib/admins";
 import { Batch, ProjectBuild, ProjectIdea, ProjectSection, Subject, User } from "@/lib/models";
-import { DEFAULT_PROJECT_SECTIONS } from "@/lib/project-sections";
 import type { ReadyUser } from "@/lib/session";
 import type {
   BatchDoc,
@@ -34,9 +33,9 @@ export interface ProjectSectionView {
   ctaUrl: string;
   order: number;
   published: boolean;
-  createdByEmail: string;
 }
 
+/** What a card shows. Every student is sent this, so who made it stays out. */
 const sectionView = (s: ProjectSectionDoc): ProjectSectionView => ({
   id: String(s._id),
   name: s.name,
@@ -49,34 +48,10 @@ const sectionView = (s: ProjectSectionDoc): ProjectSectionView => ({
   ctaUrl: s.ctaUrl ?? "",
   order: s.order ?? 0,
   published: Boolean(s.published),
-  createdByEmail: s.createdByEmail || ARCHITECT_EMAIL,
 });
-
-/** Seeds starter [React, Backend] sections attributed to The Architect when the collection is brand new. */
-export async function ensureStarterProjectSections() {
-  const count = await ProjectSection.estimatedDocumentCount();
-  if (count > 0) return;
-  const architect = await User.findOne({ email: ARCHITECT_EMAIL }).select("_id").lean<UserDoc>();
-  await Promise.all(
-    DEFAULT_PROJECT_SECTIONS.map((sec) =>
-      ProjectSection.updateOne(
-        { slug: sec.slug },
-        {
-          $setOnInsert: {
-            ...sec,
-            author: architect?._id ?? null,
-            createdByEmail: ARCHITECT_EMAIL,
-          },
-        },
-        { upsert: true },
-      ),
-    ),
-  );
-}
 
 /** Dynamic card sections for /projects. Only The Architect sees hidden drafts. */
 export async function projectSections(user: ReadyUser): Promise<ProjectSectionView[]> {
-  await ensureStarterProjectSections();
   const filter = isArchitectUser(user) ? {} : { published: true };
   const rows = await ProjectSection.find(filter)
     .sort({ order: 1, createdAt: 1 })

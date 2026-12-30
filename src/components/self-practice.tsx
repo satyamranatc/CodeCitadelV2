@@ -17,7 +17,7 @@ const href = (subject: string) => `/exams?tab=self&subject=${encodeURIComponent(
 
 export function SubjectCards({ subjects, staff }: { subjects: { id: string; name: string; rows: LevelRow[] }[]; staff: boolean }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {subjects.map((s) => {
         const { passed, ready } = levelsOf(s.rows);
         return (

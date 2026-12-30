@@ -103,6 +103,8 @@ export function CommunityEmojiPicker({
 
   useEffect(() => {
     if (!open) return;
+    // On a phone there may be no room for it below the button, so the page moves up a little.
+    root.current?.querySelector("[role=dialog]")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", away);
@@ -128,7 +130,7 @@ export function CommunityEmojiPicker({
   };
 
   return (
-    <div ref={root} className="relative inline-flex">
+    <div ref={root} className={cx("inline-flex", align === "right" || compact ? "relative" : "sm:relative")}>
       {compact ? (
         <button
           type="button"
@@ -152,11 +154,11 @@ export function CommunityEmojiPicker({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setOpen((v) => !v)}
           className={cx(
-            "inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+            "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors sm:min-h-9",
             open ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-ink hover:border-brand-mid hover:bg-brand-soft hover:text-brand-strong",
           )}
         >
-          <Smile className="size-3.5" aria-hidden />
+          <Smile className="size-4" aria-hidden />
           <span>Emojis</span>
         </button>
       )}
@@ -166,7 +168,7 @@ export function CommunityEmojiPicker({
           role="dialog"
           aria-label="Emoji and logo library"
           className={cx(
-            "absolute z-40 w-[min(21rem,calc(100vw-2rem))] animate-[pop_150ms_ease-out] overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_18px_42px_-12px_rgb(15_23_42/0.35)]",
+            "absolute z-40 scroll-mt-20 scroll-mb-24 w-[min(21rem,calc(100vw-2rem))] max-sm:inset-x-0! max-sm:mx-auto animate-[pop_150ms_ease-out] overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_18px_42px_-12px_rgb(15_23_42/0.35)]",
             align === "right" ? "right-0" : "left-0",
             direction === "up" ? "bottom-full mb-2" : "top-full mt-2",
           )}
@@ -178,18 +180,18 @@ export function CommunityEmojiPicker({
                 type="button"
                 onClick={() => setTab("citadel")}
                 className={cx(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors",
+                  "flex flex-1 items-center justify-center gap-1.5 min-h-10 rounded-lg py-1.5 text-sm font-semibold transition-colors",
                   tab === "citadel" ? "bg-surface text-brand-strong shadow-2xs" : "text-muted hover:text-ink",
                 )}
               >
-                <Logo className="size-3.5" />
+                <Logo className="size-4" />
                 <span>CodeCitadel</span>
               </button>
               <button
                 type="button"
                 onClick={() => setTab("classic")}
                 className={cx(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors",
+                  "flex flex-1 items-center justify-center gap-1.5 min-h-10 rounded-lg py-1.5 text-sm font-semibold transition-colors",
                   tab === "classic" ? "bg-surface text-brand-strong shadow-2xs" : "text-muted hover:text-ink",
                 )}
               >
@@ -198,14 +200,14 @@ export function CommunityEmojiPicker({
               </button>
             </div>
             <label className="relative block">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search logos or emojis (e.g. aethria, py, fire)"
+                placeholder="Search, like fire or python"
                 aria-label="Search logos or emojis"
-                className="w-full rounded-lg border border-line bg-surface py-1.5 pr-2.5 pl-8 text-xs outline-none focus:border-brand"
+                className="field min-h-10! py-1.5! pr-2.5! pl-9!"
               />
             </label>
           </div>
@@ -216,7 +218,7 @@ export function CommunityEmojiPicker({
               <>
                 {matchedCustom.length > 0 && (
                   <div>
-                    <p className="mb-1.5 px-1 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">CodeCitadel</p>
+                    <p className="mb-1.5 px-1 text-sm font-medium text-muted">CodeCitadel</p>
                     <div className="grid grid-cols-6 gap-1">
                       {matchedCustom.map((e) => (
                         <button
@@ -235,7 +237,7 @@ export function CommunityEmojiPicker({
                 )}
                 {matchedClassic.length > 0 && (
                   <div>
-                    <p className="mb-1.5 px-1 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">Classic</p>
+                    <p className="mb-1.5 px-1 text-sm font-medium text-muted">Classic</p>
                     <div className="grid grid-cols-6 gap-1">
                       {matchedClassic.map(([em, name]) => (
                         <button
@@ -253,13 +255,13 @@ export function CommunityEmojiPicker({
                   </div>
                 )}
                 {matchedCustom.length === 0 && matchedClassic.length === 0 && (
-                  <p className="py-6 text-center text-xs text-muted">No matching emojis or logos.</p>
+                  <p className="py-6 text-center text-sm text-muted">Nothing found. Try another word.</p>
                 )}
               </>
             ) : tab === "citadel" ? (
               CUSTOM_EMOJI_GROUPS.map((g) => (
                 <div key={g.id}>
-                  <p className="mb-1.5 px-1 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">{g.label}</p>
+                  <p className="mb-1.5 px-1 text-sm font-medium text-muted">{g.label}</p>
                   <div className="grid grid-cols-6 gap-1">
                     {CUSTOM_EMOJIS.filter((e) => e.group === g.id).map((e) => (
                       <button
@@ -279,7 +281,7 @@ export function CommunityEmojiPicker({
             ) : (
               CLASSIC_EMOJI_GROUPS.map((g) => (
                 <div key={g.label}>
-                  <p className="mb-1.5 px-1 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">{g.label}</p>
+                  <p className="mb-1.5 px-1 text-sm font-medium text-muted">{g.label}</p>
                   <div className="grid grid-cols-6 gap-1">
                     {g.items.map(([em, name]) => (
                       <button

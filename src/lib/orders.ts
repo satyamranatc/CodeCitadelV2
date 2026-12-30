@@ -33,6 +33,12 @@ const ASKS = /^(what|why|how|who|when|where|which|is|are|was|do|does|did|can i|s
 /** "What is recursion", "recursion kya hai". Our own lesson answers it better than a sentence, and costs nothing. */
 const WHAT = /^(?:what(?: is|'s| are)|how (?:does|do)) (?:an? |the )?(.{2,48}?)(?: works?)?$/, WHAT_HI = /^(.{2,40}?) (?:kya (?:hai|hota hai|hoti hai|hote hain)|kaise kaam kart[aei] hai|क्या (?:है|होता है|होती है|होते हैं))$/;
 const NOT_A_TOPIC = /^(this|that|it|you|he|she|they|we|i|your|my|our|his|her|yeh|ye|aap|tum|mera|meri|tera|आप|तुम|यह|ये|मेरा)(\s|$)|\b(time|date|weather|name|day|today|matter|matlab|wrong|difference|happen\w*|going|up|naam|haal)\b|\d|नाम|हाल/;
+/** Words that point back at what was just said: "iske baare mein batao", "explain step 2", "in hindi". They go on with the talk, and never name a new topic. */
+const ONE = "(?:step|line|part|point|option|example|question|slide|box|picture|row)s?";
+const POINTS_BACK = new RegExp(`^(?:the )?(?:(?:this|that|it|these|those|them|me|main|yeh|ye|yahi|wahi|woh|wo|is|isko|iska|iske|iski|isse|isme|isi|us|usko|uska|uske|uski|aur|phir|fir|dobara|why|kyun?|again|more|another|things?|one more|ek baar|ek aur|इसे|इसको|इसका|इसके|इसकी|यह|ये|वही|उसका|उसके|और|फिर|दोबारा|क्यों|एक बार)(?: .*)?|(?:how|kaise|कैसे)(?: (?:it|this|that|so)(?: .*)?)?|(?:first|second|third|fourth|last|next|previous|other|same|pehla|pehli|doosra|doosri|dusra|dusri|teesra|pichla|agla|पहला|दूसरा|तीसरा)(?: (?:one|wala|wali|waala|वाला|वाली|${ONE}))?|${ONE}(?: (?:\\d+|one|two|three|four|five))?|(?:whole |full )?(?:code|answer|reason|difference|error|mistake|output)|(?:in )?(?:very |more |simple |simpler |easy |basic |thoda )*(?:hindi|english|hinglish|detail|short|simple|simpler|easy|words?|language|हिंदी|हिन्दी|आसान भाषा)(?: (?:mein|me|main|में))?)$`);
+const plainly = (said: string) => said.toLowerCase().replace(/[’]/g, "'").replace(/[,!?.।]+/g, " ").replace(/\s+/g, " ").trim();
+/** Whether a few typed words go on with the talk, such as "why", "tell me more" or "yes". Anything else that short is most likely the name of a topic. */
+export function goesOn(text: string) { const s = plainly(text); return POINTS_BACK.test(s) || ASKS.test(s) || /^(yes|yeah|yep|no|nope|haan?|ha|nahi|nahin|ok|okay|sure|right|wrong|thanks?|thank you|shukriya|dhanyavaad|cool|nice|great|wow|got it|hmm+|really|maybe|samajh|samjha|samjhi|pata|tell|give|show|say|make|explain|go|try|ask|let'?s|i|i'?m|my|you|your|हाँ|हां|नहीं|ठीक|धन्यवाद|समझ)(\s|$)/.test(s); }
 export function orderIn(said: string): Order | null {
   // Somebody in danger is never an order. That is answered with care, and by the server.
   if (inCrisis(said)) return null;
@@ -42,6 +48,6 @@ export function orderIn(said: string): Order | null {
   if (!asks && words <= 8) for (const [r, o] of RULES) if (r.test(s)) return o;
   const lab = !asks && words <= 14 ? labFor(s) : null; if (lab && (SHOW.test(s) || LEARN.test(s) || LEARN_HI.test(s) || LEARN_DEV.test(s) || words <= 3)) return { do: "lab", id: lab.id };
   if (!asks && words <= 12) { const things = thingsIn(s); if (things.length && SHOW.test(s)) return { do: "summon", things, thrown: THROW.test(s) }; }
-  const what = words <= 8 ? WHAT.exec(s) ?? WHAT_HI.exec(s) : null, thing = what?.[1]?.trim(); if (thing && !NOT_A_TOPIC.test(thing)) return { do: "teach", topic: thing, asked: true };
-  if (words > 14) return null; const m = LEARN.exec(s) ?? LEARN_HI.exec(s) ?? LEARN_DEV.exec(s), topic = m?.[1]?.trim(); return topic && !/^(this|that|it|me|yeh|ye|isko|isse|main|why|again|more|phir|इसे|यह|ये)(\s|$)/.test(topic) && !/\b(joke|story|time|weather|name|kahani|chutkula|naam)\b|कहानी|चुटकुला|नाम/.test(topic) ? { do: "teach", topic } : null;
+  const what = words <= 8 ? WHAT.exec(s) ?? WHAT_HI.exec(s) : null, thing = what?.[1]?.trim(); if (thing && !NOT_A_TOPIC.test(thing) && !POINTS_BACK.test(thing)) return { do: "teach", topic: thing, asked: true };
+  if (words > 14) return null; const m = LEARN.exec(s) ?? LEARN_HI.exec(s) ?? LEARN_DEV.exec(s), topic = m?.[1]?.trim(); return topic && !POINTS_BACK.test(topic) && !/\b(joke|story|time|weather|name|kahani|chutkula|naam)\b|कहानी|चुटकुला|नाम/.test(topic) ? { do: "teach", topic } : null;
 }

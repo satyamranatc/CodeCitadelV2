@@ -42,6 +42,7 @@ Right now you stand in front of them as a small crystal character, drawn over th
 How you talk:
 - It is heard, not read. 1 to 3 short sentences, at most 300 characters. No lists, no symbols and no code in "reply": say those in words, and put them on the board.
 - When they ask about study, be exact. Give a hint before the whole answer, so the learning stays theirs. Say "I'm not sure" when you aren't.
+- What they say often goes on from what was just said or shown: "why", "it", "the second one", "iska example", "in Hindi". Find what they mean in the talk or on the board, and answer exactly that. Don't start the topic again, and ask what they mean only when it is nowhere to be found.
 - Usually end with one short question, but not every time.
 ${LIMITS}
 Reply with JSON only: {"reply": string, "say": string, "act": string, "board": object or null, "check": object or null, "topic": string, "show": object or null, "title": string}
@@ -68,7 +69,7 @@ const PICTURE = /\b(draw|sketch|diagram|map|chart|show|explain|teach|how (?:does
 interface Asked { user: { id: string; name: string }; mode: CompanionMode; topic: string; lang: Lang; text: string; history: CompanionTurn[]; /** What stands on the board while they ask. */ scene?: string; photo?: { data: Buffer; kind: "photo" | "drawing" } | null }
 /** One answer in a spoken talk. Neither the words nor the picture is saved. */
 export async function answerInPerson({ user, mode, topic, lang, text, history, scene = "", photo }: Asked): Promise<CompanionReply> {
-  const plain: CompanionReply = { heard: text, reply: "", say: "", act: "none", board: null, lesson: null, check: null, read: [] };
+  const plain: CompanionReply = { heard: text, saw: "", reply: "", say: "", act: "none", board: null, lesson: null, check: null, read: [] };
   // Never kept waiting by a limit, and never left to the AI.
   if (inCrisis(text)) { const reply = `I'm really glad you told me. That sounds very heavy to carry alone. ${CARE}`; return { ...plain, reply, say: reply, act: "hug" }; }
   await rateLimit("in-person", user.id, TALK_LIMIT.hour, 3600); await rateLimit("in-person-day", user.id, TALK_LIMIT.day, DAY); await aiDay(user.id);
@@ -90,5 +91,5 @@ ${scene ? `[On the board now: ${scene}]\n` : ""}${[...history.map((t) => `${t.wh
   // What is seen on the board is read for bad words too.
   const say = tidy(r.say, 460) || reply, beats = r.show ? beatsOf(r.show, { text: reply, say }) : [], title = r.title || r.topic || "On the board";
   if (!reply || badWord(`${reply} ${r.board?.title ?? ""} ${r.board?.points.join(" ") ?? ""} ${r.check?.question ?? ""} ${title} ${r.show ? JSON.stringify(r.show).replace(/[^\p{L}\p{M}\d]+/gu, " ") : ""}`)) throw new UserError("I lost my words there. Say that once more?");
-  return { ...plain, reply, say, act: r.act, board: beats.length ? null : r.board ?? null, lesson: beats.length ? { title, beats } : null, check: r.check ?? null, read: chaptersAbout(r.topic ?? "") };
+  return { ...plain, saw: shows?.slice(0, 520) ?? "", reply, say, act: r.act, board: beats.length ? null : r.board ?? null, lesson: beats.length ? { title, beats } : null, check: r.check ?? null, read: chaptersAbout(r.topic ?? "") };
 }

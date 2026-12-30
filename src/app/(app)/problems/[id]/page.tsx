@@ -12,7 +12,6 @@ export const metadata: Metadata = { title: "Practice" };
 
 export default async function SolveProblem({ params, searchParams }: PageProps<"/problems/[id]">) {
   const user = await openLabs();
-  if (!user) redirect("/problems");
   const { id } = await params, key = `logic:${id}`, set = await isHomework(user, key);
   if (!set && (await isLocked(user))) redirect("/problems");
   const { lang } = await searchParams, [p, days, strip] = await Promise.all([openProblem(user, id, typeof lang === "string" ? lang : undefined), labDays(user.id), set ? homeworkStrip(user, key) : null]), today = dayKey(new Date());

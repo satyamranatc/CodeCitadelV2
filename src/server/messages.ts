@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import mongoose, { isValidObjectId } from "mongoose";
 import { AETHRIA } from "@/lib/aethria";
 import { chatCutoff, CHAT_TTL_MS, isChatActive } from "@/lib/chat-retention";
@@ -54,9 +55,18 @@ export async function aethriaFor(user: ReadyUser, soon: ChatRow[] | Promise<Chat
 }
 
 const clearedAt = (c: ChatDoc, id: string) => +new Date(c.cleared?.[id] ?? 0);
-export async function chatRows(user: ReadyUser): Promise<ChatRow[]> {
-  const now = Date.now(), cutoff = chatCutoff(now);
-  const [chats, apart] = await Promise.all([Chat.find({ people: user.id, "last.at": { $gt: cutoff } }).sort({ "last.at": -1 }).limit(80).lean<ChatDoc[]>(), apartFrom(user.id)]);
+/**
+ * The list of chats, and a word for the state it is in. An open inbox sends that word back, and while it is still the same one read is
+ * enough and `rows` is null. Reading a chat doesn't touch its `updatedAt`, so the unread number counts as well.
+ */
+export async function chatList(user: ReadyUser, seen?: string): Promise<{ rows: ChatRow[] | null; v: string }> {
+  const now = Date.now(), chats = await Chat.find({ people: user.id, "last.at": { $gt: chatCutoff(now) } }).sort({ "last.at": -1 }).limit(80).lean<ChatDoc[]>();
+  const v = createHash("sha256").update(JSON.stringify(chats.map((c) => [c._id, stamp(c), c.unread?.[user.id] ?? 0, clearedAt(c, user.id)]))).digest("base64url").slice(0, 16);
+  return { rows: v === seen ? null : await rowsOf(user, chats, now), v };
+}
+export const chatRows = async (user: ReadyUser): Promise<ChatRow[]> => (await chatList(user)).rows!;
+async function rowsOf(user: ReadyUser, chats: ChatDoc[], now: number): Promise<ChatRow[]> {
+  const apart = await apartFrom(user.id);
   const shown = chats.filter((c) => isChatActive(c.last?.at, clearedAt(c, user.id), now)).map((c) => ({ c, other: String(c.people.find((p) => String(p) !== user.id)) })).filter((x) => !apart.includes(x.other));
   const otherIds = shown.map((x) => x.other);
   const [users, online] = await Promise.all([

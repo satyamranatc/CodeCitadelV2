@@ -16,7 +16,6 @@ const Shot = ({ image }: { image: PhotoView }) => (
 );
 export default async function Reports() {
   const user = await openCommunity(...REVIEWERS);
-  if (!user) return null;
   const [{ posts, replies }, messages] = await Promise.all([reported(user), reportedMessages(user)]), rows = [...posts.map((p) => ({ ...p, what: "post" as const, post: p.id })), ...replies.map((r) => ({ ...r, what: "reply" as const, code: "", image: null }))].sort((a, b) => b.reports - a.reports);
   return (
     <><PageHeader title="Reported posts" art={<RoadArt name="server" />} lead="Read each one, then keep it or delete it. To stop someone posting, open their profile.">{user.role === "admin" && <CheckOld />}</PageHeader>

@@ -23,13 +23,13 @@ export async function updateReflectionSettings(input: unknown) {
       maxPerDay: z.coerce.number().int().min(1).max(3),
       minGapHours: z.coerce.number().int().min(4).max(72),
       moderationMode: z.boolean(),
-      enabledDomains: z.array(z.enum(REFLECTION_DOMAINS)).min(1, "Keep at least one intellectual domain enabled."),
+      enabledDomains: z.array(z.enum(REFLECTION_DOMAINS)).min(1, "Keep at least one topic."),
     }),
     input,
     async (data, user) => {
       const saved = await saveReflectionConfig(data, user.id);
       revalidatePath("/admin/aethria");
-      return { data: saved, message: "Aethria Insights settings saved." };
+      return { data: saved, message: "Saved" };
     },
   );
 }
@@ -38,13 +38,13 @@ export async function triggerReflection(input: unknown) {
   return run(
     [...ADMINS],
     z.object({
-      sourcePostId: z.string().trim().optional(),
+      sourcePostId: zId.optional(),
       domain: z.enum(REFLECTION_DOMAINS).optional(),
       publish: z.boolean().default(false),
     }),
     input,
     async ({ sourcePostId, domain, publish }, user) => {
-      if (!groqConfigured()) throw new UserError("AI generation is not configured in this environment.");
+      if (!groqConfigured()) throw new UserError("The AI isn’t set up here, so she can’t write.");
       await rateLimit("admin-reflection", user.id, 10, 3600);
       const created = await generateReflection({
         ...(sourcePostId && { sourcePostId }),
@@ -52,19 +52,19 @@ export async function triggerReflection(input: unknown) {
         publish,
         triggeredBy: "admin",
       });
-      if (!created) throw new UserError("No eligible teacher recommendations found to generate from.");
+      if (!created) throw new UserError("There is no recommendation left to write about. Ask a teacher to add one.");
       revalidatePath("/admin/aethria");
       if (created.status === "published") revalidatePath("/community");
       return {
         data: created,
         message:
           created.status === "published"
-            ? "Reflection published to Community."
+            ? "Published in the community"
             : created.status === "pending"
-              ? "Preview generated and ready for review."
+              ? "Written. Read it, then publish it."
               : created.status === "rejected"
-                ? `Draft rejected by validation: ${created.validationIssues[0] ?? "did not meet editorial rules."}`
-                : "Generation failed. Check the history log below.",
+                ? `She wrote one, but it wasn’t good enough. ${created.validationIssues[0] ?? ""}`.trim()
+                : "She couldn’t write one just now. Try again in a minute.",
       };
     },
   );
@@ -73,22 +73,22 @@ export async function triggerReflection(input: unknown) {
 export async function approveReflectionRun(input: unknown) {
   return run([...ADMINS], z.object({ id: zId }), input, async ({ id }) => {
     const published = await publishPendingReflection(id);
-    if (!published) throw new UserError("That preview is no longer pending.");
+    if (!published) throw new UserError("That one isn’t waiting any more.");
     revalidatePath("/admin/aethria");
     revalidatePath("/community");
-    return { data: published, message: "Published to Ideas Worth Thinking About." };
+    return { data: published, message: "Published in the community" };
   });
 }
 
 export async function disableReflectionAction(input: unknown) {
   return run([...ADMINS], z.object({ id: zId }), input, async ({ id }) => {
     const updated = await disableReflectionRun(id);
-    if (!updated) throw new UserError("Reflection record not found.");
+    if (!updated) throw new UserError("That one isn’t here any more.");
     revalidatePath("/admin/aethria");
     revalidatePath("/community");
     return {
       data: updated,
-      message: updated.status === "rejected" ? "Preview discarded." : "Reflection unpublished from Community.",
+      message: updated.status === "rejected" ? "Thrown away" : "Taken down",
     };
   });
 }

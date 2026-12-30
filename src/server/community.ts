@@ -16,12 +16,14 @@ import { dayKey } from "@/lib/format";
 import { adminEmails, roleOf } from "@/lib/admins";
 import type { AskView } from "@/lib/battle";
 import { isStaff, requirePageUser, type ReadyUser } from "@/lib/session";
+import { redirect } from "next/navigation";
 import type { AttemptDoc, ExamDoc, Id, MemberDoc, NoticeDoc, PlacementMeta, PostDoc, PostKind, ReplyDoc, Role, UserDoc } from "@/lib/types";
-import { isLearnerRole } from "@/lib/rbac";
+import { takesExams } from "@/lib/rbac";
 import type { ClassNews } from "./class-news";
 import type { RollAsk } from "./roll";
 import { groupMeta } from "./groups";
 import { classesOf, facesOf, memberOf } from "./once";
+import { findExam, studentCanOpen } from "./exams";
 
 export const PAGE = 15;
 export interface Person { id: string; name: string; role: Role; photo?: string; /** Aethria. Set by its account, never by its name, which anyone could take. */ ai?: true }
@@ -54,22 +56,30 @@ async function peopleById(ids: Id[]) {
 }
 
 /** True while this student's timer is running on a graded exam, when a place to ask for answers has to be shut. */
-export const inExam = async (user: ReadyUser) => isLearnerRole(user.role) && writing(user.id);
+export const inExam = async (user: ReadyUser) => takesExams(user.role) && Boolean(await paperOf(user.id));
 /** One trip to the database, remembered for one page view, because the layout and the page both ask. */
-const writing = cache(async (id: string) => (await writersAmong([id])).has(id));
-/** Which of these students are in a graded exam right now. */
-export async function writersAmong(ids: (string | Id)[]) {
-  const open = await Attempt.aggregate<Pick<AttemptDoc, "studentId" | "startedAt" | "extraMinutes"> & { exam: Pick<ExamDoc, "duration" | "kind">[] }>([
-    { $match: { studentId: { $in: ids.map((i) => oid(String(i))) }, status: "in-progress", startedAt: { $gt: new Date(Date.now() - 12 * 3600_000) } } },
-    { $lookup: { from: Exam.collection.name, localField: "examId", foreignField: "_id", as: "exam", pipeline: [{ $project: { duration: 1, kind: 1 } }] } }, { $project: { studentId: 1, startedAt: 1, extraMinutes: 1, exam: 1 } },
-  ]);
-  return new Set(open.filter(({ exam: [e], ...a }) => e && e.kind !== "quiz" && +new Date(a.startedAt) + (e.duration + (a.extraMinutes ?? 0)) * 60_000 > Date.now()).map((a) => String(a.studentId)));
+const paperOf = cache(async (id: string) => (await papersOf([id])).get(id));
+/** For pages that are closed during an exam: whoever left one halfway is taken straight back to it. Everybody else stays. */
+export async function backToExam(user: ReadyUser) {
+  const id = takesExams(user.role) ? await paperOf(user.id) : undefined, exam = id ? await findExam(id) : null;
+  // An exam that was taken away from them can't be opened, so nobody is sent there.
+  if (exam && (await studentCanOpen(exam, user))) redirect(`/exams/${id}/take`);
 }
-/** For pages: the member, or null while their exam runs. Every page asks, since a layout doesn't run again between pages. */
+/** Which of these students are in a graded exam right now. */
+export const writersAmong = async (ids: (string | Id)[]) => new Set((await papersOf(ids)).keys());
+/** The graded exam each of these students is writing right now, for those who are. */
+async function papersOf(ids: (string | Id)[]) {
+  const open = await Attempt.aggregate<Pick<AttemptDoc, "studentId" | "examId" | "startedAt" | "extraMinutes"> & { exam: Pick<ExamDoc, "duration" | "kind">[] }>([
+    { $match: { studentId: { $in: ids.map((i) => oid(String(i))) }, status: "in-progress", startedAt: { $gt: new Date(Date.now() - 12 * 3600_000) } } },
+    { $lookup: { from: Exam.collection.name, localField: "examId", foreignField: "_id", as: "exam", pipeline: [{ $project: { duration: 1, kind: 1 } }] } }, { $project: { studentId: 1, examId: 1, startedAt: 1, extraMinutes: 1, exam: 1 } },
+  ]);
+  return new Map(open.filter(({ exam: [e], ...a }) => e && e.kind !== "quiz" && +new Date(a.startedAt) + (e.duration + (a.extraMinutes ?? 0)) * 60_000 > Date.now()).map((a) => [String(a.studentId), String(a.examId)] as const));
+}
+/** For pages: the member. While their exam runs they are taken back to it. Every page asks, since a layout doesn't run again between pages. */
 export const openCommunity = cache(async (...roles: Role[]) => {
   const user = await requirePageUser(...roles);
-  await connectDb();
-  return (await inExam(user)) ? null : user;
+  await connectDb(); await backToExam(user);
+  return user;
 });
 export async function refuseInExam(user: ReadyUser) {
   if (await inExam(user)) throw new UserError("The community is closed to you until your exam ends.");

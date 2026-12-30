@@ -30,7 +30,7 @@ export function AethriaShow() {
       </button></li>); })}</ul>
   );
   return (
-    <div className="mt-10 grid items-center gap-x-8 gap-y-6 lg:mt-14 lg:grid-cols-[1fr_minmax(22rem,1.2fr)_1fr]">
+    <div className="mt-10 grid grid-cols-1 items-center gap-x-8 gap-y-6 lg:mt-14 lg:grid-cols-[1fr_minmax(22rem,1.2fr)_1fr]">
       <div ref={stage} data-resident className="show-stage order-first lg:order-2"><span aria-hidden className="show-light" />{cue && <span key={cue.n} aria-hidden className="show-ring" />}
         <AethriaMascot stage cue={cue} className="w-52 sm:w-64" /></div>
       {side(0)}{side(3)}

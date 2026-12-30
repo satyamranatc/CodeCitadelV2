@@ -8,6 +8,7 @@ import { setSound, soundOn, watchSound } from "./chime";
 import { ArrowLeft, ArrowRight, RefreshCw, Volume, VolumeOff, X } from "./icons";
 import Link from "./link";
 import { Button, cx } from "./ui";
+import { useAwake } from "./use-phone";
 
 const FIRST: Seen = { way: "studio", phase: "stage", line: "", tall: "", away: 0, lost: false };
 const HINTS = ["Drag Aethria to carry it.", "Pinch to make it bigger or smaller.", "Twist two fingers to turn it.", "Tap the floor, and it walks there."];
@@ -22,13 +23,13 @@ const WORDS: Record<Able, string> = {
   camera: "Open your camera, and it comes up through the floor and looks around. No app needed.",
   studio: "On a phone, Aethria steps out of the page and into your room. Here you can already play with it.",
 };
-const PILL = "pointer-events-auto rounded-full border border-line bg-surface/90 text-ink shadow-sm backdrop-blur-md transition-[background-color,scale] duration-150 hover:bg-surface active:scale-95";
+const PILL = "pointer-events-auto rounded-full border border-line bg-surface/90 text-ink shadow-sm transition-[background-color,scale] duration-150 hover:bg-surface active:scale-95";
 const ROUND = `${PILL} grid size-12 place-items-center [&_svg]:size-5`;
 
 /** Aethria in your room: a stage on the page, and from there into the real one through the phone's camera. */
 export function AethriaAr({ qr }: { qr: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), video = useRef<HTMLVideoElement>(null), overlay = useRef<HTMLDivElement>(null), pad = useRef<HTMLDivElement>(null), bubble = useRef<HTMLParagraphElement>(null), room = useRef<Room | null>(null);
-  const [seen, setSeen] = useState(FIRST), [can, setCan] = useState<Able | null>(null), [ready, setReady] = useState(false), [flat, setFlat] = useState(false), [opening, setOpening] = useState(false), [note, setNote] = useState(""), [hint, setHint] = useState(-1);
+  const [seen, setSeen] = useState(FIRST), [anew, setAnew] = useState(0), [can, setCan] = useState<Able | null>(null), [ready, setReady] = useState(false), [flat, setFlat] = useState(false), [opening, setOpening] = useState(false), [note, setNote] = useState(""), [hint, setHint] = useState(-1);
   const sound = useSyncExternalStore(watchSound, soundOn, () => true), away = seen.way !== "studio", here = seen.phase === "here";
 
   useEffect(() => {
@@ -36,10 +37,12 @@ export function AethriaAr({ qr }: { qr: string }) {
     // three.js is large, so the words come first and Aethria follows.
     import("./aethria-room").then(({ openRoom }) => {
       if (over) return;
-      made = room.current = openRoom({ canvas: canvas.current!, video: video.current!, overlay: overlay.current!, pad: pad.current!, bubble: bubble.current!, gentle: matchMedia("(prefers-reduced-motion: reduce)").matches, tell: setSeen, onLost: () => setFlat(true) }); setReady(true);
+      made = room.current = openRoom({ canvas: canvas.current!, video: video.current!, overlay: overlay.current!, pad: pad.current!, bubble: bubble.current!, gentle: matchMedia("(prefers-reduced-motion: reduce)").matches, tell: setSeen, onLost: () => setFlat(true), onBack: () => { setReady(false); setAnew((n) => n + 1); } }); setReady(true); setFlat(false);
     }).catch((e) => { console.error("[aethria]", e); if (!over) setFlat(true); });
     return () => { over = true; made?.dispose(); room.current = null; };
-  }, []);
+    // A phone may throw the drawing away while another app is open. Then the room is made once more.
+  }, [anew]);
+  useAwake(away);
   // The first time it stands in a room, a few words on what fingers can do.
   useEffect(() => { if (!here) return; let n = -1; const timer = setInterval(() => { n += 1; setHint(n < HINTS.length ? n : -1); if (n >= HINTS.length) clearInterval(timer); }, 4200); return () => { clearInterval(timer); setHint(-1); }; }, [here]);
 
@@ -49,7 +52,7 @@ export function AethriaAr({ qr }: { qr: string }) {
     catch (e) {
       const no = (e as DOMException).name;
       if (can === "xr") { if (no !== "NotAllowedError") setCan("camera"); setNote(no === "NotAllowedError" ? "AR wasn’t allowed. Tap again and choose Allow." : "AR didn’t start on this phone. You can still meet Aethria through the camera."); }
-      else setNote(no === "NotAllowedError" ? "The camera is blocked. Allow it for this site in your browser’s settings, then try again." : "We couldn’t open the camera. Close other apps that use it, then try again.");
+      else setNote(no === "NotSupportedError" ? "This browser can’t open a camera. Open this page in Safari or Chrome." : no === "NotAllowedError" ? "The camera is blocked. Allow it for this site in your browser’s settings, then try again." : "We couldn’t open the camera. Close other apps that use it, then try again.");
     } finally { setOpening(false); }
   }
   const tell = seen.lost ? "Hold on. Move your phone slowly, so it finds its place again." : seen.phase === "search" ? (seen.way === "xr" ? "Point your phone at the floor and move it slowly." : "Point your phone at the floor, a few steps away.") : seen.phase === "aim" ? "Tap to let Aethria in." : seen.tall || (seen.line ? "" : HINTS[hint] ?? "");
@@ -71,11 +74,11 @@ export function AethriaAr({ qr }: { qr: string }) {
           </div>
         </div>
 
-        {seen.away !== 0 && <button type="button" onClick={() => room.current?.comeHere()} className={cx(PILL, "absolute top-1/2 inline-flex min-h-12 -translate-y-1/2 items-center gap-2 px-4 font-medium [&_svg]:size-5", seen.away < 0 ? "left-4" : "right-4")}>{seen.away < 0 && <ArrowLeft />}Call Aethria{seen.away > 0 && <ArrowRight />}</button>}
+        {seen.away !== 0 && <button type="button" onClick={() => room.current?.comeHere()} className={cx(PILL, "absolute top-1/2 inline-flex min-h-12 -translate-y-1/2 items-center gap-2 px-4 font-medium [&_svg]:size-5", seen.away < 0 ? "left-[max(1rem,env(safe-area-inset-left))]" : "right-[max(1rem,env(safe-area-inset-right))]")}>{seen.away < 0 && <ArrowLeft />}Call Aethria{seen.away > 0 && <ArrowRight />}</button>}
 
         {away && <div className="pointer-events-none absolute inset-x-0 bottom-0 grid justify-items-center gap-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           {seen.phase === "search" && !seen.lost && <svg viewBox="0 0 120 96" aria-hidden className="ar-scan w-32"><path d="M60 58 112 76 60 94 8 76Z" fill="var(--brand-soft)" fillOpacity="0.85" stroke="var(--brand)" strokeWidth="2.5" strokeLinejoin="round" /><g className="ar-phone"><rect x="45" y="8" width="30" height="54" rx="6" fill="var(--surface)" stroke="var(--brand)" strokeWidth="2.5" /><path d="M56 14h8" stroke="var(--brand)" strokeWidth="2.5" strokeLinecap="round" /></g></svg>}
-          {tell && <p key={tell} role="status" className="mx-4 animate-[pop_200ms_ease-out] rounded-full border border-line bg-surface/90 px-5 py-2.5 text-center font-medium text-ink shadow-sm backdrop-blur-md">{tell}</p>}
+          {tell && <p key={tell} role="status" className="mx-4 animate-[pop_200ms_ease-out] rounded-full border border-line bg-surface/90 px-5 py-2.5 text-center font-medium text-ink shadow-sm">{tell}</p>}
           {here && <Asks room={room} />}
         </div>}
 

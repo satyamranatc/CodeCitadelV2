@@ -23,7 +23,11 @@ export function useAethriaVoice(level: (n: number) => void) {
     const a = player.current; if (a) { a.onended = a.onerror = null; a.pause(); } window.speechSynthesis?.cancel(); call.current(0); cut.current?.(); cut.current = null;
   }, []);
   /** Belongs in a tap: phones only let a page speak through a player that a touch began. */
-  const wake = useCallback(() => { if (player.current) return; player.current = new Audio(SILENCE); void player.current.play().catch(() => {}); }, []);
+  const wake = useCallback(() => {
+    if (player.current) return; player.current = new Audio(SILENCE); void player.current.play().catch(() => {});
+    // iPhones want the same for the browser's own voice, which tells the long lessons.
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; window.speechSynthesis?.speak(u); } catch { /* No voice here. The words can still be read. */ }
+  }, []);
   /** Says it. True once it has been heard to the end, false when something else cut in. */
   const say = useCallback((text: string, /** With the browser's own voice, which costs nothing. For long lessons. */ free = false) => {
     hush(); const mine = turn.current, live = () => turn.current === mine;

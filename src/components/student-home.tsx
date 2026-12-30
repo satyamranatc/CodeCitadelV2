@@ -18,7 +18,7 @@ import { Badge, buttonClass, cx, DateTile, LiveDot, Meter, Panel, Ring } from ".
 /** The one thing to do next, with something beside it. Where the card itself is narrow, that something goes below. */
 export function Hero({ next, vibe, children }: { next: NextUp; vibe?: NewsVibe | null; children: ReactNode }) {
   return (
-    <div className="@container grid"><HeroVibeCover id="brand" vibe={vibe} className="grid items-center gap-x-4 rounded-3xl @xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:grid-cols-[minmax(0,1fr)_15.5rem]">
+    <div className="@container grid"><HeroVibeCover id="brand" vibe={vibe} className="grid grid-cols-1 items-center gap-x-4 rounded-3xl @xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:grid-cols-[minmax(0,1fr)_15.5rem]">
       <div className="flex h-full w-full flex-col items-start justify-center p-6 @xl:py-9 @xl:pr-0 @xl:pl-9">
         <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium">{next.live && <LiveDot />}{next.label}</p>
         <h2 className="mt-4 text-[1.75rem] leading-tight break-words @xl:text-[2.125rem]">{next.title}</h2>
@@ -37,7 +37,8 @@ export function NextStep({ next, blocks, seen, me, vibe }: { next: NextUp; block
   return (
     <Hero next={next} vibe={vibe}>
         <MyCitadel blocks={blocks} seen={seen} me={me} className="mx-auto w-full @max-xl:mx-0 @max-xl:w-28 @max-xl:shrink-0" />
-        <p className="leading-snug @xl:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">{fresh ? `${plural(fresh, "new block")} since your last visit.` : "Each class, exam and coding day adds one."}</span></p>
+        {/* Room below for the season button. */}
+        <p className="pb-5 leading-snug text-balance @xl:mt-2"><span className="num block font-semibold">{c.number > 1 ? `Citadel ${c.number}` : "Your citadel"}: {c.built === FULL ? "complete" : `${c.built} of ${FULL} blocks`}</span><span className="text-sm">{fresh ? `${plural(fresh, "new block")} since your last visit.` : "Each class, exam and coding day adds one."}</span></p>
     </Hero>
   );
 }
@@ -105,11 +106,11 @@ export function NewsOfTheHour({ item }: { item: HourlyNews | null }) {
         <div>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base!">News of the hour</h2>
-            <Link href="/news" className="text-sm font-medium text-brand-strong hover:underline">All news</Link>
+            <Link href="/news" className="tap text-sm font-medium text-brand-strong hover:underline">All news</Link>
           </div>
           <p className="mt-2 text-sm text-muted">Aethria scans trusted tech newsrooms for the top story of the last 2 hours. Check back shortly.</p>
         </div>
-        <Link href="/news" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-strong hover:underline">Open Tech news<ArrowRight className="size-4" aria-hidden /></Link>
+        <Link href="/news" className="tap mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-strong hover:underline">Open Tech news<ArrowRight className="size-4" aria-hidden /></Link>
       </Panel>
     );
   }
@@ -120,7 +121,7 @@ export function NewsOfTheHour({ item }: { item: HourlyNews | null }) {
     <Panel className="flex flex-col overflow-hidden">
       <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
         <h2 className="flex items-center gap-2 text-base!">{inWindow && <LiveDot />}News of the hour</h2>
-        <Link href="/news" className="text-sm font-medium text-brand-strong hover:underline">All news</Link>
+        <Link href="/news" className="tap text-sm font-medium text-brand-strong hover:underline">All news</Link>
       </div>
       <Link href={`/news?about=${story.domain}`} className="group block flex-1 px-5 py-2 transition-colors hover:bg-sunken">
         <div className="flex items-center gap-2.5">

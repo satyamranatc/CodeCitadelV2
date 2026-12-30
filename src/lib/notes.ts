@@ -27,6 +27,9 @@ export const LOOKS: Record<string, [art: ArtName, plain: string]> = {
   devops: ["server", "Take an app from your laptop to the whole world."], git: ["tree", "Save every version of your work, and never lose one."], "api-testing": ["target", "Check that two programs really understand each other."], "computer-architecture": ["chip", "Computer Organisation and Architecture: what sits inside the box, and why it makes your code fast or slow."],
   "command-line": ["bolt", "The black window, without fear. Work faster than any mouse."], networking: ["network", "What really happens between your app and the server, one packet at a time."], "operating-system": ["gear", "Processes, threads and memory: what runs underneath your program."],
 };
+/** Something to search for in each subject, shown in the empty search field. */
+const EXAMPLES: Record<string, string> = { python: "slicing", "java-advanced": "HashMap", html: "forms", css: "flexbox", react: "useEffect", "webdev-internals": "cookies", sql: "left join", "power-bi-dax": "CALCULATE", pandas: "groupby", pyspark: "partitions", ai: "overfitting", genai: "embeddings", devops: "docker", git: "merge conflict", networking: "DNS", excel: "XLOOKUP", tally: "GST" };
+export const exampleOf = (s: NotesSubject) => EXAMPLES[s.slug];
 export const notesFor = (slug: string) => SUBJECTS.find((s) => s.slug === slug);
 export const isReady = (s: NotesSubject) => s.chapters.some((c) => c.body);
 /** Subjects for people who don't write programs. They have their own tab at NON_IT_PATH, which shows only once one of them is written. */

@@ -126,7 +126,7 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   let frame = 0, last = 0, time = 0, shown = false, visible = true;
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
-    const dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
+    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); last = now; time += dt;
     const px = MathUtils.clamp(pointer.x, -1.5, 1.5), py = MathUtils.clamp(pointer.y, -1.5, 1.5);
     // Starts in the SVG's exact pose, then begins to sway.
     world.rotation.y = MathUtils.damp(world.rotation.y, view.turn + Math.sin(time * 0.35) * 0.12 + px * 0.14, 4, dt);

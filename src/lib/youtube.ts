@@ -1,5 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
+import type { VideoNow } from "./class-recording";
 import { SITE_URL } from "./site";
 
 /**
@@ -66,6 +67,23 @@ export async function channelOf(access: string): Promise<Channel> {
   if (!r.ok) { const why = got.error?.errors?.[0]?.reason ?? String(r.status); throw new YouTubeError(why === "accessNotConfigured" ? "api" : why === "youtubeSignupRequired" ? "channel" : r.status === 401 ? "key" : "google", why); }
   const c = got.items?.[0]; if (!c) throw new YouTubeError("channel");
   return { id: c.id, title: c.snippet?.title ?? "Your channel", long: c.status?.longUploadsStatus === "allowed" };
+}
+/**
+ * How YouTube is getting on with videos that were sent to it. A whole file that arrived isn't a video yet: YouTube reads it afterwards, and
+ * may still refuse it. One that YouTube doesn't mention isn't there.
+ */
+export async function videosNow(access: string, ids: string[]): Promise<VideoNow[]> {
+  const r = await ask(`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({ part: "status", id: ids.join(","), maxResults: "50" })}`, { headers: { authorization: `Bearer ${access}` } });
+  const got = (await r.json().catch(() => null)) as { items?: { id: string; status?: { uploadStatus?: string; failureReason?: string; rejectionReason?: string } }[]; error?: { errors?: { reason?: string }[] } } | null;
+  if (!r.ok || !Array.isArray(got?.items)) { const why = got?.error?.errors?.[0]?.reason ?? String(r.status); throw new YouTubeError(why === "accessNotConfigured" ? "api" : why === "quotaExceeded" ? "quota" : r.status === 401 ? "key" : "google", why); }
+  const by = new Map(got.items.map((v) => [v.id, v.status ?? {}]));
+  return ids.map((id): VideoNow => {
+    const s = by.get(id), up = s?.uploadStatus;
+    if (!s || up === "deleted") return { id, state: "gone", why: "gone" };
+    if (up === "failed" || up === "rejected") return { id, state: "refused", why: s.rejectionReason ?? s.failureReason ?? up };
+    // Only this one word means that it plays. Whatever else YouTube may say, the file stays where it is.
+    return { id, state: up === "processed" ? "ready" : "working", why: "" };
+  });
 }
 /** Tells Google that we don't want the key any more. False when it couldn't be told. */
 export const giveBack = async (lasting: string) => { try { const r = await ask("https://oauth2.googleapis.com/revoke", { method: "POST", body: new URLSearchParams({ token: lasting }) }); return r.ok || r.status === 400; } catch { return false; } };

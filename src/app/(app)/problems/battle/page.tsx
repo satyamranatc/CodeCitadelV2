@@ -13,12 +13,12 @@ export const metadata: Metadata = { title: "Battle" };
 
 export default async function BattlePage() {
   const user = await openLabs();
-  if (!user || !mayBattle(user) || (await isLocked(user))) redirect("/problems");
+  if (!mayBattle(user) || (await isLocked(user))) redirect("/problems");
   const [first, past, menu] = await Promise.all([lobby(user), pastBattles(user), battleMenu(user.id)]);
   return (
     <>
       <PageHeader title="Battle" art={<RoadArt name="trophy" />} lead="You and one other person get the same questions at the same moment. Whoever solves more wins, and what you solve counts in Practice too." />
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <BattleLobby first={first} menu={menu} />
         <Section title="Your battles">
           {past.played ? <><p className="mb-3 text-muted"><span className="num text-2xl font-semibold text-ink">{past.won}</span> won of {past.played}</p>

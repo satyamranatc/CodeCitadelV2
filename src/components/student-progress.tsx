@@ -249,13 +249,13 @@ export function StudentProgressView({ rows, classes, teachers, initial, looks, h
                   {currentTeacher.name}
                 </button>
               ) : (
-                <span aria-current="page" className="font-semibold break-words">{currentTeacher.name}</span>
+                <span aria-current="page" className="min-w-0 font-semibold wrap-anywhere">{currentTeacher.name}</span>
               )}
             </li>
             {currentClass && (
               <li className="flex min-w-0 items-center gap-1.5">
                 <ChevronRight aria-hidden className="size-4 shrink-0 text-line-strong" />
-                <span aria-current="page" className="font-semibold break-words">{currentClass.name}</span>
+                <span aria-current="page" className="min-w-0 font-semibold wrap-anywhere">{currentClass.name}</span>
               </li>
             )}
           </ol>
@@ -272,7 +272,7 @@ export function StudentProgressView({ rows, classes, teachers, initial, looks, h
             </p>
           )}
         </div>
-        <dl className="grid gap-5 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           {facts.map(([k, v]) => (
             <div key={k} className="flex flex-col-reverse">
               <dt className="text-muted">{k}</dt>
@@ -465,7 +465,7 @@ export function StudentProgressView({ rows, classes, teachers, initial, looks, h
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="font-medium text-brand-strong hover:underline"
+                  className="tap font-medium text-brand-strong hover:underline"
                 >
                   Reset
                 </button>
@@ -499,7 +499,7 @@ export function StudentProgressView({ rows, classes, teachers, initial, looks, h
 
       {/* Main Content: Cards overview (Management) OR Student Table/List */}
       {showingCards ? (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {places.map((p) => (
             <li key={p.id}>
               <button

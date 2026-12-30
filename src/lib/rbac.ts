@@ -194,6 +194,9 @@ export const mayRecord = (user: { role: Role }, canTeach: boolean): boolean => c
 export const isLearnerRole = (role: Role | null | undefined): boolean =>
   role === "student" || role === "tester";
 
+/** Who can sit an exam. A fellow can, so the places to ask for answers are shut to them as well while they write. */
+export const takesExams = (role: Role | null | undefined): boolean => isLearnerRole(role) || role === "fellowship";
+
 /** Whether a page kept for these roles is also this person's. The tester does everything a student does, and ManagementPlus inherits management routes. */
 export const roleAllowed = (role: Role, roles: readonly Role[]): boolean =>
   !roles.length || roles.includes(role) || (role === "tester" && roles.includes("student")) || (role === "management_plus" && roles.includes("management"));

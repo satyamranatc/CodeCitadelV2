@@ -135,6 +135,10 @@
   a, button, label, summary, select { touch-action: manipulation; }
   @media (display-mode: standalone) { body { overscroll-behavior-y: none; } }
 }
+/* An iPhone zooms into any box whose letters are smaller than 16 pixels, and stays zoomed in. Under a finger they are never smaller; bigger ones keep their size. */
+@media (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select, [data-mirror]):not([class*="text-lg"], [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"], [class*="text-[1."], [class*="text-[2"]) { font-size: 1rem; }
+}
 @keyframes sheet { from { transform: translateY(100%); } }
 
 /* Dialogs leave the way they came, a little faster. Radix keeps one on the page until its animation ends, and nothing in it can be pressed meanwhile. */
@@ -196,7 +200,7 @@
   size: A4 portrait;
   margin: 12mm 11mm 15mm 11mm;
   @bottom-left {
-    content: "CodeCitadel by The Prime Step · Official Exam Report Card";
+    content: "CodeCitadel by The Prime Step · Exam report card";
     font-size: 7.5pt;
     color: #64748b;
   }
@@ -207,7 +211,23 @@
     color: #475569;
   }
 }
+/* A wide table lies on its side, so no column falls off the paper. */
+@page wide-report {
+  size: A4 landscape;
+  margin: 11mm 10mm 14mm 10mm;
+  @bottom-left { content: "CodeCitadel by The Prime Step"; font-size: 7.5pt; color: #64748b; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 7.5pt; font-weight: 600; color: #475569; }
+}
 @media print {
+  /* The kind of paper belongs to the whole page: set on one part only, whatever comes after it starts an empty sheet. */
+  body:has([data-pdf-report]) { page: exam-report; }
+  body:has([data-wide-report]) { page: wide-report; }
+  #main:has([data-wide-report]) { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  [data-wide-report] tr { break-inside: avoid; }
+  [data-wide-report] table { min-width: 0; }
+  /* Empty space kept free for the bottom bar on phones would push out one more, empty sheet. */
+  .app:has([data-wide-report]) { min-height: 0 !important; & > div { padding-bottom: 0 !important; } }
+  .app:has([data-wide-report]) section { margin-bottom: 0; }
   .app {
     --bg: #ffffff; --surface: #ffffff; --ink: #0f172a; --muted: #475569; --line: #d5dce6; --line-strong: #94a3b8;
     --brand: #4f46e5; --brand-strong: #4338ca; --brand-mid: #818cf8; --brand-pale: #c7d2fe; --brand-soft: #eef2ff; --on-brand: #ffffff;

@@ -1,13 +1,14 @@
 import {
   AdditiveBlending, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
   InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, NormalBlending, Object3D,
-  PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3,
+  PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, type Texture, Vector2, Vector3,
   WebGLRenderer,
 } from "three";
 import {
   createPetalSeeds, createPetalWake, evaluateCamera, evaluatePetal, stepPetalWake,
   type PetalSeed, type PetalWake, type SakuraView, type WindNode,
 } from "@/lib/sakura-physics";
+import { keepPace, over, plantCherry, sheet } from "./cherry-tree";
 
 const ASSET = {
   petals: "/sakura/petals-atlas.webp?v=2",
@@ -29,15 +30,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     imageCache.set(src, cached);
   }
   return cached;
-}
-
-function makeTexture(img: HTMLImageElement, maxAniso: number): Texture {
-  const tex = new Texture(img);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = Math.min(4, maxAniso);
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 /**
@@ -72,8 +64,7 @@ function createCurvedPetalGeometry(): BufferGeometry {
  */
 function createPetalMaterial(atlas: Texture): ShaderMaterial {
   return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    ...over,
     side: DoubleSide,
     uniforms: {
       uAtlas: { value: atlas },
@@ -162,6 +153,7 @@ function createPetalMaterial(atlas: Texture): ShaderMaterial {
         }
 
         if (tex.a < 0.015) discard;
+        tex.rgb /= tex.a; // The picture is stored multiplied by its alpha, so its edges carry no grey.
 
         // Flip normal cleanly for back-facing side of the curved 3D petal.
         vec3 N = gl_FrontFacing ? normalize(vWorldNormal) : -normalize(vWorldNormal);
@@ -192,7 +184,7 @@ function createPetalMaterial(atlas: Texture): ShaderMaterial {
 
         // Creamy optical alpha for heavily defocused foreground bokeh petals while keeping mid-plane petals vivid.
         float outAlpha = tex.a * alphaIn * mix(0.98, 0.78, blur * 0.85);
-        gl_FragColor = vec4(lit, outAlpha);
+        gl_FragColor = vec4(lit * outAlpha, outAlpha);
       }
     `,
   });
@@ -204,9 +196,7 @@ function createPetalMaterial(atlas: Texture): ShaderMaterial {
  */
 function createSunbeamMaterial(): ShaderMaterial {
   return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: NormalBlending,
+    ...over,
     uniforms: {
       uTime: { value: 0 },
       uProgress: { value: 0 },
@@ -226,6 +216,8 @@ function createSunbeamMaterial(): ShaderMaterial {
       varying vec2 vUv;
 
       void main() {
+        // A grain finer than one step of colour: without it this faint light shows as rings.
+        float grain = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
         // Origin just outside the upper-left corner behind the cherry blossom canopy.
         vec2 origin = vec2(-0.08 + uProgress * 0.08, 1.08);
         vec2 d = vUv - origin;
@@ -248,11 +240,11 @@ function createSunbeamMaterial(): ShaderMaterial {
         if (uDark < 0.5) {
           vec3 tint = mix(vec3(0.76, 0.79, 1.0), vec3(0.86, 0.87, 1.0), shafts);
           float alpha = shafts * cone * 0.095 + mist * 0.11 + citadelHalo * 0.14 + bottomLeftMist * 0.12;
-          gl_FragColor = vec4(tint, alpha);
+          gl_FragColor = vec4(tint * alpha, alpha) + grain;
         } else {
           vec3 tint = mix(vec3(0.30, 0.32, 0.82), vec3(0.50, 0.48, 0.98), shafts);
           float alpha = shafts * cone * 0.12 + mist * 0.09 + citadelHalo * 0.16 + bottomLeftMist * 0.10;
-          gl_FragColor = vec4(tint, alpha);
+          gl_FragColor = vec4(tint * alpha, alpha) + grain;
         }
       }
     `,
@@ -446,7 +438,7 @@ function createWindRibbon(segments = 28) {
 
 /**
  * Starts the dual-layer scroll-driven 3D WebGL Sakura petal & atmosphere scene
- * (the botanical tree itself stays static in Story for crisp, anchored framing):
+ * (the cherry tree in front of them is `plantCherry` in `cherry-tree.ts`):
  * - `backCanvas`: volumetric morning sunlight + subtle Citadel halo + sunlit motes + mid/far 3D curved petals.
  * - `frontCanvas`: ultra-close blurred foreground bokeh petals + front-orbiting Citadel petals.
  */
@@ -455,6 +447,7 @@ export async function startSakura(
   frontCanvas: HTMLCanvasElement,
   host: HTMLElement,
   view: SakuraView,
+  treeBox: HTMLElement,
   onReady: () => void,
   onLost: () => void,
 ): Promise<() => void> {
@@ -472,11 +465,9 @@ export async function startSakura(
   const frontScene = new Scene();
   const camera = new PerspectiveCamera(38, 16 / 9, 0.2, 60);
 
-  const backMaxAniso = backRenderer.capabilities.getMaxAnisotropy();
-  const frontMaxAniso = frontRenderer.capabilities.getMaxAnisotropy();
 
-  const texAtlasBack = makeTexture(imgAtlas, backMaxAniso);
-  const texAtlasFront = makeTexture(imgAtlas, frontMaxAniso);
+  const texAtlasBack = sheet(imgAtlas);
+  const texAtlasFront = sheet(imgAtlas);
 
   // 1. Volumetric spring morning sunlight backdrop (back scene).
   const sunGeo = new PlaneGeometry(1, 1);
@@ -520,7 +511,10 @@ export async function startSakura(
     camera.updateProjectionMatrix();
     backRenderer.setSize(r.width, r.height, false);
     frontRenderer.setSize(r.width, r.height, false);
+    tree?.place();
   };
+  // The cherry tree stands in front of all this, in the same canvas.
+  const tree = await plantCherry(backRenderer, host, treeBox, "sakura", { small: window.innerWidth < 768 });
   const sizeWatch = new ResizeObserver(resize);
   sizeWatch.observe(host);
   resize();
@@ -534,6 +528,7 @@ export async function startSakura(
     backPetals.mat.uniforms.uDark!.value = isDark;
     frontPetals.mat.uniforms.uDark!.value = isDark;
     windRibbon.mat.uniforms.uDark!.value = isDark;
+    tree.dark(isDark === 1);
   };
   syncTheme();
   const themeWatch = new MutationObserver(syncTheme);
@@ -688,11 +683,12 @@ export async function startSakura(
     rig.mat.uniforms.uTime!.value = time;
   };
 
+  const pace = keepPace(dpr, (sharp) => { backRenderer.setPixelRatio(sharp); frontRenderer.setPixelRatio(sharp); resize(); }, tree.plain);
   let frame = 0, last = 0, time = 0, smoothP = view.progress, shown = false, visible = true;
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); // The first picture can carry a time from just before `last`.
     last = now;
     time += dt;
 
@@ -716,7 +712,9 @@ export async function startSakura(
     updatePetalLayer(frontPetals, smoothP, time, dt, cam.z, aspectScaleX);
 
     backRenderer.render(backScene, camera);
+    tree.draw(dt, view.breeze);
     frontRenderer.render(frontScene, camera);
+    pace(dt);
     if (!shown) {
       shown = true;
       onReady();
@@ -755,6 +753,7 @@ export async function startSakura(
     seen.disconnect();
     sizeWatch.disconnect();
     themeWatch.disconnect();
+    tree.dispose();
     [sunGeo, moteGeo, backPetalGeo, frontPetalGeo, windRibbon.geo].forEach((g) => g.dispose());
     [sunMat, moteMat, backPetals.mat, frontPetals.mat, windRibbon.mat].forEach((m) => m.dispose());
     [texAtlasBack, texAtlasFront].forEach((t) => t.dispose());

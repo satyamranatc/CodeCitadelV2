@@ -26,7 +26,7 @@ export function ShareDesk({ resources, classes, students, to }: { resources: Res
       <section aria-label="What to share" className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center gap-3"><input type="search" className="field sm:w-64" aria-label="Search what to share" placeholder="Search, like joins or resume" value={words} onChange={(e) => setWords(e.target.value)} />
           <div role="group" aria-label="Kind" className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-sunken p-1 [scrollbar-width:none]">{FILTERS.map((k) => <button key={k} type="button" aria-pressed={k === kind} className={chip(k === kind)} onClick={() => setKind(k)}>{k}</button>)}</div></div>
-        {shown.length ? <ul className="grid gap-3 sm:grid-cols-2">{shown.map((r) => { const on = picked.includes(r.href); return (
+        {shown.length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{shown.map((r) => { const on = picked.includes(r.href); return (
           <li key={r.href} className={cx("flex items-center gap-1 rounded-2xl border bg-surface pr-2 transition-colors", on ? "border-brand bg-brand-soft" : "border-line")}>
             <button type="button" aria-pressed={on} disabled={!on && full} onClick={() => toggle(r.href)} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3.5 text-left disabled:opacity-50">
               <span aria-hidden className="size-10 shrink-0 [&>svg]:size-full"><RoadArt name={r.art} /></span><span className="min-w-0 flex-1 leading-snug"><span className="block font-medium">{r.title}</span>{r.about && <span className="line-clamp-2 text-sm text-muted">{r.about}</span>}</span>

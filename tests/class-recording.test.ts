@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { baseVideoMime, downloadName, endingOf, fileOf, fmtLength, fmtSize, FORMATS, holdOf, inParts, noteOf, parseUploadedRange, pickFormat, placeIn, readSaved, recordPlan, SHAPE, YOUTUBE_UPLOAD_PREFIX, youtubeTitle } from "@/lib/class-recording";
+import { baseVideoMime, downloadName, endingOf, fileOf, fmtLength, fmtSize, FORMATS, holdOf, inParts, noteOf, parseUploadedRange, pickFormat, placeIn, readSaved, recordPlan, SHAPE, toGoOn, type Saved, YOUTUBE_UPLOAD_PREFIX, youtubeTitle } from "@/lib/class-recording";
 import { PLAIN, readTaste } from "@/lib/live-fit";
 import { mayRecord, ROLES } from "@/lib/rbac";
 
@@ -65,13 +65,26 @@ test("YouTube upload metadata is validated safely and titles/ranges parse cleanl
   expect(stripped.videoId).toBeUndefined();
   expect(stripped.lectureId).toBeUndefined();
 
-  expect(youtubeTitle({ ...base, part: 1 })).toBe("SQL Evening — 2026-12-29");
+  expect(youtubeTitle({ ...base, part: 1 })).toBe("SQL Evening, 29 Dec 2026");
   expect(youtubeTitle({ ...base, title: "Custom <Lecture> Title", part: 1 })).toBe("Custom Lecture Title");
-  expect(youtubeTitle({ ...base, part: 2 })).toBe("SQL Evening — 2026-12-29 (Part 2)");
+  expect(youtubeTitle({ ...base, part: 2 })).toBe("SQL Evening, 29 Dec 2026 (Part 2)");
   expect(youtubeTitle({ ...base, className: "A".repeat(140), part: 3 }).length).toBeLessThanOrEqual(100);
   expect(parseUploadedRange("bytes=0-8388607")).toBe(8388608);
   expect(parseUploadedRange(null)).toBe(0);
   expect(parseUploadedRange("invalid")).toBe(0);
   expect(baseVideoMime("video/mp4;codecs=avc1.640033,mp4a.40.2")).toBe("video/mp4");
   expect(baseVideoMime("video/webm;codecs=vp9,opus")).toBe("video/webm");
+});
+test("after a reload a class goes on in the video it was being recorded into, and in no other", () => {
+  const one = (over: Partial<Saved>): Saved => ({ id: "a", classId: "c", sessionId: "today", className: "Batch", at: 1000, seconds: 60, type: FORMATS[0], done: false, ...over }), find = (...all: Saved[]) => toGoOn(all, "today", FORMATS[0])?.id;
+  expect(find(one({}))).toBe("a"); expect(find()).toBeUndefined();
+  // Finished, on its way to YouTube, another class, or another kind of file.
+  for (const no of [{ done: true }, { videoId: "abcdef123" }, { uploadUrl: `${YOUTUBE_UPLOAD_PREFIX}?x` }, { sessionId: "yesterday" }, { type: "video/webm" }]) expect(find(one(no))).toBeUndefined();
+  expect(toGoOn([one({ type: "video/webm" })], "today", "video/webm")).toBeUndefined();
+  expect(find(one({}), one({ id: "b", at: 2000 }))).toBe("b");
+});
+test("a recording remembers the size it was begun with", () => {
+  const s = { id: "a-1", classId: "c", sessionId: "s", className: "Batch", at: 1, seconds: 65, type: FORMATS[0], done: false }, plan = recordPlan({ light: false, moving: false });
+  expect(readSaved(JSON.stringify({ ...s, plan }))?.plan).toEqual(plan);
+  for (const bad of [null, 5, {}, { ...plan, width: 0 }, { ...plan, height: 99999 }, { ...plan, fps: "15" }, { ...plan, bitrate: -1 }]) expect(readSaved(JSON.stringify({ ...s, plan: bad }))?.plan).toBeUndefined();
 });

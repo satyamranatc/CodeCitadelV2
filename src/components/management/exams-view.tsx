@@ -1,473 +1,79 @@
 "use client";
-
 import { useMemo, useState } from "react";
-import { ChevronRight, Search, X } from "@/components/icons";
 import Link from "@/components/link";
-import { KpiCard, MetricPct } from "@/components/management/charts";
-import { Badge, Empty, cx } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { LOW_MARKS, nameLink, Percent, Stats } from "@/components/management/charts";
+import { Choose, Find, Found, Kinds, useFirst } from "@/components/management/filters";
+import { Badge, cx, DateTile, Empty, List, Row, TableWrap, td, th, type Tone } from "@/components/ui";
+import { plural } from "@/lib/format";
 import type { ManagementExamRow } from "@/server/management-ops";
 
-type SortKey = "newest" | "lowest_avg" | "highest_avg" | "most_graded" | "lowest_pass";
-type RangeKey = "all" | "7" | "30" | "90";
-
-const PHASE_BADGE = {
-  open: { label: "Open now", tone: "brand" as const },
-  upcoming: { label: "Upcoming", tone: "gold" as const },
-  closed: { label: "Closed", tone: "neutral" as const },
-  draft: { label: "Draft", tone: "neutral" as const },
+const PHASE: Record<ManagementExamRow["phase"], [string, Tone]> = { open: ["Open", "brand"], upcoming: ["Coming up", "gold"], closed: ["Finished", "neutral"], draft: ["Draft", "neutral"] };
+const KINDS = [{ id: "exam", name: "Exams only" }, { id: "quiz", name: "Quizzes only" }] as const, RANGES = [{ id: "7", name: "Last 7 days" }, { id: "30", name: "Last 30 days" }, { id: "90", name: "Last 90 days" }] as const;
+const SORTS = [{ id: "newest", name: "Newest first" }, { id: "lowest_avg", name: "Lowest marks first" }, { id: "highest_avg", name: "Highest marks first" }, { id: "lowest_pass", name: "Fewest passed first" }, { id: "most_graded", name: "Most papers first" }] as const;
+const newest = (a: ManagementExamRow, b: ManagementExamRow) => +new Date(b.startDate) - +new Date(a.startDate);
+const ORDER: Record<string, (a: ManagementExamRow, b: ManagementExamRow) => number> = {
+  newest,
+  lowest_avg: (a, b) => (a.avgScore ?? 101) - (b.avgScore ?? 101) || newest(a, b),
+  highest_avg: (a, b) => (b.avgScore ?? -1) - (a.avgScore ?? -1) || newest(a, b),
+  most_graded: (a, b) => b.gradedCount - a.gradedCount || newest(a, b),
+  lowest_pass: (a, b) => (a.passRate ?? 101) - (b.passRate ?? 101) || newest(a, b),
 };
+const papers = (e: ManagementExamRow) => (e.rosterCount !== null ? `${e.gradedCount} of ${e.rosterCount}` : String(e.gradedCount));
+const left = (e: ManagementExamRow) => [e.inProgressCount && `${e.inProgressCount} writing now`, e.pendingReviewCount && `${e.pendingReviewCount} to mark`].filter(Boolean).join(", ");
 
-export function ManagementExamsView({
-  exams,
-  teachers,
-  subjects,
-  classrooms,
-  nowMs,
-  initialTeacher = "",
-  initialSubject = "",
-  initialBatch = "",
-}: {
-  exams: ManagementExamRow[];
-  teachers: { id: string; name: string }[];
-  subjects: string[];
-  classrooms: { id: string; name: string; teacherId: string }[];
-  nowMs: number;
-  initialTeacher?: string;
-  initialSubject?: string;
-  initialBatch?: string;
+export function ManagementExamsView({ exams, teachers, subjects, classrooms, nowMs, initialTeacher = "", initialSubject = "", initialBatch = "" }: {
+  exams: ManagementExamRow[]; teachers: { id: string; name: string }[]; subjects: string[]; classrooms: { id: string; name: string; teacherId: string }[]; nowMs: number; initialTeacher?: string; initialSubject?: string; initialBatch?: string;
 }) {
-  const [query, setQuery] = useState("");
-  const [teacherId, setTeacherId] = useState(initialTeacher);
-  const [subject, setSubject] = useState(initialSubject);
-  const [batchId, setBatchId] = useState(initialBatch);
-  const [phase, setPhase] = useState<string>("all");
-  const [kind, setKind] = useState<string>("all");
-  const [range, setRange] = useState<RangeKey>("all");
-  const [sort, setSort] = useState<SortKey>("newest");
-  const [moreOpen, setMoreOpen] = useState(false);
-
-  const visibleClassrooms = useMemo(
-    () => (teacherId ? classrooms.filter((c) => c.teacherId === teacherId) : classrooms),
-    [classrooms, teacherId],
-  );
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const cutoff = range === "all" ? 0 : nowMs - Number(range) * 86_400_000;
-
-    const list = exams.filter((e) => {
-      if (teacherId && e.teacherId !== teacherId) return false;
-      if (subject && e.subject !== subject) return false;
-      if (batchId && !e.batchIds.includes(batchId)) return false;
-      if (phase !== "all" && e.phase !== phase) return false;
-      if (kind !== "all" && e.kind !== kind) return false;
-      if (cutoff && +new Date(e.startDate) < cutoff) return false;
-      if (q) {
-        const hay = `${e.title} ${e.subject} ${e.teacherName} ${e.batchNames.join(" ")}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      switch (sort) {
-        case "lowest_avg":
-          return (a.avgScore ?? 101) - (b.avgScore ?? 101) || +new Date(b.startDate) - +new Date(a.startDate);
-        case "highest_avg":
-          return (b.avgScore ?? -1) - (a.avgScore ?? -1) || +new Date(b.startDate) - +new Date(a.startDate);
-        case "most_graded":
-          return b.gradedCount - a.gradedCount || +new Date(b.startDate) - +new Date(a.startDate);
-        case "lowest_pass":
-          return (a.passRate ?? 101) - (b.passRate ?? 101) || +new Date(b.startDate) - +new Date(a.startDate);
-        case "newest":
-        default:
-          return +new Date(b.startDate) - +new Date(a.startDate);
-      }
-    });
-  }, [exams, query, teacherId, subject, batchId, phase, kind, range, sort, nowMs]);
-
-  const stats = useMemo(() => {
-    let graded = 0;
-    let passed = 0;
-    let weightedSum = 0;
-    let openNow = 0;
-    for (const e of filtered) {
-      if (e.phase === "open") openNow++;
-      if (e.gradedCount > 0 && e.avgScore !== null) {
-        graded += e.gradedCount;
-        passed += e.passCount;
-        weightedSum += e.avgScore * e.gradedCount;
-      }
-    }
-    return {
-      totalExams: filtered.length,
-      openNow,
-      graded,
-      avgScore: graded > 0 ? Math.round(weightedSum / graded) : null,
-      passRate: graded > 0 ? Math.round((passed / graded) * 100) : null,
-    };
-  }, [filtered]);
-
-  const hasFilters = Boolean(
-    query || teacherId || subject || batchId || phase !== "all" || kind !== "all" || range !== "all",
-  );
-  const extraCount = [batchId, phase !== "all", kind !== "all", range !== "all"].filter(Boolean).length;
-
-  const resetFilters = () => {
-    setQuery("");
-    setTeacherId("");
-    setSubject("");
-    setBatchId("");
-    setPhase("all");
-    setKind("all");
-    setRange("all");
-  };
+  const [query, setQuery] = useState(""), [teacher, setTeacher] = useState(initialTeacher), [subject, setSubject] = useState(initialSubject), [batch, setBatch] = useState(initialBatch), [phase, setPhase] = useState("all"), [kind, setKind] = useState(""), [range, setRange] = useState(""), [sort, setSort] = useState("newest"), { cut, rest } = useFirst(20);
+  // Everything but the phase, so the numbers on the phase buttons stay true to the other filters.
+  const matching = useMemo(() => {
+    const q = query.trim().toLowerCase(), since = range ? nowMs - Number(range) * 86_400_000 : 0;
+    return exams.filter((e) => (!teacher || e.teacherId === teacher) && (!subject || e.subject === subject) && (!batch || e.batchIds.includes(batch)) && (!kind || e.kind === kind) && +new Date(e.startDate) >= since && (!q || `${e.title} ${e.subject} ${e.teacherName} ${e.batchNames.join(" ")}`.toLowerCase().includes(q)));
+  }, [exams, query, teacher, subject, batch, kind, range, nowMs]);
+  const found = useMemo(() => matching.filter((e) => phase === "all" || e.phase === phase).sort(ORDER[sort]), [matching, phase, sort]);
+  const marked = found.filter((e) => e.avgScore !== null), graded = marked.reduce((n, e) => n + e.gradedCount, 0), average = graded ? Math.round(marked.reduce((n, e) => n + e.avgScore! * e.gradedCount, 0) / graded) : null, passed = graded ? Math.round((marked.reduce((n, e) => n + e.passCount, 0) / graded) * 100) : null;
+  const count = (p: string) => matching.filter((e) => e.phase === p).length, open = found.filter((e) => e.phase === "open").length;
+  const clear = query || teacher || subject || batch || phase !== "all" || kind || range ? () => { setQuery(""); setTeacher(""); setSubject(""); setBatch(""); setPhase("all"); setKind(""); setRange(""); } : undefined;
+  if (!exams.length) return <Empty title="No exams yet">Exams show up here once a teacher makes one.</Empty>;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Live Scoped KPIs */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard
-          label="Recent Exams"
-          value={stats.totalExams}
-          sub={stats.openNow > 0 ? `${stats.openNow} open now` : "Published & closed"}
-        />
-        <KpiCard label="Graded Papers" value={stats.graded} sub="Across filtered exams" />
-        <KpiCard
-          label="Avg Exam Score"
-          value={stats.avgScore !== null ? `${stats.avgScore}%` : "—"}
-          sub="Weighted by submissions"
-          accent={stats.avgScore !== null && stats.avgScore >= 70 ? "teal" : undefined}
-        />
-        <KpiCard
-          label="Overall Pass Rate"
-          value={stats.passRate !== null ? `${stats.passRate}%` : "—"}
-          sub="Met exam pass marks"
-          accent={stats.passRate !== null && stats.passRate < 60 ? "danger" : "teal"}
-        />
+    <>
+      <Stats className="mb-8" items={[
+        { label: found.length === 1 ? "Exam" : "Exams", value: found.length, sub: open ? `${open} open now` : undefined },
+        { label: graded === 1 ? "Paper marked" : "Papers marked", value: graded },
+        { label: "Average", value: average === null ? "None yet" : `${average}%`, bad: average !== null && average < LOW_MARKS },
+        { label: "Passed", value: passed === null ? "None yet" : `${passed}%`, bad: passed !== null && passed < LOW_MARKS },
+      ]} />
+      <Kinds label="Which exams" value={phase} onChange={setPhase} items={[["all", "All", matching.length], ["open", "Open", count("open")], ["upcoming", "Coming up", count("upcoming")], ["closed", "Finished", count("closed")]]} />
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="col-span-2 lg:col-span-1"><Find value={query} onChange={setQuery} label="Find an exam" hint="Exam, subject or teacher" /></div>
+        <Choose label="Teacher" value={teacher} onChange={(v) => { setTeacher(v); setBatch(""); }} options={teachers} all="All teachers" />
+        <Choose label="Subject" value={subject} onChange={setSubject} options={subjects.map((s) => ({ id: s, name: s }))} all="All subjects" />
+        <Choose label="Class" value={batch} onChange={setBatch} options={teacher ? classrooms.filter((c) => c.teacherId === teacher) : classrooms} all="All classes" />
+        <Choose label="Kind" value={kind} onChange={setKind} options={KINDS} all="Exams and quizzes" />
+        <Choose label="Time" value={range} onChange={setRange} options={RANGES} all="Any time" />
+        <Choose label="Order" value={sort} onChange={setSort} options={SORTS} />
       </div>
+      <Found n={found.length} of={exams.length} what={exams.length === 1 ? "exam" : "exams"} clear={clear} />
 
-      {/* Top Filter Dropdowns — 16px on phones (prevents iOS Safari zoom) + clean progressive disclosure */}
-      <div className="space-y-3 rounded-2xl border border-line bg-surface p-3.5 sm:p-4">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="relative block">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search exam, subject, teacher..."
-              aria-label="Search exams"
-              className="field min-h-11! py-2! pl-9! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-2 sm:contents">
-            <select
-              aria-label="Filter by teacher"
-              value={teacherId}
-              onChange={(e) => {
-                setTeacherId(e.target.value);
-                setBatchId("");
-              }}
-              className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-            >
-              <option value="">All teachers</option>
-              {teachers.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by subject"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-            >
-              <option value="">All subjects</option>
-              {subjects.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <select
-            aria-label="Filter by classroom"
-            value={batchId}
-            onChange={(e) => setBatchId(e.target.value)}
-            className={cx(
-              "field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm",
-              !moreOpen && "max-sm:hidden",
-            )}
-          >
-            <option value="">All classrooms</option>
-            {visibleClassrooms.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Mobile collapsible secondary filters button */}
-        <div className="flex items-center justify-between sm:hidden">
-          <button
-            type="button"
-            onClick={() => setMoreOpen((v) => !v)}
-            className="min-h-9 rounded-lg px-2 text-xs font-medium text-teal-700 hover:bg-sunken dark:text-teal-400"
-          >
-            {moreOpen ? "Hide extra filters" : `More filters${extraCount ? ` (${extraCount})` : ""} & sort`}
-          </button>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted hover:text-ink"
-            >
-              <X className="size-3.5" /> Reset
-            </button>
-          )}
-        </div>
-
-        <div className={cx("grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4", !moreOpen && "max-sm:hidden")}>
-          <select
-            aria-label="Filter by status"
-            value={phase}
-            onChange={(e) => setPhase(e.target.value)}
-            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-          >
-            <option value="all">Status: All</option>
-            <option value="open">Open now</option>
-            <option value="closed">Closed</option>
-            <option value="upcoming">Upcoming</option>
-          </select>
-
-          <select
-            aria-label="Filter by type"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-          >
-            <option value="all">Type: Exams &amp; Quizzes</option>
-            <option value="exam">Exams only</option>
-            <option value="quiz">Quizzes only</option>
-          </select>
-
-          <select
-            aria-label="Filter by date range"
-            value={range}
-            onChange={(e) => setRange(e.target.value as RangeKey)}
-            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-          >
-            <option value="all">Period: All recent</option>
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
-          </select>
-
-          <select
-            aria-label="Sort exams"
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
-          >
-            <option value="newest">Sort: Most recent</option>
-            <option value="lowest_avg">Sort: Lowest average</option>
-            <option value="highest_avg">Sort: Highest average</option>
-            <option value="lowest_pass">Sort: Lowest pass rate</option>
-            <option value="most_graded">Sort: Most submissions</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between text-xs text-muted">
-        <span className="num">
-          Showing <strong className="text-ink">{filtered.length}</strong> of {exams.length} exams
-        </span>
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="hidden items-center gap-1 font-medium text-teal-700 hover:underline sm:inline-flex dark:text-teal-400"
-          >
-            <X className="size-3.5" /> Clear filters
-          </button>
-        )}
-      </div>
-
-      {/* Exams List — Native iPhone Cards on Mobile, Clean Spacious 5-Column Table on Desktop */}
-      {filtered.length === 0 ? (
-        <Empty title="No exams match these filters">
-          Try clearing one of the dropdown filters to see all recent exams.
-        </Empty>
-      ) : (
-        <>
-          <div className="space-y-3 md:hidden">
-            {filtered.map((e) => {
-              const badge = PHASE_BADGE[e.phase];
-              return (
-                <Link
-                  key={e.id}
-                  href={`/management/exams/${e.id}`}
-                  className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-sunken"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
-                        {e.subject} · {e.teacherName}
-                      </p>
-                      <h2 className="mt-1 text-base! leading-snug font-semibold break-words text-ink">{e.title}</h2>
-                      <p className="num mt-1 text-xs text-muted">
-                        {fmtDate(new Date(e.startDate))} · {e.duration}m ·{" "}
-                        {e.examType === "open" ? "Open" : e.batchNames[0] || "Classroom"}
-                      </p>
-                    </div>
-                    <Badge tone={badge.tone}>{badge.label}</Badge>
-                  </div>
-
-                  <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-xl bg-sunken/70 p-3 text-center">
-                    <div>
-                      <p className="num text-base font-semibold text-ink">
-                        {e.avgScore !== null ? `${e.avgScore}%` : "—"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted">Avg Score</p>
-                    </div>
-                    <div className="border-x border-line px-1">
-                      <p className="num text-base font-semibold text-ink">
-                        {e.passRate !== null ? `${e.passRate}%` : "—"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted">Pass Rate</p>
-                    </div>
-                    <div>
-                      <p className="num text-base font-semibold text-ink">
-                        {e.gradedCount}
-                        {e.rosterCount !== null ? `/${e.rosterCount}` : ""}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted">Graded</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-xs font-medium text-teal-700 dark:text-teal-400">
-                    <span>
-                      {e.highestScore !== null && e.lowestScore !== null
-                        ? `Range: ${e.highestScore}% – ${e.lowestScore}%`
-                        : "Open analytics & report card"}
-                    </span>
-                    <ChevronRight className="size-4" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface md:block">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-line bg-sunken/60">
-                  <th className="py-3 pr-4 pl-5 text-left text-xs font-semibold tracking-wide text-muted uppercase">
-                    Exam
-                  </th>
-                  <th className="w-32 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
-                    Status
-                  </th>
-                  <th className="w-36 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
-                    Submissions
-                  </th>
-                  <th className="w-44 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
-                    Avg Score
-                  </th>
-                  <th className="w-44 py-3 pr-5 pl-4 text-right text-xs font-semibold tracking-wide text-muted uppercase">
-                    Pass Rate
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filtered.map((e) => {
-                  const badge = PHASE_BADGE[e.phase];
-                  const batchLabel =
-                    e.examType === "open"
-                      ? "Open to CodeCitadel"
-                      : e.batchNames.length > 0
-                        ? e.batchNames.join(", ")
-                        : "Classroom";
-                  const subNote =
-                    [
-                      e.inProgressCount > 0 && `${e.inProgressCount} live`,
-                      e.pendingReviewCount > 0 && `${e.pendingReviewCount} to mark`,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || (e.gradedCount > 0 ? "graded" : "no papers");
-
-                  return (
-                    <tr key={e.id} className="group transition-colors hover:bg-sunken/60">
-                      <td className="py-4 pr-4 pl-5 align-middle">
-                        <Link
-                          href={`/management/exams/${e.id}`}
-                          className="block text-[15px] leading-snug font-semibold text-ink transition-colors group-hover:text-teal-700 dark:group-hover:text-teal-300"
-                        >
-                          {e.title}
-                        </Link>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                          <span className="font-medium text-teal-700 dark:text-teal-400">{e.subject}</span>
-                          <span aria-hidden className="text-line-strong">·</span>
-                          <Link href={`/management/teachers/${e.teacherId}`} className="hover:text-ink hover:underline">
-                            {e.teacherName}
-                          </Link>
-                          <span aria-hidden className="text-line-strong">·</span>
-                          <span className="max-w-[16rem] truncate">{batchLabel}</span>
-                          <span aria-hidden className="text-line-strong">·</span>
-                          <span className="num">
-                            {fmtDate(new Date(e.startDate))} · {e.duration}m
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-4 align-middle">
-                        <Badge tone={badge.tone}>{badge.label}</Badge>
-                      </td>
-
-                      <td className="px-4 py-4 align-middle">
-                        <span className="num block text-sm font-semibold text-ink">
-                          {e.gradedCount}
-                          {e.rosterCount !== null ? ` / ${e.rosterCount}` : ""}
-                        </span>
-                        <span className="num block text-xs text-muted">{subNote}</span>
-                      </td>
-
-                      <td className="px-4 py-4 align-middle">
-                        <MetricPct value={e.avgScore} warnAt={65} dangerAt={50} />
-                        {e.highestScore !== null && e.lowestScore !== null && (
-                          <span className="num mt-0.5 block text-[11px] text-muted">
-                            High {e.highestScore}% · Low {e.lowestScore}%
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-4 pr-5 pl-4 text-right align-middle">
-                        <div className="inline-flex items-center justify-end gap-3">
-                          <MetricPct value={e.passRate} warnAt={75} dangerAt={55} />
-                          <Link
-                            href={`/management/exams/${e.id}`}
-                            aria-label={`Open ${e.title} report card`}
-                            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors group-hover:bg-surface group-hover:text-teal-700 dark:group-hover:text-teal-300"
-                          >
-                            <ChevronRight className="size-4" />
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </div>
+      {!found.length ? <Empty title="No exam found">Try part of the name, or clear the filters.</Empty> : <>
+        <List className="md:hidden">{cut(found).map((e) => (
+          <Row key={e.id} href={`/management/exams/${e.id}`} lead={<DateTile date={e.startDate} tone={e.phase === "open" ? "brand" : "plain"} />} title={e.title}
+            sub={<><span className="block">{e.subject}, {e.teacherName}</span><span className="num block">{e.phase === "upcoming" ? "Not started yet" : left(e) || `${papers(e)} marked${e.passRate !== null ? `, ${e.passRate}% passed` : ""}`}</span></>} end={e.avgScore !== null ? <Percent value={e.avgScore} low={LOW_MARKS} /> : <Badge tone={PHASE[e.phase][1]}>{PHASE[e.phase][0]}</Badge>} />
+        ))}</List>
+        <div className="max-md:hidden"><TableWrap>
+          <thead><tr><th className={th}>Exam</th><th className={th}>Class</th><th className={th}>State</th><th className={th}>Papers marked</th><th className={th}>Average</th><th className={th}>Passed</th></tr></thead>
+          <tbody>{cut(found).map((e) => <tr key={e.id}>
+            <td className={td}><span className="flex items-center gap-3"><DateTile date={e.startDate} tone={e.phase === "open" ? "brand" : "plain"} /><span className="min-w-0"><Link href={`/management/exams/${e.id}`} className={nameLink}>{e.title}</Link><span className="num block text-sm text-muted">{e.subject}, {e.duration} min</span></span></span></td>
+            <td className={td}><span className="block">{e.examType === "open" ? "Open to everyone" : e.batchNames.join(", ") || "No class"}</span><Link href={`/management/teachers/${e.teacherId}`} className="text-sm text-muted hover:text-ink hover:underline">{e.teacherName}</Link></td>
+            <td className={td}><Badge tone={PHASE[e.phase][1]}>{PHASE[e.phase][0]}</Badge></td>
+            <td className={cx(td, "num whitespace-nowrap")}>{papers(e)}{left(e) && <span className="block text-sm text-muted">{left(e)}</span>}</td>
+            <td className={td}><Percent value={e.avgScore} low={LOW_MARKS} sub={e.highestScore !== null && e.gradedCount > 1 && `${e.lowestScore} to ${e.highestScore}%`} /></td>
+            <td className={td}><Percent value={e.passRate} low={LOW_MARKS} sub={e.passRate !== null && plural(e.passCount, "student")} /></td>
+          </tr>)}</tbody>
+        </TableWrap></div>
+        {rest(found.length, "exams")}
+      </>}
+    </>
   );
 }

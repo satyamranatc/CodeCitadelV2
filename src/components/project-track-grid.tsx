@@ -149,7 +149,7 @@ export function ProjectTrackGrid({
               </div>
             </div>
 
-            <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {list.map((p) => {
                 const num = indexById.get(p.id) ?? 1;
                 const isExpanded = Boolean(expandedSteps[p.id]);

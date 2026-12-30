@@ -36,14 +36,14 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
   management: [
-    ["Overview", [["/dashboard", "Dashboard", Home]]],
-    ["Academic Operations", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classrooms", Layers], ["/management/exams", "Exams", ClipboardList]]],
-    ["Analytics", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
+    ["", [HOME]],
+    ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ["/management/exams", "Exams", ClipboardList]]],
+    ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   management_plus: [
-    ["Overview", [["/dashboard", "Dashboard", Home]]],
-    ["Academic Operations", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classrooms", Layers], ["/management/exams", "Exams", ClipboardList]]],
-    ["Analytics", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
+    ["", [HOME]],
+    ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ["/management/exams", "Exams", ClipboardList]]],
+    ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
@@ -53,7 +53,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [["/dashboard", "Dashboard", Home], ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Analytics", TrendUp]], management_plus: [["/dashboard", "Dashboard", Home], ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Analytics", TrendUp]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Performance", TrendUp]], management_plus: [HOME, ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Performance", TrendUp]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number }
@@ -98,7 +98,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "management" && parts[1] === "students" && parts[2]) return ["/management/students", "Students"];
   if (parts[0] === "management" && parts[1] === "teachers" && parts[2]) return ["/management/teachers", "Teachers"];
-  if (parts[0] === "management" && parts[1] === "classrooms" && parts[2]) return ["/management/classrooms", "Classrooms"];
+  if (parts[0] === "management" && parts[1] === "classrooms" && parts[2]) return ["/management/classrooms", "Classes"];
   if (parts[0] === "management" && parts[1] === "exams" && parts[2]) return ["/management/exams", "Exams"];
   if (parts[0] === "classes" && parts[2] === "classwork" && parts[3]) return [`/classes/${parts[1]}/classwork`, "Classwork"];
   if (parts[0] === "classes" && parts[2] === "labs") return parts[3] ? [`/classes/${parts[1]}/labs`, "Saved programs"] : [`/classes/${parts[1]}/live`, "Live class"];

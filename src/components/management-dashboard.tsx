@@ -62,9 +62,9 @@ export async function ManagementExams({ teacher, cls }: { teacher: string; cls: 
     <>
       <PageHeader title="Exams" art={<RoadArt name="target" />} lead="How exams went in the last 30 days. Open a teacher, then a class." />
       {d.teacher && <Path steps={[["All teachers", url()], [d.teacher.name, url(d.teacher.id)], ...(d.cls ? [[d.cls.name, url(d.teacher.id, d.cls.id)] as [string, string]] : [])]} />}
-      <Panel className="mb-10 grid gap-6 p-5 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-12">
+      <Panel className="mb-10 grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-12">
         <div className="flex items-center gap-5"><Ring value={d.average ?? 0} className="size-24 text-xl">{d.average === null ? <span className="text-muted">–</span> : undefined}</Ring><div><p className="font-medium">{d.average === null ? "No scores yet" : "Average score"}</p><p className="num text-sm text-muted">{plural(d.papers, "paper")} from {plural(d.given, "exam")}</p>{d.open > 0 && <p className="num text-sm text-brand-strong">{d.open} open now</p>}</div></div>
-        {d.papers > 0 && <ul className="grid gap-4 sm:grid-cols-3 sm:gap-6">{d.bands.map((b) => <li key={b.label}><p className="mb-1.5 flex justify-between gap-3 text-sm"><span>{b.label}</span><span className="num text-muted">{plural(b.count, "paper")}</span></p><Meter value={share(b.count)} label={`${b.label}: ${share(b.count)}%`} /></li>)}</ul>}
+        {d.papers > 0 && <ul className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">{d.bands.map((b) => <li key={b.label}><p className="mb-1.5 flex justify-between gap-3 text-sm"><span>{b.label}</span><span className="num text-muted">{plural(b.count, "paper")}</span></p><Meter value={share(b.count)} label={`${b.label}: ${share(b.count)}%`} /></li>)}</ul>}
       </Panel>
       {!d.teacher ? <Section title="Teachers" className="mb-10">{d.teachers.length ? <Cards>{d.teachers.map((t) => <PlaceCard key={t.id} person id={t.id} name={t.name} photo={t.photo} href={url(t.id)} sub={`${plural(t.exams, "exam")} in 30 days`} foot={foot(t)}><Share100 label="Average score" value={t.average} /></PlaceCard>)}</Cards> : <Empty title="No teachers yet" />}</Section>
         : !d.cls ? <>

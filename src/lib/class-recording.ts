@@ -1,3 +1,4 @@
+import { fmtDate } from "./format";
 import { canStretch, nearlyFits, type Taste } from "./live-fit";
 
 /**
@@ -12,6 +13,11 @@ export function recordPlan({ light, moving }: Pick<Taste, "light" | "moving">) {
   return moving ? { width: 1920, height: 1080, fps: 30, bitrate: 5_000_000 } : { width: 2560, height: 1440, fps: 15, bitrate: 4_000_000 };
 }
 export type RecordPlan = ReturnType<typeof recordPlan>;
+/** The plan a recording was begun with. It goes on with the same one, whatever was chosen since: one video has one size. */
+function readPlan(raw: unknown): RecordPlan | undefined {
+  const p = raw as Partial<RecordPlan> | null, ok = (n: unknown, most: number) => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= most;
+  return p && typeof p === "object" && ok(p.width, 4096) && ok(p.height, 4096) && ok(p.fps, 60) && ok(p.bitrate, 50_000_000) ? { width: p.width!, height: p.height!, fps: p.fps!, bitrate: p.bitrate! } : undefined;
+}
 
 /**
  * Where a shared screen goes in the video. With `fill`, a MacBook's taller screen is widened a little so that no bars are left at the
@@ -54,16 +60,43 @@ export interface Saved {
   at: number;
   seconds: number;
   type: string;
+  /** The class is over and the file is closed. Until then a recording goes on in this same file, also after a reload. */
   done: boolean;
+  plan?: RecordPlan;
   /** Optional custom title for YouTube & Lectures (defaults to `youtubeTitle`). */
   title?: string;
+  /** Somebody asked for it to go to YouTube and into Lectures. It goes on with that by itself, also after the browser was closed. */
+  send?: true;
   /** Capability-scoped Google resumable upload session URI, kept so interrupted uploads resume from the last chunk. */
   uploadUrl?: string;
-  /** Set once YouTube accepts the video as Unlisted. */
+  /** Set once the whole file has arrived at YouTube. It may still be refused after that. */
   videoId?: string;
   /** Set once the video is published into the class's Lectures tab. */
   lectureId?: string;
+  /** YouTube has finished with the video, and it plays. */
+  accepted?: true;
+  /** Why YouTube didn't take the video after all, in its own word. The file here is then the only copy. */
+  refused?: string;
+  /** Auto-delete was on when this was uploaded, so the file goes as soon as the video is accepted, and never before. */
+  tidy?: true;
 }
+/** What YouTube says about a video that was sent to it. */
+export type VideoState = "ready" | "working" | "refused" | "gone";
+export interface VideoNow { id: string; state: VideoState; /** YouTube's own word for the reason. */ why: string }
+/** Why YouTube refused it, and what helps. */
+export const REFUSED: Record<string, string> = {
+  duplicate: "YouTube already has this same video on the channel. Delete the older one there first.",
+  length: "The video is longer than your channel may upload. Confirm your phone number at youtube.com/verify, then upload it again.",
+  copyright: "YouTube found something in it that belongs to somebody else.", claim: "YouTube found something in it that belongs to somebody else.", trademark: "YouTube found a trademark problem in it.",
+  inappropriate: "YouTube says it breaks its rules.", termsOfUse: "YouTube says it breaks its rules.", legal: "YouTube refused it for a legal reason.",
+  uploaderAccountSuspended: "The YouTube channel is suspended.", uploaderAccountClosed: "The YouTube channel is closed.",
+  uploadAborted: "The upload didn’t finish.", gone: "The video isn’t on YouTube any more.",
+};
+export const whyRefused = (why: string) => REFUSED[why] ?? "YouTube couldn’t read the video.";
+/** Still on its way to YouTube or into Lectures. */
+export const toSend = (s: Pick<Saved, "send" | "done" | "refused" | "videoId" | "lectureId">) => Boolean(s.send && s.done && !s.refused && !(s.videoId && s.lectureId));
+/** Uploaded ones that YouTube hasn't given its last word on. */
+export const unsure = (s: Pick<Saved, "videoId" | "accepted" | "refused">) => Boolean(s.videoId && !s.accepted && !s.refused);
 export const YOUTUBE_UPLOAD_PREFIX = "https://www.googleapis.com/upload/youtube/v3/videos";
 export const fileOf = (s: Pick<Saved, "id" | "type">) => `${s.id}.${endingOf(s.type)}`, noteOf = (id: string) => `${id}.json`;
 export function readSaved(raw: string): Saved | null {
@@ -72,18 +105,28 @@ export function readSaved(raw: string): Saved | null {
   const title = typeof s.title === "string" && s.title.trim() ? s.title.trim().slice(0, 100) : undefined;
   const uploadUrl = typeof s.uploadUrl === "string" && s.uploadUrl.startsWith(YOUTUBE_UPLOAD_PREFIX) ? s.uploadUrl : undefined;
   const videoId = typeof s.videoId === "string" && /^[\w-]{6,20}$/.test(s.videoId) ? s.videoId : undefined;
-  const lectureId = typeof s.lectureId === "string" && /^[a-f0-9]{24}$/i.test(s.lectureId) ? s.lectureId : undefined;
+  const lectureId = typeof s.lectureId === "string" && /^[a-f0-9]{24}$/i.test(s.lectureId) ? s.lectureId : undefined, plan = readPlan(s.plan);
   return {
     id: s.id, classId: s.classId, sessionId: s.sessionId,
     className: typeof s.className === "string" ? s.className : "Class",
     at: s.at, seconds: typeof s.seconds === "number" && Number.isFinite(s.seconds) ? s.seconds : 0,
     type: s.type, done: s.done === true,
+    ...(plan ? { plan } : {}),
     ...(title ? { title } : {}),
+    ...(s.send === true ? { send: true as const } : {}),
     ...(uploadUrl ? { uploadUrl } : {}),
     ...(videoId ? { videoId } : {}),
     ...(lectureId ? { lectureId } : {}),
+    ...(s.accepted === true ? { accepted: true as const } : {}),
+    ...(typeof s.refused === "string" && s.refused ? { refused: s.refused.slice(0, 60) } : {}),
+    ...(s.tidy === true ? { tidy: true as const } : {}),
   };
 }
+/**
+ * The recording that a class goes on with, after a reload or when the teacher comes back. Only MP4 can be continued, in the same kind.
+ * One that is finished, or on its way to YouTube, is left alone.
+ */
+export const toGoOn = <S extends Saved>(all: S[], sessionId: string, type: string) => all.filter((s) => s.sessionId === sessionId && !s.done && s.type === type && endingOf(type) === "mp4" && !s.videoId && !s.uploadUrl).toSorted((a, b) => b.at - a.at)[0];
 /** The newest first. A class whose page was closed and opened again has more than one part, and they are counted in the order they were made. */
 export function inParts<S extends Pick<Saved, "sessionId" | "at">>(all: S[]): (S & { part: number })[] {
   const seen = new Map<string, number>();
@@ -103,11 +146,10 @@ export function youtubeTitle(s: Pick<Saved, "className" | "at" | "title"> & { pa
   if (s.title?.trim()) {
     return s.title.replace(/[<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
   }
-  const day = new Date(s.at + 5.5 * 3600_000).toISOString().slice(0, 10);
-  const clean = s.className.replace(/[<>]+/g, " ").replace(/\s+/g, " ").trim() || "Live Class";
+  const day = fmtDate(new Date(s.at)), clean = s.className.replace(/[<>]+/g, " ").replace(/\s+/g, " ").trim() || "Live Class";
   const suffix = s.part > 1 ? ` (Part ${s.part})` : "";
-  const full = `${clean} — ${day}${suffix}`;
-  return full.length <= 100 ? full : `${clean.slice(0, Math.max(1, 100 - day.length - suffix.length - 3)).trimEnd()} — ${day}${suffix}`;
+  const full = `${clean}, ${day}${suffix}`;
+  return full.length <= 100 ? full : `${clean.slice(0, Math.max(1, 100 - day.length - suffix.length - 2)).trimEnd()}, ${day}${suffix}`;
 }
 
 /** Parses Google's resumable upload `Range: bytes=0-8388607` response header into the next byte offset (8388608). */

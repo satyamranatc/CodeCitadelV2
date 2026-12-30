@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { colorLines, type Kind } from "@/lib/code-color";
+import { topicIds } from "@/lib/find-topics";
 import { javaMain } from "@/lib/java-main";
 import type { Block } from "@/lib/notes-types";
 import { CopyCode } from "./notes-progress";
@@ -31,10 +32,10 @@ const Terminal = ({ text, copy }: { text: string; copy: string }) => <div classN
 
 const text = "max-w-[66ch]", Arrow = () => <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xl leading-none text-brand-strong transition-transform group-open:rotate-45">+</span>;
 
-function One({ b, topic, art }: { b: Block; topic?: number; art: ArtName }) {
+function One({ b, topic, art }: { b: Block; topic?: string; art: ArtName }) {
   switch (b.t) {
     case "h2": return <h2 id={`topic-${topic}`} className="flex scroll-mt-20 items-start gap-3.5 pt-10 text-2xl tracking-[-0.015em] first:pt-0 sm:gap-4 sm:pt-14 sm:text-[2rem]"><span aria-hidden className="num grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-lg text-on-brand sm:size-11 sm:text-xl">{topic}</span><span className="max-w-[30ch] pt-0.5"><Inline text={b.text} /><Wave className="mt-2" /></span></h2>;
-    case "h3": return <h3 className="pt-4 text-xl"><Inline text={b.text} /></h3>;
+    case "h3": return <h3 id={topic && `topic-${topic}`} className="scroll-mt-20 pt-4 text-xl"><Inline text={b.text} /></h3>;
     case "p": return <p className={text}><Inline text={b.text} /></p>;
     case "ul": return <ul className={cx(text, "list-disc space-y-2 pl-5 marker:text-brand")}>{b.items.map((x, i) => <li key={i} className="pl-1"><Inline text={x} /></li>)}</ul>;
     case "ol": return <ol className={cx(text, "num list-decimal space-y-2 pl-6 marker:font-medium marker:text-brand-strong")}>{b.items.map((x, i) => <li key={i} className="pl-1"><Inline text={x} /></li>)}</ol>;
@@ -71,6 +72,6 @@ function One({ b, topic, art }: { b: Block; topic?: number; art: ArtName }) {
 
 /** A whole chapter. Each main heading gets the address its name in the side list points to. */
 export function NotesBody({ blocks, art, flush }: { blocks: Block[]; art: ArtName; /** No room above, for a page that brings its own. */ flush?: boolean }) {
-  const topics = blocks.filter((b) => b.t === "h2"), middle = topics.length > 5 ? topics[Math.ceil(topics.length / 2)] : null;
-  return <div className={cx(!flush && "mt-12", "max-w-[52rem] text-lg leading-[1.65] [&>*]:mt-5 [&>details]:mt-3 [&>figure]:mt-8 [&>aside]:mt-7 [&>h2+*]:mt-4")}>{blocks.map((b, i) => <Fragment key={i}>{b === middle && <div className="flex items-center gap-4 pt-8 sm:gap-6"><Buddy mood="great" className="size-20 shrink-0" /><p className={cx(HAND, "max-w-[34ch] text-xl sm:text-2xl")}>Half of it is behind you. Look out of the window for ten seconds. I will wait.</p></div>}<One b={b} art={art} topic={b.t === "h2" ? topics.indexOf(b) + 1 : undefined} /></Fragment>)}</div>;
+  const ids = topicIds(blocks), topics = blocks.filter((b) => b.t === "h2"), middle = topics.length > 5 ? topics[Math.ceil(topics.length / 2)] : null;
+  return <div className={cx(!flush && "mt-12", "max-w-[52rem] text-lg leading-[1.65] [&>*]:mt-5 [&>details]:mt-3 [&>figure]:mt-8 [&>aside]:mt-7 [&>h2+*]:mt-4")}>{blocks.map((b, i) => <Fragment key={i}>{b === middle && <div className="flex items-center gap-4 pt-8 sm:gap-6"><Buddy mood="great" className="size-20 shrink-0" /><p className={cx(HAND, "max-w-[34ch] text-xl sm:text-2xl")}>Half of it is behind you. Look out of the window for ten seconds. I will wait.</p></div>}<One b={b} art={art} topic={ids.get(b)} /></Fragment>)}</div>;
 }

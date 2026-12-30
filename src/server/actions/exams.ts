@@ -8,7 +8,7 @@ import { canCheck } from "@/lib/checks";
 import { AUTO_CLOSE_HOURS, AUTO_CLOSE_MS, effectiveCloseAt } from "@/lib/exam-core";
 import { fmtDateTime, fromLocalInput } from "@/lib/format";
 import { deed } from "@/lib/log";
-import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question, Subject } from "@/lib/models";
+import { Attempt, AttemptArchive, Batch, Exam, ExamNote, MonitorEvent, Question, Subject } from "@/lib/models";
 import { onlyNew, pickFor, type Asked } from "@/lib/question-bank";
 import { parseRow } from "@/lib/question-import";
 import type { Permission } from "@/lib/rbac";
@@ -91,6 +91,7 @@ export async function deleteExam(input: unknown) {
       Attempt.deleteMany({ examId: id }),
       AttemptArchive.deleteMany({ examId: id }),
       MonitorEvent.deleteMany({ examId: id }),
+      ExamNote.deleteMany({ exam: id }),
       Exam.deleteOne({ _id: id }),
     ]);
     await deed(user, `Deleted the exam “${title}” and its results`);

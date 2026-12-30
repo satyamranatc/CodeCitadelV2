@@ -44,7 +44,9 @@ export function useRecorder(wanted: RecorderCalls) {
   const ready = useCallback(async () => {
     // Made here because phones only let sound work start from a tap.
     context.current ??= new AudioContext(); void context.current.resume();
-    if (mic.current?.active) return true;
+    // After a call or a locked screen a phone may hand back a microphone that hears nothing. Then it is asked for again.
+    const old = mic.current?.getAudioTracks()[0]; if (mic.current?.active && old?.readyState === "live" && !old.muted) return true;
+    if (!navigator.mediaDevices?.getUserMedia) { setState("missing"); return false; } stop(mic.current); mic.current = null;
     setState("asking");
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });

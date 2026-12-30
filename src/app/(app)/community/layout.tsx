@@ -1,5 +1,5 @@
 import { Bell, ShieldCheck, Users } from "@/components/icons";
-import { AddBio, ClosedForExam, FollowButton, InviteButton } from "@/components/community";
+import { AddBio, FollowButton, InviteButton } from "@/components/community";
 import Link from "@/components/link";
 import { Winners } from "@/components/winners";
 import { Avatar, Empty, Panel } from "@/components/ui";
@@ -10,7 +10,6 @@ import { around, mayReview, isRemovedFromCommunity, openCommunity } from "@/serv
 
 export default async function CommunityLayout({ children }: LayoutProps<"/community">) {
   const user = await openCommunity();
-  if (!user) return <ClosedForExam />;
   if (await isRemovedFromCommunity(user)) return <Empty title="Removed from Community">A teacher has removed your access to the community. Talk to your teacher if you think this is a mistake.</Empty>;
   const [{ tags, people, news, bio }, best] = await Promise.all([around(user), winners().catch((e) => { console.error("[winners]", e); return { month: true, list: [] }; })]);
   const quick = "flex min-h-16 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded-xl text-sm font-medium text-muted transition-colors hover:bg-sunken hover:text-ink";

@@ -48,7 +48,7 @@ function Camera({ shot, className }: { shot: number; className: string }) {
 export function InstagramBand({ heading }: { heading: string }) {
   const { box, shot, take } = usePictures<HTMLDivElement>();
   return (
-    <div data-reveal className="grid items-center gap-x-16 gap-y-12 sm:grid-cols-[1fr_auto]">
+    <div data-reveal className="grid grid-cols-1 items-center gap-x-16 gap-y-12 sm:grid-cols-[1fr_auto]">
       <div>
         <h2 className={heading}>Say hi on Instagram</h2>
         <p className="mt-5 max-w-[42ch] text-lg text-muted sm:text-xl">CodeCitadel is there too. Follow along, and bring a friend who wants to learn to code.</p>

@@ -21,7 +21,7 @@ export function KnowledgeGraph({ goal, name, evidence }: { goal: string[]; name:
   const count = map.placed.filter((p) => have.has(p.id)).length, now = conceptOf(id)!, state = stateOf(id, have, evidence), shown = evidence[id], sure = proven(id, evidence), missing = now.needs.filter((n) => !have.has(n)), later = map.lines.filter((l) => l.from === id).map((l) => l.to);
   const chip = (x: string) => <li key={x}><button type="button" onClick={() => setPicked(x)} className={cx("flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors", have.has(x) ? "bg-brand-soft text-brand-strong" : "bg-sunken hover:bg-line")}>{have.has(x) && <Check className="size-3.5" aria-label="Known" />}{conceptOf(x)!.name}</button></li>;
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <Panel className="overflow-hidden">
         <div className="border-b border-line p-5 sm:px-6"><p className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4" aria-live="polite"><span className="font-medium">{count === map.placed.length ? `You know everything on the way to ${name}` : next ? <>Next for you: {conceptOf(next)!.name}</> : null}</span><span className="num text-sm text-muted">{count} of {map.placed.length} known</span></p><Meter value={(count / map.placed.length) * 100} label={`${count} of ${map.placed.length} known`} /></div>
         <div className="px-2 py-4 sm:px-6"><div className="relative" style={{ height: map.rows * ROW }}>

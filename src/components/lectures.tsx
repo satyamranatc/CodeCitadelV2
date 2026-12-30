@@ -386,7 +386,7 @@ export function Lectures({ list, student, sections = {}, oneClass }: { list: Lec
           <h2 className="mt-1 text-2xl">{l.title}</h2>
           {r && (student ? r.percent > 0 && !seen(l) && <div className="mt-3 max-w-xs"><Meter value={r.percent} label={`${r.percent}% watched`} /><p className="num mt-1.5 text-sm text-muted">{r.percent}% watched</p></div> : <p className="num mt-1.5 text-muted">{r.watched} of {plural(l.size, "student")} watched it{r.opened > r.watched && `, ${r.opened - r.watched} more started`}</p>)}
           {l.about && <p className="prose-text mt-3">{l.about}</p>}
-          {l.tags.length > 0 && <><h3 className="mt-6 text-base">What it covers</h3><ul className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">{l.tags.map((t) => <li key={t} className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-brand" aria-hidden /><span className="min-w-0">{t}</span></li>)}</ul></>}
+          {l.tags.length > 0 && <><h3 className="mt-6 text-base">What it covers</h3><ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">{l.tags.map((t) => <li key={t} className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-brand" aria-hidden /><span className="min-w-0">{t}</span></li>)}</ul></>}
           <div className="mt-6 flex flex-wrap items-center gap-2">
             {l.notes && <a href={l.notes} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>Notes<ExternalLink aria-hidden /></a>}
             <Link href={`/classes/${l.classId}/syllabus`} className={buttonClass("quiet", "sm")}>Syllabus</Link>

@@ -20,6 +20,7 @@ export const Moon = icon(P.MoonIcon, P.MoonSolidIcon), Sun = icon(P.SunIcon, P.S
 export const Settings = icon(P.Settings01Icon, P.Settings01SolidIcon), ShieldCheck = icon(P.ShieldCheckIcon, P.ShieldCheckSolidIcon), Sparkle = icon(P.SparkleAi01Icon, P.SparkleAi01SolidIcon), Trash2 = icon(P.DeleteDustbin01Icon), TrendUp = icon(P.GraphTrendLineUpwardIcon);
 export const Trophy = icon(P.TrophyIcon, P.TrophySolidIcon), Users = icon(P.UserIcon, P.UserSolidIcon), UsersRound = icon(P.UserLoveHeartIcon, P.UserLoveHeartSolidIcon), X = icon(P.MultipleCrossCancelIcon), Grid = icon(P.GridDashboard02Icon), Send = icon(P.SendPlaneHorizontalIcon), Play = icon(P.PlayCircleIcon, P.PlayCircleSolidIcon);
 export const Briefcase = icon(P.BriefcaseJobIcon, P.BriefcaseJobSolidIcon), Mic = icon(P.MicOnIcon, P.MicOnSolidIcon), Video = icon(P.VideoCallIcon, P.VideoCallSolidIcon), Volume = icon(P.VolumeTwoIcon, P.VolumeTwoSolidIcon), Upload = icon(P.UploadUpIcon);
+export const Download = icon(P.DownloadBarDownIcon), Pencil = icon(P.PencilEditIcon);
 export const Brush = icon(P.PaintBrushIcon, P.PaintBrushSolidIcon), Bulb = icon(P.BulbOnIcon, P.BulbOnSolidIcon);
 export const Dumbbell = icon(P.DumbbellIcon, P.DumbbellSolidIcon), Lock = icon(P.LockCloseIcon, P.LockCloseSolidIcon), Flame = icon(P.FireIcon, P.FireSolidIcon);
 export const Repeat = icon([["path", { d: "M17 3l3.5 3.5L17 10M20 6.5H8a4 4 0 0 0-4 4V12M7 21l-3.5-3.5L7 14M4 17.5h12a4 4 0 0 0 4-4V12", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }]]);

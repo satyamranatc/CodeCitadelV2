@@ -29,9 +29,9 @@ export default async function PracticePage({ params }: PageProps<"/practice/[slu
   return (
     <PublicPage trail={[["Home", "/"], ["Practice", "/practice"], [p.name, path]]} art={PRACTICE_ART[p.slug]} h1={p.h1} intro={p.intro}
       graph={[{ "@type": ["LearningResource", "Article"], "@id": `${SITE_URL}${path}#practice`, headline: p.title, name: p.h1, description: p.description, url: `${SITE_URL}${path}`, image: `${SITE_URL}/opengraph-image`, inLanguage: "en-IN", learningResourceType: "Practice problems", educationalLevel: "Beginner", isAccessibleForFree: true, dateModified: p.updated, author: PERSON, publisher: { "@id": `${SITE_URL}/#org` } }]}>
-      <div className="mt-14 grid gap-x-16 gap-y-12 sm:mt-20 lg:grid-cols-[16rem_1fr]">
+      <div className="mt-14 grid grid-cols-1 gap-x-16 gap-y-12 sm:mt-20 lg:grid-cols-[16rem_1fr]">
         <nav aria-label="Problems" className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto"><h2 className="text-lg">{all.length} problems</h2>
-          <ol className="mt-3 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-1">{all.map((x, i) => <li key={x.title}><a href={`#${anchor(x.title)}`} className="flex gap-3 rounded-lg py-1.5 text-muted hover:text-ink"><span className="num w-5 shrink-0 text-brand-strong">{i + 1}</span>{x.title}</a></li>)}</ol>
+          <ol className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-1">{all.map((x, i) => <li key={x.title}><a href={`#${anchor(x.title)}`} className="flex gap-3 rounded-lg py-1.5 text-muted hover:text-ink"><span className="num w-5 shrink-0 text-brand-strong">{i + 1}</span>{x.title}</a></li>)}</ol>
         </nav>
         <div className="min-w-0 space-y-16">
           {p.setup && <section><h2 className={H2}>The tables</h2><p className="mt-2 mb-5 text-muted">Run this once. Every question below uses these rows.</p><Code text={p.setup} /></section>}
@@ -48,7 +48,7 @@ export default async function PracticePage({ params }: PageProps<"/practice/[slu
             </section>
           ))}
           <section><h2 className={H2}>Mistakes almost everyone makes</h2>
-            <dl className="mt-6 grid gap-x-12 gap-y-6 sm:grid-cols-2">{p.mistakes.map(([a, b]) => <div key={a}><dt className="font-semibold">{a}</dt><dd className="mt-1 text-muted">{b}</dd></div>)}</dl>
+            <dl className="mt-6 grid grid-cols-1 gap-x-12 gap-y-6 sm:grid-cols-2">{p.mistakes.map(([a, b]) => <div key={a}><dt className="font-semibold">{a}</dt><dd className="mt-1 text-muted">{b}</dd></div>)}</dl>
           </section>
         </div>
       </div>

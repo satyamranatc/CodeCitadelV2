@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RoadArt } from "@/components/roadmap-art";
 import { notFound } from "next/navigation";
-import { CareerClosed, Change, Checks, Mark, Points, ScoreRing, ScoreRow, Todo } from "@/components/career-bits";
+import { Change, Checks, Mark, Points, ScoreRing, ScoreRow, Todo } from "@/components/career-bits";
 import { ActionButton } from "@/components/client";
 import { PrintButton } from "@/components/print-button";
 import { Badge, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
@@ -17,19 +17,18 @@ const Tags = ({ items, tone }: { items: string[]; tone: "brand" | "gold" }) => <
 
 export default async function ResumeReport({ params }: PageProps<"/career/resume/[id]">) {
   const user = await openCareer(), { id } = await params;
-  if (!user) return <CareerClosed />;
   const doc = await resumeFor(user, id);
   if (!doc) notFound();
   const r = doc.report, s = r.scores, failed = r.checks.filter((c) => !c.ok).length;
   return (
     <>
       <PageHeader title={doc.role} art={<RoadArt name="books" />} lead={`${doc.file}, checked on ${fmtDate(doc.createdAt)}`}><PrintButton /><LinkButton href="/career/resume" variant="secondary" className="print:hidden">Check another</LinkButton></PageHeader>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-6">
           <Panel className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:gap-8 sm:p-7"><ScoreRing score={r.overall} /><p className="text-lg">{r.summary}</p></Panel>
           {r.steps.length > 0 && <Card title="Fix these first"><Todo items={r.steps} /></Card>}
           {s.match !== null && <Card title="Match with the job" lead={`Your resume shows ${r.needs.filter((n) => n.found).length} of the ${r.needs.length} things this job asks for.`}>
-            <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{[...r.needs].sort((a, b) => Number(b.must) - Number(a.must)).map((n) => <li key={n.skill} className="flex gap-3"><Mark ok={n.found} /><span>{n.skill}{!n.must && <span className="text-muted"> (a bonus)</span>}</span></li>)}</ul>{r.matchAdvice && <p className="mt-5 border-t border-line pt-5">{r.matchAdvice}</p>}
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">{[...r.needs].sort((a, b) => Number(b.must) - Number(a.must)).map((n) => <li key={n.skill} className="flex gap-3"><Mark ok={n.found} /><span>{n.skill}{!n.must && <span className="text-muted"> (a bonus)</span>}</span></li>)}</ul>{r.matchAdvice && <p className="mt-5 border-t border-line pt-5">{r.matchAdvice}</p>}
           </Card>}
           {r.rewrites.length > 0 && <Card title="Stronger lines" lead="Fill in anything in [brackets], and keep only what’s true for you."><ul className="space-y-3">{r.rewrites.map((c) => <Change key={c.before} {...c} />)}</ul></Card>}
           <Card title="Spelling and grammar">{r.grammar.length ? <ul className="space-y-3">{r.grammar.map((c) => <Change key={c.before} {...c} />)}</ul> : <p className="text-muted">No mistakes found. Ask a friend to read it once too.</p>}</Card>

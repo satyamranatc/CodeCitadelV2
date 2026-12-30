@@ -189,7 +189,7 @@ export function CourseHomeworkModal({
                   {courses?.length ? "No courses match your search." : "No published courses are available yet. Publish a course under Courses first."}
                 </p>
               ) : (
-                <div className="grid max-h-64 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                <div className="grid grid-cols-1 max-h-64 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
                   {filtered.map((c) => {
                     const selected = w.courseId === c.id;
                     return (
@@ -252,7 +252,7 @@ export function CourseHomeworkModal({
               />
             </Field>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="Topic group (optional)">
                 <input className="field" list="course-hw-topics" maxLength={80} value={w.topic} onChange={(e) => set({ topic: e.target.value })} />
                 <datalist id="course-hw-topics">{topics.map((t) => <option key={t} value={t} />)}</datalist>

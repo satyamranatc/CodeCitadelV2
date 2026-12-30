@@ -19,7 +19,6 @@ import { unreadChats } from "@/server/messages";
 export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage({ params, searchParams }: PageProps<"/community/people/[userId]">) {
   const user = await openCommunity(), { userId } = await params, { tab, type: asked } = await searchParams;
-  if (!user) return null;
   const p = await profile(userId, user);
   if (!p) notFound();
   const isTesterProfile = p.role === "tester" || user.role === "tester";
@@ -49,7 +48,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             )}
           </dl>
         </div>
-        <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl break-words">{p.name}{p.ai ? <AethriaBadge /> : <RoleBadge role={p.role} />}</h1>
+        <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl"><span className="min-w-0 wrap-anywhere">{p.name}</span>{p.ai ? <AethriaBadge /> : <RoleBadge role={p.role} />}</h1>
         {p.bio ? <p className="prose-text mt-1">{p.bio}</p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. {isStaff(user) ? "Tell people what you do." : "Tell people what you’re learning."}</p>}
         {p.ai && <div className="mt-3 flex justify-center rounded-3xl bg-brand-soft/60 pb-5"><AethriaMascot className="size-32" /></div>}
         <SocialLinksBar socials={p.socials} link={p.link} />

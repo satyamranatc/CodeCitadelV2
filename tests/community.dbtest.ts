@@ -5,7 +5,7 @@ import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import * as act from "@/server/actions/community";
 import { setProgress } from "@/server/actions/syllabus";
-import { allTeachers, around, feed, mayReview, onePost, PAGE, profile, reported } from "@/server/community";
+import { allTeachers, around, backToExam, feed, mayReview, onePost, PAGE, profile, reported } from "@/server/community";
 import { groupFor, groupsFor } from "@/server/groups";
 import { insightsFor } from "@/server/home";
 import { unlockOf } from "@/server/unlock";
@@ -257,6 +257,15 @@ test("a post another app saved in this collection is passed over, and breaks no 
   expect(await Post.collection.findOne({ _id: foreign })).not.toHaveProperty("reports");
   await Post.collection.deleteOne({ _id: foreign });
 });
+test("photos count for the day only when somebody could look at them, and the limit says what it is", async () => {
+  const who = await make("student"), image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 10, height: 10 };
+  const send = (n: number) => { me = who; return act.createPost({ text: "My notes on Python loops and lists", images: Array(n).fill(image) }); };
+  verdict = null; for (let i = 0; i < 3; i++) expect((await send(6)).ok).toBe(false); verdict = { ok: true, why: "" };
+  expect((await send(6)).ok).toBe(true); expect((await Post.findOne({ author: who.id }).lean())!.images).toHaveLength(6);
+  // Four are left. Six are refused as a whole, and that uses nothing up.
+  expect(await send(6)).toMatchObject({ ok: false, message: "You can add 10 photos a day, and this would be more. Use fewer photos, or add the rest tomorrow." });
+  expect((await send(4)).ok).toBe(true); expect((await send(1)).ok).toBe(false); expect((await send(0)).ok).toBe(true); expect(await PostImage.countDocuments({ owner: who.id })).toBe(10);
+});
 test("photos go to Cloudinary when it is set up, and stay in the database when it is down", async () => {
   const image = { data: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64"), width: 10, height: 10 }, calls: string[] = [];
   let up = true; process.env.CLOUDINARY_URL = "cloudinary://1234:s3cret@demo";
@@ -329,4 +338,23 @@ test("the Teachers tab lists every teacher with access, also those who never pos
   await as(asha, () => act.follow({ id: teacher.id, on: true }));
   const list = await allTeachers(asha), ids = list.map((p) => p.id); for (const id of [teacher.id, other.id, admin.id, joined]) expect(ids).toContain(id); for (const id of [closed, invited, asha.id, ravi.id]) expect(ids).not.toContain(id);
   expect(list.find((p) => p.id === teacher.id)!.followed).toBe(true); expect(list.find((p) => p.id === other.id)!.followed).toBe(false); expect(JSON.stringify(list)).not.toContain("@example.com");
+});
+
+test("whoever leaves a running exam is taken back to that exam, until it is handed in or its time is over", async () => {
+  const fellow = await make("fellowship"), t = new Types.ObjectId(teacher.id), room = await Batch.create({ name: "Room", code: `R${new Types.ObjectId()}`.slice(0, 12), teacherId: t, students: [asha.id] } as object);
+  const paper = { subject: "Python", class: "A", status: "published", duration: 30, startDate: new Date(Date.now() - 3600_000), teacherId: t };
+  const exam = await Exam.create({ ...paper, title: "Loops", examType: "classroom", batches: [room._id] } as object) as unknown as { _id: Types.ObjectId };
+  const open = await Exam.create({ ...paper, title: "Open one", examType: "open" } as object) as unknown as { _id: Types.ObjectId };
+  const goes = (u: ReadyUser) => as(u, () => backToExam(u)).then(() => "stays", (e: { digest?: string }) => e.digest?.split(";")[2] ?? String(e));
+  expect(await goes(asha)).toBe("stays");
+  const begun = (u: ReadyUser, examId: Types.ObjectId, extra: object = {}) => Attempt.create({ studentId: u.id, examId, status: "in-progress", startedAt: new Date(), totalMarks: 1, ...extra } as object) as unknown as Promise<{ _id: Types.ObjectId }>;
+  const a = await begun(asha, exam._id); await begun(fellow, open._id);
+  expect(await goes(asha)).toBe(`/exams/${exam._id}/take`); expect(await goes(fellow)).toBe(`/exams/${open._id}/take`); expect([await goes(ravi), await goes(teacher)]).toEqual(["stays", "stays"]);
+  // A fellow can't ask the community for answers while they write either.
+  expect((await as(fellow, () => act.createPost({ text: "What is the answer to question 3?" })))).toMatchObject({ ok: false });
+  // Taken out of the class: the exam won't open for them any more, so they aren't sent in a circle.
+  await Batch.updateOne({ _id: room._id }, { $pull: { students: new Types.ObjectId(asha.id) } }); expect(await goes(asha)).toBe("stays"); await Batch.updateOne({ _id: room._id }, { $push: { students: new Types.ObjectId(asha.id) } });
+  await Attempt.updateOne({ _id: a._id }, { startedAt: new Date(Date.now() - 31 * 60_000) }); expect(await goes(asha)).toBe("stays"); // time over
+  await Attempt.updateOne({ _id: a._id }, { extraMinutes: 5 }); expect(await goes(asha)).toBe(`/exams/${exam._id}/take`); // the teacher added time
+  await Attempt.updateOne({ _id: a._id }, { status: "submitted" }); expect(await goes(asha)).toBe("stays");
 });

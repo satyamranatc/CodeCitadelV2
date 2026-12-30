@@ -7,8 +7,8 @@ import { cx } from "./ui";
 import "./story.css";
 
 /**
- * The landing hero: an ultra-realistic, scroll-scrubbed 3D seasonal atmosphere (Indian Winter Snow
- * or Lavender Sakura Blossom) paired with the floating 3D CodeCitadel voxel castle.
+ * The landing hero: a living cherry tree (snow-covered in winter, in blossom in spring) whose branches sway in the wind and
+ * in the wake of the pointer, falling petals or snow, and the floating 3D CodeCitadel voxel castle.
  *
  * On desktop the stage stays sticky across 420vh while GSAP ScrollTrigger scrubs both scenes
  * smoothly forward and backward, and switching between Winter Snow and Sakura crossfades the
@@ -22,9 +22,9 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
   const box = useRef<HTMLDivElement>(null);
   const sakuraBackHost = useRef<HTMLDivElement>(null);
   const sakuraFrontHost = useRef<HTMLDivElement>(null);
+  const treeBox = useRef<HTMLDivElement>(null);
   const atmosphereRef = useRef<SakuraView>({ ...SAKURA_START });
   const season = useSeason();
-  const isWinter = season === "winter";
   const [ready, setReady] = useState(false);
   const [inView, setInView] = useState(false);
   const [sakuraReady, setSakuraReady] = useState(false);
@@ -158,7 +158,8 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
     const backHost = sakuraBackHost.current;
     const frontHost = sakuraFrontHost.current;
     const stageEl = stage.current;
-    if (!backHost || !frontHost || !stageEl) return;
+    const treeEl = treeBox.current;
+    if (!backHost || !frontHost || !stageEl || !treeEl) return;
 
     let gone = false;
     let stopScene: (() => void) | null = null;
@@ -183,6 +184,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
           frontCanvas,
           stageEl,
           atmosphereRef.current,
+          treeEl,
           () => { if (!gone) setSakuraReady(true); },
           () => {
             if (!gone) setSakuraReady(false);
@@ -214,41 +216,24 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
     };
   }, [inView, season]);
 
-  const branchTone = isWinter
-    ? "hue-rotate-[-36deg] saturate-[0.58] brightness-[1.16] contrast-[1.06] drop-shadow-[0_6px_22px_rgba(125,180,255,0.28)] dark:hue-rotate-[-34deg] dark:brightness-[1.05] dark:saturate-[0.72]"
-    : "dark:brightness-90 dark:saturate-110";
-
   return (
     <section ref={root} className="relative overflow-x-clip lg:-mt-19 motion-safe:lg:h-[420vh]">
-      <div ref={stage} className="relative w-full overflow-hidden lg:sticky lg:top-0 lg:h-dvh lg:min-h-[40rem]">
-        {/* Static anchored seasonal canopy — lavender Sakura in spring, frost-kissed silver-ice in winter */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 z-[2] overflow-hidden lg:[mask-image:radial-gradient(11rem_3.4rem_at_max(7.5rem,calc(50vw-32.5rem))_2.4rem,rgba(0,0,0,0.16)_35%,black_100%)]"
-        >
-          {/* Secondary outer rightward twigs layered subtly behind the main bough */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/sakura/branch-depth.webp?v=2"
-            alt=""
-            decoding="async"
-            className={cx(
-              "absolute -top-6 left-[18vw] hidden w-[36vw] max-w-[34rem] origin-top-left rotate-[6deg] select-none opacity-80 transition-[filter] duration-700 lg:block",
-              branchTone,
-            )}
-          />
-          {/* Main sweeping canopy pinned cleanly in the upper-left corner */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/sakura/branch-main.webp?v=2"
-            alt=""
-            decoding="async"
-            fetchPriority="high"
-            className={cx(
-              "absolute -top-2 -left-2 w-[78vw] max-w-[32rem] origin-top-left select-none transition-[filter] duration-700 sm:w-[62vw] lg:w-[46vw] lg:max-w-[44rem]",
-              branchTone,
-            )}
-          />
+      <div ref={stage} className="story-stage relative w-full overflow-hidden lg:sticky lg:top-0 lg:h-dvh lg:min-h-[40rem]">
+        {/* The cherry tree. This picture of it is there at once, and stays for whoever wants no motion; the living tree takes over in exactly the same place. */}
+        <div aria-hidden className="story-tree pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+          <div ref={treeBox} className={cx("story-tree-box transition-opacity duration-500", sakuraReady && "opacity-0")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              key={season}
+              src={`/sakura/tree-${season}-1000.webp`}
+              srcSet={`/sakura/tree-${season}-1000.webp 1000w, /sakura/tree-${season}-1600.webp 1600w`}
+              sizes="(min-width: 1024px) 59vw, (min-width: 640px) 100vw, 132vw"
+              alt=""
+              decoding="async"
+              fetchPriority="high"
+              className="size-full select-none dark:brightness-90"
+            />
+          </div>
         </div>
 
         {/* Back 3D WebGL atmosphere layer: volumetric sunlight/frost, Citadel halo & mid/far particles */}
@@ -259,7 +244,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         />
 
         {/* Hero typography & interactive 3D CodeCitadel voxel castle */}
-        <div className="relative z-10 mx-auto grid h-full max-w-7xl items-center gap-x-8 px-4 pt-20 sm:px-8 sm:pt-24 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
+        <div className="story-words relative z-10 mx-auto grid grid-cols-1 h-full max-w-7xl items-center gap-x-8 px-4 sm:px-8 lg:grid-cols-[1.05fr_1fr]">
           <div className="grid items-center lg:pb-16 lg:*:[grid-area:1/1]">
             <div data-intro className="relative z-1">{children}</div>
             {steps.map(([title, body], n) => (
@@ -276,17 +261,14 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
           </div>
         </div>
 
-        {/* Static bottom-left foreground bokeh cluster */}
+        {/* A spray of the tree right in front of us, out of focus */}
         <div aria-hidden className="pointer-events-none absolute inset-0 z-[18] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/sakura/branch-fg-bokeh.webp?v=2"
+            src={`/sakura/near-${season}.webp`}
             alt=""
             decoding="async"
-            className={cx(
-              "absolute -bottom-3 -left-3 hidden w-[26vw] max-w-[24rem] origin-bottom-left select-none opacity-90 transition-[filter] duration-700 lg:block",
-              isWinter ? "hue-rotate-[-28deg] saturate-[0.3] brightness-[1.24] dark:brightness-95" : "dark:brightness-85",
-            )}
+            className="story-near absolute -bottom-3 -left-3 hidden origin-bottom-left select-none opacity-90 lg:block dark:opacity-70 dark:brightness-65"
           />
         </div>
 

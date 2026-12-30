@@ -18,8 +18,8 @@ export default async function DataTaskPage({ params }: PageProps<"/data-lab/[tra
   if (!found) notFound();
   // Questions that were under pandas or Matplotlib keep working from old links.
   if (found.track !== track) { if (isTrack(track)) notFound(); redirect(`/data-lab/${found.track}/${id}`); }
-  const user = await openLabs(), key = `data:${id}`, set = user && (await isHomework(user, key));
-  if (!user || (!set && (await isLocked(user)))) redirect(`/data-lab/${track}`);
+  const user = await openLabs(), key = `data:${id}`, set = await isHomework(user, key);
+  if (!set && (await isLocked(user))) redirect(`/data-lab/${track}`);
   const [view, strip] = await Promise.all([openDataTask(user, found.track, id, Boolean(set)), set ? homeworkStrip(user, key) : null]);
   if (!view) notFound();
   if (view === "closed") redirect(`/data-lab/${track}`);

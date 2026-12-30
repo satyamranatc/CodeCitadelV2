@@ -91,7 +91,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
       )}</div>
       <p className="mt-3 text-muted">{[courseIdStr && "Ticked by itself as lessons are finished", notebook && "Written in your own words", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
       {work.instructions && (notebook ? <div className="writing mt-5 max-w-[70ch]" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} /> : <p className="prose-text mt-5">{work.instructions}</p>)}
-      {notebook && <div className="mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-5 sm:grid-cols-2">
+      {notebook && <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-6 border-t border-line pt-5 sm:grid-cols-2">
         {/* A student sees the topics beside the page they write on. */}
         {canTeach && notebook.topics?.length > 0 && <div><h3 className="mb-2 text-base!">Topics</h3><ol className="list-decimal space-y-1.5 pl-5 marker:text-muted">{notebook.topics.map((x, i) => { const { name, hint } = topicParts(x); return <li key={i}><span className="font-medium">{name}</span>{hint && <span className="block text-sm text-muted">{hint}</span>}</li>; })}</ol></div>}
         {notebook.criteria?.length > 0 && <div><h3 className="mb-2 text-base!">What your marks are for</h3><ul className="list-disc space-y-1 pl-5 marker:text-brand">{notebook.criteria.map((c, i) => <li key={i}>{c}</li>)}</ul></div>}
@@ -110,7 +110,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
     const late = isPast(work.dueAt), hw = homework?.of(user.id), cw = courseHw?.of(user.id);
     if (courseHw && cw) {
       return (
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]">
           <div className="space-y-5">
             {head}
             <CourseHomeworkCard course={courseHw.course} mine={cw} />
@@ -179,7 +179,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
               </div>
             )}
           </Panel>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Panel className="p-5 sm:p-6"><h3 className="mb-4">Private comments</h3><Comments classId={id} parent={workId} items={mine?.get(workId) ?? []} canComment privateFor={user.id} label="Ask your teacher" /></Panel>
             <Panel className="p-5 sm:p-6"><h3 className="mb-4">Class comments</h3><Comments classId={id} parent={workId} items={pub} canComment={canTeach || batch.studentsCanComment !== false} /></Panel>
           </div>
@@ -187,7 +187,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
       );
     }
     return (
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]"><div>{head}{homework && <div className="mt-5"><HomeworkList items={homework.items} mine={hw} /></div>}{classComments}</div>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]"><div>{head}{homework && <div className="mt-5"><HomeworkList items={homework.items} mine={hw} /></div>}{classComments}</div>
         <div className="space-y-6"><Panel className="p-5"><div className="mb-4 flex items-center justify-between"><h3>Your work</h3>{hw?.all ? <Badge tone="brand">{hw.late ? "Finished late" : "Finished"}</Badge> : sub?.status === "returned" ? <Badge tone="brand">Returned</Badge> : sub?.status === "turned_in" ? <Badge tone="brand">{sub.late ? "Turned in late" : "Turned in"}</Badge> : late ? <Badge tone="danger">{hw?.done ? "Not finished" : "Missing"}</Badge> : <Badge tone="warn">To do</Badge>}</div>
           {sub?.status === "returned" && <div className="mb-5 rounded-xl bg-brand-soft p-4">{sub.grade !== null && <p className="num text-2xl font-semibold">{sub.grade}<span className="text-base font-normal text-muted"> out of {work.points}</span></p>}{sub.feedback && <p className="prose-text mt-1">{sub.feedback}</p>}</div>}
           {hw ? <div className="space-y-4"><HomeworkMeter done={hw.done} total={hw.total} /><p className="text-muted">{hw.all ? (sub?.status === "turned_in" ? "Every question is solved. Your teacher reads your answers and gives the marks." : "Every question is solved. There is nothing to turn in.") : late && !work.allowLate ? "The due date has passed. What you solve now doesn’t count here, but it is still good practice." : "Open a question and solve it. It is ticked here by itself, and there is nothing to turn in."}</p></div> : work.code ? <div className="space-y-5">{sub?.check && <div><p className="mb-3 font-medium">{sub.check.passed} of {sub.check.total} tests passed</p><TestResults rows={forStudent(plain(sub.check.rows))} /></div>}{late && !work.allowLate ? <p className="text-muted">The due date has passed and late work isn&rsquo;t accepted.</p> : <><Link href={`/labs/${workId}`} className={buttonClass("primary")}>{sub?.check ? "Open in Labs again" : "Solve it in Labs"}</Link>{!sub?.check && <p className="text-sm text-muted">Your code is run against {work.code.tests.length} tests. You see your marks straight away and can try again.</p>}</>}</div>
@@ -245,7 +245,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
               {theirCourse.done} of {theirCourse.total} lessons completed ({theirCourse.percent}%)
               {theirCourse.late ? " · finished after the due date" : ""}
             </p>
-            <div className="grid gap-8 border-t border-line pt-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-8 border-t border-line pt-6 xl:grid-cols-2">
               <GradeForm
                 key={`${chosen._id}${theirs?.returnedAt}`}
                 classId={id}
@@ -274,7 +274,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
         <div className="mt-6">{students.length ? <HomeworkBoard items={homework.items} of={homework.of} chosen={pickedOne ? String(chosen?._id) : undefined} people={students.map((s) => { const x = byStudent.get(String(s._id)); return { id: String(s._id), name: s.name, photo: s.photo, grade: x?.status === "returned" ? (x.grade === null ? "Done" : `${x.grade}${work.points === null ? "" : ` of ${work.points}`}`) : "", waits: x?.status === "turned_in" }; })} /> : <Empty title="No students in this class yet">Share the class code from the Stream page.</Empty>}</div>
         {chosen && answers && theirProgress && <Panel className="mt-6 scroll-mt-20 p-5 sm:p-7"><div id="answers" className="scroll-mt-24"><h3 className="text-xl">{chosen.name}</h3><p className="mb-3 text-muted">{theirProgress.done} of {theirProgress.total} solved{theirProgress.late ? ", some after the due date" : ""}</p></div>
           <HomeworkAnswers items={homework.items} mine={theirProgress} code={answers} student={String(chosen._id)} />
-          <div className="mt-6 grid gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${theirs?.returnedAt}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={theirs?.status === "returned" ? theirs.grade : theirProgress.marks} feedback={theirs?.feedback ?? ""} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>}
+          <div className="mt-6 grid grid-cols-1 gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${theirs?.returnedAt}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={theirs?.status === "returned" ? theirs.grade : theirProgress.marks} feedback={theirs?.feedback ?? ""} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>}
         <details className="mt-6 rounded-2xl border border-line bg-surface"><summary className="flex min-h-14 items-center px-5 font-medium">The {plural(homework.items.length, "question")}</summary><div className="p-3 pt-0"><HomeworkList items={homework.items} /></div></details>
         {classComments}</>
     );
@@ -284,7 +284,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
       <div className="mt-7"><Facts items={[["Turned in", subs.filter((s) => s.status === "turned_in").length], ["Returned", subs.filter((s) => s.status === "returned").length], ["In the class", students.length]]} /></div>
       {code && runnable.length > 0 && <div className="mt-5"><RunAgain {...code} work={runnable}>Run every answer again</RunAgain></div>}
       {!chosen ? <div className="mt-8"><Empty title="No students in this class yet">Share the class code from the Stream page.</Empty></div> : (
-        <div className="mt-8 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
           <Panel className="max-h-[36rem] overflow-y-auto"><ul>{students.map((s) => { const x = byStudent.get(String(s._id)); return <li key={String(s._id)} className="border-t border-line first:border-0"><Link scroll={false} replace href={`?student=${s._id}`} aria-current={s === chosen || undefined} className={cx("flex min-h-13 items-center justify-between gap-2 px-4", s === chosen ? "bg-brand-soft" : "hover:bg-sunken")}><span className="flex min-w-0 items-center gap-2.5"><Avatar name={s.name} photo={s.photo} className="size-8 text-xs" /><span className="truncate font-medium">{s.name}</span></span><span className="text-sm whitespace-nowrap text-muted">{x?.status === "returned" ? x.grade ?? "Returned" : x?.status === "turned_in" ? <Badge tone="warn">{x.late ? "Late" : "To mark"}</Badge> : "Not yet"}</span></Link></li>; })}</ul></Panel>
           <Panel className="p-6"><h3 className="text-xl">{chosen.name}</h3><p className="mb-5 text-muted">{theirs?.turnedInAt ? `Turned in ${fmtDateTime(theirs.turnedInAt)}${theirs.late ? ", late" : ""}` : "Hasn't turned this in. You can still give marks and feedback."}</p>
             {theirs && theirs.status !== "draft" && (
@@ -309,7 +309,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
               )
             )}
             {code && theirs && theirs.status !== "draft" && theirs.text && <div className="mt-6"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h4 className="font-medium">{theirs.check ? `${theirs.check.passed} of ${theirs.check.total} tests passed` : "Not run yet"}</h4><RunAgain key={String(chosen._id)} {...code} work={[{ studentId: String(chosen._id), code: theirs.text }]}>{theirs.check ? "Run it again" : "Run the tests"}</RunAgain></div>{theirs.check && <TestResults rows={plain(theirs.check.rows)} />}</div>}
-            <div className="mt-6 grid gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${theirs?.returnedAt}${theirs?.aiReview?.at ?? ""}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={theirs?.grade ?? (notebook && theirs?.aiReview ? theirs.aiReview.marks : null)} feedback={theirs?.feedback || (notebook && theirs?.aiReview ? theirs.aiReview.summary : "")} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>
+            <div className="mt-6 grid grid-cols-1 gap-8 border-t border-line pt-6 xl:grid-cols-2"><GradeForm key={`${chosen._id}${theirs?.returnedAt}${theirs?.aiReview?.at ?? ""}`} classId={id} workId={workId} studentId={String(chosen._id)} points={work.points} grade={theirs?.grade ?? (notebook && theirs?.aiReview ? theirs.aiReview.marks : null)} feedback={theirs?.feedback || (notebook && theirs?.aiReview ? theirs.aiReview.summary : "")} /><div><h4 className="mb-3 font-medium">Private comments</h4><Comments classId={id} parent={workId} items={priv} canComment privateFor={String(chosen._id)} label={`Write to ${chosen.name.split(" ")[0]}`} /></div></div></Panel>
         </div>
       )}{classComments}
     </>

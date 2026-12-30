@@ -9,7 +9,7 @@ import {
   type IntegrityReviewStatus,
   type ObservedDifficulty,
 } from "@/lib/exam-report-analytics";
-import { fmtDate, fmtDateTime, fmtDuration } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtDuration, plural } from "@/lib/format";
 import type { ExamStudentReportRow, getManagementExamDetail } from "@/server/management-ops";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof getManagementExamDetail>>>;
@@ -19,23 +19,23 @@ const STATUS_META: Record<
   { label: string; bg: string; fg: string; border: string }
 > = {
   passed: { label: "Passed", bg: "bg-[#ecfdf5]", fg: "text-[#0f766e]", border: "border-[#99f6e4]" },
-  failed: { label: "Below pass", bg: "bg-[#fff1f2]", fg: "text-[#be123c]", border: "border-[#fecdd3]" },
-  pending_review: { label: "Pending eval", bg: "bg-[#fffbeb]", fg: "text-[#92500a]", border: "border-[#fde68a]" },
+  failed: { label: "Did not pass", bg: "bg-[#fff1f2]", fg: "text-[#be123c]", border: "border-[#fecdd3]" },
+  pending_review: { label: "To be marked", bg: "bg-[#fffbeb]", fg: "text-[#92500a]", border: "border-[#fde68a]" },
   in_progress: { label: "In progress", bg: "bg-[#fefce8]", fg: "text-[#854d0e]", border: "border-[#fef08a]" },
-  not_taken: { label: "Not taken", bg: "bg-[#f1f5f9]", fg: "text-[#475569]", border: "border-[#cbd5e1]" },
+  not_taken: { label: "Did not take it", bg: "bg-[#f1f5f9]", fg: "text-[#475569]", border: "border-[#cbd5e1]" },
 };
 
 const INTEGRITY_TEXT: Record<IntegrityReviewStatus, { label: string; cls: string }> = {
-  no_flags: { label: "No flags", cls: "text-[#64748b]" },
-  monitor_notice: { label: "Monitor notice", cls: "text-[#92500a]" },
-  review_required: { label: "Review required", cls: "text-[#be123c]" },
+  no_flags: { label: "Nothing noticed", cls: "text-[#64748b]" },
+  monitor_notice: { label: "Small notice", cls: "text-[#92500a]" },
+  review_required: { label: "Please check", cls: "text-[#be123c]" },
 };
 
 const DIFF_META: Record<ObservedDifficulty, { label: string; cls: string }> = {
   easy: { label: "Easy", cls: "border-[#99f6e4] bg-[#f0fdfa] text-[#0f766e]" },
-  moderate: { label: "Moderate", cls: "border-[#fde68a] bg-[#fffbeb] text-[#92500a]" },
-  difficult: { label: "Difficult", cls: "border-[#fecdd3] bg-[#fff1f2] text-[#be123c]" },
-  unrated: { label: "Unrated", cls: "border-[#cbd5e1] bg-[#f8fafc] text-[#64748b]" },
+  moderate: { label: "Medium", cls: "border-[#fde68a] bg-[#fffbeb] text-[#92500a]" },
+  difficult: { label: "Hard", cls: "border-[#fecdd3] bg-[#fff1f2] text-[#be123c]" },
+  unrated: { label: "Not known yet", cls: "border-[#cbd5e1] bg-[#f8fafc] text-[#64748b]" },
 };
 
 function barColor(pct: number | null) {
@@ -80,13 +80,13 @@ export function ExamPdfReport({
 
   const batchLabel =
     exam.examType === "open"
-      ? "Open to CodeCitadel"
+      ? "Open to everyone on CodeCitadel"
       : exam.batches.length > 0
         ? exam.batches.map((b) => b.name).join(", ")
-        : "Classroom exam";
+        : "No class";
 
   const phaseLabel =
-    exam.phase === "open" ? "Open Now" : exam.phase === "upcoming" ? "Upcoming" : "Closed";
+    exam.phase === "open" ? "Open" : exam.phase === "upcoming" ? "Coming up" : "Finished";
 
   const passPctBar =
     summary.gradedCount > 0 ? Math.round((summary.passCount / summary.gradedCount) * 100) : 0;
@@ -95,7 +95,7 @@ export function ExamPdfReport({
   const topMissed = questionsSortedByNeed
     .filter((q) => q.evaluatedCount > 0 && classifyObservedDifficulty(q.accuracyPercent, thresholds) === "difficult")
     .slice(0, 3);
-  const topMissedLabels = topMissed.map((q) => `Q${q.n} (${q.accuracyPercent}% acc)`).join(", ");
+  const topMissedLabels = topMissed.map((q) => `Q${q.n} (${q.accuracyPercent}% right)`).join(", ");
   const topScorers = detail.students
     .filter((s) => s.rank !== null && s.rank <= 3 && s.percentage !== null)
     .slice(0, 3);
@@ -105,83 +105,31 @@ export function ExamPdfReport({
     exam.questionCount > 0 ? Math.max(1, Math.round((exam.duration / exam.questionCount) * 10) / 10) : null;
 
   const teacherGuide: { title: string; body: string }[] = [
-    {
-      title: topMissed.length > 0 ? "Re-teach lowest-accuracy questions" : "Build on strong accuracy",
-      body:
-        topMissed.length > 0
-          ? `Walk through ${topMissedLabels} at the start of the next ${exam.subject} class and clarify why distractors were tempting.`
-          : `No question fell below ${thresholds.moderateMinAccuracy}% accuracy. Stretch mastery with an applied edge-case problem next class.`,
-    },
-    {
-      title:
-        supportCases.length > 0
-          ? `Follow up with ${supportCases.length} support-listed ${supportCases.length === 1 ? "student" : "students"}`
-          : "Acknowledge consistent passing performance",
-      body:
-        supportCases.length > 0
-          ? `Review missed concepts with ${supportCases.slice(0, 3).map((c) => c.name).join(", ")}${supportCases.length > 3 ? ` (+${supportCases.length - 3} more)` : ""} and assign targeted practice.`
-          : `Every graded student met benchmark expectations — share an encouraging update in the classroom Stream.`,
-    },
-    {
-      title:
-        summary.pendingReviewCount > 0 || summary.notTakenCount > 0
-          ? "Close pending & absent records"
-          : "Complete evaluation record",
-      body:
-        summary.pendingReviewCount > 0 || summary.notTakenCount > 0
-          ? [
-              summary.pendingReviewCount > 0 && `Grade ${summary.pendingReviewCount} pending paper(s) so final averages update.`,
-              summary.notTakenCount > 0 && `Check in with ${summary.notTakenCount} registered student(s) who did not attempt.`,
-            ]
-              .filter(Boolean)
-              .join(" ")
-          : `All enrolled submissions are evaluated. Send tailored post-exam feedback directly from CodeCitadel.`,
-    },
-    {
-      title: "Calibrate timing & question tagging",
-      body:
-        paceRatio !== null && paceRatio > 0.85
-          ? `Avg time was ${avgMins}m of ${exam.duration}m — keep future prompts tighter or allow extra review time.`
-          : !topicIntelligence.metadataAvailable
-            ? `Add per-question topic tags on upcoming ${exam.subject} papers to unlock granular syllabus-mastery heatmaps.`
-            : `Balanced pacing (${avgMins ?? "—"}m of ${exam.duration}m). Keep pairing topic tags with exam blueprints.`,
-    },
-    {
-      title: topScorers.length > 0 ? "Recognize top performers" : "Spotlight steady improvement",
-      body:
-        topScorers.length > 0
-          ? `Celebrate ${topScorers.map((s) => `${s.name} (${s.percentage}%)`).join(", ")} and invite peer walkthroughs during revision.`
-          : `Recognize students showing upward score trends across consecutive ${exam.subject} assessments.`,
-    },
+    topMissed.length > 0
+      ? { title: "Teach the hardest questions again", body: `Begin the next ${exam.subject} class with ${topMissedLabels}, and show why the other answers are wrong.` }
+      : { title: "The class is ready for more", body: `At least ${thresholds.moderateMinAccuracy}% got every question right. Give them a harder problem in the next class.` },
+    supportCases.length > 0
+      ? { title: `Help ${plural(supportCases.length, "student")}`, body: `Go through what they missed with ${supportCases.slice(0, 3).map((c) => c.name).join(", ")}${supportCases.length > 3 ? ` and ${supportCases.length - 3} more` : ""}, then give them a little practice on it.` }
+      : { title: "Tell the class they did well", body: "Nobody needs extra help after this exam. A kind word in the classroom goes a long way." },
+    summary.pendingReviewCount > 0 || summary.notTakenCount > 0
+      ? { title: "Finish what is still open", body: [summary.pendingReviewCount > 0 && `Mark ${plural(summary.pendingReviewCount, "paper")}, so the average is final.`, summary.notTakenCount > 0 && `Ask ${plural(summary.notTakenCount, "student")} why they did not take the exam.`].filter(Boolean).join(" ") }
+      : { title: "Send your feedback", body: "Every paper is marked. Send the students a message from this report." },
+    ...(avgMins !== null && paceRatio !== null
+      ? [paceRatio > 0.85
+        ? { title: "Give a little more time", body: `Students needed ${avgMins} of ${exam.duration} minutes. Next time ask fewer questions or allow more time.` }
+        : { title: "The time was enough", body: `Students needed ${avgMins} of ${exam.duration} minutes, so this length works for a paper like this.` }]
+      : []),
+    ...(topScorers.length > 0
+      ? [{ title: "Praise the best papers", body: `${topScorers.map((s) => `${s.name} (${s.percentage}%)`).join(", ")}. Ask them to explain one answer to the class.` }]
+      : []),
   ];
 
   const studentGuide: { title: string; body: string }[] = [
-    {
-      title: "Review missed & unanswered questions first",
-      body:
-        topMissed.length > 0
-          ? `Re-open your report card and revisit ${topMissed.map((q) => `Q${q.n}`).join(", ")} to see why the wrong choice failed.`
-          : `Check any skipped or uncertain questions in your CodeCitadel report card while the exam is fresh.`,
-    },
-    {
-      title: `Practice in ${exam.subject} Notes & Labs`,
-      body: `Re-read the matching ${exam.subject} Notes chapters and solve 2–3 hands-on problems in Practice or Labs before the next test.`,
-    },
-    {
-      title: "Use a two-pass exam pacing strategy",
-      body:
-        minsPerQ !== null
-          ? `At ~${minsPerQ} min/question (${exam.questionCount} Qs in ${exam.duration}m), finish confident questions first and revisit hard ones calmly.`
-          : `Lock in confident answers first, then spend remaining time carefully working through multi-step questions.`,
-    },
-    {
-      title: "Ask doubts early — don't memorize",
-      body: `Message ${exam.teacherName} or ask Aethria for a step-by-step example whenever a concept feels unclear.`,
-    },
-    {
-      title: "Track your next score-band goal",
-      body: `Use the ${exam.passingMarks}/${exam.totalMarks} pass mark as your floor and aim to climb one full score bracket on the next ${exam.subject} exam.`,
-    },
+    { title: "Begin with what you missed", body: topMissed.length > 0 ? `Open your report card and look at ${topMissed.map((q) => `question ${q.n}`).join(", ")} again. Find out why the other answer is right.` : "Open your report card and look at the questions you got wrong or left empty, while the exam is fresh." },
+    { title: `Practise ${exam.subject}`, body: "Read the chapter again in Notes, then solve two or three problems before the next test." },
+    { title: "Go through the paper twice", body: minsPerQ !== null ? `You have about ${minsPerQ} minutes for each question. Answer the ones you know first, then come back to the hard ones.` : "Answer the ones you know first, then come back to the hard ones." },
+    { title: "Ask early", body: `Message ${exam.teacherName}, or ask Aethria for an example, as soon as something is not clear.` },
+    { title: "Set your next goal", body: `${exam.passingMarks} of ${exam.totalMarks} marks was enough to pass. Try to get a little more than this time in the next ${exam.subject} exam.` },
   ];
 
   return (
@@ -219,7 +167,7 @@ export function ExamPdfReport({
                   <Wordmark className="h-[15px] text-[#0f172a]" />
                 </span>
                 <span className="rounded-full bg-[#4f46e5] px-2.5 py-0.5 text-[7pt] font-bold tracking-wider text-white uppercase">
-                  Official Exam Report Card
+                  Exam report card
                 </span>
                 <span className="rounded-full border border-[#cbd5e1] bg-white px-2.5 py-0.5 text-[7pt] font-semibold text-[#334155]">
                   {phaseLabel}
@@ -230,7 +178,7 @@ export function ExamPdfReport({
                 {exam.title}
               </h1>
               <p className="mt-1 text-[8.5pt] text-[#475569]">
-                <strong className="font-semibold text-[#007a7a]">{exam.subject}</strong> · {batchLabel} · Faculty:{" "}
+                <strong className="font-semibold text-[#007a7a]">{exam.subject}</strong> · {batchLabel} · by{" "}
                 <strong className="font-semibold text-[#0f172a]">{exam.teacherName}</strong> ·{" "}
                 <span className="num">{fmtDateTime(new Date(exam.startDate))}</span>
               </p>
@@ -251,31 +199,31 @@ export function ExamPdfReport({
         {/* Population Clarity & Exam Metadata Strip */}
         <div className="mt-3.5 grid grid-cols-6 gap-2 text-[8pt]">
           <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2">
-            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Registered</p>
+            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Students</p>
             <p className="num mt-0.5 text-[10.5pt] font-bold text-[#0f172a]">
               {summary.registeredCount !== null ? summary.registeredCount : "Open"}
             </p>
           </div>
           <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2">
-            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Participants</p>
+            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Started</p>
             <p className="num mt-0.5 text-[10.5pt] font-bold text-[#0f172a]">{summary.participantCount}</p>
           </div>
           <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2">
-            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Submitted</p>
+            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Handed in</p>
             <p className="num mt-0.5 text-[10.5pt] font-bold text-[#0f172a]">{summary.submittedCount}</p>
           </div>
           <div className="rounded-lg border border-[#99f6e4] bg-[#f0fdfa] px-2.5 py-2">
-            <p className="text-[6.8pt] font-semibold tracking-wider text-[#0f766e] uppercase">Graded</p>
+            <p className="text-[6.8pt] font-semibold tracking-wider text-[#0f766e] uppercase">Marked</p>
             <p className="num mt-0.5 text-[10.5pt] font-bold text-[#0f766e]">{summary.gradedCount}</p>
           </div>
           <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2">
-            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Pending Eval</p>
+            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">To be marked</p>
             <p className="num mt-0.5 text-[10.5pt] font-bold text-[#92500a]">{summary.pendingReviewCount}</p>
           </div>
           <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-2">
-            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Paper / Pass</p>
+            <p className="text-[6.8pt] font-semibold tracking-wider text-[#64748b] uppercase">Marks / to pass</p>
             <p className="num mt-0.5 text-[9.5pt] font-bold text-[#0f172a]">
-              {exam.totalMarks}m / {exam.passingMarks}m
+              {exam.totalMarks} / {exam.passingMarks}
             </p>
           </div>
         </div>
@@ -283,19 +231,19 @@ export function ExamPdfReport({
         {/* 6 Enterprise Executive KPI Cards (2x3) */}
         <div className="mt-3 grid grid-cols-3 gap-2.5">
           <div className="rounded-xl border border-[#c7d2fe] bg-[#eef2ff]/65 px-3.5 py-2.5">
-            <p className="text-[7pt] font-semibold tracking-wider text-[#4338ca] uppercase">Average Score</p>
+            <p className="text-[7pt] font-semibold tracking-wider text-[#4338ca] uppercase">Average</p>
             <p className="num mt-0.5 text-[16pt] leading-tight font-bold text-[#3730a3]">
               {summary.avgScore !== null ? `${summary.avgScore}%` : "—"}
             </p>
             <p className="num mt-0.5 text-[7.5pt] text-[#475569]">
               {summary.medianScore !== null
-                ? `Median ${summary.medianScore}% · of ${summary.gradedCount} graded`
-                : "No graded papers"}
+                ? `Half got ${summary.medianScore}% or more`
+                : "No paper marked yet"}
             </p>
           </div>
 
           <div className="rounded-xl border border-[#99f6e4] bg-[#f0fdfa] px-3.5 py-2.5">
-            <p className="text-[7pt] font-semibold tracking-wider text-[#0f766e] uppercase">Pass Rate</p>
+            <p className="text-[7pt] font-semibold tracking-wider text-[#0f766e] uppercase">Passed</p>
             <p
               className={cx(
                 "num mt-0.5 text-[16pt] leading-tight font-bold",
@@ -305,48 +253,48 @@ export function ExamPdfReport({
               {summary.passRate !== null ? `${summary.passRate}%` : "—"}
             </p>
             <p className="num mt-0.5 text-[7.5pt] text-[#475569]">
-              {summary.gradedCount > 0 ? `${summary.passCount} passed · ${summary.failCount} below pass` : "Awaiting grading"}
+              {summary.gradedCount > 0 ? `${summary.passCount} passed, ${summary.failCount} did not` : "No paper marked yet"}
             </p>
           </div>
 
           <div className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5">
-            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Score Range</p>
+            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Best and lowest</p>
             <p className="num mt-0.5 text-[15pt] leading-tight font-bold text-[#0f172a]">
               {summary.highestScore !== null && summary.lowestScore !== null
-                ? `${summary.highestScore}% – ${summary.lowestScore}%`
+                ? `${summary.highestScore}% and ${summary.lowestScore}%`
                 : "—"}
             </p>
-            <p className="mt-0.5 text-[7.5pt] text-[#64748b]">Highest – Lowest graded</p>
+            <p className="mt-0.5 text-[7.5pt] text-[#64748b]">Of the marked papers</p>
           </div>
 
           <div className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5">
-            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Avg Completion Time</p>
+            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Time taken</p>
             <p className="num mt-0.5 text-[14pt] leading-tight font-bold text-[#0f172a]">
               {summary.avgTimeSeconds !== null ? fmtDuration(summary.avgTimeSeconds) : "—"}
             </p>
             <p className="num mt-0.5 text-[7.5pt] text-[#64748b]">
-              of {exam.duration} min · {exam.questionCount} Qs
+              On average, of {exam.duration} min
             </p>
           </div>
 
           <div className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5">
-            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Support Needed</p>
+            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Need help</p>
             <p className="num mt-0.5 text-[14pt] leading-tight font-bold text-[#0f172a]">{supportCases.length}</p>
-            <p className="mt-0.5 text-[7.5pt] text-[#64748b]">Meets intervention criteria</p>
+            <p className="mt-0.5 text-[7.5pt] text-[#64748b]">Listed on a later page</p>
           </div>
 
           <div className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2.5">
-            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">Integrity Review</p>
+            <p className="text-[7pt] font-semibold tracking-wider text-[#64748b] uppercase">What the exam page noticed</p>
             <p
               className={cx(
                 "num mt-0.5 text-[14pt] leading-tight font-bold",
                 integrity.reviewRequiredCount > 0 ? "text-[#be123c]" : "text-[#0f766e]",
               )}
             >
-              {integrity.reviewRequiredCount > 0 ? `${integrity.reviewRequiredCount} to review` : "No flags"}
+              {integrity.reviewRequiredCount > 0 ? `${integrity.reviewRequiredCount} to check` : "Nothing"}
             </p>
             <p className="num mt-0.5 text-[7.5pt] text-[#64748b]">
-              {integrity.totalEvents} events · {integrity.monitoringLevel} mode
+              {integrity.totalEvents > 0 ? `${plural(integrity.totalEvents, "notice")} in all papers` : "In all papers"}
             </p>
           </div>
         </div>
@@ -355,8 +303,8 @@ export function ExamPdfReport({
         <div className="mt-3.5 grid grid-cols-2 gap-3">
           <div className="break-inside-avoid rounded-xl border border-[#d5dce6] bg-white p-3.5">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-[10pt] font-bold text-[#0f172a]">Score Distribution</h2>
-              <span className="num text-[7.5pt] text-[#64748b]">n = {summary.gradedCount} graded</span>
+              <h2 className="text-[10pt] font-bold text-[#0f172a]">How the marks are spread</h2>
+              <span className="num text-[7.5pt] text-[#64748b]">{plural(summary.gradedCount, "paper")} marked</span>
             </div>
             {summary.gradedCount > 0 && (
               <div className="mt-2 mb-2.5">
@@ -394,11 +342,11 @@ export function ExamPdfReport({
 
           <div className="break-inside-avoid rounded-xl border border-[#d5dce6] bg-white p-3.5">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-[10pt] font-bold text-[#0f172a]">Completion-Time Distribution</h2>
-              <span className="num text-[7.5pt] text-[#64748b]">Limit: {exam.duration}m</span>
+              <h2 className="text-[10pt] font-bold text-[#0f172a]">How long they took</h2>
+              <span className="num text-[7.5pt] text-[#64748b]">{exam.duration} minutes allowed</span>
             </div>
             <p className="mt-1 mb-2.5 text-[7.5pt] text-[#64748b]">
-              Time taken across {summary.submittedCount} submitted {summary.submittedCount === 1 ? "attempt" : "attempts"}.
+              {plural(summary.submittedCount, "paper")} handed in.
             </p>
             <div className="space-y-2">
               {timeDistribution.map((b) => (
@@ -422,7 +370,7 @@ export function ExamPdfReport({
 
         {/* Report Provenance Strip */}
         <p className="mt-3 text-right text-[7.5pt] text-[#64748b]">
-          Prepared by <strong className="text-[#334155]">{viewerName}</strong> ({viewerRoleLabel}) · Generated{" "}
+          Prepared by <strong className="text-[#334155]">{viewerName}</strong> ({viewerRoleLabel}) ·{" "}
           {fmtDateTime(new Date(generatedAt))}
         </p>
       </div>
@@ -434,7 +382,7 @@ export function ExamPdfReport({
         <div className="mb-3 flex items-center justify-between border-b-2 border-[#4f46e5] pb-2">
           <div className="flex items-center gap-2.5">
             <Wordmark className="h-[13px] text-[#0f172a]" />
-            <span className="text-[8.5pt] font-semibold text-[#4338ca]">Student Performance Report Card</span>
+            <span className="text-[8.5pt] font-semibold text-[#4338ca]">Marks of each student</span>
           </div>
           <span className="num text-[8pt] text-[#475569]">
             {exam.title} · {exam.subject} · {fmtDate(new Date(exam.startDate))}
@@ -444,22 +392,22 @@ export function ExamPdfReport({
         {/* Answer & Integrity Legend */}
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 text-[7.5pt] text-[#475569]">
           <div className="flex items-center gap-3">
-            <strong className="text-[#0f172a]">Legend:</strong>
-            <span><strong className="text-[#0f766e]">✓</strong> Correct</span>
-            <span><strong className="text-[#be123c]">✕</strong> Incorrect</span>
-            <span><strong className="text-[#0f172a]">–</strong> Unanswered</span>
+            <strong className="text-[#0f172a]">Answers:</strong>
+            <span><strong className="text-[#0f766e]">✓</strong> Right</span>
+            <span><strong className="text-[#be123c]">✕</strong> Wrong</span>
+            <span><strong className="text-[#0f172a]">–</strong> Left empty</span>
             {isFiltered && (
               <span className="font-semibold text-[#4338ca]">
-                Filtered ({students.length} of {detail.students.length})
+                Only {students.length} of {detail.students.length} students
               </span>
             )}
           </div>
-          <span>Integrity labels are telemetry signals, not proof of malpractice.</span>
+          <span>What the exam page noticed is a hint, not proof of cheating.</span>
         </div>
 
         {students.length === 0 ? (
           <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-5 text-center text-[9pt] text-[#64748b]">
-            No student records in this report view.
+            No students to show.
           </div>
         ) : (
           <div className="overflow-hidden rounded-xl border border-[#d5dce6]">
@@ -470,7 +418,7 @@ export function ExamPdfReport({
                     Rank
                   </th>
                   <th className="px-2.5 py-2 text-left text-[7pt] font-bold tracking-wider text-[#475569] uppercase">
-                    Student &amp; ID
+                    Student
                   </th>
                   <th className="w-[116px] px-2.5 py-2 text-left text-[7pt] font-bold tracking-wider text-[#475569] uppercase">
                     Score
@@ -479,7 +427,7 @@ export function ExamPdfReport({
                     ✓ / ✕ / – &amp; Time
                   </th>
                   <th className="w-[112px] py-2 pr-3 pl-2.5 text-right text-[7pt] font-bold tracking-wider text-[#475569] uppercase">
-                    Status &amp; Review
+                    Result
                   </th>
                 </tr>
               </thead>
@@ -581,7 +529,7 @@ export function ExamPdfReport({
         {/* TOPIC-WISE & METADATA ACADEMIC INTELLIGENCE                       */}
         {/* ================================================================= */}
         <div className="mt-5">
-          <h2 className="mb-2 text-[11pt] font-bold text-[#0f172a]">Topic-Wise Academic Intelligence</h2>
+          <h2 className="mb-2 text-[11pt] font-bold text-[#0f172a]">{topicIntelligence.metadataAvailable ? "By topic" : "By difficulty"}</h2>
 
           {topicIntelligence.metadataAvailable ? (
             <div className="grid grid-cols-3 gap-2.5">
@@ -597,20 +545,16 @@ export function ExamPdfReport({
                       </span>
                     </div>
                     <p className="num mt-1 text-[7.5pt] text-[#64748b]">
-                      {t.questionCount} Qs · {t.totalMarks}m · {t.strugglingCount} below 50%
+                      {plural(t.questionCount, "question")}, {t.totalMarks} marks. {plural(t.strugglingCount, "student")} under half.
                     </p>
                     <p className="num mt-1.5 text-[11pt] font-bold text-[#0f172a]">
-                      {t.avgAccuracy !== null ? `${t.avgAccuracy}% avg` : "—"}
+                      {t.avgAccuracy !== null ? `${t.avgAccuracy}% right` : "—"}
                     </p>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="space-y-2.5">
-              <div className="break-inside-avoid rounded-xl border border-[#c7d2fe] bg-[#eef2ff]/60 px-3.5 py-2.5 text-[8pt] text-[#334155]">
-                <strong className="font-semibold text-[#3730a3]">Topic Metadata Note:</strong> Individual questions in this exam do not yet carry <code className="rounded bg-white px-1 text-[7.5pt]">topic</code> tags. To preserve analytical honesty, CodeCitadel shows real performance across authored difficulty tiers below and recommends tagging future questions with <code className="rounded bg-white px-1 text-[7.5pt]">topic</code> and <code className="rounded bg-white px-1 text-[7.5pt]">learningObjective</code>.
-              </div>
               <div className="grid grid-cols-3 gap-2.5">
                 {topicIntelligence.byDifficulty.map((grp) => {
                   const obs = classifyObservedDifficulty(grp.avgAccuracy, thresholds);
@@ -620,20 +564,19 @@ export function ExamPdfReport({
                       <div className="flex items-start justify-between gap-1.5">
                         <p className="text-[8.5pt] font-bold text-[#0f172a]">{grp.label}</p>
                         <span className={cx("rounded-full border px-1.5 py-0.5 text-[6.8pt] font-semibold", d.cls)}>
-                          Obs: {d.label}
+                          Was {d.label.toLowerCase()}
                         </span>
                       </div>
                       <p className="num mt-1 text-[7.5pt] text-[#64748b]">
-                        {grp.questionCount} Qs · {grp.totalMarks} marks · {grp.strugglingCount} &lt;50%
+                        {plural(grp.questionCount, "question")}, {grp.totalMarks} marks. {plural(grp.strugglingCount, "student")} under half.
                       </p>
                       <p className="num mt-1 text-[11pt] font-bold text-[#0f172a]">
-                        {grp.avgAccuracy !== null ? `${grp.avgAccuracy}% accuracy` : "—"}
+                        {grp.avgAccuracy !== null ? `${grp.avgAccuracy}% right` : "—"}
                       </p>
                     </div>
                   );
                 })}
               </div>
-            </div>
           )}
         </div>
 
@@ -644,11 +587,8 @@ export function ExamPdfReport({
           <div className="mt-5">
             <div className="mb-1.5 flex items-baseline justify-between">
               <h2 className="text-[11pt] font-bold text-[#0f172a]">
-                Question-Level Analysis ({questionsSortedByNeed.length} Questions)
+                Every question, hardest first
               </h2>
-              <span className="text-[7.5pt] text-[#64748b]">
-                Sorted: lowest accuracy &rarr; most incorrect &rarr; most unanswered (Easy &ge;{thresholds.easyMinAccuracy}%, Mod &ge;{thresholds.moderateMinAccuracy}%)
-              </span>
             </div>
 
             <div className="divide-y divide-[#e2e8f0] overflow-hidden rounded-xl border border-[#d5dce6]">
@@ -667,7 +607,7 @@ export function ExamPdfReport({
                             {d.label}
                           </span>
                           <span className="text-[7.2pt] text-[#64748b]">
-                            {q.questionType.toUpperCase()} · {q.marks}m{q.topic ? ` · ${q.topic}` : ""}
+                            {plural(q.marks, "mark")}{q.topic ? `, ${q.topic}` : ""}
                           </span>
                         </div>
                         <p className="mt-1 leading-snug font-medium text-[#0f172a]">{q.text}</p>
@@ -677,7 +617,7 @@ export function ExamPdfReport({
                           <span>{q.unansweredCount}–</span>
                           {q.mostWrongOption && (
                             <>
-                              {" "}· Top wrong option: <strong className="text-[#0f172a]">{q.mostWrongOption.id}</strong> ({q.mostWrongOption.count}×, {q.mostWrongOption.percent}%)
+                              {" "}· Most chosen wrong answer: <strong className="text-[#0f172a]">{q.mostWrongOption.id}</strong> ({plural(q.mostWrongOption.count, "student")}, {q.mostWrongOption.percent}%)
                             </>
                           )}
                         </p>
@@ -689,9 +629,9 @@ export function ExamPdfReport({
                             obs === "difficult" ? "text-[#be123c]" : obs === "easy" ? "text-[#0f766e]" : "text-[#0f172a]",
                           )}
                         >
-                          {q.accuracyPercent !== null ? `${q.accuracyPercent}% acc` : "—"}
+                          {q.accuracyPercent !== null ? `${q.accuracyPercent}% right` : "—"}
                         </span>
-                        <span className="text-[7pt] text-[#64748b]">{q.evaluatedCount} graded</span>
+                        <span className="text-[7pt] text-[#64748b]">of {plural(q.evaluatedCount, "paper")}</span>
                       </div>
                     </div>
                   </div>
@@ -707,8 +647,8 @@ export function ExamPdfReport({
         {insights.length > 0 && (
           <div className="mt-5">
             <div className="mb-2 flex items-baseline justify-between">
-              <h2 className="text-[11pt] font-bold text-[#0f172a]">Faculty Insights &amp; Recommendations</h2>
-              <span className="text-[7.5pt] font-medium text-[#4338ca]">Automated suggestions · Traced to exam data</span>
+              <h2 className="text-[11pt] font-bold text-[#0f172a]">What could help next</h2>
+              <span className="text-[7.5pt] font-medium text-[#4338ca]">Worked out from the marks</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {insights.map((ins) => (
@@ -722,7 +662,7 @@ export function ExamPdfReport({
                   <p className="mt-1.5 text-[8.8pt] font-bold text-[#0f172a]">{ins.observation}</p>
                   <p className="mt-0.5 text-[#475569]">{ins.explanation}</p>
                   <p className="mt-1.5 rounded-lg bg-[#f8fafc] px-2 py-1 text-[7.6pt] text-[#0f172a]">
-                    <strong className="text-[#4338ca]">Action:</strong> {ins.suggestedAction}
+                    <strong className="text-[#4338ca]">Try this:</strong> {ins.suggestedAction}
                   </p>
                 </div>
               ))}
@@ -733,7 +673,7 @@ export function ExamPdfReport({
         {supportCases.length > 0 && (
           <div className="mt-5">
             <h2 className="mb-2 text-[11pt] font-bold text-[#0f172a]">
-              Student Support &amp; Intervention Analysis ({supportCases.length})
+              Students who need help ({supportCases.length})
             </h2>
             <div className="divide-y divide-[#e2e8f0] overflow-hidden rounded-xl border border-[#d5dce6]">
               {supportCases.map((c) => (
@@ -746,7 +686,7 @@ export function ExamPdfReport({
                         {c.percentage !== null ? `${c.percentage}% (${c.score}/${c.totalMarks})` : "—"}
                       </span>
                     </p>
-                    <p className="mt-0.5 text-[7.5pt] text-[#475569]">{c.criteria.join(" · ")}</p>
+                    <p className="mt-0.5 text-[7.5pt] text-[#475569]">{c.criteria.join(", ")}</p>
                   </div>
                   <span
                     className={cx(
@@ -767,13 +707,13 @@ export function ExamPdfReport({
         {/* Separate Integrity & Attempt Telemetry */}
         <div className="mt-5 break-inside-avoid rounded-xl border border-[#d5dce6] bg-[#f8fafc] p-3.5 text-[8pt]">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[10pt] font-bold text-[#0f172a]">Examination Integrity &amp; Attempt Analytics</h2>
-            <span className="text-[7.5pt] font-medium text-[#475569] capitalize">
-              Monitoring: {integrity.monitoringLevel} · {integrity.noFlagsCount} no flags · {integrity.monitorNoticeCount} notice · {integrity.reviewRequiredCount} review required
+            <h2 className="text-[10pt] font-bold text-[#0f172a]">What the exam page noticed</h2>
+            <span className="text-[7.5pt] font-medium text-[#475569]">
+              {integrity.noFlagsCount} with nothing noticed, {integrity.monitorNoticeCount} with a small notice, {integrity.reviewRequiredCount} to check
             </span>
           </div>
           <p className="mt-1 text-[7.4pt] text-[#64748b]">
-            Recorded separately from academic scores. Automated browser events indicate items for contextual review and never establish malpractice on their own.
+            This never changes the marks. A notice can have a harmless reason, so talk to the student before deciding anything.
           </p>
           {integrity.records.length > 0 && (
             <div className="mt-2 divide-y divide-[#e2e8f0] rounded-lg border border-[#e2e8f0] bg-white">
@@ -782,7 +722,7 @@ export function ExamPdfReport({
                   <span className="font-semibold text-[#0f172a]">
                     {rec.name}{" "}
                     <span className="font-normal text-[#64748b]">
-                      — {rec.eventTypeCounts.map((e) => `${e.label} (${e.count})`).join(", ")}
+                      {rec.eventTypeCounts.map((e) => `${e.label} (${e.count})`).join(", ")}
                     </span>
                   </span>
                   <span className={cx("shrink-0 font-semibold", INTEGRITY_TEXT[rec.reviewStatus].cls)}>
@@ -811,10 +751,10 @@ export function ExamPdfReport({
             </div>
             <div className="min-w-0 flex-1">
               <span className="rounded-full bg-[#4f46e5] px-2 py-0.5 text-[6.8pt] font-bold tracking-wider text-white uppercase">
-                Aethria AI Guide
+                Aethria
               </span>
               <h2 className="mt-0.5 text-[11pt] font-bold text-[#0f172a]">
-                Personalised Playbook for Teacher &amp; Students
+                What to do next
               </h2>
             </div>
           </div>
@@ -832,9 +772,9 @@ export function ExamPdfReport({
                 </div>
                 <div className="min-w-0">
                   <span className="text-[6.8pt] font-bold tracking-wider text-[#4338ca] uppercase">
-                    Teacher Guide
+                    For the teacher
                   </span>
-                  <p className="truncate text-[9.5pt] font-bold text-[#0f172a]">For {exam.teacherName}</p>
+                  <p className="truncate text-[9.5pt] font-bold text-[#0f172a]">{exam.teacherName}</p>
                 </div>
               </div>
               <ol className="mt-2.5 space-y-2">
@@ -863,9 +803,9 @@ export function ExamPdfReport({
                 </div>
                 <div className="min-w-0">
                   <span className="text-[6.8pt] font-bold tracking-wider text-[#0f766e] uppercase">
-                    Student Guide
+                    For the students
                   </span>
-                  <p className="truncate text-[9.5pt] font-bold text-[#0f172a]">For {exam.subject} Learners</p>
+                  <p className="truncate text-[9.5pt] font-bold text-[#0f172a]">{exam.subject}</p>
                 </div>
               </div>
               <ol className="mt-2.5 space-y-2">
@@ -885,8 +825,8 @@ export function ExamPdfReport({
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-[#e2e8f0] pt-2 text-[7.5pt] text-[#64748b]">
-            <span>End of Official Report · {exam.title} · CodeCitadel (codecitadel.in)</span>
-            <span className="font-medium text-[#334155]">Guided by Aethria AI · The Prime Step</span>
+            <span>{exam.title} · codecitadel.in</span>
+            <span className="font-medium text-[#334155]">The Prime Step</span>
           </div>
         </div>
       </div>

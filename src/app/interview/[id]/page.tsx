@@ -8,7 +8,6 @@ export const metadata: Metadata = { title: "Interview" };
 /** The interview has the whole window, without the menu, like a live class. */
 export default async function Interview({ params }: PageProps<"/interview/[id]">) {
   const user = await openCareer(), { id } = await params;
-  if (!user) redirect("/career");
   const d = await interviewFor(user, id);
   if (!d) notFound();
   if (d.status !== "active") redirect(`/career/interview/${id}`);

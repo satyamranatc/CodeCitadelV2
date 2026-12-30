@@ -218,7 +218,7 @@ describe("exam report analytics engine", () => {
     expect(res.integrity.records[0]!.reviewStatus).toBe("review_required");
 
     // Support cases flag s3 with transparent reasons
-    expect(res.supportCases.some((c) => c.studentId === "s3" && c.recommendedAction === "Revision required")).toBe(true);
+    expect(res.supportCases.some((c) => c.studentId === "s3" && c.recommendedAction === "Needs revision")).toBe(true);
   });
 
   it("honestly reports missing topic metadata and supports custom difficulty thresholds", () => {
