@@ -121,32 +121,42 @@ export function growTree(season: Season, much = 1, far = false): Tree {
 
 const LOTS = (() => { const r = random(99); return Float32Array.from({ length: 256 }, r); })();
 const wave = (x: number) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f), a = LOTS[i & 255]!; return a + (LOTS[(i + 1) & 255]! - a) * k; };
-export interface Puff { x: number; y: number; vx: number; vy: number; age: number }
+/** How far to go towards a goal in `dt` seconds. It comes out the same however many pictures a second there are. */
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+interface Stir { x: number; y: number; vx: number; vy: number }
 
-/** Air that is never quite still. It breathes by itself, freshens while somebody scrolls, and follows a hand that moves through it. */
+/**
+ * Air like outside: a gust rises, rolls through the tree from the left and dies down, with small eddies riding on it that are
+ * strong in a gust and nearly gone in a lull. It freshens while somebody scrolls, and follows a hand that moves through it.
+ * Nothing in here ever jumps: a jump in the wind is a flicker in the blossoms.
+ */
 export function createWind() {
-  const puffs: Puff[] = []; let time = 0, stir = 0, breeze = 0;
+  const aim: Stir = { x: 0, y: 0, vx: 0, vy: 0 }, hand = { ...aim }, wake = { ...aim }; let time = 0, stir = 0, stirred = 0, breeze = 0, rise = 0;
+  const still = (o: Stir) => Math.hypot(o.vx, o.vy) < 6;
   return {
-    puffs,
     /** 0 when nothing has moved for a while, 1 in the middle of a big sweep. */
     get stir() { return stir; },
     get time() { return time; },
     /** Somebody's pointer went past, at this speed (units a second). */
     push(x: number, y: number, vx: number, vy: number) {
       const speed = Math.hypot(vx, vy); if (speed < 20) return;
-      const most = 1500, k = Math.min(1, most / speed); puffs.push({ x, y, vx: vx * k, vy: vy * k, age: 0 }); if (puffs.length > 14) puffs.shift();
-      stir = Math.min(1, stir + Math.min(speed, most) / 26000);
+      const most = 1500, k = Math.min(1, most / speed); aim.x = x; aim.y = y; aim.vx = vx * k; aim.vy = vy * k; stirred = Math.min(1, stirred + Math.min(speed, most) / 26000);
+      if (still(hand)) { hand.x = x; hand.y = y; } if (still(wake)) { wake.x = x; wake.y = y; }
     },
     step(dt: number, scroll: number) {
-      time += dt; stir *= Math.exp(-dt * 0.55); breeze += (scroll - breeze) * Math.min(1, dt * 3);
-      for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]!; p.age += dt; p.x += p.vx * dt * 0.35; p.y += p.vy * dt * 0.35; const k = Math.exp(-dt * 2.6); p.vx *= k; p.vy *= k; if (p.age > 1.5) puffs.splice(i, 1); }
+      time += dt; rise = Math.min(1, time / 3); stirred *= Math.exp(-dt * 0.55); stir += (stirred - stir) * ease(5, dt); breeze += (scroll - breeze) * ease(2.5, dt);
+      // The hand itself, and the air it drags along, which is wider, slower and lasts longer.
+      const stop = Math.exp(-dt * 6), at = ease(16, dt), go = ease(9, dt), after = ease(3.2, dt), drag = ease(2.4, dt); aim.vx *= stop; aim.vy *= stop;
+      hand.x += (aim.x - hand.x) * at; hand.y += (aim.y - hand.y) * at; hand.vx += (aim.vx - hand.vx) * go; hand.vy += (aim.vy - hand.vy) * go;
+      wake.x += (hand.x - wake.x) * after; wake.y += (hand.y - wake.y) * after; wake.vx += (hand.vx - wake.vx) * drag; wake.vy += (hand.vy - wake.vy) * drag;
     },
-    /** The wind at a place: gusts roll in from the left and reach the far end a moment later. */
+    /** The wind at a place. A gust needs a good two seconds from the trunk to the far tip. */
     at(x: number, y: number, out: { x: number; y: number }) {
-      const roll = wave(time * 0.42 - x * 0.0021 + y * 0.0006), fine = wave(time * 1.25 - x * 0.006 + y * 0.009 + 40), breath = wave(time * 0.13 + 9), force = (0.12 + breath * 0.3 + roll * roll * 0.75) * (1 + stir * 1.5 + breeze * 1.2) + (fine - 0.5) * (0.35 + stir * 0.6);
-      out.x = force; out.y = force * 0.12 + (wave(time * 0.7 + x * 0.004 + 70) - 0.5) * (0.42 + stir * 0.5);
-      for (const p of puffs) { const dx = x - p.x, dy = y - p.y, near = Math.exp(-(dx * dx + dy * dy) / 26000) * Math.min(1, p.age * 14); out.x += p.vx * near * 0.0021; out.y += p.vy * near * 0.0021; }
-      const all = Math.hypot(out.x, out.y); if (all > 4.2) { out.x *= 4.2 / all; out.y *= 4.2 / all; }
+      const front = wave(time * 0.5 - x * 0.00115 + y * 0.0004), lull = wave(time * 0.11 + 9), gust = front * front;
+      const force = (0.1 + lull * 0.24 + gust * (0.4 + lull * 0.7)) * (1 + stir * 1.2 + breeze * 1.1), eddy = (wave(time * 1.1 - x * 0.0045 + y * 0.007 + 40) - 0.5) * 0.62 + (wave(time * 2.6 - x * 0.011 + y * 0.013 + 90) - 0.5) * 0.3;
+      out.x = force * (1 + eddy) * rise; out.y = (force * 0.1 + (wave(time * 0.75 - x * 0.003 + 70) - 0.5) * (0.2 + force * 0.75)) * rise;
+      for (const [o, wide, much] of [[hand, 17000, 0.0017], [wake, 42000, 0.0016]] as const) { const dx = x - o.x, dy = y - o.y, near = Math.exp(-(dx * dx + dy * dy) / wide) * much; out.x += o.vx * near; out.y += o.vy * near; }
+      const all = Math.hypot(out.x, out.y), soft = 1 / Math.sqrt(1 + (all / 3.2) ** 2); out.x *= soft; out.y *= soft;
       return out;
     },
   };
@@ -154,32 +164,35 @@ export function createWind() {
 export type Wind = ReturnType<typeof createWind>;
 
 /**
- * Every joint of every branch is a small spring: the wind pushes it across its own direction, it swings back, and it carries
- * all that grows from it. `out` gets four numbers for each joint: how far it moved (x, y), how far it turned, and the wind there.
+ * Every branch swings at its own pace, like a real one: a long bough takes about three seconds, a twig less than one. The wind
+ * leans it over, it swings back past its place and comes to rest, and it carries all that grows from it. The swing is worked out
+ * exactly for any length of time, so twenty pictures a second show the same tree as sixty.
+ * `out` gets four numbers for each joint: how far it moved (x, y), how far it turned, and the wind its blossoms feel.
  */
 export function createSway(tree: Tree) {
-  const n = tree.branches.length, out = new Float32Array(n * JOINTS * 4), bend = new Float32Array(n * JOINTS), speed = new Float32Array(n * JOINTS), w = { x: 0, y: 0 };
+  const n = tree.branches.length, out = new Float32Array(n * JOINTS * 4), bend = new Float32Array(n * JOINTS), speed = new Float32Array(n * JOINTS), w = { x: 0, y: 0 }, r = random(31);
+  const own = tree.branches.map((b) => { const pace = 6.283 * clamp(0.31 * Math.pow(1000 / b.length, 0.42) * (0.86 + r() * 0.28), 0.26, 1.5), rest = b.parent < 0 ? 0.14 : 0.2; return { pace, rest, turns: pace * Math.sqrt(1 - rest * rest), much: Math.min(1, b.length / 90 + 0.25) * (b.parent < 0 ? 0.024 : 0.05), seed: r() * 200 }; });
   // The wind is worked out at a net of places and read off in between: far less work than asking for every joint.
   const GX = 18, GY = 8, net = new Float32Array(GX * GY * 2), left = -80, top = -70, dx = 1100 / (GX - 1), dy = 480 / (GY - 1);
   const feel = (x: number, y: number) => { const u = clamp((x - left) / dx, 0, GX - 1.001), v = clamp((y - top) / dy, 0, GY - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = (j * GX + i) * 2, d = GX * 2, f = (o: number) => (net[q + o]! * (1 - a) + net[q + 2 + o]! * a) * (1 - b) + (net[q + d + o]! * (1 - a) + net[q + d + 2 + o]! * a) * b; w.x = f(0); w.y = f(1); };
   return {
     out,
     step(dt: number, wind: Wind) {
-      const h = Math.min(dt, 0.05);
+      const h = Math.min(dt, 0.12), late = ease(7, h);
       for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { wind.at(left + i * dx, top + j * dy, w); net[(j * GX + i) * 2] = w.x; net[(j * GX + i) * 2 + 1] = w.y; }
       for (let b = 0; b < n; b++) {
-        const br = tree.branches[b]!; let x = 0, y = 0, turn = 0;
+        const br = tree.branches[b]!, o1 = own[b]!; let x = 0, y = 0, turn = 0;
         if (br.parent >= 0) { const f = br.at * (JOINTS - 1), i = Math.min(JOINTS - 2, Math.floor(f)), k = f - i, p = (br.parent * JOINTS + i) * 4; x = out[p]! + (out[p + 4]! - out[p]!) * k; y = out[p + 1]! + (out[p + 5]! - out[p + 1]!) * k; turn = out[p + 2]! + (out[p + 6]! - out[p + 2]!) * k; }
+        const fade = Math.exp(-o1.rest * o1.pace * h), c1 = Math.cos(o1.turns * h) * fade, s1 = (Math.sin(o1.turns * h) * fade) / o1.turns, lean = o1.rest * o1.pace, twist = (wave(wind.time * 0.55 + o1.seed) - 0.5) * 0.7;
         for (let j = 0; j < JOINTS; j++) {
           const q = b * JOINTS + j, o = q * 4, px = br.pts[j * 2]!, py = br.pts[j * 2 + 1]!; feel(px + x, py + y);
           if (j) {
-            const lx = px - br.pts[j * 2 - 2]!, ly = py - br.pts[j * 2 - 1]!, len = Math.hypot(lx, ly) || 1, thin = clamp(2.6 / (br.r[j]! + 1.2), 0.05, 1), stiff = 9 + br.r[j]! * 1.6 + 46 * (1 - thin) * 0.3, damp = 1.5 + thin * 0.9;
-            const across = (lx * w.y - ly * w.x) / len, press = across + 0.16 * (w.x * lx + w.y * ly) / len * Math.sin(wind.time * (2.1 + (b % 5) * 0.33) + b * 1.7 + j * 0.5);
-            const pull = press * thin * Math.min(1, br.length / 90 + 0.25) * (br.parent < 0 ? 0.021 : 0.044);
-            speed[q] = (speed[q]! + (pull - bend[q]!) * stiff * h) * Math.exp(-damp * h); bend[q] = clamp(bend[q]! + speed[q]! * h, -0.09, 0.09); turn += bend[q]!;
+            // Wind from the side bends it. Wind along it shakes it a little up or down, a different way at every moment.
+            const lx = px - br.pts[j * 2 - 2]!, ly = py - br.pts[j * 2 - 1]!, len = Math.hypot(lx, ly) || 1, thin = clamp(2.6 / (br.r[j]! + 1.2), 0.05, 1), press = (lx * w.y - ly * w.x + (lx * w.x + ly * w.y) * twist) / len, pull = press * thin * o1.much, goal = pull / (1 + Math.abs(pull) * 9);
+            const off = bend[q]! - goal, v = speed[q]!; bend[q] = goal + off * (c1 + lean * s1) + v * s1; speed[q] = v * (c1 - lean * s1) - off * o1.pace * o1.pace * s1; turn += bend[q]!;
             const c = Math.cos(turn), s = Math.sin(turn); x += lx * c - ly * s - lx; y += lx * s + ly * c - ly;
           }
-          out[o] = x; out[o + 1] = y; out[o + 2] = turn; out[o + 3] = w.x + w.y * 0.35;
+          out[o] = x; out[o + 1] = y; out[o + 2] = turn; out[o + 3]! += (w.x + w.y * 0.35 - out[o + 3]!) * late;
         }
       }
       return out;

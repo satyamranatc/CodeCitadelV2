@@ -81,6 +81,7 @@ export function HeroSakura({ big }: { /** For a whole window instead of a box. *
     let disposed = false;
     let visible = true;
     let raf = 0;
+    let stale = false;
     let width = Math.max(1, host.clientWidth);
     let height = Math.max(1, host.clientHeight);
     let dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -111,6 +112,12 @@ export function HeroSakura({ big }: { /** For a whole window instead of a box. *
       const dt = Math.min(0.05, Math.max(now - lastTime, 0) / 1000);
       lastTime = now;
 
+      if (stale) {
+        stale = false;
+        const prevW = width;
+        resize();
+        if (Math.abs(width - prevW) > 120) petals = makePetals(width, height);
+      }
       ctx.clearRect(0, 0, width, height);
 
       if (img.complete && img.naturalWidth > 0) {
@@ -178,11 +185,8 @@ export function HeroSakura({ big }: { /** For a whole window instead of a box. *
     img.onload = start;
     if (img.complete) start();
 
-    const ro = new ResizeObserver(() => {
-      const prevW = width;
-      resize();
-      if (Math.abs(width - prevW) > 120) petals = makePetals(width, height);
-    });
+    // A canvas is empty from the moment it gets a new size, so that waits until the next picture is about to be drawn.
+    const ro = new ResizeObserver(() => { stale = true; });
     ro.observe(host);
 
     const io = new IntersectionObserver(

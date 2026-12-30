@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lastPace } from "@/lib/pace";
 import { SAKURA_START, type SakuraView } from "@/lib/sakura-physics";
 import { START, type View } from "./citadel-map";
 import { useSeason } from "./season-toggle";
@@ -153,7 +154,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
     if (!inView) return;
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (saving || still) return;
+    if (saving || still || !lastPace()) return;
 
     const backHost = sakuraBackHost.current;
     const frontHost = sakuraFrontHost.current;
@@ -163,6 +164,8 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
 
     let gone = false;
     let stopScene: (() => void) | null = null;
+    // The scene of the other season keeps its last picture until this one is there.
+    const before = [...backHost.children, ...frontHost.children];
     const backCanvas = document.createElement("canvas");
     const frontCanvas = document.createElement("canvas");
     backCanvas.className = "absolute inset-0 size-full";
@@ -185,7 +188,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
           stageEl,
           atmosphereRef.current,
           treeEl,
-          () => { if (!gone) setSakuraReady(true); },
+          () => { before.forEach((c) => c.remove()); if (!gone) setSakuraReady(true); },
           () => {
             if (!gone) setSakuraReady(false);
             backCanvas.remove();
@@ -211,17 +214,17 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
       gone = true;
       setSakuraReady(false);
       stopScene?.();
-      backCanvas.remove();
-      frontCanvas.remove();
+      // It fades out with the box it stands in, and only then gives back its place.
+      setTimeout(() => [backCanvas, frontCanvas].forEach((c) => { c.remove(); c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); }), 800);
     };
   }, [inView, season]);
 
   return (
     <section ref={root} className="relative overflow-x-clip lg:-mt-19 motion-safe:lg:h-[420vh]">
       <div ref={stage} className="story-stage relative w-full overflow-hidden lg:sticky lg:top-0 lg:h-dvh lg:min-h-[40rem]">
-        {/* The cherry tree. This picture of it is there at once, and stays for whoever wants no motion; the living tree takes over in exactly the same place. */}
+        {/* The cherry tree. This picture of it is there at once, and stays for whoever wants no motion; the living tree takes over in exactly the same place. The picture leaves when the tree behind it is fully there, so the tree is never half gone. */}
         <div aria-hidden className="story-tree pointer-events-none absolute inset-0 z-[2] overflow-hidden">
-          <div ref={treeBox} className={cx("story-tree-box transition-opacity duration-500", sakuraReady && "opacity-0")}>
+          <div ref={treeBox} className={cx("story-tree-box", sakuraReady && "opacity-0 transition-opacity delay-700 duration-500")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               key={season}

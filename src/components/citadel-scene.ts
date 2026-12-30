@@ -2,6 +2,7 @@ import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, OrthographicCamera, Plane, PointLight, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
+import { fitSharp, lastPace } from "@/lib/pace";
 import { column, SIZE, type View } from "./citadel-map";
 import { CODE_LOGOS, paintLogo } from "./code-logos";
 
@@ -19,8 +20,7 @@ const PATH = [...Array.from({ length: (SIZE - 1) / 2 }, (_, n) => [SIZE - n - 0.
 
 /** Draws the citadel into a canvas. Returns a function that stops it and frees the GPU memory. */
 export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: View, onReady: () => void, onLost: () => void) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   renderer.shadowMap.enabled = true;
 
   const scene = new Scene(), world = new Group();
@@ -100,13 +100,16 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   const resize = () => {
     const { width, height } = box.getBoundingClientRect();
     if (!width || !height) return;
+    renderer.setPixelRatio(fitSharp(width, height, { dots: 3.2e6 }));
     renderer.setSize(width, height, false);
     // The canvas spills past its place in the layout, so nothing is cut off. The scale follows the place itself.
     const unit = VIEW / Math.min(box.parentElement!.clientWidth, box.parentElement!.clientHeight) / 2;
     camera.left = -width * unit; camera.right = width * unit; camera.top = height * unit; camera.bottom = -height * unit;
     camera.updateProjectionMatrix();
   };
-  const sizeWatch = new ResizeObserver(resize);
+  // A canvas is empty from the moment it gets a new size, so that waits until the next picture is about to be drawn.
+  let stale = false, share = lastPace();
+  const sizeWatch = new ResizeObserver(() => { stale = true; });
   sizeWatch.observe(box);
   resize();
 
@@ -125,7 +128,10 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   let struck = -0.5, strikes = view.strikes, spin = 0;
   let frame = 0, last = 0, time = 0, shown = false, visible = true;
   const draw = (now: number) => {
+    // The scene around it keeps watch over how much this device can draw.
+    if (share !== lastPace()) { share = lastPace(); stale = true; if (!share) { onLost(); return; } }
     frame = requestAnimationFrame(draw);
+    if (stale) { stale = false; resize(); }
     const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); last = now; time += dt;
     const px = MathUtils.clamp(pointer.x, -1.5, 1.5), py = MathUtils.clamp(pointer.y, -1.5, 1.5);
     // Starts in the SVG's exact pose, then begins to sway.
@@ -171,7 +177,7 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   // Nothing is drawn while it's off screen or the tab is hidden, to spare batteries.
   const run = () => {
     cancelAnimationFrame(frame);
-    if (visible && !document.hidden) { last = performance.now(); frame = requestAnimationFrame(draw); }
+    if (visible && !document.hidden && share) { last = performance.now(); frame = requestAnimationFrame(draw); }
   };
   const seen = new IntersectionObserver(([e]) => { visible = e!.isIntersecting; run(); });
   seen.observe(box);

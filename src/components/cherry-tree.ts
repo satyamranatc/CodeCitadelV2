@@ -44,20 +44,22 @@ const barkLook = { vertexShader: /* glsl */ `${PLACE}
   attribute vec2 rest, aBranch; attribute vec3 ring, aNormal, skin; attribute float deep; varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep;
   void main() { vec4 j = joint(aBranch.x, aBranch.y); vec2 n = turned(aNormal.xy, j.z); vN = vec3(n, aNormal.z); vSkin = skin; vDeep = deep; vAt = rest + ring.xy; gl_Position = spot(rest + j.xy + turned(ring.xy, j.z), deep + ring.z * 0.004); }`,
 fragmentShader: /* glsl */ `${CLEAR}
-  varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep; uniform float uSnow;
+  varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep; uniform float uSnow, uShade;
   // Old cherry bark: long ridges that part and join, fine cracks, and pale short lines across it.
-  float ridges(vec2 p) {
+  // What is finer than a dot of the screen is left out: it would only glitter while the branch moves.
+  float seen(float cells, float zoom) { return 1.0 - smoothstep(0.35, 0.95, cells * zoom); }
+  float ridges(vec2 p, float zoom) {
     vec2 q = vec2(p.x * 0.062, p.y * 0.3); q += (vec2(noise(q * 1.1 + 7.0), noise(q * 1.1 + 19.0)) - 0.5) * vec2(1.6, 1.9);
-    float a = noise(q) * 2.0 - 1.0, b = noise(q * vec2(2.6, 2.3) + 11.0) * 2.0 - 1.0; a = sqrt(a * a + 0.008) - 0.05; b = sqrt(b * b + 0.02) - 0.08; float rough = noise(p * vec2(0.7, 1.1)) * 0.6 + noise(p * vec2(1.9, 2.6)) * 0.4;
-    return smoothstep(0.0, 0.34, a) * 0.52 + smoothstep(0.0, 0.42, b) * 0.26 + rough * 0.3; // Dark where two ridges meet: a crack.
+    float a = noise(q) * 2.0 - 1.0, b = noise(q * vec2(2.6, 2.3) + 11.0) * 2.0 - 1.0; a = sqrt(a * a + 0.008) - 0.05; b = sqrt(b * b + 0.02) - 0.08; float s1 = seen(1.1, zoom), s2 = seen(2.6, zoom), rough = 0.5; if (s1 > 0.0) rough += (noise(p * vec2(0.7, 1.1)) - 0.5) * 0.6 * s1; if (s2 > 0.0) rough += (noise(p * vec2(1.9, 2.6)) - 0.5) * 0.4 * s2;
+    return smoothstep(0.0, 0.34, a) * 0.52 + mix(0.17, smoothstep(0.0, 0.42, b) * 0.26, seen(0.7, zoom)) + rough * 0.3; // Dark where two ridges meet: a crack.
   }
   void main() {
-    vec3 N = normalize(vN); float thick = smoothstep(1.5, 9.0, vSkin.z), h = 0.0;
-    if (uSnow < 0.5) { h = ridges(vSkin.xy); vec2 dx = dFdx(vSkin.xy), dy = dFdy(vSkin.xy); float zoom = max(length(dx) + length(dy), 0.001), e = clamp(zoom * 0.8, 0.3, 1.6); vec2 k = vec2(ridges(vSkin.xy + vec2(e, 0.0)) - ridges(vSkin.xy - vec2(e, 0.0)), ridges(vSkin.xy + vec2(0.0, e)) - ridges(vSkin.xy - vec2(0.0, e))) / (2.0 * e); vec2 g = vec2(dot(k, dx), dot(k, dy)); N = normalize(N + vec3(-g.x, g.y, 0.0) / zoom * mix(0.5, 2.1, thick)); } vec3 L = normalize(vec3(-0.42, -0.78, 0.52)); float d = dot(N, L), wrap = clamp((d + 0.35) / 1.35, 0.0, 1.0);
+    vec3 N = normalize(vN); vec2 dx = dFdx(vSkin.xy), dy = dFdy(vSkin.xy); float thick = smoothstep(1.5, 9.0, vSkin.z), h = 0.0, zoom = max(length(dx) + length(dy), 0.001);
+    if (uSnow < 0.5) { h = ridges(vSkin.xy, zoom); vec2 g = vec2(0.0); if (uShade > 0.01) { float e = clamp(zoom * 1.1, 0.4, 1.8); vec2 k = (vec2(ridges(vSkin.xy + vec2(e, 0.0), zoom), ridges(vSkin.xy + vec2(0.0, e), zoom)) - h) / e; g = vec2(dot(k, dx), dot(k, dy)) * uShade; } N = normalize(N + vec3(-g.x, g.y, 0.0) / zoom * mix(0.35, 2.0, thick)); } vec3 L = normalize(vec3(-0.42, -0.78, 0.52)); float d = dot(N, L), wrap = clamp((d + 0.35) / 1.35, 0.0, 1.0);
     vec3 c;
     if (uSnow > 0.5) { // The snow that lies along the top of it.
-      float grain = noise(vSkin.xy * 1.7) * 0.6 + noise(vSkin.xy * 4.6) * 0.4; vec3 M = normalize(N + vec3(noise(vSkin.xy * 0.45) - 0.5, noise(vSkin.xy * 0.45 + 9.0) - 0.5, 0.0) * 0.7); float w = clamp((dot(M, L) + 0.5) / 1.5, 0.0, 1.0);
-      c = mix(vec3(0.50, 0.61, 0.96), vec3(0.955, 0.972, 1.0), smoothstep(0.12, 0.8, w + (grain - 0.5) * 0.2)); c = mix(c, vec3(0.70, 0.79, 1.0), pow(1.0 - clamp(abs(N.z), 0.0, 1.0), 2.5) * 0.6); c += step(0.985, hash(floor(vSkin.xy * 5.0))) * 0.12; c *= mix(1.0, 0.82, uDark);
+      float grain = 0.5 + (noise(vSkin.xy * 1.2) - 0.5) * 0.7 * seen(1.2, zoom) + (noise(vSkin.xy * 3.1) - 0.5) * 0.4 * seen(3.1, zoom); vec3 M = normalize(N + vec3(noise(vSkin.xy * 0.45) - 0.5, noise(vSkin.xy * 0.45 + 9.0) - 0.5, 0.0) * 0.7); float w = clamp((dot(M, L) + 0.5) / 1.5, 0.0, 1.0);
+      c = mix(vec3(0.50, 0.61, 0.96), vec3(0.955, 0.972, 1.0), smoothstep(0.12, 0.8, w + (grain - 0.5) * 0.2)); c = mix(c, vec3(0.70, 0.79, 1.0), pow(1.0 - clamp(abs(N.z), 0.0, 1.0), 2.5) * 0.6); c += step(0.985, hash(floor(vSkin.xy))) * 0.12 * seen(1.0, zoom); c *= mix(1.0, 0.82, uDark);
     } else {
       float lines = smoothstep(0.7, 0.86, noise(vSkin.xy * vec2(0.8, 0.34) + 31.0)) * smoothstep(0.45, 0.7, noise(vSkin.xy * vec2(0.09, 0.2))) * thick, pale = smoothstep(0.5, 0.78, noise(vSkin.xy * vec2(0.05, 0.12) + 60.0) * 0.7 + noise(vSkin.xy * vec2(0.4, 0.6)) * 0.3);
       vec3 deep = mix(vec3(0.055, 0.04, 0.17), vec3(0.075, 0.10, 0.25), uWinter), mid = mix(vec3(0.225, 0.20, 0.47), vec3(0.27, 0.33, 0.58), uWinter), top = mix(vec3(0.66, 0.65, 0.93), vec3(0.70, 0.79, 0.98), uWinter);
@@ -72,7 +74,8 @@ fragmentShader: /* glsl */ `${CLEAR}
 
 const FORM = /* glsl */ `${PLACE}
   attribute vec4 iSpot, iForm, iAt; attribute float iDense; uniform float uWinter;
-  float swing(vec4 j) { float s = iAt.w * 6.283, lively = 0.35 + min(abs(j.w), 3.2); return clamp(j.w * 0.07 * (0.6 + iAt.w * 0.8), -0.34, 0.34) + sin(uTime * (1.7 + iAt.w * 1.5) + s) * 0.028 * lively + sin(uTime * (5.5 + iAt.w * 3.0) + s * 3.0) * 0.011 * lively * lively; }`;
+  // It leans with the wind, nods together with its neighbours on the twig, and shivers by itself, but only in a gust.
+  float swing(vec4 j) { float s = iAt.w * 6.283, near = iAt.x * 1.9 + iAt.y * 5.0, w = abs(j.w), lively = w / (1.0 + w * 0.45); return 0.2 * j.w / (1.0 + w * 0.7) * (0.65 + iAt.w * 0.7) + sin(uTime * (1.5 + iAt.w * 0.8) + near + s * 0.35) * 0.05 * lively + sin(uTime * (4.1 + iAt.w * 1.9) + s * 3.0) * 0.022 * lively * lively; }`;
 const stemLook = { vertexShader: /* glsl */ `${FORM}
   varying float vT, vLight;
   void main() { vec4 j = joint(iAt.x, iAt.y); float a = j.z + swing(j) * 0.6, L = length(iSpot.zw), t = position.y; vec2 to = iSpot.zw, side = vec2(-to.y, to.x) / max(L, 0.01); bool none = uWinter > 0.5 && iForm.z > 15.5;
@@ -82,39 +85,32 @@ const bloomLook = { vertexShader: /* glsl */ `${FORM}
   varying vec2 vUv, vTile; varying float vLight, vDense, vSeed, vDeep, vTurn;
   void main() {
     vec4 j = joint(iAt.x, iAt.y); float s = swing(j), t = j.z + s; bool hung = uWinter > 0.5 ? iForm.z > 7.5 && iForm.z < 15.5 : iForm.z > 15.5, still = uWinter > 0.5 && iForm.z > 15.5; if (still) { t = j.z; s = 0.0; }
-    vec2 at = turned(iSpot.zw, j.z + s * 0.6), q = position.xy * vec2(1.0 - 0.1 * abs(sin(uTime * 2.1 + iAt.w * 40.0)) * min(abs(j.w), 1.5), 1.0); if (hung) q.y += 0.2; vTurn = iForm.y + t;
+    vec2 at = turned(iSpot.zw, j.z + s * 0.6), q = position.xy * vec2(1.0 - 0.045 * (1.0 + sin(uTime * (1.7 + iAt.w * 0.9) + iAt.w * 40.0)) * min(abs(j.w), 1.5), 1.0); if (hung) q.y += 0.2; vTurn = iForm.y + t;
     vUv = uv; vTile = vec2(mod(iForm.z, 8.0), 3.0 - floor(iForm.z / 8.0)); vLight = iAt.z; vDense = iDense; vSeed = iAt.w; vDeep = iForm.w; gl_Position = spot(iSpot.xy + j.xy + at + turned(q * iForm.x * 1.14, vTurn), iForm.w);
   }`,
 fragmentShader: /* glsl */ `${CLEAR}
-  uniform sampler2D uSheet; uniform float uShade; varying vec2 vUv, vTile; varying float vLight, vDense, vSeed, vDeep, vTurn;
+  uniform sampler2D uSheet; uniform float uShade, uCrisp; varying vec2 vUv, vTile; varying float vLight, vDense, vSeed, vDeep, vTurn;
   vec4 look(vec2 p, float soft) { return texture2D(uSheet, (vTile + clamp(p, 0.012, 0.988)) / vec2(8.0, 4.0), soft); }
   void main() {
-    vec4 t = look(vUv, -0.35); vec3 c = t.rgb; float grey = dot(c, vec3(0.3, 0.5, 0.2)); c = max(mix(vec3(grey), c, uWinter > 0.5 ? 1.35 : 1.3), 0.0);
+    vec4 t = look(vUv, uCrisp); vec3 c = t.rgb; float grey = dot(c, vec3(0.3, 0.5, 0.2)); c = max(mix(vec3(grey), c, uWinter > 0.5 ? 1.35 : 1.3), 0.0);
     // Inside the tree less light arrives, and what does has come through other petals: deeper and more violet, never grey.
     vec3 shade = uWinter > 0.5 ? mix(vec3(0.60, 0.70, 1.02), vec3(1.03, 1.06, 1.10), vLight) : mix(vec3(0.50, 0.425, 0.90), vec3(1.05, 1.02, 1.04), vLight); c *= shade;
     if (uWinter < 0.5) { c = mix(c, c * mix(vec3(0.91, 0.95, 1.06), vec3(1.03, 0.94, 1.04), vSeed), 0.85); vec3 air = vec3(0.80, 0.78, 0.99); c = mix(c, air * t.a, clamp(-vDeep * 0.34, 0.0, 0.26)); }
     float a = t.a;
-    if (uShade > 0.5 && vDense > 0.45) { float cs = cos(vTurn), sn = sin(vTurn); vec2 o = vec2(0.055, 0.085); o = vec2(o.x * cs + o.y * sn, o.x * sn - o.y * cs); float under = look(vUv + o * vec2(-1.0, 1.0), 1.5).a * 0.32 * smoothstep(0.55, 1.0, vDense) * (1.0 - a); c += (uWinter > 0.5 ? vec3(0.36, 0.44, 0.86) : vec3(0.36, 0.27, 0.86)) * under; a += under; }
-    c *= mix(1.0, 0.86, uDark); a *= 1.0; float k = clear(); gl_FragColor = vec4(c, a) * k;
+    if (uShade > 0.01 && vDense > 0.55 && a < 0.99) { float cs = cos(vTurn), sn = sin(vTurn); vec2 o = vec2(0.055, 0.085); o = vec2(o.x * cs + o.y * sn, o.x * sn - o.y * cs); float under = look(vUv + o * vec2(-1.0, 1.0), 1.5).a * 0.32 * smoothstep(0.55, 1.0, vDense) * (1.0 - a) * uShade; c += (uWinter > 0.5 ? vec3(0.36, 0.44, 0.86) : vec3(0.36, 0.27, 0.86)) * under; a += under; }
+    c *= mix(1.0, 0.86, uDark); float k = clear(); gl_FragColor = vec4(c, a) * k;
   }` };
-
-/** Watches how long pictures take and, on a device that can't keep up, draws them less sharp, step by step. It never goes back up. */
-export function keepPace(sharp: number, apply: (sharp: number) => void, plain: () => void) {
-  let many = 0, sum = 0, now = sharp, low = false, late = 0;
-  // One long pause is only a hiccup. Several in a row are a device that can't keep up.
-  return (dt: number) => { late = dt > 0.049 ? late + 1 : 0; if (late && late < 6) return; many++; sum += dt; if (many < 50) return; const slow = sum / many > 0.024; many = sum = 0; if (!slow) return; if (!low) { low = true; plain(); } if (now > 0.8) apply((now = Math.max(0.75, now * 0.75))); };
-}
 
 const flat = (v: string, f: string) => ({ vertexShader: `varying vec2 vUv; ${v}`, fragmentShader: `varying vec2 vUv; ${f}` });
 
-export interface Cherry { draw(dt: number, scroll: number): void; place(): void; dark(on: boolean): void; plain(): void; gust(x: number, y: number, vx: number, vy: number): void; dispose(): void }
+export interface Cherry { draw(dt: number, scroll: number): void; place(): void; dark(on: boolean): void; plain(on: boolean): void; gust(x: number, y: number, vx: number, vy: number): void; dispose(): void }
 
 /** `box` is the element the tree fills, `host` the one the canvas covers. `small` grows a lighter tree for phones. */
 export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, box: HTMLElement, season: Season, { small = false, logo = true } = {}): Promise<Cherry> {
   const [img, petals] = await Promise.all([picture(SHEET[season]), picture(PETALS)]), winter = season === "winter", tree = growTree(season, small ? 0.8 : 1), wind = createWind(), sway = createSway(tree), r = random(5);
   const joints = new DataTexture(sway.out, JOINTS, tree.branches.length, RGBAFormat, FloatType); joints.minFilter = joints.magFilter = NearestFilter; joints.needsUpdate = true;
   const blossoms = sheet(img, 8), loose = sheet(petals), grain = new DataTexture(Uint8Array.from({ length: 65536 }, () => r() * 255), 256, 256, RedFormat), trash: { dispose(): void }[] = [joints, blossoms, loose, grain]; grain.wrapS = grain.wrapT = RepeatWrapping; grain.minFilter = grain.magFilter = LinearFilter; grain.needsUpdate = true;
-  const U = { uJoints: { value: joints as Texture }, uNoise: { value: grain }, uBox: { value: new Vector4() }, uSize: { value: new Vector2(1, 1) }, uLook: { value: new Vector2() }, uTime: { value: 0 }, uStir: { value: 0 }, uLogo: { value: new Vector4() }, uDark: { value: 0 }, uWinter: { value: winter ? 1 : 0 }, uSheet: { value: blossoms }, uShade: { value: 1 } };
+  const U = { uJoints: { value: joints as Texture }, uNoise: { value: grain }, uBox: { value: new Vector4() }, uSize: { value: new Vector2(1, 1) }, uLook: { value: new Vector2() }, uTime: { value: 0 }, uStir: { value: 0 }, uLogo: { value: new Vector4() }, uDark: { value: 0 }, uWinter: { value: winter ? 1 : 0 }, uSheet: { value: blossoms }, uShade: { value: 1 }, uCrisp: { value: 0 } }; let shade = 1;
   const make = (look: { vertexShader: string; fragmentShader: string }, more = {}, own = {}) => { const m = new ShaderMaterial({ ...look, ...more, uniforms: { ...U, ...own } }); trash.push(m); return m; };
   const eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new Scene(), add = (g: BufferGeometry, m: ShaderMaterial, order: number, to = scene) => { const x = new Mesh(g, m); x.frustumCulled = false; x.renderOrder = order; to.add(x); trash.push(g); return x; };
 
@@ -180,7 +176,7 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
 
   const place = () => {
     const h = host.getBoundingClientRect(), b = box.getBoundingClientRect(); U.uSize.value.set(Math.max(1, h.width), Math.max(1, h.height)); U.uBox.value.set(b.left - h.left, b.top - h.top, b.width / 1000, 0);
-    const k = renderer.getPixelRatio(), wide = logo && innerWidth >= 1024; U.uLogo.value.set(Math.max(120, h.width / 2 - 520) * k + 81 * k, (h.height - 38) * k, wide ? 150 * k : 0, 62 * k);
+    const k = renderer.getPixelRatio(); U.uCrisp.value = k > 1.4 ? -0.3 : 0; const wide = logo && innerWidth >= 1024; U.uLogo.value.set(Math.max(120, h.width / 2 - 520) * k + 81 * k, (h.height - 38) * k, wide ? 150 * k : 0, 62 * k);
   };
   let ox = 0, oy = 0, seen = 0, aimX = 0, aimY = 0;
   const units = (e: PointerEvent) => { const h = host.getBoundingClientRect(); return [(e.clientX - h.left - U.uBox.value.x) / U.uBox.value.z, (e.clientY - h.top - U.uBox.value.y) / U.uBox.value.z] as const; };
@@ -188,10 +184,10 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
   addEventListener("pointermove", move, { passive: true }); place(); blurFar();
   return {
     draw(dt, scroll) {
-      wind.step(dt, scroll); sway.step(dt, wind); joints.needsUpdate = true; carry(dt); shine += (wind.stir - shine) * Math.min(1, dt * 2); U.uTime.value = wind.time; U.uStir.value = shine; U.uLook.value.x += (aimX - U.uLook.value.x) * Math.min(1, dt * 2.2); U.uLook.value.y += (aimY - U.uLook.value.y) * Math.min(1, dt * 2.2);
+      wind.step(dt, scroll); sway.step(dt, wind); joints.needsUpdate = true; carry(dt); shine += (wind.stir - shine) * Math.min(1, dt * 2); U.uShade.value += Math.max(-dt, Math.min(dt, shade - U.uShade.value)); U.uTime.value = wind.time; U.uStir.value = shine; U.uLook.value.x += (aimX - U.uLook.value.x) * Math.min(1, dt * 2.2); U.uLook.value.y += (aimY - U.uLook.value.y) * Math.min(1, dt * 2.2);
       const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, eye); renderer.autoClear = auto;
     },
-    place, dark(on) { U.uDark.value = on ? 1 : 0; }, plain() { U.uShade.value = 0; }, gust: wind.push,
+    place, dark(on) { U.uDark.value = on ? 1 : 0; }, plain(on) { shade = on ? 0 : 1; }, gust: wind.push,
     dispose() { removeEventListener("pointermove", move); trash.forEach((x) => x.dispose()); },
   };
 }

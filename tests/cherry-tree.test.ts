@@ -25,8 +25,20 @@ describe("the wind", () => {
     const calm = furthest("sakura", () => 1 / 60, 20); expect(calm).toBeGreaterThan(4); expect(calm).toBeLessThan(30);
   });
   it("grows with a hand that moves through the tree, and settles again", () => {
-    const sweep = furthest("sakura", () => 1 / 60, 3, (w, t) => { if (t < 1.2) w.push(300 + t * 500, 110, 1100, 120); }); expect(sweep).toBeGreaterThan(40); expect(sweep).toBeLessThan(140);
-    const wind = createWind(); for (let i = 0; i < 30; i++) { wind.push(400, 100, 1200, 0); wind.step(1 / 60, 0); } const high = wind.stir; for (let i = 0; i < 600; i++) wind.step(1 / 60, 0); expect(high).toBeGreaterThan(0.4); expect(wind.stir).toBeLessThan(0.02); expect(wind.puffs.length).toBe(0);
+    const sweep = furthest("sakura", () => 1 / 60, 3, (w, t) => { if (t < 1.2) w.push(300 + t * 500, 110, 1100, 120); }); expect(sweep).toBeGreaterThan(24); expect(sweep).toBeLessThan(80);
+    const wind = createWind(); for (let i = 0; i < 30; i++) { wind.push(400, 100, 1200, 0); wind.step(1 / 60, 0); } const high = wind.stir; for (let i = 0; i < 600; i++) wind.step(1 / 60, 0); expect(high).toBeGreaterThan(0.4); expect(wind.stir).toBeLessThan(0.02);
+  });
+  it("never jumps from one picture to the next, also with a hand moving fast through it", () => {
+    const tree = growTree("sakura"), wind = createWind(), sway = createSway(tree), was = new Float32Array(sway.out.length); let felt = 0, moved = 0;
+    for (let f = 0; f < 900; f++) { const t = f / 60; if (t > 3 && t % 4 < 2.5) for (const k of [0, 0.008]) { const a = (t + k) * 3; wind.push(450 + Math.cos(a) * 330, 150 + Math.sin(a * 1.3) * 100, -Math.sin(a) * 990, Math.cos(a * 1.3) * 390); }
+      wind.step(1 / 60, 0); sway.step(1 / 60, wind); for (let i = 0; i < was.length; i += 4) { felt = Math.max(felt, Math.abs(sway.out[i + 3]! - was[i + 3]!)); moved = Math.max(moved, Math.hypot(sway.out[i]! - was[i]!, sway.out[i + 1]! - was[i + 1]!)); } was.set(sway.out); }
+    expect(felt).toBeLessThan(0.15); expect(moved).toBeLessThan(4);
+  });
+  it("starts from the pose of the still picture", () => { const wind = createWind(), sway = createSway(growTree("sakura")); wind.step(1 / 60, 0); sway.step(1 / 60, wind); expect(Math.max(...sway.out.map(Math.abs))).toBeLessThan(0.01); });
+  it("lets a long bough swing slower than a twig", () => {
+    const tree = growTree("sakura"), wind = createWind(), sway = createSway(tree), turns = tree.branches.map(() => 0), last = tree.branches.map(() => 0), own = (i: number) => { const b = tree.branches[i]!, tip = (i * JOINTS + JOINTS - 1) * 4 + 2, p = (b.parent * JOINTS + Math.round(b.at * (JOINTS - 1))) * 4 + 2; return sway.out[tip]! - (b.parent < 0 ? 0 : sway.out[p]!); };
+    let before = tree.branches.map((_, i) => own(i)); for (let f = 0; f < 3600; f++) { wind.step(1 / 60, 0); sway.step(1 / 60, wind); const now = tree.branches.map((_, i) => own(i)); now.forEach((x, i) => { const way = Math.sign(x - before[i]!); if (way && last[i] && way !== last[i]) turns[i]!++; if (way) last[i] = way; }); before = now; }
+    const short = tree.branches.map((b, i) => [b.length, turns[i]!] as const).filter(([l]) => l < 45), mean = short.reduce((s, [, n]) => s + n, 0) / short.length; expect(turns[0]!).toBeLessThan(mean * 0.7);
   });
   it("stays in one piece on a slow or stumbling device", () => {
     const steps = [0, 0.05, 0.004, 0.05, 0.033], stumble = () => { steps.push(steps.shift()!); return steps[0]! || 0.001; };

@@ -248,6 +248,8 @@ A teacher adds classwork of the kind "Coding problem": a language, tests (input 
 
 ## Landing page, motion and phones
 
+**The living tree.** The wind and the swing of each branch are plain sums in `src/lib/cherry-tree.ts`, drawn by `src/components/cherry-tree.ts`. `src/lib/pace.ts` watches how fast the pictures come and draws fewer dots where they come too slowly; where nothing helps, the still picture stays. Two rules keep it from flickering: a canvas gets a new size only right before it is drawn again, and nothing in the wind may jump.
+
 - `src/components/citadel-scene.ts` is the three.js citadel in the hero. It loads after the page and is skipped for reduced motion, data saver and browsers without WebGL, which keep the drawn version in `citadel.tsx`.
 - `/aethria` puts Aethria in the visitor's own room. `aethria-body.ts` builds the 3D body in code from the drawing in `aethria-mascot.tsx`, `aethria-room.ts` runs the room (WebXR, fingers, light, shadows), `aethria-ar.tsx` is what you see around it, and the movements are in `src/lib/aethria-acts.ts`. Android phones with AR get WebXR in Chrome. Other phones get the camera and motion sensors, computers get a stage and a QR code, and browsers without WebGL get the drawing. The camera's picture never leaves the phone.
 - `/companion` (in the sidebar for everyone who is signed in) is Aethria in person: it stands beside you in your camera, hears you through Whisper, answers out loud and sees your hands. It needs `GROQ_API_KEY` to talk; without it the games still work. Without Cartesia credits the browser's own voice speaks. How it works is in `docs/AETHRIA_AR.md`, section 17.

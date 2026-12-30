@@ -8,7 +8,8 @@ import {
   createPetalSeeds, createPetalWake, evaluateCamera, evaluatePetal, stepPetalWake,
   type PetalSeed, type PetalWake, type SakuraView, type WindNode,
 } from "@/lib/sakura-physics";
-import { keepPace, over, plantCherry, sheet } from "./cherry-tree";
+import { fitSharp, keepPace, modest } from "@/lib/pace";
+import { over, plantCherry, sheet } from "./cherry-tree";
 
 const ASSET = {
   petals: "/sakura/petals-atlas.webp?v=2",
@@ -453,11 +454,8 @@ export async function startSakura(
 ): Promise<() => void> {
   const imgAtlas = await loadImage(ASSET.petals);
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const backRenderer = new WebGLRenderer({ canvas: backCanvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  const frontRenderer = new WebGLRenderer({ canvas: frontCanvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  backRenderer.setPixelRatio(dpr);
-  frontRenderer.setPixelRatio(dpr);
+  const backRenderer = new WebGLRenderer({ canvas: backCanvas, alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+  const frontRenderer = new WebGLRenderer({ canvas: frontCanvas, alpha: true, antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   backRenderer.setClearColor(new Color(0x000000), 0);
   frontRenderer.setClearColor(new Color(0x000000), 0);
 
@@ -479,7 +477,6 @@ export async function startSakura(
 
   // 2. Subtle atmospheric sunlit dust/pollen motes (back scene).
   const { geo: moteGeo, mat: moteMat } = createLightMotes(34);
-  moteMat.uniforms.uPixelRatio!.value = dpr;
   const motes = new Points(moteGeo, moteMat);
   motes.frustumCulled = false;
   backScene.add(motes);
@@ -509,13 +506,20 @@ export async function startSakura(
     halfW = halfH * aspect;
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
+    const sharp = fitSharp(r.width, r.height);
+    backRenderer.setPixelRatio(sharp);
     backRenderer.setSize(r.width, r.height, false);
+    // What floats right in front of us is out of focus anyway: a quarter of the dots shows the same.
+    frontRenderer.setPixelRatio(Math.min(1, sharp));
     frontRenderer.setSize(r.width, r.height, false);
+    moteMat.uniforms.uPixelRatio!.value = sharp;
     tree?.place();
   };
   // The cherry tree stands in front of all this, in the same canvas.
-  const tree = await plantCherry(backRenderer, host, treeBox, "sakura", { small: window.innerWidth < 768 });
-  const sizeWatch = new ResizeObserver(resize);
+  const tree = await plantCherry(backRenderer, host, treeBox, "sakura", { small: window.innerWidth < 768 || modest() });
+  // A canvas is empty from the moment it gets a new size, so that waits until the next picture is about to be drawn.
+  let stale = false;
+  const sizeWatch = new ResizeObserver(() => { stale = true; });
   sizeWatch.observe(host);
   resize();
 
@@ -683,12 +687,19 @@ export async function startSakura(
     rig.mat.uniforms.uTime!.value = time;
   };
 
-  const pace = keepPace(dpr, (sharp) => { backRenderer.setPixelRatio(sharp); frontRenderer.setPixelRatio(sharp); resize(); }, tree.plain);
+  let resting = false;
+  const pace = keepPace({
+    share: () => { stale = true; },
+    plain: tree.plain,
+    rest: () => { resting = true; cancelAnimationFrame(frame); onLost(); },
+  });
   let frame = 0, last = 0, time = 0, smoothP = view.progress, shown = false, visible = true;
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
-    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); // The first picture can carry a time from just before `last`.
+    if (stale) { stale = false; resize(); }
+    const took = Math.max(now - last, 0) / 1000; // The first picture can carry a time from just before `last`.
+    const dt = Math.min(took, 0.05);
     last = now;
     time += dt;
 
@@ -712,9 +723,9 @@ export async function startSakura(
     updatePetalLayer(frontPetals, smoothP, time, dt, cam.z, aspectScaleX);
 
     backRenderer.render(backScene, camera);
-    tree.draw(dt, view.breeze);
+    tree.draw(Math.min(took, 0.12), view.breeze);
     frontRenderer.render(frontScene, camera);
-    pace(dt);
+    pace(took);
     if (!shown) {
       shown = true;
       onReady();
@@ -723,7 +734,7 @@ export async function startSakura(
 
   const run = () => {
     cancelAnimationFrame(frame);
-    if (visible && !document.hidden) {
+    if (visible && !document.hidden && !resting) {
       last = performance.now();
       frame = requestAnimationFrame(draw);
     }
