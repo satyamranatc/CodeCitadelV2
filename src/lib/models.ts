@@ -414,6 +414,19 @@ export const ReflectionRun = model<T.ReflectionRunDoc>("ReflectionRun", new Sche
   triggeredBy: { type: String, enum: ["schedule", "admin"], default: "schedule" },
   publishedAt: { type: Date, default: null },
 }, timestamps), "reflectionruns");
+
+/** Manager/Architect academic intervention log per student to track outreach and follow-up outcomes. */
+export const AcademicIntervention = model<T.AcademicInterventionDoc>("AcademicIntervention", new Schema({
+  studentId: ref("User"),
+  batchId: { type: Ref, default: null },
+  category: { type: String, enum: ["attendance", "academics", "assignments", "engagement", "mentoring"], default: "academics" },
+  status: { type: String, enum: ["open", "in_progress", "resolved"], default: "open" },
+  note: { type: String, required: true, trim: true, maxlength: 1000 },
+  outcome: { ...str(), maxlength: 600 },
+  createdBy: ref("User"),
+  createdByName: str(),
+  resolvedAt: { type: Date, default: null },
+}, timestamps), "academicinterventions");
 /** Another app sharing this database saves its own kind of post here, with `content` in place of `text`. Every list of posts asks for this, so only ours are read. */
 export const OUR_POST = { text: { $type: "string" as const }, plain: { $ne: true } };
 /** The same, with reposts that have no words of their own. Only the feed shows those: nobody wrote anything, so nothing else counts them as a post. */

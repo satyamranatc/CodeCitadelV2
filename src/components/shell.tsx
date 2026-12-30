@@ -35,8 +35,16 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
-  management: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
-  management_plus: [["", [HOME]], ["Teaching", [TRACK, ATTEND, TIMES, EXAMS]], ["Help students", [SHARE, MAIL, NOTES, AETHRIA, ["/interview-prep", "Interview prep", Briefcase]]], ["Institute", [TALK, NEWS, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/enquiries", "Enquiries", ClipboardList]]]],
+  management: [
+    ["Overview", [["/dashboard", "Dashboard", Home]]],
+    ["Academic Operations", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classrooms", Layers]]],
+    ["Analytics", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", ClipboardList]]],
+  ],
+  management_plus: [
+    ["Overview", [["/dashboard", "Dashboard", Home]]],
+    ["Academic Operations", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classrooms", Layers]]],
+    ["Analytics", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", ClipboardList]]],
+  ],
   admin: [
     ["", [HOME, CLASSES, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
@@ -45,7 +53,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   ],
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
-const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], management_plus: [HOME, ["/students", "Students", BarChart3], ATTEND, ["/share", "Share", Share]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
+const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [["/dashboard", "Dashboard", Home], ["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/performance", "Analytics", TrendUp]], management_plus: [["/dashboard", "Dashboard", Home], ["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/performance", "Analytics", TrendUp]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number }
@@ -60,7 +68,7 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
   const here = usePathname(), path = useGoing() || here, id = useId();
   const show = (e: { currentTarget: HTMLElement }, label: string) => { if (!folded) return; const r = e.currentTarget.getBoundingClientRect(); tip?.({ label, top: r.top + r.height / 2 }); };
   return (
-    <LayoutGroup id={id}>{[...NAV[role], ["", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
+    <LayoutGroup id={id}>{[...NAV[role], [isManagementRole(role) ? "Account" : "", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
       <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="relative mb-1 px-4 text-sm! font-medium! whitespace-nowrap text-muted [font-stretch:100%]"><span className={cx("transition-opacity duration-200", folded && "opacity-0")}>{title}</span><span aria-hidden className={cx("absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 bg-line-strong transition-opacity duration-200", !folded && "opacity-0")} /></h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
         const on = active(path, href), kind = href === "/community" ? "unread" : href === "/messages" ? "mail" : href === "/classes" ? "classes" : null;
         return (
@@ -72,7 +80,7 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
 }
 /** Your name at the end of the menu. A press opens your own profile. */
 const Person = ({ id, name, photo, role, onGo }: { id: string; name: string; photo?: string; role: Role; onGo?: () => void }) => (
-  <Link href={profileOf(id)} onClick={onGo} aria-label={`${name}, your profile`} title="Your profile" className="-m-1.5 flex min-w-0 items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-sunken"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted">{roleLabel(role)}</div></div></Link>
+  <Link href={isManagementRole(role) ? "/settings" : profileOf(id)} onClick={onGo} aria-label={`${name}, ${isManagementRole(role) ? "account settings" : "your profile"}`} title={isManagementRole(role) ? "Account settings" : "Your profile"} className="-m-1.5 flex min-w-0 items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-sunken"><Avatar name={name} photo={photo} className="size-10 text-sm" /><div className="min-w-0 leading-tight"><div className="truncate font-medium">{name}</div><div className="text-sm text-muted">{roleLabel(role)}</div></div></Link>
 );
 const profileOf = (id: string) => `/community/people/${id}`;
 const SignOut = () => <SignOutForm><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:bg-sunken hover:text-ink"><LogOut className="size-[1.15rem]" aria-hidden />Sign out</button></SignOutForm>;
@@ -88,6 +96,9 @@ const GetApp = () => (
 /** Where "back" goes on a phone: the list this page was opened from. Main pages have none. */
 function parentOf(path: string, role: Role): [href: string, label: string] | null {
   const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "management" && parts[1] === "students" && parts[2]) return ["/management/students", "Students"];
+  if (parts[0] === "management" && parts[1] === "teachers" && parts[2]) return ["/management/teachers", "Teachers"];
+  if (parts[0] === "management" && parts[1] === "classrooms" && parts[2]) return ["/management/classrooms", "Classrooms"];
   if (parts[0] === "classes" && parts[2] === "classwork" && parts[3]) return [`/classes/${parts[1]}/classwork`, "Classwork"];
   if (parts[0] === "classes" && parts[2] === "labs") return parts[3] ? [`/classes/${parts[1]}/labs`, "Saved programs"] : [`/classes/${parts[1]}/live`, "Live class"];
   if (parts[0] === "classes" && parts[2] === "people" && parts[3]) return [`/classes/${parts[1]}/people`, "People"];

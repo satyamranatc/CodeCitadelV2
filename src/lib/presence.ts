@@ -19,6 +19,7 @@ export function plainPath(path: string) {
   if (a === "verify" || a === "join" || a === "invite") return `/${a}`;
   // Which student a teacher has open, and whose attempt it is.
   if (a === "classes" && (c === "people" || c === "labs")) return `/classes/${b}/${c}`;
+  if (a === "management") return b ? `/management/${b}` : "/management";
   if (a === "attempts") return "/attempts";
   return p.slice(0, 160);
 }
@@ -51,6 +52,22 @@ export function doing(path: string): Doing {
     case "communication": return { text: d || c ? "Practising speaking" : "In Communication", area: "practice" };
     case "interview-prep": return { text: "Preparing for an interview", area: "practice" };
     case "question-bank": return { text: "In the question bank", area: "work" };
+    case "management":
+      return {
+        text:
+          b === "students"
+            ? "Reviewing student performance"
+            : b === "teachers"
+              ? "Reviewing teacher activity"
+              : b === "classrooms"
+                ? "Reviewing classrooms"
+                : b === "performance"
+                  ? "Reviewing performance analytics"
+                  : b === "reports"
+                    ? "Generating academic reports"
+                    : "In academic operations",
+        area: "work",
+      };
     case "admin": return { text: "Running the institute", area: "work" };
     default: return { text: "On CodeCitadel", area: "other" };
   }

@@ -71,9 +71,10 @@ describe("how it talks", () => {
   });
   it("lets no bad word onto the board", async () => { ai.askGroq.mockResolvedValue(replySchema.parse({ reply: "Look at this.", show: { kind: "map", middle: "Words", branches: [{ label: "fuck", text: "x", points: [] }, { label: "b", text: "y", points: [] }] } })); await expect(answerInPerson({ ...base, text: "explain words" })).rejects.toThrow(/lost my words/); });
 });
-it("is in everybody's menu, and behind the sign-in", () => {
+it("is in learner, teacher, and admin menus (omitted from simplified management sidebar), and behind the sign-in", () => {
   const shell = readFileSync("src/components/shell.tsx", "utf8"), nav = shell.slice(shell.indexOf("const NAV:"), shell.indexOf("const TABS"));
-  for (const role of ["fellowship", "tester", "student", "teacher", "management", "management_plus", "admin"]) { const from = nav.indexOf(`  ${role}: [`), next = nav.slice(from + 5).search(/\n  \w+: \[/); expect(nav.slice(from, next < 0 ? undefined : from + 5 + next), role).toContain("AETHRIA"); }
+  for (const role of ["fellowship", "tester", "student", "teacher", "admin"]) { const from = nav.indexOf(`  ${role}: [`), next = nav.slice(from + 5).search(/\n  \w+: \[/); expect(nav.slice(from, next < 0 ? undefined : from + 5 + next), role).toContain("AETHRIA"); }
+  for (const role of ["management", "management_plus"]) { const from = nav.indexOf(`  ${role}: [`), next = nav.slice(from + 5).search(/\n  \w+: \[/); expect(nav.slice(from, next < 0 ? undefined : from + 5 + next), role).not.toContain("AETHRIA"); }
   expect(readFileSync("src/app/(app)/companion/page.tsx", "utf8")).toContain("requirePageUser()"); expect(readFileSync("src/app/(public)/page.tsx", "utf8")).toContain('signedIn("/companion")');
 });
 describe("the voice", () => {

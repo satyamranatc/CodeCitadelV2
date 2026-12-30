@@ -373,6 +373,23 @@ export interface ReflectionRunDoc {
   publishedAt?: Date | null;
   createdAt: Date;
 }
+
+export type InterventionCategory = "attendance" | "academics" | "assignments" | "engagement" | "mentoring";
+export type InterventionStatus = "open" | "in_progress" | "resolved";
+export interface AcademicInterventionDoc {
+  _id: Id;
+  studentId: Id;
+  batchId?: Id | null;
+  category: InterventionCategory;
+  status: InterventionStatus;
+  note: string;
+  outcome?: string;
+  createdBy: Id;
+  createdByName: string;
+  resolvedAt?: Date | null;
+  createdAt: Date;
+  updatedAt?: Date;
+}
 export interface ReplyDoc { _id: Id; post: Id; author: Id; text: string; mentions?: Mention[]; /** The comment this one answers. Answers are one level deep, so it is always a comment that answers nothing itself. */ under?: Id; /** Who is answered, when that is somebody other than the writer of that comment. */ whom?: Id; /** One reaction for each person, by their id. */ reacts?: Record<string, string>; reports: Id[]; createdAt: Date }
 export interface PostImageDoc { _id: Id; owner: Id; data?: Buffer; cloud?: boolean; video?: boolean; /** Sent, but not posted yet. */ waiting?: boolean }
 export interface GroupDoc { _id: Id; name: string; about: string; owner: Id; members: Id[]; createdAt: Date }

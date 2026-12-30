@@ -35,12 +35,25 @@ export const metadata: Metadata = { title: "Home" };
 const more = (href: string, label: string) => <Link href={href} className="rounded-lg px-2 py-1.5 font-medium text-brand-strong hover:bg-brand-soft">{label}</Link>;
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
-  const user = await requirePageUser(), { closed, view, teacher } = await searchParams;
+  const user = await requirePageUser(), { closed, view, teacher, days } = await searchParams;
   if (user.role === "fellowship") redirect("/community");
   // The Architect has a home of their own, and reaches this one from the menu.
   const looksOver = isManagementRole(user.role) || (user.role === "admin" && (view === "teachers" || view === "students"));
   if (isLearnerRole(user.role)) return <><ClosedPage who={closed} /><StudentHome user={user} /></>;
-  return <><ClosedPage who={closed} />{looksOver ? <ManagementHome user={user} teacher={typeof teacher === "string" ? teacher : ""} /> : <StaffHome user={user} />}<InstagramCard className="mt-10 sm:max-w-sm" /></>;
+  if (looksOver) {
+    return (
+      <>
+        <ClosedPage who={closed} />
+        <ManagementHome
+          user={user}
+          teacher={typeof teacher === "string" ? teacher : ""}
+          days={typeof days === "string" ? days : undefined}
+          view={typeof view === "string" ? view : undefined}
+        />
+      </>
+    );
+  }
+  return <><ClosedPage who={closed} /><StaffHome user={user} /><InstagramCard className="mt-10 sm:max-w-sm" /></>;
 }
 
 async function StudentHome({ user }: { user: ReadyUser }) {

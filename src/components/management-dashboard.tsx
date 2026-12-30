@@ -1,73 +1,49 @@
+import { redirect } from "next/navigation";
 import { greeting } from "@/components/home";
-import { DayBars } from "@/components/home-cards";
-import { ArrowRight, Share } from "@/components/icons";
+import { Share } from "@/components/icons";
 import Link from "@/components/link";
+import { ManagerDashboardView } from "@/components/management/dashboard-view";
 import { RoadArt } from "@/components/roadmap-art";
 import { Cards, Path, PlaceCard } from "@/components/institute";
 import { pageUrl } from "@/components/teacher-picker";
-import { Shortcuts } from "@/components/shortcuts";
-import { Avatar, Badge, DateTile, Empty, LinkButton, List, Meter, PageHeader, Panel, Ring, Row, Section, type Tone } from "@/components/ui";
+import { Avatar, Badge, DateTile, Empty, List, Meter, PageHeader, Panel, Ring, Row, Section, type Tone } from "@/components/ui";
 import { plural } from "@/lib/format";
 import type { ReadyUser } from "@/lib/session";
-import { today } from "@/server/attendance";
-import { listClasses } from "@/server/classes";
-import { attendanceHome, examsReport, managementHome, photosOf } from "@/server/management";
+import { examsReport, photosOf } from "@/server/management";
+import { getManagerDashboardData, normalizeDays } from "@/server/management-ops";
 
 const PHASE = { open: ["brand", "Open"], upcoming: ["gold", "Coming up"], closed: ["neutral", "Finished"], draft: ["neutral", "Draft"] } as const;
-type Home = Awaited<ReturnType<typeof managementHome>>;
 
 /** One share out of a hundred, with its name and its number beside the bar. Every management page draws a share this way. */
 export function Share100({ label, value }: { label: string; value: number | null }) {
   return <div><p className="mb-1.5 flex justify-between gap-3 text-sm"><span className="text-muted">{label}</span><span className="num font-semibold">{value === null ? <span className="font-normal text-muted">None yet</span> : `${value}%`}</span></p><Meter value={value ?? 0} label={`${label}: ${value === null ? "none yet" : `${value}%`}`} /></div>;
 }
-/** The three questions management asks about everything: do they come, do they practise, do they score. */
-function Three({ came, practising, average, of }: { came: number | null; practising: number | null; average: number | null; of: Home }) {
-  const items: [string, string, number | null][] = [["Come to class", "Attendance in 30 days", came], ["Practise", `${of.practised} of ${of.tracked} students this week`, practising], ["Score in exams", `Average of ${plural(of.papers, "paper")}`, average]];
-  return <Panel className="mb-10 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">{items.map(([name, about, v]) => <div key={name} className="flex items-center gap-4 p-5 sm:p-6"><Ring value={v ?? 0} className="size-20 text-lg">{v === null ? <span className="text-muted">–</span> : undefined}</Ring><div className="min-w-0"><h2 className="text-base!">{name}</h2><p className="text-sm text-muted">{about}</p></div></div>)}</Panel>;
-}
 const HelpList = ({ people, empty, about, tone }: { people: { id: string; name: string; photo?: string; classId: string; sub: string; mark?: string }[]; empty: string; about?: string; tone?: Tone }) => people.length
   ? <List>{people.map((s) => <Row key={s.id + s.classId} href={`/classes/${s.classId}/people/${s.id}`} lead={<Avatar name={s.name} photo={s.photo} />} title={s.name} sub={s.sub} end={s.mark && <Badge tone={tone}>{s.mark}</Badge>} aside={<Link href={`/share?to=${s.id}`} aria-label={`Share something with ${s.name}`} title="Share something useful" className="grid size-11 place-items-center rounded-lg text-brand-strong hover:bg-brand-soft"><Share className="size-5" /></Link>} />)}</List>
   : <Empty title={empty}>{about}</Empty>;
 
-/** Management's home. Three circles, what needs a look today, and every teacher side by side. Opening a teacher shows the same page for them alone. */
-export async function ManagementHome({ user, teacher }: { user: ReadyUser; teacher: string }) {
-  const [d, att, classes] = await Promise.all([managementHome(user, teacher), attendanceHome(teacher), listClasses(user)]), { one } = d;
-  const low = d.low.slice(0, 5).map((s) => ({ ...s, sub: `${s.className}, ${plural(s.exams, "exam")}`, mark: `${s.average}% average` })), calls = att.calls.slice(0, 5).map((s) => ({ ...s, sub: s.className, mark: s.missed >= 3 ? `Missed last ${s.missed}` : `${s.percent}% came` }));
-  const three = <Three came={d.came} practising={d.practising} average={d.average} of={d} />, graph = <Section title="Exam papers handed in"><Panel className="p-5 sm:p-6"><DayBars days={d.days} /></Panel></Section>;
-  if (one) return (
-    <>
-      <PageHeader title={one.name} art={<Avatar name={one.name} photo={one.photo} className="size-full! text-xl" />} lead={`${plural(one.classes, "class", "classes")}, ${plural(d.students, "student")}, ${plural(one.live, "live class", "live classes")} in 30 days.`}><LinkButton variant="secondary" href="/dashboard?view=teachers">All teachers</LinkButton></PageHeader>
-      {three}
-      <nav aria-label={`More about ${one.name}`} className="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">{([["Students", "/students"], ["Attendance", "/attendance"], ["Timetable", "/timetable"], ["Exams", "/exams"]] as const).map(([label, path]) => <Link key={path} href={user.role === "admin" && path === "/exams" ? path : `${path}?teacher=${one.id}`} className="group flex min-h-14 items-center justify-between rounded-2xl border border-line bg-surface px-5 font-medium transition-colors hover:bg-sunken">{label}<ArrowRight className="size-5 text-brand-strong transition-transform group-hover:translate-x-1" /></Link>)}</nav>
-      <Section title="Classes" className="mb-10">{d.own.length ? <ul className="grid gap-4 md:grid-cols-2">{d.own.map((c) => <li key={c.id}><Link href={`/classes/${c.id}/people`} className="block rounded-2xl border border-line bg-surface p-5 transition-colors hover:bg-sunken"><h3>{c.name}</h3><p className="mb-4 text-sm text-muted">{plural(c.students, "student")}</p><div className="space-y-3"><Share100 label="Come to class" value={c.came} /><Share100 label="Practise" value={c.practising} /></div></Link></li>)}</ul> : <Empty title="No classes yet" />}</Section>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <Section title="Low in exams"><HelpList people={low} tone="danger" empty="Nobody is falling behind" about="A student shows up here when two or more exams average below 50%." /></Section>
-        <Section title="Missing class"><HelpList people={calls} tone="warn" empty="Everyone is coming" about="A student shows up here after missing three classes in a row, or coming to less than 75%." /></Section>
-        {graph}<Section title="Latest exams"><ExamList exams={d.exams.slice(0, 5)} /></Section>
-      </div>
-    </>
-  );
-  // What somebody should do today, worst first. Nothing to do means nothing here.
-  const missed = (await today(classes)).filter((x) => x.phase === "over" && !x.register && x.students > 0);
-  const todo: [n: number, title: string, sub: string, href: string, tone: string][] = ([
-    [d.waiting, "Teachers waiting to be let in", "Approve them to let them work", "/admin/people", "bg-warn-soft text-warn"], [missed.length, "Classes without attendance today", missed.map((x) => `${x.name}, ${x.teacher}`).slice(0, 2).join("; "), "/attendance?days=1&view=unmarked", "bg-warn-soft text-warn"],
-    [att.away, "Students missing class", "Three in a row, or below 75%", "/attendance?status=call", "bg-danger-soft text-danger"], [d.low.length, "Students low in exams", "Below 50% over two exams or more", "/exams", "bg-danger-soft text-danger"], [d.quiet.length, "Students who didn't practise", "Nothing in the last seven days", "/students?show=quiet", "bg-brand-soft text-brand-strong"],
-  ] as [number, string, string, string, string][]).filter(([n]) => n > 0);
+/** Management's redesigned Academic Performance & Operations dashboard. */
+export async function ManagementHome({
+  user,
+  teacher,
+  days,
+  view,
+}: {
+  user: ReadyUser;
+  teacher: string;
+  days?: string;
+  view?: string;
+}) {
+  // Backward compatibility: deep links to a specific teacher now open the dedicated Teacher Profile.
+  if (teacher) redirect(`/management/teachers/${encodeURIComponent(teacher)}`);
+  const windowDays = normalizeDays(days, 30);
+  const data = await getManagerDashboardData(user, windowDays);
   return (
-    <>
-      <PageHeader title={greeting(user.name)} lead="How the institute is doing, teacher by teacher."><LinkButton href="/share"><Share />Share with students</LinkButton></PageHeader>
-      {three}
-      <Shortcuts role={user.role} className="mb-10" />
-      <div className="mb-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <Section title="Needs a look">{todo.length ? <List>{todo.map(([n, title, sub, href, tone]) => <Row key={title} href={href} lead={<span className={`num grid size-11 shrink-0 place-items-center rounded-xl text-lg font-semibold ${tone}`}>{n}</span>} title={title} sub={sub} />)}</List> : <Empty title="All calm today">Nothing is waiting for you.</Empty>}</Section>
-        {graph}
-      </div>
-      <Section title="Teachers">{d.teachers.length ? <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{d.teachers.map((t) => <li key={t.id}><Link href={`/dashboard?view=teachers&teacher=${t.id}`} className="group block h-full rounded-2xl border border-line bg-surface p-5 transition-colors hover:bg-sunken">
-        <span className="mb-5 flex items-center gap-3"><Avatar name={t.name} photo={t.photo} className="size-12 text-base" /><span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-semibold">{t.name}</span><span className="block text-sm text-muted">{plural(t.classes, "class", "classes")}, {plural(t.students, "student")}</span></span><ArrowRight className="size-5 shrink-0 text-brand-strong transition-transform group-hover:translate-x-1" /></span>
-        <div className="space-y-3.5"><Share100 label="Come to class" value={t.came} /><Share100 label="Practise" value={t.practising} /><Share100 label="Score in exams" value={t.average} /></div>
-        <p className="num mt-4 border-t border-line pt-3 text-sm text-muted">{plural(t.live, "live class", "live classes")}, {plural(t.exams, "exam")}, {t.shared} homework in 30 days</p>
-      </Link></li>)}</ul> : <Empty title="No teachers yet">Teachers show up here once they are let in.</Empty>}</Section>
-    </>
+    <ManagerDashboardView
+      data={data}
+      greetingText={greeting(user.name)}
+      extraParams={view ? { view } : undefined}
+    />
   );
 }
 
