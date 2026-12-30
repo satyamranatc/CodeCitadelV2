@@ -2,17 +2,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SAKURA_START, type SakuraView } from "@/lib/sakura-physics";
 import { START, type View } from "./citadel-map";
+import { useSeason } from "./season-toggle";
 import { cx } from "./ui";
 import "./story.css";
 
 /**
- * The landing hero: an ultra-realistic, scroll-scrubbed 3D lavender Sakura canopy & drifting petal
- * simulation paired with the floating 3D CodeCitadel voxel castle.
+ * The landing hero: an ultra-realistic, scroll-scrubbed 3D seasonal atmosphere (Indian Winter Snow
+ * or Lavender Sakura Blossom) paired with the floating 3D CodeCitadel voxel castle.
  *
  * On desktop the stage stays sticky across 420vh while GSAP ScrollTrigger scrubs both scenes
- * smoothly forward and backward: camera slowly reveals the branches -> breeze swells and petals
- * detach -> camera dollies forward through foreground bokeh petals -> petals swirl around the
- * CodeCitadel as the visual destination while the hero block climbs its stairs.
+ * smoothly forward and backward, and switching between Winter Snow and Sakura crossfades the
+ * atmosphere seamlessly without disturbing scroll progress or the Citadel castle.
  *
  * Respects prefers-reduced-motion and saveData by keeping a serene static botanical composition.
  */
@@ -22,16 +22,21 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
   const box = useRef<HTMLDivElement>(null);
   const sakuraBackHost = useRef<HTMLDivElement>(null);
   const sakuraFrontHost = useRef<HTMLDivElement>(null);
+  const atmosphereRef = useRef<SakuraView>({ ...SAKURA_START });
+  const season = useSeason();
+  const isWinter = season === "winter";
   const [ready, setReady] = useState(false);
+  const [inView, setInView] = useState(false);
   const [sakuraReady, setSakuraReady] = useState(false);
 
+  // ScrollTrigger + 3D Citadel voxel castle (runs once, never interrupted by season toggle)
   useEffect(() => {
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (saving || still) return;
 
     const view: View = { ...START };
-    const sakura: SakuraView = { ...SAKURA_START };
+    const sakura = atmosphereRef.current;
     const stops: (() => void)[] = [];
     const strike = () => { view.strikes++; };
     // Everything goes back to the start except the count of strikes, which only ever grows.
@@ -80,7 +85,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         tl.call(strike, [], 3.85);
         return restart;
       });
-      // Phones scroll past it the normal way while petals detach and the block climbs.
+      // Phones scroll past it the normal way while particles drift and the block climbs.
       media.add("(max-width: 1023px)", () => {
         gsap.to(view, {
           climb: 6,
@@ -108,48 +113,6 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
       stops.push(() => media.revert());
     };
 
-    const drawSakura = async () => {
-      if (gone || !stage.current || !sakuraBackHost.current || !sakuraFrontHost.current) return;
-      const backCanvas = document.createElement("canvas");
-      const frontCanvas = document.createElement("canvas");
-      backCanvas.className = "absolute inset-0 size-full";
-      frontCanvas.className = "absolute inset-0 size-full";
-      backCanvas.setAttribute("aria-hidden", "true");
-      frontCanvas.setAttribute("aria-hidden", "true");
-      try {
-        const { startSakura } = await import("./sakura-scene");
-        if (gone || !stage.current || !sakuraBackHost.current || !sakuraFrontHost.current) return;
-        sakuraBackHost.current.append(backCanvas);
-        sakuraFrontHost.current.append(frontCanvas);
-        const stop = await startSakura(
-          backCanvas,
-          frontCanvas,
-          stage.current,
-          sakura,
-          () => setSakuraReady(true),
-          () => {
-            setSakuraReady(false);
-            backCanvas.remove();
-            frontCanvas.remove();
-          },
-        );
-        if (gone) {
-          stop();
-          backCanvas.remove();
-          frontCanvas.remove();
-          return;
-        }
-        stops.push(() => {
-          stop();
-          backCanvas.remove();
-          frontCanvas.remove();
-        });
-      } catch {
-        backCanvas.remove();
-        frontCanvas.remove();
-      }
-    };
-
     const drawCitadel = async () => {
       // A canvas can't be reused after its context is freed, so each run gets its own.
       const canvas = document.createElement("canvas");
@@ -170,8 +133,8 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
     const near = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) go(); }, { rootMargin: "400px" });
     const go = () => {
       cleanup();
+      setInView(true);
       void scroll().catch(() => {});
-      void drawSakura().catch(() => {});
       if ("requestIdleCallback" in window) requestIdleCallback(() => void drawCitadel(), { timeout: 600 });
       else setTimeout(drawCitadel, 100);
     };
@@ -182,14 +145,83 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
       cleanup();
       stops.forEach((s) => s());
       setReady(false);
-      setSakuraReady(false);
     };
   }, []);
+
+  // Seasonal 3D WebGL atmosphere (Winter Snow or Sakura Blossom) — swaps cleanly when toggled
+  useEffect(() => {
+    if (!inView) return;
+    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (saving || still) return;
+
+    const backHost = sakuraBackHost.current;
+    const frontHost = sakuraFrontHost.current;
+    const stageEl = stage.current;
+    if (!backHost || !frontHost || !stageEl) return;
+
+    let gone = false;
+    let stopScene: (() => void) | null = null;
+    const backCanvas = document.createElement("canvas");
+    const frontCanvas = document.createElement("canvas");
+    backCanvas.className = "absolute inset-0 size-full";
+    frontCanvas.className = "absolute inset-0 size-full";
+    backCanvas.setAttribute("aria-hidden", "true");
+    frontCanvas.setAttribute("aria-hidden", "true");
+
+    const mount = async () => {
+      try {
+        const starter =
+          season === "winter"
+            ? (await import("./winter-scene")).startWinter
+            : (await import("./sakura-scene")).startSakura;
+        if (gone) return;
+        backHost.append(backCanvas);
+        frontHost.append(frontCanvas);
+        const stop = await starter(
+          backCanvas,
+          frontCanvas,
+          stageEl,
+          atmosphereRef.current,
+          () => { if (!gone) setSakuraReady(true); },
+          () => {
+            if (!gone) setSakuraReady(false);
+            backCanvas.remove();
+            frontCanvas.remove();
+          },
+        );
+        if (gone) {
+          stop();
+          backCanvas.remove();
+          frontCanvas.remove();
+          return;
+        }
+        stopScene = stop;
+      } catch {
+        backCanvas.remove();
+        frontCanvas.remove();
+      }
+    };
+
+    void mount();
+
+    return () => {
+      gone = true;
+      setSakuraReady(false);
+      stopScene?.();
+      backCanvas.remove();
+      frontCanvas.remove();
+    };
+  }, [inView, season]);
+
+  const branchTone = isWinter
+    ? "hue-rotate-[-28deg] saturate-[0.35] brightness-[1.22] contrast-[0.98] dark:brightness-[1.08] dark:saturate-[0.5]"
+    : "dark:brightness-90 dark:saturate-110";
 
   return (
     <section ref={root} className="relative overflow-x-clip lg:-mt-19 motion-safe:lg:h-[420vh]">
       <div ref={stage} className="relative w-full overflow-hidden lg:sticky lg:top-0 lg:h-dvh lg:min-h-[40rem]">
-        {/* Static anchored Sakura canopy — stays rock-steady while 3D petals drift & scrub. */}
+        {/* Static anchored seasonal canopy — lavender Sakura in spring, frost-kissed silver-ice in winter */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 z-[2] overflow-hidden lg:[mask-image:radial-gradient(11rem_3.4rem_at_max(7.5rem,calc(50vw-32.5rem))_2.4rem,rgba(0,0,0,0.16)_35%,black_100%)]"
@@ -200,20 +232,26 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
             src="/sakura/branch-depth.webp?v=2"
             alt=""
             decoding="async"
-            className="absolute -top-6 left-[18vw] hidden w-[36vw] max-w-[34rem] origin-top-left rotate-[6deg] select-none opacity-80 lg:block dark:brightness-90 dark:saturate-110"
+            className={cx(
+              "absolute -top-6 left-[18vw] hidden w-[36vw] max-w-[34rem] origin-top-left rotate-[6deg] select-none opacity-80 transition-[filter] duration-700 lg:block",
+              branchTone,
+            )}
           />
-          {/* Main sweeping royal-indigo & periwinkle Sakura canopy pinned cleanly in the upper-left corner */}
+          {/* Main sweeping canopy pinned cleanly in the upper-left corner */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/sakura/branch-main.webp?v=2"
             alt=""
             decoding="async"
             fetchPriority="high"
-            className="absolute -top-2 -left-2 w-[78vw] max-w-[32rem] origin-top-left select-none sm:w-[62vw] lg:w-[46vw] lg:max-w-[44rem] dark:brightness-90 dark:saturate-110"
+            className={cx(
+              "absolute -top-2 -left-2 w-[78vw] max-w-[32rem] origin-top-left select-none transition-[filter] duration-700 sm:w-[62vw] lg:w-[46vw] lg:max-w-[44rem]",
+              branchTone,
+            )}
           />
         </div>
 
-        {/* Back 3D WebGL Sakura layer: volumetric morning sunlight, subtle Citadel halo & mid/far 3D curved petals. */}
+        {/* Back 3D WebGL atmosphere layer: volumetric sunlight/frost, Citadel halo & mid/far particles */}
         <div
           ref={sakuraBackHost}
           aria-hidden
@@ -238,18 +276,21 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
           </div>
         </div>
 
-        {/* Static creamy bottom-left foreground bokeh cluster */}
+        {/* Static bottom-left foreground bokeh cluster */}
         <div aria-hidden className="pointer-events-none absolute inset-0 z-[18] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/sakura/branch-fg-bokeh.webp?v=2"
             alt=""
             decoding="async"
-            className="absolute -bottom-3 -left-3 hidden w-[26vw] max-w-[24rem] origin-bottom-left select-none opacity-90 lg:block dark:brightness-85"
+            className={cx(
+              "absolute -bottom-3 -left-3 hidden w-[26vw] max-w-[24rem] origin-bottom-left select-none opacity-90 transition-[filter] duration-700 lg:block",
+              isWinter ? "hue-rotate-[-28deg] saturate-[0.3] brightness-[1.24] dark:brightness-95" : "dark:brightness-85",
+            )}
           />
         </div>
 
-        {/* Front 3D WebGL Sakura layer: ultra-close blurred foreground bokeh petals & front-orbiting castle petals. */}
+        {/* Front 3D WebGL atmosphere layer: foreground bokeh crystals/petals & fluid cursor wind ribbon */}
         <div
           ref={sakuraFrontHost}
           aria-hidden

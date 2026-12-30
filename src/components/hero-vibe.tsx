@@ -5,6 +5,8 @@ import type { NewsVibe } from "@/lib/news-vibe";
 import { AethriaBody, type Mood } from "./aethria-mascot";
 import { colorOf, Rampart } from "./cover";
 import { HeroSakura } from "./hero-sakura";
+import { HeroWinter } from "./hero-winter";
+import { SeasonToggle, useSeason } from "./season-toggle";
 import { cx } from "./ui";
 import "./hero-vibe.css";
 
@@ -25,6 +27,7 @@ const SPARKS = [
 export function HeroVibeCover({ id, vibe, className, children }: { id: string; vibe?: NewsVibe | null; className?: string; children?: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const season = useSeason();
   const [stage, setStage] = useState<Stage>("idle");
   const [cycle, setCycle] = useState(0);
   const [burst, setBurst] = useState(0);
@@ -147,8 +150,11 @@ export function HeroVibeCover({ id, vibe, className, children }: { id: string; v
       {/* Existing Citadel battlements keep shining cleanly on top of whichever gradient is active */}
       <Rampart id={id} className="-z-10" />
 
-      {/* Serene cherry blossom canopy + drifting petals for all user roles (no cursor effect) */}
-      <HeroSakura />
+      {/* Serene seasonal atmosphere (Indian Winter Snow or Cherry Blossom Sakura, no cursor effect) */}
+      {season === "winter" ? <HeroWinter /> : <HeroSakura />}
+
+      {/* Compact bottom-right season toggle so any user can switch between Winter Snow & Sakura */}
+      <SeasonToggle variant="hero" />
 
       {/* Subtle company/topic vibe pill in top-right while transformed */}
       {vibe && (
