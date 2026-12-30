@@ -64,21 +64,21 @@ export function ManagementReportsView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center print:hidden">
           <a
             href={csvHref}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-sunken"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-sunken sm:min-h-9"
           >
             <ArrowDown className="size-4" /> CSV
           </a>
           <a
             href={excelHref}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-sunken"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-sunken sm:min-h-9"
           >
             <ArrowDown className="size-4" /> Excel
           </a>
-          <Button variant="primary" size="sm" onClick={() => window.print()}>
-            <Printer className="size-4" /> Print / PDF
+          <Button variant="primary" size="sm" onClick={() => window.print()} className="min-h-11 sm:min-h-9">
+            <Printer className="size-4" /> PDF
           </Button>
         </div>
       </header>
@@ -128,7 +128,7 @@ export function ManagementReportsView({
           aria-label="Filter report by teacher"
           value={teacherId}
           onChange={(e) => navigate({ teacher: e.target.value, batch: "" })}
-          className="field min-h-9! w-auto! min-w-[11rem] py-1! text-sm"
+          className="field min-h-11! w-full py-2! text-base sm:min-h-9! sm:w-auto! sm:min-w-[11rem] sm:py-1! sm:text-sm"
         >
           <option value="">All teachers</option>
           {teachers.map((t) => (
@@ -142,7 +142,7 @@ export function ManagementReportsView({
           aria-label="Filter report by classroom"
           value={batchId}
           onChange={(e) => navigate({ batch: e.target.value })}
-          className="field min-h-9! w-auto! min-w-[12rem] py-1! text-sm"
+          className="field min-h-11! w-full py-2! text-base sm:min-h-9! sm:w-auto! sm:min-w-[12rem] sm:py-1! sm:text-sm"
         >
           <option value="">All classrooms</option>
           {visibleBatches.map((c) => (

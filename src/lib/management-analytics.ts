@@ -260,3 +260,28 @@ export function buildExcelXml(sheetName: string, headers: string[], rows: (strin
   </Worksheet>
 </Workbook>`;
 }
+
+/** Formats a personalized management exam feedback message cleanly within the 1000-char chat limit. */
+export function formatExamFeedbackMessage(params: {
+  examTitle: string;
+  body: string;
+  includeScore: boolean;
+  score?: number | null;
+  totalMarks?: number;
+  percentage?: number | null;
+  passed?: boolean | null;
+  notTaken?: boolean;
+}): string {
+  const header = `Exam Feedback · ${params.examTitle}`;
+  let summary = "";
+  if (params.includeScore) {
+    if (params.notTaken) {
+      summary = "Status: Not attempted";
+    } else if (params.score !== null && params.score !== undefined && params.percentage !== null && params.percentage !== undefined) {
+      const verdict = params.passed === true ? "Passed" : params.passed === false ? "Below pass mark" : "Submitted";
+      summary = `Your result: ${params.score}/${params.totalMarks ?? 0} (${Math.round(params.percentage)}% · ${verdict})`;
+    }
+  }
+  const parts = [header, summary, params.body.trim()].filter(Boolean);
+  return parts.join("\n\n").slice(0, 1000);
+}

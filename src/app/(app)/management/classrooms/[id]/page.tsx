@@ -164,7 +164,7 @@ export default async function ManagementClassroomDetailPage({
           ) : (
             <Panel className="divide-y divide-line overflow-hidden">
               {exams.map((e) => (
-                <div key={e.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                <Link key={e.id} href={`/management/exams/${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-sunken/60">
                   <div className="min-w-0">
                     <span className="block truncate font-medium">{e.title}</span>
                     <span className="num block text-xs text-muted">
@@ -172,7 +172,7 @@ export default async function ManagementClassroomDetailPage({
                     </span>
                   </div>
                   <MetricPct value={e.average} warnAt={65} dangerAt={50} />
-                </div>
+                </Link>
               ))}
             </Panel>
           )}

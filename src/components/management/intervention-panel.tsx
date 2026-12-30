@@ -101,7 +101,7 @@ export function InterventionPanel({
               aria-label="Intervention category"
               value={category}
               onChange={(e) => setCategory(e.target.value as InterventionItem["category"])}
-              className="field min-h-9! w-auto! py-1! text-xs"
+              className="field min-h-11! w-full py-2! text-base sm:min-h-9! sm:w-auto! sm:py-1! sm:text-xs"
             >
               {CATEGORIES.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -118,7 +118,7 @@ export function InterventionPanel({
             minLength={5}
             maxLength={1000}
             placeholder="Record observation, parent/student outreach, or specific academic action plan..."
-            className="field min-h-16! text-sm"
+            className="field min-h-18! text-base sm:text-sm"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs">

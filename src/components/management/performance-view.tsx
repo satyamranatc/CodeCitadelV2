@@ -88,14 +88,14 @@ export function PerformanceAnalyticsView({
         </div>
       </header>
 
-      {/* Filters: Teacher, Classroom, Course/Subject, Student */}
-      <div className="rounded-xl border border-line bg-surface p-3">
+      {/* Filters: Teacher, Classroom, Course/Subject, Student (16px on phones -> no iOS Safari zoom) */}
+      <div className="rounded-2xl border border-line bg-surface p-3">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <select
             aria-label="Filter by teacher"
             value={filters.teacherId ?? ""}
             onChange={(e) => updateUrl({ teacher: e.target.value, batch: "" })}
-            className="field min-h-10! py-1.5! text-sm"
+            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
           >
             <option value="">All teachers</option>
             {options.teachers.map((t) => (
@@ -109,7 +109,7 @@ export function PerformanceAnalyticsView({
             aria-label="Filter by classroom"
             value={filters.batchId ?? ""}
             onChange={(e) => updateUrl({ batch: e.target.value })}
-            className="field min-h-10! py-1.5! text-sm"
+            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
           >
             <option value="">All classrooms</option>
             {visibleBatches.map((c) => (
@@ -123,7 +123,7 @@ export function PerformanceAnalyticsView({
             aria-label="Filter by subject"
             value={filters.subjectId ?? ""}
             onChange={(e) => updateUrl({ subject: e.target.value })}
-            className="field min-h-10! py-1.5! text-sm"
+            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
           >
             <option value="">All courses / subjects</option>
             {options.subjects.map((s) => (
@@ -137,7 +137,7 @@ export function PerformanceAnalyticsView({
             aria-label="Filter by student"
             value={filters.studentId ?? ""}
             onChange={(e) => updateUrl({ student: e.target.value })}
-            className="field min-h-10! py-1.5! text-sm"
+            className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
           >
             <option value="">All students</option>
             {options.students.map((s) => (
@@ -162,8 +162,8 @@ export function PerformanceAnalyticsView({
         )}
       </div>
 
-      {/* 4 Dimension Tabs */}
-      <nav aria-label="Analytics dimensions" className="flex flex-wrap gap-1 border-b border-line">
+      {/* 4 Dimension Tabs — smooth thumb swipe on iPhone */}
+      <nav aria-label="Analytics dimensions" className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {TABS.map((t) => {
           const active = t.id === activeTab;
           return (
@@ -172,7 +172,7 @@ export function PerformanceAnalyticsView({
               type="button"
               onClick={() => updateUrl({ tab: t.id })}
               className={cx(
-                "-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors sm:py-2.5",
                 active
                   ? "border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300"
                   : "border-transparent text-muted hover:text-ink",

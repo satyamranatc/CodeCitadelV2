@@ -7,6 +7,7 @@ import {
   csvCell,
   evaluateStudentAttention,
   fmtHours,
+  formatExamFeedbackMessage,
   liveSessionMinutes,
   parseTimeMinutes,
   slotDurationMinutes,
@@ -177,5 +178,40 @@ describe("management analytics pure helpers", () => {
 
     expect(roleAllowed("management_plus", ["management"])).toBe(true);
     expect(roleAllowed("student", ["management"])).toBe(false);
+  });
+
+  it("formats personalized management exam feedback cleanly within chat limits", () => {
+    const passedMsg = formatExamFeedbackMessage({
+      examTitle: "SQL Midterm",
+      body: "Great consistency this week!",
+      includeScore: true,
+      score: 42,
+      totalMarks: 50,
+      percentage: 84,
+      passed: true,
+    });
+    expect(passedMsg).toContain("Exam Feedback · SQL Midterm");
+    expect(passedMsg).toContain("Your result: 42/50 (84% · Passed)");
+    expect(passedMsg).toContain("Great consistency this week!");
+
+    const missedMsg = formatExamFeedbackMessage({
+      examTitle: "SQL Midterm",
+      body: "Please connect with your teacher.",
+      includeScore: true,
+      notTaken: true,
+    });
+    expect(missedMsg).toContain("Status: Not attempted");
+    expect(missedMsg).toContain("Please connect with your teacher.");
+
+    const withoutScore = formatExamFeedbackMessage({
+      examTitle: "SQL Midterm",
+      body: "General announcement.",
+      includeScore: false,
+      score: 20,
+      totalMarks: 50,
+      percentage: 40,
+      passed: false,
+    });
+    expect(withoutScore).not.toContain("20/50");
   });
 });

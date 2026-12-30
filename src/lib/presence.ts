@@ -61,11 +61,13 @@ export function doing(path: string): Doing {
               ? "Reviewing teacher activity"
               : b === "classrooms"
                 ? "Reviewing classrooms"
-                : b === "performance"
-                  ? "Reviewing performance analytics"
-                  : b === "reports"
-                    ? "Generating academic reports"
-                    : "In academic operations",
+                : b === "exams"
+                  ? "Reviewing exam analytics"
+                  : b === "performance"
+                    ? "Reviewing performance analytics"
+                    : b === "reports"
+                      ? "Generating academic reports"
+                      : "In academic operations",
         area: "work",
       };
     case "admin": return { text: "Running the institute", area: "work" };

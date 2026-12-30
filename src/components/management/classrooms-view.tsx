@@ -37,7 +37,7 @@ export function ManagementClassroomsTable({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-2.5 rounded-xl border border-line bg-surface p-3 sm:grid-cols-3">
+      <div className="grid gap-2.5 rounded-2xl border border-line bg-surface p-3 sm:grid-cols-3">
         <label className="relative block">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input
@@ -46,14 +46,14 @@ export function ManagementClassroomsTable({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search classroom, subject, teacher..."
             aria-label="Search classrooms"
-            className="field min-h-10! py-1.5! pl-9! text-sm"
+            className="field min-h-11! py-2! pl-9! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
           />
         </label>
         <select
           aria-label="Filter by teacher"
           value={teacherId}
           onChange={(e) => setTeacherId(e.target.value)}
-          className="field min-h-10! py-1.5! text-sm"
+          className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
         >
           <option value="">All teachers</option>
           {teachers.map((t) => (
@@ -66,7 +66,7 @@ export function ManagementClassroomsTable({
           aria-label="Filter by subject"
           value={subjectId}
           onChange={(e) => setSubjectId(e.target.value)}
-          className="field min-h-10! py-1.5! text-sm"
+          className="field min-h-11! py-2! text-base sm:min-h-10! sm:py-1.5! sm:text-sm"
         >
           <option value="">All subjects</option>
           {subjects.map((s) => (
@@ -99,56 +99,103 @@ export function ManagementClassroomsTable({
       {filtered.length === 0 ? (
         <Empty title="No matching classrooms" />
       ) : (
-        <TableWrap pin>
-          <thead>
-            <tr className="border-b border-line bg-sunken/60">
-              <th className={th}>Batch / Subject</th>
-              <th className={th}>Teacher</th>
-              <th className={th}>Students</th>
-              <th className={th}>Conducted / Sched.</th>
-              <th className={th}>Teaching Hrs</th>
-              <th className={th}>Avg Attendance</th>
-              <th className={th}>Avg Exam</th>
-              <th className={th}>Assignments</th>
-              <th className={th}>Progress</th>
-            </tr>
-          </thead>
-          <tbody>
+        <>
+          <div className="space-y-2.5 md:hidden">
             {filtered.map((c) => (
-              <tr key={c.id}>
-                <td className={td}>
-                  <Link href={`/management/classrooms/${c.id}?days=${days}`} className="font-medium hover:text-teal-700 dark:hover:text-teal-300">
-                    {c.name}
-                  </Link>
-                  <span className="block text-xs text-muted">
-                    {c.subjectName}
-                    {c.section ? ` · ${c.section}` : ""}
-                  </span>
-                </td>
-                <td className={td}>
-                  <Link href={`/management/teachers/${c.teacherId}?days=${days}`} className="text-sm text-muted hover:text-ink">
-                    {c.teacherName}
-                  </Link>
-                </td>
-                <td className={cx(td, "num text-sm")}>
-                  <span>{c.studentCount}</span>
+              <Link
+                key={c.id}
+                href={`/management/classrooms/${c.id}?days=${days}`}
+                className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-sunken"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-teal-700 dark:text-teal-400">{c.subjectName}</p>
+                    <p className="truncate font-semibold text-ink">{c.name}</p>
+                    <p className="truncate text-xs text-muted">
+                      {c.teacherName} · {c.studentCount} students
+                    </p>
+                  </div>
                   {c.studentsNeedingAttention > 0 && (
-                    <span className="block text-[11px] font-medium text-danger">{c.studentsNeedingAttention} flagged</span>
+                    <span className="num shrink-0 rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-medium text-danger">
+                      {c.studentsNeedingAttention} flagged
+                    </span>
                   )}
-                </td>
-                <td className={cx(td, "num text-sm")}>
-                  <span className="font-medium">{c.conductedClasses}</span>
-                  <span className="text-muted"> / {c.hasSchedule ? c.scheduledClasses : "—"}</span>
-                </td>
-                <td className={cx(td, "num text-sm font-medium")}>{fmtHours(c.conductedMinutes)}</td>
-                <td className={td}><MetricPct value={c.avgAttendancePercent} /></td>
-                <td className={td}><MetricPct value={c.avgExamScore} warnAt={65} dangerAt={50} /></td>
-                <td className={td}><MetricPct value={c.assignmentCompletionPercent} warnAt={70} dangerAt={50} /></td>
-                <td className={td}><MetricPct value={c.overallProgressPercent} warnAt={70} dangerAt={50} /></td>
-              </tr>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-sunken/70 p-2.5 text-center">
+                  <div>
+                    <p className="num text-sm font-semibold text-ink">
+                      {c.avgAttendancePercent !== null ? `${c.avgAttendancePercent}%` : "—"}
+                    </p>
+                    <p className="text-[11px] text-muted">Attendance</p>
+                  </div>
+                  <div className="border-x border-line px-1">
+                    <p className="num text-sm font-semibold text-ink">
+                      {c.avgExamScore !== null ? `${c.avgExamScore}%` : "—"}
+                    </p>
+                    <p className="text-[11px] text-muted">Exam Avg</p>
+                  </div>
+                  <div>
+                    <p className="num text-sm font-semibold text-ink">{fmtHours(c.conductedMinutes)}</p>
+                    <p className="text-[11px] text-muted">Conducted</p>
+                  </div>
+                </div>
+              </Link>
             ))}
-          </tbody>
-        </TableWrap>
+          </div>
+
+          <div className="hidden md:block">
+            <TableWrap pin>
+              <thead>
+                <tr className="border-b border-line bg-sunken/60">
+                  <th className={th}>Batch / Subject</th>
+                  <th className={th}>Teacher</th>
+                  <th className={th}>Students</th>
+                  <th className={th}>Conducted / Sched.</th>
+                  <th className={th}>Teaching Hrs</th>
+                  <th className={th}>Avg Attendance</th>
+                  <th className={th}>Avg Exam</th>
+                  <th className={th}>Assignments</th>
+                  <th className={th}>Progress</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((c) => (
+                  <tr key={c.id}>
+                    <td className={td}>
+                      <Link href={`/management/classrooms/${c.id}?days=${days}`} className="font-medium hover:text-teal-700 dark:hover:text-teal-300">
+                        {c.name}
+                      </Link>
+                      <span className="block text-xs text-muted">
+                        {c.subjectName}
+                        {c.section ? ` · ${c.section}` : ""}
+                      </span>
+                    </td>
+                    <td className={td}>
+                      <Link href={`/management/teachers/${c.teacherId}?days=${days}`} className="text-sm text-muted hover:text-ink">
+                        {c.teacherName}
+                      </Link>
+                    </td>
+                    <td className={cx(td, "num text-sm")}>
+                      <span>{c.studentCount}</span>
+                      {c.studentsNeedingAttention > 0 && (
+                        <span className="block text-[11px] font-medium text-danger">{c.studentsNeedingAttention} flagged</span>
+                      )}
+                    </td>
+                    <td className={cx(td, "num text-sm")}>
+                      <span className="font-medium">{c.conductedClasses}</span>
+                      <span className="text-muted"> / {c.hasSchedule ? c.scheduledClasses : "—"}</span>
+                    </td>
+                    <td className={cx(td, "num text-sm font-medium")}>{fmtHours(c.conductedMinutes)}</td>
+                    <td className={td}><MetricPct value={c.avgAttendancePercent} /></td>
+                    <td className={td}><MetricPct value={c.avgExamScore} warnAt={65} dangerAt={50} /></td>
+                    <td className={td}><MetricPct value={c.assignmentCompletionPercent} warnAt={70} dangerAt={50} /></td>
+                    <td className={td}><MetricPct value={c.overallProgressPercent} warnAt={70} dangerAt={50} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+          </div>
+        </>
       )}
     </div>
   );

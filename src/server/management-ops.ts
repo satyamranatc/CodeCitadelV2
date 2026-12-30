@@ -4,6 +4,8 @@ import { adminEmails } from "@/lib/admins";
 import { addDays, isAttended, tally, type Mark } from "@/lib/attendance";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
+import { countLeaves, effectiveCloseAt, examPhase, riskBand, riskScore, type ExamPhase } from "@/lib/exam-core";
+import { BANDS, questionStats, spread } from "@/lib/exam-stats";
 import { dayKey, fmtDate } from "@/lib/format";
 import {
   computeConductedMinutes,
@@ -29,6 +31,8 @@ import {
   Feedback,
   LabDay,
   LiveSession,
+  MonitorEvent,
+  Question,
   ReadDay,
   Register,
   Solve,
@@ -51,6 +55,8 @@ import type {
   FeedbackDoc,
   LabDayDoc,
   LiveSessionDoc,
+  MonitorEventDoc,
+  QuestionDoc,
   ReadDayDoc,
   RegisterDoc,
   SolveDoc,
@@ -1004,7 +1010,7 @@ function computeCoreMetrics(snap: Snapshot) {
       title: `Exam: ${ex.title}`,
       detail: `${ex.subject} · ${exAtts.length} graded${avg !== null ? ` · ${avg}% avg` : ""}`,
       at: new Date(ex.startDate).toISOString(),
-      href: `/exams/${String(ex._id)}`,
+      href: `/management/exams/${String(ex._id)}`,
     });
   }
 
@@ -1041,12 +1047,34 @@ function computeCoreMetrics(snap: Snapshot) {
 
   events.sort((a, b) => +new Date(b.at) - +new Date(a.at));
 
+  // Real-time today's institute snapshot (reusing already-loaded registers, slots & live sessions — zero extra DB trips)
+  const todayPlanned = classroomRows.reduce((n, c) => n + c.todayScheduled, 0);
+  const todayHeldRegs = curRegisters.filter((r) => r.held && dayOf(r) === today);
+  const todayDone = todayHeldRegs.length;
+  const todayLiveCount = liveSessionsRaw.filter((ls) => ls.status === "live").length;
+  let todayPresent = 0;
+  let todayMarked = 0;
+  for (const r of todayHeldRegs) {
+    for (const m of r.marks) {
+      if (m.mark === "off") continue;
+      todayMarked++;
+      if (isAttended(m.mark)) todayPresent++;
+    }
+  }
+
   return {
     today,
     days: snap.days,
     curFrom,
     prevDays,
     curDays,
+    todayStats: {
+      planned: todayPlanned,
+      done: todayDone,
+      live: todayLiveCount,
+      present: todayPresent,
+      marked: todayMarked,
+    },
     kpis: {
       activeStudents: studentRows.length,
       activeTeachers: teacherRows.length,
@@ -1083,6 +1111,7 @@ export async function getManagerDashboardData(user: ReadyUser, days: DateWindow 
   return {
     days: core.days,
     today: core.today,
+    todayStats: core.todayStats,
     kpis: core.kpis,
     trends: core.trends,
     classrooms: core.classroomRows,
@@ -1792,4 +1821,390 @@ export async function buildManagementReport(
         ],
       };
   }
+}
+
+export interface ManagementExamRow {
+  id: string;
+  title: string;
+  subject: string;
+  kind: "exam" | "quiz";
+  examType: "classroom" | "open";
+  teacherId: string;
+  teacherName: string;
+  batchIds: string[];
+  batchNames: string[];
+  startDate: string;
+  closeAt: string | null;
+  duration: number;
+  questionCount: number;
+  totalMarks: number;
+  passingMarks: number;
+  phase: ExamPhase;
+  gradedCount: number;
+  pendingReviewCount: number;
+  inProgressCount: number;
+  rosterCount: number | null;
+  avgScore: number | null;
+  highestScore: number | null;
+  lowestScore: number | null;
+  passCount: number;
+  passRate: number | null;
+}
+
+/** Lists all recent non-draft exams across the institute with batched submission & score rollups for Management. */
+export async function getManagementExams(user: ReadyUser) {
+  assertInstitute(user);
+  await connectDb();
+  return cached("mgmt-exams:list", 30_000, async () => {
+    const [examsRaw, batchesRaw, teachersRaw] = await Promise.all([
+      Exam.find({ selfPractice: { $ne: true }, status: { $ne: "draft" } })
+        .select("title subject kind examType teacherId batches status startDate endDate duration questionCount totalMarks passingMarks")
+        .sort({ startDate: -1 })
+        .limit(200)
+        .lean<ExamDoc[]>(),
+      Batch.find({ archivedAt: null }).select("name teacherId students").lean<BatchDoc[]>(),
+      User.find({
+        $or: [
+          { role: "teacher", isApproved: true },
+          { role: "admin" },
+          { email: { $in: adminEmails() } },
+        ],
+      })
+        .select("name")
+        .sort({ name: 1 })
+        .lean<UserDoc[]>(),
+    ]);
+
+    const examIds = examsRaw.map((e) => e._id);
+    const attemptsRaw = examIds.length
+      ? await Attempt.find({ examId: { $in: examIds } })
+          .select("examId status score percentage answers.needsReview")
+          .lean<AttemptDoc[]>()
+      : [];
+
+    const teacherById = new Map(teachersRaw.map((t) => [String(t._id), t.name]));
+    const batchById = new Map(batchesRaw.map((b) => [String(b._id), b]));
+    const attemptsByExam = Map.groupBy(attemptsRaw, (a) => String(a.examId));
+
+    const exams: ManagementExamRow[] = examsRaw.map((e) => {
+      const id = String(e._id);
+      const tid = String(e.teacherId);
+      const atts = attemptsByExam.get(id) ?? [];
+      let inProgressCount = 0;
+      let pendingReviewCount = 0;
+      const graded: AttemptDoc[] = [];
+
+      for (const a of atts) {
+        if (a.status === "in-progress") {
+          inProgressCount++;
+          continue;
+        }
+        if ((a.answers ?? []).some((ans) => ans.needsReview)) {
+          pendingReviewCount++;
+          continue;
+        }
+        graded.push(a);
+      }
+
+      const scores = graded.map((a) => Math.round(a.percentage));
+      const passCount = graded.filter((a) => a.score >= (e.passingMarks ?? 0)).length;
+      const batchIds = (e.batches ?? []).map(String);
+      const batchNames = batchIds.map((bid) => batchById.get(bid)?.name).filter((x): x is string => Boolean(x));
+
+      let rosterCount: number | null = null;
+      if (e.examType === "classroom" && batchIds.length > 0) {
+        const roster = new Set<string>();
+        for (const bid of batchIds) {
+          for (const sid of batchById.get(bid)?.students ?? []) roster.add(String(sid));
+        }
+        rosterCount = roster.size;
+      }
+
+      const closeMs = effectiveCloseAt(e);
+      return {
+        id,
+        title: e.title,
+        subject: e.subject?.trim() || "General",
+        kind: e.kind === "quiz" ? "quiz" : "exam",
+        examType: e.examType === "open" ? "open" : "classroom",
+        teacherId: tid,
+        teacherName: teacherById.get(tid) ?? "Unknown",
+        batchIds,
+        batchNames,
+        startDate: new Date(e.startDate).toISOString(),
+        closeAt: closeMs ? new Date(closeMs).toISOString() : null,
+        duration: e.duration,
+        questionCount: e.questionCount ?? 0,
+        totalMarks: e.totalMarks ?? 0,
+        passingMarks: e.passingMarks ?? 0,
+        phase: examPhase(e),
+        gradedCount: graded.length,
+        pendingReviewCount,
+        inProgressCount,
+        rosterCount,
+        avgScore: avgOrNull(scores),
+        highestScore: scores.length ? Math.max(...scores) : null,
+        lowestScore: scores.length ? Math.min(...scores) : null,
+        passCount,
+        passRate: graded.length ? Math.round((passCount / graded.length) * 100) : null,
+      };
+    });
+
+    const teachers = [...new Map(exams.map((e) => [e.teacherId, e.teacherName])).entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const subjects = [...new Set(exams.map((e) => e.subject))].sort((a, b) => a.localeCompare(b));
+    const classrooms = batchesRaw
+      .map((b) => ({ id: String(b._id), name: b.name, teacherId: String(b.teacherId) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return { exams, teachers, subjects, classrooms, generatedAt: Date.now() };
+  });
+}
+
+export interface ExamStudentReportRow {
+  studentId: string;
+  attemptId: string | null;
+  rank: number | null;
+  name: string;
+  rollNumber: string;
+  email: string;
+  photo?: string;
+  batchNames: string[];
+  primaryBatchId: string | null;
+  status: "passed" | "failed" | "pending_review" | "in_progress" | "not_taken";
+  score: number | null;
+  totalMarks: number;
+  percentage: number | null;
+  correctCount: number;
+  wrongCount: number;
+  skippedCount: number;
+  timeTaken: number; // seconds
+  attemptNo: number;
+  submittedAt: string | null;
+  submitReason: string;
+  needsReviewCount: number;
+  leaves: number;
+  risk: number;
+  band: "low" | "medium" | "high";
+}
+
+/** Detailed exam analytics + complete student exam report card for a single exam. */
+export async function getManagementExamDetail(user: ReadyUser, examId: string) {
+  assertInstitute(user);
+  if (!isValidObjectId(examId)) return null;
+  await connectDb();
+
+  const exam = await Exam.findById(examId).lean<ExamDoc>();
+  if (!exam || exam.status === "draft") return null;
+
+  const [teacherDoc, batchesRaw, questionsRaw, attemptsRaw, eventsRaw] = await Promise.all([
+    User.findById(exam.teacherId).select("name email photo").lean<UserDoc>(),
+    exam.batches?.length
+      ? Batch.find({ _id: { $in: exam.batches } }).select("name students").lean<BatchDoc[]>()
+      : Promise.resolve([] as BatchDoc[]),
+    Question.find({ examId: exam._id }).sort({ createdAt: 1, _id: 1 }).lean<QuestionDoc[]>(),
+    Attempt.find({ examId: exam._id })
+      .select("studentId status score totalMarks percentage correctCount wrongCount skippedCount timeTaken attemptNo submittedAt submitReason answers.questionId answers.selectedAnswer answers.submittedCode answers.isCorrect answers.needsReview")
+      .lean<AttemptDoc[]>(),
+    MonitorEvent.find({ examId: exam._id }).select("attemptId type at durationMs").lean<MonitorEventDoc[]>(),
+  ]);
+
+  const rosterIds = new Set<string>(batchesRaw.flatMap((b) => b.students.map(String)));
+  const attemptStudentIds = attemptsRaw.map((a) => String(a.studentId));
+  const allStudentIds = [...new Set([...rosterIds, ...attemptStudentIds])];
+
+  const [studentsRaw, studentBatchesRaw] = await Promise.all([
+    allStudentIds.length
+      ? User.find({ _id: { $in: allStudentIds } }).select("name email rollNumber photo").lean<UserDoc[]>()
+      : Promise.resolve([] as UserDoc[]),
+    allStudentIds.length
+      ? Batch.find({ archivedAt: null, students: { $in: allStudentIds } }).select("name students").lean<BatchDoc[]>()
+      : Promise.resolve([] as BatchDoc[]),
+  ]);
+
+  const studentById = new Map(studentsRaw.map((u) => [String(u._id), u]));
+  const batchesByStudent = new Map<string, { id: string; name: string }[]>();
+  for (const b of studentBatchesRaw) {
+    for (const s of b.students) {
+      const sid = String(s);
+      const list = batchesByStudent.get(sid);
+      const entry = { id: String(b._id), name: b.name };
+      if (list) list.push(entry);
+      else batchesByStudent.set(sid, [entry]);
+    }
+  }
+  const eventsByAttempt = Map.groupBy(eventsRaw, (ev) => String(ev.attemptId));
+
+  const submittedAttempts = attemptsRaw.filter((a) => a.status !== "in-progress");
+  const gradedAttempts = submittedAttempts.filter((a) => !(a.answers ?? []).some((ans) => ans.needsReview));
+  const sortedGraded = [...gradedAttempts].sort(
+    (a, b) => b.percentage - a.percentage || b.score - a.score || (a.timeTaken ?? 0) - (b.timeTaken ?? 0),
+  );
+  const rankByStudent = new Map<string, number>();
+  sortedGraded.forEach((a, idx) => rankByStudent.set(String(a.studentId), idx + 1));
+
+  const attemptByStudent = new Map(attemptsRaw.map((a) => [String(a.studentId), a]));
+  const rows: ExamStudentReportRow[] = [];
+
+  for (const sid of allStudentIds) {
+    const u = studentById.get(sid);
+    const a = attemptByStudent.get(sid);
+    const stuBatches = batchesByStudent.get(sid) ?? [];
+
+    if (!a) {
+      rows.push({
+        studentId: sid,
+        attemptId: null,
+        rank: null,
+        name: u?.name ?? "Removed student",
+        rollNumber: u?.rollNumber ?? "",
+        email: u?.email ?? "",
+        photo: u?.photo,
+        batchNames: stuBatches.map((b) => b.name),
+        primaryBatchId: stuBatches[0]?.id ?? null,
+        status: "not_taken",
+        score: null,
+        totalMarks: exam.totalMarks ?? 0,
+        percentage: null,
+        correctCount: 0,
+        wrongCount: 0,
+        skippedCount: 0,
+        timeTaken: 0,
+        attemptNo: 0,
+        submittedAt: null,
+        submitReason: "",
+        needsReviewCount: 0,
+        leaves: 0,
+        risk: 0,
+        band: "low",
+      });
+      continue;
+    }
+
+    const evs = eventsByAttempt.get(String(a._id)) ?? [];
+    const risk = riskScore(evs);
+    const leaves = countLeaves(evs);
+    const needsReviewCount = (a.answers ?? []).filter((ans) => ans.needsReview).length;
+    const status: ExamStudentReportRow["status"] =
+      a.status === "in-progress"
+        ? "in_progress"
+        : needsReviewCount > 0
+          ? "pending_review"
+          : a.score >= (exam.passingMarks ?? 0)
+            ? "passed"
+            : "failed";
+
+    rows.push({
+      studentId: sid,
+      attemptId: String(a._id),
+      rank: rankByStudent.get(sid) ?? null,
+      name: u?.name ?? "Removed student",
+      rollNumber: u?.rollNumber ?? "",
+      email: u?.email ?? "",
+      photo: u?.photo,
+      batchNames: stuBatches.map((b) => b.name),
+      primaryBatchId: stuBatches[0]?.id ?? null,
+      status,
+      score: a.status === "in-progress" ? null : a.score,
+      totalMarks: a.totalMarks || exam.totalMarks || 0,
+      percentage: a.status === "in-progress" ? null : Math.round(a.percentage),
+      correctCount: a.correctCount ?? 0,
+      wrongCount: a.wrongCount ?? 0,
+      skippedCount: a.skippedCount ?? 0,
+      timeTaken: a.timeTaken ?? 0,
+      attemptNo: a.attemptNo ?? 1,
+      submittedAt: a.submittedAt ? new Date(a.submittedAt).toISOString() : null,
+      submitReason: a.submitReason ?? "",
+      needsReviewCount,
+      leaves,
+      risk,
+      band: riskBand(risk),
+    });
+  }
+
+  // Sort report card: ranked students first, then pending/in-progress, then not taken
+  const statusOrder: Record<ExamStudentReportRow["status"], number> = {
+    passed: 0,
+    failed: 0,
+    pending_review: 1,
+    in_progress: 2,
+    not_taken: 3,
+  };
+  rows.sort(
+    (a, b) =>
+      statusOrder[a.status] - statusOrder[b.status] ||
+      (a.rank ?? 99999) - (b.rank ?? 99999) ||
+      a.name.localeCompare(b.name),
+  );
+
+  const gradedPercents = sortedGraded.map((a) => Math.round(a.percentage));
+  const median =
+    gradedPercents.length === 0
+      ? null
+      : gradedPercents.length % 2 === 1
+        ? gradedPercents[Math.floor(gradedPercents.length / 2)]!
+        : Math.round((gradedPercents[gradedPercents.length / 2 - 1]! + gradedPercents[gradedPercents.length / 2]!) / 2);
+
+  const avgTimeSeconds =
+    submittedAttempts.length > 0
+      ? Math.round(submittedAttempts.reduce((sum, a) => sum + (a.timeTaken ?? 0), 0) / submittedAttempts.length)
+      : null;
+
+  const passCount = gradedAttempts.filter((a) => a.score >= (exam.passingMarks ?? 0)).length;
+  const failCount = gradedAttempts.length - passCount;
+  const pendingReviewCount = submittedAttempts.length - gradedAttempts.length;
+  const inProgressCount = attemptsRaw.length - submittedAttempts.length;
+  const notTakenCount = rows.filter((r) => r.status === "not_taken").length;
+  const flaggedIntegrityCount = rows.filter((r) => r.band === "high" || r.leaves >= 3).length;
+
+  const distribution = spread(gradedPercents).map((count, i) => ({
+    label: BANDS[i]!,
+    count,
+    percent: gradedPercents.length ? Math.round((count / gradedPercents.length) * 100) : 0,
+  }));
+
+  const qStats = questionStats(submittedAttempts, questionsRaw);
+  const closeMs = effectiveCloseAt(exam);
+
+  return {
+    exam: {
+      id: String(exam._id),
+      title: exam.title,
+      subject: exam.subject?.trim() || "General",
+      description: exam.description ?? "",
+      kind: exam.kind === "quiz" ? "quiz" : "exam",
+      examType: exam.examType === "open" ? "open" : "classroom",
+      phase: examPhase(exam),
+      startDate: new Date(exam.startDate).toISOString(),
+      closeAt: closeMs ? new Date(closeMs).toISOString() : null,
+      duration: exam.duration,
+      questionCount: questionsRaw.length || exam.questionCount || 0,
+      totalMarks: exam.totalMarks ?? 0,
+      passingMarks: exam.passingMarks ?? 0,
+      teacherId: String(exam.teacherId),
+      teacherName: teacherDoc?.name ?? "Unknown",
+      batches: batchesRaw.map((b) => ({ id: String(b._id), name: b.name })),
+    },
+    summary: {
+      gradedCount: gradedAttempts.length,
+      submittedCount: submittedAttempts.length,
+      pendingReviewCount,
+      inProgressCount,
+      notTakenCount,
+      rosterCount: exam.examType === "classroom" ? rosterIds.size : null,
+      avgScore: avgOrNull(gradedPercents),
+      medianScore: median,
+      highestScore: gradedPercents.length ? Math.max(...gradedPercents) : null,
+      lowestScore: gradedPercents.length ? Math.min(...gradedPercents) : null,
+      passCount,
+      failCount,
+      passRate: gradedAttempts.length ? Math.round((passCount / gradedAttempts.length) * 100) : null,
+      avgTimeSeconds,
+      flaggedIntegrityCount,
+    },
+    distribution,
+    questions: qStats,
+    students: rows,
+  };
 }

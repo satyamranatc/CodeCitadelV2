@@ -177,7 +177,9 @@ export default async function ManagementTeacherProfilePage({
                 {recentExams.map((e) => (
                   <tr key={e.id}>
                     <td className={td}>
-                      <span className="block font-medium">{e.title}</span>
+                      <Link href={`/management/exams/${e.id}`} className="block font-medium hover:text-teal-700 dark:hover:text-teal-300">
+                        {e.title}
+                      </Link>
                       <span className="block text-xs text-muted">{e.subject}</span>
                     </td>
                     <td className={cx(td, "num text-xs text-muted")}>{fmtDate(new Date(e.startDate))}</td>

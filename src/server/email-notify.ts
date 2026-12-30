@@ -64,6 +64,29 @@ export function mailExam(exam: ExamDoc) {
   }, () => once(`exam:${id}`, DAY));
 }
 
+export function mailExamFeedback(params: {
+  recipients: string[];
+  senderId: string;
+  senderName: string;
+  examId: string;
+  examTitle: string;
+  message: string;
+}) {
+  if (!params.recipients.length) return;
+  mail(params.recipients, {
+    subject: `Exam feedback: ${clip(params.examTitle, 60)}`,
+    preview: clip(params.message, 90),
+    art: "bubble",
+    heading: `Feedback on ${clip(params.examTitle, 80)}`,
+    body: `${params.senderName} from management sent feedback on your exam.`,
+    quote: clip(params.message, 500),
+    from: params.senderName,
+    ctaLabel: "Open in Messages",
+    ctaPath: `/messages/${params.senderId}`,
+    why: "You get this because management sent feedback for an exam you were part of on CodeCitadel.",
+  });
+}
+
 /** Class Timing and Class Off, the only announcements that are emailed. The other types wait on CodeCitadel, which keeps the month's emails for what can't. */
 export const mailUrgent = (batch: Pick<BatchDoc, "_id" | "name" | "students">, teacher: string, message: string, kind: NewsKind) => mail(batch.students, {
   subject: `${withKind(batch.name, kind)}: ${clip(message, 70)}`, preview: `${teacher} wrote to your class.`, art: "bubble", heading: `${kind === "off" ? "Class off" : "Class timing"}: ${batch.name}`, quote: clip(message, 600), from: teacher,

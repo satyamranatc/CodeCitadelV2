@@ -3,8 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId } from "@/lib/action";
-import { AcademicIntervention, User } from "@/lib/models";
+import { examPhase } from "@/lib/exam-core";
+import { deed } from "@/lib/log";
+import { formatExamFeedbackMessage } from "@/lib/management-analytics";
+import { AcademicIntervention, Attempt, Batch, Chat, ChatMessage, Exam, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
+import type { AttemptDoc, BatchDoc, ExamDoc } from "@/lib/types";
+import { mailExamFeedback } from "../email-notify";
+import { chatOf } from "../messages";
+import { refuseBadWords } from "../moderate";
+import { push } from "../push";
 
 const MANAGERS = ["management", "management_plus", "admin"] as const;
 
@@ -84,6 +92,136 @@ export async function updateInterventionStatus(input: unknown) {
           resolvedAt: updated.resolvedAt ? new Date(updated.resolvedAt).toISOString() : null,
         },
         message: status === "resolved" ? "Marked resolved." : "Status updated.",
+      };
+    },
+  );
+}
+
+/**
+ * Sends a management message & personalized feedback to students after an exam has ended.
+ * Delivers cleanly via batched Messages (`Chat` + `ChatMessage`), push notifications, optional email,
+ * and records an audit trail entry in the institute Activity Log.
+ */
+export async function sendExamFeedback(input: unknown) {
+  return run(
+    [...MANAGERS],
+    z.object({
+      examId: zId,
+      audience: z.enum(["all", "submitted", "passed", "failed", "not_taken"]),
+      message: z.string().trim().min(5, "Write a short message or feedback (at least 5 characters).").max(850, "Keep the message under 850 characters."),
+      includeScore: z.boolean().default(true),
+      alsoEmail: z.boolean().default(true),
+    }),
+    input,
+    async ({ examId, audience, message, includeScore, alsoEmail }, user) => {
+      refuseBadWords(message);
+      await rateLimit("mgmt-exam-feedback", user.id, 20, 3600);
+
+      const exam = await Exam.findById(examId)
+        .select("title subject status startDate endDate selfPractice examType batches totalMarks passingMarks")
+        .lean<ExamDoc>();
+      if (!exam || exam.status === "draft") throw new UserError("Exam not found.");
+      if (examPhase(exam) !== "closed") {
+        throw new UserError("You can send management feedback once the exam has ended.");
+      }
+
+      const [attempts, batches] = await Promise.all([
+        Attempt.find({ examId: exam._id, status: { $ne: "in-progress" } })
+          .select("studentId score totalMarks percentage answers.needsReview")
+          .lean<AttemptDoc[]>(),
+        exam.examType === "classroom" && exam.batches?.length
+          ? Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()
+          : Promise.resolve([] as BatchDoc[]),
+      ]);
+
+      const attemptByStudent = new Map<string, AttemptDoc>();
+      for (const a of attempts) attemptByStudent.set(String(a.studentId), a);
+      const rosterIds = new Set<string>(batches.flatMap((b) => b.students.map(String)));
+      const allStudentIds = [...new Set([...rosterIds, ...attemptByStudent.keys()])].filter((sid) => sid !== user.id);
+
+      const targetIds = allStudentIds.filter((sid) => {
+        const a = attemptByStudent.get(sid);
+        if (audience === "all") return true;
+        if (audience === "not_taken") return !a;
+        if (!a) return false;
+        if (audience === "submitted") return true;
+        const pending = (a.answers ?? []).some((ans) => ans.needsReview);
+        if (pending) return false;
+        const passed = a.score >= (exam.passingMarks ?? 0);
+        return audience === "passed" ? passed : !passed;
+      });
+
+      if (!targetIds.length) {
+        throw new UserError("No students match the selected audience for this exam.");
+      }
+
+      // Filter to active real user accounts so removed accounts are skipped cleanly.
+      const existingUsers = await User.find({ _id: { $in: targetIds } }).select("_id").lean<{ _id: unknown }[]>();
+      const validIds = existingUsers.map((u) => String(u._id));
+      if (!validIds.length) throw new UserError("No active student accounts found for this audience.");
+
+      const now = new Date();
+      const chatOps: object[] = [];
+      const messageDocs: object[] = [];
+
+      for (const sid of validIds) {
+        const a = attemptByStudent.get(sid);
+        const pending = Boolean(a && (a.answers ?? []).some((ans) => ans.needsReview));
+        const text = formatExamFeedbackMessage({
+          examTitle: exam.title,
+          body: message,
+          includeScore,
+          notTaken: !a,
+          score: a ? a.score : null,
+          totalMarks: a?.totalMarks || exam.totalMarks || 0,
+          percentage: a ? a.percentage : null,
+          passed: a && !pending ? a.score >= (exam.passingMarks ?? 0) : null,
+        });
+        const chatId = chatOf(user.id, sid);
+
+        chatOps.push({
+          updateOne: {
+            filter: { _id: chatId },
+            update: {
+              $setOnInsert: { people: [user.id, sid], startedBy: user.id, asks: 0, cleared: {}, gone: [] },
+              $set: { open: true, last: { text: text.slice(0, 120), from: user.id, at: now } },
+              $inc: { [`unread.${sid}`]: 1 },
+            },
+            upsert: true,
+          },
+        });
+        messageDocs.push({ chat: chatId, from: user.id, text, createdAt: now, updatedAt: now });
+      }
+
+      // Batched writes — zero N+1 DB loops.
+      await Chat.bulkWrite(chatOps as never, { ordered: false });
+      await ChatMessage.insertMany(messageDocs, { ordered: false });
+
+      push(validIds, {
+        title: `${user.name} · Exam feedback`,
+        body: `${exam.title}: ${message.slice(0, 110)}`,
+        href: `/messages/${user.id}`,
+        channel: "messages",
+        tag: `exam-fb:${examId}`,
+      });
+
+      if (alsoEmail) {
+        mailExamFeedback({
+          recipients: validIds,
+          senderId: user.id,
+          senderName: user.name,
+          examId,
+          examTitle: exam.title,
+          message,
+        });
+      }
+
+      await deed(user, `Sent exam feedback for “${exam.title}” (${audience.replace("_", " ")}) to ${validIds.length} students`);
+      revalidatePath(`/management/exams/${examId}`);
+
+      return {
+        data: { sent: validIds.length },
+        message: `Feedback sent to ${validIds.length} ${validIds.length === 1 ? "student" : "students"}.`,
       };
     },
   );

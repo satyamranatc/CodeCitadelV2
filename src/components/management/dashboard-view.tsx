@@ -7,6 +7,7 @@ import {
   Flag,
   Video,
 } from "@/components/icons";
+import { HeroVibeCover } from "@/components/hero-vibe";
 import Link from "@/components/link";
 import {
   AcademicStatusBadge,
@@ -41,29 +42,109 @@ export function ManagerDashboardView({
   greetingText: string;
   extraParams?: Record<string, string | undefined>;
 }) {
-  const { kpis, trends, classrooms, teachers, attentionStudents, recentActivity, days } = data;
+  const { kpis, todayStats, trends, classrooms, teachers, attentionStudents, recentActivity, days } = data;
   const maxLearnHrs = Math.max(1, ...trends.map((t) => t.learningHours));
 
+  const heroCtaHref =
+    kpis.studentsRequiringAttention > 0
+      ? `/management/students?days=${days}&status=needs_attention`
+      : "/management/exams";
+  const heroCtaLabel =
+    kpis.studentsRequiringAttention > 0
+      ? `Review ${kpis.studentsRequiringAttention} flagged ${kpis.studentsRequiringAttention === 1 ? "student" : "students"}`
+      : "Open exams & report cards";
+
   return (
-    <div className="space-y-8">
-      {/* Compact Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+    <div className="space-y-7 sm:space-y-8">
+      {/* Compact Header Controls */}
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium tracking-wider text-teal-700 uppercase dark:text-teal-400">
             Academic Operations
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{greetingText}</h1>
-          <p className="mt-1 text-sm text-muted">
-            Institute health across attendance, verified learning hours, assessments, and teacher delivery.
-          </p>
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{greetingText}</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <WindowSwitch days={days as DateWindow} basePath="/dashboard" extra={extraParams} />
           <LinkButton href={`/management/reports?days=${days}`} variant="secondary" size="sm">
             Reports
           </LinkButton>
         </div>
       </header>
+
+      {/* Seasonal Winter Snow / Sakura Hero Card with Live Institute Pulse */}
+      <HeroVibeCover id="brand" className="rounded-3xl p-5 shadow-xs sm:p-8">
+        <div className="relative z-10 grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
+              <span
+                className={cx(
+                  "size-2 rounded-full",
+                  todayStats.live > 0 ? "animate-pulse bg-emerald-300" : "bg-white/80",
+                )}
+                aria-hidden
+              />
+              {todayStats.live > 0
+                ? `${plural(todayStats.live, "class", "classes")} live now`
+                : todayStats.planned > 0
+                  ? "Institute live today"
+                  : `Last ${days} days overview`}
+            </span>
+
+            <h2 className="mt-3.5 text-2xl! font-semibold tracking-tight text-white sm:text-3xl!">
+              The Prime Step — Academic Pulse
+            </h2>
+            <p className="mt-1.5 max-w-[46ch] text-sm text-white/85 sm:text-base">
+              {kpis.studentsRequiringAttention > 0
+                ? `${plural(kpis.studentsRequiringAttention, "student")} need attention across ${plural(kpis.activeClassrooms, "active classroom")}.`
+                : `All ${plural(kpis.activeClassrooms, "active classroom")} and ${plural(kpis.activeTeachers, "teacher")} are running smoothly.`}
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <Link
+                href={heroCtaHref}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#312e81] shadow-xs transition-colors hover:bg-indigo-50 active:scale-[0.98]"
+              >
+                {heroCtaLabel}
+                <ArrowRight className="size-4" />
+              </Link>
+              <Link
+                href="/management/exams"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white/14 px-4 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/22 active:scale-[0.98]"
+              >
+                Exams
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 border-t border-white/20 pt-4 sm:block sm:min-w-[13rem] sm:space-y-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
+            <div>
+              <p className="num text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                {todayStats.planned > 0 ? `${todayStats.done} of ${todayStats.planned}` : `${kpis.activeClassrooms}`}
+              </p>
+              <p className="text-xs text-white/80 sm:text-sm">
+                {todayStats.planned > 0 ? "classes done today" : "active classrooms"}
+              </p>
+            </div>
+            <div>
+              <p className="num text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                {todayStats.marked > 0
+                  ? `${todayStats.present} of ${todayStats.marked}`
+                  : kpis.attendancePercent !== null
+                    ? `${kpis.attendancePercent}%`
+                    : `${kpis.activeStudents}`}
+              </p>
+              <p className="text-xs text-white/80 sm:text-sm">
+                {todayStats.marked > 0
+                  ? "students came today"
+                  : kpis.attendancePercent !== null
+                    ? `attendance (${days}d)`
+                    : "active students"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </HeroVibeCover>
 
       {/* Top-level 7 KPI Cards */}
       <section aria-label="Key performance indicators">
@@ -193,66 +274,108 @@ export function ManagerDashboardView({
             All active students are meeting attendance, exam, assignment, and learning-activity thresholds for the last {days} days.
           </Empty>
         ) : (
-          <TableWrap pin>
-            <thead>
-              <tr className="border-b border-line bg-sunken/60">
-                <th className={th}>Student</th>
-                <th className={th}>Batch & Teacher</th>
-                <th className={th}>Status</th>
-                <th className={th}>Specific Reasons</th>
-                <th className={th}>Attendance</th>
-                <th className={th}>Exam Avg</th>
-                <th className={th} aria-label="Action" />
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            {/* Mobile / iPhone Actionable Cards */}
+            <div className="space-y-2.5 md:hidden">
               {attentionStudents.map((s) => (
-                <tr key={s.id}>
-                  <td className={td}>
-                    <Link href={`/management/students/${s.id}`} className="flex items-center gap-3 hover:text-teal-700 dark:hover:text-teal-300">
-                      <Avatar name={s.name} photo={s.photo} className="size-8 text-xs" />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{s.name}</span>
-                        {s.rollNumber && <span className="block text-xs text-muted">{s.rollNumber}</span>}
-                      </span>
-                    </Link>
-                  </td>
-                  <td className={td}>
-                    <span className="block text-sm">{s.batchNames[0] ?? "—"}</span>
-                    <span className="block text-xs text-muted">{s.teacherNames[0] ?? "—"}</span>
-                  </td>
-                  <td className={td}>
+                <Link
+                  key={s.id}
+                  href={`/management/students/${s.id}`}
+                  className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-sunken"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar name={s.name} photo={s.photo} className="size-9 shrink-0 text-xs" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink">{s.name}</p>
+                        <p className="truncate text-xs text-muted">
+                          {s.batchNames[0] ?? "—"} · {s.teacherNames[0] ?? "—"}
+                        </p>
+                      </div>
+                    </div>
                     <AcademicStatusBadge status={s.status} />
-                  </td>
-                  <td className={td}>
-                    <ul className="space-y-0.5 text-xs">
-                      {s.signals.slice(0, 3).map((sig) => (
-                        <li
-                          key={sig.code}
-                          className={cx(
-                            sig.severity === "high" ? "font-medium text-danger" : "text-warn",
-                          )}
-                        >
-                          • {sig.label}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td className={td}>
-                    <MetricPct value={s.attendancePercent} />
-                  </td>
-                  <td className={td}>
-                    <MetricPct value={s.examAverage} warnAt={65} dangerAt={50} />
-                  </td>
-                  <td className={cx(td, "text-right")}>
-                    <Link href={`/management/students/${s.id}`} className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400">
-                      Inspect →
-                    </Link>
-                  </td>
-                </tr>
+                  </div>
+                  <ul className="mt-2.5 space-y-1 rounded-xl bg-danger-soft/50 px-3 py-2 text-xs">
+                    {s.signals.slice(0, 3).map((sig) => (
+                      <li key={sig.code} className={sig.severity === "high" ? "font-medium text-danger" : "text-warn"}>
+                        • {sig.label}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-2.5 flex items-center justify-between text-xs text-muted">
+                    <span className="num">
+                      Att: <strong className="text-ink">{s.attendancePercent !== null ? `${s.attendancePercent}%` : "—"}</strong> · Exam:{" "}
+                      <strong className="text-ink">{s.examAverage !== null ? `${s.examAverage}%` : "—"}</strong>
+                    </span>
+                    <span className="font-medium text-teal-700 dark:text-teal-400">Inspect →</span>
+                  </div>
+                </Link>
               ))}
-            </tbody>
-          </TableWrap>
+            </div>
+
+            <div className="hidden md:block">
+              <TableWrap pin>
+                <thead>
+                  <tr className="border-b border-line bg-sunken/60">
+                    <th className={th}>Student</th>
+                    <th className={th}>Batch & Teacher</th>
+                    <th className={th}>Status</th>
+                    <th className={th}>Specific Reasons</th>
+                    <th className={th}>Attendance</th>
+                    <th className={th}>Exam Avg</th>
+                    <th className={th} aria-label="Action" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {attentionStudents.map((s) => (
+                    <tr key={s.id}>
+                      <td className={td}>
+                        <Link href={`/management/students/${s.id}`} className="flex items-center gap-3 hover:text-teal-700 dark:hover:text-teal-300">
+                          <Avatar name={s.name} photo={s.photo} className="size-8 text-xs" />
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{s.name}</span>
+                            {s.rollNumber && <span className="block text-xs text-muted">{s.rollNumber}</span>}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className={td}>
+                        <span className="block text-sm">{s.batchNames[0] ?? "—"}</span>
+                        <span className="block text-xs text-muted">{s.teacherNames[0] ?? "—"}</span>
+                      </td>
+                      <td className={td}>
+                        <AcademicStatusBadge status={s.status} />
+                      </td>
+                      <td className={td}>
+                        <ul className="space-y-0.5 text-xs">
+                          {s.signals.slice(0, 3).map((sig) => (
+                            <li
+                              key={sig.code}
+                              className={cx(
+                                sig.severity === "high" ? "font-medium text-danger" : "text-warn",
+                              )}
+                            >
+                              • {sig.label}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className={td}>
+                        <MetricPct value={s.attendancePercent} />
+                      </td>
+                      <td className={td}>
+                        <MetricPct value={s.examAverage} warnAt={65} dangerAt={50} />
+                      </td>
+                      <td className={cx(td, "text-right")}>
+                        <Link href={`/management/students/${s.id}`} className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400">
+                          Inspect →
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableWrap>
+            </div>
+          </>
         )}
       </Section>
 
