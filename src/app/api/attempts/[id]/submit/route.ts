@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export async function POST(req: Request, { params }: RouteContext<"/api/attempts/[id]/submit">) {
   return api(async () => {
     refuseOtherSites(req);
-    const user = await requirePollingUser("student");
+    const user = await requirePollingUser("student", "fellowship");
     const id = zId.parse((await params).id);
     await submit(id, user, pulseSchema.parse(await req.json()));
     after(() => finishExam(id));

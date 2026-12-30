@@ -40,7 +40,7 @@ export async function saveExam(input: unknown) {
     if (rawEnd && rawEnd <= start) throw new UserError("The closing time must be after the opening time.");
     if (rawEnd && +rawEnd > +start + AUTO_CLOSE_MS) throw new UserError(`Exams and quizzes auto-close at most ${AUTO_CLOSE_HOURS} hours after opening.`);
     const end = rawEnd ?? new Date(+start + AUTO_CLOSE_MS);
-    if (d.examType === "classroom" && !batches.length) throw new UserError("Choose at least one class, or switch visibility to Every Student.");
+    if (d.examType === "classroom" && !batches.length) throw new UserError("Choose at least one class, or switch visibility to Everyone on CodeCitadel.");
     const classes = await Batch.find({ _id: { $in: batches }, ...(user.role !== "admin" && { teacherId: user.id }) }).select("name").lean();
     if (classes.length !== new Set(batches).size) throw new UserError("You can only assign exams to your own classes.");
     const existing = id ? await examForStaff(id, user) : null;
@@ -235,7 +235,7 @@ export async function generateWithAi(input: unknown) {
 
 /* ---- Taking and supervising ---- */
 export async function beginAttempt(input: unknown) {
-  return run<z.ZodObject<{ examId: typeof zId; deviceId: z.ZodString }>, Paper>(["student"], z.object({ examId: zId, deviceId: z.string().min(8).max(64) }), input,
+  return run<z.ZodObject<{ examId: typeof zId; deviceId: z.ZodString }>, Paper>(["student", "fellowship"], z.object({ examId: zId, deviceId: z.string().min(8).max(64) }), input,
     async ({ examId, deviceId }, user) => ({ data: await openAttempt(examId, user, deviceId) }));
 }
 export async function superviseAttempt(input: unknown) {
@@ -275,5 +275,5 @@ export async function markAnswer(input: unknown) {
 }
 /** Begins writing exam feedback and returns at once. The page keeps checking until it is ready. */
 export async function startFeedback(input: unknown) {
-  return run(["student"], z.object({ attemptId: zId }), input, async ({ attemptId }, user) => { await beginFeedback(attemptId, user); });
+  return run(["student", "fellowship"], z.object({ attemptId: zId }), input, async ({ attemptId }, user) => { await beginFeedback(attemptId, user); });
 }

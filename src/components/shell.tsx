@@ -30,7 +30,7 @@ const MOVES = new Map<Icon, CSSProperties>(([[UsersRound, "i-beat"], [Crystal, "
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
     ["", [TALK, NEWS, ["/community/groups", "Groups", Users], ["/community/activity", "Activity", Bulb], MAIL]],
-    ["Learn", [AETHRIA, COURSES, NOTES, PRACTICE, IDEAS]],
+    ["Learn", [EXAMS, AETHRIA, COURSES, NOTES, PRACTICE, IDEAS]],
   ],
   tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],

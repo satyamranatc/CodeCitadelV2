@@ -133,15 +133,14 @@ describe("exam visibility & access control", () => {
     expect(canStudentAccessExam(classroomExam, { batchIds: [batch1], followingIds: [], teacherIdsOfBatches: [teacherA] })).toBe(true);
     expect(canStudentAccessExam(classroomExam, { batchIds: [batch2], followingIds: [teacherA], teacherIdsOfBatches: [teacherA] })).toBe(false);
   });
-  it("allows Every Student exams only to followers or students in any of that teacher's classrooms", () => {
-    // Unconnected student cannot access via ID or API
-    expect(canStudentAccessExam(openExam, { batchIds: [batch2], followingIds: [], teacherIdsOfBatches: [teacherB] })).toBe(false);
+  it("allows open exams to anyone on CodeCitadel even without following the teacher or joining their classroom", () => {
+    // Unconnected user who neither follows the teacher nor belongs to their classroom can access
+    expect(canStudentAccessExam(openExam, { batchIds: [], followingIds: [], teacherIdsOfBatches: [] })).toBe(true);
+    expect(canStudentAccessExam(openExam, { batchIds: [batch2], followingIds: [], teacherIdsOfBatches: [teacherB] })).toBe(true);
     // Community follower can access
     expect(canStudentAccessExam(openExam, { batchIds: [], followingIds: [teacherA], teacherIdsOfBatches: [] })).toBe(true);
-    // Student in any classroom managed by teacherA can access
-    expect(canStudentAccessExam(openExam, { batchIds: [batch2], followingIds: [], teacherIdsOfBatches: [teacherA] })).toBe(true);
-    // Cannot access another teacher's Every Student exam
-    expect(canStudentAccessExam(otherTeacherOpen, { batchIds: [batch1], followingIds: [teacherA], teacherIdsOfBatches: [teacherA] })).toBe(false);
+    // Another teacher's open exam is also visible to everyone on CodeCitadel
+    expect(canStudentAccessExam(otherTeacherOpen, { batchIds: [batch1], followingIds: [teacherA], teacherIdsOfBatches: [teacherA] })).toBe(true);
   });
   it("keeps platform self-practice progressive exams accessible to all learners", () => {
     expect(canStudentAccessExam(selfPracticeExam, { batchIds: [], followingIds: [], teacherIdsOfBatches: [] })).toBe(true);

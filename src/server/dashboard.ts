@@ -7,33 +7,26 @@ import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveR
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
 import { listClasses } from "./classes";
-import { classesOf, memberOf } from "./once";
+import { classesOf } from "./once";
 import { classesTaught, examsTaught } from "./taught";
 
 /** How long classmates share the lists that are the same for all of them. A new exam or assignment is on their home within this time. */
 export const SHARED_MS = 10_000;
 
 export async function examsForStudent(user: ReadyUser) {
-  const [mine, member, attempts] = await Promise.all([
+  const [mine, attempts] = await Promise.all([
     classesOf(user.id),
-    memberOf(user.id),
     Attempt.find({ studentId: user.id }).select("-answers").lean<AttemptDoc[]>(),
   ]);
   const batchIds = mine.map((b) => b._id);
-  const connectedTeacherIds = [
-    ...new Set([
-      ...mine.map((b) => String(b.teacherId)),
-      ...(member?.following ?? []).map(String),
-    ]),
-  ];
   // The key says exactly what is asked for, so classmates share one read and leaving a class shows at once.
-  const exams = await cached(`exams:${batchIds.map(String).sort().join()}:${connectedTeacherIds.sort().join()}`, SHARED_MS, () =>
+  const exams = await cached(`exams:${batchIds.map(String).sort().join()}`, SHARED_MS, () =>
     Exam.find({
       status: { $in: ["published", "expired"] },
       $or: [
         { selfPractice: true },
+        { examType: "open" as const },
         ...(batchIds.length ? [{ examType: "classroom" as const, batches: { $in: batchIds } }] : []),
-        ...(connectedTeacherIds.length ? [{ examType: "open" as const, teacherId: { $in: connectedTeacherIds } }] : []),
       ],
     })
       .sort({ startDate: -1 })

@@ -38,28 +38,20 @@ export const isOverdue = (deadline: number, now = Date.now()) => now > deadline 
 export const attemptsAllowed = (exam: { maxAttempts?: number }) => exam.maxAttempts || Infinity;
 
 /**
- * Backend access rule for whether a student can view/attempt an exam:
- * - Drafts are never visible to students.
- * - Platform self-practice progressive levels are open to all learners.
+ * Backend access rule for whether a user on CodeCitadel can view/attempt an exam:
+ * - Drafts are never visible to non-staff.
+ * - Platform self-practice progressive levels are open to everyone.
+ * - "open" (Everyone on CodeCitadel): open to anyone signed into CodeCitadel, even if they don't follow the teacher.
  * - "classroom" (Classroom Only): student must be enrolled in one of `exam.batches`.
- * - "open" (Every Student): student must either follow `exam.teacherId` on Community
- *   OR be enrolled in at least one classroom managed by `exam.teacherId`.
  */
 export function canStudentAccessExam(
   exam: { status: string; examType: "classroom" | "open"; teacherId: unknown; batches?: unknown[]; selfPractice?: boolean },
-  access: { batchIds: Iterable<string>; followingIds: Iterable<string>; teacherIdsOfBatches: Iterable<string> },
+  access: { batchIds: Iterable<string>; followingIds?: Iterable<string>; teacherIdsOfBatches?: Iterable<string> },
 ): boolean {
   if (exam.status === "draft") return false;
-  if (exam.selfPractice) return true;
-  if (exam.examType === "classroom") {
-    const mine = new Set(access.batchIds);
-    return (exam.batches ?? []).some((b) => mine.has(String(b)));
-  }
-  const teacherId = String(exam.teacherId);
-  const following = new Set(access.followingIds);
-  if (following.has(teacherId)) return true;
-  const teachers = new Set(access.teacherIdsOfBatches);
-  return teachers.has(teacherId);
+  if (exam.selfPractice || exam.examType === "open") return true;
+  const mine = new Set(access.batchIds);
+  return (exam.batches ?? []).some((b) => mine.has(String(b)));
 }
 
 /** `writing` is worked out just before asking: a classmate is still inside their own time. `answersOpen` means the teacher opened the results anyway. */

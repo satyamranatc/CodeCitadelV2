@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { ManagementExams } from "@/components/management-dashboard";
 import { RoadArt } from "@/components/roadmap-art";
@@ -57,7 +56,6 @@ async function staffLines(user: ReadyUser, self: boolean): Promise<Line[]> {
 /** Two halves: what a teacher sets for a class, and five levels in every subject that anyone can take when they like. */
 export default async function Exams({ searchParams }: PageProps<"/exams">) {
   const user = await requirePageUser(), sp = await searchParams, self = sp.tab === "self", subject = typeof sp.subject === "string" ? sp.subject.trim().slice(0, 100) : "";
-  if (user.role === "fellowship") redirect("/community");
   // Management reads how exams go, teacher by teacher. The papers belong to the teachers.
   if (isManagementRole(user.role) && !can(user, "exams:manage")) return <ManagementExams teacher={typeof sp.teacher === "string" ? sp.teacher : ""} cls={typeof sp.class === "string" ? sp.class : ""} />;
   await connectDb();
