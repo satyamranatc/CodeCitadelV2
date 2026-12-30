@@ -70,6 +70,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
           {coding && ans.submittedCode && <><h3 className="mt-5 mb-2">{staff ? "Submitted code" : "Your code"}</h3><pre className="code-block max-h-96 overflow-y-auto">{ans.submittedCode}</pre></>}
           {ans.aiFeedback && <div className="mt-4"><h3 className="mb-1">Feedback{ans.gradedBy === "ai" && <span className="font-normal text-muted"> (marked by AI{staff ? ", you can change it" : ""})</span>}</h3><p className="prose-text">{ans.aiFeedback}</p></div>}
           {showKey && q.explanation && <div className="mt-4 rounded-xl bg-sunken p-4"><h3 className="mb-1">Why</h3>{coding ? <pre className="code-block">{q.explanation}</pre> : <p className="prose-text ">{q.explanation}</p>}</div>}
+          {staff && ans.needsReview && ans.unsure && <p className="mt-4 rounded-xl bg-sunken p-4">The AI wanted to give more marks than its own tests support, so nothing was saved. Please mark this one yourself.</p>}
           {staff && !r.archived && coding && !skipped && <MarkAnswer attemptId={id} questionId={String(q._id)} max={q.marks} marks={ans.marksEarned} feedback={ans.aiFeedback ?? ""} />}
         </Panel></li>;
       })}</Answers>

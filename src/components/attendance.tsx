@@ -1,11 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { grouped, isAttended, MARKS, SESSION_KINDS, slotProblem, WEEKDAYS, type Mark, type SessionKind, type Slot } from "@/lib/attendance";
-import { plural } from "@/lib/format";
-import { clearAttendance, markNoClass, saveAttendance, saveTimings } from "@/server/actions/attendance";
+import { fmtTimeShort, plural } from "@/lib/format";
+import { clearAttendance, markNoClass, saveAttendance, saveTimings, setAutoRoll } from "@/server/actions/attendance";
 import { ActionButton, Modal, useAction } from "./client";
-import { Check, X } from "./icons";
+import { Check, Clock, X } from "./icons";
 import { Avatar, Button, cx, Panel } from "./ui";
 
 type Group = { days: number[]; start: string; end: string };
@@ -34,6 +34,29 @@ export function TimingsForm({ id, slots }: { id: string; slots: Slot[] }) {
   );
 }
 
+/** Whether attendance takes itself. Saved the moment it is changed. */
+export function AutoRollSwitch({ id, on: saved }: { id: string; on: boolean }) {
+  const { pending, run } = useAction(), [on, setOn] = useState(saved);
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={pending} onClick={() => { const next = !on; setOn(next); run(async () => { const r = await setAutoRoll({ id, on: next }); if (!r.ok) setOn(!next); return r; }); }} className="mt-5 flex w-full cursor-pointer items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left sm:p-5">
+      <span className="min-w-0 flex-1"><strong className="block font-semibold">Attendance takes itself</strong><span className="mt-0.5 block text-sm text-muted">Ten minutes after the class starts, each student gets a card and taps once, in the room or online. Ten minutes later it closes, and whoever didn&rsquo;t answer is marked absent. You can change every mark.</span></span>
+      <span aria-hidden className={cx("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", on ? "bg-brand" : "bg-line-strong")}><span className={cx("absolute top-1 left-1 size-5 rounded-full bg-white shadow-sm transition-transform duration-200", on && "translate-x-5")} /></span>
+    </button>
+  );
+}
+
+/** What attendance does by itself today, above the register. While the card is up the page looks again now and then, so the names fill in as they tap. */
+export function AutoRollNote({ auto }: { auto: { state: "waiting" | "open"; at: number; marked: number; of: number } }) {
+  const router = useRouter(), open = auto.state === "open", at = fmtTimeShort(auto.at);
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) router.refresh(); }, open ? 15_000 : 60_000); return () => clearInterval(t); }, [router, open]);
+  return (
+    <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-brand-pale bg-brand-soft p-4 sm:px-5">
+      {open ? <span className="mt-2 text-brand-strong"><span aria-hidden className="block size-2 animate-[pulse-dot_1.6s_infinite] rounded-full bg-current" /></span> : <Clock className="mt-0.5 size-5 shrink-0 text-brand-strong" aria-hidden />}
+      <p className="min-w-0 flex-1 leading-snug"><strong className="num block font-semibold">{open ? `Open now: ${auto.marked} of ${auto.of} here` : `Attendance starts by itself at ${at}`}</strong><span className="text-sm">{open ? `Your students are marking themselves. It closes at ${at}, and whoever didn’t answer is marked absent.` : "Students in the room and online mark themselves with one tap. You don’t have to do anything."}</span></p>
+    </div>
+  );
+}
+
 const ON: Record<Mark, string> = {
   offline: "bg-brand text-on-brand",
   online: "bg-[#0369a1] text-white",
@@ -47,7 +70,9 @@ export interface RegisterStudent { id: string; name: string; photo?: string; rol
 export function RegisterForm({ id, day, when, students, taken, held, kind: initialKind = "class", note }: { id: string; day: string; when: string; students: RegisterStudent[]; taken: boolean; held: boolean; kind?: SessionKind; note: string }) {
   const router = useRouter(), { pending, run } = useAction();
   const [kind, setKind] = useState<SessionKind>(initialKind);
-  const [marks, setMarks] = useState<Record<string, Mark | null>>(() => Object.fromEntries(students.map((s) => [s.id, s.mark === "present" ? "offline" : s.mark]))), [dirty, setDirty] = useState(!taken);
+  const saved = Object.fromEntries(students.map((s) => [s.id, s.mark === "present" ? "offline" : s.mark])) as Record<string, Mark | null>;
+  // Somebody who had no mark yet may tap while this is open, so an empty place is filled from what is saved by now.
+  const [own, setMarks] = useState(saved), marks: Record<string, Mark | null> = Object.fromEntries(students.map((s) => [s.id, own[s.id] ?? saved[s.id] ?? null])), [dirty, setDirty] = useState(!taken);
   const set = (next: Record<string, Mark | null>) => { setMarks(next); setDirty(true); };
   const changeKind = (next: SessionKind) => { setKind(next); setDirty(true); };
   const count = (m: Mark) => students.filter((s) => marks[s.id] === m).length;

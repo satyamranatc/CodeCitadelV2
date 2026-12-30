@@ -82,7 +82,7 @@ export const Batch = model<T.BatchDoc>("Batch", new Schema({
   })],
   // new
   section: String, room: String, description: String, archivedAt: Date, studentsCanComment: Boolean,
-  slots: { type: [new Schema({ day: Number, start: String, end: String }, noId)], default: undefined },
+  slots: { type: [new Schema({ day: Number, start: String, end: String }, noId)], default: undefined }, autoRoll: Boolean,
   googleMeet: {
     type: new Schema({
       provider: str("google-meet"),
@@ -202,7 +202,7 @@ const attemptFields = {
     submittedCode: { type: String, default: null }, testCaseResults: [testResult],
     isCorrect: { type: Boolean, default: false }, marksEarned: num(), aiFeedback: str(),
     markedForReview: { type: Boolean, default: false }, timeTaken: num(),
-    needsReview: Boolean, gradedBy: String, // new
+    needsReview: Boolean, gradedBy: String, unsure: Boolean, // new
   }, noId)],
   score: num(), totalMarks: num(), percentage: num(), correctCount: num(), wrongCount: num(),
   skippedCount: num(), timeTaken: num(),
@@ -222,11 +222,13 @@ export const MonitorEvent = model<T.MonitorEventDoc>("MonitorEvent", new Schema(
   durationMs: num(), detail: str(),
 }));
 
+/** One tap on the attendance card. */
+const tapped = new Schema({ student: Ref, at: Date, how: { type: String, enum: ["offline", "online"] } }, noId);
 export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   batch: ref("Batch"), teacher: ref("User"), title: str("Live class"),
   status: { type: String, enum: ["live", "ended"], default: "live" },
   startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
-  lastActivityAt: { type: Date, default: Date.now }, endReason: str(),
+  lastActivityAt: { type: Date, default: Date.now }, endReason: str(), emptyAt: Date,
   attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
   meetingProvider: { type: String, enum: ["citadel", "google-meet"], default: "citadel" },
   direct: Boolean,
@@ -243,8 +245,12 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
     source: str("google-meet"),
   }, noId)],
   lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date, signals: Number,
-  roll: { type: new Schema({ key: String, by: Ref, openedAt: Date, closedAt: { type: Date, default: null }, marks: [new Schema({ student: Ref, at: Date, how: { type: String, enum: ["offline", "online"] } }, noId)], shut: [Ref] }, noId) },
+  roll: { type: new Schema({ key: String, by: Ref, openedAt: Date, closedAt: { type: Date, default: null }, until: Date, marks: [tapped], shut: [Ref] }, noId) }, rollDue: Date,
 }, timestamps));
+export const AutoRoll = model<T.AutoRollDoc>("AutoRoll", new Schema({
+  _id: String, batch: ref("Batch"), status: { type: String, enum: ["waiting", "open", "done", "off"], default: "waiting" }, at: Date, session: { type: Ref, default: null },
+  key: str(), openedAt: Date, marks: [tapped], shut: [Ref], claimedAt: Date,
+}), "autorolls");
 export const LiveMessage = model<T.LiveMessageDoc>("LiveMessage", new Schema({ _id: String, by: ref("User"), name: str(), staff: Boolean, text: str(), at: Date }), "livemessages");
 
 export const LiveSignal = model<Omit<Signal, "at"> & { _id: string; at: Date }>("LiveSignal", new Schema({ _id: String, from: String, to: String, kind: String, sdp: str(), at: Date, re: String, name: String, staff: Boolean }), "livesignals");
@@ -336,7 +342,7 @@ export const Submission = model<T.SubmissionDoc>("Submission", new Schema({
   turnedInAt: { type: Date, default: null }, late: { type: Boolean, default: false },
   grade: { type: Number, default: null }, feedback: str(), returnedAt: { type: Date, default: null },
   check: { type: new Schema({ rows: [new Schema({ pass: Boolean, hidden: Boolean, input: str(), expected: str(), got: str(), err: str(), ended: String, worth: Number }, { _id: false })], passed: Number, total: Number, marks: { type: Number, default: null }, at: Date }, { _id: false }) },
-  aiReview: { type: new Schema({ marks: num(), maxMarks: num(), summary: str(), strengths: [String], improvements: [String], criteriaScores: [new Schema({ name: str(), score: num(), max: num(), note: str() }, noId)], at: Date }, noId), default: null },
+  aiReview: { type: new Schema({ marks: num(), maxMarks: num(), summary: str(), strengths: [String], improvements: [String], criteriaScores: [new Schema({ name: str(), score: num(), max: num(), note: str() }, noId)], at: Date }, noId), default: null }, noLook: Boolean,
   auto: Boolean,
 }, timestamps), "classworksubmissions");
 

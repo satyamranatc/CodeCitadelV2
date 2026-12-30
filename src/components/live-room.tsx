@@ -111,11 +111,13 @@ function useLive(classId: string, me: string, canTeach: boolean, initial: LiveSt
 
 /** Left alone, each failed look waits twice as long as the one before, up to many minutes, and the class would start without the student. */
 const LOBBY_RETRY_MS = 4000;
-/** Before a class: the teacher starts it, and students wait. Both go to the room the moment it is live. */
-export function LiveLobby({ classId, teacherName, subject, schedule, video, canTeach, archived }: { classId: string; teacherName: string; /** The names of the class and what it teaches, for the quizzes. */ subject: string; schedule: string; /** Whether there is video as well as questions and the lab. */ video: boolean; canTeach: boolean; archived: boolean }) {
-  const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000, onErrorRetry: (_err, _key, _config, again, o) => void setTimeout(() => void again(o), LOBBY_RETRY_MS) }), live = data?.live;
-  useEffect(() => { if (live) router.replace(`/live/${classId}`); }, [live, classId, router]);
-  if (!canTeach && !archived) return <WaitingRoom teacherName={teacherName} schedule={schedule} subject={subject} />;
+/** Before a class: the teacher starts it, and students wait. */
+export function LiveLobby({ classId, teacherName, subject, schedule, begins = null, video, canTeach, archived }: { classId: string; teacherName: string; /** The names of the class and what it teaches, for the quizzes. */ subject: string; schedule: string; /** When today's class starts, if it is still to come or on now. */ begins?: number | null; /** Whether there is video as well as questions and the lab. */ video: boolean; canTeach: boolean; archived: boolean }) {
+  const router = useRouter(), { data, mutate } = useSWR(`/api/live/${classId}`, fetcher, { refreshInterval: 10_000, refreshWhenHidden: !canTeach, onErrorRetry: (_err, _key, _config, again, o) => void setTimeout(() => void again(o), LOBBY_RETRY_MS) }), live = data?.live;
+  // The teacher goes in. A student gets a button in the waiting room: somebody may be sitting in the classroom, only looking around.
+  const waits = !canTeach && !archived;
+  useEffect(() => { if (live && !waits) router.replace(`/live/${classId}`); }, [live, waits, classId, router]);
+  if (waits) return <WaitingRoom classId={classId} live={Boolean(live)} begins={begins} teacherName={teacherName} schedule={schedule} subject={subject} />;
   return (
     <Panel className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
       <RoadArt name="editor" className="size-20 shrink-0 sm:size-28" />
@@ -156,16 +158,15 @@ export function LiveRoom({
   const { data, error, mutate, shared, peers } = useLive(classId, me, canTeach, initial), { nudge } = peers;
   // Also tells the teacher's screen directly, in case the two are on different servers.
   const refresh = useCallback(() => { if (!canTeach) nudge(); return mutate(); }, [mutate, nudge, canTeach]);
-  const [tab, setTab] = useState<LiveTab>(first), joining = useRef(""), room = data.live ? data : null;
+  const [tab, setTab] = useState<LiveTab>(first), room = data.live ? data : null, { pending: joining, run: joins } = useAction();
+  // Opening the page is only looking around: somebody may be sitting in the classroom. Joining is a button, and from then on they are in, also after a reload.
+  // Another server may still say "not joined" for a second, which must not take the video away again.
+  const [came, setCame] = useState(""), inside = canTeach || Boolean(room && (room.joined || came === room.id));
+  if (room?.joined && came !== room.id) setCame(room.id);
   const last = room?.messages.findLast((m) => !m.mine)?.id ?? "", current = room?.activities.find((a) => a.open)?.id ?? "";
   // What was already there when Class was last on screen. Anything else gets a dot while another tab is open.
   const [read, setRead] = useState({ last, current });
   if (tab === "discussion" && (read.last !== last || read.current !== current)) setRead({ last, current });
-  useEffect(() => {
-    if (!room || canTeach || room.joined || joining.current === room.id) return;
-    joining.current = room.id; // opening the page is joining, so nobody forgets to press a button
-    void joinLive({ id: classId }).then(() => mutate());
-  }, [room, canTeach, classId, mutate]);
   // Messages from others that came in while the chat was out of sight.
   const messages = room?.messages, theirs = messages?.filter((m) => !m.mine) ?? [], unread = tab === "discussion" ? 0 : theirs.length - 1 - theirs.findIndex((m) => m.id === read.last), heard = useRef(theirs.at(-1)?.at ?? 0), [wanted, setWanted] = useState(0);
   useEffect(() => { setUnread(unread); return () => setUnread(0); }, [unread]);
@@ -179,7 +180,7 @@ export function LiveRoom({
   const go = useCallback((t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); }, [classId]);
   // The video belongs to the whole site (live-dock.tsx). This page starts it and gives it a place, and it goes on when the page is left.
   const video = useLiveVideo(), session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
-  useEffect(() => { if (!session) closeLive(); else if (livekitReady) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct, records }); }, [session, livekitReady, classId, className, canTeach, me, starter, direct, records]);
+  useEffect(() => { if (!session) closeLive(); else if (livekitReady && inside) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct, records }); }, [session, livekitReady, inside, classId, className, canTeach, me, starter, direct, records]);
   useEffect(() => { setPage({ back: () => go("screen"), chat: () => { setWanted((n) => n + 1); go("discussion"); }, told: () => void mutate() }); return () => setPage(null); }, [go, mutate]);
 
   // The teacher's screen has the whole window, on anything but a phone held upright: there it is as wide as it can be already.
@@ -218,10 +219,14 @@ export function LiveRoom({
       {!canTeach && <RollCall asks={room.roll?.open ? [{ key: room.roll.key, classId, className }] : []} refresh={refresh} />}
       {!canTeach && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || room.activities.some((a) => a.open && !a.mine)} aloud={livekitReady && video.state === "on"} />}
       <main id="main" className="min-h-0 flex-1">
-        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{tab === "screen" && <Slot />}</div>}
+        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{!inside ? <Outside className={className} /> : tab === "screen" && <Slot />}</div>}
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} wanted={wanted} refresh={refresh} /></div>
         <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
       </main>
+      {!inside && <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+        <p className="min-w-0 flex-1 basis-64 leading-snug"><strong className="block font-semibold">You’re only looking around</strong><span className="text-sm text-muted">Join to see and hear the class. You’re marked online then.</span></p>
+        <Button disabled={joining} onClick={() => joins(() => joinLive({ id: classId }), () => void mutate())} className="min-h-12! max-sm:w-full sm:px-7!"><Video aria-hidden />{joining ? "Joining" : "Join class"}</Button>
+      </div>}
     </div>
   );
 }
@@ -253,6 +258,14 @@ function useQuiet(on: boolean) {
   }, [on]);
   return on && quiet;
 }
+/** In place of the video for a student who hasn't joined. The button is in the bar at the bottom, on every tab. */
+const Outside = ({ className }: { className: string }) => (
+  <div className="grid h-full place-items-center overflow-y-auto bg-linear-to-b from-brand-soft to-bg px-6 py-8 text-center">
+    <div className="max-w-md"><RoadArt name="editor" className="mx-auto size-28 short:hidden" /><h2 className="mt-4 text-2xl text-balance">{className} is live</h2>
+      <p className="mt-2 text-muted">At home? Press Join class below, and your teacher’s screen and voice open here.</p>
+      <p className="mt-2 text-muted">In the classroom? You don’t have to join. Look at the questions and the lab as you like. Nothing is marked.</p></div>
+  </div>
+);
 /** Where the video goes while the Screen tab is open. */
 function Slot() { return <div ref={(el) => { setSlot(el); return () => setSlot(null); }} className="size-full" />; }
 const Switch = ({ label, on, onClick, children }: { label: string; on: boolean; onClick: () => void; children: React.ReactNode }) =>

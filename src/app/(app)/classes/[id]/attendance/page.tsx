@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DayPicker, RegisterForm } from "@/components/attendance";
+import { AutoRollNote, DayPicker, RegisterForm } from "@/components/attendance";
 import { CsvButton } from "@/components/csv-button";
 import { FileButtons } from "@/components/file-buttons";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
@@ -9,6 +9,7 @@ import { addDays, atNoon, BACK_DAYS, isDay, LOW, needsCall, slotsOn, span, type 
 import { dayKey, dayParts, fmtDay, plural } from "@/lib/format";
 import { requirePageUser } from "@/lib/session";
 import { classAttendance, myAttendance, registerFor } from "@/server/attendance";
+import { autoRollToday } from "@/server/auto-roll";
 import { classForPage, type ClassDoc } from "@/server/classes";
 export const metadata: Metadata = { title: "Attendance" };
 const LABEL: Record<Mark, [string, "brand" | "gold" | "warn" | "danger" | "neutral"]> = {
@@ -31,7 +32,7 @@ export default async function Attendance({ params, searchParams }: PageProps<"/c
 async function Taking({ id, batch, today, first, day }: { id: string; batch: ClassDoc; today: string; first: string; day: string }) {
   const base = `/classes/${id}/attendance`, slots = batch.slots ?? [];
   if (!batch.students.length) return <Empty title="No students yet" action={<LinkButton href={`/classes/${id}/people`}>Add students</LinkButton>}>Once students join, you can take attendance here.</Empty>;
-  const [register, all] = await Promise.all([registerFor(batch, day), classAttendance(batch)]);
+  const [register, all, auto] = await Promise.all([registerFor(batch, day), classAttendance(batch), day === today ? autoRollToday(batch) : null]);
   const p = dayParts(atNoon(day)), time = slotsOn(slots, day), held = all.days.filter((d) => d.held && d.of).slice(-24), when = day === today ? "today" : `on ${fmtDay(atNoon(day))}`;
   // With timings set, the arrows skip the days this class never meets, unless attendance was taken then.
   const known = new Set(all.days.map((d) => d.day)), meets = (d: string) => !slots.length || d === today || known.has(d) || slotsOn(slots, d).length > 0;
@@ -47,7 +48,8 @@ async function Taking({ id, batch, today, first, day }: { id: string; batch: Cla
           {arrow(step(1), "Later day", false)}
           <span className="max-sm:hidden sm:ml-auto"><DayPicker base={base} day={day} min={first} max={today} /></span>
         </div>
-        <RegisterForm key={`${day}${register.taken}${register.held}${register.kind}`} id={id} day={day} when={when} students={register.students} taken={register.taken} held={register.held} kind={register.kind} note={register.note} />
+        {auto && <AutoRollNote auto={auto} />}
+        <RegisterForm key={`${day}${register.taken}${register.held}${register.kind}${auto?.state === "open"}`} id={id} day={day} when={when} students={auto?.state === "open" && !register.taken ? register.students.map((x) => ({ ...x, mark: null })) : register.students} taken={register.taken} held={register.held} kind={register.kind} note={register.note} />
         <p className="mt-4 flex items-center justify-between gap-3 text-muted sm:hidden">Go to another date<DayPicker base={base} day={day} min={first} max={today} /></p>
       </section>
       {held.length > 0 && <Section title="So far" end={<div className="flex flex-wrap gap-2"><FileButtons cls={id} csv={false} /><CsvButton name={`${batch.name} attendance`} rows={all.students.map((s) => ({ Student: s.name, "Roll number": s.roll, "Attendance %": s.percent ?? "", Offline: s.offline, Online: s.online, Absent: s.absent, Off: s.off, ...Object.fromEntries(all.days.filter((d) => d.held).map((d) => [`${d.day} (${d.kind === "test" ? "Test" : "Class"})`, s.marks[d.day] ?? ""])) }))} /></div>}>

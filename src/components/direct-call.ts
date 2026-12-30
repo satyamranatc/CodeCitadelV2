@@ -6,7 +6,7 @@ import { wakeEncoder, canWatch, ScreenReceiver, ScreenSender, streamPicture } fr
 
 /** Someone watching, as the teacher's browser knows them. */
 interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout>; /** Runs out when this try has taken too long. */ wait?: ReturnType<typeof setTimeout>; cheerAt?: number }
-export type CallNews = Pick<Call, "state" | "why" | "slow" | "weak" | "tiles" | "silent" | "own" | "filmed">;
+export type CallNews = Pick<Call, "state" | "why" | "slow" | "alone" | "weak" | "tiles" | "silent" | "own" | "filmed">;
 interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; /** The screen went away without the button here being pressed. */ stopped: (why: string) => void; cheer: (k: Cheer, name: string) => void; joined: () => void }
 
 const GATHER_MS = 1500, GIVE_UP_MS = 25_000, ROUTE_MS = 15_000, /** People breathe between words. Without this, a name would blink. */ BREATH_MS = 1200, POST_MS = 8000, LATE_MS = 5000, TALK = 0.02;
@@ -14,6 +14,8 @@ const GATHER_MS = 1500, GIVE_UP_MS = 25_000, ROUTE_MS = 15_000, /** People breat
 const SILENT_MS = 12_000, LOOK_MS = 4000;
 /** After this a student gets a button to start over, and the step they are on is written down. */
 const SLOW_MS = 10_000;
+/** A teacher who is there answers sooner than this. After a few tries without an answer nobody is there either. */
+const ALONE_MS = 2500, ALONE_TRIES = 4;
 /** More than this waiting to go out means the picture is falling behind the voice. */
 const FULL = 500_000, EMPTY = 64_000;
 const ENDED = "The live class has ended.";
@@ -48,7 +50,7 @@ export function directCall(o: Setup) {
     const from = host ? o.me : up?.id;
     const tiles: Tile[] = people.map((p) => ({ ...p, me: p.id === o.me, cam: null, screen: p.id !== from ? null : host ? ownScreen : receiver?.show ? receiver.picture : null }));
     tiles.sort((a, b) => Number(b.teacher) - Number(a.teacher) || a.name.localeCompare(b.name));
-    o.news({ state, why, slow: !told && Date.now() - began > SLOW_MS, weak, silent, tiles, filmed: film, own: state === "off" ? SENDS_NOTHING : { screen: sender?.track ?? null, noise: screenSound?.mediaStream.getAudioTracks()[0] ?? null, mic: micTrack } });
+    o.news({ state, why, slow: !told && Date.now() - began > SLOW_MS, alone: !host && state === "connecting" && Date.now() - began > ALONE_MS && (joinStep === "teacher" || (joinStep === "answer" && tries >= ALONE_TRIES)), weak, silent, tiles, filmed: film, own: state === "off" ? SENDS_NOTHING : { screen: sender?.track ?? null, noise: screenSound?.mediaStream.getAudioTracks()[0] ?? null, mic: micTrack } });
   };
   const sync = () => { if (!drawing && !over) drawing = setTimeout(draw, 80); };
   const set = (s: CallNews["state"], text = "") => { state = s; why = text; sync(); };
@@ -275,6 +277,7 @@ export function directCall(o: Setup) {
   const waited = () => Math.round((Date.now() - began) / 1000);
   const slowed = (step: JoinStep) => { if (slowAt.has(step)) return; slowAt.add(step); tellSlow(o.classId, step, tries, waited()); };
   /** Nobody waits on something that has died: a silent stream is opened again, and until it speaks the server is asked instead. */
+  if (!host) setTimeout(sync, ALONE_MS + 50);
   const care = setInterval(() => {
     if (over) return;
     if (events && Date.now() - heardAt > SILENT_MS) { events.close(); events = null; deaf = true; slowed("stream"); listen(); }

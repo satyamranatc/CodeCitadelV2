@@ -9,19 +9,15 @@
 export const ROLES = ["fellowship", "tester", "student", "teacher", "management", "management_plus", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Each of these is asked for somewhere. One that nothing asks for would look like a lock and hold nothing, so add it here only together with the check. */
 export const PERMISSIONS = [
-  "classes:attend",
   "classes:manage",
   "exams:manage",
-  "reports:view:own",
   "reports:view:assigned",
   "reports:view:institute",
   "announcements:class",
   "announcements:official",
-  "events:manage",
   "courses:manage",
-  "notes:manage",
-  "subjects:manage",
   "certificates:manage",
   "users:manage:limited",
   "users:manage",
@@ -88,18 +84,13 @@ export const ROLE_META: Record<Role, RoleMeta> = {
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
-  "classes:attend": "Attend classes",
   "classes:manage": "Manage classrooms & batches",
   "exams:manage": "Create & manage exams",
-  "reports:view:own": "View own reports",
   "reports:view:assigned": "View assigned student reports",
   "reports:view:institute": "View institute-wide reports",
   "announcements:class": "Post class announcements",
   "announcements:official": "Publish official announcements",
-  "events:manage": "Manage events & notifications",
   "courses:manage": "Create & manage courses",
-  "notes:manage": "Manage global notes & study material",
-  "subjects:manage": "Manage subjects & syllabus",
   "certificates:manage": "Issue & manage certificates",
   "users:manage:limited": "Approve educators & view people",
   "users:manage": "Full user & role management",
@@ -108,42 +99,28 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   fellowship: [],
-  tester: [
-    "classes:attend",
-    "reports:view:own",
-  ],
-  student: [
-    "classes:attend",
-    "reports:view:own",
-  ],
+  tester: [],
+  student: [],
   teacher: [
-    "classes:attend",
     "classes:manage",
     "exams:manage",
-    "reports:view:own",
     "reports:view:assigned",
     "announcements:class",
   ],
   management: [
-    "classes:attend",
     "classes:manage",
-    "reports:view:own",
     "reports:view:assigned",
     "reports:view:institute",
     "announcements:class",
     "announcements:official",
-    "events:manage",
     "users:manage:limited",
   ],
   management_plus: [
-    "classes:attend",
     "classes:manage",
-    "reports:view:own",
     "reports:view:assigned",
     "reports:view:institute",
     "announcements:class",
     "announcements:official",
-    "events:manage",
     "users:manage:limited",
   ],
   admin: [...PERMISSIONS],

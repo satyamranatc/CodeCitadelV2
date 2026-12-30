@@ -6,29 +6,44 @@ on:
   push:
     branches: [main]
     paths: ["desktop/**", .github/workflows/windows-app.yml]
-permissions:
-  contents: write
+permissions: {}
 concurrency:
   group: windows-app
 jobs:
-  publish:
+  # Runs the code of every package the app is built with, so it may read this project and nothing else.
+  build:
     runs-on: windows-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     defaults:
       run: { working-directory: desktop, shell: bash }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 24 }
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: windows-app, path: desktop/dist/CodeCitadel-Setup.exe, if-no-files-found: error, retention-days: 3 }
+  # The only part that may write. It installs nothing and only hands the finished file on.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: windows-app }
       - name: Add it to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cd dist
           sha256sum CodeCitadel-Setup.exe | tee CodeCitadel-Setup.exe.sha256
           # Never marked as the latest release: the Android link follows whichever one is.
           gh release view windows-app >/dev/null 2>&1 || gh release create windows-app --latest=false --title "CodeCitadel for Windows" --notes "Download CodeCitadel-Setup.exe and open it. Windows may warn that it doesn't know the publisher: choose More info, then Run anyway."

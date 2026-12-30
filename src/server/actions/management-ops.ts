@@ -10,6 +10,7 @@ import { AcademicIntervention, Attempt, Batch, Chat, ChatMessage, Exam, ExamNote
 import { rateLimit } from "@/lib/rate-limit";
 import { isLearnerRole, type Role } from "@/lib/rbac";
 import type { AttemptDoc, BatchDoc, ExamDoc } from "@/lib/types";
+import { apartFrom } from "../community";
 import { mailExamFeedback } from "../email-notify";
 import { chatOf } from "../messages";
 import { refuseBadWords } from "../moderate";
@@ -58,6 +59,7 @@ export async function logAcademicIntervention(input: unknown) {
         message: "Note saved.",
       };
     },
+    "reports:view:institute",
   );
 }
 
@@ -97,6 +99,7 @@ export async function updateInterventionStatus(input: unknown) {
         message: status === "resolved" ? "Marked as done." : "Saved.",
       };
     },
+    "reports:view:institute",
   );
 }
 
@@ -164,7 +167,8 @@ export async function sendExamFeedback(input: unknown) {
       if (!validIds.length) throw new UserError("No active student accounts found for this audience.");
 
       const now = new Date();
-      const chatOps: object[] = [];
+      // The feedback itself stays with the exam, where everybody finds it. Only the private message is left out between two people who blocked each other.
+      const apart = new Set(await apartFrom(user.id)), chatOps: object[] = [];
       const messageDocs: object[] = [];
 
       for (const sid of validIds) {
@@ -180,6 +184,7 @@ export async function sendExamFeedback(input: unknown) {
           percentage: a ? a.percentage : null,
           passed: a && !pending ? a.score >= (exam.passingMarks ?? 0) : null,
         });
+        if (apart.has(sid)) continue;
         const chatId = chatOf(user.id, sid);
 
         chatOps.push({
@@ -198,8 +203,7 @@ export async function sendExamFeedback(input: unknown) {
 
       await ExamNote.create({ exam: exam._id, from: user.id, fromName: user.name, text: message, to: validIds, at: now } as object);
       // Batched writes — zero N+1 DB loops.
-      await Chat.bulkWrite(chatOps as never, { ordered: false });
-      await ChatMessage.insertMany(messageDocs, { ordered: false });
+      if (chatOps.length) { await Chat.bulkWrite(chatOps as never, { ordered: false }); await ChatMessage.insertMany(messageDocs, { ordered: false }); }
 
       push(validIds, {
         title: `${user.name} · Exam feedback`,
@@ -227,5 +231,6 @@ export async function sendExamFeedback(input: unknown) {
         message: `Feedback sent to ${validIds.length} ${validIds.length === 1 ? "student" : "students"}.`,
       };
     },
+    "reports:view:institute",
   );
 }

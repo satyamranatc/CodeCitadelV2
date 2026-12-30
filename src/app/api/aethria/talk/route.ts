@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, refuseOtherSites, UserError } from "@/lib/action";
+import { api, formOf, refuseOtherSites, UserError } from "@/lib/action";
 import { ASK_CHARS, RECALL, SCENE_CHARS, sceneOf, TURN_CHARS } from "@/lib/companion";
 import { orderIn } from "@/lib/orders";
 import { rateLimit } from "@/lib/rate-limit";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     refuseOtherSites(req);
     const user = await requireUser();
     if (await inExam(user)) throw new UserError("Aethria is waiting outside until your exam ends.");
-    const form = await req.formData(), audio = form.get("audio"), picture = form.get("photo"), ask = schema.parse(JSON.parse(String(form.get("ask") ?? "{}")));
+    const form = await formOf(req), audio = form.get("audio"), picture = form.get("photo"), ask = schema.parse(JSON.parse(String(form.get("ask") ?? "{}")));
     let text = ask.text, photo: { data: Buffer; kind: "photo" | "drawing" } | null = null;
     if (picture instanceof File) {
       const data = picture.size <= MOST_PHOTO ? Buffer.from(await picture.arrayBuffer()) : null;

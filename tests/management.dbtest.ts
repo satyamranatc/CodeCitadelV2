@@ -122,3 +122,16 @@ test("exams are counted for the institute, for one teacher and for one class, an
   expect((await examsReport(other.id, String(his))).students).toMatchObject([{ name: "Ravi", taken: 1, average: null }]);
   expect((await examsReport("nobody", "nothing")).teacher).toBeNull();
 });
+
+test("the report card opens from a profile for the student, their own teacher and the office, and for nobody else", async () => {
+  await mongoose.connection.dropDatabase();
+  const { reportLink } = await import("@/server/report");
+  const [boss, architect, kavita, other, asha, ravi, tester] = await Promise.all([make("management", "Pooja"), make("admin", "Arch"), make("teacher", "Kavita"), make("teacher", "Other"), make("student", "Asha"), make("student", "Ravi"), make("tester", "Tess")]);
+  const now = await put(Batch, { name: "Py", code: "AAAAAA", teacherId: oid(kavita), students: [oid(asha), oid(ravi)], archivedAt: null }); await put(Batch, { name: "Old", code: "CCCCCC", teacherId: oid(kavita), students: [oid(asha)], archivedAt: new Date() });
+  const page = `/classes/${now}/people/${asha.id}`, seen = (who: ReadyUser, person: ReadyUser = asha, ai = false) => reportLink({ id: person.id, role: person.role, ai }, who);
+  expect(await seen(asha)).toBe("/results"); expect(await seen(tester, tester)).toBe("/results");
+  for (const who of [kavita, boss, architect]) expect(await seen(who)).toBe(page);
+  for (const who of [ravi, other, tester]) expect(await seen(who)).toBeNull();
+  // Teachers have no report card, Aethria has none, and a student without a class has no page.
+  expect(await seen(kavita, kavita)).toBeNull(); expect(await seen(boss, kavita)).toBeNull(); expect(await seen(boss, asha, true)).toBeNull(); expect(await seen(boss, await make("student", "New"))).toBeNull();
+});

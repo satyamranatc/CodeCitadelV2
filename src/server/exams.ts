@@ -10,7 +10,7 @@ import {
 } from "@/lib/exam-core";
 import { Attempt, AttemptArchive, Batch, Exam, MonitorEvent, Question } from "@/lib/models";
 import { can } from "@/lib/rbac";
-import { rateLimit } from "@/lib/rate-limit";
+import { dayLimit, QUIZ_MARKS_A_DAY, rateLimit } from "@/lib/rate-limit";
 import { mailResult } from "./email-notify";
 import { push } from "./push";
 import type { ReadyUser } from "@/lib/session";
@@ -97,7 +97,10 @@ export async function openAttempt(examId: string, user: ReadyUser, deviceId: str
   if (phase === "upcoming") throw new UserError("This exam hasn't opened yet.");
   if (phase !== "open") throw new UserError("This exam is closed.");
 
-  const attemptNo = (current?.attemptNo ?? (current ? 1 : 0)) + 1;
+  // Earlier tries count from the archive too, and are read after the live one. While another tab is making room, the live one is
+  // gone for a moment, and counting from it alone would start again at 1.
+  const before = await AttemptArchive.findOne({ studentId: user.id, examId }).sort({ attemptNo: -1 }).select("attemptNo").lean<AttemptDoc>();
+  const attemptNo = Math.max(...[current, before].map((a) => (a ? a.attemptNo ?? 1 : 0))) + 1;
   if (attemptNo > attemptsAllowed(exam)) throw new UserError("You've used all your attempts for this exam.");
   if (current) {
     // Keep the earlier result before making room: the live collection holds one attempt per student.
@@ -253,11 +256,17 @@ export async function gradePendingCode(attemptId: string) {
   if (!attempt) return; // nothing but multiple choice, or still open
   const exam = await findExam(String(attempt.examId));
   const byId = new Map((await questionsOf(attempt.examId)).map((q) => [String(q._id), q]));
-  await Promise.all(attempt.answers.filter((a) => a.needsReview).map(async (a: AnswerDoc) => {
+  // Without a limit on tries, one student could use up the AI that marks for everybody. What is over the limit waits, and is marked the next day when the result is opened, or by a teacher.
+  const written = attempt.answers.filter((a) => a.needsReview && !a.unsure && a.submittedCode?.trim()).length;
+  if (exam && written && attemptsAllowed(exam) === Infinity && !(await dayLimit("quiz-mark", String(attempt.studentId), QUIZ_MARKS_A_DAY, "", Math.min(written, QUIZ_MARKS_A_DAY)).then(() => true, () => false))) return;
+  await Promise.all(attempt.answers.filter((a) => a.needsReview && !a.unsure).map(async (a: AnswerDoc) => {
     const q = byId.get(String(a.questionId));
     if (!q) return;
     try {
       const g = await gradeCode({ question: q.question, language: exam?.programmingLanguage || "python", code: a.submittedCode ?? "", testCases: q.testCases, maxMarks: q.marks });
+      // The marks say one thing and the tests another, so a teacher decides. In a practice quiz nobody waits for a teacher, and the tests count.
+      if (!g.fits && !exam?.selfPractice) return void (await Attempt.updateOne({ _id: attempt._id, answers: { $elemMatch: { questionId: a.questionId, needsReview: true } } }, { $set: { "answers.$.testCaseResults": g.testResults, "answers.$.unsure": true } }));
+      if (!g.fits) Object.assign(g, g.byTests);
       await Attempt.updateOne(
         { _id: attempt._id, answers: { $elemMatch: { questionId: a.questionId, needsReview: true } } },
         { $set: { "answers.$.marksEarned": g.marksEarned, "answers.$.isCorrect": g.isCorrect, "answers.$.aiFeedback": g.feedback, "answers.$.testCaseResults": g.testResults, "answers.$.needsReview": false, "answers.$.gradedBy": "ai" } },

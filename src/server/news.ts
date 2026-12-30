@@ -65,6 +65,9 @@ export async function newsFor(domain: Domain | null, page: number): Promise<{ li
   return { more: rows.length > NEWS_PAGE, list: rows.slice(0, NEWS_PAGE).map(toView) };
 }
 
+/** A handful for the waiting room, kept for ten minutes. */
+export const newsToWait = () => cached("news:waiting", 600_000, async () => (await newsFor(null, 0)).list.slice(0, 8));
+
 export interface HourlyNews { story: NewsView; inWindow: boolean }
 
 /** Peak, most important tech story from the last 2 hours (falling back gracefully to the top recent story if quiet). */

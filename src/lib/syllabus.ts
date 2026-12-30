@@ -17,8 +17,10 @@ const ready = SUBJECTS.filter(isReady), notesOf = (name: string) => ready.find((
 /** The chapter that teaches this part: the one sharing the most words with it. The part's own name counts most, and a weak match is no match. */
 export function chapterFor(subject: string, title: string, topics: string[]) {
   const s = notesOf(subject); if (!s) return null;
-  const name = words(title), inside = words(topics.join(" "));
-  const best = s.chapters.filter((c) => c.body).map((c) => { const t = words(c.title), all = words(`${c.title} ${c.slug} ${c.covers.join(" ")}`); let n = 0; for (const w of name) n += t.has(w) ? 4 : all.has(w) ? 2 : 0; for (const w of inside) n += t.has(w) ? 1.5 : all.has(w) ? 0.5 : 0; return { c, n }; }).sort((a, b) => b.n - a.n)[0];
+  const name = words(title), inside = words(topics.join(" ")), own = words(s.name), written = s.chapters.filter((c) => c.body);
+  if (/^getting started$/i.test(title.trim())) return { title: written[0]!.title, href: `/notes/${s.slug}/${written[0]!.slug}` };
+  // The subject's own name in a chapter's title proves nothing: "Using Java for real work" isn't about "What Java Is".
+  const best = written.map((c) => { const t = new Set([...words(c.title)].filter((w) => !own.has(w))), all = words(`${c.title} ${c.slug} ${c.covers.join(" ")}`); let n = 0; for (const w of name) n += t.has(w) ? 4 : all.has(w) ? 2 : 0; for (const w of inside) n += t.has(w) ? 1.5 : all.has(w) ? 0.5 : 0; return { c, n }; }).sort((a, b) => b.n - a.n)[0];
   return best && best.n >= 3 ? { title: best.c.title, href: `/notes/${s.slug}/${best.c.slug}` } : null;
 }
 /** Read, practise, test: the same three for every part, taken from the notes, the practice and the exams of that subject. */

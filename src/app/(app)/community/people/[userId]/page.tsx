@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { EditBio, EditPicksHeading, Feed, FollowButton, FollowStat, PauseButton, RemoveMemberButton } from "@/components/community";
-import { MessageCircle } from "@/components/icons";
+import { MessageCircle, TrendUp } from "@/components/icons";
 import { BlockButton } from "@/components/messenger";
 import { PhotoPicker } from "@/components/office-forms";
 import { AethriaMascot } from "@/components/aethria-mascot";
@@ -16,6 +16,7 @@ import { isStaffRole } from "@/lib/rbac";
 import { isStaff } from "@/lib/session";
 import { feed, profile, openCommunity } from "@/server/community";
 import { unreadChats } from "@/server/messages";
+import { reportLink } from "@/server/report";
 export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage({ params, searchParams }: PageProps<"/community/people/[userId]">) {
   const user = await openCommunity(), { userId } = await params, { tab, type: asked } = await searchParams;
@@ -24,7 +25,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const isTesterProfile = p.role === "tester" || user.role === "tester";
   // Only staff can recommend something, so only their profiles have the two tabs.
   const tabs = isStaffRole(p.role) && !p.ai, picks = tabs && tab === "picks", type = picks ? PICKS.find((t) => t === asked) : undefined, query: Record<string, string> = { by: p.id, ...(tabs && { tab: picks ? "picks" : "posts" }), ...(type && { type }) }, short = p.name.split(" ")[0], at = `/community/people/${p.id}`;
-  const [first, unread] = await Promise.all([
+  const [report, first, unread] = await Promise.all([
+    reportLink(p, user),
     feed(user, query),
     p.isMe && !isTesterProfile ? unreadChats(user) : Promise.resolve(0),
   ]);
@@ -53,7 +55,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         {p.ai && <div className="mt-3 flex justify-center rounded-3xl bg-brand-soft/60 pb-5"><AethriaMascot className="size-32" /></div>}
         <SocialLinksBar socials={p.socials} link={p.link} />
         <p className="mt-1.5 text-sm text-muted">Joined {fmtDate(p.since)}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">{p.isMe ? <>{!isTesterProfile && <LinkButton href="/messages" variant="secondary"><MessageCircle aria-hidden />{unread > 0 ? `Messages (${unread})` : "Messages"}</LinkButton>}<EditBio staff={isStaff(user)} key={p.bio + p.link + JSON.stringify(p.socials)} bio={p.bio} link={p.link} socials={p.socials} cta={p.bio ? "Edit your bio" : "Add your bio"} /><PhotoPicker name={p.name} photo={p.photo} size="sm" /></> : p.blocked ? <><p className="text-muted">You blocked {p.name.split(" ")[0]}.</p><BlockButton id={p.id} name={p.name} on /></> : isTesterProfile ? <p className="text-sm text-muted">Testing account · Follow and messaging are disabled.</p> : <><FollowButton id={p.id} on={p.isFollowed} /><LinkButton href={`/messages/${p.id}`} variant="secondary"><MessageCircle aria-hidden />Message</LinkButton><BlockButton id={p.id} name={p.name} on={false} /></>}</div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">{report && <LinkButton href={report} variant="secondary"><TrendUp aria-hidden />Report card</LinkButton>}{p.isMe ? <>{!isTesterProfile && <LinkButton href="/messages" variant="secondary"><MessageCircle aria-hidden />{unread > 0 ? `Messages (${unread})` : "Messages"}</LinkButton>}<EditBio staff={isStaff(user)} key={p.bio + p.link + JSON.stringify(p.socials)} bio={p.bio} link={p.link} socials={p.socials} cta={p.bio ? "Edit your bio" : "Add your bio"} /><PhotoPicker name={p.name} photo={p.photo} size="sm" /></> : p.blocked ? <><p className="text-muted">You blocked {p.name.split(" ")[0]}.</p><BlockButton id={p.id} name={p.name} on /></> : isTesterProfile ? <p className="text-sm text-muted">Testing account · Follow and messaging are disabled.</p> : <><FollowButton id={p.id} on={p.isFollowed} /><LinkButton href={`/messages/${p.id}`} variant="secondary"><MessageCircle aria-hidden />Message</LinkButton><BlockButton id={p.id} name={p.name} on={false} /></>}</div>
       </header>
       {(p.canModerate || p.canRemove) && <div className="mb-5 flex flex-wrap items-center gap-3">{p.canModerate && <PauseButton key={`pause-${p.paused}`} p={p} />}{p.canRemove && <RemoveMemberButton key={`remove-${p.removed}`} p={p} />}{p.removed ? <p className="text-danger">Removed from the community.</p> : p.paused ? <p className="text-warn">Posting is paused for this person.</p> : null}</div>}
       {tabs && <div className="mb-5"><Choices label={`From ${short}`} items={[{ href: at, on: !picks, label: "Posts" }, { href: `${at}?tab=picks`, on: picks, label: "Recommendations" }]} /></div>}

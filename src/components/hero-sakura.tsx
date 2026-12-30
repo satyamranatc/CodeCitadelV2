@@ -63,7 +63,7 @@ function makePetals(w: number, h: number): Petal[] {
  * Serene cherry blossom canopy + drifting petals for the dashboard Hero card (all user roles).
  * Pure ambient spring breeze — no mouse/cursor interaction, pauses when offscreen or tab is hidden.
  */
-export function HeroSakura() {
+export function HeroSakura({ big }: { /** For a whole window instead of a box. */ big?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -213,7 +213,7 @@ export function HeroSakura() {
   return (
     <div ref={hostRef} aria-hidden className="pointer-events-none absolute inset-0 -z-[5] overflow-hidden">
       {/* The cherry tree comes in from the right, over the top of the citadel, and leaves the words alone */}
-      <HeroTree season="sakura" />
+      <HeroTree season="sakura" big={big} />
       {/* Gentle drifting Sakura petals (no cursor/mouse effect) */}
       <canvas ref={canvasRef} className="hero-drift absolute inset-0 size-full -scale-x-100 brightness-125" />
     </div>

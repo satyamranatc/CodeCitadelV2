@@ -4,7 +4,8 @@ import { LiveLobby } from "@/components/live-room";
 import { SavedRecordings } from "@/components/saved-recordings";
 import { Code2 } from "@/components/icons";
 import { Badge, DateTile, List, Row, Section } from "@/components/ui";
-import { fmtDateTime, plural } from "@/lib/format";
+import { scheduleOf, slotTime } from "@/lib/attendance";
+import { dayKey, fmtDateTime, plural } from "@/lib/format";
 import { User } from "@/lib/models";
 import { mayRecord } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
@@ -20,7 +21,7 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
   const { id } = await params;
   const [{ batch, canTeach }, live] = await Promise.all([classForPage(id, user), liveNow(id)]);
   if (live) redirect(`/live/${id}`);
-  const canRecord = mayRecord(user, canTeach);
+  const canRecord = mayRecord(user, canTeach), today = scheduleOf(batch.slots), begins = today.bucket < 2 && today.slot ? +slotTime(dayKey(new Date()), today.slot.start) : null;
   const [past, teacher, subject, ytLink] = await Promise.all([
     pastSessions(id, user.id),
     User.findById(batch.teacherId).select("name").lean<UserDoc>(),
@@ -34,6 +35,7 @@ export default async function Live({ params }: PageProps<"/classes/[id]/live">) 
         teacherName={teacher?.name ?? "Teacher"}
         subject={`${subject?.name ?? ""} ${batch.name}`}
         schedule={scheduleSummary(batch.slots)}
+        begins={begins}
         video
         canTeach={canTeach}
         archived={Boolean(batch.archivedAt)}

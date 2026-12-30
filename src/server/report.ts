@@ -1,12 +1,13 @@
 import "server-only";
 import type { Report, ReportRow } from "@/lib/app-api";
 import { cached } from "@/lib/cached";
-import { Attempt, Feedback } from "@/lib/models";
+import { Attempt, Batch, Feedback } from "@/lib/models";
 import { COUNTS } from "@/lib/labs";
 import { bestTries, buildReport, CLASS_MIN, type Deeds } from "@/lib/report-core";
 import type { Performance } from "@/lib/performance";
+import { can, classScope, seesInstitute } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
-import type { AnyId, FeedbackDoc } from "@/lib/types";
+import type { AnyId, BatchDoc, FeedbackDoc, Role } from "@/lib/types";
 import { resultsForStudent } from "./dashboard";
 import { closeOverdue } from "./feedback";
 
@@ -15,6 +16,19 @@ const classAverage = (examId: AnyId) => cached(`average:${examId}`, 600_000, asy
   const [r] = await Attempt.aggregate<{ n: number; avg: number }>([{ $match: { examId, status: { $ne: "in-progress" }, "answers.needsReview": { $ne: true } } }, { $group: { _id: null, n: { $sum: 1 }, avg: { $avg: "$percentage" } } }]);
   return { value: r && r.n >= CLASS_MIN ? Math.round(r.avg) : null };
 });
+
+/**
+ * Where this person's report card opens for whoever looks at their profile, or nothing. A report holds marks, so classmates never get
+ * a link: only the student, their own teachers, and those who may see every class. The page behind it asks the same again.
+ */
+export async function reportLink(person: { id: string; role: Role | null; ai?: boolean }, viewer: ReadyUser): Promise<string | null> {
+  if (person.ai || (person.role !== "student" && person.role !== "tester")) return null;
+  if (person.id === viewer.id) return "/results";
+  if (person.role !== "student" || !(seesInstitute(viewer) || can(viewer, "classes:manage"))) return null;
+  // A class that still runs comes first. Somebody who left every class has no page to open.
+  const all = await Batch.find({ students: person.id, ...classScope(viewer) } as object).select("archivedAt").sort({ _id: -1 }).lean<BatchDoc[]>(), one = all.find((b) => !b.archivedAt) ?? all[0];
+  return one ? `/classes/${String(one._id)}/people/${person.id}` : null;
+}
 
 /** Everything on a student's own report card. `subject` narrows it to one. */
 export async function reportFor(user: ReadyUser, subject?: string): Promise<Report> {

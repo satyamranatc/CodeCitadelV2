@@ -51,6 +51,13 @@ describe("written notes", () => {
     // Nothing from the computer the notes were made on.
     expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|object at 0x/);
   });
+  it("take a beginner through all of Java, and show what every example really prints", () => {
+    const java = notesFor("java")!, code = java.chapters.flatMap((c) => flat(bodyFor("java", c.slug)!.blocks)).filter((b) => b.t === "code"), ran = code.filter((b) => b.print || b.error);
+    expect(java.chapters.filter((c) => !c.body)).toEqual([]); expect(java.chapters.length).toBeGreaterThan(17); expect(ran.length).toBeGreaterThan(170);
+    expect(JSON.stringify(ran)).not.toMatch(/\/Users\/|\/private\/|\w@[0-9a-f]{6,8}\b/);
+    // Each begins with a situation, not with a heading, and has a question that beginners are afraid to ask.
+    for (const c of java.chapters) { const all = bodyFor("java", c.slug)!.blocks; expect(all[0]!.t, c.slug).toBe("p"); expect(all.some((b) => b.t === "h3" && /stupid/.test(b.text)), c.slug).toBe(true); expect(all.some((b) => b.t === "note" && b.kind === "remember"), c.slug).toBe(true); }
+  });
   it("show what Spark really printed for every PySpark example", () => {
     const code = notesFor("pyspark")!.chapters.flatMap((c) => flat(bodyFor("pyspark", c.slug)!.blocks)).filter((b) => b.t === "code"), ran = code.filter((b) => b.print || b.error);
     expect(ran.length).toBeGreaterThan(50);

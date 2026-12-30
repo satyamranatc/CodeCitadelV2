@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, refuseOtherSites, UserError, zOptional, zText } from "@/lib/action";
+import { api, formOf, refuseOtherSites, UserError, zOptional, zText } from "@/lib/action";
 import { rateLimit } from "@/lib/rate-limit";
 import { careerUser } from "@/server/career/access";
 import { refuseLocked } from "@/server/unlock";
@@ -11,7 +11,7 @@ const schema = z.object({ role: zText(80, "The job you want"), job: zOptional(80
 export async function POST(req: Request) {
   return api(async () => {
     refuseOtherSites(req);
-    const user = await careerUser(), form = await req.formData(), file = form.get("file"), fields = schema.safeParse({ role: form.get("role") ?? "", job: form.get("job") ?? "" });
+    const user = await careerUser(), form = await formOf(req), file = form.get("file"), fields = schema.safeParse({ role: form.get("role") ?? "", job: form.get("job") ?? "" });
     if (!(file instanceof File)) throw new UserError("Choose your resume first.");
     if (!fields.success) throw new UserError(fields.error.issues[0]!.message);
     await refuseLocked(user);

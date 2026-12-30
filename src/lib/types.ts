@@ -67,7 +67,7 @@ export interface BatchDoc {
   /* added by this app */
   section?: string; room?: string; description?: string; archivedAt?: Date | null;
   studentsCanComment?: boolean;
-  slots?: Slot[];
+  slots?: Slot[]; /** Attendance takes itself, unless the teacher turned that off. */ autoRoll?: boolean;
   googleMeet?: GoogleMeetSpaceConfig | null;
 }
 
@@ -170,7 +170,7 @@ export interface AnswerDoc {
   testCaseResults: TestResult[]; isCorrect: boolean; marksEarned: number; aiFeedback: string;
   markedForReview: boolean; timeTaken: number;
   /* added by this app */
-  needsReview?: boolean; gradedBy?: "auto" | "ai" | "teacher";
+  needsReview?: boolean; gradedBy?: "auto" | "ai" | "teacher"; /** The AI's marks and the tests didn't agree, so a teacher decides. */ unsure?: boolean;
 }
 export interface AttemptDoc {
   _id: Id; studentId: Id; examId: Id; answers: AnswerDoc[]; score: number; totalMarks: number;
@@ -201,7 +201,7 @@ export interface MeetJoinRecord {
 }
 export interface LiveSessionDoc {
   _id: Id; batch: Id; teacher: Id; title: string; status: "live" | "ended"; startedAt: Date;
-  endedAt: Date | null; lastActivityAt: Date; endReason: string;
+  endedAt: Date | null; lastActivityAt: Date; endReason: string; /** When it ends by itself, unless somebody is there before that. Classes from before this was kept have none. */ emptyAt?: Date;
   attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
   meetingProvider?: "citadel" | "google-meet";
   /** The screen goes straight from the teacher's browser to each student's. Decided once, when the class starts, so everybody is on the same road. */
@@ -212,7 +212,7 @@ export interface LiveSessionDoc {
   /** A lab the teacher opened for this class. Everyone codes in their own copy, whose program id is `key`. `by` is the person whose copy the class sees. */
   lab?: { key: string; lang: string; task: string; openedAt: Date; by?: string } | null;
   /** The teacher asked who is here. */
-  roll?: RollDoc | null;
+  roll?: RollDoc | null; /** When attendance starts by itself. */ rollDue?: Date;
   /** When browsers were last introduced to each other, so the hub knows to look. */
   signalAt?: Date; /** How many introductions were saved. */ signals?: number;
 }
@@ -220,7 +220,12 @@ export interface LiveSessionDoc {
  * Asking for attendance in a live class. `marks` are the students who tapped, once each, and nothing they do later changes it.
  * `shut` are the ones the teacher has marked absent or off since asking. They can't mark themselves either, until the teacher asks again.
  */
-export interface RollDoc { key: string; by: Id; openedAt: Date; closedAt: Date | null; marks: { student: Id; at: Date; how: Here }[]; shut: Id[] }
+export interface RollDoc { key: string; by: Id; openedAt: Date; closedAt: Date | null; /** When it closes by itself. Without it, it stays until the teacher stops it. */ until?: Date | null; marks: { student: Id; at: Date; how: Here }[]; shut: Id[] }
+/** Attendance that takes itself, one row for each class and day (the same id as its register). `at` is when the next step is due: opening the card while it waits, closing it while it is open. */
+export interface AutoRollDoc {
+  _id: string; batch: Id; status: "waiting" | "open" | "done" | "off"; at: Date; /** The live class it belongs to. Without one the card is kept here, for a class in the room only. */ session?: Id | null;
+  key: string; openedAt?: Date; marks: RollDoc["marks"]; shut: Id[]; claimedAt?: Date;
+}
 /** Something said in a live class. _id is "session:message", so one class's messages are read without another index. */
 export interface LiveMessageDoc { _id: string; by: Id; name: string; staff: boolean; text: string; at: Date }
 export interface LiveActivityDoc {
@@ -297,6 +302,8 @@ export interface SubmissionDoc {
   paper?: NotebookTheme | "";
   /** AI evaluation of a notebook submission. */
   aiReview?: NotebookAiReview | null;
+  /** The AI's looks for the day are used up, so none is coming for this one. */
+  noLook?: boolean;
 }
 export interface CommentDoc {
   _id: Id; batch: Id; parent: Id; author: Id; text: string; mentions?: Mention[];

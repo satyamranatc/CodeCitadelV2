@@ -14,7 +14,7 @@ void main() {
 }`;
 
 /** The cherry tree of the landing page, for the box on the dashboard: one small picture that moves in the wind. It rests while nobody can see it. */
-export function HeroTree({ season, className }: { season: Season; className?: string }) {
+export function HeroTree({ season, big, className }: { season: Season; /** For a whole window: a sharper picture, where the screen is wide enough to show it. */ big?: boolean; className?: string }) {
   const host = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const box = host.current, picture = img.current, saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
@@ -39,7 +39,7 @@ export function HeroTree({ season, className }: { season: Season; className?: st
   return (
     <div ref={host} className={cx("hero-tree", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={img} key={season} src={`/sakura/tree-${season}-1000.webp`} alt="" decoding="async" className="size-full select-none" />
+      <img ref={img} key={season} src={`/sakura/tree-${season}-1000.webp`} {...(big && { srcSet: `/sakura/tree-${season}-1000.webp 1000w, /sakura/tree-${season}-1600.webp 1600w`, sizes: "(max-width: 40rem) 20rem, min(112vw, 76rem)" })} alt="" decoding="async" className="size-full select-none" />
     </div>
   );
 }

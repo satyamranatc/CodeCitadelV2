@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { toast } from "sonner";
 import { plural } from "@/lib/format";
@@ -19,6 +20,7 @@ import { canSendScreen } from "./screen-codec";
 import { Hand, Maximize, MessageCircle, Mic, MicOff, Minimize, Pause, PopOut, ScreenShare, Settings, Smile, Stretch, Video, VideoOff, Volume, X, ZoomIn, ZoomOut } from "./icons";
 import { Avatar, Button, cx, LiveDot } from "./ui";
 
+const Waiting = dynamic(() => import("./waiting-scene"), { ssr: false });
 /** Around somebody's screen it is dark, so only the picture is bright. Any other time the live screen has the page's own colours. */
 const DARK = { "--on": "#ffffff", "--under": "#101418", "--soft": "rgb(255 255 255 / 0.14)", "--soft-on": "#ffffff", "--lit": "#ffffff", "--lit-on": "#101418" } as CSSProperties;
 const LIGHT = { "--on": "var(--ink)", "--under": "color-mix(in oklab, var(--brand-soft) 55%, var(--surface))", "--soft": "color-mix(in oklab, var(--brand) 13%, var(--surface))", "--soft-on": "var(--brand-strong)", "--lit": "var(--brand)", "--lit-on": "var(--on-brand)" } as CSSProperties;
@@ -68,7 +70,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
     void el.requestFullscreen().then(() => { if (sharing && matchMedia("(pointer: coarse)").matches) return (screenTurn()?.lock?.("landscape")); }).catch(() => {});
   };
   const canShare = canTeach && (cameras ? Boolean(navigator.mediaDevices?.getDisplayMedia) : canSendScreen()), sound = silent && on && <Button data-keep size="sm" onClick={() => hear()}><Volume aria-hidden />Turn on sound</Button>;
-  const status = state === "again" ? "Reconnecting…" : on ? (weak ? "Your internet is weak" : `${tiles.length} in the video`) : state === "connecting" ? "Connecting…" : "Not connected";
+  const status = state === "again" ? "Reconnecting…" : on ? (weak ? "Your internet is weak" : `${tiles.length} in the video`) : state === "connecting" ? (call.alone ? "Waiting for your teacher" : "Connecting…") : "Not connected";
 
   if (small) {
     const wide = Boolean(sharing && !sharing.me), seen = wide ? sharing : cams.find((t) => t.teacher && !t.me) ?? cams.find((t) => t.speaking && !t.me) ?? cams.find((t) => !t.me) ?? cams[0], picture = seen && (wide ? seen.screen! : seen.cam!);
@@ -98,6 +100,8 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
   }
 
   // Over somebody's screen everything else lies on top, and goes away while nobody moves (`useQuiet` in live-room.tsx). The picture has the whole page.
+  /** A student who is in, with no teacher in the video. */
+  const alone = !canTeach && !sharing && !cams.length && (call.alone || (state === "on" && tiles.length > 0 && !tiles.some((t) => t.teacher)));
   const wide = Boolean(sharing && !sharing.me);
   const over = "group-data-broad/live:absolute group-data-broad/live:inset-x-0 z-20 transition-opacity duration-300 motion-reduce:transition-none group-data-quiet/live:pointer-events-none group-data-quiet/live:opacity-0";
   /** Whatever lies on somebody's screen has its own ground, so it can be read over white code as well as black. */
@@ -131,6 +135,7 @@ export default function CitadelLiveScreen({ at, small, window: own, pop, back, c
             {/* Beside the screen, never on top of it: the last lines of code are often what is being talked about. */}
             {strip.length > 0 && <div className="flex shrink-0 justify-center gap-2 px-2 pb-1 lg:w-52 lg:flex-col lg:px-0 lg:pr-3 landscape:w-32 landscape:flex-col landscape:px-0 landscape:pr-2 lg:landscape:w-52">{strip.map((t, i) => <Face key={t.id} t={t} className={cx("aspect-video w-32 lg:w-full landscape:w-full", i > 1 && "max-lg:hidden")} />)}</div>}
           </div> : cams.length > 0 ? <Faces all={cams.slice(0, MOST)} />
+            : alone ? <Waiting title={why.includes("stepped out") ? "Your teacher will be back soon" : "Your teacher isn’t on screen yet"} text="You’re in the class. The screen opens here by itself as soon as your teacher is there." subject={className} />
             : <Middle icon={state === "connecting" ? <span className="size-8 animate-spin rounded-full border-3 border-(--on)/20 border-t-(--on) motion-reduce:animate-none" /> : <Video className="size-8" aria-hidden />} title={state === "connecting" ? why ? className : "Opening the live screen" : canTeach ? "You’re live" : className}
               text={state === "connecting" ? why || "This takes a few seconds." : canTeach ? cameras ? "Your class can hear you. Share your screen or turn on your camera when you’re ready." : canShare ? "Share your screen when you’re ready. Your class hears you when your microphone is on." : "Your class can hear you. Phones can’t share their screen from a website, so open this class on a laptop for that." : "You can hear your teacher. Their screen shows up here when they share it."}>
               {state === "connecting" && slow && <Button variant="secondary" onClick={again}>Try again now</Button>}

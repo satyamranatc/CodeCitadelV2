@@ -21,6 +21,7 @@ import { SITE_URL } from "@/lib/site";
 /** What was really run to make a subject's results, said at the foot of its chapters. Only what is true. */
 const RAN: Record<string, string> = {
   sql: "Every query here was run on MySQL 8, and its result is shown as it came.", python: "Every example that shows a result was run on Python 3.12, and its output is shown as it came.",
+  java: "Every example that shows a result was really run on Java 25, and its output is shown as it came.",
   "java-advanced": "Every example that shows a result was really run, and its output is shown as it came.", "power-bi-dax": "The numbers were worked out from the sample orders, not inside Power BI.",
   git: "Every terminal that shows an answer was really run with Git 2.54, in a fresh folder, and is shown as it came. Your commit ids will be different.",
   devops: "Terminals that show an answer were really run: shell scripts, kubectl dry runs, docker compose config and terraform fmt. Nothing here was run on AWS or on a live cluster. Addresses, names and account numbers are examples. Versions and prices are from December 2026.",

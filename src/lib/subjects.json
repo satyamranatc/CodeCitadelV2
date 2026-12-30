@@ -258,95 +258,317 @@
   "name": "Java",
   "chapters": [
    {
-    "slug": "java-fundamentals-and-ecosystem",
-    "title": "Java Fundamentals & Ecosystem",
-    "about": "Overview of Java platform, JDK, JRE, JVM architecture, bytecode execution, and WORA principle.",
+    "slug": "what-java-is",
+    "title": "What Java Is",
+    "about": "What a program really is, why Java was made, how the same file runs on every computer, and what JDK, JRE and JVM mean without the fog.",
     "covers": [
-     "Java Platform Overview & History",
-     "JDK vs JRE vs JVM Architecture",
-     "Bytecode Execution & JIT Compiler",
-     "Write Once, Run Anywhere (WORA) Principle"
-    ]
+     "A program is a list of instructions",
+     "The problem: every computer speaks differently",
+     "The trick: bytecode and the JVM",
+     "JDK, JRE and JVM",
+     "Is Java slow, then?",
+     "What Java is like",
+     "Which version?",
+     "Check yourself"
+    ],
+    "part": "First steps",
+    "body": true
    },
    {
-    "slug": "development-setup-and-tooling",
-    "title": "Development Setup & Tooling",
-    "about": "Installing JDK, configuring environment variables, working with IDEs, and build tools.",
+    "slug": "setup-and-your-first-program",
+    "title": "Setup and Your First Program",
+    "about": "Installing the JDK, compiling and running by hand once, what every word of the first program means, and which editor to use.",
     "covers": [
-     "JDK Installation & JAVA_HOME Setup",
-     "IntelliJ IDEA & Eclipse IDE Setup",
-     "Command Line Compilation (javac, java)",
-     "JShell Interactive REPL"
-    ]
+     "You can start without installing anything",
+     "Installing the JDK",
+     "Your first program, by hand",
+     "What does every word mean?",
+     "Notes for people: comments",
+     "Choosing an editor",
+     "JShell: ask Java a quick question",
+     "Practice"
+    ],
+    "part": "First steps",
+    "body": true
    },
    {
-    "slug": "data-types-variables-and-syntax",
-    "title": "Data Types, Variables & Syntax",
-    "about": "Primitive data types, reference types, variable declarations, wrapper classes, and type conversion.",
+    "slug": "variables-and-types",
+    "title": "Variables and Types",
+    "about": "Boxes with a name and a type, the eight basic types, why 7 / 2 is 3, what happens when a number gets too big, and boxes that only hold an address.",
     "covers": [
-     "Primitive Types (byte, short, int, long, float, double, char, boolean)",
-     "Reference Types & Objects",
-     "Wrapper Classes & Autoboxing/Unboxing",
-     "Type Casting (Implicit vs Explicit)"
-    ]
+     "A variable is a labelled box",
+     "The eight basic types",
+     "Two surprises with numbers",
+     "Good names",
+     "Values that never change",
+     "Two kinds of boxes",
+     "Wrappers: a primitive in a gift box",
+     "Practice"
+    ],
+    "part": "First steps",
+    "body": true
    },
    {
-    "slug": "operators-and-control-flow",
-    "title": "Operators & Control Flow",
-    "about": "Operators, conditional statements, switch expressions, and loop control structures.",
+    "slug": "input-output-and-changing-types",
+    "title": "Input, Output and Changing Types",
+    "about": "Asking the reader a question with Scanner, the nextLine trap, printing neat columns, and turning one type into another without losing anything by accident.",
     "covers": [
-     "Arithmetic, Relational & Bitwise Operators",
-     "if-else & Ternary Conditionals",
-     "Modern switch Expressions",
-     "for, enhanced-for, while, do-while Loops"
-    ]
+     "Scanner: listening to the keyboard",
+     "The famous nextLine trap",
+     "Text to number and back",
+     "Small to big, big to small",
+     "Neat output with printf",
+     "Project: a shop bill"
+    ],
+    "part": "First steps",
+    "body": true
    },
    {
-    "slug": "strings-and-memory-pool",
-    "title": "Strings & Memory Pool",
-    "about": "String immutability, String Constant Pool, StringBuilder, and StringBuffer for memory efficiency.",
+    "slug": "operators",
+    "title": "Operators",
+    "about": "Doing sums, asking yes or no questions, joining two conditions, the difference between i++ and ++i, and a calm first look at bits.",
     "covers": [
-     "String Immutability & String Constant Pool",
-     "String Operations & Methods",
-     "StringBuilder vs StringBuffer",
-     "Memory Overhead Comparison"
-    ]
+     "Sums",
+     "Short forms",
+     "Yes or no questions",
+     "Joining questions",
+     "A choice in one line",
+     "Bits, without fear",
+     "Practice"
+    ],
+    "part": "Making decisions",
+    "body": true
    },
    {
-    "slug": "arrays-and-data-collections",
-    "title": "Arrays & Data Collections",
-    "about": "Single and multi-dimensional arrays, array iteration, and java.util.Arrays utility methods.",
+    "slug": "if-else-and-switch",
+    "title": "if, else and switch",
+    "about": "Letting a program choose its way: if, else if, why the order matters, nested questions, the old switch with its trap, and the modern switch that gives something back.",
     "covers": [
-     "1D & Multi-dimensional Arrays",
-     "Array Initialization & Traversal",
-     "Arrays Utility Methods (sort, binarySearch, copyOf)"
-    ]
+     "if: only when it’s true",
+     "Many ways: else if",
+     "Questions inside questions",
+     "switch: one thing, many fixed values",
+     "The modern switch",
+     "Project: a small calculator",
+     "Practice"
+    ],
+    "part": "Making decisions",
+    "body": true
    },
    {
-    "slug": "object-oriented-java-core",
-    "title": "Object-Oriented Java Core",
-    "about": "Classes, objects, constructors, encapsulation, heap vs stack memory, and static members.",
+    "slug": "loops",
+    "title": "Loops",
+    "about": "Repeating work with while, do-while and for, break and continue, loops inside loops, and how to trace a loop on paper when it does something strange.",
     "covers": [
-     "Classes & Object Instantiation",
-     "Constructors & Overloading (this())",
-     "Encapsulation & Access Modifiers (public, protected, default, private)",
-     "Heap vs Stack Memory Allocation",
-     "static Variables, Methods & Static Blocks"
-    ]
+     "Three questions for every loop",
+     "while: as long as it’s true",
+     "do-while: first do it, then ask",
+     "for: you know how many",
+     "Collecting something on the way",
+     "break and continue",
+     "Loops inside loops",
+     "When a loop goes mad: trace it on paper",
+     "Project: guess the number",
+     "Practice"
+    ],
+    "part": "Making decisions",
+    "body": true
    },
    {
-    "slug": "advanced-oop-and-polymorphism",
-    "title": "Advanced OOP & Polymorphism",
-    "about": "Inheritance, method overriding, super keyword, abstract classes, interfaces, and polymorphism.",
+    "slug": "methods",
+    "title": "Methods",
+    "about": "Giving a piece of work a name, handing things in and getting something back, where a variable lives, overloading, why Java always passes copies, and methods that call themselves.",
     "covers": [
-     "Inheritance (extends) & super Keyword",
-     "Method Overriding (@Override)",
-     "Polymorphic Reference Variables",
-     "Abstract Classes vs Interface Contracts",
-     "Default & Static Interface Methods"
-    ]
+     "The first method",
+     "Handing something in",
+     "Getting something back",
+     "Why bother?",
+     "Where does a variable live?",
+     "Same name, other blanks: overloading",
+     "Java hands over copies",
+     "A method that calls itself",
+     "Practice"
+    ],
+    "part": "Making decisions",
+    "body": true
+   },
+   {
+    "slug": "arrays",
+    "title": "Arrays",
+    "about": "Many values under one name, counting from zero, going through them, the helpers in Arrays, copying without surprises, and tables with rows and columns.",
+    "covers": [
+     "Making one",
+     "Box number 5 doesn’t exist",
+     "Going through all of them",
+     "The helpers in Arrays",
+     "Copying: one array or two?",
+     "Tables: arrays of arrays",
+     "Sorting by hand, once",
+     "Practice"
+    ],
+    "part": "Text and lists",
+    "body": true
+   },
+   {
+    "slug": "strings",
+    "title": "Strings",
+    "about": "Working with text: the methods you need every day, why a String never changes, what the string pool is, == against equals, and StringBuilder for building long text.",
+    "covers": [
+     "Text is a row of letters",
+     "A String never changes",
+     "The string pool",
+     "Going through the letters",
+     "StringBuilder: the slate",
+     "Long text in one piece",
+     "Practice"
+    ],
+    "part": "Text and lists",
+    "body": true
+   },
+   {
+    "slug": "errors-and-debugging",
+    "title": "Errors and Debugging",
+    "about": "The three kinds of mistakes, reading an error message without panic, catching trouble with try and catch, and a calm way to find any bug.",
+    "covers": [
+     "Three kinds of mistakes",
+     "Reading a compile error",
+     "Reading a runtime error",
+     "Handling problems: try and catch",
+     "Finding a logic error",
+     "Practice"
+    ],
+    "part": "Text and lists",
+    "body": true
+   },
+   {
+    "slug": "classes-and-objects",
+    "title": "Classes and Objects",
+    "about": "Why objects exist, how a class is a plan and an object the real thing, fields and methods, what this means, null, and what happens when you print an object.",
+    "covers": [
+     "The trouble with separate arrays",
+     "A class is the empty form, an object is the filled one",
+     "Objects can do things",
+     "this: me, the one you’re talking to",
+     "The variable is not the object",
+     "Printing an object",
+     "Many objects",
+     "Practice"
+    ],
+    "part": "Thinking in objects",
+    "body": true
+   },
+   {
+    "slug": "constructors-and-encapsulation",
+    "title": "Constructors and Encapsulation",
+    "about": "Making objects that are complete from their first moment, several constructors with this(), private fields with guarded doors, and the four access levels.",
+    "covers": [
+     "The constructor: complete from the start",
+     "Several ways in",
+     "The open cash box",
+     "Getters and setters",
+     "Four levels of access",
+     "Objects that never change",
+     "Practice"
+    ],
+    "part": "Thinking in objects",
+    "body": true
+   },
+   {
+    "slug": "static-and-memory",
+    "title": "static, Stack and Heap",
+    "about": "What belongs to the class and not to one object, constants and helper methods, why main is static, and a clear picture of where everything lives in memory.",
+    "covers": [
+     "One for all",
+     "Constants",
+     "static methods: help without an object",
+     "The static block",
+     "Where does everything live?",
+     "Practice"
+    ],
+    "part": "Thinking in objects",
+    "body": true
+   },
+   {
+    "slug": "inheritance",
+    "title": "Inheritance",
+    "about": "Building a class on top of another one, what super does, overriding a method, the order in which constructors run, the class Object, and when not to inherit.",
+    "covers": [
+     "The same thing three times",
+     "super: the parent’s part",
+     "Overriding: the same, but my way",
+     "What does the child get?",
+     "Everybody’s grandparent: Object",
+     "When not to inherit",
+     "Practice"
+    ],
+    "part": "Thinking in objects",
+    "body": true
+   },
+   {
+    "slug": "polymorphism",
+    "title": "Polymorphism",
+    "about": "One word, many behaviours: a parent variable that holds any child, how Java picks the method while the program runs, casting back safely, and why it makes programs grow without pain.",
+    "covers": [
+     "A parent variable can hold any child",
+     "Two types at once",
+     "What it’s good for",
+     "Up and down: casting objects",
+     "The other kind: overloading",
+     "Three traps",
+     "Practice"
+    ],
+    "part": "Thinking in objects",
+    "body": true
+   },
+   {
+    "slug": "abstract-classes-and-interfaces",
+    "title": "Abstract Classes and Interfaces",
+    "about": "Promising what must be there without saying how, half-finished classes, contracts that many can sign, default and static methods in interfaces, and which one to choose.",
+    "covers": [
+     "A question with no answer",
+     "Interfaces: a pure contract",
+     "Methods with a body",
+     "Which one do I take?",
+     "One you’ll use tomorrow: Comparable",
+     "The four big words, together",
+     "Practice"
+    ],
+    "part": "Thinking in objects",
+    "body": true
+   },
+   {
+    "slug": "first-lists-and-maps",
+    "title": "First Lists and Maps",
+    "about": "ArrayList for a row that grows, HashMap for finding things by name, HashSet for no doubles, sorting them, and the mistakes everybody makes once.",
+    "covers": [
+     "ArrayList: an array that grows",
+     "HashMap: find it by its name",
+     "HashSet: each one only once",
+     "Which one?",
+     "Your own objects in a list",
+     "Practice"
+    ],
+    "part": "Building something",
+    "body": true
+   },
+   {
+    "slug": "project-and-interview-questions",
+    "title": "Project and Interview Questions",
+    "about": "A fee desk built step by step from everything you know, a cheat sheet for the last evening, the questions interviewers really ask, and where to go from here.",
+    "covers": [
+     "The task",
+     "Step 1: the students",
+     "Step 2: the desk, and all of it together",
+     "Cheat sheet",
+     "What interviewers ask",
+     "Small tasks for the coding round",
+     "Where to go from here"
+    ],
+    "part": "Building something",
+    "body": true
    }
-  ]
+  ],
+  "minutes": 123
  },
  {
   "slug": "java-advanced",

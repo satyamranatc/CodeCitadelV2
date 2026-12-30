@@ -115,10 +115,3 @@ export function presence(turns: Pick<Turn, "watch">[]) {
   const all = turns.flatMap((t) => t.watch ?? []), mean = (k: "seen" | "eyes") => { const l = all.flatMap((w) => w[k] ?? []); return l.length ? clamp(l.reduce((a, b) => a + b, 0) / l.length) : null; };
   return { left: all.reduce((n, w) => n + w.left, 0), away: Math.round(all.reduce((n, w) => n + w.away, 0)), seen: mean("seen"), eyes: mean("eyes"), warned: all.reduce((n, w) => n + (w.warned ?? 0), 0), known: all.length > 0 };
 }
-
-/** A .docx is a zip, and a tiny one can unpack to gigabytes. This reads the sizes it declares without unpacking anything. */
-export function unzippedSize(bytes: Uint8Array) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let total = 0, files = 0;
-  for (let i = 0; i + 46 <= bytes.length; i++) if (v.getUint32(i, true) === 0x02014b50) { total += v.getUint32(i + 24, true); files++; i += 45; }
-  return files ? total : null;
-}

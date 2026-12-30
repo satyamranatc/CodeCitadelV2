@@ -2,13 +2,15 @@ import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { VIDEO_TAB } from "@/lib/live-direct";
 import { AuthError, ForbiddenError, requirePollingUser } from "@/lib/session";
+import type { AnyId } from "@/lib/types";
 import { liveAccess } from "@/server/classes";
-import { viewLive } from "@/server/live";
+import { isIn, someoneHere, viewLive } from "@/server/live";
+import { comeIn } from "@/server/live-doors";
 import { hearing, watchLive } from "@/server/live-hub";
 
 /** The free plan stops a function at 300 seconds, so each stream ends itself first and the browser reconnects. */
 export const maxDuration = 300;
-const HERE_MS = 5000;
+const HERE_MS = 5000, STILL_IN_MS = 30_000;
 const lifetime = () => 240_000 + Math.random() * 40_000; // spread out, so a class doesn't reconnect all at once
 
 export async function GET(req: Request, { params }: RouteContext<"/api/live/[batchId]/stream">) {
@@ -22,19 +24,24 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
     let close = () => {};
     const body = new ReadableStream<Uint8Array>({
       start(out) {
-        let open = true, last = "", leave = () => {};
+        let open = true, last = "", leave = () => {}, goOut = () => {}, there: AnyId | null = null;
+        const stay = () => { if (there) void someoneHere(there).catch(() => {}); };
         const write = (s: string) => { if (open) try { out.enqueue(text.encode(s)); } catch { close(); } };
         // The video listens for these: a phone that changed networks, or a program that holds the stream back, looks open and says nothing.
         const here = () => { if (hearing(id)) write("event: here\ndata: 1\n\n"); };
         const beat = video ? setInterval(here, HERE_MS) : setInterval(() => write(": still here\n\n"), 25_000), end = setTimeout(() => close(), lifetime());
+        // Somebody taken off the class stops hearing it too. The class is remembered for 20 seconds, so a full room costs one small read.
+        const still = setInterval(() => { stay(); void liveAccess(id, user).catch((err) => { if (err instanceof UserError) close(); }); }, STILL_IN_MS);
         close = () => {
           if (!open) return;
-          open = false; clearInterval(beat); clearTimeout(end); leave();
+          open = false; clearInterval(beat); clearInterval(still); clearTimeout(end); leave(); goOut();
           try { out.close(); } catch { /* the browser already went away */ }
         };
+        goOut = comeIn(user.id, tab ? `${id}:${tab}` : "", () => close());
         write("retry: 1000\n\n");
         leave = watchLive(id, (data) => {
-          const next = JSON.stringify(viewLive(data, user.id, canTeach));
+          const next = JSON.stringify(viewLive(data, user.id, canTeach)), was = there;
+          there = data && isIn(data, user.id, canTeach) ? data.session._id : null; if (there && !was) stay();
           // The video only needs the introductions. The rest reaches the class's own page.
           if (video ? !data : next !== last) { last = next; write(`data: ${next}\n\n`); }
           if (!data) close();

@@ -12,12 +12,14 @@ import { DEV_COOKIE, devAuthEnabled } from "@/lib/dev-auth";
 import { DeletionRequest, Member, PostImage, User } from "@/lib/models";
 import { adminEmails } from "@/lib/admins";
 import { sendEmail } from "@/lib/email";
+import { deed } from "@/lib/log";
 import { nameProblem, properName } from "@/lib/person-name";
 import { rateLimit } from "@/lib/rate-limit";
 import { ownsSheet } from "@/lib/sheet-owner";
-import type { UserDoc } from "@/lib/types";
+import type { MemberDoc, UserDoc } from "@/lib/types";
 import { DELETE_WITHIN } from "../erase";
-import { checkFace, refuseBadWords } from "../moderate";
+import { mayWrite } from "../community";
+import { checkFace, checkPost, refuseBadWords } from "../moderate";
 import { getUser } from "@/lib/session";
 import { safeReturnTo } from "@/lib/nav";
 
@@ -53,8 +55,13 @@ export async function updateProfile(input: unknown) {
     refuseBadWords(d.name, d.bio ?? "");
     const problem = user.role === "student" ? nameProblem(d.name) : null;
     if (problem) throw new UserError(problem);
+    await rateLimit("profile", user.id, 20, 3600);
+    const shows = d.bio !== undefined || d.link !== undefined, was = shows ? await Member.findById(user.id).select("bio link").lean<MemberDoc>() : null;
+    // The community reads these words, so new ones pass the same checks as there. What was there already, and taking words away, needs none.
+    const fresh = [d.bio !== was?.bio && d.bio, d.link !== was?.link && d.link].filter((t): t is string => Boolean(t));
+    if (fresh.length) { await mayWrite(user); await rateLimit("bio", user.id, 10, 3600); await checkPost(user, { texts: fresh, kind: "bio" }); }
     await User.updateOne({ _id: user.id }, { name: user.role === "student" ? properName(d.name) : d.name, class: d.className });
-    if (d.bio !== undefined || d.link !== undefined) {
+    if (shows) {
       await Member.updateOne({ _id: user.id }, { $set: { ...(d.bio !== undefined && { bio: d.bio }), ...(d.link !== undefined && { link: d.link }) } }, { upsert: true });
     }
     revalidatePath("/(app)", "layout");
@@ -88,6 +95,7 @@ export async function uploadPhoto(input: unknown) {
 /** Hiding takes the photo out of the database, so no page can show it by mistake. Showing clears custom override if hidden. */
 export async function hidePhoto(input: unknown) {
   return run([], z.object({ hide: z.boolean() }), input, async ({ hide }, user) => {
+    await rateLimit("profile", user.id, 20, 3600);
     await User.updateOne({ _id: user.id }, { $set: { photoHidden: hide, ...(hide && { photo: "", photoCustom: false }) } });
     revalidatePath("/(app)", "layout");
     return { message: hide ? "Your photo is hidden" : "Your photo is back" };
@@ -96,6 +104,7 @@ export async function hidePhoto(input: unknown) {
 
 export async function toggleEmailNotifications(input: unknown) {
   return run([], z.object({ muted: z.boolean() }), input, async ({ muted }, user) => {
+    await rateLimit("profile", user.id, 20, 3600);
     await Member.updateOne({ _id: user.id }, { $set: { emailMuted: muted } }, { upsert: true });
     revalidatePath("/settings");
     return { message: muted ? "Emails turned off" : "Emails turned on" };
@@ -128,10 +137,10 @@ export async function signOutApps() {
 
 /** Shown once and then only its hash is kept, so a lost key is replaced, not looked up. */
 export async function createSheetKey() {
-  return run(["admin"], z.object({}), {}, async (_d, user) => { if (!ownsSheet(user)) throw new UserError("You can't do that."); return { message: "Key made. Copy it now.", data: await makeSheetKey(user.id) }; });
+  return run(["admin"], z.object({}), {}, async (_d, user) => { if (!ownsSheet(user)) throw new UserError("You can't do that."); const data = await makeSheetKey(user.id); await deed(user, "Made a new key for the attendance app"); return { message: "Key made. Copy it now.", data }; });
 }
 export async function removeSheetKey() {
-  return run(["admin"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); return { message: "The attendance app is disconnected" }; });
+  return run(["admin"], z.object({}), {}, async (_d, user) => { await dropSheetKey(user.id); await deed(user, "Removed the key of the attendance app"); return { message: "The attendance app is disconnected" }; });
 }
 
 export async function devSignIn(formData: FormData) {

@@ -90,6 +90,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
         </div>
       )}</div>
       <p className="mt-3 text-muted">{[courseIdStr && "Ticked by itself as lessons are finished", notebook && "Written in your own words", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
+      {canTeach && work.points !== null && work.practice?.some((k) => !k.startsWith("logic:")) && <p className="mt-2 text-sm text-muted">SQL, pandas and design answers are checked in the student’s own browser. Have a look at them before you give marks.</p>}
       {work.instructions && (notebook ? <div className="writing mt-5 max-w-[70ch]" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} /> : <p className="prose-text mt-5">{work.instructions}</p>)}
       {notebook && <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-6 border-t border-line pt-5 sm:grid-cols-2">
         {/* A student sees the topics beside the page they write on. */}
@@ -174,7 +175,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
                   review={sub?.aiReview ? plain(sub.aiReview) : null}
                   classId={id}
                   workId={workId}
-                  waiting={sub?.status === "turned_in" && !sub?.aiReview}
+                  waiting={sub?.status === "turned_in" && !sub?.aiReview && !sub?.noLook}
                 />
               </div>
             )}

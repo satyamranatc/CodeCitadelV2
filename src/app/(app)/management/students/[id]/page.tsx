@@ -26,7 +26,7 @@ export default async function ManagementStudentProfilePage({ params }: PageProps
       <header className="mb-6 flex flex-wrap items-center gap-4">
         <Avatar name={basic.name} photo={basic.photo} className="size-16 text-xl" />
         <div className="min-w-0 flex-1 basis-56"><h1 className="break-words">{basic.name}</h1><p className="break-words text-muted">{[basic.rollNumber && `Roll number ${basic.rollNumber}`, basic.email, basic.joinedAt && `joined ${fmtDate(basic.joinedAt)}`].filter(Boolean).join(", ")}</p></div>
-        {batches[0] && <LinkButton href={`/classes/${batches[0].id}/people/${basic.id}/report`} variant="secondary">Report card</LinkButton>}
+        {batches[0] && <LinkButton href={`/classes/${batches[0].id}/people/${basic.id}`} variant="secondary">Report card</LinkButton>}
       </header>
 
       {s && <Panel className="mb-5 p-5 sm:p-6">

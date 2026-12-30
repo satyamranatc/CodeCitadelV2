@@ -8,18 +8,20 @@ import { draftLiveCode, draftLiveMcq } from "@/lib/ai";
 import { langOf } from "@/lib/labs";
 import { DIRECT_MOST } from "@/lib/live-direct";
 import { livekitConfigured, muteMics, roomOf } from "@/lib/livekit";
-import { LiveActivity, LiveMessage, LiveResponse, LiveSession } from "@/lib/models";
-import { rateLimit } from "@/lib/rate-limit";
-import type { LiveActivityDoc, LiveResponseDoc, LiveSessionDoc } from "@/lib/types";
+import { deed, fault } from "@/lib/log";
+import { LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
+import { dayLimit, LIVE_MARKS_A_DAY, rateLimit } from "@/lib/rate-limit";
+import type { LiveActivityDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
 import { markHere, markLiveAttendance } from "../attendance";
-import { classForAction } from "../classes";
+import { planLive } from "../auto-roll";
+import { EMPTY_MS, classForAction } from "../classes";
 import { postLiveCard } from "../live-card";
 import { refuseBadWords } from "../moderate";
 import { inExam } from "../community";
 import { activeSession, endSession, gradeLiveCode, touch } from "../live";
 import { poke } from "../live-hub";
 import { push } from "../push";
-import { openRoll } from "../roll";
+import { openRoll, tapInRoom } from "../roll";
 
 const STAFF = ["teacher", "admin"] as const;
 async function currentSession(id: string) {
@@ -38,6 +40,7 @@ export async function startLive(input: unknown) {
         teacher: user.id,
         title: title || `${batch.name} live class`,
         meetingProvider: "citadel",
+        emptyAt: new Date(Date.now() + EMPTY_MS),
         // A small class needs no video company. A large one would ask too much of the teacher's internet.
         direct: batch.students.length <= DIRECT_MOST || !livekitConfigured(),
       });
@@ -45,7 +48,7 @@ export async function startLive(input: unknown) {
       // Two taps, or two screens, can both find no class and start one. The first stays and the other goes.
       const first = await LiveSession.findOne({ batch: id, status: "live" }).sort({ _id: 1 }).lean<LiveSessionDoc>();
       if (first && String(first._id) !== String(session._id)) { await LiveSession.deleteOne({ _id: session._id }); return { message: "Class is live", data: { sessionId: String(first._id) } }; }
-      await postLiveCard(batch, session, user.id);
+      await Promise.all([postLiveCard(batch, session, user.id), planLive(batch, session).catch((e) => fault("attendance", e))]);
       push(batch.students, { title: "Your class is live", body: title ? `${title}, ${batch.name}` : batch.name, href: `/classes/${id}/live`, channel: "reminders", tag: `live:${id}` });
     }
     revalidatePath(`/classes/${id}`, "layout");
@@ -95,11 +98,15 @@ export async function stopAttendance(input: unknown) {
 /** A student's one tap. It goes into today's register at once, and from then on only the teacher can change it. */
 export async function markMyAttendance(input: unknown) {
   return run(["student", "tester"], z.object({ id: zId }), input, async ({ id }, user) => {
-    await classForAction(id, user);
-    const session = await currentSession(id), roll = session.roll, is = (s: unknown) => String(s) === user.id, done = roll?.marks.find((m) => is(m.student));
+    const { batch } = await classForAction(id, user), session = await activeSession(id), roll = session?.roll, is = (s: unknown) => String(s) === user.id, done = roll?.marks.find((m) => is(m.student));
     // A second tap, or another tab. What was sent first stands.
     if (done) return { data: { at: +new Date(done.at), how: done.how } };
-    if (!roll || roll.closedAt) throw new UserError("Your teacher has stopped asking. If you are in class, tell them.");
+    if (!session || !roll || roll.closedAt) {
+      const room = await tapInRoom(id, user.id, String(batch.teacherId));
+      if (room === "shut") throw new UserError("Your teacher has marked your attendance already. Only they can change it.");
+      if (!room) throw new UserError("Attendance is closed now. If you are in class, tell your teacher.");
+      return { data: room };
+    }
     if (roll.shut.some(is)) throw new UserError("Your teacher has marked your attendance already. Only they can change it.");
     // The register comes first: should the next write fail, they can simply tap again.
     const how = await markHere(id, user.id, session.teacher, session.attendance.some((a) => is(a.student)) ? "online" : "offline"), at = new Date();
@@ -175,7 +182,8 @@ export async function answerLive(input: unknown) {
       if (!code?.trim()) throw new UserError("Write your solution before sending it.");
       await rateLimit("livecode", user.id, 15, 600);
       const saved = await LiveResponse.findOneAndUpdate(key, { $set: { ...base, submittedCode: code, pendingReview: true, isCorrect: false, marksEarned: 0, aiFeedback: "" } }, { upsert: true, returnDocument: "after" }).lean<LiveResponseDoc>();
-      if (saved) after(() => gradeLiveCode(String(saved._id)));
+      // The answer is in either way. Past the limit it waits for the teacher.
+      if (saved && (await dayLimit("livecode-day", user.id, LIVE_MARKS_A_DAY, "").then(() => true, () => false))) after(() => gradeLiveCode(String(saved._id)));
     }
     await touch(session._id);
     poke(id, 250);
@@ -231,6 +239,7 @@ export async function markLiveAnswer(input: unknown) {
     const a = r && (await LiveActivity.findById(r.activity).lean<LiveActivityDoc>());
     if (!a) throw new UserError("That answer was removed.");
     if (marks > a.marks) throw new UserError(`The most this question can score is ${a.marks}.`);
+    if (!r.pendingReview && r.marksEarned !== marks) await deed(user, `Changed a mark of ${(await User.findById(r.student).select("name").lean<UserDoc>())?.name ?? "a student"} in a live class from ${r.marksEarned} to ${marks}`);
     await LiveResponse.updateOne({ _id: responseId }, { marksEarned: marks, isCorrect: marks >= a.marks * 0.8, pendingReview: false });
     await touch(r.session);
     poke(id);

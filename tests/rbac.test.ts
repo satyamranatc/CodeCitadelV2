@@ -59,15 +59,14 @@ describe("CodeCitadel 4-role RBAC", () => {
   test("default permission matrix per role", () => {
     const fellowship = { role: "fellowship" as const };
     expect(effectivePermissions(fellowship)).toEqual([]);
-    expect(can(fellowship, "classes:attend")).toBe(false);
+    expect(can(fellowship, "classes:manage")).toBe(false);
     expect(can(fellowship, "exams:manage")).toBe(false);
     expect(can(fellowship, "courses:manage")).toBe(false);
     expect(can(fellowship, "announcements:official")).toBe(false);
     expect(can(fellowship, "users:manage")).toBe(false);
 
     const learner = { role: "student" as const };
-    expect(can(learner, "classes:attend")).toBe(true);
-    expect(can(learner, "reports:view:own")).toBe(true);
+    expect(effectivePermissions(learner)).toEqual([]);
     expect(can(learner, "exams:manage")).toBe(false);
     expect(can(learner, "announcements:official")).toBe(false);
 
@@ -78,13 +77,13 @@ describe("CodeCitadel 4-role RBAC", () => {
     expect(can(educator, "users:manage:limited")).toBe(false);
 
     const management = { role: "management" as const };
-    expect(canAll(management, ["announcements:official", "events:manage", "reports:view:institute", "users:manage:limited", "classes:manage"])).toBe(true);
+    expect(canAll(management, ["announcements:official", "reports:view:institute", "users:manage:limited", "classes:manage"])).toBe(true);
     expect(can(management, "exams:manage")).toBe(false);
     expect(can(management, "courses:manage")).toBe(false);
     expect(can(management, "permissions:manage")).toBe(false);
 
     const managementPlus = { role: "management_plus" as const };
-    expect(canAll(managementPlus, ["announcements:official", "events:manage", "reports:view:institute", "users:manage:limited", "classes:manage"])).toBe(true);
+    expect(canAll(managementPlus, ["announcements:official", "reports:view:institute", "users:manage:limited", "classes:manage"])).toBe(true);
     expect(can(managementPlus, "exams:manage")).toBe(false);
     expect(can(managementPlus, "permissions:manage")).toBe(false);
 
@@ -95,13 +94,13 @@ describe("CodeCitadel 4-role RBAC", () => {
   test("per-user grant and revoke overrides work, while The Architect cannot be revoked", () => {
     const expandedMgmt = {
       role: "management" as const,
-      permissions: { grant: ["certificates:manage" as const], revoke: ["events:manage" as const] },
+      permissions: { grant: ["certificates:manage" as const], revoke: ["announcements:official" as const] },
     };
     expect(can(expandedMgmt, "certificates:manage")).toBe(true);
-    expect(can(expandedMgmt, "events:manage")).toBe(false);
+    expect(can(expandedMgmt, "announcements:official")).toBe(false);
     expect(canAny(expandedMgmt, ["courses:manage", "certificates:manage"])).toBe(true);
     expect(effectivePermissions(expandedMgmt)).toContain("certificates:manage");
-    expect(effectivePermissions(expandedMgmt)).not.toContain("events:manage");
+    expect(effectivePermissions(expandedMgmt)).not.toContain("announcements:official");
 
     const architectWithRevoke = {
       role: "admin" as const,
@@ -112,8 +111,16 @@ describe("CodeCitadel 4-role RBAC", () => {
   });
 
   test("null/anonymous actors have no permissions", () => {
-    expect(can(null, "classes:attend")).toBe(false);
-    expect(can({ role: null }, "classes:attend")).toBe(false);
+    expect(can(null, "classes:manage")).toBe(false);
+    expect(can({ role: null }, "classes:manage")).toBe(false);
     expect(effectivePermissions(null)).toEqual([]);
+  });
+});
+
+describe("no lock without a door", () => {
+  test("asks for every permission somewhere", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const code = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !f.endsWith("lib/rbac.ts")).map((f) => readFileSync(`src/${f}`, "utf8")).join("\n") + readFileSync("src/lib/rbac.ts", "utf8").split("export type Actor")[1];
+    expect(PERMISSIONS.filter((p) => !code.includes(`"${p}"`))).toEqual([]);
   });
 });

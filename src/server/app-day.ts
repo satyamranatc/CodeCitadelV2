@@ -84,14 +84,14 @@ export function awake(at: number) {
   return +new Date(`${h < 8 ? addDays(day, -1) : day}T20:00:00+05:30`);
 }
 /** Each class of the coming week: one reminder before it starts and, for its teacher, one to take attendance when it ends. */
-export function classReminders(classes: Pick<ClassCard, "id" | "name" | "room" | "plan" | "slots" | "students">[], teaches: boolean, marked: Map<string, boolean>, from: Date): A.Reminder[] {
+export function classReminders(classes: (Pick<ClassCard, "id" | "name" | "room" | "plan" | "slots" | "students"> & { autoRoll?: boolean })[], teaches: boolean, marked: Map<string, boolean>, from: Date): A.Reminder[] {
   const first = dayKey(from);
   return classes.flatMap((c) => Array.from({ length: 7 }, (_, i) => addDays(first, i)).flatMap((day) => slotsOn(c.slots, day).flatMap((s) => {
     const at = (t: string) => +new Date(`${day}T${t}:00+05:30`), register = day === first ? marked.get(c.id) : undefined;
     if (register === false) return []; // The teacher already said there is no class today.
     return [
       { key: `c:${c.id}:${day}:${s.start}`, at: at(s.start) - 15 * MIN, title: `${c.name} starts at ${clock(s.start)}`, body: [c.room && `Room ${c.room}.`, day === first && c.plan?.next && `Topic: ${c.plan.next}.`].filter(Boolean).join(" ") || "See you in 15 minutes.", href: `/classes/${c.id}` },
-      ...(teaches && c.students > 0 && register === undefined ? [{ key: `t:${c.id}:${day}:${s.start}`, at: at(s.end), title: `Take attendance for ${c.name}`, body: "It takes a few seconds.", href: `/classes/${c.id}/attendance` }] : []),
+      ...(teaches && c.students > 0 && register === undefined ? [{ key: `t:${c.id}:${day}:${s.start}`, at: at(s.end), title: `${c.autoRoll ? "Check" : "Take"} attendance for ${c.name}`, body: c.autoRoll ? "It takes itself. A quick look is enough." : "It takes a few seconds.", href: `/classes/${c.id}/attendance` }] : []),
     ];
   })));
 }

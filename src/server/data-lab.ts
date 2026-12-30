@@ -22,12 +22,19 @@ export const pointsOf = (track: TrackId, level: number) => TRACKS[track].levels[
 export const checkCount = (t: SqlTask | PythonTask) => ("kit" in t ? 1 + t.checks.length + (t.want ? (t.ordered ? 3 : 2) : 0) : (t.check.match(/"label":/g) ?? []).length);
 
 const tight = (s: string) => s.replace(/\s+/g, "");
+/** Whether SQL mentions at least one table that the right answer reads. Always true for a question that starts without tables. */
+const namesTable = (task: SqlTask, code: string) => {
+  const words = new Set(code.replace(/--.*$|#.*$|\/\*[\s\S]*?\*\//gm, " ").toLowerCase().match(/\w+/g) ?? []), tables = tablesOf(task.kit).map((t) => t.name.toLowerCase()).filter((t) => new RegExp(`\\b${t}\\b`, "i").test(task.want!));
+  return !tables.length || tables.some((t) => words.has(t));
+};
 /**
  * The code runs in the student's browser, on the same compiler as Labs, so the server can't see it run. It holds the result to what it can check:
  * every check has an answer, and something was really written.
  */
 export function markData(task: SqlTask | PythonTask, code: string, checks: boolean[]) {
   if (!tight(code) || tight(code) === tight(task.starter)) throw new UserError("Write your answer first, then check it.");
+  // The one thing a glance at SQL shows: an answer about a table names that table.
+  if ("kit" in task && task.want && checks.every(Boolean) && !namesTable(task, code)) throw new UserError("This answer doesn't use the tables of the question.");
   const passed = checks.filter(Boolean).length, total = Math.max(checks.length, checkCount(task));
   return { passed, total, score: Math.round((passed / total) * 100), solved: passed === total };
 }

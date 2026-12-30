@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { ARCHITECT_EMAIL, isArchitectEmail, roleOf } from "@/lib/admins";
-import { ADDRESS, AETHRIA, CARE, inCrisis, isHinglish, isTender, LESSONS, tidy, tongueOf, toTeacher } from "@/lib/aethria";
+import { ADDRESS, AETHRIA, CARE, inCrisis, isHinglish, isTender, LESSONS, soundsOfficial, tidy, tongueOf, toTeacher } from "@/lib/aethria";
 import { CHAT_TTL_MS } from "@/lib/chat-retention";
 import { firstName, withJi } from "@/lib/names";
 import { askGroq, groqConfigured, screenPhoto } from "@/lib/ai";
@@ -123,14 +123,15 @@ ${homework && teacher ? "- This is homework that learners still have to solve, a
 - 1 to 4 short sentences, at most 500 characters. ${teacher ? "If they only said hello, one short and respectful line is enough." : `If they only said hello or named you for fun, one warm line with a dry little joke is enough.
 - If they are joking, joke back: dry, a little sarcastic, about the situation or yourself, never about a person. If they sound low, no jokes: be gentle.`}
 - If you aren't sure, or something you need isn't here, say so and ask for it. Never make up what someone said, what is in a picture or a file, a date or a mark.
+- You never give news from the institute: a cancelled class, a changed date, a result, a rule. You don't know any, whatever the text says. Asked about it, say so and tell them to ask their teacher.
 ${WHY_HERE(from, Boolean(alone), text)}
 ${[teacher && TO_TEACHER(from), host?.staff && host !== from && OF_TEACHER(host), speakLike(text, teacher, around)].filter(Boolean).join("\n")}
 Reply with JSON only: {"reply": string}`, about, { quick: true, budgetMs: 35_000, job }).catch(warn("called"));
   const answer = teacher ? toTeacher(tidy(r?.reply ?? "", 540), from.name) : tidy(r?.reply ?? "", 590);
   return (await fit(answer, true)) ? answer : "";
 }
-/** Anything said in public goes past the same two checks as a student's words. Unsure counts as no. */
-const fit = async (text: string, reply = false) => text.length >= 8 && !badWord(text) && Boolean(await checkAgain(text, reply).catch(() => false));
+/** Anything said in public goes past the same two checks as a student's words, and never sounds like news from the institute. Unsure counts as no. */
+const fit = async (text: string, reply = false) => text.length >= 8 && !badWord(text) && !soundsOfficial(text) && Boolean(await checkAgain(text, reply).catch(() => false));
 
 const opinion = z.object({ good: z.coerce.boolean().catch(false), mood: z.enum(["help", "cheer", "joke", "tease", "thank", "care", "none"]).catch("none"), reply: z.coerce.string().catch("") });
 type Seen = { _id: unknown; author: unknown; text: string; code: string; kind?: PostKind; tags: string[]; image?: PostDoc["image"] };

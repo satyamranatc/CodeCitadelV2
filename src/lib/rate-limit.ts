@@ -22,10 +22,16 @@ export async function dayLimit(name: string, key: string, max: number, say: stri
 
 /**
  * Everything one person asks the AI for in a day counts together, so nobody can use up what is there for all. An interview counts for
- * each of its questions when it starts, so it never stops halfway. Marking and checking posts don't count.
+ * each of its questions when it starts, so it never stops halfway. Marking and checking posts don't count here, they have their own limits below.
  */
 export const AI_A_DAY = 80;
 export const aiDay = (user: string, by = 1) => dayLimit("ai-day", user, AI_A_DAY, "You’ve asked the AI a lot today, so it rests for you until tomorrow. Everything else still works.", by);
+
+/**
+ * What the AI marks for one student in a day. Handing in always works, whatever these say: only the AI's part waits. They are
+ * made for two Groq keys, which together give twice as many answers a day. With one key only, halve them.
+ */
+export const NOTEBOOK_LOOKS = 5, NOTEBOOK_LOOKS_A_DAY = 20, QUIZ_MARKS_A_DAY = 40, REPORTS_A_DAY = 40, LIVE_MARKS_A_DAY = 40;
 
 export async function clientIp() {
   const h = await headers();

@@ -49,13 +49,8 @@ function useLive(classId: string) {
 }
 
 export function LiveClass({ classId, canTeach, archived }: { classId: string; canTeach: boolean; archived: boolean }) {
-  const view = useLive(classId), { busy, run } = useAct(), joined = useRef(""), [topic, setTopic] = useState(""), [ask, setAsk] = useState(false), c = useColors();
-  const room = view.data?.live ? view.data : null, reload = () => void view.load(), { load } = view;
-  useEffect(() => {
-    if (!room || canTeach || room.joined || joined.current === room.id) return;
-    joined.current = room.id; // opening the screen is joining, as on the website
-    void act("joinLive", { id: classId }).then(load).catch(() => { joined.current = ""; });
-  }, [room, canTeach, classId, load]);
+  const view = useLive(classId), { busy, run } = useAct(), [topic, setTopic] = useState(""), [ask, setAsk] = useState(false), c = useColors();
+  const room = view.data?.live ? view.data : null, reload = () => void view.load();
   const asked = !canTeach && room?.roll?.open ? room.roll.key : "";
   useEffect(() => { if (asked) lookForRoll(); }, [asked]);
   return (
@@ -67,6 +62,8 @@ export function LiveClass({ classId, canTeach, archived }: { classId: string; ca
         <Card style={{ gap: 14 }}><View style={[ui.row, { gap: 12 }]}><LiveDot /><View style={{ flex: 1 }}><T size="h3">{d.title}</T><Muted size="small">Started {time(d.startedAt)}, {plural(d.presentCount, "student")} here</Muted></View></View>
           {canTeach && <View style={[ui.row, { gap: 10 }]}><Button style={{ flex: 1 }} icon={<Plus size={18} color={c.onBrand} />} onPress={() => setAsk(true)}>Ask</Button><Button style={{ flex: 1 }} kind="danger" busy={busy} onPress={() => confirm("End the live class?", "Any open question closes. Attendance and answers are kept.", "End class", () => void run("endLive", { id: classId }, reload))}>End class</Button></View>}</Card>
         {canTeach && <RollDesk classId={classId} room={d} reload={reload} />}
+        {/* Opening the screen is only looking around, as on the website: somebody may be sitting in the classroom. */}
+        {!canTeach && !d.joined && <Card style={{ gap: 14 }}><View><T weight="semi">You’re only looking around</T><Muted size="small">At home? Join, and you’re marked online. In the classroom you don’t have to.</Muted></View><Button busy={busy} onPress={() => void run("joinLive", { id: classId }, reload)}>Join class</Button></Card>}
         {now ? <Animated.View key={now.id} entering={FadeInDown.duration(260)}><Question a={now} classId={classId} canTeach={canTeach} present={d.presentCount} reload={reload} /></Animated.View> : !canTeach && <Empty title="Waiting for the next question">It will appear here by itself.</Empty>}
         {past.length > 0 && <Section title="Earlier questions"><View style={{ gap: 14 }}>{past.map((a) => <Question key={a.id} a={a} classId={classId} canTeach={canTeach} present={d.presentCount} reload={reload} />)}</View></Section>}
         {canTeach && d.roster.length > 0 && <Section title={`Here today, ${here.length} of ${d.roster.length}`}><List>{[...d.roster].sort((x, y) => Number(here.includes(y)) - Number(here.includes(x))).map((r) => <Row key={r.id} lead={<Avatar name={r.name} photo={r.photo} size={36} />} title={r.name} end={here.includes(r) ? <Badge tone="brand">Here</Badge> : <Muted size="small">Not yet</Muted>} />)}</List></Section>}

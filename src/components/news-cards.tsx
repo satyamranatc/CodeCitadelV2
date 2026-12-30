@@ -109,7 +109,8 @@ export function NewsCards({ me, onNews }: { me: string; onNews: (now: { unread?:
     const battles = (r.battles ?? []).filter((b) => !saidNo(b.id)), old = open.current.filter((id) => !battles.some((b) => b.id === id));
     // A battle can't wait. Everything else lets it go first.
     for (const b of battles) wait(b.id, true);
-    if (r.news.length || lesson) line.add(r.news, lesson);
+    // Attendance that came in the same answer goes first. Its card needs a moment to come up, and then it holds the line itself.
+    if (r.news.length || lesson) setTimeout(() => line.add(r.news, lesson), r.roll?.asks.length ? 500 : 0);
     if (!battles.length && !old.length) return;
     const { toast } = await import("sonner");
     // Taken by somebody else, or taken back: the card goes too.

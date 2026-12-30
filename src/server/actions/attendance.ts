@@ -4,9 +4,10 @@ import { z } from "zod";
 import { run, UserError, zId, zOptional } from "@/lib/action";
 import { addDays, BACK_DAYS, isDay, slotProblem } from "@/lib/attendance";
 import { dayKey, plural } from "@/lib/format";
-import { Batch, Register } from "@/lib/models";
+import { Batch, LiveSession, Register } from "@/lib/models";
 import type { RegisterDoc } from "@/lib/types";
 import { clashes, registerId } from "../attendance";
+import { planAgain, planClass } from "../auto-roll";
 import { classForAction } from "../classes";
 import { dropRoll, teacherMarked } from "../roll";
 
@@ -19,11 +20,24 @@ export async function saveTimings(input: unknown) {
     const { batch } = await classForAction(id, user, true), wrong = slotProblem(slots);
     if (wrong) throw new UserError(wrong);
     await Batch.updateOne({ _id: id }, { $set: { slots } });
+    await planClass({ ...batch, slots });
     refresh(id);
     // A clash is worth saying but not refusing: two batches do sometimes sit together.
     const [clash, ...more] = await clashes(batch, slots);
     if (!clash) return { message: slots.length ? "Timings saved" : "Timings removed" };
     return { message: `Saved, but ${clash.name} ${clash.same === "room" ? `uses room ${batch.room}` : "has the same teacher"} at the same time${more.length ? `, and ${plural(more.length, "other class", "other classes")} too` : ""}.` };
+  });
+}
+
+/** Whether the card comes up by itself, ten minutes into the class. */
+export async function setAutoRoll(input: unknown) {
+  return run([...STAFF], z.object({ id: zId, on: z.boolean() }), input, async ({ id, on }, user) => {
+    const { batch } = await classForAction(id, user, true);
+    await Batch.updateOne({ _id: id }, { $set: { autoRoll: on } });
+    await planClass({ ...batch, autoRoll: on });
+    if (!on) await LiveSession.updateOne({ batch: id, status: "live" }, { $unset: { rollDue: 1 } });
+    refresh(id);
+    return { message: on ? "Attendance will take itself" : "You take attendance yourself now" };
   });
 }
 
@@ -66,9 +80,9 @@ export async function markNoClass(input: unknown) {
 }
 export async function clearAttendance(input: unknown) {
   return run([...STAFF], z.object({ id: zId, day: zDay }), input, async ({ id, day }, user) => {
-    await classForAction(id, user, true); checkDay(day);
+    const { batch } = await classForAction(id, user, true); checkDay(day);
     await Register.deleteOne({ _id: registerId(id, day) });
-    if (day === dayKey(new Date())) await dropRoll(id);
+    if (day === dayKey(new Date())) { await dropRoll(id); await planAgain(batch); }
     refresh(id);
     return { message: "Attendance removed for this day" };
   });

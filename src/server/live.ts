@@ -1,36 +1,61 @@
 import "server-only";
 import { cache } from "react";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, Types } from "mongoose";
 import { aiConfigured, gradeCode } from "@/lib/ai";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { closeRoom, roomOf } from "@/lib/livekit";
 import { Batch, LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
 import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
-import { IDLE_LIMIT_MS } from "./classes";
+import { EMPTY_MS, IDLE_LIMIT_MS } from "./classes";
 import { closeLiveCard } from "./live-card";
 import { clearSignals } from "./live-peers";
 import { asking } from "./roll";
 
-export async function endSession(id: AnyId, reason: "manual" | "idle-timeout") {
+export async function endSession(id: AnyId, reason: "manual" | "idle-timeout" | "empty", at?: Date) {
   const now = new Date();
-  const s = await LiveSession.findOneAndUpdate({ _id: id, status: "live" }, { status: "ended", endedAt: now, endReason: reason }).select("batch direct").lean<LiveSessionDoc>();
+  const s = await LiveSession.findOneAndUpdate({ _id: id, status: "live" }, { status: "ended", endedAt: at ?? now, endReason: reason }).select("batch direct").lean<LiveSessionDoc>();
   await LiveActivity.updateMany({ session: id, status: "open" }, { status: "closed", closedAt: now });
   // Closing the room sends everybody out of the video. Otherwise it would run on, minute by minute, in every open tab.
   await Promise.all([clearSignals(id), closeLiveCard(id), s && !s.direct && closeRoom(roomOf(String(s.batch), String(id)))]);
 }
 export async function activeSession(batchId: AnyId) {
   const session = await LiveSession.findOne({ batch: batchId, status: "live" }).lean<LiveSessionDoc>();
+  if (session?.emptyAt && Date.now() >= +new Date(session.emptyAt)) { await endAsEmpty(session); return null; }
   if (session && Date.now() - +new Date(session.lastActivityAt ?? session.startedAt) > IDLE_LIMIT_MS) {
     await endSession(session._id, "idle-timeout");
     return null;
   }
   return session;
 }
+
+/* ---- Nobody there ---- */
+type Left = Pick<LiveSessionDoc, "_id" | "startedAt" | "emptyAt">;
+/** It may be noticed much later, so the end that is written down is when the last person was there. Reports count the hours from it. */
+const endAsEmpty = (s: Left) => endSession(s._id, "empty", new Date(Math.max(+new Date(s.startedAt), +new Date(s.emptyAt!) - EMPTY_MS)));
+const later = (now: number) => new Date(now + EMPTY_MS);
+const MARK_MS = 60_000, marked = new Map<string, number>();
+/**
+ * Somebody is in this live class, so its end moves on: the teacher, or a student who has joined. Looking around isn't being there. Every
+ * open screen says so again and again, and it is written down once a minute. A class whose time ran out stays over: whoever comes then finds it ended, like everybody else.
+ */
+export async function someoneHere(id: AnyId) {
+  const key = String(id), now = Date.now();
+  if (now - (marked.get(key) ?? 0) < MARK_MS) return;
+  if (marked.size > 200) marked.clear();
+  marked.set(key, now);
+  try { await LiveSession.updateOne({ _id: id, status: "live", emptyAt: { $not: { $lte: new Date(now) } } } as object, { $max: { emptyAt: later(now) } }, { timestamps: false }); }
+  catch (e) { marked.delete(key); throw e; }
+}
+/** Ends the classes that nobody is in any more. Whoever is anywhere on the site brings this along. Only the last two days are read, which the index on _id finds. */
+export async function endEmpty() {
+  const now = Date.now(), since = Types.ObjectId.createFromTime(Math.floor(now / 1000) - 2 * 86_400);
+  for (const s of await LiveSession.find({ _id: { $gt: since }, status: "live", emptyAt: { $lte: new Date(now) } } as object).select("startedAt emptyAt").lean<LiveSessionDoc[]>()) await endAsEmpty(s);
+}
 /** For pages: asked alongside the class itself, and once for the layout and the page together. */
 export const liveNow = cache(async (id: string) => (isValidObjectId(id) ? (await connectDb(), activeSession(id)) : null));
 /** Also how open screens learn that something changed: the live hub watches `updatedAt`. */
-export const touch = (id: AnyId) => LiveSession.updateOne({ _id: id }, { lastActivityAt: new Date() });
+export const touch = (id: AnyId) => LiveSession.updateOne({ _id: id }, { $set: { lastActivityAt: new Date() }, $max: { emptyAt: later(Date.now()) } });
 
 /** Looked up by question, which is indexed. By session, the database would read every answer ever given. */
 const answersTo = (questions: LiveActivityDoc[]) => LiveResponse.find({ activity: { $in: questions.map((q) => q._id) } }).lean<LiveResponseDoc[]>().exec();
@@ -57,6 +82,7 @@ export async function loadLive(batchId: AnyId) {
 /** Whose code the whole class sees. */
 export const labHost = (s: LiveSessionDoc) => s.lab?.by ?? String(s.teacher);
 export type LiveData = NonNullable<Awaited<ReturnType<typeof loadLive>>>;
+export const isIn = (data: LiveData, userId: string, canTeach: boolean) => canTeach || data.present.has(userId);
 
 /** What one person may see. Pure, so one read of the class can serve everybody in it. */
 export function viewLive(data: LiveData | null, userId: string, canTeach: boolean) {
@@ -71,7 +97,8 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
     // Someone in the room may never open the live class, so `present`, which is about the live class, doesn't say it all. `marked` is their own tap, and `away` the ones the teacher has marked absent or off since asking.
     roster: students.map((s) => { const id = String(s._id); return { id, name: s.name, photo: s.photo, present: present.has(id), marked: (!shut.has(id) && marked.get(id)) || null, away: shut.has(id) }; }),
     // For a student, open means that they still have to answer.
-    roll: roll ? { key: roll.key, open: canTeach ? !roll.closedAt : asking(session, userId), at: +new Date(roll.openedAt) } : null,
+    roll: roll ? { key: roll.key, open: canTeach ? !roll.closedAt : asking(session, userId), at: +new Date(roll.openedAt), ...(roll.until && { until: +new Date(roll.until), byItself: Boolean(roll.closedAt && +new Date(roll.closedAt) >= +new Date(roll.until)) }) } : null,
+    /** When the card comes up by itself, for the teacher. */ rollDue: canTeach && !roll && session.rollDue ? +new Date(session.rollDue) : null,
     activities: activities.map((a) => {
       const own = byActivity.get(String(a._id)) ?? [];
       const mine = own.find((r) => String(r.student) === userId);
@@ -130,6 +157,8 @@ export async function gradeLiveCode(responseId: string) {
   if (!r || !a) return;
   try {
     const g = await gradeCode({ question: a.question, language: a.language, code: r.submittedCode, testCases: a.testCases, maxMarks: a.marks });
+    // The marks say one thing and the tests another, so it stays with the teacher.
+    if (!g.fits) return;
     // Skip if the student has sent newer code meanwhile; that version gets its own grading run.
     await LiveResponse.updateOne({ _id: r._id, submittedCode: r.submittedCode, pendingReview: true }, {
       marksEarned: g.marksEarned, isCorrect: g.isCorrect, aiFeedback: g.feedback, testResults: g.testResults, pendingReview: false,

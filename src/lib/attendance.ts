@@ -1,4 +1,6 @@
 /** Batch timings and attendance rules, with no database in them. Days are "yyyy-mm-dd" in India, times are "HH:MM". */
+import { dayKey } from "./format";
+
 export interface Slot { day: number; start: string; end: string }
 export type SessionKind = "class" | "test";
 export const SESSION_KINDS: { id: SessionKind; label: string }[] = [{ id: "class", label: "Class" }, { id: "test", label: "Test" }];
@@ -36,6 +38,17 @@ export function span(s: Pick<Slot, "start" | "end">) {
   return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a} to ${b}`;
 }
 export const overlaps = (a: Slot, b: Slot) => a.day === b.day && a.start < b.end && b.start < a.end;
+
+/** Attendance takes itself this long after a class begins, and the card stays up this long. */
+export const ASK_AFTER_MS = 10 * 60_000, ASK_FOR_MS = 10 * 60_000;
+/** A teacher who goes live this much early is setting up, so the class still begins when the timetable says. */
+const EARLY_MS = 20 * 60_000;
+export const slotTime = (day: string, t: string) => new Date(`${day}T${t}:00+05:30`);
+/** When a class that went live at this moment is asked. */
+export function askAt(slots: Slot[] | undefined, live: Date) {
+  const day = dayKey(live), begins = slotsOn(slots, day).map((s) => +slotTime(day, s.start)).find((t) => t > +live && t - +live <= EARLY_MS);
+  return new Date((begins ?? +live) + ASK_AFTER_MS);
+}
 
 /** What is wrong with a set of timings, or nothing. */
 export function slotProblem(slots: Slot[]): string | null {

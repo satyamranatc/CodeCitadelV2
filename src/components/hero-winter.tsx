@@ -167,7 +167,7 @@ function drawCrystal(ctx: CanvasRenderingContext2D, r: number) {
  * Serene Indian-winter snowfall + frosted winter flower petals for the dashboard Hero card (all roles).
  * Pure ambient winter breeze — no cursor interaction, pauses offscreen and on hidden tabs.
  */
-export function HeroWinter() {
+export function HeroWinter({ big }: { /** For a whole window instead of a box. */ big?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -374,7 +374,7 @@ export function HeroWinter() {
         }}
       />
       {/* The cherry tree comes in from the right, over the top of the citadel, and leaves the words alone */}
-      <HeroTree season="winter" />
+      <HeroTree season="winter" big={big} />
       {/* Gentle drifting snowfall & frosted winter flower petals (no cursor effect) */}
       <canvas ref={canvasRef} className="hero-drift absolute inset-0 size-full -scale-x-100" />
     </div>

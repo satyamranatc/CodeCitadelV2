@@ -8,13 +8,13 @@ import { canCheck } from "@/lib/checks";
 import { AUTO_CLOSE_HOURS, AUTO_CLOSE_MS, effectiveCloseAt } from "@/lib/exam-core";
 import { fmtDateTime, fromLocalInput } from "@/lib/format";
 import { deed } from "@/lib/log";
-import { Attempt, AttemptArchive, Batch, Exam, ExamNote, MonitorEvent, Question, Subject } from "@/lib/models";
+import { Attempt, AttemptArchive, Batch, Exam, ExamNote, MonitorEvent, Question, Subject, User } from "@/lib/models";
 import { onlyNew, pickFor, type Asked } from "@/lib/question-bank";
 import { parseRow } from "@/lib/question-import";
 import type { Permission } from "@/lib/rbac";
 import { rateLimit } from "@/lib/rate-limit";
 import { LEVELS } from "@/lib/self-practice";
-import type { AttemptDoc, BatchDoc, QuestionDoc, SubjectDoc } from "@/lib/types";
+import type { AttemptDoc, BatchDoc, QuestionDoc, SubjectDoc, UserDoc } from "@/lib/types";
 import { examForStaff, finalize, openAttempt, questionsOf, recompute, refreshExamTotals, resultReady, type Paper } from "../exams";
 import { beginFeedback, finishExam, reportRecent } from "../feedback";
 import { mailExam } from "../email-notify";
@@ -260,7 +260,7 @@ export async function markAnswer(input: unknown) {
   return runWithPermission(MANAGE, z.object({ attemptId: zId, questionId: zId, marks: z.number("Enter the marks.").min(0), feedback: zOptional(4000) }), input, async ({ attemptId, questionId, marks, feedback }, user) => {
     const attempt = await Attempt.findById(attemptId).lean<AttemptDoc>();
     if (!attempt) throw new UserError("Earlier attempts can't be re-marked.");
-    await examForStaff(String(attempt.examId), user);
+    const exam = await examForStaff(String(attempt.examId), user);
     if (attempt.status === "in-progress") throw new UserError("Wait until the student submits.");
     const q = await Question.findOne({ _id: questionId, examId: attempt.examId }).lean<QuestionDoc>();
     if (!q) throw new UserError("That question was removed.");
@@ -268,6 +268,9 @@ export async function markAnswer(input: unknown) {
     await Attempt.updateOne({ _id: attemptId, "answers.questionId": questionId }, { $set: {
       "answers.$.marksEarned": marks, "answers.$.isCorrect": marks >= q.marks * 0.8, "answers.$.aiFeedback": feedback, "answers.$.needsReview": false, "answers.$.gradedBy": "teacher",
     } });
+    // Marking for the first time is ordinary work. Changing marks that were already there is written down.
+    const before = attempt.answers.find((a) => String(a.questionId) === questionId);
+    if (before && !before.needsReview && before.marksEarned !== marks) await deed(user, `Changed a mark of ${(await User.findById(attempt.studentId).select("name").lean<UserDoc>())?.name ?? "a student"} in “${exam.title}” from ${before.marksEarned} to ${marks}`);
     await recompute(attemptId);
     if (attempt.answers.some((a) => a.needsReview)) await resultReady(attemptId);
     revalidatePath(`/attempts/${attemptId}`); refresh(String(attempt.examId));

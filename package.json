@@ -21,6 +21,8 @@
     "email:art": "tsx scripts/email-art.ts",
     "app:art": "tsx scripts/app-art.ts",
     "db:indexes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/indexes.ts",
+    "db:backup": "tsx --env-file-if-exists=.env.local scripts/backup.ts backup",
+    "db:restore": "tsx scripts/backup.ts restore",
     "telegram:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/telegram-setup.ts",
     "calls:record": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/call-recording.ts",
     "voice:record": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/check-in-voice.ts",
@@ -76,6 +78,9 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
-    "dompurify": "^3.5.2"
+    "dompurify": "^3.5.2",
+    "@vercel/queue": {
+      "minimatch": "^11.0.31"
+    }
   }
 }

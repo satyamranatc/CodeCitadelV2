@@ -10,7 +10,7 @@ export interface Own { screen: MediaStreamTrack | null; /** The sound of the tab
 export const SENDS_NOTHING: Own = { screen: null, noise: null, mic: null };
 /** One live class as the screen sees it. A small class is sent straight from browser to browser, a large one through LiveKit, and both look the same. */
 export interface Call {
-  state: "connecting" | "on" | "again" | "off"; /** Why it stopped, or what is being waited for. */ why: string; /** It is taking long, so there is a button to start over. */ slow?: boolean; weak: boolean; tiles: Tile[]; /** The browser wants a tap before it plays sound. */ silent: boolean; busy: boolean; /** Faces can be sent too. */ cameras: boolean; own: Own; /** The teacher is recording this class. */ filmed: boolean;
+  state: "connecting" | "on" | "again" | "off"; /** Why it stopped, or what is being waited for. */ why: string; /** It is taking long, so there is a button to start over. */ slow?: boolean; /** The teacher isn't in the video yet, or has left it. */ alone?: boolean; weak: boolean; tiles: Tile[]; /** The browser wants a tap before it plays sound. */ silent: boolean; busy: boolean; /** Faces can be sent too. */ cameras: boolean; own: Own; /** The teacher is recording this class. */ filmed: boolean;
   mic: () => void; cam: () => void; share: () => void; hand: () => void; lower: (id: string) => void; /** One student, or everybody but the teachers. */ mute: (id?: string) => void;
   cheer: (k: Cheer) => void; hear: () => void; again: () => void; device: (kind: MediaDeviceKind, id: string) => Promise<unknown>; light: (on: boolean) => void; /** Tells everybody in the video whether the class is being recorded. */ film: (on: boolean) => void;
 }

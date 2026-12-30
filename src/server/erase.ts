@@ -4,7 +4,7 @@ import { UserError } from "@/lib/action";
 import { dropFile, dropMedia } from "@/lib/cloud-photos";
 import { personHref } from "@/lib/mentions";
 import {
-  AcademicIntervention, AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, ExamNote, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
+  AcademicIntervention, AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, AutoRoll, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, ExamNote, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
   LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, Submission, Talk, TelegramLink, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc, UserDoc } from "@/lib/types";
@@ -45,7 +45,7 @@ export async function eraseStudent(id: string, admin: string) {
     ...[Design, Solve, DataLab, Talk, ProjectBuild, CourseProgress, Watch].map((m) => (m as typeof Solve).deleteMany({ user: id })),
     Attempt.deleteMany({ studentId: id }), AttemptArchive.deleteMany({ studentId: id }), MonitorEvent.deleteMany({ studentId: id }), Feedback.deleteMany({ student: id }), ExamNote.updateMany({ to: id }, { $pull: { to: id } }), AcademicIntervention.deleteMany({ studentId: id }), AethriaNote.deleteMany({ user: id }), Battle.deleteMany({ $or: [{ a: id }, { b: id }] }), Online.deleteOne({ _id: id }), Presence.deleteOne({ _id: id }),
     Submission.deleteMany({ student: id }), Comment.deleteMany({ author: id }), LiveResponse.deleteMany({ student: id }), LiveMessage.deleteMany({ by: id }),
-    Register.updateMany({ "marks.student": id }, { $pull: { marks: { student: id } } } as object), LiveSession.updateMany({ $or: [{ "attendance.student": id }, { "meetJoins.student": id }, { "roll.marks.student": id }, { "roll.shut": id }] } as object, { $pull: { attendance: { student: id }, meetJoins: { student: id }, "roll.marks": { student: id }, "roll.shut": id } } as object),
+    Register.updateMany({ "marks.student": id }, { $pull: { marks: { student: id } } } as object), AutoRoll.updateMany({ $or: [{ "marks.student": id }, { shut: id }] } as object, { $pull: { marks: { student: id }, shut: id } } as object), LiveSession.updateMany({ $or: [{ "attendance.student": id }, { "meetJoins.student": id }, { "roll.marks.student": id }, { "roll.shut": id }] } as object, { $pull: { attendance: { student: id }, meetJoins: { student: id }, "roll.marks": { student: id }, "roll.shut": id } } as object),
     Batch.updateMany({ $or: [{ students: id }, { "studentProgress.studentId": id }] }, { $pull: { students: id, studentProgress: { studentId: id } } } as object),
     ClassPlan.updateMany({ $or: [{ "days.clear": id }, { "days.stuck": id }] }, { $pull: { "days.$[].clear": id, "days.$[].stuck": id } } as object),
     Notice.deleteMany({ $or: [{ to: id }, { from: id }, { post: { $in: postIds } }] }),

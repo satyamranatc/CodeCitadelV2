@@ -1,4 +1,4 @@
-import { api, refuseOtherSites, UserError } from "@/lib/action";
+import { api, formOf, refuseOtherSites, UserError } from "@/lib/action";
 import { rateLimit } from "@/lib/rate-limit";
 import { careerUser } from "@/server/career/access";
 import { interviewFor } from "@/server/career/interviews";
@@ -9,7 +9,7 @@ export const maxDuration = 60;
 export async function POST(req: Request, { params }: RouteContext<"/api/career/interviews/[id]/hear">) {
   return api(async () => {
     refuseOtherSites(req);
-    const user = await careerUser(), audio = (await req.formData()).get("audio"), d = await interviewFor(user, (await params).id);
+    const user = await careerUser(), audio = (await formOf(req)).get("audio"), d = await interviewFor(user, (await params).id);
     if (!d || d.status !== "active") throw new UserError("This interview has ended.");
     if (!(audio instanceof File)) throw new UserError("Nothing was recorded. Try again.");
     await rateLimit("hear", user.id, 240, 3600);

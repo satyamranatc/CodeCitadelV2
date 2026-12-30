@@ -22,12 +22,13 @@ export interface SessionUser {
   approved: boolean; rollNumber: string; className: string; permissions?: PermissionOverrides;
 }
 
-export class AuthError extends Error {}
+export class AuthError extends Error { /** What the Activity log says about it. Empty for somebody who only isn't signed in. */ constructor(message: string, readonly tried = "") { super(message); } }
 /** Signed in, but this isn't theirs to do. Signing in again won't help, so it answers 403 and not 401. */
 export class ForbiddenError extends AuthError {}
 
 export function toSession(user: UserDoc, emailVerified: boolean): SessionUser {
-  const role = emailVerified ? roleOf(user) : user.role;
+  // The Architect is known by the email, so that counts only once it is confirmed. An old admin row that isn't theirs is a teacher either way.
+  const role = emailVerified ? roleOf(user) : user.role === "admin" ? "teacher" : user.role;
   return {
     id: String(user._id), name: user.name, email: user.email, photo: user.photo || "", photoHidden: Boolean(user.photoHidden),
     // Staff accounts given to an email address open only once that address is confirmed.
@@ -141,7 +142,7 @@ async function checkUser(roles: Role[], recent: boolean): Promise<ReadyUser> {
   const user = result.state === "ok" ? result.user : null;
   if (!user) throw new AuthError("Your session has ended. Sign in again.");
   if (!user.role || !user.approved) throw new ForbiddenError("Your account is not active yet.");
-  if (!roleAllowed(user.role, roles)) throw new ForbiddenError("You don't have access to do that.");
+  if (!roleAllowed(user.role, roles)) throw new ForbiddenError("You don't have access to do that.", `Somebody signed in as ${user.role} tried something only for ${roles.join(", ")}`);
   if (result.state === "ok" && result.app) after(async () => (await import("@/server/presence")).seenInApp(user.id));
   return user as ReadyUser;
 }
@@ -155,7 +156,7 @@ export async function requirePagePermission(...perms: Permission[]): Promise<Rea
 /** For server actions and route handlers: requires one of the given RBAC permissions. */
 export async function requirePermission(...perms: Permission[]): Promise<ReadyUser> {
   const user = await checkUser([], false);
-  if (perms.length && !canAny(user, perms)) throw new ForbiddenError("You don't have permission to do that.");
+  if (perms.length && !canAny(user, perms)) throw new ForbiddenError("You don't have permission to do that.", `Somebody signed in as ${user.role} tried something that needs ${perms.join(" or ")}`);
   return user;
 }
 

@@ -5,7 +5,7 @@ import { VIDEO_TAB } from "@/lib/live-direct";
 import { requirePollingUser } from "@/lib/session";
 import { liveAccess } from "@/server/classes";
 import { inExam } from "@/server/community";
-import { activeSession } from "@/server/live";
+import { activeSession, someoneHere } from "@/server/live";
 import { pushSignal } from "@/server/live-hub";
 import { saveSignal, signalsFor } from "@/server/live-peers";
 
@@ -20,6 +20,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
     await liveAccess(id, user);
     if (!name.startsWith(VIDEO_TAB)) throw new UserError("That isn't a valid connection.");
     const session = await sessionOf(id);
+    if (session) await someoneHere(session._id);
     return session ? { live: true, signals: await signalsFor(session._id, `${user.id}.${name}`) } : { live: false, signals: [] };
   });
 }

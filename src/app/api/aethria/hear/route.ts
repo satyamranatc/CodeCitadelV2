@@ -1,4 +1,4 @@
-import { api, refuseOtherSites, UserError } from "@/lib/action";
+import { api, formOf, refuseOtherSites, UserError } from "@/lib/action";
 import { sceneOf } from "@/lib/companion";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const user = await requireUser();
     if (await inExam(user)) throw new UserError("Aethria is waiting outside until your exam ends.");
     await rateLimit("in-person-hear", user.id, 240, 3600);
-    const form = await req.formData(), audio = form.get("audio"), topic = String(form.get("topic") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const form = await formOf(req), audio = form.get("audio"), topic = String(form.get("topic") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     if (!(audio instanceof File)) throw new UserError("Nothing was recorded. Try again.");
     const text = await hear(user.id, audio, sceneOf(topic), form.get("lang") === "hinglish" ? "hinglish" : "english").then((h) => h.text, (e) => { if (e instanceof Unheard) return ""; throw e; });
     return { text };

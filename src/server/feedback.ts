@@ -7,7 +7,7 @@ import type { FeedbackView } from "@/lib/app-api";
 import { attemptsAllowed, deadlineOf, isOverdue } from "@/lib/exam-core";
 import { basisOf, feedbackMode } from "@/lib/feedback-core";
 import { AethriaNote, Attempt, Batch, Exam, Feedback, User } from "@/lib/models";
-import { rateLimit } from "@/lib/rate-limit";
+import { dayLimit, rateLimit, REPORTS_A_DAY } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, BatchDoc, ExamDoc, FeedbackDoc, UserDoc } from "@/lib/types";
 import { examKey, writeExamNote } from "./aethria-notes";
@@ -85,6 +85,7 @@ async function claim(attemptId: string, user: Pick<ReadyUser, "id" | "role">): P
   if (existing && !canTry(existing)) throw new UserError("This didn't work several times. Try again tomorrow.");
   if (existing && ((existing.status === "working" && age(existing) < STUCK_MS) || resting(existing))) return null;
   await rateLimit("feedback", user.id, 40, 3600);
+  await dayLimit("feedback-day", user.id, REPORTS_A_DAY, "You’ve had a lot of feedback today. The next one can be written tomorrow.");
   if (existing) {
     const claimed = await Feedback.updateOne({ _id: attemptId, startedAt: existing.startedAt, status: existing.status }, { $set: { status: "working", startedAt }, $inc: { tries: 1 } });
     if (!claimed.modifiedCount) return null; // another tab got there first

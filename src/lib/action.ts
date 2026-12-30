@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { connectDb } from "./db";
-import { fault } from "./log";
-import type { Permission } from "./rbac";
+import { fault, refused } from "./log";
+import { can, type Permission } from "./rbac";
 import { AuthError, ForbiddenError, requirePermission, requireUser, type ReadyUser } from "./session";
 import type { Role } from "./types";
 
@@ -20,18 +20,20 @@ export const zOptional = (max: number) => z.string().trim().max(max).default("")
 export const zUrl = z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://");
 export const zLinks = z.array(z.object({ label: zOptional(120), url: zUrl })).max(10).default([]);
 
-/** Runs a mutation with sign-in, role and input checks, and turns failures into readable results. */
+/** Runs a mutation with sign-in, role and input checks, and turns failures into readable results. `needs` is for work a role may do only while it holds that permission. */
 export async function run<S extends z.ZodType, T>(
   roles: Role[], schema: S, input: unknown,
-  handler: (data: z.output<S>, user: ReadyUser) => Promise<{ message?: string; data?: T } | void>,
+  handler: (data: z.output<S>, user: ReadyUser) => Promise<{ message?: string; data?: T } | void>, needs?: Permission,
 ): Promise<Result<T>> {
   try {
     const user = await requireUser(...roles);
+    if (needs && !can(user, needs)) throw new ForbiddenError("You don't have permission to do that.", `Somebody signed in as ${user.role} tried something that needs ${needs}`);
     const parsed = schema.safeParse(input);
     if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
     await connectDb();
     return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
   } catch (err) {
+    if (err instanceof AuthError) await refused(err.tried);
     if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
     if (isRedirect(err)) throw err;
     await fault("action", err);
@@ -50,6 +52,7 @@ export async function runWithPermission<S extends z.ZodType, T>(
     await connectDb();
     return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
   } catch (err) {
+    if (err instanceof AuthError) await refused(err.tried);
     if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
     if (isRedirect(err)) throw err;
     await fault("action", err);
@@ -76,6 +79,7 @@ export async function api(handler: () => Promise<unknown>) {
     await connectDb();
     return Response.json(await handler(), { headers });
   } catch (err) {
+    if (err instanceof AuthError) await refused(err.tried);
     if (err instanceof AuthError) return Response.json({ message: err.message }, { status: err instanceof ForbiddenError ? 403 : 401, headers });
     if (err instanceof SlowDown) return Response.json({ message: err.message }, { status: 429, headers: { ...headers, "Retry-After": String(err.wait) } });
     if (err instanceof UserError) return Response.json({ message: err.message }, { status: 400, headers });
@@ -84,3 +88,6 @@ export async function api(handler: () => Promise<unknown>) {
     return Response.json({ message: "Something went wrong on our side." }, { status: 500, headers });
   }
 }
+
+/** What was sent as a form. Anything else is a mistake of whoever sent it, not a fault of ours. */
+export const formOf = (req: Request) => req.formData().catch(() => { throw new UserError("Invalid request."); });

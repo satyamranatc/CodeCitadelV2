@@ -16,7 +16,7 @@ import { prepareCopiedLectures } from "@/lib/lecture-playlist";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
 import { callsAethria, personIn, zMentions } from "@/lib/mentions";
 import { filesInWords, MOST_FILES, MOST_LINKS, resourcesInWords } from "@/lib/post-files";
-import { rateLimit } from "@/lib/rate-limit";
+import { dayLimit, NOTEBOOK_LOOKS, NOTEBOOK_LOOKS_A_DAY, rateLimit } from "@/lib/rate-limit";
 import type { AnnouncementDoc, BatchDoc, ClassPlanDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
 import { aethriaInClass } from "../aethria";
@@ -120,9 +120,11 @@ export async function leaveClass(input: unknown) {
 export async function addStudent(input: unknown) {
   return run([...STAFF], z.object({ id: zId, email: z.email("Enter a valid email address.") }), input, async ({ id, email }, user) => {
     const { batch } = await classForAction(id, user, true);
+    await rateLimit("add-student", user.id, 100, 3600);
     const student = await User.findOne({ email: email.toLowerCase(), role: "student" }).select("name").lean();
     if (!student) throw new UserError("No student account uses that email. Share the class code so they can join after signing up.");
     await enrol(batch, String(student._id));
+    push([student._id], { title: "You were added to a class", body: batch.name, href: `/classes/${id}`, channel: "reminders" });
     refresh(id);
     return { message: `${student.name} added` };
   });
@@ -163,14 +165,14 @@ export async function postAnnouncement(input: unknown) {
     const calls = when ? await plan(batch, user, draft, when, key) : await postNow(batch, user, draft, key);
     refresh(id);
     return calls ? withCalls(calls) : done;
-  });
+  }, "announcements:class");
 }
 const onePlan = z.object({ id: zId, planId: zId });
 export async function cancelAnnouncement(input: unknown) {
   return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); await cancelPlan(batch._id, planId); refresh(id); return { message: "Cancelled. Nobody was told." }; });
 }
 export async function sendAnnouncementNow(input: unknown) {
-  return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); const calls = await sendPlanNow(batch._id, planId); refresh(id); return calls ? withCalls(calls) : { message: POSTED }; });
+  return run([...STAFF], onePlan, input, async ({ id, planId }, user) => { const { batch } = await classForAction(id, user, true); const calls = await sendPlanNow(batch._id, planId); refresh(id); return calls ? withCalls(calls) : { message: POSTED }; }, "announcements:class");
 }
 /** They opened the class, so nothing in it is new any more. */
 export async function sawClass(input: unknown) {
@@ -282,10 +284,10 @@ export async function saveClasswork(input: unknown) {
       dueAt: isAssignment && dueAt ? fromLocalInput(dueAt) : null,
       points: isAssignment ? d.points : null,
     };
-    if (classworkId) await Classwork.updateOne({ _id: classworkId, batch: id }, doc);
+    if (classworkId) { if (!(await Classwork.updateOne({ _id: classworkId, batch: id }, doc)).matchedCount) throw new UserError("This isn't in this class any more."); }
     else classworkId = String((await Classwork.create({ ...doc, batch: id, createdBy: user.id }))._id);
-    if (practice?.length || old?.practice?.length) { const now = await Classwork.findById(classworkId).lean<ClassworkDoc>(); if (now) await syncHomework(now, batch.students.map(String)); }
-    if (resolvedCourseId || old?.courseId) { const now = await Classwork.findById(classworkId).lean<ClassworkDoc>(); if (now) await syncCourseHomework(now, batch.students.map(String)); }
+    if (practice?.length || old?.practice?.length) { const now = await Classwork.findOne({ _id: classworkId, batch: id }).lean<ClassworkDoc>(); if (now) await syncHomework(now, batch.students.map(String)); }
+    if (resolvedCourseId || old?.courseId) { const now = await Classwork.findOne({ _id: classworkId, batch: id }).lean<ClassworkDoc>(); if (now) await syncCourseHomework(now, batch.students.map(String)); }
     // Only the first time it is published. Fixing a spelling mistake is no news.
     if (d.status === "published" && old?.status !== "published") push(batch.students, { title: resolvedCourseId ? "New course homework" : practice?.length ? "New homework" : notebook ? "New notebook assignment" : isAssignment ? "New assignment" : "New notes in class", body: `${d.title}, ${batch.name}`, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders" });
     refresh(id);
@@ -369,13 +371,19 @@ export async function saveWork(input: unknown) {
       },
       $setOnInsert: { batch: id },
     }, { upsert: true });
-    if (turnIn && isNotebook && aiConfigured()) {
+    // Handing in always works. Only the AI's look at it has a limit, because everybody shares the AI.
+    const look = turnIn && isNotebook && aiConfigured() && (await (async () => {
+      await dayLimit("notebook-look", `${classworkId}:${user.id}`, NOTEBOOK_LOOKS, "");
+      await dayLimit("notebook-looks", user.id, NOTEBOOK_LOOKS_A_DAY, "");
+    })().then(() => true, () => false));
+    if (turnIn && isNotebook) await Submission.updateOne(key, { $set: { noLook: !look } });
+    if (look) {
       after(async () => {
         await gradeNotebookSubmission(id, classworkId, user.id);
       });
     }
     refresh(id);
-    return { message: turnIn ? (isNotebook ? "Turned in. A first look is on its way." : "Turned in") : "Draft saved" };
+    return { message: turnIn ? (look ? "Turned in. A first look is on its way." : "Turned in") : "Draft saved" };
   });
 }
 /** Saves a notebook quietly while it is being written. It never touches work that is turned in or already marked. */
@@ -402,6 +410,7 @@ export async function evaluateStudentNotebook(input: unknown) {
   return run([...STAFF], z.object({ id: zId, classworkId: zId, studentId: zId }), input, async ({ id, classworkId, studentId }, user) => {
     await classForAction(id, user, true);
     if (!aiConfigured()) throw new UserError("AI evaluation is not configured on this server.");
+    await rateLimit("notebook-ai", user.id, 120, 3600);
     const review = await gradeNotebookSubmission(id, classworkId, studentId);
     if (!review) throw new UserError("Could not evaluate this notebook right now. Make sure the student has turned in written notes.");
     refresh(id);
@@ -415,9 +424,11 @@ export async function returnWork(input: unknown) {
     const work = await Classwork.findOne({ _id: classworkId, batch: id }).lean<ClassworkDoc>();
     if (!work || !batch.students.some((s) => String(s) === studentId)) throw new UserError("That student is no longer in this class.");
     if (grade !== null && work.points !== null && grade > work.points) throw new UserError(`The most this assignment can score is ${work.points}.`);
+    const before = await Submission.findOne({ classwork: classworkId, student: studentId }).select("status grade").lean<SubmissionDoc>();
     await Submission.updateOne({ classwork: classworkId, student: studentId }, {
       $set: { grade, feedback, status: "returned", returnedAt: new Date(), auto: false }, $setOnInsert: { batch: id },
     }, { upsert: true });
+    if (before?.status === "returned" && before.grade !== null && before.grade !== grade) await deed(user, `Changed the marks of ${(await User.findById(studentId).select("name").lean<UserDoc>())?.name ?? "a student"} in “${work.title}” from ${before.grade} to ${grade ?? "none"}`);
     push([studentId], { title: "Your work was returned", body: work.title, href: `/classes/${id}/classwork/${classworkId}`, channel: "reminders", tag: `work:${classworkId}` });
     mailReturned(studentId, user.name, id, work, feedback);
     refresh(id);

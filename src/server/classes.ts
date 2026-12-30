@@ -16,6 +16,10 @@ import { planProgress } from "./plan";
 import type { BatchDoc, Id, LiveSessionDoc, SubjectDoc, UserDoc } from "@/lib/types";
 
 export const IDLE_LIMIT_MS = 90 * 60_000;
+/** A live class with nobody in it, not even the teacher, ends by itself after this long. Slow internet, a reload or a phone that sleeps is over sooner. */
+export const EMPTY_MS = 10 * 60_000;
+/** The live classes that still go on. One that ran out may lie there until somebody looks, and it is no longer live. */
+export const stillLive = (now = Date.now()) => ({ status: "live" as const, lastActivityAt: { $gt: new Date(now - IDLE_LIMIT_MS) }, emptyAt: { $not: { $lte: new Date(now) } } });
 
 export type ClassDoc = Omit<BatchDoc, "studentProgress">;
 
@@ -62,7 +66,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
   const student = isLearnerRole(user.role), who = classScope(user);
   // Matching null also finds classes from the original site, which have no archivedAt field.
   const batches = student ? (await classesOf(user.id)).filter((b) => Boolean(b.archivedAt) === archived) : await Batch.find({ ...who, archivedAt: archived ? { $ne: null } : null })
-    .select("name code teacherId subjectId students section room slots archivedAt createdAt")
+    .select("name code teacherId subjectId students section room slots autoRoll archivedAt createdAt")
     .sort({ createdAt: -1 }).lean<BatchDoc[]>();
   // Everything that only needs the classes is asked for at once, so a home page waits for two trips instead of three.
   // Classmates share the parts that are the same for all of them. Staff always read afresh, because they may have just changed them.
@@ -71,7 +75,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
     facesOf(batches.map((b) => b.teacherId)),
     share("subjects", 60_000, () => Subject.find({ _id: { $in: batches.flatMap((b) => b.subjectId ?? []) } }).select("name").lean<SubjectDoc[]>().exec()),
     share("plans", 10_000, () => planProgress(ids)),
-    share("live", 5000, () => LiveSession.find({ batch: { $in: ids }, status: "live", lastActivityAt: { $gt: new Date(Date.now() - IDLE_LIMIT_MS) } }).select("batch").lean<LiveSessionDoc[]>().exec()),
+    share("live", 5000, () => LiveSession.find({ batch: { $in: ids }, ...stillLive() } as object).select("batch").lean<LiveSessionDoc[]>().exec()),
   ]);
   const subjectName = new Map(subjects.map((s) => [String(s._id), s.name])), liveIds = new Set(live.map((s) => String(s.batch)));
   const now = new Date();
@@ -83,7 +87,7 @@ export async function listClasses(user: ReadyUser, archived = false) {
     return {
       id: String(b._id), name: b.name, code: b.code, section: b.section ?? "", room: b.room ?? "",
       teacherId: String(b.teacherId), teacher: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, subject: subjectName.get(String(b.subjectId)) ?? "", students: b.students.length, live: isLive, plan: plans.get(String(b._id)) ?? null,
-      slots, scheduleLabel: sched.label, scheduleBucket: sched.bucket,
+      slots, /** Attendance takes itself. */ autoRoll: b.autoRoll !== false, scheduleLabel: sched.label, scheduleBucket: sched.bucket,
     };
   });
   return sortBySchedule(cards, now);

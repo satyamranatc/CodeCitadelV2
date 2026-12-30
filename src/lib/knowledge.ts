@@ -48,7 +48,7 @@ export const CONCEPTS: Concept[] = [
   c("cloud", "Docker and cloud", ["linux"], "Packing your program so it runs the same anywhere, then putting it online.", [go("Read", "/notes/devops/containers")]),
   c("spark", "PySpark", ["analysis", "sqlpro"], "Pandas and SQL ideas on data too big for one computer. Many share the work.", [go("Read", "/notes/pyspark")]),
   c("pipelines", "Data pipelines", ["spark", "cloud"], "Jobs that fetch, clean and store data every night, and tell you when one fails.", [go("Build one", "/notes/pyspark/build-a-payments-pipeline"), go("Read", "/notes/devops/ci-cd")]),
-  c("java", "Java", ["lists", "functions"], "A strict language that big companies trust, built around classes.", [go("Open a lab", "/labs/new?lang=java"), go("Read", "/notes/java-advanced/from-oop-to-spring-boot")]),
+  c("java", "Java", ["lists", "functions"], "A strict language that big companies trust, built around classes.", [go("Open a lab", "/labs/new?lang=java"), go("Read", "/notes/java/what-java-is")]),
   c("collections", "Collections and streams", ["java"], "Java's ready-made lists, sets and maps, and when to pick which.", [go("Read", "/notes/java-advanced/lists-and-how-they-work")]),
   c("rest", "REST services", ["collections"], "A Java program that answers requests from a website or an app.", [go("Read", "/notes/webdev-internals/designing-rest-apis")]),
   c("spring", "Spring Boot", ["rest", "joins"], "The toolkit most Java jobs use to connect requests, rules and a database.", [go("Read", "/notes/java-advanced/dependency-injection-and-proxies")]),

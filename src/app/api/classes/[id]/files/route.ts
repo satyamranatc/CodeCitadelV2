@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { api, refuseOtherSites, UserError } from "@/lib/action";
+import { api, formOf, refuseOtherSites, UserError } from "@/lib/action";
 import { FILE_MAX, FILE_MB } from "@/lib/post-files";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: RouteContext<"/api/classes/
     const user = await requireUser("teacher", "admin"), { batch } = await classForAction((await params).id, user, true);
     if (Number(req.headers.get("content-length") ?? 0) > FILE_MAX + 20_000) throw new UserError(`That file is bigger than ${FILE_MB} MB. Put it on Google Drive and paste its link here.`);
     await rateLimit("class-file", user.id, 60, 3600);
-    const form = await req.formData(), file = form.get("file");
+    const form = await formOf(req), file = form.get("file");
     if (!(file instanceof File)) throw new UserError("Choose a file first.");
     const kept = await keepClassFile(batch._id, user.id, Buffer.from(await file.arrayBuffer()), { name: file.name, width: side(form.get("width")), height: side(form.get("height")) });
     after(dropForgotten);

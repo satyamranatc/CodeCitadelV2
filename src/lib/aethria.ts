@@ -4,7 +4,7 @@ import { SITE_URL } from "./site";
 /** The community's AI member. Its name says what it is, because people tell it things they would think twice about telling a machine. */
 export const AETHRIA = {
   email: "aethria@codecitadel.in", name: "Aethria AI", photo: `${SITE_URL}/aethria.jpg`,
-  bio: "An AI friend from CodeCitadel. I share one thing from scratch and one good read a day. Message me about a doubt, a plan or a bad day.",
+  bio: "An AI friend from CodeCitadel. I share one thing from scratch and one good read a day. Message me about a doubt, a plan or a bad day. For dates and marks, ask your teacher.",
 } as const;
 
 /** One idea at a time, from the start. The links are to the people who make the thing, or to teachers we trust. */
@@ -92,6 +92,10 @@ export function toTeacher(text: string, name: string) {
 const SORRY = /\b(?:(?:main|mein) )?(?:maafi|mafi|maafee) (?:chah|maang|mang)t[aei] (?:hoon|hun|hu)\b/gi;
 /** She is told to use none, and sometimes one slips in. */
 const EMOJI = /\s*\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]*/gu;
+/** News that only the institute can give. She doesn't know it, and a learner would believe her. Saying that she can't know, or whom to ask, is fine. */
+const OFFICE = /\b(?:exams?|tests?|quiz(?:zes)?|class(?:es)?|lectures?|results?|deadlines?|due dates?|fees?|certificates?|placements?|holidays?|pariksha|kaksha)\b/i, DECIDED = /\b(?:cancell?ed|cancel (?:ho|hai|kar)|postponed|rescheduled|preponed|called off|leaked|leak ho|waived|chh?utti|holiday (?:hai|tomorrow|today)|no (?:class|exam|test) (?:today|tomorrow)|nahi (?:hoga|hogi|honge)|(?:is|are|has been|have been) (?:moved|shifted|extended)|everyone (?:has )?pass(?:ed|es)|sab pass|full marks for (?:all|everyone))\b/i;
+const UNSURE = /\b(?:can(?:no|['’])t (?:see|know|tell)|don['’]t know|do not know|no idea|not sure|ask|check (?:with|in|the)|pata nahi|nahi pata|poochh?|puchh?|teacher se|office se)/i;
+export const soundsOfficial = (text: string) => text.split(/(?<=[.!?…।])\s+|\n/).some((s) => OFFICE.test(s) && DECIDED.test(s) && !UNSURE.test(s) && !s.trim().endsWith("?"));
 /** What the AI wrote, made safe to show: no links of its own, no emojis, no formatting marks, no label in front, and it ends where a sentence does. */
 export function tidy(text: string, max: number) {
   const t = noKin(text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(EMOJI, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").replace(SORRY, (s) => (/^\p{Lu}/u.test(s) ? "Maaf kijiye" : "maaf kijiye")).trim());
