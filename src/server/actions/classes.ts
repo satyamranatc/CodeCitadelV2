@@ -11,12 +11,13 @@ import { roleOf } from "@/lib/admins";
 import { canCheck } from "@/lib/checks";
 import { putOut, roomOf } from "@/lib/livekit";
 import { deed } from "@/lib/log";
-import { Announcement, Batch, Classwork, Comment, Course, LiveSession, Member, Submission, Subject, User } from "@/lib/models";
+import { Announcement, Batch, ClassPlan, Classwork, Comment, Course, LiveSession, Member, Submission, Subject, User } from "@/lib/models";
+import { prepareCopiedLectures } from "@/lib/lecture-playlist";
 import { notebookHtmlToText, sanitizeNotebookHtml } from "@/lib/notebook-templates";
 import { callsAethria, personIn, zMentions } from "@/lib/mentions";
 import { filesInWords, MOST_FILES, MOST_LINKS, resourcesInWords } from "@/lib/post-files";
 import { rateLimit } from "@/lib/rate-limit";
-import type { AnnouncementDoc, BatchDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
+import type { AnnouncementDoc, BatchDoc, ClassPlanDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
 import { aethriaInClass } from "../aethria";
 import { cancelPlan, plan, postNow, sendPlanNow, wentThrough } from "../announcements";
@@ -456,5 +457,58 @@ export async function deleteLecture(input: unknown) {
     refresh(id);
     revalidatePath("/lectures");
     return { message: "Lecture deleted" };
+  });
+}
+
+/** Copies the entire lecture playlist (manual lectures + recorded class videos) from one classroom into another. */
+export async function copyLecturePlaylist(input: unknown) {
+  const schema = z.object({
+    sourceClassId: zId,
+    targetClassId: zId,
+    skipDuplicates: z.boolean().default(true),
+    preserveDates: z.boolean().default(true),
+  });
+  return run(["teacher", "admin"], schema, input, async ({ sourceClassId, targetClassId, skipDuplicates, preserveDates }, user) => {
+    if (sourceClassId === targetClassId) {
+      throw new UserError("Pick a different classroom to paste the playlist into.");
+    }
+    await rateLimit("copy-playlist", user.id, 30, 3600);
+    // Verify teaching permission on BOTH source and target classrooms.
+    const [{ batch: sourceBatch }, { batch: targetBatch }, sourcePlan] = await Promise.all([
+      classForAction(sourceClassId, user, true),
+      classForAction(targetClassId, user, true),
+      ClassPlan.findById(sourceClassId).select("days.title days.part days.startedAt days.doneAt days.videos").lean<Pick<ClassPlanDoc, "days"> | null>(),
+    ]);
+
+    const { toInsert, skippedCount, sourceCount } = prepareCopiedLectures({
+      sourceLectures: sourceBatch.lectures ?? [],
+      sourcePlanDays: sourcePlan?.days ?? [],
+      targetLectures: targetBatch.lectures ?? [],
+      skipDuplicates,
+      preserveDates,
+    });
+
+    if (sourceCount === 0) {
+      throw new UserError(`"${sourceBatch.name}" doesn't have any lectures to copy yet.`);
+    }
+    if (toInsert.length === 0) {
+      return {
+        message: `All ${skippedCount} ${skippedCount === 1 ? "lecture is" : "lectures are"} already in ${targetBatch.name}.`,
+        data: { copied: 0, skipped: skippedCount, targetClassName: targetBatch.name },
+      };
+    }
+
+    await Batch.updateOne(
+      { _id: targetClassId },
+      { $push: { lectures: { $each: toInsert } } },
+    );
+    refresh(targetClassId);
+    revalidatePath("/lectures");
+
+    const skippedNote = skippedCount > 0 ? ` (${skippedCount} already there, skipped)` : "";
+    return {
+      message: `Copied ${toInsert.length} ${toInsert.length === 1 ? "lecture" : "lectures"} into ${targetBatch.name}${skippedNote}.`,
+      data: { copied: toInsert.length, skipped: skippedCount, targetClassName: targetBatch.name },
+    };
   });
 }
