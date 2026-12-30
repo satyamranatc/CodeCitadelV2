@@ -215,7 +215,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
   }, [inView, season]);
 
   const branchTone = isWinter
-    ? "hue-rotate-[-28deg] saturate-[0.35] brightness-[1.22] contrast-[0.98] dark:brightness-[1.08] dark:saturate-[0.5]"
+    ? "hue-rotate-[-36deg] saturate-[0.58] brightness-[1.16] contrast-[1.06] drop-shadow-[0_6px_22px_rgba(125,180,255,0.28)] dark:hue-rotate-[-34deg] dark:brightness-[1.05] dark:saturate-[0.72]"
     : "dark:brightness-90 dark:saturate-110";
 
   return (

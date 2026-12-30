@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from "react";
 
-const FLAKE_COUNT = 38;
+const ATLAS_SRC = "/sakura/petals-atlas.webp?v=2";
+const COLS = 4;
+const ROWS = 2;
+const FLAKE_COUNT = 34;
+const PETAL_COUNT = 16;
 
 interface SnowFlake {
   x: number;
@@ -18,6 +22,23 @@ interface SnowFlake {
   depth: 0 | 1 | 2; // 0 = fine snow dust, 1 = crisp 6-point crystal, 2 = soft foreground bokeh
 }
 
+interface WinterPetal {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  tileCol: number;
+  tileRow: number;
+  rot: number;
+  vRot: number;
+  tilt: number;
+  vTilt: number;
+  swayPhase: number;
+  swayAmp: number;
+  alpha: number;
+}
+
 function seeded(i: number, salt: number): number {
   const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453123;
   return x - Math.floor(x);
@@ -26,23 +47,23 @@ function seeded(i: number, salt: number): number {
 function makeFlakes(w: number, h: number): SnowFlake[] {
   const out: SnowFlake[] = [];
   for (let i = 0; i < FLAKE_COUNT; i++) {
-    const depth: 0 | 1 | 2 = i < 16 ? 0 : i < 31 ? 1 : 2;
+    const depth: 0 | 1 | 2 = i < 14 ? 0 : i < 28 ? 1 : 2;
     const size =
       depth === 0
-        ? 1.8 + seeded(i, 1) * 1.8
+        ? 1.7 + seeded(i, 1) * 1.7
         : depth === 1
-          ? 4.2 + seeded(i, 2) * 3.6
-          : 9.5 + seeded(i, 3) * 7.5;
+          ? 4.0 + seeded(i, 2) * 3.5
+          : 9.0 + seeded(i, 3) * 7.0;
     const vy =
       depth === 0
         ? 12 + seeded(i, 4) * 9
         : depth === 1
           ? 18 + seeded(i, 5) * 13
-          : 24 + seeded(i, 6) * 14;
+          : 23 + seeded(i, 6) * 13;
     out.push({
       x: seeded(i, 7) * (w + 40) - 20,
       y: seeded(i, 8) * (h + 40) - 20,
-      vx: 6 + seeded(i, 9) * 10,
+      vx: 7 + seeded(i, 9) * 11,
       vy,
       size,
       rot: seeded(i, 10) * Math.PI * 2,
@@ -51,7 +72,7 @@ function makeFlakes(w: number, h: number): SnowFlake[] {
       swayAmp: 6 + seeded(i, 13) * 10,
       alpha:
         depth === 0
-          ? 0.34 + seeded(i, 14) * 0.25
+          ? 0.34 + seeded(i, 14) * 0.24
           : depth === 1
             ? 0.58 + seeded(i, 15) * 0.28
             : 0.22 + seeded(i, 16) * 0.16,
@@ -59,6 +80,64 @@ function makeFlakes(w: number, h: number): SnowFlake[] {
     });
   }
   return out;
+}
+
+function makeWinterPetals(w: number, h: number): WinterPetal[] {
+  const out: WinterPetal[] = [];
+  for (let i = 0; i < PETAL_COUNT; i++) {
+    const depth = i < 5 ? 0 : i < 13 ? 1 : 2;
+    const tile = i % (COLS * ROWS);
+    const size = depth === 0 ? 11 + seeded(i, 31) * 5 : depth === 1 ? 15 + seeded(i, 32) * 7 : 22 + seeded(i, 33) * 7;
+    const speed = depth === 0 ? 16 + seeded(i, 34) * 9 : depth === 1 ? 25 + seeded(i, 35) * 14 : 34 + seeded(i, 36) * 14;
+    out.push({
+      x: seeded(i, 37) * (w + 80) - 40,
+      y: seeded(i, 38) * (h + 60) - 30,
+      vx: speed * (0.8 + seeded(i, 39) * 0.35),
+      vy: speed * (0.32 + seeded(i, 40) * 0.24),
+      size,
+      tileCol: tile % COLS,
+      tileRow: Math.floor(tile / COLS),
+      rot: seeded(i, 41) * Math.PI * 2,
+      vRot: (seeded(i, 42) - 0.5) * 1.3,
+      tilt: seeded(i, 43) * Math.PI * 2,
+      vTilt: 0.85 + seeded(i, 44) * 1.2,
+      swayPhase: seeded(i, 45) * Math.PI * 2,
+      swayAmp: 7 + seeded(i, 46) * 10,
+      alpha: depth === 0 ? 0.32 + seeded(i, 47) * 0.14 : depth === 1 ? 0.52 + seeded(i, 48) * 0.18 : 0.38 + seeded(i, 49) * 0.16,
+    });
+  }
+  return out;
+}
+
+/** Creates an offscreen frost-white & glacial sky-blue winter blossom sprite sheet from the macro petal atlas. */
+function tintWinterAtlas(img: HTMLImageElement): HTMLCanvasElement | null {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return null;
+  const off = document.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext("2d");
+  if (!octx) return null;
+  octx.drawImage(img, 0, 0);
+  try {
+    const data = octx.getImageData(0, 0, w, h);
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3]!;
+      if (a === 0) continue;
+      // Convert to luminous snowdrop-white & glacial frost-blue preserving organic petal shading
+      const lum = (d[i]! * 0.299 + d[i + 1]! * 0.587 + d[i + 2]! * 0.114) / 255;
+      const shade = Math.min(1, 0.58 + lum * 0.48);
+      d[i] = Math.round(218 * shade);
+      d[i + 1] = Math.round(238 * shade);
+      d[i + 2] = Math.round(255 * shade);
+    }
+    octx.putImageData(data, 0, 0);
+  } catch {
+    return null;
+  }
+  return off;
 }
 
 function drawCrystal(ctx: CanvasRenderingContext2D, r: number) {
@@ -72,7 +151,6 @@ function drawCrystal(ctx: CanvasRenderingContext2D, r: number) {
     const sa = Math.sin(a);
     ctx.moveTo(0, 0);
     ctx.lineTo(ca * r, sa * r);
-    // Tiny ice barb near tip
     const bx = ca * r * 0.62;
     const by = sa * r * 0.62;
     const bLen = r * 0.32;
@@ -85,8 +163,8 @@ function drawCrystal(ctx: CanvasRenderingContext2D, r: number) {
 }
 
 /**
- * Serene Indian-winter snowfall + frosted canopy silhouette for the dashboard Hero card (all roles).
- * Pure ambient snowfall — no cursor interaction, pauses offscreen and on hidden tabs.
+ * Serene Indian-winter snowfall + frosted winter flower petals for the dashboard Hero card (all roles).
+ * Pure ambient winter breeze — no cursor interaction, pauses offscreen and on hidden tabs.
  */
 export function HeroWinter() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -110,6 +188,8 @@ export function HeroWinter() {
     let height = Math.max(1, host.clientHeight);
     let dpr = Math.min(2, window.devicePixelRatio || 1);
     let flakes = makeFlakes(width, height);
+    let petals = makeWinterPetals(width, height);
+    let frostAtlas: HTMLCanvasElement | null = null;
     let lastTime = 0;
 
     const resize = () => {
@@ -121,6 +201,14 @@ export function HeroWinter() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
+
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (!disposed) frostAtlas = tintWinterAtlas(img);
+    };
+    img.src = ATLAS_SRC;
+    if (img.complete && img.naturalWidth > 0) frostAtlas = tintWinterAtlas(img);
 
     const tick = (now: number) => {
       if (disposed || !visible || document.hidden) {
@@ -134,8 +222,51 @@ export function HeroWinter() {
 
       ctx.clearRect(0, 0, width, height);
       const t = now * 0.001;
-      const breeze = 1 + 0.28 * Math.sin(t * 0.45);
+      const breeze = 1 + 0.24 * Math.sin(t * 0.5) + 0.08 * Math.sin(t * 1.25);
 
+      // 1. Drifting frosted winter flower petals
+      if (frostAtlas) {
+        const tileW = frostAtlas.width / COLS;
+        const tileH = frostAtlas.height / ROWS;
+        for (let i = 0; i < petals.length; i++) {
+          const p = petals[i]!;
+          p.x += p.vx * breeze * dt;
+          p.y += (p.vy + Math.sin(t * 1.35 + p.swayPhase) * p.swayAmp) * dt;
+          p.rot += p.vRot * dt;
+          p.tilt += p.vTilt * dt;
+
+          if (p.x > width + 36 || p.y > height + 36) {
+            if (seeded(i, Math.floor(t * 10) + 1) < 0.62) {
+              p.x = -24 - seeded(i, 51) * 36;
+              p.y = seeded(i, Math.floor(now) % 97) * height * 0.72 - 12;
+            } else {
+              p.x = seeded(i, Math.floor(now) % 89) * width * 0.65 - 20;
+              p.y = -24 - seeded(i, 52) * 20;
+            }
+          }
+
+          const squashY = 0.34 + 0.66 * Math.abs(Math.cos(p.tilt));
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.scale(1, squashY);
+          ctx.drawImage(
+            frostAtlas,
+            p.tileCol * tileW,
+            p.tileRow * tileH,
+            tileW,
+            tileH,
+            -p.size * 0.5,
+            -p.size * 0.5,
+            p.size,
+            p.size,
+          );
+          ctx.restore();
+        }
+      }
+
+      // 2. Drifting 3-layer snowflakes (fine snow dust, 6-branch dendritic crystals, foreground bokeh)
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i]!;
         f.x += (f.vx * breeze + Math.sin(t * 1.15 + f.swayPhase) * f.swayAmp) * dt;
@@ -199,7 +330,10 @@ export function HeroWinter() {
     const ro = new ResizeObserver(() => {
       const prevW = width;
       resize();
-      if (Math.abs(width - prevW) > 120) flakes = makeFlakes(width, height);
+      if (Math.abs(width - prevW) > 120) {
+        flakes = makeFlakes(width, height);
+        petals = makeWinterPetals(width, height);
+      }
     });
     ro.observe(host);
 
@@ -238,15 +372,23 @@ export function HeroWinter() {
             "radial-gradient(ellipse 72% 48% at 18% 0%, rgba(186, 230, 253, 0.24), transparent 72%), radial-gradient(ellipse 55% 42% at 88% 100%, rgba(224, 242, 254, 0.14), transparent 70%)",
         }}
       />
-      {/* Frost-kissed silver-ice upper-left canopy silhouette */}
+      {/* Frost-kissed silver-ice winter blossom canopy framing the upper-left corner */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/sakura/branch-main.webp?v=2"
         alt=""
         decoding="async"
-        className="absolute -top-3 -left-3 w-[64%] max-w-[24rem] origin-top-left select-none opacity-42 brightness-175 contrast-95 saturate-30 [mask-image:radial-gradient(ellipse_85%_82%_at_14%_10%,black_32%,transparent_84%)]"
+        className="absolute -top-3 -left-3 w-[64%] max-w-[24rem] origin-top-left select-none opacity-44 brightness-165 contrast-95 hue-rotate-[-34deg] saturate-45 [mask-image:radial-gradient(ellipse_85%_82%_at_14%_10%,black_32%,transparent_84%)]"
       />
-      {/* Gentle drifting snowfall & dendritic ice crystals (no cursor effect) */}
+      {/* Subtle bottom-left frosted winter flower bokeh accent */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/sakura/branch-fg-bokeh.webp?v=2"
+        alt=""
+        decoding="async"
+        className="absolute -bottom-3 -left-3 hidden w-[30%] max-w-[13rem] origin-bottom-left select-none opacity-26 brightness-165 hue-rotate-[-34deg] saturate-45 sm:block [mask-image:radial-gradient(ellipse_80%_80%_at_16%_88%,black_30%,transparent_82%)]"
+      />
+      {/* Gentle drifting snowfall & frosted winter flower petals (no cursor effect) */}
       <canvas ref={canvasRef} className="absolute inset-0 size-full" />
     </div>
   );

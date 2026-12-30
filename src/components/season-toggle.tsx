@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { defaultSeason, getSeason, toggleSeason, watchSeason, type SeasonVibe } from "@/lib/season";
+import { chime } from "./chime";
 import { cx } from "./ui";
 
 const SERVER_SEASON: SeasonVibe = defaultSeason();
@@ -42,12 +43,16 @@ export function SeasonToggle({
   const season = useSeason();
   const isWinter = season === "winter";
   const nextLabel = isWinter ? "Switch to Sakura blossom vibe" : "Switch to Winter snow vibe";
+  const onSwitch = () => {
+    const next = toggleSeason();
+    chime(next === "winter" ? "star" : "arrive");
+  };
 
   if (variant === "landing") {
     return (
       <button
         type="button"
-        onClick={toggleSeason}
+        onClick={onSwitch}
         aria-label={nextLabel}
         title={nextLabel}
         className={cx(
@@ -73,7 +78,7 @@ export function SeasonToggle({
   return (
     <button
       type="button"
-      onClick={toggleSeason}
+      onClick={onSwitch}
       aria-label={nextLabel}
       title={nextLabel}
       className={cx(
