@@ -1,0 +1,477 @@
+{
+ "bytes": 192541,
+ "tables": {
+  "employees": {
+   "count": 200,
+   "sample": [
+    [
+     "101",
+     "Mohit",
+     "Mishra",
+     "mohit.mishra@example.net",
+     "Male",
+     "Management",
+     "Director",
+     "Pune",
+     "300000",
+     "NULL",
+     "2016-04-01",
+     "NULL",
+     "Both"
+    ],
+    [
+     "102",
+     "Karan",
+     "Iyer",
+     "karan.iyer@mail.example.com",
+     "Male",
+     "Engineering",
+     "Head of Engineering",
+     "Jaipur",
+     "199900",
+     "NULL",
+     "2017-06-14",
+     "101",
+     "Office"
+    ],
+    [
+     "103",
+     "Komal",
+     "Gupta",
+     "komal.gupta@example.org",
+     "Female",
+     "Sales",
+     "Head of Sales",
+     "Pune",
+     "182900",
+     "32920",
+     "2016-09-23",
+     "101",
+     "Home"
+    ]
+   ],
+   "answers": [
+    {
+     "rows": 200,
+     "first": null
+    },
+    {
+     "rows": 8,
+     "first": null
+    },
+    {
+     "rows": 26,
+     "first": null
+    },
+    {
+     "rows": 25,
+     "first": null
+    },
+    {
+     "rows": 86,
+     "first": null
+    },
+    {
+     "rows": 35,
+     "first": null
+    },
+    {
+     "rows": 25,
+     "first": null
+    },
+    {
+     "rows": 55,
+     "first": null
+    },
+    {
+     "rows": 76,
+     "first": null
+    },
+    {
+     "rows": 10,
+     "first": "121, Sachin, Patel"
+    }
+   ]
+  },
+  "products": {
+   "count": 240,
+   "sample": [
+    [
+     "1",
+     "TOY_1001-GRN",
+     "Jhoola Building Blocks",
+     "Jhoola",
+     "Toys",
+     "Green",
+     "1849.00",
+     "30",
+     "219",
+     "4.1",
+     "82",
+     "NULL",
+     "2026-06-14"
+    ],
+    [
+     "2",
+     "CLO_1002-RED",
+     "Khadi Lane Round Neck T-Shirt",
+     "Khadi Lane",
+     "Clothing",
+     "Red",
+     "749.00",
+     "30",
+     "250",
+     "NULL",
+     "0",
+     "SAVE_10",
+     "2025-02-06"
+    ],
+    [
+     "3",
+     "ELE_1003-RED",
+     "Sonika USB Cable",
+     "Sonika",
+     "Electronics",
+     "Red",
+     "249.00",
+     "40",
+     "164",
+     "3.5",
+     "253",
+     "NEWUSER",
+     "2024-07-19"
+    ]
+   ],
+   "answers": [
+    {
+     "rows": 240,
+     "first": null
+    },
+    {
+     "rows": 4,
+     "first": null
+    },
+    {
+     "rows": 22,
+     "first": null
+    },
+    {
+     "rows": 44,
+     "first": null
+    },
+    {
+     "rows": 64,
+     "first": null
+    },
+    {
+     "rows": 29,
+     "first": null
+    },
+    {
+     "rows": 40,
+     "first": null
+    },
+    {
+     "rows": 27,
+     "first": null
+    },
+    {
+     "rows": 240,
+     "first": "Books, Night Owl Books Maths Without Fear, 599.00"
+    },
+    {
+     "rows": 5,
+     "first": "Chauka Skipping Rope, 99.00"
+    }
+   ]
+  },
+  "movies": {
+   "count": 200,
+   "sample": [
+    [
+     "1",
+     "Night Train to Goa",
+     "Sunita Thakur",
+     "Malayalam",
+     "Comedy",
+     "2015",
+     "146",
+     "7.4",
+     "816",
+     "13.8",
+     "NULL",
+     "UA 7+",
+     "2021-07-31"
+    ],
+    [
+     "2",
+     "Rani and the Mango",
+     "Samir Pillai",
+     "Telugu",
+     "Horror",
+     "2005",
+     "122",
+     "3.5",
+     "38261",
+     "20.3",
+     "21.6",
+     "UA 16+",
+     "2024-03-08"
+    ],
+    [
+     "3",
+     "Theatre",
+     "Vikas Dubey",
+     "English",
+     "Family",
+     "2026",
+     "159",
+     "7.1",
+     "175402",
+     "56.0",
+     "17.8",
+     "U",
+     "2026-06-03"
+    ]
+   ],
+   "answers": [
+    {
+     "rows": 44,
+     "first": null
+    },
+    {
+     "rows": 69,
+     "first": null
+    },
+    {
+     "rows": 7,
+     "first": null
+    },
+    {
+     "rows": 146,
+     "first": null
+    },
+    {
+     "rows": 80,
+     "first": null
+    },
+    {
+     "rows": 46,
+     "first": null
+    },
+    {
+     "rows": 23,
+     "first": null
+    },
+    {
+     "rows": 142,
+     "first": "The Paper Temple, 359.2"
+    },
+    {
+     "rows": 10,
+     "first": "Kabir and the Garden, 9.1, 1087"
+    },
+    {
+     "rows": 1,
+     "first": "Dastak 2, 202"
+    }
+   ]
+  },
+  "hospital_visits": {
+   "count": 250,
+   "sample": [
+    [
+     "5001",
+     "Nandini Patel",
+     "54",
+     "Female",
+     "A+",
+     "Ratlam",
+     "Dr. Arjun Bose",
+     "Neurology",
+     "Dizziness",
+     "ICU-07",
+     "2026-07-02",
+     "2026-07-03",
+     "22552.00",
+     "UPI"
+    ],
+    [
+     "5002",
+     "Kunal Sharma",
+     "12",
+     "Male",
+     "O+",
+     "Ratlam",
+     "Dr. Kavita Joshi",
+     "Paediatrics",
+     "High fever",
+     "G-133",
+     "2026-07-02",
+     "2026-07-05",
+     "6953.00",
+     "Cash"
+    ],
+    [
+     "5003",
+     "Suresh Khan",
+     "17",
+     "Male",
+     "A+",
+     "Indore",
+     "Dr. Sana Shaikh",
+     "General Medicine",
+     "Food poisoning",
+     "G-127",
+     "2026-07-03",
+     "2026-07-04",
+     "4939.50",
+     "UPI"
+    ]
+   ],
+   "answers": [
+    {
+     "rows": 172,
+     "first": null
+    },
+    {
+     "rows": 108,
+     "first": null
+    },
+    {
+     "rows": 63,
+     "first": null
+    },
+    {
+     "rows": 109,
+     "first": null
+    },
+    {
+     "rows": 73,
+     "first": null
+    },
+    {
+     "rows": 84,
+     "first": null
+    },
+    {
+     "rows": 8,
+     "first": null
+    },
+    {
+     "rows": 44,
+     "first": null
+    },
+    {
+     "rows": 28,
+     "first": "Ananya Gupta, 88, ICU-07"
+    },
+    {
+     "rows": 3,
+     "first": "Megha Sharma, 409496.00"
+    }
+   ]
+  },
+  "train_tickets": {
+   "count": 320,
+   "sample": [
+    [
+     "70001",
+     "6736833348",
+     "Neha Iyer",
+     "80",
+     "90345",
+     "Upper Lake Shatabdi",
+     "Bhopal",
+     "Delhi",
+     "2026-11-29",
+     "15:10:00",
+     "CC",
+     "C1-51",
+     "905",
+     "Confirmed",
+     "NULL",
+     "2026-10-20 20:06:20"
+    ],
+    [
+     "70002",
+     "4207274001",
+     "Seema Joshi",
+     "7",
+     "90456",
+     "Kshipra Slow Passenger",
+     "Ujjain",
+     "Bhopal",
+     "2026-10-30",
+     "07:25:00",
+     "CC",
+     "NULL",
+     "380",
+     "Waiting",
+     "Jain",
+     "2026-10-21 06:04:53"
+    ],
+    [
+     "70003",
+     "2691245583",
+     "Akash Khan",
+     "21",
+     "90912",
+     "Sahyadri Morning Mail",
+     "Pune",
+     "Mumbai",
+     "2026-11-26",
+     "06:10:00",
+     "CC",
+     "NULL",
+     "290",
+     "Waiting",
+     "NULL",
+     "2026-10-21 10:19:59"
+    ]
+   ],
+   "answers": [
+    {
+     "rows": 12,
+     "first": null
+    },
+    {
+     "rows": 65,
+     "first": null
+    },
+    {
+     "rows": 32,
+     "first": null
+    },
+    {
+     "rows": 63,
+     "first": null
+    },
+    {
+     "rows": 26,
+     "first": null
+    },
+    {
+     "rows": 40,
+     "first": null
+    },
+    {
+     "rows": 26,
+     "first": null
+    },
+    {
+     "rows": 130,
+     "first": null
+    },
+    {
+     "rows": 320,
+     "first": "2026-10-22, 05:40:00, Malwa Sunrise Express"
+    },
+    {
+     "rows": 25,
+     "first": "70219, Radha Iyer, 2720"
+    }
+   ]
+  }
+ }
+}

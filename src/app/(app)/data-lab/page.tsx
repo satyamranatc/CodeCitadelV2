@@ -38,7 +38,7 @@ export default async function DataLabHub({ searchParams }: PageProps<"/data-lab"
           </Panel>
         );
       })}</div>
-      <nav aria-label="Read first" className="mt-6 flex flex-wrap items-center gap-2"><p className="mr-1 text-muted">Want to read first?</p><LinkButton href="/notes/sql" variant="secondary">SQL notes</LinkButton><LinkButton href="/notes/power-bi" variant="secondary">Power BI notes</LinkButton><LinkButton href="/labs/new?lang=mysql" variant="secondary">Free SQL lab</LinkButton></nav>
+      <nav aria-label="Read first" className="mt-6 flex flex-wrap items-center gap-2"><p className="mr-1 text-muted">Want to read first?</p><LinkButton href="/notes/sql" variant="secondary">SQL notes</LinkButton><LinkButton href="/notes/power-bi" variant="secondary">Power BI notes</LinkButton><LinkButton href="/labs/new?lang=mysql" variant="secondary">Free SQL lab</LinkButton><LinkButton href="/data-lab/sql#file" variant="secondary">SQL practice file</LinkButton></nav>
     </>
   );
 }

@@ -172,6 +172,8 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - The other blocks: `::: class`, `::: mistake` and `::: remember` for notes, `::: ask` and `::: try` for questions with a hidden answer, and `@art` for a drawing from `src/components/notes-art.tsx`.
 - "Run it yourself" sends the reader's query to OneCompiler's MySQL from their browser (`src/lib/runner.ts`). Nothing loads from there until someone presses Run, and our own database is never involved.
 
+**The SQL practice file** on `/data-lab/sql` is five made-up tables with 1,210 rows in one `.sql` file for a student's own MySQL, and 50 questions with answers. Tables and questions are in `src/lib/data-lab/practice-file.ts`, the rows come from `scripts/practice-sql.ts`. After a change run `npm run practice:sql`, which writes the file in `public/practice/` and counts what each answer gives.
+
 ## Career
 
 `/career` checks a resume against a job and runs practice interviews. The rules and scores that can be counted are in `src/lib/career.ts`; the AI only judges the rest. The server side is in `src/server/career/`, and keys are read there only.

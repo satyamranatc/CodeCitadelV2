@@ -4,6 +4,7 @@ import { Buddy } from "@/components/buddy";
 import { ArrowRight, Check, Lock, Play } from "@/components/icons";
 import Link from "@/components/link";
 import { BackToManage } from "@/components/manage-view";
+import { PracticeFile } from "@/components/practice-file";
 import { RoadArt } from "@/components/roadmap-art";
 import { Road, Trail } from "@/components/roadmap-view";
 import { Badge, Choices, cx, LinkButton, PageHeader, Panel } from "@/components/ui";
@@ -42,6 +43,7 @@ export default async function DataTrackPage({ params }: PageProps<"/data-lab/[tr
         {!staff && <><Trail ids={p.levels.map((l) => String(l.level))} done={Object.fromEntries(p.levels.map((l) => [l.level, l.done === l.tasks.length]))} here={p.levels.findIndex((l) => l.done < l.tasks.length)} />
           <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">{([["Solved", `${p.solved} of ${p.total}`], ["Points", `${p.points} of ${p.most}`], ["Right the first time", p.first], ["Levels finished", `${p.levels.filter((l) => l.done === l.tasks.length).length} of ${p.levels.length}`]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse justify-end"><dt className="text-sm text-muted">{k}</dt><dd className="num text-xl font-semibold sm:text-2xl">{v}</dd></div>)}</dl></>}
       </header>
+      {track === "sql" && <PracticeFile />}
       <ol>{p.levels.map((l, i) => {
         const full = l.done === l.tasks.length, side = i % 2 ? 1 : -1, now = l.level === current && !staff;
         return (
