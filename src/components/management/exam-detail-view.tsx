@@ -5,6 +5,7 @@ import { ArrowDown, ArrowLeft, ChevronRight, Printer, Search, X } from "@/compon
 import Link from "@/components/link";
 import { KpiCard } from "@/components/management/charts";
 import { ExamFeedbackButton } from "@/components/management/exam-feedback-modal";
+import { ExamPdfReport } from "@/components/management/exam-pdf-report";
 import { ManagerWelcomeOverlay, ShareReportButton } from "@/components/management/exam-share-welcome";
 import { Avatar, Badge, Button, Empty, Meter, Panel, Section, cx } from "@/components/ui";
 import { fmtDateTime, fmtDuration } from "@/lib/format";
@@ -51,6 +52,7 @@ export function ManagementExamDetailView({
   const [status, setStatus] = useState<FilterStatus>("all");
   const [sort, setSort] = useState<SortKey>("rank");
   const [showAllQuestions, setShowAllQuestions] = useState(false);
+  const [preparingPdf, setPreparingPdf] = useState(false);
 
   const filteredStudents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -147,8 +149,48 @@ export function ManagementExamDetailView({
           .filter(Boolean)
           .join(" · ");
 
+  const handlePrintPdf = async () => {
+    if (preparingPdf) return;
+    setPreparingPdf(true);
+    try {
+      // Ensure the Sakura canopy asset is decoded before print layout captures the Cover Page.
+      await new Promise<void>((resolve) => {
+        const img = new window.Image();
+        const done = () => resolve();
+        img.onload = done;
+        img.onerror = done;
+        img.src = "/sakura/branch-main.webp";
+        if (img.complete) resolve();
+      });
+    } finally {
+      setPreparingPdf(false);
+    }
+
+    const prevTitle = document.title;
+    const cleanTitle = `${exam.title} - Exam Report Card - CodeCitadel`;
+    document.title = cleanTitle;
+    const restore = () => {
+      document.title = prevTitle;
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore);
+    window.print();
+    setTimeout(restore, 1500);
+  };
+
   return (
-    <div className="space-y-8">
+    <>
+      {/* Dedicated Print-Only Executive PDF Document (Cover Page + Paginated Report Card) */}
+      <ExamPdfReport
+        detail={detail}
+        students={filteredStudents}
+        isFiltered={Boolean(query || status !== "all")}
+        viewerName={viewerName}
+        viewerRoleLabel={viewerRoleLabel}
+      />
+
+      {/* Interactive Screen UI */}
+      <div className="space-y-8 print:hidden">
       {showWelcome && (
         <ManagerWelcomeOverlay
           recipientName={viewerName}
@@ -201,10 +243,11 @@ export function ManagementExamDetailView({
           <Button
             variant="primary"
             size="sm"
-            onClick={() => window.print()}
+            disabled={preparingPdf}
+            onClick={handlePrintPdf}
             className="min-h-11 w-full sm:min-h-9 sm:w-auto"
           >
-            <Printer className="size-4" /> PDF
+            <Printer className="size-4" /> {preparingPdf ? "Preparing PDF..." : "Export PDF"}
           </Button>
         </div>
       </div>
@@ -764,6 +807,7 @@ export function ManagementExamDetailView({
           </Panel>
         )}
       </Section>
-    </div>
+      </div>
+    </>
   );
 }

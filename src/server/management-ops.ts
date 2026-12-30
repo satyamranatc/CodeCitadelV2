@@ -2406,5 +2406,6 @@ export async function getManagementExamDetail(user: ReadyUser, examId: string) {
     distribution,
     questions: qStats,
     students: rows,
+    generatedAt: Date.now(),
   };
 }

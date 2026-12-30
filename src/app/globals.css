@@ -192,10 +192,34 @@
 }
 
 /* The report card on paper: ink on white, colours kept, no row split across pages. */
+@page exam-report {
+  size: A4 portrait;
+  margin: 10mm;
+}
 @media print {
-  .app { --bg: #ffffff; --surface: #ffffff; --ink: #0f172a; --muted: #475569; --line: #d5dce6; --brand: #4f46e5; --brand-strong: #4338ca; --brand-soft: #eef2ff; --sunken: #f5f7fb; --danger: #be123c; color: var(--ink); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .app {
+    --bg: #ffffff; --surface: #ffffff; --ink: #0f172a; --muted: #475569; --line: #d5dce6; --line-strong: #94a3b8;
+    --brand: #4f46e5; --brand-strong: #4338ca; --brand-mid: #818cf8; --brand-pale: #c7d2fe; --brand-soft: #eef2ff; --on-brand: #ffffff;
+    --sunken: #f5f7fb; --danger: #be123c; --danger-soft: #fff1f2; --warn: #92500a; --warn-soft: #fef3c7; --gold: #8a5a00; --gold-soft: #fef3c7; --gold-mark: #f59e0b;
+    --wt: #dfe4ff; --wl: #7c83f5; --wr: #4f46e5; --st: #ffffff; --sl: #c4b5fd; --sr: #8b5cf6; --rl: #3a34a8; --rr: #29246f;
+    color: var(--ink);
+    background: #ffffff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
   li, section { break-inside: avoid; }
   section:has(> ul > li + li) { break-inside: auto; }
+  #main:has([data-pdf-report]) {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  [data-pdf-report], [data-pdf-report] * {
+    animation: none !important;
+    transition: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }
 
 /* The skills web opens from its middle. */
