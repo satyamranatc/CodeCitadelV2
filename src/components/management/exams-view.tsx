@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, Search, X } from "@/components/icons";
 import Link from "@/components/link";
 import { KpiCard, MetricPct } from "@/components/management/charts";
-import { Badge, Empty, TableWrap, cx, td, th } from "@/components/ui";
+import { Badge, Empty, cx } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import type { ManagementExamRow } from "@/server/management-ops";
 
@@ -109,13 +109,25 @@ export function ManagementExamsView({
     };
   }, [filtered]);
 
-  const hasFilters = Boolean(query || teacherId || subject || batchId || phase !== "all" || kind !== "all" || range !== "all");
+  const hasFilters = Boolean(
+    query || teacherId || subject || batchId || phase !== "all" || kind !== "all" || range !== "all",
+  );
   const extraCount = [batchId, phase !== "all", kind !== "all", range !== "all"].filter(Boolean).length;
 
+  const resetFilters = () => {
+    setQuery("");
+    setTeacherId("");
+    setSubject("");
+    setBatchId("");
+    setPhase("all");
+    setKind("all");
+    setRange("all");
+  };
+
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-5 sm:space-y-6">
       {/* Live Scoped KPIs */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KpiCard
           label="Recent Exams"
           value={stats.totalExams}
@@ -136,8 +148,8 @@ export function ManagementExamsView({
         />
       </div>
 
-      {/* Top Filter Dropdowns — 16px on phones (prevents iOS Safari zoom!) + progressive More Filters toggle on phones */}
-      <div className="space-y-2.5 rounded-2xl border border-line bg-surface p-3">
+      {/* Top Filter Dropdowns — 16px on phones (prevents iOS Safari zoom) + clean progressive disclosure */}
+      <div className="space-y-3 rounded-2xl border border-line bg-surface p-3.5 sm:p-4">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <label className="relative block">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
@@ -214,15 +226,7 @@ export function ManagementExamsView({
           {hasFilters && (
             <button
               type="button"
-              onClick={() => {
-                setQuery("");
-                setTeacherId("");
-                setSubject("");
-                setBatchId("");
-                setPhase("all");
-                setKind("all");
-                setRange("all");
-              }}
+              onClick={resetFilters}
               className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted hover:text-ink"
             >
               <X className="size-3.5" /> Reset
@@ -288,15 +292,7 @@ export function ManagementExamsView({
         {hasFilters && (
           <button
             type="button"
-            onClick={() => {
-              setQuery("");
-              setTeacherId("");
-              setSubject("");
-              setBatchId("");
-              setPhase("all");
-              setKind("all");
-              setRange("all");
-            }}
+            onClick={resetFilters}
             className="hidden items-center gap-1 font-medium text-teal-700 hover:underline sm:inline-flex dark:text-teal-400"
           >
             <X className="size-3.5" /> Clear filters
@@ -304,14 +300,14 @@ export function ManagementExamsView({
         )}
       </div>
 
-      {/* Exams List — Native iPhone Cards on Mobile, Clean Table on Desktop */}
+      {/* Exams List — Native iPhone Cards on Mobile, Clean Spacious 5-Column Table on Desktop */}
       {filtered.length === 0 ? (
         <Empty title="No exams match these filters">
           Try clearing one of the dropdown filters to see all recent exams.
         </Empty>
       ) : (
         <>
-          <div className="space-y-2.5 md:hidden">
+          <div className="space-y-3 md:hidden">
             {filtered.map((e) => {
               const badge = PHASE_BADGE[e.phase];
               return (
@@ -320,13 +316,13 @@ export function ManagementExamsView({
                   href={`/management/exams/${e.id}`}
                   className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-sunken"
                 >
-                  <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                      <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
                         {e.subject} · {e.teacherName}
                       </p>
-                      <h2 className="mt-0.5 text-base! font-semibold break-words text-ink">{e.title}</h2>
-                      <p className="num mt-0.5 text-xs text-muted">
+                      <h2 className="mt-1 text-base! leading-snug font-semibold break-words text-ink">{e.title}</h2>
+                      <p className="num mt-1 text-xs text-muted">
                         {fmtDate(new Date(e.startDate))} · {e.duration}m ·{" "}
                         {e.examType === "open" ? "Open" : e.batchNames[0] || "Classroom"}
                       </p>
@@ -334,25 +330,29 @@ export function ManagementExamsView({
                     <Badge tone={badge.tone}>{badge.label}</Badge>
                   </div>
 
-                  <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-xl bg-sunken/70 p-2.5 text-center">
+                  <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-xl bg-sunken/70 p-3 text-center">
                     <div>
-                      <p className="num text-base font-semibold text-ink">{e.avgScore !== null ? `${e.avgScore}%` : "—"}</p>
-                      <p className="text-[11px] text-muted">Avg Score</p>
+                      <p className="num text-base font-semibold text-ink">
+                        {e.avgScore !== null ? `${e.avgScore}%` : "—"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">Avg Score</p>
                     </div>
                     <div className="border-x border-line px-1">
-                      <p className="num text-base font-semibold text-ink">{e.passRate !== null ? `${e.passRate}%` : "—"}</p>
-                      <p className="text-[11px] text-muted">Pass Rate</p>
+                      <p className="num text-base font-semibold text-ink">
+                        {e.passRate !== null ? `${e.passRate}%` : "—"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">Pass Rate</p>
                     </div>
                     <div>
                       <p className="num text-base font-semibold text-ink">
                         {e.gradedCount}
                         {e.rosterCount !== null ? `/${e.rosterCount}` : ""}
                       </p>
-                      <p className="text-[11px] text-muted">Graded</p>
+                      <p className="mt-0.5 text-[11px] text-muted">Graded</p>
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex items-center justify-between text-xs font-medium text-teal-700 dark:text-teal-400">
+                  <div className="mt-3 flex items-center justify-between text-xs font-medium text-teal-700 dark:text-teal-400">
                     <span>
                       {e.highestScore !== null && e.lowestScore !== null
                         ? `Range: ${e.highestScore}% – ${e.lowestScore}%`
@@ -365,87 +365,106 @@ export function ManagementExamsView({
             })}
           </div>
 
-          <div className="hidden md:block">
-            <TableWrap pin>
+          <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface md:block">
+            <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-line bg-sunken/60">
-                  <th className={th}>Exam</th>
-                  <th className={th}>Teacher</th>
-                  <th className={th}>Subject &amp; Batch</th>
-                  <th className={th}>Status</th>
-                  <th className={th}>Submissions</th>
-                  <th className={th}>Avg Score</th>
-                  <th className={th}>Pass Rate</th>
-                  <th className={th}>Range</th>
-                  <th className={th} aria-label="Report card" />
+                  <th className="py-3 pr-4 pl-5 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                    Exam
+                  </th>
+                  <th className="w-32 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                    Status
+                  </th>
+                  <th className="w-36 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                    Submissions
+                  </th>
+                  <th className="w-44 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                    Avg Score
+                  </th>
+                  <th className="w-44 py-3 pr-5 pl-4 text-right text-xs font-semibold tracking-wide text-muted uppercase">
+                    Pass Rate
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line">
                 {filtered.map((e) => {
                   const badge = PHASE_BADGE[e.phase];
+                  const batchLabel =
+                    e.examType === "open"
+                      ? "Open to CodeCitadel"
+                      : e.batchNames.length > 0
+                        ? e.batchNames.join(", ")
+                        : "Classroom";
+                  const subNote =
+                    [
+                      e.inProgressCount > 0 && `${e.inProgressCount} live`,
+                      e.pendingReviewCount > 0 && `${e.pendingReviewCount} to mark`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || (e.gradedCount > 0 ? "graded" : "no papers");
+
                   return (
-                    <tr key={e.id}>
-                      <td className={td}>
-                        <Link href={`/management/exams/${e.id}`} className="block font-medium hover:text-teal-700 dark:hover:text-teal-300">
+                    <tr key={e.id} className="group transition-colors hover:bg-sunken/60">
+                      <td className="py-4 pr-4 pl-5 align-middle">
+                        <Link
+                          href={`/management/exams/${e.id}`}
+                          className="block text-[15px] leading-snug font-semibold text-ink transition-colors group-hover:text-teal-700 dark:group-hover:text-teal-300"
+                        >
                           {e.title}
                         </Link>
-                        <span className="num block text-xs text-muted">
-                          {fmtDate(new Date(e.startDate))} · {e.kind === "quiz" ? "Quiz" : "Exam"} · {e.duration}m · {e.totalMarks} marks
-                        </span>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                          <span className="font-medium text-teal-700 dark:text-teal-400">{e.subject}</span>
+                          <span aria-hidden className="text-line-strong">·</span>
+                          <Link href={`/management/teachers/${e.teacherId}`} className="hover:text-ink hover:underline">
+                            {e.teacherName}
+                          </Link>
+                          <span aria-hidden className="text-line-strong">·</span>
+                          <span className="max-w-[16rem] truncate">{batchLabel}</span>
+                          <span aria-hidden className="text-line-strong">·</span>
+                          <span className="num">
+                            {fmtDate(new Date(e.startDate))} · {e.duration}m
+                          </span>
+                        </div>
                       </td>
-                      <td className={td}>
-                        <Link href={`/management/teachers/${e.teacherId}`} className="text-sm text-muted hover:text-ink">
-                          {e.teacherName}
-                        </Link>
-                      </td>
-                      <td className={td}>
-                        <span className="block text-sm font-medium">{e.subject}</span>
-                        <span className="block max-w-[13rem] truncate text-xs text-muted">
-                          {e.examType === "open" ? "Open to CodeCitadel" : e.batchNames.join(", ") || "Classroom"}
-                        </span>
-                      </td>
-                      <td className={td}>
+
+                      <td className="px-4 py-4 align-middle">
                         <Badge tone={badge.tone}>{badge.label}</Badge>
                       </td>
-                      <td className={cx(td, "num text-sm")}>
-                        <span className="font-medium">
+
+                      <td className="px-4 py-4 align-middle">
+                        <span className="num block text-sm font-semibold text-ink">
                           {e.gradedCount}
                           {e.rosterCount !== null ? ` / ${e.rosterCount}` : ""}
                         </span>
-                        <span className="block text-[11px] text-muted">
-                          {[
-                            e.inProgressCount > 0 && `${e.inProgressCount} live`,
-                            e.pendingReviewCount > 0 && `${e.pendingReviewCount} to mark`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ") || (e.gradedCount > 0 ? "graded" : "no papers")}
-                        </span>
+                        <span className="num block text-xs text-muted">{subNote}</span>
                       </td>
-                      <td className={td}>
+
+                      <td className="px-4 py-4 align-middle">
                         <MetricPct value={e.avgScore} warnAt={65} dangerAt={50} />
-                      </td>
-                      <td className={td}>
-                        <MetricPct value={e.passRate} warnAt={75} dangerAt={55} />
-                      </td>
-                      <td className={cx(td, "num text-xs text-muted")}>
-                        {e.highestScore !== null && e.lowestScore !== null ? (
-                          <>
-                            <span className="text-ink">{e.highestScore}%</span> – {e.lowestScore}%
-                          </>
-                        ) : (
-                          "—"
+                        {e.highestScore !== null && e.lowestScore !== null && (
+                          <span className="num mt-0.5 block text-[11px] text-muted">
+                            High {e.highestScore}% · Low {e.lowestScore}%
+                          </span>
                         )}
                       </td>
-                      <td className={cx(td, "text-right")}>
-                        <Link href={`/management/exams/${e.id}`} className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400">
-                          Report card →
-                        </Link>
+
+                      <td className="py-4 pr-5 pl-4 text-right align-middle">
+                        <div className="inline-flex items-center justify-end gap-3">
+                          <MetricPct value={e.passRate} warnAt={75} dangerAt={55} />
+                          <Link
+                            href={`/management/exams/${e.id}`}
+                            aria-label={`Open ${e.title} report card`}
+                            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors group-hover:bg-surface group-hover:text-teal-700 dark:group-hover:text-teal-300"
+                          >
+                            <ChevronRight className="size-4" />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
-            </TableWrap>
+            </table>
           </div>
         </>
       )}

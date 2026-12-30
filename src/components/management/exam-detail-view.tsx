@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, Printer, Search, X } from "@/components/icons";
+import { ArrowDown, ArrowLeft, ChevronRight, Printer, Search, X } from "@/components/icons";
 import Link from "@/components/link";
-import { KpiCard, MetricPct } from "@/components/management/charts";
+import { KpiCard } from "@/components/management/charts";
 import { ExamFeedbackButton } from "@/components/management/exam-feedback-modal";
 import { ManagerWelcomeOverlay, ShareReportButton } from "@/components/management/exam-share-welcome";
-import { Avatar, Badge, Button, Empty, Meter, Panel, Section, TableWrap, cx, td, th } from "@/components/ui";
+import { Avatar, Badge, Button, Empty, Meter, Panel, Section, cx } from "@/components/ui";
 import { fmtDateTime, fmtDuration } from "@/lib/format";
 import { buildCsv } from "@/lib/management-analytics";
 import type { ExamStudentReportRow, getManagementExamDetail } from "@/server/management-ops";
@@ -15,7 +15,10 @@ type Detail = NonNullable<Awaited<ReturnType<typeof getManagementExamDetail>>>;
 type FilterStatus = "all" | "passed" | "failed" | "pending_review" | "not_taken";
 type SortKey = "rank" | "lowest" | "name" | "time" | "risk";
 
-const STATUS_BADGE: Record<ExamStudentReportRow["status"], { label: string; tone: "brand" | "danger" | "warn" | "gold" | "neutral" }> = {
+const STATUS_BADGE: Record<
+  ExamStudentReportRow["status"],
+  { label: string; tone: "brand" | "danger" | "warn" | "gold" | "neutral" }
+> = {
   passed: { label: "Passed", tone: "brand" },
   failed: { label: "Below pass", tone: "danger" },
   pending_review: { label: "To mark", tone: "warn" },
@@ -23,11 +26,12 @@ const STATUS_BADGE: Record<ExamStudentReportRow["status"], { label: string; tone
   not_taken: { label: "Not taken", tone: "neutral" },
 };
 
-const RISK_BADGE = {
-  low: { label: "Clean", tone: "neutral" as const },
-  medium: { label: "Medium", tone: "warn" as const },
-  high: { label: "Flagged", tone: "danger" as const },
-};
+function scoreTone(pct: number | null) {
+  if (pct === null) return { bar: "bg-line", text: "text-muted" };
+  if (pct < 50) return { bar: "bg-danger", text: "text-danger" };
+  if (pct < 65) return { bar: "bg-amber-500", text: "text-warn" };
+  return { bar: "bg-teal-600 dark:bg-teal-400", text: "text-teal-700 dark:text-teal-300" };
+}
 
 export function ManagementExamDetailView({
   detail,
@@ -84,6 +88,7 @@ export function ManagementExamDetailView({
     [questions],
   );
   const visibleQuestions = showAllQuestions ? questions : sortedQuestions.slice(0, 6);
+  const maxDistCount = useMemo(() => Math.max(1, ...distribution.map((b) => b.count)), [distribution]);
 
   const downloadCsv = () => {
     const headers = [
@@ -132,8 +137,18 @@ export function ManagementExamDetailView({
     URL.revokeObjectURL(url);
   };
 
+  const reviewSub =
+    summary.pendingReviewCount === 0 && summary.flaggedIntegrityCount === 0
+      ? "All clear · No flags"
+      : [
+          summary.pendingReviewCount > 0 && `${summary.pendingReviewCount} to mark`,
+          summary.flaggedIntegrityCount > 0 && `${summary.flaggedIntegrityCount} flagged`,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-8">
       {showWelcome && (
         <ManagerWelcomeOverlay
           recipientName={viewerName}
@@ -148,9 +163,12 @@ export function ManagementExamDetailView({
         />
       )}
 
-      {/* Top Breadcrumb & Actions — responsive 44px touch bar on phones */}
+      {/* Top Breadcrumb & Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <Link href="/management/exams" className="hidden items-center gap-1.5 text-sm font-medium text-muted hover:text-ink lg:inline-flex">
+        <Link
+          href="/management/exams"
+          className="hidden items-center gap-1.5 text-sm font-medium text-muted hover:text-ink lg:inline-flex"
+        >
           <ArrowLeft className="size-4" /> Back to Exams
         </Link>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -166,37 +184,56 @@ export function ManagementExamDetailView({
               notTaken: summary.notTakenCount,
             }}
           />
-          <ShareReportButton examId={exam.id} examTitle={exam.title} senderName={viewerName} className="w-full sm:w-auto" />
-          <Button variant="secondary" size="sm" onClick={downloadCsv} className="min-h-11 w-full sm:min-h-9 sm:w-auto">
+          <ShareReportButton
+            examId={exam.id}
+            examTitle={exam.title}
+            senderName={viewerName}
+            className="w-full sm:w-auto"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={downloadCsv}
+            className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+          >
             <ArrowDown className="size-4" /> CSV
           </Button>
-          <Button variant="primary" size="sm" onClick={() => window.print()} className="min-h-11 w-full sm:min-h-9 sm:w-auto">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => window.print()}
+            className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+          >
             <Printer className="size-4" /> PDF
           </Button>
         </div>
       </div>
 
-      {/* Exam Header + Top KPIs */}
-      <Panel className="p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium tracking-wider text-teal-700 uppercase dark:text-teal-400">
-                {exam.subject} · {exam.kind === "quiz" ? "Quiz" : "Exam"}
-              </span>
-              <Badge tone={exam.phase === "open" ? "brand" : exam.phase === "upcoming" ? "gold" : "neutral"}>
-                {exam.phase === "open" ? "Open now" : exam.phase === "upcoming" ? "Upcoming" : "Closed"}
-              </Badge>
-            </div>
-            <h1 className="mt-1.5 text-xl font-semibold tracking-tight break-words sm:text-2xl">{exam.title}</h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted">
+      {/* Exam Header + Clean 4-Card Summary */}
+      <Panel className="p-5 sm:p-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold tracking-wider text-teal-700 uppercase dark:text-teal-400">
+              {exam.subject} · {exam.kind === "quiz" ? "Quiz" : "Exam"}
+            </span>
+            <Badge tone={exam.phase === "open" ? "brand" : exam.phase === "upcoming" ? "gold" : "neutral"}>
+              {exam.phase === "open" ? "Open now" : exam.phase === "upcoming" ? "Upcoming" : "Closed"}
+            </Badge>
+          </div>
+
+          <h1 className="mt-2 text-xl font-semibold tracking-tight break-words sm:text-2xl">{exam.title}</h1>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            <span>
               Teacher:{" "}
               <Link href={`/management/teachers/${exam.teacherId}`} className="font-medium text-ink hover:underline">
                 {exam.teacherName}
-              </Link>{" "}
-              ·{" "}
+              </Link>
+            </span>
+            <span aria-hidden className="text-line-strong">·</span>
+            <span>
               {exam.examType === "open"
-                ? "Open to everyone on CodeCitadel"
+                ? "Open to CodeCitadel"
                 : exam.batches.length > 0
                   ? exam.batches.map((b, idx) => (
                       <span key={b.id}>
@@ -206,33 +243,37 @@ export function ManagementExamDetailView({
                         </Link>
                       </span>
                     ))
-                  : "Classroom exam"}{" "}
-              · {fmtDateTime(new Date(exam.startDate))} · {exam.duration} min · {exam.questionCount} Qs · Pass {exam.passingMarks}/{exam.totalMarks}
-            </p>
+                  : "Classroom exam"}
+            </span>
+            <span aria-hidden className="text-line-strong">·</span>
+            <span className="num">{fmtDateTime(new Date(exam.startDate))}</span>
+            <span aria-hidden className="text-line-strong">·</span>
+            <span className="num">
+              {exam.duration} min · {exam.questionCount} Qs · Pass {exam.passingMarks}/{exam.totalMarks}
+            </span>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <KpiCard
             label="Average Score"
             value={summary.avgScore !== null ? `${summary.avgScore}%` : "—"}
-            sub={summary.medianScore !== null ? `Median ${summary.medianScore}%` : "No graded papers"}
+            sub={
+              summary.highestScore !== null && summary.lowestScore !== null
+                ? `High ${summary.highestScore}% · Low ${summary.lowestScore}%`
+                : "No graded papers yet"
+            }
             accent={summary.avgScore !== null && summary.avgScore >= 70 ? "teal" : undefined}
           />
           <KpiCard
             label="Pass Rate"
             value={summary.passRate !== null ? `${summary.passRate}%` : "—"}
-            sub={summary.gradedCount > 0 ? `${summary.passCount} passed · ${summary.failCount} below` : "—"}
-            accent={summary.passRate !== null && summary.passRate < 60 ? "danger" : "teal"}
-          />
-          <KpiCard
-            label="Score Range"
-            value={
-              summary.highestScore !== null && summary.lowestScore !== null
-                ? `${summary.highestScore}% – ${summary.lowestScore}%`
-                : "—"
+            sub={
+              summary.gradedCount > 0
+                ? `${summary.passCount} passed · ${summary.failCount} below pass`
+                : "Awaiting results"
             }
-            sub="Highest – Lowest"
+            accent={summary.passRate !== null && summary.passRate < 60 ? "danger" : "teal"}
           />
           <KpiCard
             label="Participation"
@@ -252,155 +293,38 @@ export function ManagementExamDetailView({
           <KpiCard
             label="Avg Time Taken"
             value={summary.avgTimeSeconds !== null ? fmtDuration(summary.avgTimeSeconds) : "—"}
-            sub={`of ${exam.duration}m allowed`}
-          />
-          <KpiCard
-            label="Review & Integrity"
-            value={summary.pendingReviewCount + summary.flaggedIntegrityCount}
-            sub={`${summary.pendingReviewCount} to mark · ${summary.flaggedIntegrityCount} flagged`}
+            sub={reviewSub}
             accent={summary.flaggedIntegrityCount > 0 ? "danger" : undefined}
           />
         </div>
       </Panel>
 
-      {/* Score Distribution + Question Analytics */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <Section title="Score Distribution">
-          <Panel className="space-y-3.5 p-4 sm:p-5">
-            {summary.gradedCount === 0 ? (
-              <p className="text-sm text-muted">Distribution bars will appear once students submit graded attempts.</p>
-            ) : (
-              distribution.map((b) => (
-                <div key={b.label}>
-                  <div className="mb-1 flex justify-between text-xs">
-                    <span className="font-medium text-ink">{b.label}%</span>
-                    <span className="num text-muted">
-                      {b.count} {b.count === 1 ? "student" : "students"} ({b.percent}%)
-                    </span>
-                  </div>
-                  <Meter
-                    value={b.percent}
-                    tone={b.label.startsWith("0") || b.label.startsWith("20") ? "danger" : b.label.startsWith("40") ? "gold" : "brand"}
-                    label={`${b.label}%: ${b.count}`}
-                  />
-                </div>
-              ))
-            )}
-          </Panel>
-        </Section>
-
-        <Section
-          title={`Question Accuracy (${questions.length})`}
-          end={
-            questions.length > 6 && (
-              <button
-                type="button"
-                onClick={() => setShowAllQuestions((v) => !v)}
-                className="min-h-9 rounded-lg px-2 text-xs font-medium text-teal-700 hover:bg-sunken dark:text-teal-400 print:hidden"
-              >
-                {showAllQuestions ? "Show hardest 6" : `Show all ${questions.length}`}
-              </button>
-            )
-          }
-        >
-          {questions.length === 0 ? (
-            <Empty title="No questions found for this exam" />
-          ) : (
-            <>
-              {/* Mobile iPhone question cards */}
-              <div className="space-y-2.5 md:hidden">
-                {visibleQuestions.map((q) => (
-                  <Panel key={q.id} className="p-3.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="num rounded-md bg-sunken px-2 py-0.5 text-xs font-semibold text-muted">
-                        Q{q.n}
-                        {q.practical ? " · Code" : ""}
-                      </span>
-                      {q.wrongPercent !== null ? (
-                        <span className={cx("num text-xs font-semibold", q.wrongPercent >= 50 ? "text-danger" : "text-ink")}>
-                          {q.wrongPercent}% missed ({q.wrong}/{q.marked})
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted">No attempts</span>
-                      )}
-                    </div>
-                    <p className="mt-2 line-clamp-3 text-sm text-ink">{q.text}</p>
-                    {q.trap && (
-                      <p className="mt-2 rounded-lg bg-sunken/80 px-2.5 py-1.5 text-xs text-muted">
-                        Common trap: <strong className="text-ink">{q.trap.id}</strong> ({q.trap.count}×) — {q.trap.text}
-                      </p>
-                    )}
-                  </Panel>
-                ))}
-              </div>
-
-              {/* Desktop / Tablet question table */}
-              <div className="hidden md:block">
-                <TableWrap>
-                  <thead>
-                    <tr className="border-b border-line bg-sunken/60">
-                      <th className={th}>Q#</th>
-                      <th className={th}>Question</th>
-                      <th className={th}>Missed</th>
-                      <th className={th}>Common Wrong Answer</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleQuestions.map((q) => (
-                      <tr key={q.id}>
-                        <td className={cx(td, "num text-xs font-semibold text-muted")}>
-                          Q{q.n}
-                          {q.practical && <span className="block text-[10px] font-normal">Code</span>}
-                        </td>
-                        <td className={td}>
-                          <span className="line-clamp-2 max-w-[20rem] text-sm">{q.text}</span>
-                        </td>
-                        <td className={td}>
-                          {q.wrongPercent !== null ? (
-                            <span className={cx("num text-sm font-medium", q.wrongPercent >= 50 ? "text-danger" : "text-ink")}>
-                              {q.wrongPercent}%
-                              <span className="block text-[11px] font-normal text-muted">
-                                {q.wrong}/{q.marked}
-                                {q.skipped > 0 ? ` (${q.skipped} skip)` : ""}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted">—</span>
-                          )}
-                        </td>
-                        <td className={cx(td, "text-xs text-muted")}>
-                          {q.trap ? (
-                            <span>
-                              <strong className="text-ink">{q.trap.id}</strong> ({q.trap.count}×):{" "}
-                              <span className="line-clamp-1">{q.trap.text}</span>
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </TableWrap>
-              </div>
-            </>
-          )}
-        </Section>
-      </div>
-
-      {/* All Students Exam Report Card */}
-      <Section title={`Student Exam Report Card (${students.length})`}>
+      {/* Student Exam Report Card — Primary Section, Clean & Spacious by Each Student Name */}
+      <Section
+        title={`Student Report Card (${students.length})`}
+        end={
+          filteredStudents.length !== students.length && (
+            <span className="num text-xs text-muted">
+              Showing {filteredStudents.length} of {students.length}
+            </span>
+          )
+        }
+      >
         <div className="space-y-4">
-          {/* Swipeable status pills on iPhone + 16px no-zoom search/sort controls */}
-          <div className="space-y-3 print:hidden">
+          {/* Clean Filter & Search Toolbar */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between print:hidden">
             <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
               {(
                 [
                   ["all", `All (${students.length})`],
                   ["passed", `Passed (${summary.passCount})`],
                   ["failed", `Below pass (${summary.failCount})`],
-                  ...(summary.pendingReviewCount > 0 ? [["pending_review", `To mark (${summary.pendingReviewCount})`] as const] : []),
-                  ...(summary.notTakenCount > 0 ? [["not_taken", `Not taken (${summary.notTakenCount})`] as const] : []),
+                  ...(summary.pendingReviewCount > 0
+                    ? ([["pending_review", `To mark (${summary.pendingReviewCount})`]] as const)
+                    : []),
+                  ...(summary.notTakenCount > 0
+                    ? ([["not_taken", `Not taken (${summary.notTakenCount})`]] as const)
+                    : []),
                 ] as const
               ).map(([val, label]) => (
                 <button
@@ -419,16 +343,16 @@ export function ManagementExamDetailView({
               ))}
             </div>
 
-            <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <label className="relative block sm:flex-1 sm:max-w-xs">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="relative block sm:w-60">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search student or roll no..."
+                  placeholder="Search student name or roll no..."
                   aria-label="Search students in exam report card"
-                  className="field min-h-11! py-2! pl-9! text-base sm:min-h-9! sm:py-1! sm:text-xs"
+                  className="field min-h-11! py-2! pl-9! text-base sm:min-h-9! sm:py-1.5! sm:text-xs"
                 />
               </label>
 
@@ -436,13 +360,13 @@ export function ManagementExamDetailView({
                 aria-label="Sort student report card"
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortKey)}
-                className="field min-h-11! py-2! text-base sm:min-h-9! sm:w-auto! sm:py-1! sm:text-xs"
+                className="field min-h-11! py-2! text-base sm:min-h-9! sm:w-auto! sm:py-1.5! sm:text-xs"
               >
-                <option value="rank">Sort: Rank (Highest first)</option>
-                <option value="lowest">Sort: Lowest score first</option>
-                <option value="risk">Sort: Highest integrity risk</option>
-                <option value="time">Sort: Time taken</option>
+                <option value="rank">Sort: Highest score</option>
                 <option value="name">Sort: Name A–Z</option>
+                <option value="lowest">Sort: Lowest score</option>
+                <option value="time">Sort: Time taken</option>
+                <option value="risk">Sort: Integrity risk</option>
               </select>
 
               {(query || status !== "all") && (
@@ -452,7 +376,7 @@ export function ManagementExamDetailView({
                     setQuery("");
                     setStatus("all");
                   }}
-                  className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-teal-700 hover:bg-sunken dark:text-teal-400"
+                  className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-medium text-teal-700 hover:bg-sunken dark:text-teal-400"
                 >
                   <X className="size-3.5" /> Reset
                 </button>
@@ -464,11 +388,14 @@ export function ManagementExamDetailView({
             <Empty title="No student records match this filter" />
           ) : (
             <>
-              {/* Mobile / iPhone Native Card View */}
-              <div className="space-y-2.5 md:hidden print:hidden">
+              {/* Mobile / iPhone Card View — Clean, Breathable, Unclipped Student Names */}
+              <div className="space-y-3 md:hidden print:hidden">
                 {filteredStudents.map((s) => {
                   const st = STATUS_BADGE[s.status];
-                  const rk = RISK_BADGE[s.band];
+                  const tone = scoreTone(s.percentage);
+                  const subtitle = [s.rollNumber, s.batchNames[0]].filter(Boolean).join(" · ") || s.email;
+                  const hasFlag = s.status !== "not_taken" && (s.band !== "low" || s.leaves > 0);
+
                   return (
                     <Link
                       key={s.studentId}
@@ -477,27 +404,32 @@ export function ManagementExamDetailView({
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="num grid size-8 shrink-0 place-items-center rounded-lg bg-sunken text-xs font-semibold text-muted">
+                          <span
+                            className={cx(
+                              "num grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold",
+                              s.rank !== null && s.rank <= 3
+                                ? "bg-brand-soft text-brand-strong"
+                                : "bg-sunken text-muted",
+                            )}
+                          >
                             {s.rank !== null ? `#${s.rank}` : "—"}
                           </span>
-                          <Avatar name={s.name} photo={s.photo} className="size-9 shrink-0 text-xs" />
+                          <Avatar name={s.name} photo={s.photo} className="size-10 shrink-0 text-xs" />
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-ink">{s.name}</p>
-                            <p className="truncate text-xs text-muted">
-                              {[s.rollNumber, s.batchNames[0]].filter(Boolean).join(" · ") || s.email}
-                            </p>
+                            <p className="text-[15px] leading-snug font-semibold break-words text-ink">{s.name}</p>
+                            <p className="mt-0.5 truncate text-xs text-muted">{subtitle}</p>
                           </div>
                         </div>
                         <Badge tone={st.tone}>{st.label}</Badge>
                       </div>
 
-                      <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-xl bg-sunken/70 p-2.5 text-center">
+                      <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-xl bg-sunken/70 p-3 text-center">
                         <div>
-                          <p className="num text-base font-semibold text-ink">
+                          <p className={cx("num text-base font-semibold", tone.text)}>
                             {s.percentage !== null ? `${s.percentage}%` : "—"}
                           </p>
-                          <p className="num text-[11px] text-muted">
-                            {s.score !== null ? `${s.score}/${s.totalMarks}` : "Marks"}
+                          <p className="num mt-0.5 text-[11px] text-muted">
+                            {s.score !== null ? `${s.score}/${s.totalMarks} marks` : "Marks"}
                           </p>
                         </div>
                         <div className="border-x border-line px-1">
@@ -510,14 +442,20 @@ export function ManagementExamDetailView({
                               <span className="text-muted">{s.skippedCount}–</span>
                             </p>
                           )}
-                          <p className="text-[11px] text-muted">Answers</p>
+                          <p className="mt-0.5 text-[11px] text-muted">Answers</p>
                         </div>
                         <div>
                           <p className="num text-sm font-semibold text-ink">
                             {s.timeTaken > 0 ? fmtDuration(s.timeTaken) : "—"}
                           </p>
-                          <p className="text-[11px] text-muted">
-                            {s.status === "not_taken" ? "Status" : s.leaves > 0 ? `${s.leaves} leaves` : rk.label}
+                          <p className={cx("mt-0.5 text-[11px]", hasFlag ? "font-medium text-danger" : "text-muted")}>
+                            {hasFlag
+                              ? s.leaves > 0
+                                ? `${s.leaves} tab leaves`
+                                : s.band === "high"
+                                  ? "Flagged"
+                                  : "Medium risk"
+                              : "Time"}
                           </p>
                         </div>
                       </div>
@@ -526,100 +464,305 @@ export function ManagementExamDetailView({
                 })}
               </div>
 
-              {/* Desktop / Print Full Table View */}
-              <div className="hidden md:block print:block">
-                <TableWrap pin>
+              {/* Desktop / Print Spacious 5-Column Report Table — Zero Horizontal Cramping */}
+              <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface md:block print:block">
+                <table className="w-full border-collapse">
                   <thead>
                     <tr className="border-b border-line bg-sunken/60">
-                      <th className={th}>Rank</th>
-                      <th className={th}>Student</th>
-                      <th className={th}>Marks</th>
-                      <th className={th}>Score %</th>
-                      <th className={th}>Result</th>
-                      <th className={th}>Right / Wrong / Skip</th>
-                      <th className={th}>Time</th>
-                      <th className={th}>Integrity</th>
-                      <th className={cx(th, "print:hidden")} aria-label="Profile" />
+                      <th className="w-16 py-3 pr-2 pl-5 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                        Rank
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                        Student
+                      </th>
+                      <th className="w-48 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                        Score
+                      </th>
+                      <th className="w-48 px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+                        Answers &amp; Time
+                      </th>
+                      <th className="w-48 py-3 pr-5 pl-4 text-right text-xs font-semibold tracking-wide text-muted uppercase">
+                        Result
+                      </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-line">
                     {filteredStudents.map((s) => {
                       const st = STATUS_BADGE[s.status];
-                      const rk = RISK_BADGE[s.band];
+                      const tone = scoreTone(s.percentage);
+                      const subtitle = [s.rollNumber, s.batchNames[0]].filter(Boolean).join(" · ") || s.email;
+                      const showFlag = s.status !== "not_taken" && (s.band !== "low" || s.leaves > 0);
+
                       return (
-                        <tr key={s.studentId}>
-                          <td className={cx(td, "num text-sm font-semibold text-muted")}>
-                            {s.rank !== null ? `#${s.rank}` : "—"}
+                        <tr key={s.studentId} className="group transition-colors hover:bg-sunken/60">
+                          <td className="py-4 pr-2 pl-5 align-middle">
+                            <span
+                              className={cx(
+                                "num inline-grid size-8 place-items-center rounded-lg text-xs font-semibold",
+                                s.rank !== null && s.rank <= 3
+                                  ? "bg-brand-soft text-brand-strong"
+                                  : "bg-sunken/80 text-muted",
+                              )}
+                            >
+                              {s.rank !== null ? `#${s.rank}` : "—"}
+                            </span>
                           </td>
-                          <td className={td}>
+
+                          <td className="px-4 py-4 align-middle">
                             <Link
                               href={`/management/students/${s.studentId}`}
-                              className="flex items-center gap-2.5 hover:text-teal-700 dark:hover:text-teal-300"
+                              className="flex items-center gap-3.5"
                             >
-                              <Avatar name={s.name} photo={s.photo} className="size-8 text-xs" />
-                              <span className="min-w-0">
-                                <span className="block truncate font-medium">{s.name}</span>
-                                <span className="block truncate text-xs text-muted">
-                                  {[s.rollNumber, s.batchNames[0]].filter(Boolean).join(" · ") || s.email}
+                              <Avatar name={s.name} photo={s.photo} className="size-10 shrink-0 text-xs" />
+                              <div className="min-w-0">
+                                <span className="block text-[15px] leading-snug font-semibold text-ink transition-colors group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                                  {s.name}
                                 </span>
-                              </span>
+                                <span className="mt-0.5 block truncate text-xs text-muted">{subtitle}</span>
+                              </div>
                             </Link>
                           </td>
-                          <td className={cx(td, "num text-sm font-medium")}>
-                            {s.score !== null ? `${s.score} / ${s.totalMarks}` : <span className="font-normal text-muted">—</span>}
-                            {s.attemptNo > 1 && <span className="block text-[11px] font-normal text-muted">Attempt #{s.attemptNo}</span>}
-                          </td>
-                          <td className={td}>
-                            <MetricPct value={s.percentage} warnAt={65} dangerAt={50} />
-                          </td>
-                          <td className={td}>
-                            <Badge tone={st.tone}>{st.label}</Badge>
-                            {s.needsReviewCount > 0 && (
-                              <span className="num block text-[11px] text-warn">{s.needsReviewCount} Qs to mark</span>
+
+                          <td className="px-4 py-4 align-middle">
+                            {s.percentage !== null ? (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-2.5">
+                                  <span className={cx("num text-base font-semibold", tone.text)}>
+                                    {s.percentage}%
+                                  </span>
+                                  <span
+                                    className="h-1.5 w-20 overflow-hidden rounded-full bg-line"
+                                    aria-hidden
+                                  >
+                                    <span
+                                      className={cx("block h-full rounded-full", tone.bar)}
+                                      style={{ width: `${Math.min(100, Math.max(4, s.percentage))}%` }}
+                                    />
+                                  </span>
+                                </div>
+                                <p className="num text-xs text-muted">
+                                  {s.score !== null ? `${s.score} / ${s.totalMarks} marks` : "—"}
+                                  {s.attemptNo > 1 && ` · Attempt #${s.attemptNo}`}
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-muted">—</span>
                             )}
                           </td>
-                          <td className={cx(td, "num text-xs")}>
+
+                          <td
+                            className="px-4 py-4 align-middle"
+                            title={s.submittedAt ? `Submitted ${fmtDateTime(new Date(s.submittedAt))}` : undefined}
+                          >
                             {s.status === "not_taken" || s.status === "in_progress" ? (
-                              <span className="text-muted">—</span>
+                              <span className="text-sm text-muted">—</span>
                             ) : (
-                              <span>
-                                <strong className="text-teal-700 dark:text-teal-400">{s.correctCount}✓</strong>{" "}
-                                <span className="text-danger">{s.wrongCount}✕</span>{" "}
-                                <span className="text-muted">{s.skippedCount}–</span>
-                              </span>
-                            )}
-                          </td>
-                          <td className={cx(td, "num text-xs text-muted")}>
-                            {s.timeTaken > 0 ? fmtDuration(s.timeTaken) : "—"}
-                            {s.submittedAt && <span className="block text-[11px]">{fmtDateTime(new Date(s.submittedAt))}</span>}
-                          </td>
-                          <td className={td}>
-                            {s.status === "not_taken" ? (
-                              <span className="text-xs text-muted">—</span>
-                            ) : (
-                              <div>
-                                <Badge tone={rk.tone}>{rk.label}</Badge>
-                                {s.leaves > 0 && <span className="num block text-[11px] text-muted">{s.leaves} tab leaves</span>}
+                              <div className="space-y-1">
+                                <p className="num text-xs font-medium">
+                                  <span className="text-teal-700 dark:text-teal-400">{s.correctCount} right</span>
+                                  <span className="mx-1.5 text-line-strong">·</span>
+                                  <span className="text-danger">{s.wrongCount} wrong</span>
+                                  {s.skippedCount > 0 && (
+                                    <>
+                                      <span className="mx-1.5 text-line-strong">·</span>
+                                      <span className="text-muted">{s.skippedCount} skip</span>
+                                    </>
+                                  )}
+                                </p>
+                                <p className="num text-xs text-muted">
+                                  {s.timeTaken > 0 ? fmtDuration(s.timeTaken) : "—"}
+                                </p>
                               </div>
                             )}
                           </td>
-                          <td className={cx(td, "text-right print:hidden")}>
-                            <Link
-                              href={`/management/students/${s.studentId}`}
-                              className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
-                            >
-                              Profile →
-                            </Link>
+
+                          <td className="py-4 pr-5 pl-4 text-right align-middle">
+                            <div className="inline-flex items-center justify-end gap-3">
+                              <div className="text-right">
+                                <Badge tone={st.tone}>{st.label}</Badge>
+                                {s.needsReviewCount > 0 && (
+                                  <span className="num mt-1 block text-[11px] font-medium text-warn">
+                                    {s.needsReviewCount} Qs to mark
+                                  </span>
+                                )}
+                                {showFlag && (
+                                  <span
+                                    className={cx(
+                                      "num mt-1 block text-[11px] font-medium",
+                                      s.band === "high" ? "text-danger" : "text-warn",
+                                    )}
+                                  >
+                                    {s.band === "high" ? "Flagged" : "Check"}
+                                    {s.leaves > 0 ? ` · ${s.leaves} leaves` : ""}
+                                  </span>
+                                )}
+                              </div>
+                              <Link
+                                href={`/management/students/${s.studentId}`}
+                                aria-label={`Open ${s.name}'s profile`}
+                                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors group-hover:bg-surface group-hover:text-teal-700 dark:group-hover:text-teal-300 print:hidden"
+                              >
+                                <ChevronRight className="size-4" />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
-                </TableWrap>
+                </table>
               </div>
             </>
           )}
         </div>
+      </Section>
+
+      {/* Score Distribution — Clean Histogram on Desktop, Bars on Mobile */}
+      <Section title="Score Distribution">
+        <Panel className="p-5 sm:p-6">
+          {summary.gradedCount === 0 ? (
+            <p className="text-sm text-muted">Distribution will appear once students submit graded attempts.</p>
+          ) : (
+            <>
+              {/* Desktop clean 5-band histogram */}
+              <ol className="hidden grid-cols-5 gap-4 sm:grid">
+                {distribution.map((b) => {
+                  const tone =
+                    b.label.startsWith("0") || b.label.startsWith("20")
+                      ? "bg-danger/85"
+                      : b.label.startsWith("40")
+                        ? "bg-amber-500/85"
+                        : "bg-gradient-to-t from-[#4f46e5] to-[#818cf8]";
+                  return (
+                    <li
+                      key={b.label}
+                      title={`${b.count} ${b.count === 1 ? "student" : "students"} (${b.percent}%)`}
+                      className="flex min-h-40 flex-col text-center"
+                    >
+                      <span className="flex flex-1 flex-col justify-end border-b border-line-strong pb-0.5">
+                        <span className={cx("num mb-1.5 text-sm font-semibold", !b.count && "text-muted")}>
+                          {b.count}
+                        </span>
+                        {b.count > 0 && (
+                          <span
+                            aria-hidden
+                            className={cx("mx-auto w-1/2 max-w-14 rounded-t-lg transition-all", tone)}
+                            style={{ height: `${Math.max(10, (b.count / maxDistCount) * 76)}%` }}
+                          />
+                        )}
+                      </span>
+                      <span className="num mt-2 text-xs font-medium text-ink">{b.label}%</span>
+                      <span className="num text-[11px] text-muted">{b.percent}% of class</span>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {/* Mobile clean horizontal bars */}
+              <div className="space-y-3.5 sm:hidden">
+                {distribution.map((b) => (
+                  <div key={b.label}>
+                    <div className="mb-1 flex justify-between text-xs">
+                      <span className="font-medium text-ink">{b.label}%</span>
+                      <span className="num text-muted">
+                        {b.count} {b.count === 1 ? "student" : "students"} ({b.percent}%)
+                      </span>
+                    </div>
+                    <Meter
+                      value={b.percent}
+                      tone={
+                        b.label.startsWith("0") || b.label.startsWith("20")
+                          ? "danger"
+                          : b.label.startsWith("40")
+                            ? "gold"
+                            : "brand"
+                      }
+                      label={`${b.label}%: ${b.count}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </Panel>
+      </Section>
+
+      {/* Question Accuracy — Full-Width Clean List (Never Cramped) */}
+      <Section
+        title={`Question Accuracy (${questions.length})`}
+        end={
+          questions.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAllQuestions((v) => !v)}
+              className="min-h-9 rounded-lg px-2.5 text-xs font-medium text-teal-700 hover:bg-sunken dark:text-teal-400 print:hidden"
+            >
+              {showAllQuestions ? "Show hardest 6" : `Show all ${questions.length}`}
+            </button>
+          )
+        }
+      >
+        {questions.length === 0 ? (
+          <Empty title="No questions found for this exam" />
+        ) : (
+          <Panel className="divide-y divide-line overflow-hidden">
+            {visibleQuestions.map((q) => (
+              <div
+                key={q.id}
+                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5 sm:py-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-3">
+                    <span className="num mt-0.5 shrink-0 rounded-md bg-sunken px-2 py-0.5 text-xs font-semibold text-muted">
+                      Q{q.n}
+                      {q.practical ? " · Code" : ""}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm leading-relaxed font-medium text-ink">{q.text}</p>
+                      {q.trap && (
+                        <p className="mt-1.5 text-xs text-muted">
+                          Most picked wrong answer:{" "}
+                          <strong className="font-medium text-ink">{q.trap.id}</strong> ({q.trap.count}×) —{" "}
+                          {q.trap.text}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-3 sm:w-52 sm:justify-end">
+                  {q.wrongPercent !== null ? (
+                    <>
+                      <div className="w-28 sm:w-24">
+                        <Meter
+                          value={q.wrongPercent}
+                          tone={q.wrongPercent >= 50 ? "danger" : q.wrongPercent >= 30 ? "gold" : "brand"}
+                          label={`${q.wrongPercent}% missed`}
+                        />
+                      </div>
+                      <div className="num w-20 text-right">
+                        <span
+                          className={cx(
+                            "block text-sm font-semibold",
+                            q.wrongPercent >= 50 ? "text-danger" : "text-ink",
+                          )}
+                        >
+                          {q.wrongPercent}% missed
+                        </span>
+                        <span className="block text-[11px] text-muted">
+                          {q.wrong}/{q.marked}
+                          {q.skipped > 0 ? ` · ${q.skipped} skip` : ""}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted">No attempts yet</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </Panel>
+        )}
       </Section>
     </div>
   );
