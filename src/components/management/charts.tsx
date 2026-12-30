@@ -325,3 +325,104 @@ export function HoursBreakdownBar({
     </div>
   );
 }
+
+/** CodeCitadel-styled horizontal bar chart for teacher & subject score rankings. */
+export function CitadelBarChart({
+  items,
+  max = 100,
+  emptyText = "No graded data yet.",
+}: {
+  items: {
+    id: string;
+    label: string;
+    sub?: string;
+    value: number | null;
+    valueText: string;
+    href?: string;
+    tone?: "brand" | "teal" | "warn" | "danger";
+    lead?: ReactNode;
+  }[];
+  max?: number;
+  emptyText?: string;
+}) {
+  if (!items.length) {
+    return (
+      <div className="flex min-h-36 items-center justify-center rounded-xl bg-sunken/70 p-4 text-center text-sm text-muted">
+        {emptyText}
+      </div>
+    );
+  }
+
+  const barTone = {
+    brand: "bg-gradient-to-r from-[#4f46e5] to-[#818cf8]",
+    teal: "bg-gradient-to-r from-teal-600 to-teal-400",
+    warn: "bg-gradient-to-r from-amber-500 to-amber-400",
+    danger: "bg-gradient-to-r from-rose-600 to-rose-400",
+  };
+
+  return (
+    <ul className="space-y-3.5">
+      {items.map((item) => {
+        const pct = item.value !== null && max > 0 ? Math.min(100, Math.max(4, Math.round((item.value / max) * 100))) : 0;
+        const tone =
+          item.tone ??
+          (item.value === null
+            ? "brand"
+            : item.value < 50
+              ? "danger"
+              : item.value < 68
+                ? "warn"
+                : "brand");
+        const content = (
+          <div className="group space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {item.lead}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink group-hover:text-brand-strong">{item.label}</p>
+                  {item.sub && <p className="truncate text-xs text-muted">{item.sub}</p>}
+                </div>
+              </div>
+              <span
+                className={cx(
+                  "num shrink-0 text-sm font-semibold",
+                  tone === "danger"
+                    ? "text-danger"
+                    : tone === "warn"
+                      ? "text-warn"
+                      : tone === "teal"
+                        ? "text-teal-700 dark:text-teal-400"
+                        : "text-brand-strong",
+                )}
+              >
+                {item.valueText}
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-sunken">
+              {item.value !== null ? (
+                <div
+                  className={cx("h-full rounded-full transition-all duration-500", barTone[tone])}
+                  style={{ width: `${pct}%` }}
+                />
+              ) : (
+                <div className="h-full w-0 rounded-full" />
+              )}
+            </div>
+          </div>
+        );
+
+        return (
+          <li key={item.id}>
+            {item.href ? (
+              <Link href={item.href} className="block rounded-xl p-1 -m-1 transition-colors hover:bg-sunken/60">
+                {content}
+              </Link>
+            ) : (
+              content
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

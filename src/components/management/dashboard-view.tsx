@@ -11,6 +11,7 @@ import { HeroVibeCover } from "@/components/hero-vibe";
 import Link from "@/components/link";
 import {
   AcademicStatusBadge,
+  CitadelBarChart,
   DeltaTag,
   HoursBreakdownBar,
   KpiCard,
@@ -42,8 +43,11 @@ export function ManagerDashboardView({
   greetingText: string;
   extraParams?: Record<string, string | undefined>;
 }) {
-  const { kpis, todayStats, trends, classrooms, teachers, attentionStudents, recentActivity, days } = data;
+  const { kpis, todayStats, examsPeriod, teacherScores, subjectInsights, trends, classrooms, teachers, attentionStudents, recentActivity, days } = data;
   const maxLearnHrs = Math.max(1, ...trends.map((t) => t.learningHours));
+  const topLoved = subjectInsights.mostLoved[0] ?? null;
+  const lowestSubj = subjectInsights.lowestScoring[0] ?? null;
+  const maxLovedEng = Math.max(1, ...subjectInsights.mostLoved.map((s) => s.engagementScore));
 
   const heroCtaHref =
     kpis.studentsRequiringAttention > 0
@@ -146,26 +150,200 @@ export function ManagerDashboardView({
         </div>
       </HeroVibeCover>
 
-      {/* Top-level 7 KPI Cards */}
+      {/* CodeCitadel Executive Pulse: Today Active Students, Total Teachers, Exams (Today / Week / Month), Most Loved & Lowest Scoring Subject */}
+      <section aria-label="Institute live summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {/* 1. Total Students Opened Today */}
+        <Link
+          href="/management/students"
+          className="flex flex-col justify-between rounded-2xl border border-brand/25 bg-gradient-to-br from-brand-soft/65 via-surface to-surface p-4 transition-colors hover:border-brand/50"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold tracking-wide text-brand-strong uppercase">Opened Today</p>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+              <span className="size-1.5 animate-pulse rounded-full bg-teal-500" aria-hidden />
+              <span className="num">{todayStats.studentsOnlineNow} online</span>
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <p className="num text-3xl font-semibold tracking-tight text-ink">{todayStats.studentsOpenedToday}</p>
+            <span className="num text-xs text-muted">/ {kpis.activeStudents} students</span>
+          </div>
+          <p className="mt-1.5 text-xs text-muted">
+            {kpis.activeStudents > 0
+              ? `${Math.round((todayStats.studentsOpenedToday / kpis.activeStudents) * 100)}% active on CodeCitadel today`
+              : "Students who opened CodeCitadel today"}
+          </p>
+        </Link>
+
+        {/* 2. Total Teachers */}
+        <Link
+          href="/management/teachers"
+          className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-sunken/40"
+        >
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">Total Teachers</p>
+          <p className="num mt-2.5 text-3xl font-semibold tracking-tight text-ink">{kpis.activeTeachers}</p>
+          <p className="num mt-1.5 text-xs text-muted">
+            Managing {plural(kpis.activeClassrooms, "active classroom")}
+          </p>
+        </Link>
+
+        {/* 3. Total Exams: Today / Last Week / This Month */}
+        <Link
+          href="/management/exams"
+          className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-brand/40 hover:bg-sunken/40"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold tracking-wide text-muted uppercase">Total Exams</p>
+            <span className="text-[11px] font-medium text-brand-strong">Report cards →</span>
+          </div>
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center">
+            <div className="rounded-xl bg-brand-soft/60 px-1.5 py-1.5">
+              <p className="num text-lg font-semibold text-brand-strong">{examsPeriod.today}</p>
+              <p className="text-[10px] font-medium text-muted">Today</p>
+            </div>
+            <div className="rounded-xl bg-sunken px-1.5 py-1.5">
+              <p className="num text-lg font-semibold text-ink">{examsPeriod.week}</p>
+              <p className="text-[10px] font-medium text-muted">7 Days</p>
+            </div>
+            <div className="rounded-xl bg-sunken px-1.5 py-1.5">
+              <p className="num text-lg font-semibold text-ink">{examsPeriod.month}</p>
+              <p className="text-[10px] font-medium text-muted">This Month</p>
+            </div>
+          </div>
+        </Link>
+
+        {/* 4. Most Loved Subject */}
+        <Link
+          href={topLoved ? `/management/exams?subject=${encodeURIComponent(topLoved.subject)}` : "/management/performance"}
+          className="flex flex-col justify-between rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-surface to-surface p-4 transition-colors hover:border-teal-400/70 dark:border-teal-900/60 dark:from-teal-950/35"
+        >
+          <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase dark:text-teal-400">
+            Most Loved Subject
+          </p>
+          <p className="mt-2 truncate text-xl font-semibold tracking-tight text-ink">
+            {topLoved ? topLoved.subject : "—"}
+          </p>
+          <p className="num mt-1.5 text-xs text-muted">
+            {topLoved
+              ? `${topLoved.students} learners · ${topLoved.classrooms} ${topLoved.classrooms === 1 ? "batch" : "batches"}${topLoved.avgScore !== null ? ` · ${topLoved.avgScore}% avg` : ""}`
+              : "Based on enrollment & engagement"}
+          </p>
+        </Link>
+
+        {/* 5. Lowest Scoring Subject */}
+        <Link
+          href={lowestSubj ? `/management/exams?subject=${encodeURIComponent(lowestSubj.subject)}` : "/management/exams"}
+          className="flex flex-col justify-between rounded-2xl border border-rose-200/80 bg-gradient-to-br from-danger-soft/65 via-surface to-surface p-4 transition-colors hover:border-danger/50 dark:border-rose-900/60"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold tracking-wide text-danger uppercase">Lowest Score Subject</p>
+            {lowestSubj && (
+              <span className="num rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">
+                {lowestSubj.avgScore}%
+              </span>
+            )}
+          </div>
+          <p className="mt-2 truncate text-xl font-semibold tracking-tight text-ink">
+            {lowestSubj ? lowestSubj.subject : "—"}
+          </p>
+          <p className="num mt-1.5 text-xs text-muted">
+            {lowestSubj
+              ? `${lowestSubj.attempts} graded ${lowestSubj.attempts === 1 ? "paper" : "papers"} · Needs focus`
+              : "No graded exam scores yet"}
+          </p>
+        </Link>
+      </section>
+
+      {/* CodeCitadel Charts: Avg Score by Teacher (All Classrooms) & Subject Performance + Most Loved */}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Section
+          title="Avg Score by Teacher (All Classrooms)"
+          end={
+            <Link href={`/management/teachers?days=${days}`} className="inline-flex items-center gap-1 text-sm font-medium text-brand-strong hover:underline">
+              All teachers <ArrowRight className="size-4" />
+            </Link>
+          }
+        >
+          <Panel className="p-4 sm:p-5">
+            <p className="mb-4 text-xs text-muted">
+              Combined examination average across all classrooms managed by each teacher ({days}-day window).
+            </p>
+            <CitadelBarChart
+              items={teacherScores.slice(0, 8).map((t) => ({
+                id: t.id,
+                label: t.name,
+                sub: `${plural(t.classrooms, "classroom")} · ${plural(t.students, "student")} · ${plural(t.gradedPapers, "graded paper")}`,
+                value: t.avgScore,
+                valueText: t.avgScore !== null ? `${t.avgScore}%` : "No exams",
+                href: `/management/teachers/${t.id}?days=${days}`,
+                tone: t.avgScore === null ? "brand" : t.avgScore < 50 ? "danger" : t.avgScore < 68 ? "warn" : "brand",
+                lead: <Avatar name={t.name} photo={t.photo} className="size-8 shrink-0 text-xs" />,
+              }))}
+              emptyText="No teacher exam averages recorded in this window."
+            />
+          </Panel>
+        </Section>
+
+        <Section
+          title="Subjects: Lowest Scores & Most Loved"
+          end={
+            <Link href="/management/exams" className="inline-flex items-center gap-1 text-sm font-medium text-brand-strong hover:underline">
+              Exam report cards <ArrowRight className="size-4" />
+            </Link>
+          }
+        >
+          <div className="space-y-4">
+            <Panel className="p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold tracking-wide text-muted uppercase">
+                  Average Exam Score by Subject (Lowest First)
+                </p>
+                <span className="text-[11px] text-muted">{days}d window</span>
+              </div>
+              <CitadelBarChart
+                items={subjectInsights.lowestScoring.slice(0, 6).map((s) => ({
+                  id: s.subject,
+                  label: s.subject,
+                  sub: `${plural(s.attempts, "graded paper")} · ${plural(s.students, "student")}`,
+                  value: s.avgScore,
+                  valueText: `${s.avgScore}%`,
+                  href: `/management/exams?subject=${encodeURIComponent(s.subject)}`,
+                  tone: s.avgScore < 50 ? "danger" : s.avgScore < 68 ? "warn" : "teal",
+                }))}
+                emptyText="Subject exam scores will appear once graded exams exist in this period."
+              />
+            </Panel>
+
+            <Panel className="p-4 sm:p-5">
+              <p className="mb-3 text-xs font-semibold tracking-wide text-brand-strong uppercase">
+                Most Loved Subjects (Learners &amp; Activity)
+              </p>
+              <CitadelBarChart
+                max={maxLovedEng}
+                items={subjectInsights.mostLoved.slice(0, 5).map((s, idx) => ({
+                  id: `loved-${s.subject}`,
+                  label: `#${idx + 1} ${s.subject}`,
+                  sub: `${plural(s.students, "learner")} · ${plural(s.classrooms, "batch")}${s.avgAttendance !== null ? ` · ${s.avgAttendance}% att.` : ""}${s.avgScore !== null ? ` · ${s.avgScore}% exam avg` : ""}`,
+                  value: s.engagementScore,
+                  valueText: `${s.students} learners`,
+                  href: `/management/exams?subject=${encodeURIComponent(s.subject)}`,
+                  tone: idx === 0 ? "teal" : "brand",
+                }))}
+                emptyText="Subject popularity appears as students enroll and engage."
+              />
+            </Panel>
+          </div>
+        </Section>
+      </div>
+
+      {/* Top-level KPI Cards */}
       <section aria-label="Key performance indicators">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <KpiCard
             label="Active Students"
             value={kpis.activeStudents}
             sub="Enrolled in active batches"
             href="/management/students"
-          />
-          <KpiCard
-            label="Active Teachers"
-            value={kpis.activeTeachers}
-            sub="Approved teaching faculty"
-            href="/management/teachers"
-          />
-          <KpiCard
-            label="Classrooms"
-            value={kpis.activeClassrooms}
-            sub="Active batches"
-            href="/management/classrooms"
           />
           <KpiCard
             label="Attendance"

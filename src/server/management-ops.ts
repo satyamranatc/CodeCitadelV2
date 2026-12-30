@@ -31,7 +31,10 @@ import {
   Feedback,
   LabDay,
   LiveSession,
+  Member,
   MonitorEvent,
+  Online,
+  Presence,
   Question,
   ReadDay,
   Register,
@@ -119,6 +122,8 @@ async function loadInstituteSnapshot(days: DateWindow) {
     const prevFrom = prevDays[0]!;
     const sinceBoth = new Date(Date.now() - days * 2 * DAY_MS);
     const weekAgo = addDays(today, -6);
+    const todayStart = new Date(`${today}T00:00:00+05:30`);
+    const onlineCutoff = new Date(Date.now() - 270_000);
 
     const [teachersRaw, batchesRaw, subjectsRaw] = await Promise.all([
       User.find({
@@ -167,6 +172,9 @@ async function loadInstituteSnapshot(days: DateWindow) {
       courseProgRaw,
       coursesRaw,
       interventionsRaw,
+      presenceTodayRaw,
+      onlineTodayRaw,
+      membersSeenTodayRaw,
     ] = await Promise.all([
       studentIds.length
         ? User.find({ _id: { $in: studentIds } })
@@ -240,6 +248,9 @@ async function loadInstituteSnapshot(days: DateWindow) {
             .limit(200)
             .lean<AcademicInterventionDoc[]>()
         : Promise.resolve([] as AcademicInterventionDoc[]),
+      Presence.find({ at: { $gte: todayStart } }).select("_id at").lean<{ _id: string; at: Date }[]>(),
+      Online.find({ learner: true, at: { $gte: todayStart } }).select("_id").lean<{ _id: string }[]>(),
+      Member.find({ seenAt: { $gte: todayStart } }).select("_id").lean<{ _id: unknown }[]>(),
     ]);
 
     const examIds = examsRaw.map((e) => e._id);
@@ -293,6 +304,10 @@ async function loadInstituteSnapshot(days: DateWindow) {
       courseProgRaw,
       coursesRaw,
       interventionsRaw,
+      presenceTodayRaw,
+      onlineTodayRaw,
+      membersSeenTodayRaw,
+      onlineCutoffMs: +onlineCutoff,
     };
   });
 }
@@ -1054,13 +1069,183 @@ function computeCoreMetrics(snap: Snapshot) {
   const todayLiveCount = liveSessionsRaw.filter((ls) => ls.status === "live").length;
   let todayPresent = 0;
   let todayMarked = 0;
+  const openedTodaySet = new Set<string>();
+  const onlineNowSet = new Set<string>();
+  const enrolledStudentSet = new Set(studentRows.map((s) => s.id));
+
   for (const r of todayHeldRegs) {
     for (const m of r.marks) {
       if (m.mark === "off") continue;
       todayMarked++;
-      if (isAttended(m.mark)) todayPresent++;
+      if (isAttended(m.mark)) {
+        todayPresent++;
+        openedTodaySet.add(String(m.student));
+      }
     }
   }
+  for (const p of snap.presenceTodayRaw) {
+    const id = String(p._id);
+    if (enrolledStudentSet.has(id)) {
+      openedTodaySet.add(id);
+      if (+new Date(p.at) >= snap.onlineCutoffMs) onlineNowSet.add(id);
+    }
+  }
+  for (const o of snap.onlineTodayRaw) {
+    const id = String(o._id);
+    if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+  }
+  for (const m of snap.membersSeenTodayRaw) {
+    const id = String(m._id);
+    if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+  }
+  for (const l of labDaysRaw) {
+    if (l._id.endsWith(`:${today}`) && l.seconds > 0) {
+      const id = l._id.slice(0, -11);
+      if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+    }
+  }
+  for (const r of readDaysRaw) {
+    if (r._id.endsWith(`:${today}`) && r.seconds > 0) {
+      const id = r._id.slice(0, -11);
+      if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+    }
+  }
+  for (const w of watchesRaw) {
+    if (dayKey(w.at) === today) {
+      const id = String(w.user);
+      if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+    }
+  }
+  for (const a of curAttempts) {
+    if (a.submittedAt && dayKey(a.submittedAt) === today) {
+      const id = String(a.studentId);
+      if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+    }
+  }
+  for (const ls of liveSessionsRaw) {
+    if (dayKey(ls.startedAt) === today) {
+      for (const att of ls.attendance ?? []) {
+        const id = String(att.student);
+        if (enrolledStudentSet.has(id)) openedTodaySet.add(id);
+      }
+    }
+  }
+
+  // Exams count across Today, Last 7 days, and This Month
+  const monthPrefix = today.slice(0, 7);
+  let examsToday = 0;
+  let examsWeek = 0;
+  let examsMonth = 0;
+  for (const ex of examsRaw) {
+    const dk = dayKey(ex.startDate);
+    if (dk === today) examsToday++;
+    if (dk >= weekAgo) examsWeek++;
+    if (dk.slice(0, 7) === monthPrefix) examsMonth++;
+  }
+
+  // Average score by teacher summarizing ALL their classrooms (authored exams + batch-assigned exams)
+  const teacherScores = teacherRows
+    .map((t) => {
+      const ownBatches = classroomRows.filter((c) => c.teacherId === t.id);
+      const ownBatchIds = new Set(ownBatches.map((c) => c.id));
+      const ownStudentIds = new Set(
+        batchesRaw.filter((b) => String(b.teacherId) === t.id).flatMap((b) => b.students.map(String)),
+      );
+      const relevantExamIds = new Set(
+        examsRaw
+          .filter(
+            (e) =>
+              String(e.teacherId) === t.id ||
+              (e.batches ?? []).some((bid) => ownBatchIds.has(String(bid))),
+          )
+          .map((e) => String(e._id)),
+      );
+      const scored = curAttempts.filter(
+        (a) => relevantExamIds.has(String(a.examId)) || (relevantExamIds.size === 0 && ownStudentIds.has(String(a.studentId))),
+      );
+      const combinedAvg = avgOrNull(scored.map((a) => a.percentage));
+      return {
+        id: t.id,
+        name: t.name,
+        photo: t.photo,
+        classrooms: t.batchCount,
+        students: t.studentCount,
+        gradedPapers: scored.length,
+        avgScore: combinedAvg,
+        avgAttendance: t.avgAttendancePercent,
+        examDelta: t.examDelta,
+      };
+    })
+    .filter((t) => t.classrooms > 0 || t.gradedPapers > 0)
+    .sort((a, b) => (b.avgScore ?? -1) - (a.avgScore ?? -1) || b.gradedPapers - a.gradedPapers || a.name.localeCompare(b.name));
+
+  // Subject insights: Most Loved Subjects & Lowest-Scoring Subjects (real data only)
+  const subjectMap = new Map<
+    string,
+    {
+      subject: string;
+      classrooms: number;
+      studentIds: Set<string>;
+      attVals: number[];
+      examScores: number[];
+    }
+  >();
+  const touchSubj = (name: string) => {
+    const clean = name.trim() || "General";
+    const key = clean.toLowerCase();
+    let entry = subjectMap.get(key);
+    if (!entry) {
+      entry = { subject: clean, classrooms: 0, studentIds: new Set(), attVals: [], examScores: [] };
+      subjectMap.set(key, entry);
+    }
+    return entry;
+  };
+  for (const b of batchesRaw) {
+    const subjName = (b.subjectId ? subjectById.get(String(b.subjectId))?.name : "") || "General";
+    const entry = touchSubj(subjName);
+    entry.classrooms++;
+    for (const s of b.students) entry.studentIds.add(String(s));
+    const cRow = classroomRows.find((c) => c.id === String(b._id));
+    if (cRow?.avgAttendancePercent !== null && cRow?.avgAttendancePercent !== undefined) {
+      entry.attVals.push(cRow.avgAttendancePercent);
+    }
+  }
+  for (const a of curAttempts) {
+    const ex = examById.get(String(a.examId));
+    if (!ex) continue;
+    const entry = touchSubj(ex.subject || "General");
+    entry.examScores.push(Math.round(a.percentage));
+    entry.studentIds.add(String(a.studentId));
+  }
+
+  const allSubjectInsights = [...subjectMap.values()].map((s) => {
+    const avgScore = avgOrNull(s.examScores);
+    const avgAttendance = avgOrNull(s.attVals);
+    // Engagement ranking for "Most Loved": real learners + exam participation + attendance + score
+    const engagementScore =
+      s.studentIds.size * 3 +
+      s.examScores.length * 1.2 +
+      (avgAttendance ?? 0) * 0.25 +
+      (avgScore ?? 0) * 0.25;
+    return {
+      subject: s.subject,
+      classrooms: s.classrooms,
+      students: s.studentIds.size,
+      attempts: s.examScores.length,
+      avgScore,
+      avgAttendance,
+      engagementScore: Math.round(engagementScore),
+    };
+  });
+
+  const mostLovedSubjects = [...allSubjectInsights]
+    .filter((s) => s.students > 0 || s.attempts > 0)
+    .sort((a, b) => b.engagementScore - a.engagementScore || b.students - a.students)
+    .slice(0, 6);
+
+  const scoredSubjects = allSubjectInsights
+    .filter((s): s is typeof s & { avgScore: number } => s.avgScore !== null && s.attempts > 0)
+    .sort((a, b) => a.avgScore - b.avgScore || b.attempts - a.attempts);
 
   return {
     today,
@@ -1074,6 +1259,18 @@ function computeCoreMetrics(snap: Snapshot) {
       live: todayLiveCount,
       present: todayPresent,
       marked: todayMarked,
+      studentsOpenedToday: openedTodaySet.size,
+      studentsOnlineNow: onlineNowSet.size,
+    },
+    examsPeriod: {
+      today: examsToday,
+      week: examsWeek,
+      month: examsMonth,
+    },
+    teacherScores,
+    subjectInsights: {
+      mostLoved: mostLovedSubjects,
+      lowestScoring: scoredSubjects,
     },
     kpis: {
       activeStudents: studentRows.length,
@@ -1112,6 +1309,9 @@ export async function getManagerDashboardData(user: ReadyUser, days: DateWindow 
     days: core.days,
     today: core.today,
     todayStats: core.todayStats,
+    examsPeriod: core.examsPeriod,
+    teacherScores: core.teacherScores,
+    subjectInsights: core.subjectInsights,
     kpis: core.kpis,
     trends: core.trends,
     classrooms: core.classroomRows,
