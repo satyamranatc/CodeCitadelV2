@@ -240,9 +240,11 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
           await play(R, [lean(42, -20), lean(135, -8)], { duration: 340, easing: "ease-in" }); offGlass(); await nap(300); await popUp(back); break;
         }
         case "catch": {
-          const stops = [at!, ...near(places)].slice(0, 4); talk("Catch me if you can!", 1700); await act("wink", 1700); chase = "on"; const caught = () => (chase as string) === "caught";
-          for (let i = 1; i <= 6 && !caught(); i++) { await duck(); await nap(220 + Math.random() * 380); await popUp(stops[(i + (Math.random() < 0.3 ? 1 : 0)) % stops.length]!, 0.8); look(i % 2 ? "calm" : "hop"); for (let w = 0; w < 1000 && !caught(); w += 100) await nap(100); }
-          const won = caught(); chase = ""; await play(R, [{ transform: R.style.transform || still }, { transform: still }], { duration: 220 }); behind(false);
+          const stops = [at!, ...near(places)].slice(0, 4); const caught = () => (chase as string) === "caught", stay = async (ms: number) => { for (let w = 0; w < ms && !caught(); w += 100) await nap(100); };
+          // It counts from the first word: most people reach for her at once.
+          chase = "on"; talk("Catch me if you can!", 1700); look("wink"); await stay(1700);
+          for (let i = 1; i <= 6 && !caught(); i++) { await duck(); await nap(220 + Math.random() * 380); await popUp(stops[(i + (Math.random() < 0.3 ? 1 : 0)) % stops.length]!, 0.8); look(i % 2 ? "calm" : "hop"); await stay(1000); }
+          const won = caught(); await play(R, [{ transform: R.style.transform || still }, { transform: still }], { duration: 220 }); behind(false); chase = "";
           if (won) { talk("You got me, {you}! So fast."); await act("gold", 3200); } else { talk("Too slow! This round is mine."); await act("cool", 2800); }
           break;
         }
