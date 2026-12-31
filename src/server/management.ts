@@ -1,6 +1,6 @@
 import "server-only";
 import { adminEmails } from "@/lib/admins";
-import { addDays, indiaNow, isAttended, LOW as LOW_CAME, needsCall, tally, type Mark } from "@/lib/attendance";
+import { addDays, indiaNow, isAttended, LOW as LOW_CAME, needsCall, splitOf, tally, type Mark } from "@/lib/attendance";
 import { rangeOf, unmarkedDays, type AttendanceView } from "@/lib/attendance-view";
 import { cached } from "@/lib/cached";
 import { examPhase } from "@/lib/exam-core";
@@ -106,7 +106,7 @@ export async function attendanceReport(v: AttendanceView, now = new Date()) {
   const nameOf = new Map(all.people.map((p) => [String(p._id), p.name])), done = new Set(inRange.map((r) => r._id)), time = indiaNow(now).time;
   const perClass = classes.map((c) => {
     const id = String(c._id), list = byClass.get(id) ?? [];
-    return { id, name: c.name, teacher: nameOf.get(String(c.teacherId)) ?? "", teacherId: String(c.teacherId), students: found ? c.students.filter((s) => found.has(String(s))).length : c.students.length, held: list.length, ...came(list), timed: Boolean(c.slots?.length),
+    return { id, name: c.name, teacher: nameOf.get(String(c.teacherId)) ?? "", teacherId: String(c.teacherId), students: found ? c.students.filter((s) => found.has(String(s))).length : c.students.length, held: list.length, ...came(list), /** Who came on the last marked day, or on the one day that was asked for. */ last: list.length ? { day: dayOf(list.at(-1)!), ...splitOf(list.at(-1)!.marks) } : null, timed: Boolean(c.slots?.length),
       unmarked: c.students.length ? unmarkedDays(c.slots, { from, to, since: c.createdAt ? dayKey(c.createdAt) : from, today, time }, (d) => done.has(registerId(id, d))) : [] };
   }).sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101) || a.name.localeCompare(b.name));
 
@@ -115,7 +115,7 @@ export async function attendanceReport(v: AttendanceView, now = new Date()) {
   if (v.days > 1) for (let end = to; end >= from; end = addDays(end, -step)) { const first = addDays(end, 1 - step), start = first > from ? first : from, days = Array.from({ length: step }, (_, i) => addDays(start, i)).filter((d) => d <= end); chart.unshift({ from: start, to: end, ...came(days.flatMap((d) => byDay.get(d) ?? [])) }); }
   return {
     today, from, to, teachers, teacher, cls: cls && { id: String(cls._id), name: cls.name }, options: taught.map((c) => ({ id: String(c._id), name: c.name })).sort((a, b) => a.name.localeCompare(b.name)), any: all.classes.length > 0,
-    ...total, held: rows.length, online: rows.reduce((n, r) => n + r.marks.filter((m) => m.mark === "online").length, 0), change: total.percent !== null && past !== null ? total.percent - past : null, chart,
+    ...total, held: rows.length, split: splitOf(rows.flatMap((r) => r.marks)), change: total.percent !== null && past !== null ? total.percent - past : null, chart,
     students, calls: students.filter((s) => s.call).length, absent: students.filter((s) => s.absent > 0).length,
     classes: perClass, low: perClass.filter((c) => c.percent !== null && c.percent < LOW_CAME).length,
     unmarked: perClass.filter((c) => c.unmarked.length).sort((a, b) => b.unmarked.length - a.unmarked.length), missing: perClass.reduce((n, c) => n + c.unmarked.length, 0), /** Without timings nobody can say which days were forgotten. */ untimed: perClass.filter((c) => !c.timed && c.students > 0).length,

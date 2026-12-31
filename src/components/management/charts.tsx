@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { Buddy } from "@/components/buddy";
 import Link from "@/components/link";
-import { Badge, Choices, cx, Meter, Panel, type Tone } from "@/components/ui";
-import { LOW } from "@/lib/attendance";
+import { Avatar, Badge, Choices, cx, Meter, Panel, type Tone } from "@/components/ui";
+import { LOW, type Split } from "@/lib/attendance";
 import { plural } from "@/lib/format";
-import type { AcademicStatus } from "@/lib/management-analytics";
+import { STATUS_WORDS, type AcademicStatus } from "@/lib/management-analytics";
 import type { DateWindow } from "@/server/management-ops";
 
 /** Marks under this are low. For attendance the line is `LOW`, the same one the attendance page draws. */
@@ -30,13 +31,38 @@ export function Change({ value, unit = "point", days }: { value: number | null; 
   return <span className={cx("num text-sm", value < 0 ? "text-danger" : value > 0 ? "text-brand-strong" : "text-muted")}>{days ? value === 0 ? `Same as the ${days} days before` : `${by} ${value > 0 ? "up on" : "down on"} the ${days} days before` : value === 0 ? "No change" : `${value > 0 ? "Up" : "Down"} ${by}`}</span>;
 }
 
-const STATUS: Record<AcademicStatus, [string, Tone]> = { on_track: ["On track", "brand"], watch: ["Watch", "warn"], needs_attention: ["Needs attention", "danger"], no_data: ["No data yet", "neutral"] };
-export const StatusBadge = ({ status }: { status: AcademicStatus }) => <Badge tone={STATUS[status][1]}>{STATUS[status][0]}</Badge>;
+const STATUS: Record<AcademicStatus, Tone> = { on_track: "brand", watch: "warn", needs_attention: "danger", no_data: "neutral" };
+export const StatusBadge = ({ status }: { status: AcademicStatus }) => <Badge tone={STATUS[status]}>{STATUS_WORDS[status]}</Badge>;
 
 /** A share out of a hundred in a table or a list. Below `low` it turns red. A missing number says so, it is never a zero. */
 export const Percent = ({ value, low = LOW, none = "None yet", sub }: { value: number | null; low?: number; none?: string; sub?: ReactNode }) => value === null ? <span className="text-sm text-muted">{none}</span> : (
   <span className="block whitespace-nowrap"><span className="flex items-center gap-2.5"><span className="w-12 shrink-0 max-md:hidden"><Meter value={value} tone={value < low ? "danger" : "brand"} label={`${value}%`} /></span><span className={cx("num font-semibold", value < low && "text-danger")}>{value}%</span></span>{sub && <span className="num block text-sm text-muted">{sub}</span>}</span>
 );
+
+/** The three ways a class day can go for a student, each with its colour. The same everywhere, so it is learned once. */
+const WAYS = [["offline", "bg-brand"], ["online", "bg-gold-mark"], ["absent", "bg-danger"]] as const;
+/** "22 offline, 10 online, 8 absent", with a dot for each. All three are always there: a missing one would leave people guessing. */
+export const Roll = ({ of, className }: { of: Split; className?: string }) => <span className={cx("num flex flex-wrap gap-x-3 gap-y-0.5 text-sm", className)}>{WAYS.map(([way, dot]) => <span key={way} className={cx("inline-flex items-center gap-1.5 whitespace-nowrap", !of[way] && "text-muted")}><span aria-hidden className={cx("size-2 rounded-full", dot, !of[way] && "opacity-35")} /><span><span className="font-semibold">{of[way].toLocaleString("en-IN")}</span> {way}</span></span>)}</span>;
+/** The same three as one bar, so how much of the class came is seen before it is read. */
+export const RollBar = ({ of }: { of: Split }) => <span aria-hidden className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-line">{WAYS.map(([way, dot]) => of[way] > 0 && <span key={way} className={cx("grow-x h-full", dot)} style={{ width: `${(of[way] / of.students) * 100}%` }} />)}</span>;
+
+/** One class day, big: how many of the class came, then how. */
+export const RollCard = ({ of, title, className }: { of: Split; title: ReactNode; className?: string }) => (
+  <Panel className={cx("p-5", className)}><p className="text-muted">{title}</p><p className="num mt-1 mb-4 text-2xl font-semibold [font-stretch:112%]">{of.offline + of.online} of {plural(of.students, "student")} came</p><RollBar of={of} /><Roll of={of} className="mt-3 text-base!" />{of.off > 0 && <p className="num mt-2 text-sm text-muted">{of.off} had the day off</p>}</Panel>
+);
+
+/** Teachers who only have an account so far, together in one friendly box. In a table their zeros would look like bad work, and nothing has happened yet. */
+export function Waiting({ teachers, days, className }: { teachers: { id: string; name: string; photo?: string }[]; days: number; className?: string }) {
+  if (!teachers.length) return null;
+  const shown = teachers.slice(0, 8), more = teachers.length - shown.length;
+  return (
+    <Panel className={cx("flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5", className)}>
+      <Buddy mood="kind" className="size-14 shrink-0" />
+      <div className="min-w-0 flex-1 basis-56"><p className="font-medium">{teachers.length === 1 ? `${teachers[0]!.name} hasn’t started using CodeCitadel yet` : `${teachers.length} teachers haven’t started using CodeCitadel yet`}</p><p className="text-sm text-muted">Numbers wake up with the first class, post or exam. A friendly hello may help.</p></div>
+      <ul className="flex flex-wrap gap-2">{shown.map((t) => <li key={t.id}><Link href={`/management/teachers/${t.id}?days=${days}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line py-1 pr-4 pl-1.5 font-medium transition-colors hover:bg-sunken"><Avatar name={t.name} photo={t.photo} className="size-8 text-xs" />{t.name}</Link></li>)}{more > 0 && <li className="num flex min-h-11 items-center px-2 text-muted">and {more} more</li>}</ul>
+    </Panel>
+  );
+}
 
 export interface Stat { label: string; value: ReactNode; sub?: ReactNode; href?: string; /** Red, for a number somebody has to act on. */ bad?: boolean }
 /** A few numbers side by side in one box, the way the teacher's home shows them. */

@@ -20,6 +20,8 @@ export interface AttentionSignal {
 }
 
 export type AcademicStatus = "on_track" | "watch" | "needs_attention" | "no_data";
+/** What each one is called, on the pages and in the downloaded files. */
+export const STATUS_WORDS: Record<AcademicStatus, string> = { on_track: "On track", watch: "Keep an eye on", needs_attention: "Needs attention", no_data: "No data yet" };
 
 /** Parses "HH:MM" into minutes since midnight; returns null when invalid. */
 export function parseTimeMinutes(hhmm: string | undefined): number | null {

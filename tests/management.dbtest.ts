@@ -70,7 +70,7 @@ test("the attendance page counts from saved registers, and every filter narrows 
 
   const all = await see();
   // Marks of somebody who left still happened. The people listed are the ones in a class today. An archived class is not counted.
-  expect(all).toMatchObject({ here: 4, of: 10, percent: 40, held: 4, online: 1, change: 40, calls: 1, absent: 1, low: 1, untimed: 1 });
+  expect(all).toMatchObject({ here: 4, of: 10, percent: 40, held: 4, split: { online: 1 }, change: 40, calls: 1, absent: 1, low: 1, untimed: 1 });
   expect(all.students.map((s) => [s.name, s.call, s.missed, s.attended, s.held])).toEqual([["Asha Rao", true, 3, 0, 3], ["Ravi (B)", false, 0, 4, 4]]);
   // Made five days ago: today and the first day were forgotten, and "no class" is not a forgotten day.
   expect(all.unmarked.map((c) => [c.name, c.unmarked])).toEqual([["Py", [addDays(today, -5), today]]]); expect(all.missing).toBe(2);

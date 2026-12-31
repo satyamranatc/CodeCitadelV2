@@ -94,6 +94,12 @@ export function tally(marks: Mark[]): Tally {
     missedInARow: counted.length - 1 - last,
   };
 }
+/** One class day in numbers. In the room, online and absent always add up to `students`; who had the day off is not one of them. */
+export interface Split { students: number; offline: number; online: number; absent: number; off: number }
+export function splitOf(marks: readonly { mark: Mark }[]): Split {
+  const n = (...of: Mark[]) => marks.filter((m) => of.includes(m.mark)).length, offline = n("offline", "present", "late"), online = n("online"), absent = n("absent");
+  return { students: offline + online + absent, offline, online, absent, off: n("off") };
+}
 export const needsCall = (t: Tally) => t.missedInARow >= 3 || (t.held >= 4 && t.percent !== null && t.percent < LOW);
 
 /** Current weekday (0=Sun..6=Sat) and "HH:MM" clock in India Standard Time (UTC+05:30). */

@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, Crystal, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, Film, HelpCircle, Home, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, Crystal, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, Film, HelpCircle, Home, Key, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -26,6 +26,8 @@ const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance",
 const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], AETHRIA: Item = ["/companion", "Aethria", Crystal], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** How an icon moves when it is pointed at or chosen (tricks.css). The others hop. */
 const MOVES = new Map<Icon, CSSProperties>(([[UsersRound, "i-beat"], [Crystal, "i-beat"], [Bulb, "i-beat"], [Settings, "i-turn"], [Globe, "i-spin"], [MessageCircle, "i-shake"], [Mic, "i-shake"], [Trophy, "i-shake"], [Hand, "i-shake"], [BookOpen, "i-tilt"], [ClipboardList, "i-tilt"], [Dumbbell, "i-tilt"], [Play, "i-go"], [Video, "i-go"], [Share, "i-go"], [Send, "i-go"], [BarChart3, "i-grow"], [TrendUp, "i-grow"], [Code2, "i-open"]] as const).map(([icon, move]) => [icon, { "--move": move, ...(move === "i-grow" && { "--from": "50% 85%" }) } as CSSProperties]));
+/** What management hands out, one press away. */
+const TO_SHARE: [title: string, items: Item[]] = ["Share with students", [["/share/notes", "Notes", BookOpen], ["/share/courses", "Courses", Play], ["/share/codes", "Class codes", Key]]];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
 const NAV: Record<Role, [title: string, items: Item[]][]> = {
   fellowship: [
@@ -37,12 +39,14 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
   management: [
     ["", [HOME]],
-    ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ["/management/exams", "Exams", ClipboardList]]],
+    ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
+    TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   management_plus: [
     ["", [HOME]],
-    ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ["/management/exams", "Exams", ClipboardList]]],
+    ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
+    TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   admin: [

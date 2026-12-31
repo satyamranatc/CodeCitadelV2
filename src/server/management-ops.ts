@@ -1,7 +1,7 @@
 import "server-only";
 import { isValidObjectId, Types } from "mongoose";
 import { adminEmails } from "@/lib/admins";
-import { addDays, isAttended, tally, type Mark } from "@/lib/attendance";
+import { addDays, isAttended, splitOf, tally, type Mark, type Split } from "@/lib/attendance";
 import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
 import { defaultMonitoring, effectiveCloseAt, examPhase, type ExamPhase } from "@/lib/exam-core";
@@ -18,12 +18,14 @@ import {
   liveSessionMinutes,
   slotDurationMinutes,
   weekdayOfDayKey,
+  STATUS_WORDS,
   type AcademicStatus,
   type AttentionSignal,
   type TimeSlot,
 } from "@/lib/management-analytics";
 import {
   AcademicIntervention,
+  Announcement,
   Attempt,
   Batch,
   Classwork,
@@ -37,6 +39,7 @@ import {
   Member,
   MonitorEvent,
   Online,
+  Post,
   Presence,
   Question,
   ReadDay,
@@ -86,6 +89,37 @@ function assertInstitute(user: ReadyUser) {
 }
 
 const classIdOf = (r: Pick<RegisterDoc, "_id">) => r._id.slice(0, -11);
+/** The newest register with a mark in it, as a count of who came and how. */
+function lastRollOf(held: RegisterDoc[]): ({ day: string } & Split) | null {
+  const last = held.filter((r) => r.marks.some((m) => m.mark !== "off")).sort((a, b) => a._id.localeCompare(b._id)).at(-1);
+  return last ? { day: dayOf(last), ...splitOf(last.marks) } : null;
+}
+
+/**
+ * Teachers who have done something here at any time, not only in the days a page shows. What was read already answers it for most of
+ * them, so only the silent ones are looked up, and when there are none nothing is read at all.
+ */
+async function startedTeachers(teachers: UserDoc[], batches: RawBatch[], seen: { exams: ExamDoc[]; work: ClassworkDoc[]; live: LiveSessionDoc[] }) {
+  const known = new Set([
+    ...seen.exams.map((e) => String(e.teacherId)),
+    ...seen.work.map((w) => String(w.createdBy)),
+    ...seen.live.map((l) => String(l.teacher)),
+    ...batches.filter((b) => b.lecturesCount > 0).map((b) => String(b.teacherId)),
+  ]);
+  const silent = teachers.filter((t) => !known.has(String(t._id))).map((t) => t._id);
+  if (!silent.length) return known;
+  const found = await Promise.all([
+    Announcement.distinct("createdBy", { createdBy: { $in: silent } }),
+    Post.distinct("author", { author: { $in: silent } }),
+    // Also a draft: whoever is writing their first exam has begun.
+    Exam.distinct("teacherId", { teacherId: { $in: silent }, selfPractice: { $ne: true } }),
+    Classwork.distinct("createdBy", { createdBy: { $in: silent } }),
+    LiveSession.distinct("teacher", { teacher: { $in: silent } }),
+    Register.distinct("by", { by: { $in: silent } }),
+  ]);
+  for (const id of found.flat()) known.add(String(id));
+  return known;
+}
 
 function daySeries(endDay: string, count: number): string[] {
   const out: string[] = [];
@@ -275,7 +309,8 @@ async function loadInstituteSnapshot(today: string, days: DateWindow) {
   const examIds = examsRaw.map((e) => e._id);
   const classworkIds = classworkRaw.map((w) => w._id);
 
-  const [attemptsRaw, submissionsRaw] = await Promise.all([
+  const [startedIds, attemptsRaw, submissionsRaw] = await Promise.all([
+    startedTeachers(teachersRaw, batchesRaw, { exams: examsRaw, work: classworkRaw, live: liveSessionsRaw }),
     examIds.length && studentIds.length
       ? Attempt.find({
           examId: { $in: examIds },
@@ -299,6 +334,7 @@ async function loadInstituteSnapshot(today: string, days: DateWindow) {
 
   return {
     ...span,
+    startedIds,
     teachersRaw,
     batchesRaw,
     subjectsRaw,
@@ -416,6 +452,8 @@ async function loadStudent(studentId: string) {
   const given = new Set(batchIds.map(String));
   const snap: Snapshot = {
     ...span,
+    // A profile of a student has no list of teachers to say it in.
+    startedIds: new Set<string>(),
     teachersRaw: teachers,
     batchesRaw: batches.map((b) => ({ ...b, students: [me] })) as RawBatch[],
     subjectsRaw: subjects,
@@ -503,6 +541,8 @@ export interface ManagementTeacherRow {
   studentsNeedingAttention: number;
   examDelta: number | null;
   hasSchedule: boolean;
+  /** False while there is only an account: nothing posted, held, made or marked, ever. Zeros would then read like bad work. */
+  started: boolean;
 }
 
 export interface ManagementClassroomRow {
@@ -527,6 +567,8 @@ export interface ManagementClassroomRow {
   overallProgressPercent: number | null;
   studentsNeedingAttention: number;
   hasSchedule: boolean;
+  /** Who came on the last day that was marked. */
+  lastRoll: ({ day: string } & Split) | null;
 }
 
 /** Computes consistent, non-double-counted metrics across students, teachers, and classrooms from one snapshot. */
@@ -956,6 +998,7 @@ function computeCoreMetrics(snap: Snapshot) {
         overallProgressPercent: avgOrNull(progressInputs),
         studentsNeedingAttention: needsCount,
         hasSchedule: sched.hasSchedule,
+        lastRoll: lastRollOf(heldRows),
       };
     })
     .sort((a, b) => b.studentsNeedingAttention - a.studentsNeedingAttention || a.name.localeCompare(b.name));
@@ -1035,6 +1078,8 @@ function computeCoreMetrics(snap: Snapshot) {
         studentsNeedingAttention,
         examDelta,
         hasSchedule: ownBatches.some((c) => c.hasSchedule),
+        started:
+          snap.startedIds.has(tid) || conductedClasses > 0 || attendanceRecorded > 0 || examsCreated > 0 || assignmentsCreated > 0,
       };
     })
     .filter((t) => t.role === "teacher" || t.batchCount > 0 || t.examsCreated > 0)
@@ -1388,6 +1433,7 @@ function computeCoreMetrics(snap: Snapshot) {
       live: todayLiveCount,
       present: todayPresent,
       marked: todayMarked,
+      split: splitOf(todayHeldRegs.flatMap((r) => r.marks)),
       studentsOpenedToday: openedTodaySet.size,
       studentsOnlineNow: onlineNowSet.size,
     },
@@ -1589,14 +1635,8 @@ export async function getManagementClassroomDetail(user: ReadyUser, batchId: str
     .slice(-15)
     .reverse()
     .map((r) => {
-      const active = r.marks.filter((m) => m.mark !== "off");
-      const present = active.filter((m) => isAttended(m.mark)).length;
-      return {
-        day: dayOf(r),
-        present,
-        total: active.length,
-        percent: active.length ? Math.round((present / active.length) * 100) : null,
-      };
+      const split = splitOf(r.marks);
+      return { day: dayOf(r), ...split, percent: split.students ? Math.round(((split.offline + split.online) / split.students) * 100) : null };
     });
 
   return {
@@ -1968,7 +2008,7 @@ export async function buildManagementReport(
           fmtHours(s.classroomMinutes),
           fmtHours(s.codingMinutes),
           fmtHours(s.totalLearningMinutes),
-          s.status.replace("_", " "),
+          STATUS_WORDS[s.status],
           s.signals.map((x) => x.label).join("; ") || "—",
         ]),
       };
@@ -1981,7 +2021,8 @@ export async function buildManagementReport(
         filename: `teacher-activity-${filters.days}d-${stamp}`,
         generatedAt,
         headers: ["Teacher", "Classes", "Students", "Planned", "Held", "Time taught", "Attendance marked %", "Exams set", "Homework set", "Students came %", "Exams %", "Need attention"],
-        rows: teachers.map((t) => [
+        // A teacher who only has an account gets the sentence. Zeros would read like bad work.
+        rows: teachers.map((t) => !t.started ? [t.name, t.batchCount, t.studentCount, "Hasn’t started yet", ...Array<string>(8).fill("—")] : [
           t.name,
           t.batchCount,
           t.studentCount,

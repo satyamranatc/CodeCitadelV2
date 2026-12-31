@@ -6,11 +6,12 @@ import { attendanceReport, photosOf, type AttendanceReport, type AttendanceStude
 import { AttendanceFilters, OneDay } from "./attendance-filters";
 import { ArrowRight, ChevronLeft, ChevronRight, Share } from "./icons";
 import Link from "./link";
+import { Roll, RollBar } from "./management/charts";
 import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Choices, cx, Empty, FIRST, LinkButton, List, Meter, PageHeader, Panel, Ring, Row, type Tone } from "./ui";
 
 type To = (change?: Partial<AttendanceView>) => string;
-const MARK: Record<Mark, [string, Tone]> = { offline: ["Came", "brand"], present: ["Came", "brand"], late: ["Late", "warn"], online: ["Online", "gold"], absent: ["Absent", "danger"], off: ["Off", "neutral"] };
+const MARK: Record<Mark, [string, Tone]> = { offline: ["Offline", "brand"], present: ["Offline", "brand"], late: ["Late", "warn"], online: ["Online", "gold"], absent: ["Absent", "danger"], off: ["Off", "neutral"] };
 const many = (n: number) => n.toLocaleString("en-IN"), day = (d: string) => fmtDay(atNoon(d));
 
 /** Attendance of the whole institute. First the answer in one look, then the people and classes behind each number. */
@@ -58,7 +59,8 @@ function Glance({ d, view, to }: { d: AttendanceReport; view: AttendanceView; to
           <Ring value={d.percent ?? 0} className="size-24 text-xl lg:size-32 lg:text-2xl">{d.percent === null ? <span className="text-muted">–</span> : undefined}</Ring>
           <div className="min-w-0">{d.percent === null ? <p className="font-medium">No attendance marked</p> : <>
             <p className="num font-medium">{many(d.here)} of {many(d.of)} came</p>
-            <p className="num text-sm text-muted">{plural(d.held, "class", "classes")}{d.online > 0 && `, ${many(d.online)} joined online`}</p>
+            <p className="num text-sm text-muted">In {plural(d.held, "class", "classes")}</p>
+            <Roll of={d.split} className={cx("mt-1.5", !single && "lg:justify-center")} />
             {up !== null && <p className={cx("num mt-1 text-sm", up < 0 ? "text-danger" : up > 0 ? "text-brand-strong" : "text-muted")}>{up === 0 ? "Same as" : `${plural(Math.abs(up), "point")} ${up > 0 ? "up on" : "down on"}`} the {view.days} days before</p>}
           </>}</div>
         </div>
@@ -129,7 +131,7 @@ function StudentNote({ s, single }: { s: AttendanceStudent; single: boolean }) {
 function Classes({ d, view, to }: { d: AttendanceReport; view: AttendanceView; to: To }) {
   const rows = view.status === "low" ? d.classes.filter((c) => c.percent !== null && c.percent < LOW) : d.classes;
   if (!rows.length) return view.status === "low" ? <Empty title={d.held ? "No class is low" : "No attendance marked"}>A class shows up here when fewer than {LOW}% of its students came.</Empty> : <Empty title="No classes here yet" />;
-  return <List>{rows.map((c) => <Row key={c.id} href={`${to({ teacher: c.teacherId, cls: c.id, view: "students", status: "" })}#list`} title={c.name} sub={[c.teacher, plural(c.students, "student"), `${plural(c.held, "class", "classes")} marked`].filter(Boolean).join(", ")} end={<Came value={c.percent} />} />)}</List>;
+  return <List>{rows.map((c) => <Row key={c.id} href={`${to({ teacher: c.teacherId, cls: c.id, view: "students", status: "" })}#list`} title={c.name} sub={<><span className="block">{[c.teacher, plural(c.students, "student"), view.days > 1 && `${plural(c.held, "class", "classes")} marked`].filter(Boolean).join(", ")}</span>{c.last && <span className="mt-1.5 block max-w-md"><RollBar of={c.last} /><span className="mt-1 flex flex-wrap gap-x-3"><Roll of={c.last} className="text-ink" />{view.days > 1 && <span>on {day(c.last.day)}</span>}</span></span>}</>} end={<Came value={c.percent} />} />)}</List>;
 }
 const Teachers = ({ d, to }: { d: AttendanceReport; to: To }) => <List>{d.byTeacher.map((t) => <Row key={t.id} href={`${to({ teacher: t.id, cls: "", view: "classes", status: "" })}#list`} lead={<Avatar name={t.name} photo={t.photo} />} title={t.name} sub={[plural(t.classes, "class", "classes"), `${t.held} marked`, t.unmarked > 0 && `${t.unmarked} not marked`].filter(Boolean).join(", ")} end={<Came value={t.percent} />} />)}</List>;
 

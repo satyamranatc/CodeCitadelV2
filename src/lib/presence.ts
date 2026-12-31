@@ -52,6 +52,7 @@ export function doing(path: string): Doing {
     case "companion": return { text: "With Aethria", area: "practice" };
     case "communication": return { text: d || c ? "Practising speaking" : "In Communication", area: "practice" };
     case "interview-prep": return { text: "Preparing for an interview", area: "practice" };
+    case "share": return { text: b === "codes" ? "Sharing a class code" : b === "notes" ? "Sharing notes" : b === "courses" ? "Sharing a course" : "Choosing what to share", area: "work" };
     case "question-bank": return { text: "In the question bank", area: "work" };
     case "management":
       return {

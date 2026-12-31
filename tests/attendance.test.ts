@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, clock, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, sortBySchedule, span, tally, type Mark } from "@/lib/attendance";
+import { addDays, clock, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, sortBySchedule, span, splitOf, tally, type Mark } from "@/lib/attendance";
 
 test("timings are checked and read naturally", () => {
   const at = (day: number, start: string, end: string) => ({ day, start, end });
@@ -29,6 +29,13 @@ test("offline and online count as attended, while off is excluded from totals", 
   expect(res).toMatchObject({ held: 4, attended: 3, offline: 2, online: 1, absent: 1, off: 1, percent: 75, missedInARow: 0 });
   expect(tally(["off", "off"])).toMatchObject({ held: 0, attended: 0, off: 2, percent: null, missedInARow: 0 });
 });
+test("a class of 40 splits into offline, online and absent, and the three always add up", () => {
+  const some = (n: number, mark: "offline" | "present" | "late" | "online" | "absent" | "off") => Array.from({ length: n }, () => ({ mark }));
+  expect(splitOf([...some(20, "offline"), ...some(1, "present"), ...some(1, "late"), ...some(10, "online"), ...some(8, "absent")])).toEqual({ students: 40, offline: 22, online: 10, absent: 8, off: 0 });
+  // A day off is not a missed class, so it stands beside the total.
+  expect(splitOf([...some(3, "online"), ...some(2, "off")])).toEqual({ students: 3, offline: 0, online: 3, absent: 0, off: 2 }); expect(splitOf([]).students).toBe(0);
+});
+
 test("classes sort automatically by current India day and time", () => {
   // Tuesday 2026-12-22 at 14:40 IST (09:10 UTC)
   const now = new Date("2026-12-22T09:10:00Z");

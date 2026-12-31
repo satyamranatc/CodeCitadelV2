@@ -11,8 +11,9 @@ import { deleteExam } from "@/server/actions/exams";
 import { sendExamFeedback } from "@/server/actions/management-ops";
 import { registerId } from "@/server/attendance";
 import { examNotes } from "@/server/exam-notes";
-import { getManagementStudentProfile, getManagementStudents } from "@/server/management-ops";
+import { buildManagementReport, getManagementClassrooms, getManagementStudentProfile, getManagementStudents, getManagementTeachers } from "@/server/management-ops";
 import { projectSections } from "@/server/projects";
+import { classCodes } from "@/server/share";
 
 let me: ReadyUser; const pushed: { href: string }[] = [];
 vi.mock("next/server", async (real) => ({ ...(await real<object>()), after: () => {} }));
@@ -95,4 +96,28 @@ test("a download is written down, can't be repeated without end, and a failure i
 test("the cards on Projects never tell who made them", async () => {
   await ProjectSection.create({ ...DEFAULT_PROJECT_SECTIONS[0], published: true, createdByEmail: "maker@example.com" } as object);
   for (const role of ["student", "teacher", "management"] as const) { const cards = await projectSections(await make(role, role)); expect(cards.length).toBeGreaterThan(0); expect(JSON.stringify(cards)).not.toMatch(/@|mail/i); }
+});
+
+test("a teacher with only an account is told apart from one who works, also when the work is old", async () => {
+  const [boss, kavita, omkar, , asha] = await Promise.all([make("management", "Pooja"), make("teacher", "Kavita"), make("teacher", "Omkar"), make("teacher", "Farah"), make("student", "Asha")]), today = dayKey(new Date());
+  const klass = (name: string, by: ReadyUser) => put(Batch, { name, code: name, teacherId: oid(by), students: [oid(asha)], archivedAt: null, createdAt: ago(200), slots: [] }), started = async () => Object.fromEntries((await getManagementTeachers(boss, 30)).teachers.map((t) => [t.name, t.started]));
+  const [py] = await Promise.all([klass("Py", kavita), klass("New", omkar)]);
+  await put(Register, { _id: registerId(String(py), addDays(today, -1)), held: true, marks: [{ student: oid(asha), mark: "online" }] });
+  expect(await started()).toMatchObject({ Kavita: true, Omkar: false, Farah: false });
+  // The class carries its last day, split up. One nobody has marked says nothing instead of zeros.
+  const rolls = Object.fromEntries((await getManagementClassrooms(boss, 30)).classrooms.map((c) => [c.name, c.lastRoll]));
+  expect(rolls.Py).toMatchObject({ day: addDays(today, -1), students: 1, offline: 0, online: 1, absent: 0 }); expect(rolls.New).toBeNull();
+  const report = await buildManagementReport(boss, "teachers", { days: 30 }), row = (name: string) => report.rows.find((r) => r[0] === name)!;
+  expect(row("Omkar")).toContain("Hasn’t started yet"); expect(row("Kavita")).not.toContain("Hasn’t started yet"); for (const r of report.rows) expect(r).toHaveLength(report.headers.length);
+  // An exam from long ago is still a start.
+  await put(Exam, { title: "Old", subject: "Python", teacherId: oid(omkar), status: "published", startDate: ago(400), duration: 30, batches: [] });
+  expect(await started()).toMatchObject({ Omkar: true, Farah: false });
+});
+
+test("the office sees the code of every open class, a teacher only their own", async () => {
+  const [boss, kavita, rahul, asha] = await Promise.all([make("management", "Pooja"), make("teacher", "Kavita"), make("teacher", "Rahul"), make("student", "Asha")]);
+  const klass = (name: string, by: ReadyUser, more: object = {}) => put(Batch, { name, code: `${name}CODE`, teacherId: oid(by), students: [oid(asha)], archivedAt: null, ...more });
+  await Promise.all([klass("Web", kavita), klass("Java", rahul), klass("Api", kavita), klass("Old", rahul, { archivedAt: new Date() })]);
+  expect((await classCodes(boss)).map((c) => [c.teacher, c.name, c.code, c.students])).toEqual([["Kavita", "Api", "ApiCODE", 1], ["Kavita", "Web", "WebCODE", 1], ["Rahul", "Java", "JavaCODE", 1]]);
+  expect((await classCodes(rahul)).map((c) => c.name)).toEqual(["Java"]);
 });

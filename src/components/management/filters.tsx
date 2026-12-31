@@ -1,5 +1,6 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronRight } from "@/components/icons";
 import { Button, cx, FIRST } from "@/components/ui";
 
 /** What stands above every list of management: a search, a few choices, and how much is left of the list. */
@@ -14,6 +15,17 @@ export const Kinds = <T extends string>({ label, items, value, onChange }: { lab
     <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)} className={cx("inline-flex min-h-10 shrink-0 items-center rounded-lg px-3.5 font-medium whitespace-nowrap transition-colors", id === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{name}{n !== undefined && <span className="num ml-1.5 text-sm text-muted">{n}</span>}</button>
   ))}</div>
 );
+
+/** The choices not everybody needs, behind one button. A page begins with one simple thing, and the rest is a press away. `on` is how many are set: then they start open, so nobody wonders why the list is short. */
+export function Narrow({ first, on, children, className }: { first: ReactNode; on: number; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(on > 0), id = useId();
+  return (
+    <div className={className}>
+      <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{first}</div><Button variant="secondary" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>Filters{on > 0 && <span className="num grid size-6 place-items-center rounded-full bg-brand-soft text-sm text-brand-strong"><span className="sr-only">, chosen: </span>{on}</span>}<ChevronRight aria-hidden className={cx("size-4.5 transition-transform", open ? "-rotate-90" : "rotate-90")} /></Button></div>
+      <div id={id} hidden={!open} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </div>
+  );
+}
 
 /** "12 of 58 students", and the way back to all of them. */
 export const Found = ({ n, of, what, clear }: { n: number; of: number; what: string; clear?: () => void }) => (

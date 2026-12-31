@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "@/components/link";
 import { LOW_MARKS, nameLink, Percent, Stats } from "@/components/management/charts";
-import { Choose, Find, Found, Kinds, useFirst } from "@/components/management/filters";
+import { Choose, Find, Found, Kinds, Narrow, useFirst } from "@/components/management/filters";
 import { Badge, cx, DateTile, Empty, List, Row, TableWrap, td, th, type Tone } from "@/components/ui";
 import { plural } from "@/lib/format";
 import type { ManagementExamRow } from "@/server/management-ops";
@@ -45,21 +45,20 @@ export function ManagementExamsView({ exams, teachers, subjects, classrooms, now
         { label: "Passed", value: passed === null ? "None yet" : `${passed}%`, bad: passed !== null && passed < LOW_MARKS },
       ]} />
       <Kinds label="Which exams" value={phase} onChange={setPhase} items={[["all", "All", matching.length], ["open", "Open", count("open")], ["upcoming", "Coming up", count("upcoming")], ["closed", "Finished", count("closed")]]} />
-      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <div className="col-span-2 lg:col-span-1"><Find value={query} onChange={setQuery} label="Find an exam" hint="Exam, subject or teacher" /></div>
+      <Narrow className="mt-3" on={[teacher, subject, batch, kind, range, sort !== "newest"].filter(Boolean).length} first={<Find value={query} onChange={setQuery} label="Find an exam" hint="Exam, subject or teacher" />}>
         <Choose label="Teacher" value={teacher} onChange={(v) => { setTeacher(v); setBatch(""); }} options={teachers} all="All teachers" />
         <Choose label="Subject" value={subject} onChange={setSubject} options={subjects.map((s) => ({ id: s, name: s }))} all="All subjects" />
         <Choose label="Class" value={batch} onChange={setBatch} options={teacher ? classrooms.filter((c) => c.teacherId === teacher) : classrooms} all="All classes" />
         <Choose label="Kind" value={kind} onChange={setKind} options={KINDS} all="Exams and quizzes" />
         <Choose label="Time" value={range} onChange={setRange} options={RANGES} all="Any time" />
         <Choose label="Order" value={sort} onChange={setSort} options={SORTS} />
-      </div>
+      </Narrow>
       <Found n={found.length} of={exams.length} what={exams.length === 1 ? "exam" : "exams"} clear={clear} />
 
       {!found.length ? <Empty title="No exam found">Try part of the name, or clear the filters.</Empty> : <>
         <List className="md:hidden">{cut(found).map((e) => (
           <Row key={e.id} href={`/management/exams/${e.id}`} lead={<DateTile date={e.startDate} tone={e.phase === "open" ? "brand" : "plain"} />} title={e.title}
-            sub={<><span className="block">{e.subject}, {e.teacherName}</span><span className="num block">{e.phase === "upcoming" ? "Not started yet" : left(e) || `${papers(e)} marked${e.passRate !== null ? `, ${e.passRate}% passed` : ""}`}</span></>} end={e.avgScore !== null ? <Percent value={e.avgScore} low={LOW_MARKS} /> : <Badge tone={PHASE[e.phase][1]}>{PHASE[e.phase][0]}</Badge>} />
+            sub={<><span className="block">{e.subject}, {e.teacherName}</span><span className="num block">{e.phase === "upcoming" ? "Not started yet" : left(e) || `${papers(e)} marked${e.passRate !== null ? `, ${e.passRate}% passed` : ""}`}</span></>} end={e.avgScore !== null ? <Percent value={e.avgScore} low={LOW_MARKS} sub="average" /> : <Badge tone={PHASE[e.phase][1]}>{PHASE[e.phase][0]}</Badge>} />
         ))}</List>
         <div className="max-md:hidden"><TableWrap>
           <thead><tr><th className={th}>Exam</th><th className={th}>Class</th><th className={th}>State</th><th className={th}>Papers marked</th><th className={th}>Average</th><th className={th}>Passed</th></tr></thead>
