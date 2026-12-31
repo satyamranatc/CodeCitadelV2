@@ -17,7 +17,7 @@ export default async function DataTaskPage({ params }: PageProps<"/data-lab/[tra
   const { track, id } = await params, found = findTask(id);
   if (!found) notFound();
   // Questions that were under pandas or Matplotlib keep working from old links, and JavaScript lives at an address of its own.
-  if (found.track !== track || found.track === "javascript") { if (isTrack(track)) notFound(); redirect(`${trackHref(found.track)}/${id}`); }
+  if (found.track !== track || !isTrack(found.track)) { if (isTrack(track)) notFound(); redirect(`${trackHref(found.track)}/${id}`); }
   const user = await openLabs(), key = `data:${id}`, set = await isHomework(user, key);
   if (!set && (await isLocked(user))) redirect(`/data-lab/${track}`);
   const [view, strip] = await Promise.all([openDataTask(user, found.track, id, Boolean(set)), set ? homeworkStrip(user, key) : null]);

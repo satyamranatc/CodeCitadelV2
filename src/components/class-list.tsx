@@ -13,7 +13,7 @@ export function ClassList({ classes, showTeacher }: { classes: ClassCard[]; show
           <Cover id={c.id} className="flex min-h-32 flex-col justify-between p-5">
             <span className="flex min-h-6 items-center justify-between gap-2">
               {c.scheduleLabel ? (
-                <span className={c.scheduleBucket === 0 ? "inline-flex items-center rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-strong" : "inline-flex items-center rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs"}>
+                <span className={c.scheduleBucket === 0 ? "inline-flex items-center rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#4338ca]" : "inline-flex items-center rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs"}>
                   {c.scheduleLabel}
                 </span>
               ) : <span />}

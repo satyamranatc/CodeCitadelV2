@@ -1,15 +1,17 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { JS_TASKS } from "@/lib/data-lab/js-tasks";
+import { REACT_TASKS } from "@/lib/data-lab/react-tasks";
 import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
 import { Attempt, DataLab, Exam, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { judgeDataWork, saveDataWork } from "@/server/actions/data-lab";
-import { battleData, checkCount, dataPaths, jsPath, openDataTask } from "@/server/data-lab";
+import { battleData, checkCount, dataPaths, goalOf, openDataTask, webPath } from "@/server/data-lab";
 import { manage } from "@/server/manage";
 import { workOf } from "@/server/points";
 import { JS_ANSWERS } from "./js-answers";
+import { REACT_ANSWERS } from "./react-answers";
 import { SQL_ANSWERS } from "./lab-answers";
 
 let me: ReadyUser;
@@ -72,13 +74,26 @@ test("JavaScript has a road, points and levels of its own", async () => {
   expect(await openDataTask(me, "javascript", "js-if")).toBe("closed"); expect(await openDataTask(me, "javascript", "js-if", true)).toMatchObject({ room: { kind: "js" } });
   for (const t of JS_TASKS.filter((x) => x.level === 1).slice(1, 4)) await js(t.id);
   expect(await openDataTask(me, "javascript", "js-if")).toMatchObject({ info: { track: "javascript", level: { number: 2 } } });
-  expect(await jsPath(me)).toMatchObject({ solved: 4, points: 40, total: JS_TASKS.length }); expect((await dataPaths(me)).solved).toBe(0);
+  expect(await webPath("javascript", me)).toMatchObject({ solved: 4, points: 40, total: JS_TASKS.length }); expect((await dataPaths(me)).solved).toBe(0);
   expect((await workOf([me.id])).get(me.id)!.solved.map((x) => [x.branch, x.points])).toEqual(Array(4).fill(["js", 10]));
   expect(await DataLab.findById(`${me.id}:js-hello`).lean()).toMatchObject({ track: "javascript" }); expect(battleData("js-hello")).toBeNull(); expect(battleData("db-use")).not.toBeNull();
 });
 test("the server looks for what the code has to contain, even when a browser says it is right", async () => {
   const id = JS_TASKS.find((t) => t.level === 1 && t.checks.some((c) => c.uses))!.id;
   expect(await js(id, "console.log('nothing of it') // " + JS_ANSWERS[id]!.replace(/\n/g, " "))).toMatchObject({ ok: false }); expect(await js(id)).toMatchObject({ ok: true, data: { solved: true } });
+});
+const react = (id: string, code = REACT_ANSWERS[id]!) => judgeDataWork({ id, code, checks: Array(checkCount(REACT_TASKS.find((t) => t.id === id)!)).fill(true) });
+test("React has a road of its own, with a picture of every finished app", async () => {
+  expect(await react("react-hello")).toMatchObject({ ok: true, data: { solved: true, earned: 10 } });
+  const room = await openDataTask(me, "react", "react-parent"); expect(room).toMatchObject({ info: { track: "react", level: { number: 1, last: false } }, room: { kind: "react", goal: goalOf("react-parent")!.html } });
+  expect(await openDataTask(me, "react", "react-app-todo")).toBe("closed"); expect(await openDataTask(me, "javascript", "react-hello")).toBeNull();
+  expect(await webPath("react", me)).toMatchObject({ solved: 1, points: 10, total: REACT_TASKS.length }); expect((await webPath("javascript", me)).solved).toBe(0); expect((await dataPaths(me)).solved).toBe(0);
+  expect((await workOf([me.id])).get(me.id)!.solved.map((x) => [x.branch, x.points])).toEqual([["react", 10]]); expect(battleData("react-hello")).toBeNull();
+  expect(REACT_TASKS.filter((t) => !goalOf(t.id))).toEqual([]);
+});
+test("the server reads JSX before it looks for what a React answer has to contain", async () => {
+  await DataLab.collection.insertOne({ _id: `${me.id}:react-app-xo`, user: me.id, track: "react", task: "react-app-xo", best: 100, tries: 1, solvedAt: new Date() } as never);
+  expect(await react("react-context", REACT_ANSWERS["react-context"]!.replaceAll("useContext(", "read("))).toMatchObject({ ok: false }); expect(await react("react-context")).toMatchObject({ ok: true, data: { solved: true, earned: 25 } });
 });
 test("JavaScript and data are counted apart for the people who manage", async () => {
   await js("js-hello"); await solve("db-use"); const boss = await make("admin");

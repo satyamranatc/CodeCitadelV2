@@ -29,7 +29,7 @@ export function catalogue() {
   return [
     tab("Programs", "logic", logicLevels()),
     tab("Web design", "design", (Object.keys(GROUPS) as Group[]).map((g) => ({ name: GROUPS[g][0], items: DESIGNS.filter((t) => t.group === g) }))),
-    tab("JavaScript", "data", dataLevels("javascript")), tab("SQL", "data", dataLevels("sql")), tab("Python for data", "data", dataLevels("python")),
+    tab("JavaScript", "data", dataLevels("javascript")), tab("React", "data", dataLevels("react")), tab("SQL", "data", dataLevels("sql")), tab("Python for data", "data", dataLevels("python")),
   ];
 }
 export type Catalogue = ReturnType<typeof catalogue>;

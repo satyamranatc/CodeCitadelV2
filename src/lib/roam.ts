@@ -2,7 +2,7 @@
 
 /** Only pages people browse. Never where somebody writes, reads something long, takes an exam, is in a class or is talking to someone. */
 const OPEN = [
-  /^\/$/, /^\/(dashboard|classes|exams|community|news|practice|problems|roadmap|notes|learn|projects|leaderboard|results|timetable|career|communication|lectures|data-lab|javascript|settings|certificates|labs)$/,
+  /^\/$/, /^\/(dashboard|classes|exams|community|news|practice|problems|roadmap|notes|learn|projects|leaderboard|results|timetable|career|communication|lectures|data-lab|javascript|react|settings|certificates|labs)$/,
   /^\/classes\/[a-f\d]{24}(\/(classwork|people|grades|syllabus|lectures))?$/, /^\/notes\/[\w-]+$/, /^\/(learn|course)\/[\w-]+$/, /^\/community\/(groups|activity)$/,
 ];
 export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
@@ -43,7 +43,7 @@ export const HEY = ["Hey, did you see this?", "Psst. Did you see this one?", "A 
 
 const SAID: [RegExp, string[]][] = [
   [/^\/$/, ["Psst. The good part is inside.", "I live here. Rent is one semicolon a month."]],
-  [/^\/(practice|problems|data-lab|javascript|labs|projects)/, ["Pick the one that scares you a little.", "I'll hold the brackets. You write the logic.", "Read it twice, code it once."]],
+  [/^\/(practice|problems|data-lab|javascript|react|labs|projects)/, ["Pick the one that scares you a little.", "I'll hold the brackets. You write the logic.", "Read it twice, code it once."]],
   [/^\/(notes|learn|lectures|roadmap|communication)/, ["One chapter. Then chai.", "I dusted this shelf myself.", "This one is good. I read it in 0.2 seconds."]],
   [/^\/(exams|results|leaderboard)/, ["Marks are a photo, not the film.", "Deep breath. You've got this.", "I'm not looking at your marks. Okay, one look."]],
   [/^\/(community|news)/, ["Say something nice to someone today.", "So many people! I only have two arms.", "I came for the gossip. There is only code."]],

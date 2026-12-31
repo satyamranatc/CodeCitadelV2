@@ -14,6 +14,7 @@ export const RESOURCES: Resource[] = [
   { href: "/problems", title: "Coding practice", about: "Small programs, from the first line up.", kind: "Practice", art: "lifter" },
   { href: "/design", title: "Design practice", about: "Copy real designs in HTML and CSS.", kind: "Practice", art: "palette" },
   { href: "/javascript", title: "JavaScript practice", about: "From the first line to small apps, in your browser.", kind: "Practice", art: "bolt" },
+  { href: "/react", title: "React practice", about: "Real screens from small parts, with a live preview.", kind: "Practice", art: "atom" },
   { href: "/data-lab/sql", title: "SQL practice", about: "Questions on a real database.", kind: "Practice", art: "database" },
   { href: "/data-lab/python", title: "pandas and charts practice", about: "Open a messy file and find the answer.", kind: "Practice", art: "panda" },
   { href: "/exams?tab=self", title: "Tests to try alone", about: "Five levels in every subject.", kind: "Practice", art: "target" },

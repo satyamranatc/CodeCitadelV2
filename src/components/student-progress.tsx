@@ -587,7 +587,7 @@ export function StudentProgressView({ rows, classes, teachers, initial, looks, h
                           type="button"
                           onClick={() => update({ sort: sortKey })}
                           className={cx(
-                            "inline-flex items-center gap-1 transition-colors hover:text-ink",
+                            "tap inline-flex items-center gap-1 transition-colors hover:text-ink",
                             state.sort === sortKey && "font-semibold text-brand-strong",
                           )}
                         >

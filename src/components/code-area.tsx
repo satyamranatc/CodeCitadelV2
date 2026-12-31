@@ -10,6 +10,12 @@ const FONT = "font-mono text-[length:var(--code-size,0.875rem)] leading-[1.6] [t
 
 const PAIR: Record<string, string> = { "{": "}", "(": ")", "[": "]", '"': '"', "'": "'" }, CLOSE = new Set(Object.values(PAIR));
 
+/** The name of the JSX tag that is still open here, "" for a fragment, or null. An arrow inside its braces doesn't close it, and inside the braces `>` is only a sign. */
+function openTag(before: string): string | null {
+  const hit = /(^|[^\w$)\]])<([A-Za-z][\w.]*(?=[\s])|[A-Za-z][\w.]*$|$)([^<>]*)$/.exec(before.replace(/=>/g, "=)"));
+  return hit && hit[3]!.split("{").length === hit[3]!.split("}").length && !SOLO.test(hit[2]!) ? hit[2]! : null;
+}
+
 /** A small editor: colours, line numbers, closed tags and brackets. Typing goes through the browser, so undo works. Give it `lang` for a programming language; without one it writes HTML and CSS. */
 export function CodeArea({ value, onChange, file, lang, label, hidden, line, onRun, notebook, maxLength, words }: { value: string; onChange: (v: string) => void; file: string; lang?: string; label: string; hidden?: boolean; line?: number | null; onRun?: () => void; /** Shift and Enter runs a cell too, as it does in Jupyter. */ notebook?: boolean; maxLength?: number; /** Turns on suggestions while typing, and names the tables and columns there are. Never given in an exam. */ words?: SuggestData }) {
   const lines = useMemo(() => colorLines(value, lang ?? "html", file), [value, lang, file]), esc = useRef(false), html = file === "index.html";
@@ -30,7 +36,7 @@ export function CodeArea({ value, onChange, file, lang, label, hidden, line, onR
     el.focus(); el.setSelectionRange(offer.from, el.selectionStart);
     put(el, text.replace("|", ""), stop < 0 ? 0 : text.length - stop - 1, false); setOffer(null);
   }
-  const area = useRef<HTMLTextAreaElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null), jsx = lang === "jsx", TAB = jsx ? "  " : "    ";
   const put = (el: HTMLTextAreaElement, text: string, back = 0, then = true) => {
     if (!document.execCommand("insertText", false, text)) { el.setRangeText(text, el.selectionStart, el.selectionEnd, "end"); onChange(el.value); }
     if (back) el.setSelectionRange(el.selectionStart - back, el.selectionStart - back);
@@ -44,16 +50,17 @@ export function CodeArea({ value, onChange, file, lang, label, hidden, line, onR
     if (e.key !== "Shift") esc.current = false;
     if (e.key === "Tab") {
       e.preventDefault();
-      if (!e.shiftKey && !value.slice(s, end).includes("\n")) return put(el, "    ");
-      const stop = value.indexOf("\n", Math.max(s, end - 1)), to = stop < 0 ? value.length : stop, old = value.slice(start, to), text = old.split("\n").map((l) => (e.shiftKey ? l.replace(/^( {1,4}|\t)/, "") : l && `    ${l}`)).join("\n");
+      if (!e.shiftKey && !value.slice(s, end).includes("\n")) return put(el, TAB);
+      const stop = value.indexOf("\n", Math.max(s, end - 1)), to = stop < 0 ? value.length : stop, old = value.slice(start, to), text = old.split("\n").map((l) => (e.shiftKey ? l.replace(jsx ? /^( {1,2}|\t)/ : /^( {1,4}|\t)/, "") : l && TAB + l)).join("\n");
       if (text === old) return;
       el.setSelectionRange(start, to); put(el, text);
       if (some) el.setSelectionRange(start, start + text.length); else el.setSelectionRange(Math.max(start, s - (old.length - text.length)), Math.max(start, s - (old.length - text.length)));
     } else if (e.key === "Enter") {
-      const deeper = /[{([]\s*$/.test(row) || (lang === "python" && /:\s*$/.test(row)), closes = /^[})\]]/.test(next);
-      e.preventDefault(); put(el, `\n${pad}${deeper ? "    " : ""}${deeper && closes ? `\n${pad}` : ""}`, deeper && closes ? pad.length + 1 : 0);
+      const open = jsx && (/^\s*>$/.test(row) || /<([A-Za-z][\w.]*(\s[^<>]*)?)?>$/.test(row.replace(/=>/g, "=)"))) && !row.endsWith("/>"), deeper = open || /[{([]\s*$/.test(row) || (lang === "python" && /:\s*$/.test(row)), closes = open ? value.startsWith("</", end) : /^[})\]]/.test(next);
+      e.preventDefault(); put(el, `\n${pad}${deeper ? TAB : ""}${deeper && closes ? `\n${pad}` : ""}`, deeper && closes ? pad.length + 1 : 0);
     } else if (CLOSE.has(e.key) && next === e.key && !some && last !== "\\") { e.preventDefault(); el.setSelectionRange(s + 1, s + 1); }
-    else if (e.key === "}" && !some && row && !row.trim()) { e.preventDefault(); el.setSelectionRange(Math.max(start, s - 4), s); put(el, "}"); }
+    else if (e.key === "}" && !some && row && !row.trim()) { e.preventDefault(); el.setSelectionRange(Math.max(start, s - TAB.length), s); put(el, "}"); }
+    else if (jsx && e.key === ">" && !some && last !== "=" && last !== "/") { const tag = openTag(value.slice(0, s)); if (tag !== null && !value.slice(end).trimStart().startsWith(`</${tag}>`)) { e.preventDefault(); put(el, `></${tag}>`, tag.length + 3); } }
     else if (PAIR[e.key] && !some && !/[\w"']/.test(next) && !(/["']/.test(e.key) && /[\w"'\\]/.test(last))) { e.preventDefault(); put(el, e.key + PAIR[e.key]!, 1); }
     else if (e.key === "Backspace" && !some && next && PAIR[last] === next) { e.preventDefault(); el.setSelectionRange(s - 1, s + 1); document.execCommand("delete"); }
   }

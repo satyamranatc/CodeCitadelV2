@@ -5,10 +5,12 @@ import { guardLoops, hasPattern, jsPage, judgeJs, mask, withGiven, type JsMessag
 import { JS_TASKS } from "@/lib/data-lab/js-tasks";
 import { JS_ANSWERS } from "./js-answers";
 
+/** The little that the pretend clock needs of a MessageChannel. Node's own would keep the test open. */
+class Channel { port1: { onmessage?: () => void } = {}; port2 = { postMessage: () => void setImmediate(() => this.port1.onmessage?.()) }; }
 /** Runs the script of a page without a browser: enough for every question that has no HTML. The others run in Chrome, with `npm run practice:js`. */
 const open = (page: string, mark: string) => new Promise<NonNullable<JsMessage["done"]> | null>((ready) => {
   const hear: Record<string, ((e: object) => void)[]> = {}, body = { append: (s: { run?: () => void }) => s.run?.() };
-  const box: Record<string, unknown> = { console: {}, setTimeout, setInterval, clearTimeout, clearInterval, performance, Response, addEventListener: (k: string, f: (e: object) => void) => (hear[k] ??= []).push(f) };
+  const box: Record<string, unknown> = { console: {}, setTimeout, setInterval, clearTimeout, clearInterval, performance, Response, MessageChannel: Channel, addEventListener: (k: string, f: (e: object) => void) => (hear[k] ??= []).push(f) };
   const wrong = (e: unknown, line = 0) => hear.error?.forEach((f) => f({ message: `Uncaught ${String(e)}`, error: e, lineno: line, preventDefault() {} }));
   box.window = box; box.parent = { postMessage: (m: JsMessage) => { if (m.mark === mark && m.done) ready(JSON.parse(JSON.stringify(m.done))); } };
   box.document = { body, currentScript: null, createElement: () => { const s = { textContent: "", remove() {}, run() { try { runInContext(s.textContent, context, { filename: "student.js" }); } catch (e) { wrong(e, Number(/student\.js:(\d+)/.exec(String((e as Error)?.stack))?.[1] ?? 0)); } } }; return s; } };

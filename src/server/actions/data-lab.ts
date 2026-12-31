@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError } from "@/lib/action";
 import { groqConfigured, reviewCode } from "@/lib/ai";
-import { trackHref, TRACKS } from "@/lib/data-lab";
+import { trackHref, TRACKS, type TrackId } from "@/lib/data-lab";
 import { DataLab } from "@/lib/models";
 import { aiDay, rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
@@ -15,6 +15,13 @@ import { roomFor } from "../room";
 import { isLocked, refuseLocked } from "../unlock";
 
 const EVERYONE = ["student", "tester", "fellowship", "teacher", "admin"] as const;
+/** How the AI hears about each kind of answer. */
+const ASKED: Record<TrackId, { language: string; file: string }> = {
+  sql: { language: "SQL on MySQL 8. The tables already exist", file: "answer.sql" },
+  python: { language: "Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt", file: "notebook.py" },
+  javascript: { language: "JavaScript in a browser", file: "script.js" },
+  react: { language: "React 19 in one file, App.jsx, with function components and hooks. The CSS is ready and can't be changed. Only React itself can be imported", file: "App.jsx" },
+};
 const work = z.object({ id: z.string().max(60), code: z.string().max(30_000, "This is too long to save.") });
 
 async function ready(user: ReadyUser, id: string) {
@@ -60,8 +67,9 @@ export async function reviewDataWork(input: unknown) {
     const { task, track } = await ready(user, id);
     if (code.replace(/\s+/g, "") === task.starter.replace(/\s+/g, "") || code.trim().length < 8) throw new UserError("Write some code of your own first.");
     await rateLimit("review", user.id, 20, 3600); await aiDay(user.id);
-    const js = track === "javascript", html = "html" in task && task.html ? `\nThe HTML of the page is ready:\n${task.html}` : "";
-    const review = await reviewCode({ title: task.title, task: task.ask + html, language: js ? `JavaScript in a browser${html ? ", working on a page" : ", printing to the console"}` : track === "sql" ? "SQL on MySQL 8. The tables already exist" : `Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt, ${"fresh" in task && task.fresh ? "and the student has to open the file" : "and the file is already loaded as df"}`, files: [{ name: js ? "script.js" : track === "sql" ? "answer.sql" : "notebook.py", content: code }], ran, out });
+    const html = "html" in task && task.html ? `\nThe HTML of the page is ready:\n${task.html}` : "goal" in task ? `\nThe CSS is ready:\n${task.css}` : "", { language, file } = ASKED[track];
+    const more = track === "python" ? ("fresh" in task && task.fresh ? ", and the student has to open the file" : ", and the file is already loaded as df") : track === "javascript" ? (html ? ", working on a page" : ", printing to the console") : "";
+    const review = await reviewCode({ title: task.title, task: task.ask + html, language: language + more, files: [{ name: file, content: code }], ran, out });
     // Cells are numbered one by one on the screen, so a line counted across all of them would point at the wrong place.
     if (track === "python" && review.fix) review.fix.line = null;
     await DataLab.updateOne({ _id: dataLabId(user.id, id) }, { $set: { review } });

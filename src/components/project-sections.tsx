@@ -453,7 +453,7 @@ export function ProjectSectionsGrid({
                       <ActionButton
                         size="sm"
                         variant="quiet"
-                        className="min-h-8! px-2! text-xs!"
+                        className="tap min-h-8! px-2! text-xs!"
                         action={toggleProjectSection.bind(null, { id: sec.id, published: !sec.published })}
                       >
                         {sec.published ? "Hide" : "Publish"}
@@ -461,7 +461,7 @@ export function ProjectSectionsGrid({
                       <ActionButton
                         size="sm"
                         variant="quiet"
-                        className="min-h-8! px-2! text-xs! text-danger! hover:bg-danger-soft!"
+                        className="tap min-h-8! px-2! text-xs! text-danger! hover:bg-danger-soft!"
                         action={deleteProjectSection.bind(null, { id: sec.id })}
                         confirm={{
                           title: `Remove "${sec.name}" section?`,
@@ -478,22 +478,20 @@ export function ProjectSectionsGrid({
                         <ActionButton
                           size="sm"
                           variant="quiet"
-                          aria-label={`Move ${sec.name} left`}
-                          className="min-h-8! px-1.5!"
+                          className="tap min-h-8! px-1.5!"
                           action={moveProjectSection.bind(null, { id: sec.id, direction: "prev" })}
                         >
-                          <ChevronLeft className="size-3.5" />
+                          <ChevronLeft className="size-3.5" aria-hidden /><span className="sr-only">Move {sec.name} left</span>
                         </ActionButton>
                       )}
                       {idx < sections.length - 1 && (
                         <ActionButton
                           size="sm"
                           variant="quiet"
-                          aria-label={`Move ${sec.name} right`}
-                          className="min-h-8! px-1.5!"
+                          className="tap min-h-8! px-1.5!"
                           action={moveProjectSection.bind(null, { id: sec.id, direction: "next" })}
                         >
-                          <ChevronRight className="size-3.5" />
+                          <ChevronRight className="size-3.5" aria-hidden /><span className="sr-only">Move {sec.name} right</span>
                         </ActionButton>
                       )}
                     </div>

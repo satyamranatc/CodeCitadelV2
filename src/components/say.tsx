@@ -1,0 +1,2 @@
+/** Words with `code` and **bold** in them, which is how questions are written. */
+export const Say = ({ text }: { text: string }) => <>{text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] break-words">{p.slice(1, -1)}</code> : p.startsWith("**") ? <strong key={i} className="font-semibold">{p.slice(2, -2)}</strong> : p))}</>;

@@ -168,6 +168,16 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - **What the server trusts.** The checks run in the student's browser. The server adds up the points itself, asks for every check and looks for what the code has to contain.
 - **Adding a question** needs a model answer in `tests/js-answers.ts`, which is never sent to a browser. `npm run practice:js` runs every model answer in a real Chrome under the live site's security rules, and makes sure that the starting code and an empty editor don't pass.
 
+## React practice
+
+`/react` stands beside `/javascript`: ten levels and 63 questions, from the first component to six small apps. It is the fourth track of the data labs. The styles of every question are ready, so an answer looks finished as soon as it works.
+
+- **Questions** are in `src/lib/data-lab/react-tasks.ts` (levels 1 to 3), `react-tasks-state.ts` (4 to 6), `react-tasks-more.ts` (7 to 9) and `react-tasks-apps.ts` (10).
+- **Running.** `jsx.ts` turns JSX into JavaScript in the browser and says in plain words what is wrong, and in which line. `react-run.ts` and `react-room.ts` start the app in the same kind of sandboxed frame as JavaScript practice, with this project's own React from `public/react-practice.js`. React's warnings are told in plain words too. Every check begins with a new app.
+- **While typing** the preview follows, and the list "What it should do" ticks itself off. When everything is right, the answer counts at once. **Goal** shows the finished app on the same spot.
+- **Adding a question** needs a model answer in `tests/react-answers.ts`, which is never sent to a browser. `npm run practice:react` runs every model answer in a real Chrome. With `-- --write` it also draws the pictures of the finished apps (`react-goals.json`) and builds `public/react-practice.js`. Run that after changing a question or updating React.
+- `/react/play` is a playground without marks. It stays in the student's browser.
+
 ## Project ideas
 
 `/projects`. A teacher adds an idea for a subject, by hand or drafted with AI, and it stays a draft until it is published. Students start one, tick its steps and add a link when they finish; only staff see that link. Teachers change their own ideas, the admin any. When steps are reordered the ticks move with them. Data: `projectideas` and `projectbuilds`.

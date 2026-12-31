@@ -67,6 +67,10 @@
   & .glint.late { animation-delay: 460ms; }
   & .jump { animation: t-jump 520ms ease-out 2; }
   & .flag { animation: t-flag 260ms ease-in-out 4; }
+  & :is(.along, .across) { animation: t-along 1.1s cubic-bezier(0.37, 0, 0.63, 1); }
+  & .across { animation-name: t-across; }
+  & .along.late, & .along.late > .across { animation-delay: 80ms; }
+  & .along.last, & .along.last > .across { animation-delay: 160ms; }
 }
 [data-play=""][data-trick="rocket"] .shade { animation: t-shade 1.2s ease-in-out; }
 [data-play=""][data-trick="buddy"] .shade { animation: t-shade 520ms ease-out 2; }
@@ -89,6 +93,9 @@ svg[data-play="giggle"] .eye { animation: t-shut 640ms ease-in-out; }
 @keyframes t-thud { 0%, 35%, 100% { transform: none; } 48% { transform: translate(-3px, 3px) scale(0.96); } 64% { transform: translate(1.5px, -1.5px) rotate(3deg); } 82% { transform: rotate(-2deg); } }
 @keyframes t-sprout { 0% { transform: scale(0.35, 0.15); } 55% { transform: scale(1.06, 1.14) rotate(4deg); } 78% { transform: scale(0.98, 0.96) rotate(-2deg); } 100% { transform: none; } }
 @keyframes t-squash { 0%, 30%, 100% { transform: none; } 55% { transform: scale(1.04, 0.92); } 80% { transform: scale(0.99, 1.02); } }
+/* Once round an ellipse: from one end to the other and back, while it swings up and down. */
+@keyframes t-along { 50% { transform: translateX(-78px); } }
+@keyframes t-across { 0%, 50%, 100% { transform: none; } 0%, 50% { animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); } 25% { transform: translateY(-14px); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); } 75% { transform: translateY(14px); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); } }
 @keyframes t-node { 0%, 100% { transform: none; } 45% { transform: scale(1.4); } }
 @keyframes t-beat { 0%, 100% { transform: none; } 25% { transform: scale(1.09); } 45% { transform: scale(0.98); } 65% { transform: scale(1.07); } }
 @keyframes t-say { 0%, 100% { transform: none; } 20% { transform: scale(0.93) rotate(2deg); } 55% { transform: scale(1.06) rotate(-4deg); } }

@@ -11,7 +11,7 @@ import { Badge, buttonClass, cx, Meter, Panel } from "./ui";
 export interface LevelRow extends LevelTry { id: string; title: string; label: string; questions: number; minutes: number; /** Null until it has been tried. */ percent: number | null; working: boolean; attempts: number }
 
 /** One word of the subject decides its picture. The longer names come first, so "JavaScript" isn't taken for "Java". */
-const ART: [RegExp, ArtName][] = [[/python/, "snake"], [/power bi/, "chart"], [/sql|dbms/, "database"], [/excel/, "table"], [/javascript/, "bolt"], [/java/, "cup"], [/react/, "browser"], [/html|css/, "palette"], [/spring/, "server"], [/\bai\b/, "robot"], [/devops/, "rocket"], [/git/, "tree"], [/^c(\+\+)?$/, "chip"], [/api|network/, "network"], [/coa/, "gear"]];
+const ART: [RegExp, ArtName][] = [[/python/, "snake"], [/power bi/, "chart"], [/sql|dbms/, "database"], [/excel/, "table"], [/javascript/, "bolt"], [/java/, "cup"], [/react/, "atom"], [/html|css/, "palette"], [/spring/, "server"], [/\bai\b/, "robot"], [/devops/, "rocket"], [/git/, "tree"], [/^c(\+\+)?$/, "chip"], [/api|network/, "network"], [/coa/, "gear"]];
 const artOf = (subject: string) => ART.find(([r]) => r.test(subject.trim().toLowerCase()))?.[1] ?? "books";
 const href = (subject: string) => `/exams?tab=self&subject=${encodeURIComponent(subject)}`;
 

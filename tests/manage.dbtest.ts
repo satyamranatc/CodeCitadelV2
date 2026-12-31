@@ -37,7 +37,7 @@ test("a teacher sees only their own students, and the admin sees everyone", asyn
   const step = await manage(teacher, "practice", "", 0);
   expect(step.items!.slice(0, 3).map((x) => [x.done, x.stuck])).toEqual([[1, 0], [0, 1], [0, 0]]); expect(step.rows.map((r) => [r.done, r.stuck.length])).toEqual([[1, 1], [0, 0]]);
   expect((await manage(teacher, "practice", "", 1)).began).toBe(0);
-  for (const area of ["design", "javascript", "data", "paths", "speaking", "notes"] as Area[]) { const x = await manage(teacher, area); expect(x.rows).toHaveLength(2); expect(x.total).toBeGreaterThan(0); expect(x.units.every((u) => u.items > 0)).toBe(true); }
+  for (const area of ["design", "javascript", "react", "data", "paths", "speaking", "notes"] as Area[]) { const x = await manage(teacher, area); expect(x.rows).toHaveLength(2); expect(x.total).toBeGreaterThan(0); expect(x.units.every((u) => u.items > 0)).toBe(true); }
 });
 
 test("reading and coding reports count only the teacher's students", async () => {

@@ -70,24 +70,26 @@ export function withGiven(js: string, given: Record<string, string>): string | n
   return out;
 }
 
-const RULES = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'";
-interface PageOptions { mark: string; judge?: boolean; tests?: { test: string; want?: unknown }[]; store?: Record<string, string> }
+export const RULES = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'";
+export interface PageOptions { mark: string; judge?: boolean; tests?: { test: string; want?: unknown }[]; store?: Record<string, string> }
+/** What a script gets as its start, safe to stand inside a page. */
+export const asText = (set: unknown) => JSON.stringify(set).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 /** A whole page for the frame: the question's HTML and CSS, then the room's own script with the student's code inside it as text. */
 export function jsPage(task: Pick<JsTask, "html" | "css" | "api">, code: string, { mark, judge = false, tests = [], store = {} }: PageOptions): string {
-  const set = JSON.stringify({ mark, judge, tests, store, api: task.api ?? {}, code: announced(guardLoops(code)), spare: announced(code) }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  const set = asText({ mark, judge, tests, store, api: task.api ?? {}, code: announced(guardLoops(code)), spare: announced(code) });
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="${RULES}"><style>${PAGE_CSS}</style><style>${task.css ?? ""}</style></head><body>${task.html ?? ""}<script>${ROOM.replace(/<\/script/gi, "<\\/script")}(${set})</script></body></html>`;
 }
 export const JS_SANDBOX = "allow-scripts allow-forms";
 
 export interface JsLine { kind: "log" | "warn" | "error" | "note"; text: string }
 export interface JsError { text: string; line: number }
-interface Done { checks: { ok: boolean; hint: string }[]; error: JsError | null; lines: string[] }
+export interface Done { checks: { ok: boolean; hint: string }[]; error: JsError | null; lines: string[] }
 /** Everything the room can say. Only messages with the mark of this run count. */
-export interface JsMessage { mark: string; line?: JsLine; clear?: true; error?: JsError; store?: Record<string, string>; done?: Done }
+export interface JsMessage { mark: string; line?: JsLine; clear?: true; error?: JsError; store?: Record<string, string>; /** A React app is on the page. */ shown?: true; done?: Done }
 export const newMark = () => `J${[...crypto.getRandomValues(new Uint32Array(4))].map((n) => n.toString(36)).join("")}`;
 
 /** Opens a page nobody sees, waits for its answer and closes it again. Null when it never answers. It lies behind everything and not beside the screen, because browsers slow down the timers of a frame that is outside. */
-function play(page: string, mark: string): Promise<Done | null> {
+export function play(page: string, mark: string): Promise<Done | null> {
   return new Promise((ready) => {
     const f = document.createElement("iframe");
     f.setAttribute("sandbox", JS_SANDBOX); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.title = "Checker";

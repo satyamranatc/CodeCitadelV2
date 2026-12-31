@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { colorLines, type Kind } from "@/lib/code-color";
-import { rowsOf, trackHref, type CheckItem, type DatasetSpec, type JsTask, type TrackId } from "@/lib/data-lab";
+import { isTrack, playHref, rowsOf, trackHref, type CheckItem, type DatasetSpec, type JsReply, type TrackId } from "@/lib/data-lab";
 import { jsPage, judgeJs, lineOf, newMark } from "@/lib/data-lab/js-run";
 import { pythonScript, readPython, type PythonRun } from "@/lib/data-lab/python-run";
+import { judgeReact, loadReact } from "@/lib/data-lab/react-run";
 import { planSql, readSql, type SqlRun } from "@/lib/data-lab/sql-run";
 import { plural } from "@/lib/format";
 import { READY, type SuggestData } from "@/lib/suggest";
@@ -20,6 +21,9 @@ import { ArrowLeft, ArrowRight, Bulb, Check, CloudOff, Database, Play, Plus, Ref
 import { JsStage, type JsPlay } from "./js-stage";
 import { Busy, ReviewBody } from "./lab-panels";
 import Link from "./link";
+import { ReactFiles, ReactPreview, useLiveApp } from "./react-bench";
+import { Say } from "./say";
+import { Sparks } from "./sparks";
 import { useStudyTime } from "./study-time";
 import { Button, cx, LinkButton, Ring } from "./ui";
 
@@ -28,9 +32,6 @@ const SPLIT = "\n# %%\n", tight = (s: string) => s.replace(/\s+/g, "");
 interface Cell { key: number; code: string; out: PythonRun | null; n: number }
 const toCells = (code: string): Cell[] => code.split(/\r?\n# %%\r?\n/).map((c, i) => ({ key: i, code: c.trimEnd(), out: null, n: 0 }));
 type Side = "task" | "code" | "result";
-
-/** Words with `code` and **bold** in them, which is how questions are written. */
-export const Say = ({ text }: { text: string }) => <>{text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] break-words">{p.slice(1, -1)}</code> : p.startsWith("**") ? <strong key={i} className="font-semibold">{p.slice(2, -2)}</strong> : p))}</>;
 
 /** Rows and columns from a file, a query or a notebook. `index` sets the first column apart, as pandas does. */
 export function DataTable({ head, rows, index, tall }: { head: string[]; rows: string[][]; index?: boolean; tall?: boolean }) {
@@ -72,18 +73,19 @@ export function SqlOut({ run }: { run: SqlRun }) {
   );
 }
 
+const Onward = ({ v, track }: { v: DataVerdict; track: TrackId }) => <LinkButton className="w-full" href={v.next ? `${trackHref(track)}/${v.next.id}` : trackHref(track)}>{v.next ? <><span className="truncate">Next: {v.next.title}</span><ArrowRight aria-hidden /></> : "Back to all levels"}</LinkButton>;
 /** The score first, then each check, so the first thing to fix is never far away. */
 function Verdict({ v, checks, track }: { v: DataVerdict; checks: CheckItem[]; track: TrackId }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-4">
-        <Ring key={`${v.score}${v.passed}`} value={v.score} className="size-20"><strong className="block text-xl leading-none font-semibold">{v.score}</strong><span className="text-xs text-muted">of 100</span></Ring>
-        <div className="min-w-0"><h2 className="text-xl">{v.solved ? (v.first ? "Right on the first try" : "Solved") : v.score >= 50 ? "Nearly there" : "Not yet"}</h2><p className="text-muted">{v.earned ? `You earned ${v.earned} points.` : `${v.passed} of ${v.total} checks passed.`}</p></div>
-        <Buddy mood={v.solved ? "great" : v.score >= 50 ? "good" : "kind"} className="ml-auto size-20 shrink-0" />
+    <div className="@container space-y-4">
+      <div className="flex items-center gap-3 @sm:gap-4">
+        <span className="relative shrink-0"><Ring key={`${v.score}${v.passed}`} value={v.score} className="size-16 @sm:size-20"><strong className="block text-lg leading-none @sm:text-xl font-semibold">{v.score}</strong><span className="text-xs text-muted @max-sm:sr-only">of 100</span></Ring>{v.solved && <Sparks size="size-36!" late={760} />}</span>
+        <div className="min-w-0"><h2 className="text-lg text-balance @sm:text-xl">{v.solved ? (v.first ? "Right on the first try" : "Solved") : v.score >= 50 ? "Nearly there" : "Not yet"}</h2><p className="text-muted">{v.earned ? `You earned ${v.earned} points.` : `${v.passed} of ${v.total} checks passed.`}</p></div>
+        <Buddy mood={v.solved ? "great" : v.score >= 50 ? "good" : "kind"} className="ml-auto size-14 shrink-0 @sm:size-20" />
       </div>
-      <ul className="space-y-2.5">{checks.map((c) => <li key={c.label} className="flex gap-2.5">{c.ok ? <Check aria-label="Passed" className="mt-0.5 size-5 shrink-0 text-brand" /> : <X aria-label="Not passed" className="mt-0.5 size-5 shrink-0 text-danger" />}<span className="min-w-0"><span className={cx("break-words", !c.ok && "font-medium")}>{track === "javascript" ? <Say text={c.label} /> : c.label}</span>{!c.ok && c.note && <span className="block text-sm break-words text-muted">{c.note}</span>}</span></li>)}</ul>
+      <ul className="space-y-2.5">{checks.map((c, i) => <li key={c.label} className="flex gap-2.5">{c.ok ? <Check aria-label="Passed" className="mt-0.5 size-5 shrink-0 text-brand" /> : <X aria-label="Not passed" className="mt-0.5 size-5 shrink-0 text-danger" />}<span className="min-w-0"><span className={cx("break-words", !c.ok && "font-medium")}>{isTrack(track) ? c.label : <Say text={c.label} />}</span>{!c.ok && c.note && c.note !== checks[i - 1]?.note && <span className="block text-sm break-words text-muted">{isTrack(track) ? c.note : <Say text={c.note} />}</span>}</span></li>)}</ul>
       {v.opened && <p className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-brand-strong">New level open: <span className="font-medium">{v.opened}</span></p>}
-      {v.solved && <LinkButton className="w-full" href={v.next ? `${trackHref(track)}/${v.next.id}` : trackHref(track)}>{v.next ? <><span className="truncate">Next: {v.next.title}</span><ArrowRight aria-hidden /></> : "Back to all levels"}</LinkButton>}
+      {v.solved && <Onward v={v} track={track} />}
     </div>
   );
 }
@@ -99,20 +101,31 @@ function Hints({ hints }: { hints: string[] }) {
 }
 
 const COLOR: Record<Kind, string | undefined> = { word: "text-brand-strong", text: "text-[#0b7050] dark:text-[#6ee7b7]", number: "text-warn", note: "text-muted italic", call: "text-[#0369a1] dark:text-[#7dd3fc]", "": undefined };
+/** What a React app has to do. Each line gets its tick at the moment the app can do it. After the first check, it also says what is missing. */
+function Goals({ labels, live, told }: { labels: string[]; live: CheckItem[] | null; told: boolean }) {
+  return (
+    <section aria-label="What it should do"><h3 className="text-base">What it should do</h3>
+      <ul className="mt-2.5 space-y-2.5">{labels.map((label, i) => { const c = live?.[i + 1]; return (
+        <li key={label} className="flex gap-2.5">{c?.ok ? <Check key="yes" filled aria-label="Done" className="stamp mt-0.5 size-5 shrink-0 text-brand" /> : <span key="no" role="img" aria-label="Not yet" className="mt-0.5 grid size-5 shrink-0 place-items-center"><span className="size-4 rounded-full border-2 border-line-strong" /></span>}
+          <span className={cx("min-w-0 break-words transition-colors", c?.ok && "text-muted")}><Say text={label} />{told && c && !c.ok && c.note && <span className="block text-sm text-muted"><Say text={c.note} /></span>}</span></li>); })}</ul>
+    </section>
+  );
+}
+
 /** The page a JavaScript question works on, and what its server answers. Both are only to read. */
-function PageSource({ task }: { task: JsTask }) {
+function PageSource({ task }: { task: { html?: string; api?: Record<string, JsReply> } }) {
   if (!task.html && !task.api) return null;
   return (
     <section aria-label="What is ready" className="space-y-2">
       {task.html && <details open className="overflow-hidden rounded-xl border border-line"><summary className="flex min-h-11 items-center gap-2 px-3.5 font-medium">The HTML of the page</summary><pre tabIndex={0} aria-label="The HTML of the page" className="overflow-x-auto border-t border-line bg-sunken px-3.5 py-3 font-mono text-[0.8125rem] leading-relaxed"><code>{colorLines(task.html, "html", "index.html").map((line, i) => <span key={i} className="block min-h-[1.6em]">{line.map(([kind, t], j) => <span key={j} className={COLOR[kind]}>{t}</span>)}</span>)}</code></pre></details>}
-      {task.api && <details open={!task.html} className="overflow-hidden rounded-xl border border-line"><summary className="flex min-h-11 items-center gap-2 px-3.5 font-medium">What the server answers</summary><div className="space-y-2.5 border-t border-line p-3.5 text-sm"><p className="text-muted">A small practice server. It takes about a third of a second for every answer.</p>{Object.entries(task.api).map(([path, r]) => <div key={path}><p className="font-mono font-medium break-words">{path}{r.fails ? "" : ` gives ${r.status ?? 200}`}</p>{r.fails ? <p className="text-muted">There is no answer at all, as without internet.</p> : <pre tabIndex={0} aria-label={`Answer of ${path}`} className="overflow-x-auto font-mono text-muted">{JSON.stringify(r.body)}</pre>}</div>)}<p className="text-muted">Any other address gives 404.</p></div></details>}
+      {task.api && <details open={!task.html} className="overflow-hidden rounded-xl border border-line"><summary className="flex min-h-11 items-center gap-2 px-3.5 font-medium">What the server answers</summary><div className="space-y-2.5 border-t border-line p-3.5 text-sm"><p className="text-muted">A small practice server. It takes about a third of a second for {Object.values(task.api).some((r) => r.ms) ? "most answers" : "every answer"}.</p>{Object.entries(task.api).map(([path, r]) => <div key={path}><p className="font-mono font-medium break-words">{path}{r.fails ? "" : ` gives ${r.status ?? 200}`}{r.ms ? `, after ${r.ms / 1000} seconds` : ""}</p>{r.fails ? <p className="text-muted">There is no answer at all, as without internet.</p> : <pre tabIndex={0} aria-label={`Answer of ${path}`} className="overflow-x-auto font-mono text-muted">{JSON.stringify(r.body)}</pre>}</div>)}<p className="text-muted">Any other address gives 404.</p></div></details>}
     </section>
   );
 }
 
 /** What there is to work with: the tables already in the database, or the file already loaded. */
 export function Source({ room }: { room: DataTaskView["room"] }) {
-  if (room.kind === "js") return <PageSource task={room.task} />;
+  if (room.kind === "js" || room.kind === "react") return <PageSource task={room.task} />;
   // The tables a question needs come first and are already open. The others wait below, closed.
   const uses = (name: string) => room.kind === "sql" && new RegExp(`\\b${name}\\b`).test(room.task.want ?? room.task.ask);
   if (room.kind === "sql") return (
@@ -139,11 +152,11 @@ export const wordsFor = (file: DatasetSpec, others: string[], plot: boolean, fre
 
 export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }) {
   const { dark } = useCodeLook(), paper = cx("bg-surface text-ink", dark && "dark");
-  const { info, room } = view, { id, track, level } = info, sql = room.kind === "sql", js = room.kind === "js" ? room.task : null, /** One editor, not a notebook. */ single = sql || Boolean(js), at = level.tasks.findIndex((t) => t.id === id);
+  const { info, room } = view, { id, track, level } = info, sql = room.kind === "sql", js = room.kind === "js" ? room.task : null, react = room.kind === "react" ? room : null, /** It runs right here, in this browser. */ web = !isTrack(track), /** One editor, not a notebook. */ single = sql || web, at = level.tasks.findIndex((t) => t.id === id);
   const [cells, setCells] = useState<Cell[]>(() => (single ? [{ key: 0, code: info.code, out: null, n: 0 }] : toCells(info.code))), [sqlRun, setSqlRun] = useState<SqlRun | null>(null);
   const [busy, setBusy] = useState<"" | "run" | "check" | "review">(""), [active, setActive] = useState<number | null>(null), [side, setSide] = useState<Side>("task"), [saved, setSaved] = useState<"" | "saving" | "saved" | "failed">("");
-  const [verdict, setVerdict] = useState<{ v: DataVerdict; checks: CheckItem[] } | null>(null), [review, setReview] = useState(info.review), [solved, setSolved] = useState(level.tasks[at]!.solved), [close, setClose] = useState(false);
-  useStudyTime(js ? "javascript" : sql ? "mysql" : "python");
+  const [verdict, setVerdict] = useState<{ v: DataVerdict; checks: CheckItem[] } | null>(null), [review, setReview] = useState(info.review), [solved, setSolved] = useState(level.tasks[at]!.solved), [close, setClose] = useState(false), /** What the app can do at this moment. Only React is looked at all the time. */ [live, setLive] = useState<CheckItem[] | null>(null), [told, setTold] = useState(false);
+  useStudyTime(web ? "javascript" : sql ? "mysql" : "python");
   // What the code keeps in its localStorage stays from one run to the next, as it would in a browser.
   const kept = useRef<Record<string, string>>({}), keepStore = useCallback((s: Record<string, string>) => { kept.current = s; }, []);
   const [play, setPlay] = useState<JsPlay | null>(() => (js ? { mark: "before", page: jsPage(js, "", { mark: "before" }), ran: false } : null));
@@ -164,20 +177,28 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
   useEffect(() => {
     again.current = () => void save();
     const k = keep.current, leave = () => { if (document.visibilityState === "hidden") void save(); };
-    if (track !== "javascript") void import("@/lib/runner").then((r) => r.warm(track === "sql" ? "mysql" : "python"));
+    if (isTrack(track)) void import("@/lib/runner").then((r) => r.warm(track === "sql" ? "mysql" : "python"));
     document.addEventListener("visibilitychange", leave);
     return () => { document.removeEventListener("visibilitychange", leave); clearTimeout(k.timer); if (k.dirty) void saveDataWork({ id, code: k.code }).catch(() => {}); k.dirty = false; };
   }, [save, id, track]);
-  const change = (list: Cell[]) => { setCells(list); setClose(false); const k = keep.current; k.code = code(list); k.dirty = true; clearTimeout(k.timer); k.timer = setTimeout(() => void save(), 1200); };
+  const change = (list: Cell[]) => { setCells(list); setClose(false); if (react && !verdict?.v.solved) setVerdict(null); const k = keep.current; k.code = code(list); k.dirty = true; clearTimeout(k.timer); k.timer = setTimeout(() => void save(), 1200); };
   const write = (key: number, text: string) => change(cells.map((c) => (c.key === key ? { ...c, code: text } : c)));
 
-  /** Runs the work, and judges it too when asked. Null means the compiler couldn't be reached, which can't happen to JavaScript: it runs right here. */
+  /** Runs the work, and judges it too when asked. Null means the compiler couldn't be reached, which can't happen to JavaScript: it runs right here. React only has to be loaded once. */
   async function go(judge: boolean, upTo?: number): Promise<{ checks: CheckItem[]; failed: boolean; out: string } | null> {
     if (room.kind === "js") {
       const mine = cells[0]!.code, mark = newMark();
       setPlay({ mark, page: jsPage(room.task, mine, { mark, store: kept.current }), ran: true });
       if (!judge) return { checks: [], failed: false, out: "" };
       const r = await judgeJs(room.task, mine);
+      return { checks: r.checks, failed: Boolean(r.error), out: [...r.lines.slice(0, 60), r.error && lineOf(r.error)].filter(Boolean).join("\n") || "Nothing was printed." };
+    }
+    if (room.kind === "react") {
+      const mine = cells[0]!.code, lib = await loadReact().catch(() => null);
+      if (!lib) return null;
+      if (!judge) return { checks: [], failed: false, out: "" };
+      const r = await judgeReact(room.task, mine, lib);
+      setLive(r.checks);
       return { checks: r.checks, failed: Boolean(r.error), out: [...r.lines.slice(0, 60), r.error && lineOf(r.error)].filter(Boolean).join("\n") || "Nothing was printed." };
     }
     const runner = await import("@/lib/runner"), mark = `M${crypto.randomUUID().replaceAll("-", "")}`;
@@ -197,7 +218,7 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
     if (busy) return;
     if (!cells[i ?? 0]!.code.trim()) return void toast.error("This is empty. Write something to run.", { id: "data-run" });
     const mine = code(cells), fresh = !solved && Boolean(tight(mine)) && tight(mine) !== tight(info.starter);
-    setBusy("run"); setActive(i === undefined ? null : cells[i]!.key); setClose(false); if (js) setSide("result");
+    setBusy("run"); setActive(i === undefined ? null : cells[i]!.key); setClose(false); if (web) setSide("result"); if (react) app.restart();
     const r = await go(fresh, i).catch(() => null);
     // A right answer counts as soon as it runs. Many people read the output, see that it is right and move on, and their work was never marked. A wrong one is only a try-out: nothing is written down.
     const right = fresh && r && !r.failed && r.checks.length > 0 && r.checks.every((c) => c.ok);
@@ -219,10 +240,25 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
     const mine = code(cells);
     if (busy) return;
     if (!tight(mine) || tight(mine) === tight(info.starter)) return void toast.error("Write your answer first, then check it.", { id: "data-run" });
-    setBusy("check"); setSide("task"); top.current?.scrollTo({ top: 0, behavior: "smooth" });
+    setBusy("check"); setTold(true); setSide("task"); top.current?.scrollTo({ top: 0, behavior: "smooth" });
     const r = await go(true).catch(() => null);
     if (!r) { setBusy(""); return runnerFailed(); }
     await mark(mine, r.checks); setBusy("");
+  }
+  /**
+   * Looks at a React app by itself, whenever it stands and nobody is typing. A right answer counts at once, as it does with Run.
+   * Where one look takes long, on a slow phone, it stops doing that, and Check does it.
+   */
+  const watching = useRef({ on: false, slow: false, /** A newer app came while the last one was still being looked at. */ missed: false }), look = useRef((_: string) => {});
+  async function watch(mine: string) {
+    const w = watching.current;
+    if (w.on) w.missed = true;
+    if (!react || busy || w.on || w.slow || tight(mine) === tight(info.starter)) return;
+    w.on = true; const from = performance.now(), r = await go(true).catch(() => null);
+    w.on = false; w.slow = performance.now() - from > 4000;
+    if (w.missed) { w.missed = false; return look.current(keep.current.code); }
+    if (!r || keep.current.code !== mine || solved || r.failed || !r.checks.every((c) => c.ok)) return;
+    setBusy("check"); await mark(mine, r.checks, true); setBusy("");
   }
   async function explain() {
     if (busy) return;
@@ -235,11 +271,14 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
   }
   function reset() {
     const old = cells;
-    change(single ? [{ key: ++nextKey.current, code: info.starter, out: null, n: 0 }] : toCells(info.starter).map((c) => ({ ...c, key: ++nextKey.current }))); setSqlRun(null); kept.current = {}; if (js) setPlay({ mark: newMark(), page: jsPage(js, "", { mark: "before" }), ran: false });
+    change(single ? [{ key: ++nextKey.current, code: info.starter, out: null, n: 0 }] : toCells(info.starter).map((c) => ({ ...c, key: ++nextKey.current }))); setSqlRun(null); keepStore({}); setLive(null); setTold(false); app.restart(true); if (js) setPlay({ mark: newMark(), page: jsPage(js, "", { mark: "before" }), ran: false });
     toast("Back to the starting code", { action: { label: "Undo", onClick: () => change(old) } });
   }
 
+  const app = useLiveApp({ code: cells[0]!.code, css: react?.task.css ?? "", api: react?.task.api, off: !react, onUp: (mine) => look.current(mine) });
+  useEffect(() => { look.current = (mine) => void watch(mine); });
   const notYet = close && !busy && <p className="flex gap-2.5 rounded-xl bg-gold-soft px-3.5 py-3"><Bulb aria-hidden className="mt-0.5 size-5 shrink-0 text-gold" /><span>It runs, but this question isn’t solved yet. Press <strong className="font-semibold">Check</strong> to see what is missing.</span></p>;
+  const onward = verdict && <Onward v={verdict.v} track={track} />;
   const step = (by: number) => { const t = level.tasks[at + by]; return t ? <Link href={`${trackHref(track)}/${t.id}`} aria-label={`${by < 0 ? "Previous" : "Next"} question: ${t.title}`} title={t.title} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink">{by < 0 ? <ArrowLeft aria-hidden className="size-5" /> : <ArrowRight aria-hidden className="size-5" />}</Link> : <span aria-hidden className="size-11" />; };
   return (
     <div data-workspace="fit" className="flex h-[calc(100dvh-10.5rem-var(--strip,0rem))] min-h-[30rem] flex-col lg:h-[calc(100dvh-2rem-var(--strip,0rem))]">
@@ -250,13 +289,13 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
           <p className="num flex items-center gap-1.5 text-sm whitespace-nowrap text-muted" aria-live="polite"><span>Level {level.number}<span className="max-sm:hidden">: {level.name}</span></span><span aria-hidden className="text-line-strong">·</span>{saved === "failed" ? <><CloudOff aria-hidden className="size-4 text-danger" />Not saved yet</> : saved === "saving" ? "Saving" : saved === "saved" ? <><Check aria-hidden className="size-4 text-brand" />Saved</> : `${level.points} points`}</p>
         </div>
         <CodeLookButton className="max-sm:hidden" /><FocusButton />
-        {single && <Button variant="secondary" className={js ? "max-sm:px-3" : "max-lg:hidden"} onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button>}
+        {single && !react && <Button variant="secondary" className={js ? "max-sm:px-3" : "max-lg:hidden"} onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button>}
         <Button onClick={() => void check()} disabled={Boolean(busy)} className="sm:min-w-24">{busy === "check" ? "Checking" : "Check"}</Button>
       </header>
-      <div role="group" aria-label="Show" className="mb-3 flex rounded-xl bg-sunken p-1 lg:hidden">{(js ? ([["task", "Question"], ["code", "Code"], ["result", "Result"]] as const) : ([["task", "Question"], ["code", sql ? "SQL" : "Notebook"]] as const)).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-11 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
+      <div role="group" aria-label="Show" className="mb-3 flex rounded-xl bg-sunken p-1 lg:hidden">{(web ? ([["task", "Question"], ["code", "Code"], ["result", react ? "App" : "Result"]] as const) : ([["task", "Question"], ["code", sql ? "SQL" : "Notebook"]] as const)).map(([k, label]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cx("min-h-11 flex-1 rounded-lg font-medium transition-colors", side === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{label}</button>)}</div>
 
       <div className="flex min-h-0 flex-1 gap-4">
-        <section aria-label="Question" className={cx("flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex lg:w-[25rem] lg:shrink-0 xl:w-[29rem]", side === "task" ? "flex w-full" : "hidden")}>
+        <section aria-label="Question" className={cx("flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex lg:shrink-0", react ? "lg:w-[22rem] 2xl:w-[26rem]" : "lg:w-[25rem] xl:w-[29rem]", side === "task" ? "flex w-full" : "hidden")}>
           <div ref={top} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:p-5">
             {(busy === "check" || busy === "review" || verdict || review) && <div aria-live="polite" className="space-y-5 border-b border-line pb-6">
               {busy === "check" ? <Busy>Running and checking your answer</Busy> : verdict && <Verdict {...verdict} track={track} />}
@@ -264,15 +303,16 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
               {hasAi && verdict && !busy && !review && <Button variant="secondary" className="w-full" onClick={() => void explain()}><Sparkle aria-hidden />{verdict.v.solved ? "How can I write this better?" : "Explain what is wrong"}</Button>}
             </div>}
             <div><p className="num mb-1.5 flex items-center gap-2 text-sm text-muted">Question {at + 1} of {level.tasks.length}{solved && <span className="inline-flex items-center gap-1 text-brand-strong"><Check filled aria-hidden className="size-4" />Solved</span>}</p><p className="text-[1.0625rem] leading-relaxed"><Say text={info.ask} /></p></div>
+            {react && !verdict && busy !== "check" && <Goals labels={react.task.checks.map((c) => c.label)} live={live} told={told} />}
             <Hints hints={info.hints} />
             <Source room={room} />
             {level.read && <p className="text-sm text-muted">New to this? Read <Link href={level.read.href} className="font-medium text-brand-strong underline underline-offset-3">{level.read.label}</Link> first.</p>}
-            <p className="text-sm text-muted">Want to try things without marks? Open the <Link href={js ? "/labs/new?lang=html" : `/data-lab/${track}/play`} className="font-medium text-brand-strong underline underline-offset-3">playground</Link>.</p>
+            <p className="text-sm text-muted">Want to try things without marks? Open the <Link href={playHref(track)} className="font-medium text-brand-strong underline underline-offset-3">playground</Link>.</p>
           </div>
           <nav aria-label="Questions in this level" className="flex items-center justify-between border-t border-line px-1.5 py-1">{step(-1)}<ol className="flex items-center gap-1.5">{level.tasks.map((t, i) => <li key={t.id} aria-current={i === at ? "step" : undefined} className={cx("h-2 rounded-full transition-all", i === at ? "w-5" : "w-2", t.solved || (i === at && solved) ? "bg-brand" : i === at ? "bg-brand-mid" : "bg-line-strong/50")}><span className="sr-only">Question {i + 1}{t.solved && ", solved"}</span></li>)}</ol>{step(1)}</nav>
         </section>
 
-        <section aria-label={js ? "Your code" : sql ? "SQL editor" : "Notebook"} className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", side === "task" ? "hidden" : "flex")}>
+        <section aria-label={web ? "Your code" : sql ? "SQL editor" : "Notebook"} className={cx("min-h-0 min-w-0 flex-1 flex-col lg:flex", side === "task" ? "hidden" : "flex")}>
           {js && play && <div className="flex min-h-0 flex-1 flex-col lg:gap-4">
             <div className={cx("min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex lg:flex-[3]", side === "code" ? "flex" : "hidden")}>
               <div className={cx("min-h-0 flex-1", paper)}><CodeArea lang="javascript" file="script.js" label="Your JavaScript" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run()} maxLength={30_000} /></div>
@@ -282,15 +322,23 @@ export function DataRoom({ view, hasAi }: { view: DataTaskView; hasAi: boolean }
               <div className="flex min-h-11 items-center gap-2 border-b border-line px-4"><h2 className="flex-1 text-base">{js.html ? "Page" : "Console"}</h2>{js.html && !play.ran && <p className="text-sm text-muted">Before your code runs</p>}</div>
               {notYet && <div className="border-b border-line p-3">{notYet}</div>}
               {/* On a phone the way on is in another tab, so it is here too. */}
-              {verdict?.v.solved && !busy && <div className="border-b border-line p-3 lg:hidden"><LinkButton className="w-full" href={verdict.v.next ? `/javascript/${verdict.v.next.id}` : "/javascript"}>{verdict.v.next ? <><span className="truncate">Next: {verdict.v.next.title}</span><ArrowRight aria-hidden /></> : "Back to all levels"}</LinkButton></div>}
+              {verdict?.v.solved && !busy && <div className="border-b border-line p-3 lg:hidden">{onward}</div>}
               <JsStage key={play.mark} play={play} page={Boolean(js.html)} onStore={keepStore} />
+            </section>
+          </div>}
+          {react && <div className="flex min-h-0 flex-1 flex-col lg:gap-4 xl:flex-row">
+            <div className={cx("min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex", side === "code" ? "flex" : "hidden")}>
+              <ReactFiles live={app} code={cells[0]!.code} onCode={(v) => write(cells[0]!.key, v)} css={react.task.css} onRun={() => void run()} foot={<div className="flex min-h-12 items-center border-t border-line px-3"><p className="text-sm text-muted">Your app follows while you type</p><Button variant="quiet" size="sm" className="ml-auto min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button></div>} />
+            </div>
+            <section aria-label="Your app" className={cx("isolate min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex xl:w-[23rem] xl:flex-none 2xl:w-[27rem]", side === "result" ? "flex" : "hidden")}>
+              <ReactPreview live={app} goal={react.goal} css={react.task.css} fresh={tight(cells[0]!.code) === tight(info.starter)}>{(notYet || (verdict?.v.solved && !busy)) && <div className="border-b border-line p-3 lg:hidden">{notYet || onward}</div>}</ReactPreview>
             </section>
           </div>}
           {sql ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
             <div className={cx("min-h-0 flex-[3]", paper)}><CodeArea lang="mysql" file="answer.sql" label="Your SQL" value={cells[0]!.code} onChange={(v) => write(cells[0]!.key, v)} onRun={() => void run()} maxLength={30_000} words={{ tables: room.kind === "sql" ? room.tables : [] }} /></div>
             <div className="flex min-h-13 items-center gap-2 border-y border-line px-3 py-1"><h2 className="flex-1 text-base">Output</h2><Button variant="quiet" size="sm" className="min-h-11!" onClick={reset}><RefreshCw aria-hidden />Start again</Button><Button variant="secondary" size="sm" className="min-h-11! lg:hidden" onClick={() => void run()} disabled={Boolean(busy)}><Play filled aria-hidden />{busy === "run" ? "Running" : "Run"}</Button></div>
             <div ref={outRef} aria-live="polite" aria-busy={busy === "run"} className={cx("min-h-0 flex-[2] overflow-y-auto overscroll-contain p-4 transition-opacity", busy && "opacity-60")}>{sqlRun ? <div className="space-y-4">{notYet}<SqlOut run={sqlRun} /></div> : <p className="text-muted">{busy ? "Starting MySQL. The first run takes a few seconds." : <>Press Run to see what your SQL does<span className="max-lg:hidden">, or use Ctrl and Enter</span>.</>}</p>}</div>
-          </div> : !js && <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">
+          </div> : !web && <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">
             {cells.map((c, i) => (
               <div key={c.key} className="overflow-hidden rounded-2xl border border-line bg-surface focus-within:border-brand-mid">
                 <div className="flex min-h-12 items-center gap-1 border-b border-line pr-1.5 pl-2">

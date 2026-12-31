@@ -1,11 +1,14 @@
 import "server-only";
 import { cache } from "react";
-import { toOpenNext, TRACKS, type JsTask, type PythonTask, type SqlTask, type TrackId } from "@/lib/data-lab";
+import { toOpenNext, TRACKS, type JsTask, type PythonTask, type ReactTask, type SqlTask, type TrackId, type WebTrack } from "@/lib/data-lab";
 import { DATASETS } from "@/lib/data-lab/datasets";
 import { hasPattern } from "@/lib/data-lab/js-run";
 import { JS_TASKS } from "@/lib/data-lab/js-tasks";
 import { KITS, tablesOf } from "@/lib/data-lab/kits";
 import { PYTHON_TASKS } from "@/lib/data-lab/python-tasks";
+import GOALS from "@/lib/data-lab/react-goals.json";
+import { reactHas } from "@/lib/data-lab/react-run";
+import { REACT_TASKS } from "@/lib/data-lab/react-tasks";
 import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
 import { UserError } from "@/lib/action";
 import { DataLab } from "@/lib/models";
@@ -14,14 +17,14 @@ import type { DataLabDoc } from "@/lib/types";
 import { isStaffRole } from "@/lib/rbac";
 import { roomFor } from "./room";
 
-type Task = SqlTask | PythonTask | JsTask;
-const TASKS: Record<TrackId, Task[]> = { sql: SQL_TASKS, python: PYTHON_TASKS, javascript: JS_TASKS };
+type Task = SqlTask | PythonTask | JsTask | ReactTask;
+const TASKS: Record<TrackId, Task[]> = { sql: SQL_TASKS, python: PYTHON_TASKS, javascript: JS_TASKS, react: REACT_TASKS };
 const ALL = (Object.keys(TASKS) as TrackId[]).flatMap((track) => TASKS[track].map((task) => ({ track, task })));
 export const findTask = (id: string) => ALL.find((x) => x.task.id === id) ?? null;
 /** For the homework picker: every level with its questions, without the hints or the checks. */
 export const dataLevels = (track: TrackId) => TRACKS[track].levels.map((l) => ({ name: `Level ${l.level}: ${l.name}`, items: TASKS[track].filter((t) => t.level === l.level).map(({ id, title, ask }) => ({ id, title, ask })) }));
 export const pointsOf = (track: TrackId, level: number) => TRACKS[track].levels[level - 1]!.points;
-/** How many checks a question has, so a browser can't send fewer. Every SQL and JavaScript question also has to run, and an answer in SQL is compared in two or three ways. */
+/** How many checks a question has, so a browser can't send fewer. Every question but those in Python also has to run, and an answer in SQL is compared in two or three ways. */
 export const checkCount = (t: Task) => ("check" in t ? (t.check.match(/"label":/g) ?? []).length : 1 + t.checks.length + ("want" in t && t.want ? (t.ordered ? 3 : 2) : 0));
 
 const tight = (s: string) => s.replace(/\s+/g, "");
@@ -38,8 +41,9 @@ export function markData(task: Task, code: string, checks: boolean[]) {
   if (!tight(code) || tight(code) === tight(task.starter)) throw new UserError("Write your answer first, then check it.");
   // The one thing a glance at SQL shows: an answer about a table names that table.
   if ("kit" in task && task.want && checks.every(Boolean) && !namesTable(task, code)) throw new UserError("This answer doesn't use the tables of the question.");
-  // In JavaScript, what the code itself has to have can be seen here too.
-  if (!("kit" in task) && "checks" in task && checks.every(Boolean) && task.checks.some((c) => c.uses && !hasPattern(code, c.uses))) throw new UserError("This answer doesn't do it the way the question asks.");
+  // In JavaScript and React, what the code itself has to have can be seen here too.
+  const has = "goal" in task ? reactHas : hasPattern;
+  if (!("kit" in task) && "checks" in task && checks.every(Boolean) && task.checks.some((c) => c.uses && !has(code, c.uses))) throw new UserError("This answer doesn't do it the way the question asks.");
   const passed = checks.filter(Boolean).length, total = Math.max(checks.length, checkCount(task));
   return { passed, total, score: Math.round((passed / total) * 100), solved: passed === total };
 }
@@ -72,8 +76,13 @@ export async function dataPaths(user: Pick<ReadyUser, "id" | "role">) {
   return { sql, python, solved: sql.solved + python.solved, total: sql.total + python.total, points: sql.points + python.points, most: sql.most + python.most };
 }
 
-/** JavaScript stands on its own, beside Web design. */
-export const jsPath = async (user: Pick<ReadyUser, "id" | "role">) => pathOf("javascript", await dataLabRows(user.id), isStaffRole(user.role));
+/** JavaScript and React each stand on their own, beside Web design. */
+export const webPath = async (track: WebTrack, user: Pick<ReadyUser, "id" | "role">) => pathOf(track, await dataLabRows(user.id), isStaffRole(user.role));
+/** The questions of the last level, by name. */
+export const lastOf = (track: TrackId) => { const last = TRACKS[track].levels.length; return TASKS[track].filter((t) => t.level === last).map(({ id, title }) => ({ id, title })); };
+/** How the finished app of a React question looks: its page once the model answer has run, drawn by `npm run practice:react -- --write`. */
+export interface Goal { html: string; css: string }
+export const goalOf = (id: string): Goal | null => { const t = REACT_TASKS.find((x) => x.id === id), html = (GOALS as Record<string, string>)[id]; return t && html ? { html, css: t.css } : null; };
 
 /** For two people: SQL first, then pandas and charts, from the newest levels both have open, and new to both if there are enough. */
 export function pickData(a: Rows, b: Rows, count: number, rand = Math.random) {
@@ -85,8 +94,8 @@ export function pickData(a: Rows, b: Rows, count: number, rand = Math.random) {
   });
 }
 const dataRoom = (task: SqlTask | PythonTask) => ("kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] });
-const roomOf = (task: Task) => ("kit" in task || "dataset" in task ? dataRoom(task) : { kind: "js" as const, task });
-/** One question as a battle shows it. Battles have SQL and Python, but no JavaScript yet. */
+const roomOf = (task: Task) => ("kit" in task || "dataset" in task ? dataRoom(task) : "goal" in task ? { kind: "react" as const, task, goal: goalOf(task.id)!.html } : { kind: "js" as const, task });
+/** One question as a battle shows it. Battles have SQL and Python, but no JavaScript or React yet. */
 export const battleData = (id: string) => { const t = findTask(id)?.task; return t && ("kit" in t || "dataset" in t) ? { id, title: t.title, ask: t.ask, starter: t.starter, room: dataRoom(t) } : null; };
 export type BattleData = NonNullable<ReturnType<typeof battleData>>;
 

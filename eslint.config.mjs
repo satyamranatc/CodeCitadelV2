@@ -20,6 +20,8 @@ const eslintConfig = defineConfig([
     "public/vision/**",
     // React itself, packed by `npm run notes react` for the examples in the notes.
     "public/react-live.js",
+    // And React with its warnings, for the React practice: `npm run practice:react -- --write`.
+    "public/react-practice.js",
     // The phone app has its own packages and checks.
     "mobile/**",
     "desktop/**",

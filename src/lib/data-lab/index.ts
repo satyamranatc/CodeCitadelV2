@@ -2,8 +2,9 @@ import type { ArtName } from "@/lib/roadmaps";
 
 /** What every part of the Data labs shares: the two paths, their levels and the shape of a question. Questions themselves live in the files beside this one. */
 export type DataTrack = "sql" | "python";
-/** JavaScript uses the same levels, points and room, but it belongs to web development, so it has a page of its own beside Web design. */
-export type TrackId = DataTrack | "javascript";
+/** JavaScript and React use the same levels, points and room, but they belong to web development, so each has a page of its own beside Web design. */
+export type WebTrack = "javascript" | "react";
+export type TrackId = DataTrack | WebTrack;
 export const DATA_TRACKS: DataTrack[] = ["sql", "python"];
 export type DatasetId = "none" | "orders" | "sales" | "students" | "signups";
 export interface DatasetSpec { id: DatasetId; filename: string; title: string; about: string; csv: string; columns: { name: string; type: string; note: string }[] }
@@ -22,9 +23,11 @@ export interface SqlTask extends Question { kit: KitId; checks: SqlCheck[]; want
  */
 export interface JsCheck { label: string; note: string; test?: string; want?: unknown; uses?: string; /** New values for names at the top of the code, so an answer that only fits the example is found out. */ given?: Record<string, string>; /** What the browser remembers from the last visit. */ store?: Record<string, string> }
 /** What a made-up address answers. Nothing here ever leaves the browser. */
-export interface JsReply { status?: number; body?: unknown; /** No connection at all. */ fails?: true }
+export interface JsReply { status?: number; body?: unknown; /** No connection at all. */ fails?: true; /** How long it takes. Without it, about a third of a second. */ ms?: number }
 /** A question with `html` works on a page. The others only print. */
 export interface JsTask extends Question { checks: JsCheck[]; html?: string; css?: string; api?: Record<string, JsReply> }
+/** A question that is answered with a React component. Its styles are ready. `goal` is what happens before the picture of the finished app is taken, in the words of a check. */
+export interface ReactTask extends Question { checks: JsCheck[]; css: string; goal: string; api?: Record<string, JsReply> }
 export type KitId = "server" | "empty" | "club" | "institute";
 export interface KitTable { name: string; columns: { name: string; type: string; key: "" | "primary" | "foreign" }[]; rows: string[][] }
 
@@ -75,14 +78,32 @@ export const TRACKS: Record<TrackId, Track> = {
       { level: 12, art: "trophy", name: "Small apps", goal: "Everything together, in things you could show to a friend.", points: 30 },
     ],
   },
+  react: {
+    id: "react", name: "React", tools: "React 19, in your own browser", about: "Build real screens out of small parts. The styles are ready, so every answer looks finished, and the preview changes while you type.",
+    levels: [
+      { level: 1, art: "blocks", name: "First components", goal: "Write your first pieces of a screen in JSX, and put them together.", points: 10, read: note("JSX", "/notes/react/jsx") },
+      { level: 2, art: "chip", name: "Props", goal: "One component, used many times, each time with other values.", points: 10, read: note("Props", "/notes/react/props") },
+      { level: 3, art: "books", name: "Lists and conditions", goal: "Draw a whole list from data, and show things only when they are true.", points: 15, read: note("Lists and Keys", "/notes/react/lists-and-keys") },
+      { level: 4, art: "bolt", name: "State", goal: "Let a component remember something, and watch the screen follow.", points: 15, read: note("State: The Memory", "/notes/react/state") },
+      { level: 5, art: "keyboard", name: "Forms", goal: "Fields, choices and rules, all kept in state.", points: 15, read: note("Forms", "/notes/react/forms") },
+      { level: 6, art: "table", name: "Lists that change", goal: "Add, remove, change, search and sort, without touching the old list.", points: 20, read: note("State: The Memory", "/notes/react/state") },
+      { level: 7, art: "network", name: "Share state", goal: "Two components need the same value. Find the right place for it.", points: 20, read: note("Sharing State", "/notes/react/lifting-state-up") },
+      { level: 8, art: "server", name: "Effects", goal: "Timers, storage, keys and servers: everything outside of React.", points: 25, read: note("Effects", "/notes/react/effects") },
+      { level: 9, art: "gear", name: "More hooks", goal: "Refs, reducers, context, and hooks you write yourself.", points: 25, read: note("Your Own Hooks", "/notes/react/custom-hooks") },
+      { level: 10, art: "trophy", name: "Small apps", goal: "Everything together, in six apps you could show to a friend.", points: 30 },
+    ],
+  },
 };
 /** Where a track lives. */
-export const trackHref = (t: TrackId) => (t === "javascript" ? "/javascript" : `/data-lab/${t}`);
+export const trackHref = (t: TrackId) => (isTrack(t) ? `/data-lab/${t}` : `/${t}`);
+/** Where to try things without marks. Plain JavaScript already has a whole lab for that. */
+export const playHref = (t: TrackId) => (t === "javascript" ? "/labs/new?lang=html" : `${trackHref(t)}/play`);
 /** The character of each path, and the line it opens with. */
 export const HOSTS: Record<TrackId, { art: ArtName; hello: string }> = {
   sql: { art: "database", hello: "Ask me anything. I answer in rows." },
   python: { art: "panda", hello: "Bring me a messy file. We’ll understand it together." },
   javascript: { art: "bolt", hello: "Press the switch. I make things happen." },
+  react: { art: "atom", hello: "Everything is made of small parts. So are screens." },
 };
 export const isTrack = (v: string): v is DataTrack => v === "sql" || v === "python";
 /** How many questions of a level open the next one: half of them, and at least two. */

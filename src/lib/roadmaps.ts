@@ -2,7 +2,7 @@
  * Plain-English learning journeys for students. Every idea is told with something from everyday life first, in words a
  * 15 year old knows. The real name of each topic stays, so students can look it up and say it in an interview.
  */
-export type ArtName = "table" | "database" | "snake" | "panda" | "chart" | "trophy" | "dice" | "tree" | "target" | "plant" | "network" | "bubble" | "books" | "robot" | "browser" | "bolt" | "server" | "rocket" | "cup" | "blocks" | "palette" | "chip" | "gear" | "keyboard" | "editor" | "lifter";
+export type ArtName = "table" | "database" | "snake" | "panda" | "chart" | "trophy" | "dice" | "tree" | "target" | "plant" | "network" | "bubble" | "books" | "robot" | "browser" | "bolt" | "server" | "rocket" | "cup" | "blocks" | "palette" | "chip" | "gear" | "keyboard" | "editor" | "lifter" | "atom";
 export interface RoadmapStep {
   id: string;
   title: string;
@@ -383,7 +383,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "React basics for reusable UI components", plain: "Make a piece once, like a card or a button, and use it everywhere, like LEGO." },
         ],
         outcome: "build a quiz or a to-do board that works right in the browser.",
-        links: [{ label: "JavaScript Practice", href: "/javascript" }, { label: "JavaScript Notes", href: "/notes/javascript" }, { label: "React Notes", href: "/notes/react" }],
+        links: [{ label: "JavaScript Practice", href: "/javascript" }, { label: "React Practice", href: "/react" }, { label: "JavaScript Notes", href: "/notes/javascript" }, { label: "React Notes", href: "/notes/react" }],
       },
       {
         id: "wp-3",
