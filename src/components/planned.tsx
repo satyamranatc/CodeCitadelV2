@@ -7,6 +7,7 @@ import { cancelAnnouncement, sendAnnouncementNow } from "@/server/actions/classe
 import type { PlanView } from "@/server/announcements";
 import { ActionButton } from "./client";
 import { Badge, Panel } from "./ui";
+import { Emojis } from "./community-emoji";
 
 const TONE = { scheduled: "warn", published: "brand", cancelled: "neutral" } as const, LABEL = { scheduled: "Scheduled", published: "Published", cancelled: "Cancelled" }, DAY = 86_400_000;
 const msLeft = (at?: string) => (at ? Math.max(0, +new Date(at) - Date.now()) : DAY);
@@ -17,7 +18,7 @@ function One({ classId, p }: { classId: string; p: PlanView }) {
     <li className="flex flex-wrap items-start gap-x-4 gap-y-3 px-5 py-4">
       <div className="min-w-0 flex-1 basis-56">
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted"><Badge tone={TONE[p.status]}>{LABEL[p.status]}</Badge>{p.kind && NEWS_KINDS[p.kind]}<span>{p.status === "scheduled" ? `Goes out ${when(p)}` : when(p)}</span></p>
-        <p className="mt-1.5 line-clamp-2 break-words">{p.message}</p>
+        <p className="mt-1.5 line-clamp-2 break-words"><Emojis text={p.message} /></p>
         {(p.attached > 0 || p.why) && <p className="mt-0.5 text-sm text-muted">{p.why ?? plural(p.attached, "attachment")}</p>}
       </div>
       {p.status === "scheduled" && <div className="flex gap-2">

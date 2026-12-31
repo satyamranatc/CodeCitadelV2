@@ -12,6 +12,7 @@ import Link from "./link";
 import { ping } from "./ping";
 import { homeHas, RollCall } from "./roll-call";
 import { Avatar, Badge, cx } from "./ui";
+import { Words } from "./words";
 
 const DID = { like: "liked your post", reply: "replied to your post", follow: "follows you now", repost: "reposted your post", react: "reacted to your comment", mention: "mentioned you" }, ICON = { react: Smile, mention: At, like: Heart, reply: MessageCircle, follow: UsersRound, repost: Repeat };
 /** An exam or a battle needs quiet, so nothing at all comes up there. */
@@ -43,7 +44,7 @@ export function NewsCard({ b: { n, people }, close }: { b: Bunch; close: () => v
         <Link href={profileHref} onClick={close} aria-label={`${n.from.name}'s profile`} className="relative z-10 shrink-0 self-start rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"><Avatar name={n.from.name} photo={n.from.photo} className="size-12 text-base" /><span className={cx("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full border-2 border-surface text-white", n.kind === "like" ? "bg-danger" : "bg-[#4f46e5]")}><Icon filled className="size-3" aria-hidden /></span></Link>
         <span className="pointer-events-none relative min-w-0 flex-1">
           <span className="block leading-snug"><Link href={profileHref} onClick={close} className="pointer-events-auto relative z-10 font-semibold hover:text-brand-strong hover:underline">{n.from.name}</Link>{others > 0 && ` and ${upTo10(others)} ${others === 1 ? "other" : "others"}`} {action}</span>
-          {n.text && <span className={cx("mt-1.5 block text-[0.9375rem] leading-snug", n.kind === "reply" || n.kind === "mention" ? "w-fit rounded-2xl rounded-tl-sm bg-brand-soft px-3 py-2" : "text-muted")}><span className="line-clamp-2 [overflow-wrap:anywhere]">{n.text}</span></span>}
+          {n.text && <span className={cx("mt-1.5 block text-[0.9375rem] leading-snug", n.kind === "reply" || n.kind === "mention" ? "w-fit rounded-2xl rounded-tl-sm bg-brand-soft px-3 py-2" : "text-muted")}><span className="line-clamp-2 [overflow-wrap:anywhere]"><Words text={n.text} /></span></span>}
           {n.kind !== "like" && n.kind !== "repost" && n.kind !== "react" && <span className="mt-2 block font-medium text-brand-strong group-hover:underline">{n.kind === "mention" ? "Read it" : n.kind === "reply" ? (others ? "Read them" : "Reply") : others ? "See who" : "See profile"}</span>}
         </span>
       </div>
@@ -63,7 +64,7 @@ export function ClassCard({ n, close }: { n: ClassNewsItem; close: () => void })
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{n.className}</span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{n.from.name}{n.kind && <Badge tone={NEWS_TONE[n.kind]}>{NEWS_KINDS[n.kind]}</Badge>}</span>
-          <span className="mt-1.5 line-clamp-3 text-[0.9375rem] leading-snug [overflow-wrap:anywhere]">{n.text}</span>
+          <span className="mt-1.5 line-clamp-3 text-[0.9375rem] leading-snug [overflow-wrap:anywhere]"><Words text={n.text} /></span>
           <span className="mt-2 block font-medium text-brand-strong group-hover:underline">Open class</span>
         </span>
       </Link>

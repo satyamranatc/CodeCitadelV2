@@ -15,6 +15,12 @@ export type Reaction = keyof typeof REACTIONS;
 export const REACTION_KEYS = Object.keys(REACTIONS) as [Reaction, ...Reaction[]];
 /** Maps custom CodeCitadel reactions to their custom emoji shortcode in community-emojis.ts. */
 export const CUSTOM_REACTION_EMOJI: Partial<Record<Reaction, string>> = {
+  like: "thumb",
+  love: "heart",
+  haha: "aethria_hop",
+  clap: "clap",
+  idea: "bulb",
+  wow: "aethria_wow",
   citadel: "citadel",
   aethria: "aethria_star",
   rocket: "rocket",

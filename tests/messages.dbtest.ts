@@ -1,12 +1,13 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Attempt, Chat, ChatMessage, ChatReport, Exam, Member, Presence, User } from "@/lib/models";
+import { Attempt, Batch, Chat, ChatMessage, ChatReport, Exam, Member, Presence, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { createPost, follow, replyTo } from "@/server/actions/community";
 import * as act from "@/server/actions/messages";
 import { feed, onePost } from "@/server/community";
-import { blockedPeople, chatRows, chatWith, dropExpiredChats, findPeople, followingContacts, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
+import { blockedPeople, chatRows, chatWith, dropExpiredChats, aethriaFor, findPeople, followingContacts, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
+import { needsClass } from "@/server/once";
 
 let me: ReadyUser;
 vi.mock("next/server", () => ({ after: () => {} }));
@@ -20,7 +21,9 @@ vi.mock("@/lib/session", () => {
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
-const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
+/** Students write only once they are in a class, so each of them is put in one. */
+const klass = (id: string) => Batch.collection.insertOne({ name: "Python", code: id, teacherId: new Types.ObjectId(), students: [new Types.ObjectId(id)] } as never);
+const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; if (role === "student") await klass(String(u._id)); return { id: String(u._id), name, role } as ReadyUser; };
 const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
 const friends = async (a: ReadyUser, b: ReadyUser) => { await as(a, () => follow({ id: b.id, on: true })); await as(b, () => follow({ id: a.id, on: true })); };
 const write = (from: ReadyUser, to: ReadyUser, text = "Hello") => as(from, () => act.sendMessage({ id: to.id, text }));
@@ -136,7 +139,26 @@ test("search treats typed symbols as plain letters and leaves out people who can
   expect(await findPeople(asha, ".*")).toEqual([]); expect((await findPeople(asha, "ravi")).some((p) => p.id === ravi.id)).toBe(true); expect(JSON.stringify(await findPeople(asha, "ravi"))).not.toContain("@");
   await User.create({ name: "Waiting Teacher", email: `${new Types.ObjectId()}@example.com`, role: "teacher", isApproved: false } as object); expect(await findPeople(asha, "Waiting")).toEqual([]);
 });
-test("people you follow appear automatically in the list with accurate chat readiness and privacy", async () => {
+test("a student who is in no class can read, but can't write to anyone or look up names", async () => {
+  await Batch.deleteMany({ students: asha.id }); expect(await needsClass(asha)).toBe(true);
+  for (const to of [ravi, teacher, admin]) expect(await write(asha, to)).toMatchObject({ ok: false, message: expect.stringMatching(/Join a class first/) });
+  expect(await Chat.countDocuments({ people: asha.id })).toBe(0); expect(await as(asha, () => act.searchPeople({ words: "Ravi" }))).toMatchObject({ ok: false, message: expect.stringMatching(/Join a class first/) });
+  expect(await aethriaFor(asha, [])).toBeNull();
+  // Following isn't offered as the way in, and the office can still reach them.
+  expect(await chatWith(asha, zoya.id)).toMatchObject({ noClass: true, follow: null, shut: expect.stringMatching(/Join a class first/) });
+  expect((await write(teacher, asha, "Here is your class code")).ok).toBe(true); expect(await chatRows(asha)).toMatchObject([{ last: "Here is your class code", unread: 1 }]);
+  expect((await chatWith(asha, teacher.id))!.messages.map((m) => m.text)).toEqual(["Here is your class code"]); expect((await write(asha, teacher)).ok).toBe(false);
+  // Joining opens it at once, a class that has ended still counts, and leaving the last one closes it again.
+  await klass(asha.id); expect((await write(asha, teacher, "Thank you")).ok).toBe(true); expect((await chatWith(asha, teacher.id))!.noClass).toBeUndefined();
+  await Batch.updateOne({ students: asha.id }, { $set: { archivedAt: new Date() } }); expect((await write(asha, ravi)).ok).toBe(true);
+  await Batch.updateOne({ students: asha.id }, { $pull: { students: asha.id } }); expect((await write(asha, ravi)).ok).toBe(false);
+  for (const u of [teacher, admin]) expect(await needsClass(u)).toBe(false);
+});
+test("following someone doesn't put them in the list of chats, a message does", async () => {
+  expect((await followingContacts(asha)).map((x) => x.person.id)).toEqual([ravi.id]); expect(await chatRows(asha)).toEqual([]);
+  await write(asha, ravi); expect((await chatRows(asha)).map((r) => r.person.id)).toEqual([ravi.id]);
+});
+test("people you follow are offered for a new chat with accurate chat readiness and privacy", async () => {
   // Asha already mutually follows Ravi (from beforeEach); now Asha also follows Zoya (one-way) and Meera (teacher).
   await as(asha, () => follow({ id: zoya.id, on: true }));
   await as(asha, () => follow({ id: teacher.id, on: true }));

@@ -1,5 +1,6 @@
 import { Bell, ShieldCheck, Users } from "@/components/icons";
 import { AddBio, FollowButton, InviteButton } from "@/components/community";
+import { Emojis } from "@/components/community-emoji";
 import Link from "@/components/link";
 import { Winners } from "@/components/winners";
 import { Avatar, Empty, Panel } from "@/components/ui";
@@ -22,7 +23,7 @@ export default async function CommunityLayout({ children }: LayoutProps<"/commun
         <div className="max-lg:hidden empty:hidden"><Winners {...best} me={user.id} /></div>
         {!bio && <AddBio staff={isStaff(user)} />}
         {tags.length > 0 && <Panel className="p-4"><h2 className="mb-3 text-base!">Popular topics</h2><ul className="flex flex-wrap gap-1.5">{tags.map((t) => <li key={t.tag}><Link href={`/community?tag=${encodeURIComponent(t.tag)}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-medium transition-colors hover:bg-brand-soft hover:text-brand-strong lg:min-h-8 lg:px-2.5">#{t.tag}<span className="num text-xs text-muted">{t.count}</span></Link></li>)}</ul></Panel>}
-        {people.length > 0 && <Panel className="p-4"><h2 className="mb-3 text-base!">People to follow</h2><ul className="space-y-3">{people.slice(0, 3).map((p) => <li key={p.id} className="flex items-center gap-3"><Avatar name={p.name} photo={p.photo} className="size-10 shrink-0 text-sm" /><Link href={`/community/people/${p.id}`} className="min-w-0 flex-1 leading-snug"><span className="block truncate font-medium hover:underline">{p.name}</span><span className="block truncate text-sm text-muted" title={p.bio || undefined}>{p.bio || roleLabel(p.role)}</span></Link><FollowButton id={p.id} on={false} quiet withMessage /></li>)}</ul></Panel>}
+        {people.length > 0 && <Panel className="p-4"><h2 className="mb-3 text-base!">People to follow</h2><ul className="space-y-3">{people.slice(0, 3).map((p) => <li key={p.id} className="flex items-center gap-3"><Avatar name={p.name} photo={p.photo} className="size-10 shrink-0 text-sm" /><Link href={`/community/people/${p.id}`} className="min-w-0 flex-1 leading-snug"><span className="block truncate font-medium hover:underline">{p.name}</span><span className="block truncate text-sm text-muted" title={p.bio || undefined}><Emojis text={p.bio || roleLabel(p.role)} /></span></Link><FollowButton id={p.id} on={false} quiet withMessage /></li>)}</ul></Panel>}
       </aside>
     </div>
   );

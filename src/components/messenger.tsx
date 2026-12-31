@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { CHAT_EMOJIS } from "@/lib/community-emojis";
 import { CHAT_TTL_HOURS } from "@/lib/chat-retention";
 import { fmtAgo, fmtDay, fmtTimeShort } from "@/lib/format";
 import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
@@ -13,8 +14,10 @@ import type { ChatRow, ChatView, FollowingContact, MessageView, PhotoView } from
 import { follow } from "@/server/actions/community";
 import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack, tidy } from "@/server/actions/messages";
 import { asked } from "./aethria-call";
+import { JoinClass } from "./class-forms";
 import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
 import { RichInline } from "./community";
+import { Emojis } from "./community-emoji";
 import { ArrowDown, Check, Clock, Flag, ImagePlus, Lock, MessageCircle, MoreHorizontal, Plus, Send, ShieldCheck, Smile, Sparkle, Trash2, X } from "./icons";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
@@ -52,12 +55,6 @@ const item = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left 
 
 type InboxFilter = "all" | "unread" | "following" | "staff" | "peers";
 
-const EMOJI_GROUPS: { label: string; items: string[] }[] = [
-  { label: "Popular", items: ["😊", "😂", "❤️", "👍", "🔥", "🎉", "🙏", "🙌", "✨", "😎", "🤔", "😅", "👋", "💯"] },
-  { label: "Study & Dev", items: ["💻", "🚀", "💡", "🧠", "📚", "📝", "⚡", "🎯", "🏆", "✅", "📌", "🤝", "📈", "🛠️"] },
-  { label: "Moods", items: ["😄", "🥳", "🤩", "😌", "🤯", "😢", "😤", "💪", "👏", "🫶", "⭐", "🌟"] },
-];
-
 /** What a first message often says. Students ask, staff look after them. */
 const HELLOS = { student: ["Hey!", "I have a quick doubt", "Thanks a lot!"], staff: ["Hello!", "How are your classes going?", "Do you need any help?"], staffToAi: ["Hello!", "Help me write a message", "Give me an idea"] };
 
@@ -66,7 +63,7 @@ export function BlockButton({ id, name, on }: { id: string; name: string; on: bo
     : <ActionButton variant="quiet" confirm={{ title: `Block ${first(name)}?`, body: "You won’t get messages from each other, and you won’t see each other’s posts and replies. They aren’t told. You can undo this whenever you like.", cta: "Block" }} action={setBlock.bind(null, { id, on: true })}>Block</ActionButton>;
 }
 
-export function Messenger({ rows: given, following: givenFollowing = [], chat, blocked, helper, say = "", staff }: { /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; /** People this user follows in Community, shown automatically so they can start a private chat in one tap. */ following?: FollowingContact[]; chat: ChatView | null; blocked: Person[] }) {
+export function Messenger({ rows: given, following: givenFollowing = [], chat, blocked, helper, say = "", staff, noClass }: { /** A student who has to join a class before writing to anyone. */ noClass: boolean; /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; /** People this user follows in Community, offered when they press the plus. The list shows only chats. */ following?: FollowingContact[]; chat: ChatView | null; blocked: Person[] }) {
   const [rows, setRows] = useState(given), [from, setFrom] = useState(given), open = chat?.person.id;
   const [following, setFollowing] = useState(givenFollowing), [fromFollowing, setFromFollowing] = useState(givenFollowing);
   const [filter, setFilter] = useState<InboxFilter>("all");
@@ -92,7 +89,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
 
   const unreadTotal = useMemo(() => rows.filter((r) => r.unread > 0 && r.person.id !== open).length, [rows, open]);
   const followingIds = useMemo(() => new Set(following.map((f) => f.person.id)), [following]);
-  const chatIds = useMemo(() => new Set(rows.map((r) => r.person.id)), [rows]);
+  const followedChats = useMemo(() => rows.filter((r) => followingIds.has(r.person.id)).length, [rows, followingIds]);
 
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -106,26 +103,10 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
     });
   }, [rows, filter, search, open, followingIds]);
 
-  /** Followed people who don't have an active chat thread yet — automatically listed below active chats. */
-  const visibleFollowing = useMemo(() => {
-    if (filter === "unread") return [];
-    const q = search.trim().toLowerCase();
-    return following.filter((f) => {
-      if (chatIds.has(f.person.id)) return false;
-      if (filter === "staff" && !isStaffRole(f.person.role)) return false;
-      if (filter === "peers" && isStaffRole(f.person.role)) return false;
-      if (!q) return true;
-      return f.person.name.toLowerCase().includes(q);
-    });
-  }, [following, chatIds, filter, search]);
-
-  const hasAnyList = rows.length > 0 || following.length > 0;
-  const hasVisibleAny = visibleRows.length > 0 || visibleFollowing.length > 0;
-
   const filters: { id: InboxFilter; label: string; count?: number }[] = [
     { id: "all", label: "All" },
     { id: "unread", label: "Unread", count: unreadTotal },
-    ...(following.length > 0 ? [{ id: "following" as const, label: "Following", count: following.length }] : []),
+    ...(following.length > 0 ? [{ id: "following" as const, label: "Following", count: followedChats }] : []),
     { id: "staff", label: "Staff" },
     { id: "peers", label: "Peers" },
   ];
@@ -148,11 +129,11 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
               <span>Private · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
             </p>
           </div>
-          <div className="flex items-center gap-0.5">{blocked.length > 0 && <Blocked people={blocked} />}<NewChat following={following} /></div>
+          <div className="flex items-center gap-0.5">{blocked.length > 0 && <Blocked people={blocked} />}{!noClass && <NewChat following={following} />}</div>
         </header>
 
         {/* Search & Filter Bar */}
-        {hasAnyList && (
+        {rows.length > 0 && (
           <div className="space-y-2.5 border-b border-line/80 px-3 py-2.5">
             <div className="relative">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -160,7 +141,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search people or messages…"
+                placeholder="Search your chats…"
                 aria-label="Search chats"
                 className="w-full rounded-xl border border-line bg-sunken/50 py-2 pr-8 pl-9 text-sm transition-all outline-none placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/15"
               />
@@ -218,8 +199,8 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
           </div>
         )}
 
-        {hasAnyList ? (
-          hasVisibleAny ? (
+        {rows.length > 0 ? (
+          visibleRows.length > 0 ? (
             <div className="min-h-0 flex-1 overflow-y-auto p-2">
               {visibleRows.length > 0 && (
                 <ul className="space-y-0.5">
@@ -247,7 +228,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
                             </span>
                             <span className="mt-0.5 flex items-center justify-between gap-2">
                               <span className={cx("truncate text-xs sm:text-sm", fresh ? "font-medium text-ink" : "text-muted")}>
-                                {r.isNew ? "Wants to talk: " : r.mine ? "You: " : ""}{r.last}
+                                {r.isNew ? "Wants to talk: " : r.mine ? "You: " : ""}<Emojis text={r.last} />
                               </span>
                               {fresh && (
                                 <span aria-label={`${r.unread} unread`} className="num grid min-w-5 shrink-0 place-items-center rounded-full bg-brand px-1.5 py-0.5 text-[0.7rem] leading-none font-semibold text-on-brand">
@@ -262,52 +243,12 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
                   })}
                 </ul>
               )}
-
-              {visibleFollowing.length > 0 && (
-                <div className={cx(visibleRows.length > 0 && "mt-3 border-t border-line/70 pt-2.5")}>
-                  <p className="mb-1 flex items-center justify-between px-3 text-xs font-semibold tracking-wide text-muted uppercase">
-                    <span>People you follow</span>
-                    <span className="num font-normal">{visibleFollowing.length}</span>
-                  </p>
-                  <ul className="space-y-0.5">
-                    {visibleFollowing.map((f) => {
-                      const on = f.person.id === open;
-                      return (
-                        <li key={f.person.id}>
-                          <Link
-                            href={`/messages/${f.person.id}`}
-                            aria-current={on ? "page" : undefined}
-                            className={cx(
-                              "group flex items-center gap-3 rounded-2xl px-3 py-2 transition-all duration-150 active:scale-[0.99]",
-                              on ? "bg-brand-soft shadow-2xs ring-1 ring-brand/20" : "hover:bg-sunken/70",
-                            )}
-                          >
-                            <span className="relative shrink-0">
-                              <Avatar name={f.person.name} photo={f.person.photo} className="size-10 text-sm transition-transform duration-150 group-hover:scale-[1.03]" />
-                              <PresenceDot online={f.online} className="absolute -right-0.5 -bottom-0.5 size-3" />
-                            </span>
-                            <span className="min-w-0 flex-1 leading-snug">
-                              <span className="flex items-center gap-1.5">
-                                <span className={cx("truncate text-[0.9375rem]", on ? "font-semibold text-ink" : "font-medium")}>{f.person.name}</span>
-                                {roleOf(f.person)}
-                              </span>
-                              <span className="mt-0.5 block truncate text-xs text-muted">
-                                {f.canChat ? "Start a private chat" : "Waiting for follow back"}
-                              </span>
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
             </div>
           ) : (
             <div className="grid flex-1 place-items-center p-6 text-center">
               <div>
                 <p className="font-semibold">No matching chats</p>
-                <p className="mt-1 text-sm text-muted">Try a different filter or clear your search.</p>
+                <p className="mt-1 text-sm text-muted">Try a different filter or clear your search.{!noClass && " To write to someone new, press the plus."}</p>
                 <Button size="sm" variant="secondary" className="mt-3" onClick={() => { setFilter("all"); setSearch(""); }}>
                   Reset filters
                 </Button>
@@ -320,22 +261,22 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
               <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
                 <MessageCircle className="size-6" aria-hidden />
               </div>
-              <p className="font-semibold">No chats yet</p>
-              <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">{staff ? "Write to a student or a colleague." : "Write to a classmate or a teacher, or follow people in Community to see them here."} Only the two of you can read it.</p>
-              <NewChat big following={following} />
+              <p className="font-semibold">{noClass ? "Join a class to send messages" : "No chats yet"}</p>
+              <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">{noClass ? "Messages are for people in our classes. Ask your teacher for the six-character class code." : `${staff ? "Write to a student or a colleague." : "Write to a classmate or a teacher."} Only the two of you can read it.`}</p>
+              {noClass ? <JoinClass /> : <NewChat big following={following} />}
             </div>
           </div>
         )}
       </section>
 
       {chat ? (
-        <Thread key={`${chat.person.id}${chat.blocked}`} staff={staff} chat={chat} onRows={setRows} onFollowing={setFollowing} say={say} />
+        <Thread key={`${chat.person.id}${chat.blocked}`} staff={staff} chat={chat} listed={rows.some((r) => r.person.id === open)} onRows={setRows} onFollowing={setFollowing} say={say} />
       ) : (
         <div className="hidden flex-1 place-items-center bg-sunken/25 p-8 text-center text-muted lg:grid">
           <div className="max-w-xs">
             <RoadArt name="bubble" className="mx-auto mb-3 size-24" />
-            <p className="font-semibold text-ink">{hasAnyList ? "Select a conversation" : "Start a conversation"}</p>
-            <p className="mt-1 text-sm text-muted">Pick a chat or someone you follow on the left, or press the plus to message {staff ? "a student, a colleague" : "a classmate, teacher"}, or Aethria.</p>
+            <p className="font-semibold text-ink">{rows.length > 0 ? "Select a conversation" : noClass ? "Your chats will be here" : "Start a conversation"}</p>
+            <p className="mt-1 text-sm text-muted">{noClass ? (rows.length > 0 ? "Pick a chat on the left to read it. You can answer once you join a class." : "Once you join a class, you can write to your classmates, your teachers and Aethria.") : `${rows.length > 0 ? "Pick a chat on the left, or press" : "Press"} the plus to message ${staff ? "a student, a colleague" : "a classmate, teacher"} or Aethria.`}</p>
             <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
               <Lock className="size-3.5 text-brand-strong" aria-hidden />
               <span>Private chats · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
@@ -347,7 +288,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
   );
 }
 
-function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say: string; chat: ChatView; onRows: (r: ChatRow[]) => void; onFollowing: (f: FollowingContact[]) => void }) {
+function Thread({ chat, listed, onRows, onFollowing, say, staff }: { staff: boolean; say: string; chat: ChatView; /** The list beside it has this chat already. */ listed: boolean; onRows: (r: ChatRow[]) => void; onFollowing: (f: FollowingContact[]) => void }) {
   const { person } = chat, name = first(person.name), router = useRouter(), following = useAction();
   const [messages, setMessages] = useState(chat.messages), [more, setMore] = useState(chat.more), [info, setInfo] = useState(chat), [sending, setSending] = useState<{ key: number; text: string; photo?: Photo | null }[]>([]), [loading, setLoading] = useState(false), [lost, setLost] = useState(false), [picked, setPicked] = useState<MessageView | null>(null), [looking, setLooking] = useState<PhotoView | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -416,6 +357,8 @@ function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say
     } catch { toast.error("Couldn’t load older messages. Try again."); }
     setLoading(false);
   }
+  /** The first message puts this chat in the list at once. After that the next full look is soon enough. */
+  async function enlist() { const r = await fetch("/api/messages?list=1"), { rows } = (await r.json()) as { rows?: ChatRow[] | null }; if (r.ok && rows) onRows(rows); }
   /** Answers false when it didn't go, so the words can go back in the box. */
   async function send(said: string, photo?: Photo | null, mentions: Mention[] = []): Promise<boolean> {
     const text = said.trim(); if (!text && !photo) return true;
@@ -423,7 +366,7 @@ function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say
     setSending((s) => [...s, mine]);
     const r = await sendMessage({ id: person.id, text, mentions, ...(photo && { image: { data: photo.data, width: photo.width, height: photo.height } }), after: latest.current }).catch((e: unknown) => (isOldPage(e) ? failed(e) : { ok: false as const, message: "Couldn’t send that. Check your connection and try again." }));
     setSending((s) => s.filter((x) => x.key !== mine.key));
-    if (r.ok) { if (r.data) take(r.data); if (!chat.ai && callsAethria(text)) void asked({ where: "chat", id: person.id }); } else toast.error(r.message);
+    if (r.ok) { if (r.data) take(r.data); if (!listed) void enlist().catch(() => {}); if (!chat.ai && callsAethria(text)) void asked({ where: "chat", id: person.id }); } else toast.error(r.message);
     return r.ok;
   }
 
@@ -551,9 +494,9 @@ function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say
           })}
           {sending.map((s) => (
             <li key={s.key} className="flex animate-[pop_180ms_ease-out] justify-end pr-11">
-              <div className="max-w-[80%] overflow-hidden rounded-2xl rounded-br-md bg-brand text-on-brand opacity-75 shadow-xs">
+              <div className="max-w-[80%] overflow-hidden rounded-2xl on-colour rounded-br-md bg-brand text-on-brand opacity-75 shadow-xs">
                 {s.photo && <Shot src={s.photo.url} image={s.photo} alt="The photo you are sending" />}
-                <p className="flow-root px-4 py-2.5 break-words whitespace-pre-line">{s.text}<span className="float-right mt-2 ml-3 text-[0.68rem] leading-none text-on-brand/80">{s.photo ? "Checking and sending…" : "Sending…"}</span></p>
+                <p className="flow-root px-4 py-2.5 break-words whitespace-pre-line"><Emojis text={s.text} /><span className="float-right mt-2 ml-3 text-[0.68rem] leading-none text-on-brand/80">{s.photo ? "Checking and sending…" : "Sending…"}</span></p>
               </div>
             </li>
           ))}
@@ -593,6 +536,7 @@ function Thread({ chat, onRows, onFollowing, say, staff }: { staff: boolean; say
         <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line bg-surface px-4 py-4 text-sm text-muted">
           <p>{info.shut}</p>
           {info.blocked && <BlockButton id={person.id} name={person.name} on />}
+          {info.noClass && <JoinClass />}
           {info.follow && !info.follow.mine && (
             <Button size="sm" disabled={following.pending} onClick={() => following.run(() => follow({ id: person.id, on: true }), () => { active.current = Date.now(); setInfo((i) => ({ ...i, follow: i.follow?.theirs ? null : { mine: true, theirs: false }, shut: i.follow?.theirs ? "" : `You can chat as soon as ${name} follows you back.` })); })}>
               {info.follow.theirs ? "Follow back" : `Follow ${name}`}
@@ -687,7 +631,7 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
         <div ref={emojiRef} role="dialog" aria-label="Choose an emoji" className="absolute bottom-full left-3 z-20 mb-2 w-72 animate-[pop_160ms_ease-out] rounded-2xl border border-line bg-surface p-3 shadow-xl sm:w-80">
           <div className="mb-2.5 flex items-center justify-between gap-1 border-b border-line pb-2">
             <div className="flex gap-1">
-              {EMOJI_GROUPS.map((g, idx) => (
+              {CHAT_EMOJIS.map((g, idx) => (
                 <button
                   key={g.label}
                   type="button"
@@ -706,14 +650,14 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
             </button>
           </div>
           <div className="grid grid-cols-7 gap-1">
-            {EMOJI_GROUPS[emojiTab]!.items.map((emoji) => (
+            {CHAT_EMOJIS[emojiTab]!.items.map((emoji) => (
               <button
                 key={emoji}
                 type="button"
                 onClick={() => insertEmoji(emoji)}
                 className="grid size-9 cursor-pointer place-items-center rounded-xl text-xl transition-transform duration-120 hover:scale-125 hover:bg-sunken active:scale-95"
               >
-                {emoji}
+                <Emojis text={emoji} />
               </button>
             ))}
           </div>
@@ -789,7 +733,7 @@ function Composer({ name, lost, send, say, canTidy, ai: toAi }: { /** The one wh
 const Bubble = memo(function Bubble({ m, by, onPick, onLook }: { m: MessageView; by: string; onPick: (m: MessageView) => void; onLook: (image: PhotoView) => void }) {
   return (
     <div className={cx("group flex animate-[pop_200ms_ease-out] items-center gap-1", m.mine && "flex-row-reverse")}>
-      <div className={cx("max-w-[80%] overflow-hidden rounded-2xl text-[0.95rem] leading-relaxed", m.mine ? "rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand [&_a]:[--tint:rgb(255_255_255/0.2)]" : m.guest ? "rounded-bl-md bg-brand-soft text-ink" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
+      <div className={cx("max-w-[80%] overflow-hidden rounded-2xl text-[0.95rem] leading-relaxed", m.mine ? "on-colour rounded-br-md bg-brand text-on-brand [&_a]:text-on-brand [&_strong]:text-on-brand [&_a]:[--tint:rgb(255_255_255/0.2)]" : m.guest ? "rounded-bl-md bg-brand-soft text-ink" : "rounded-bl-md border border-line/80 bg-surface text-ink")}>
         {m.image && <button type="button" aria-label={`Open the photo from ${by}`} onClick={() => onLook(m.image!)} className="block w-full cursor-zoom-in"><Shot src={photoAt(m.image)} image={m.image} alt={`Photo from ${by}`} /></button>}
         <p className="flow-root px-4 py-2.5 break-words whitespace-pre-line">
         {m.guest && <span className="mb-0.5 flex items-center gap-2 text-sm font-semibold">Aethria<AethriaBadge size="sm" /></span>}

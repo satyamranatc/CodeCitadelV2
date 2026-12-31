@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AvatarZoom } from "@/components/avatar-zoom";
 import { EditBio, EditPicksHeading, Feed, FollowButton, FollowStat, PauseButton, RemoveMemberButton } from "@/components/community";
+import { Emojis } from "@/components/community-emoji";
 import { MessageCircle, TrendUp } from "@/components/icons";
 import { BlockButton } from "@/components/messenger";
 import { PhotoPicker } from "@/components/office-forms";
@@ -51,7 +52,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           </dl>
         </div>
         <h1 className="mt-5 flex flex-wrap items-center gap-2.5 text-xl"><span className="min-w-0 wrap-anywhere">{p.name}</span>{p.ai ? <AethriaBadge /> : <RoleBadge role={p.role} />}</h1>
-        {p.bio ? <p className="prose-text mt-1">{p.bio}</p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. {isStaff(user) ? "Tell people what you do." : "Tell people what you’re learning."}</p>}
+        {p.bio ? <p className="prose-text mt-1"><Emojis text={p.bio} /></p> : p.isMe && <p className="mt-1 text-muted">You have no bio yet. {isStaff(user) ? "Tell people what you do." : "Tell people what you’re learning."}</p>}
         {p.ai && <div className="mt-3 flex justify-center rounded-3xl bg-brand-soft/60 pb-5"><AethriaMascot className="size-32" /></div>}
         <SocialLinksBar socials={p.socials} link={p.link} />
         <p className="mt-1.5 text-sm text-muted">Joined {fmtDate(p.since)}</p>

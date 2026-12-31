@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Block, ChatMessage, Member, Notice, Post, RateLimit, Reply, User, News } from "@/lib/models";
+import { Batch, Block, ChatMessage, Member, Notice, Post, RateLimit, Reply, User, News } from "@/lib/models";
 import { ARCHITECT_EMAIL } from "@/lib/admins";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
@@ -19,7 +19,9 @@ vi.mock("@/lib/session", () => { class AuthError extends Error {} return { AuthE
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
-const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
+/** Students write only once they are in a class, so each of them is put in one. */
+const klass = (id: string) => Batch.collection.insertOne({ name: "Python", code: id, teacherId: new Types.ObjectId(), students: [new Types.ObjectId(id)] } as never);
+const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; if (role === "student") await klass(String(u._id)); return { id: String(u._id), name, role } as ReadyUser; };
 const write = async (by: ReadyUser, text: string, kind = "talk") => { const p = (await Post.create({ author: by.id, text, code: "", kind, tags: [] } as object)) as unknown as { _id: Types.ObjectId }; await aethriaReads({ _id: p._id, author: by.id, text, code: "", kind: kind as "talk", tags: [] }); const now = (await Post.findById(p._id).lean())!; return { id: String(p._id), liked: now.likes.length > 0, count: now.replies, replies: (await Reply.find({ post: p._id }).lean()).map((r) => r.text) }; };
 const tell = async (u: ReadyUser, text: string) => { me = u; const r = await act.sendMessage({ id: bot, text }); await aethriaAnswers(u); return r; };
 let asha: ReadyUser, teacher: ReadyUser, bot = "";

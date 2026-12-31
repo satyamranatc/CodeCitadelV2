@@ -6,6 +6,7 @@ import type { LiveState } from "@/server/live";
 import { MessageCircle, X } from "./icons";
 import type { LiveClass } from "./live-dock-store";
 import { Avatar, cx } from "./ui";
+import { Words } from "./words";
 
 /** A teacher hears of a comment sooner. There is one of them, and a whole class of students. */
 const TEACHER_MS = 5000, STUDENT_MS = 10_000;
@@ -23,7 +24,7 @@ function Lines({ all, dark }: { all: Said[]; dark?: boolean }) {
     <ol ref={end} aria-live="polite" className={cx("space-y-2.5 overflow-y-auto overscroll-contain", dark ? "min-h-0 flex-1 p-3" : "max-h-[min(14rem,30dvh)] px-3.5 pb-3")}>{all.map((m) => (
       <li key={m.id} className="flex animate-[pop_260ms_ease-out] items-start gap-2.5 motion-reduce:animate-none">
         <Avatar name={m.name} className="size-7 text-xs" />
-        <p className="min-w-0 flex-1 text-sm leading-snug break-words"><span className={cx("font-semibold", dark ? "text-white" : "text-ink")}>{m.mine ? "You" : m.name.split(" ")[0]}</span> <span className={dark ? "text-white/85" : "text-ink"}>{m.text}</span></p>
+        <p className="min-w-0 flex-1 text-sm leading-snug break-words"><span className={cx("font-semibold", dark ? "text-white" : "text-ink")}>{m.mine ? "You" : m.name.split(" ")[0]}</span> <span className={dark ? "on-colour text-white/85" : "text-ink"}><Words text={m.text} /></span></p>
       </li>
     ))}</ol>
   );

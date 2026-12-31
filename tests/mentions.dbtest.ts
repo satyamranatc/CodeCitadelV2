@@ -49,6 +49,8 @@ beforeEach(async () => {
   post = String(((await Post.create({ author: ravi.id, text: "Closures are strange", code: "" } as object)) as unknown as PostDoc)._id);
   const _id = new Types.ObjectId(); room = String(_id);
   await Batch.collection.insertOne({ _id, name: "Python", code: room, teacherId: new Types.ObjectId(teacher.id), students: [asha, ravi].map((u) => new Types.ObjectId(u.id)), lectures: [] } as never);
+  // Dev is in another class: somebody in no class at all can't comment.
+  await Batch.collection.insertOne({ name: "Java", code: `${room}J`, teacherId: new Types.ObjectId(teacher.id), students: [new Types.ObjectId(dev.id)], lectures: [] } as never);
 });
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 

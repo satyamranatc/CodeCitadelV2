@@ -4,6 +4,7 @@ import Link from "@/components/link";
 import { CopyButton } from "@/components/client";
 import { InviteLink } from "@/components/invite";
 import { RichInline } from "@/components/community";
+import { Emojis } from "@/components/community-emoji";
 import { Planned } from "@/components/planned";
 import { PostFiles, PostLinks } from "@/components/post-files";
 import { SawClass } from "@/components/saw-class";
@@ -80,7 +81,7 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
                   </div>
                   {canTeach && <DeletePost classId={id} id={String(p._id)} />}
                 </div>
-                {titled && <h2 className="mb-1">{p.title}</h2>}
+                {titled && <h2 className="mb-1"><Emojis text={p.title} /></h2>}
                 <p className="prose-text"><RichInline text={p.message} mentions={p.mentions?.map(({ name, href }) => ({ name, href }))} /></p>
                 {p.files?.length ? <PostFiles classId={id} files={p.files.map(({ id, kind, name, title, bytes, width, height }) => ({ id, kind, name, title, bytes, width, height }))} /> : null}
                 <PostLinks links={cardsOf(p)} />

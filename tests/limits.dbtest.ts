@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Lab, Post, Solve, User } from "@/lib/models";
+import { Batch, Lab, Post, Solve, User } from "@/lib/models";
 import { AI_A_DAY, aiDay } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
@@ -23,7 +23,9 @@ if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Er
 process.env.MONGODB_URI = uri;
 
 const DAY = 86_400_000, good = "Today I learnt how loops work in Python and wrote one";
-const make = async () => { const u = (await User.create({ name: "Asha", email: `${new Types.ObjectId()}@example.com`, role: "student", isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name: "Asha", role: "student" } as ReadyUser; };
+/** Students write only once they are in a class, so each of them is put in one. */
+const klass = (id: string) => Batch.collection.insertOne({ name: "Python", code: id, teacherId: new Types.ObjectId(), students: [new Types.ObjectId(id)] } as never);
+const make = async () => { const u = (await User.create({ name: "Asha", email: `${new Types.ObjectId()}@example.com`, role: "student", isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; await klass(String(u._id)); return { id: String(u._id), name: "Asha", role: "student" } as ReadyUser; };
 const later = async (ms: number, f: () => Promise<void>) => { vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + ms }); try { await f(); } finally { vi.useRealTimers(); } };
 beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.dropDatabase(); });
 beforeEach(async () => { me = await make(); verdict = null; });

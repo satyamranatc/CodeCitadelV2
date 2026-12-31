@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Block, CallbackRequest, Notice, Post, User } from "@/lib/models";
+import { Batch, Block, CallbackRequest, Notice, Post, User } from "@/lib/models";
 import { can, isStaffRole, type Permission } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
@@ -27,7 +27,9 @@ const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitad
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
 
-const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
+/** Students write only once they are in a class, so each of them is put in one. */
+const klass = (id: string) => Batch.collection.insertOne({ name: "Python", code: id, teacherId: new Types.ObjectId(), students: [new Types.ObjectId(id)] } as never);
+const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; if (role === "student") await klass(String(u._id)); return { id: String(u._id), name, role } as ReadyUser; };
 const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
 const write = async (u: ReadyUser, text: string, extra: object = {}) => { const r = await as(u, () => act.createPost({ text, ...extra })); if (!r.ok) throw new Error(r.message); return r.data!; };
 const pass = (u: ReadyUser, id: string, on = true) => as(u, () => act.repost({ id, on }));

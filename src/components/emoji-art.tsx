@@ -1,0 +1,24 @@
+import type { ReactNode } from "react";
+import type { OwnArt } from "@/lib/community-emojis";
+import { Face } from "./roadmap-art";
+
+/** Emojis that no character of the roadmap could stand for, drawn like them: flat, in our colours, most with a small face. Shapes stay bold, because in a post they are only as tall as a line. */
+const B = "fill-brand", S = "fill-brand-strong", M = "fill-brand-mid", P = "fill-brand-pale", G = "fill-gold-mark", ROSE = "fill-[#f0447c]";
+const medal = (disc: string, ring: string) => <><path d="M24 8h18l10 28-15 7z" className={B} /><path d="M72 8H54L44 36l15 7z" className={S} /><g className="squash"><circle cx="48" cy="60" r="27" className={disc} /><circle cx="48" cy="60" r="20.500" strokeWidth="3" className={`fill-none ${ring}`} /><Face x={48} y={57} dark /></g></>;
+const ART: Record<OwnArt, ReactNode> = {
+  lock: <><path d="M31 46V32a17 17 0 0 1 34 0v14" strokeWidth="9" strokeLinecap="round" className="fill-none stroke-brand-strong" /><g className="squash"><rect x="17" y="42" width="62" height="42" rx="12" className={G} /><Face x={48} y={60} dark /></g></>,
+  shield: <g className="beat"><path d="M48 9 82 21v24c0 20-14 34-34 42C28 79 14 65 14 45V21z" className={B} /><path d="M48 9 82 21v24c0 20-14 34-34 42z" className={S} /><Face x={48} y={43} /></g>,
+  fire: <g className="squash"><path d="M52 6c3 16 29 26 29 51 0 18-14 31-33 31S15 75 15 57c0-14 8-22 14-29 1 7 3 11 8 14 0-15 4-27 15-36z" className="fill-[#f97316]" /><path d="M49 42c10 9 16 15 16 26 0 10-7 17-17 17s-17-7-17-17c0-10 7-17 18-26z" className={G} /><Face x={48} y={67} dark /></g>,
+  bulb: <g className="beat"><path d="M48 7a29 29 0 0 1 17 52.500c-3 2.500-4 5-4 9H35c0-4-1-6.500-4-9A29 29 0 0 1 48 7z" className={G} /><rect x="35" y="71" width="26" height="8" rx="4" className={S} /><rect x="39" y="82" width="18" height="7" rx="3.500" className={B} /><Face x={48} y={35} dark /></g>,
+  heart: <g className="beat"><path d="M48 86C22 67 9 52 9 35a20.500 20.500 0 0 1 39-9 20.500 20.500 0 0 1 39 9c0 17-13 32-39 51z" className={ROSE} /><Face x={48} y={44} /></g>,
+  star: <g className="tip"><path d="M48 13 58.300 34.800 82.200 37.900 64.600 54.400 69.200 78.100 48 66.500 26.800 78.100 31.400 54.400 13.800 37.900 37.700 34.800z" strokeWidth="9" strokeLinejoin="round" className="fill-gold-mark stroke-gold-mark" /><Face x={48} y={47} dark /></g>,
+  party: <><g className="tilt"><path d="M12 86 32 36l30 30z" strokeWidth="6" strokeLinejoin="round" className="fill-brand stroke-brand" /><path d="m25 54 21 18M18 71l10 9" strokeWidth="5" strokeLinecap="round" className="fill-none stroke-gold-mark" /></g><path d="M49 42c-3-12 5-15 3-28M60 52c10 3 13-6 25-3" strokeWidth="5.500" strokeLinecap="round" className={`fill-none stroke-[#f0447c]`} /><g className={G}><circle cx="34" cy="17" r="6" /><circle cx="83" cy="68" r="6" /></g><circle cx="69" cy="32" r="6.500" className={M} /><path d="m80 8 3.500 7.500L91 19l-7.500 3.500L80 30l-3.500-7.500L69 19l7.500-3.500z" className={G} /></>,
+  check: <g className="beat"><circle cx="48" cy="48" r="39" className="fill-[#0f9f6e]" /><path d="m29 49 13 13 26-28" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" className="fill-none stroke-white" /></g>,
+  thumb: <g className="tip"><rect x="8" y="42" width="20" height="43" rx="7" className={S} /><path d="M33 45 45 14c2-6 15-5 15 6 0 7-2 12-4 17h20a10 10 0 0 1 10 12l-6 27a11 11 0 0 1-11 9H43a10 10 0 0 1-10-10z" className={G} /><Face x={58} y={57} dark /></g>,
+  clap: <><g className="tilt"><g transform="rotate(-30 38 60)"><rect x="23" y="28" width="31" height="48" rx="15.500" className="fill-[#c77d17]" /><rect x="22" y="69" width="33" height="16" rx="6" className={S} /></g><g transform="rotate(16 58 60)"><rect x="33" y="44" width="22" height="13" rx="6.500" transform="rotate(24 44 50)" className={G} /><rect x="41" y="25" width="34" height="50" rx="17" className={G} /><rect x="40" y="69" width="36" height="16" rx="6" className={B} /><Face x={58} y={45} dark /></g></g><path d="M41 6l3 10M59 3l-1 10M22 12l7 8" strokeWidth="5" strokeLinecap="round" className="fill-none stroke-[#f0447c]" /></>,
+  crown: <g className="hop"><path d="M13 30l20 14 15-28 15 28 20-14-8 40H21z" strokeWidth="7" strokeLinejoin="round" className="fill-gold-mark stroke-gold-mark" /><rect x="17" y="73" width="62" height="12" rx="6" className={B} /><g className={ROSE}><circle cx="13" cy="26" r="6" /><circle cx="83" cy="26" r="6" /></g><circle cx="48" cy="12" r="6.500" className={M} /><Face x={48} y={53} dark /></g>,
+  gold: medal(G, "stroke-white/60"),
+  silver: medal("fill-[#b9c4d6]", "stroke-white/70"),
+  bronze: medal("fill-[#d58d52]", "stroke-white/50"),
+};
+export const OwnEmojiArt = ({ name }: { name: OwnArt }) => <svg viewBox="0 0 96 96" className="looks size-full" data-trick={name} aria-hidden>{name === "shield" || name === "check" ? null : <ellipse cx="48" cy="90" rx="28" ry="3.500" className={`${P} opacity-60`} />}{ART[name]}</svg>;

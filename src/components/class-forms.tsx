@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addStudent, createClass, joinClass, updateClass } from "@/server/actions/classes";
 import { Modal, useAction } from "./client";
-import { Button, Check, Field } from "./ui";
+import { Button, Check, Field, Panel } from "./ui";
 
 type Option = { id: string; name: string };
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -19,6 +19,11 @@ export function JoinClass({ variant }: { variant?: "secondary" }) {
     )}</Modal>
   );
 }
+
+/** Stands where the post box would be, for a student who is in no class yet. */
+export const JoinToPost = ({ className }: { className?: string }) => (
+  <Panel className={className}><div className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 sm:p-5"><p className="min-w-52 flex-1 text-muted"><span className="block font-semibold text-ink">Join a class to post and comment</span>You can read everything here. Ask your teacher for the class code.</p><JoinClass /></div></Panel>
+);
 
 interface ClassValues { name: string; section: string; room: string; description: string; subjectId: string; teacherId?: string }
 type Ready = { key: string; name: string; days: number };

@@ -27,6 +27,7 @@ import { around, feed, inExam } from "@/server/community";
 import { studentHome, teacherHome } from "@/server/dashboard";
 import { insightsFor, studentCards } from "@/server/home";
 import { maybeRefreshHourlyNews, newsOfTheHour } from "@/server/news";
+import { needsClass } from "@/server/once";
 import { readyPlans } from "@/server/plan";
 import { studentBoard, teacherNext } from "@/server/student-home";
 import { examsTaught } from "@/server/taught";
@@ -58,10 +59,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
 async function StudentHome({ user }: { user: ReadyUser }) {
   // The community part doesn't need the classes, so all sections load side by side.
-  const [[closed, first, member], [home, board, cards], hourlyNews] = await Promise.all([
+  const [[closed, first, member], [home, board, cards], hourlyNews, noClass] = await Promise.all([
     inExam(user).then((closed) => Promise.all([closed, closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)] as const)),
     studentHome(user).then((home) => Promise.all([home, today(home.classes).then((now) => studentBoard(user, home, now)), studentCards(user, home)] as const)),
     newsOfTheHour(),
+    needsClass(user),
   ]), { classes, marked } = home;
   after(() => maybeRefreshHourlyNews());
   const marks = marked.length ? { average: marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length, of: marked.length } : null;
@@ -93,7 +95,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
         <div className={`min-w-0 lg:col-start-1 ${classes.length ? "mt-5" : "lg:row-span-2 lg:row-start-1"}`}>
           <h2 className="mb-4">What&rsquo;s new</h2>
           {closed && <p className="mb-4 rounded-2xl border border-line bg-surface px-5 py-4">Community posts come back as soon as you submit your exam.</p>}
-          <Feed first={first} query={{ tab: "all" }} name={user.name} photo={user.photo} canPost={!closed && !member?.paused} cards={news.map((c) => ({ key: c.key, node: <FeedCard card={c} /> }))} empty={<Empty title="Start the conversation">Share something you built, a doubt you solved or a photo from class.</Empty>} />
+          <Feed first={first} query={{ tab: "all" }} name={user.name} photo={user.photo} canPost={!closed && !member?.paused && !noClass} cards={news.map((c) => ({ key: c.key, node: <FeedCard card={c} /> }))} empty={<Empty title="Start the conversation">Share something you built, a doubt you solved or a photo from class.</Empty>} />
         </div>
       </div>
     </>

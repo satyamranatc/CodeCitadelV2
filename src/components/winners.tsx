@@ -1,16 +1,17 @@
 import { plural } from "@/lib/format";
 import type { Winner } from "@/server/leaderboard";
+import { CustomEmoji } from "./community-emoji";
 import { colorOf } from "./cover";
 import Link from "./link";
 import { Avatar, cx, Panel } from "./ui";
 
 /** Everyone's little sign, by place. The first three get what a podium gives. */
-const SIGN = ["👑", "🥈", "🥉", "🚀", "🔥", "⚡", "🌟", "🎯", "💡", "🌱"];
+const SIGN = ["crown", "silver", "bronze", "rocket", "fire", "bolt", "star", "target", "bulb", "plant"];
 const first = (name: string) => name.split(" ")[0]!;
 /** A face in its owner's own colour, the same one their posts have. */
 function Face({ w, me, className, sign, small }: { w: Winner; me: boolean; className: string; sign: string; small?: boolean }) {
   const tint = colorOf(w.id);
-  return <span className={cx("relative inline-block rounded-full transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105", small ? "p-0.5" : "p-[3px]")} style={{ background: `linear-gradient(140deg, ${tint}, color-mix(in oklab, ${tint} 35%, #fcd34d))` }}><span className="block rounded-full border-2 border-surface"><Avatar name={w.name} photo={w.photo} className={className} /></span><span aria-hidden className={cx("absolute grid place-items-center rounded-full border border-line bg-surface leading-none shadow-xs", small ? "-right-1 -bottom-1 size-4.5 text-[0.625rem]" : "-right-1.5 -bottom-1 size-6 text-sm")}>{sign}</span>{me && <span className="sr-only"> (you)</span>}</span>;
+  return <span className={cx("relative inline-block rounded-full transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105", small ? "p-0.5" : "p-[3px]")} style={{ background: `linear-gradient(140deg, ${tint}, color-mix(in oklab, ${tint} 35%, #fcd34d))` }}><span className="block rounded-full border-2 border-surface"><Avatar name={w.name} photo={w.photo} className={className} /></span><span aria-hidden className={cx("absolute grid place-items-center rounded-full border border-line bg-surface leading-none shadow-xs", small ? "-right-1 -bottom-1 size-4.5" : "-right-1.5 -bottom-1 size-6")}><CustomEmoji code={sign} className={small ? "size-3.5" : "size-4.5"} /></span>{me && <span className="sr-only"> (you)</span>}</span>;
 }
 const where = (w: Winner, me: string) => (w.id === me ? "/results" : `/community/people/${w.id}`);
 

@@ -35,6 +35,8 @@ export interface Unlock {
   until: number;
   /** When this was worked out, so a copy kept in a browser knows its age. */
   at: number;
+  /** Locked, and in no class yet, so they can't post to open it. */
+  noClass?: true;
 }
 /**
  * When the next post is due, from the times of somebody's counted posts, in any order. `from` is time they have without
@@ -102,7 +104,7 @@ export const SAME = 0.8;
 /* ---- What is locked ---- */
 /** What a locked tool is called, by its address. Classes, live class, exams, results, the community, messages, the timetable and settings are never here. */
 export const LOCKED: [href: string, name: string][] = [
-  ["/labs", "Labs"], ["/problems", "Practice"], ["/data-lab", "Data labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/javascript", "JavaScript practice"], ["/leaderboard", "Leaderboard"],
+  ["/labs", "Labs"], ["/problems", "Practice"], ["/data-lab", "Data labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/javascript", "JavaScript practice"], ["/react", "React practice"], ["/leaderboard", "Leaderboard"],
   ["/learn", "Courses"], ["/course", "Courses"], ["/roadmap", "Roadmap"], ["/projects", "Project ideas"], ["/communication", "Communication"],
 ];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
@@ -111,6 +113,8 @@ export const RULE = "Every good post is worth 56 hours, and posts add up: two gi
 export const offerAt = (now: number) => `Post once and it opens right away. Your next post is then due by ${untilLabel(lockAt(dueFrom([now])), now)}.`;
 /** Shown in place of the joke to someone who can't post, so nobody is asked for what they can't do. */
 export const PAUSED = "A teacher has paused your posting. Talk to them, and once you can post again this opens too.";
+/** The same for a student who is in no class yet. */
+export const NO_CLASS = ["🎒", "Your class comes first", "Join a class with the code from your teacher. Then one post in the community opens this again."] as const;
 export const JOKES = [
   ["🙈", "{tool} is hiding from you", "It says you only visit when you need something. Post in the community and it will come out."],
   ["🔑", "Oops, the key is in the community", "One post opens the door. A doubt, a tiny win, even your weirdest bug will do."],

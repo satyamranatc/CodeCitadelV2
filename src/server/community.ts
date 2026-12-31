@@ -22,7 +22,7 @@ import { takesExams } from "@/lib/rbac";
 import type { ClassNews } from "./class-news";
 import type { RollAsk } from "./roll";
 import { groupMeta } from "./groups";
-import { classesOf, facesOf, memberOf } from "./once";
+import { classesOf, facesOf, joinFirst, memberOf, needsClass } from "./once";
 import { findExam, studentCanOpen } from "./exams";
 
 export const PAGE = 15;
@@ -102,6 +102,11 @@ export async function mayWrite(user: ReadyUser) {
   const [me] = await Promise.all([Member.findById(user.id).select("paused removed").lean<MemberDoc>(), refuseInExam(user)]);
   if (user.role === "student" && me?.removed) throw new UserError("You have been removed from the community by a teacher.");
   if (me?.paused) throw new UserError("A teacher has paused your posting. Talk to them about it.");
+}
+/** For what everyone gets to see: posts, comments, reposts and groups. Their own profile only asks `mayWrite`. */
+export async function mayPost(user: ReadyUser) {
+  await mayWrite(user);
+  if (await needsClass(user)) throw new UserError(joinFirst("post and comment"));
 }
 
 /** Counts are worked out in the database, so the lists of who liked, saved or reported never leave it. */

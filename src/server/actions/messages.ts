@@ -13,7 +13,8 @@ import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/type
 import { aethriaAnswers, aethriaJoinsChat } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
 import { keepMentions, kept as named } from "../mentions";
-import { ASKS, chatOf, chatWith, dropExpiredChats, findPeople, followGap, isAethria, lineOf, messagesShut, reachable } from "../messages";
+import { ASKS, chatOf, chatWith, dropExpiredChats, findPeople, followGap, isAethria, lineOf, messagesShut, NEEDS_CLASS, reachable } from "../messages";
+import { needsClass } from "../once";
 import { dropOldChatPhotos, forgetChatPhotos, keepChatPhoto } from "../chat-photos";
 import { checkChatPhoto, refuseBadWords } from "../moderate";
 import { push } from "../push";
@@ -32,10 +33,11 @@ export async function sendMessage(input: unknown) {
     if (to === user.id) throw new UserError("You can't write to yourself.");
     refuseBadWords(text);
     // Asked together, so a message waits for the slowest of these instead of all of them in turn.
-    const [other, apart, them] = await Promise.all([
-      reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>(),
+    const [other, apart, them, noClass] = await Promise.all([
+      reachable(to), apartFrom(user.id), Member.findById(to).select("removed").lean<{ removed?: boolean }>(), needsClass(user),
       mayWrite(user), rateLimit("dm", user.id, 30, 60), rateLimit("dm-day", user.id, 600, 86_400),
     ]);
+    if (noClass) throw new UserError(NEEDS_CLASS);
     // The same words whether they blocked you or left, so nobody learns from this that they were blocked.
     if (!other || apart.includes(to) || (them?.removed && roleOf(other) === "student")) throw new UserError("You can't message this person.");
     if (await followGap(user, other)) throw new UserError(`You can chat once you and ${other.name.split(" ")[0]} follow each other.`);
@@ -109,6 +111,8 @@ export async function searchPeople(input: unknown) {
   return run([], z.object({ words: z.string().trim().min(2).max(60) }), input, async ({ words }, user) => {
     await refuseShut(user);
     await rateLimit("people", user.id, 60, 60);
+    // The names of our students and teachers aren't for someone who only signed up.
+    if (await needsClass(user)) throw new UserError(NEEDS_CLASS);
     return { data: await findPeople(user, words) };
   });
 }

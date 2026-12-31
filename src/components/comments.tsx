@@ -83,7 +83,7 @@ function React({ now, change }: { now: Reacted; change: (next: Reacted) => void 
   );
 }
 
-function Comment({ c, answers = 0, inner, onAnswer, onGone, onReported }: { c: ReplyView; /** How many go with it when it is deleted. */ answers?: number; /** An answer to a comment, drawn a little smaller. */ inner?: boolean; onAnswer: () => void; onGone: () => void; onReported: () => void }) {
+function Comment({ c, answers = 0, inner, onAnswer, onGone, onReported }: { c: ReplyView; /** How many go with it when it is deleted. */ answers?: number; /** An answer to a comment, drawn a little smaller. */ inner?: boolean; /** Without it, they can only read. */ onAnswer?: () => void; onGone: () => void; onReported: () => void }) {
   const { pending, run } = useAction(), [menu, setMenu] = useState(false);
   const [now, change] = useInstant(c.reacted, (next) => reactTo({ id: c.id, kind: next.mine })), { list, total } = summary(now.counts);
   const item = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left font-medium hover:bg-sunken disabled:opacity-55 [&_svg]:size-5";
@@ -99,8 +99,8 @@ function Comment({ c, answers = 0, inner, onAnswer, onGone, onReported }: { c: R
             <button className={item} disabled={pending || c.reported} onClick={() => run(() => report({ id: c.id, what: "reply" }), () => { setMenu(false); onReported(); })}><Flag aria-hidden />{c.reported ? "You've reported this" : "Report to a teacher"}</button>
           </Modal>
         </div>
-        <div className="mt-0.5 flex items-center gap-0.5 pl-1.5"><React now={now} change={change} /><button type="button" onClick={onAnswer} aria-label={`Reply to ${c.author.name}`} className={cx(small, "text-muted hover:text-ink")}>Reply</button>
-          {total > (now.mine ? 1 : 0) && <span role="img" aria-label={list.map((k) => `${now.counts[k]} ${REACTIONS[k][1]}`).join(", ")} title={list.map((k) => `${REACTIONS[k][0]} ${now.counts[k]}`).join("  ")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-2 pl-1.5 text-sm text-muted"><span aria-hidden className="inline-flex items-center gap-0.5 leading-none">{list.slice(0, 3).map((k) => <ReactionMark key={k} kind={k} size="sm" />)}</span><span className="num font-medium">{total}</span></span>}
+        <div className="mt-0.5 flex items-center gap-0.5 pl-1.5"><React now={now} change={change} />{onAnswer && <button type="button" onClick={onAnswer} aria-label={`Reply to ${c.author.name}`} className={cx(small, "text-muted hover:text-ink")}>Reply</button>}
+          {total > (now.mine ? 1 : 0) && <span role="img" aria-label={list.map((k) => `${now.counts[k]} ${REACTIONS[k][1]}`).join(", ")} title={list.map((k) => `${REACTIONS[k][1]} ${now.counts[k]}`).join(", ")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-2 pl-1.5 text-sm text-muted"><span aria-hidden className="inline-flex items-center gap-0.5 leading-none">{list.slice(0, 3).map((k) => <ReactionMark key={k} kind={k} size="sm" />)}</span><span className="num font-medium">{total}</span></span>}
         </div>
       </div>
     </div>
@@ -128,7 +128,7 @@ export function Comments({ postId, name, photo, first, canWrite }: { postId: str
     if (all && callsAethria(text)) { if (answers) setWhole((w) => [...new Set([...w, answers.under ?? answers.id])]); void asked({ where: "post", id: postId, from: all[0]?.id, then: ({ replies }) => replies && setList((l) => joinComments(l, replies)) }); }
   });
   const of = (c: ReplyView, top: string) => ({
-    c, onAnswer: () => { setWhole((w) => [...new Set([...w, top])]); setTo({ top, c }); },
+    c, onAnswer: canWrite ? () => { setWhole((w) => [...new Set([...w, top])]); setTo({ top, c }); } : undefined,
     onGone: () => { setList((l) => l.filter((r) => r.id !== c.id && r.under !== c.id)); setTo((t) => (t?.c.id === c.id || t?.top === c.id ? null : t)); },
     onReported: () => setList((l) => l.map((r) => (r.id === c.id ? { ...r, reported: true } : r))),
   });
@@ -136,7 +136,7 @@ export function Comments({ postId, name, photo, first, canWrite }: { postId: str
     <Panel className="p-4 max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 sm:p-5">
       <h2 id="comments" className="mb-3.5 scroll-mt-24 text-base!">Comments{list.length + early.count > 0 && <span className="num ml-2 font-normal text-muted">{list.length + early.count}</span>}</h2>
       {canWrite && <div className="flex items-start gap-2.5"><Avatar name={name} photo={photo} className="mt-1 size-9 text-sm" /><Write label="Write a comment" placeholder="Write a comment, @ to name someone" sending={pending && !to} onSend={send} /></div>}
-      {!list.length && !early.more && <p className="pt-5 pb-1 text-center text-muted">No comments yet. Yours can be the first.</p>}
+      {!list.length && !early.more && <p className="pt-5 pb-1 text-center text-muted">No comments yet.{canWrite && " Yours can be the first."}</p>}
       {early.more && <button type="button" disabled={early.busy} onClick={() => void earlier()} className={cx(small, "mt-4 -ml-2 text-brand-strong hover:underline disabled:opacity-55")}>{early.busy ? "Loading" : "Show earlier comments"}</button>}
       <ul className="mt-5 space-y-4 empty:hidden">{threads(list).map(({ top, answers }) => {
         const wait = whole.includes(top.id) || answers.length <= FEW + 1 ? 0 : answers.length - FEW, here = to?.top === top.id ? to.c : null;

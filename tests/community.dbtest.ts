@@ -31,8 +31,11 @@ const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitad
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
 
+/** Students write only once they are in a class, so each of them is put in one. */
+const klass = (id: string) => Batch.collection.insertOne({ name: "Python", code: id, teacherId: new Types.ObjectId(), students: [new Types.ObjectId(id)] } as never);
 const make = async (role: Role) => {
   const u = (await User.create({ name: role, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId };
+  if (role === "student") await klass(String(u._id));
   return { id: String(u._id), name: role, role } as ReadyUser;
 };
 const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };

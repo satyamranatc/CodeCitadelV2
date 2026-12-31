@@ -3,6 +3,7 @@ import { ChevronRight } from "@/components/icons";
 import Link from "@/components/link";
 import { RoadArt } from "@/components/roadmap-art";
 import { Seen } from "@/components/community";
+import { Emojis } from "@/components/community-emoji";
 import { Avatar, cx, Empty, List, PageHeader } from "@/components/ui";
 import { fmtAgo } from "@/lib/format";
 import { activity, openCommunity } from "@/server/community";
@@ -29,7 +30,7 @@ export default async function Activity() {
                   <Link href={profileHref} className="pointer-events-auto relative z-10 font-semibold hover:text-brand-strong hover:underline">{r.from.name}</Link>{" "}
                   <span className="font-normal">{action}</span>
                 </span>
-                {r.text && <span className="block text-sm text-muted"><span className={r.kind === "reply" || r.kind === "mention" ? "line-clamp-2" : "line-clamp-1"}>{r.kind === "reply" || r.kind === "mention" ? <>&ldquo;{r.text}&rdquo;</> : r.text}</span></span>}
+                {r.text && <span className="block text-sm text-muted"><span className={r.kind === "reply" || r.kind === "mention" ? "line-clamp-2" : "line-clamp-1"}>{r.kind === "reply" || r.kind === "mention" ? <>&ldquo;<Emojis text={r.text} />&rdquo;</> : <Emojis text={r.text} />}</span></span>}
               </span>
               <span className="shrink-0 text-right"><span className={cx("text-sm", r.isNew ? "font-semibold text-brand-strong" : "text-muted")}>{fmtAgo(r.at)}</span></span>
               <ChevronRight aria-hidden className="size-4.5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand max-sm:hidden" />

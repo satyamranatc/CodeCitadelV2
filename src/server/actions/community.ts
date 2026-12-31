@@ -28,7 +28,7 @@ import { cloudPhotos, dropMedia, putPhoto, readyVideo } from "@/lib/cloud-photos
 import { mayPostIn } from "../groups";
 import { forgetMentions, keepMentions, kept as named, tellMentioned } from "../mentions";
 import { push } from "../push";
-import { apartFrom, canModerate, commentsOf, mayDelete, mayWrite, onePost, repliesTo } from "../community";
+import { apartFrom, canModerate, commentsOf, mayDelete, mayPost, mayWrite, onePost, repliesTo } from "../community";
 
 const refresh = () => revalidatePath("/community", "layout");
 /** Photos share the free 512 MB database with everything else, so together they may use about 240 MB. */
@@ -74,7 +74,7 @@ async function dropImage(image: PostDoc["image"] | undefined) {
 /** Before a video: where the browser may send it. It goes straight to Cloudinary, and nobody can see it until it is posted. */
 export async function startVideo() {
   return run([], z.object({}), {}, async (_, user) => {
-    await mayWrite(user);
+    await mayPost(user);
     await rateLimit("video", user.id, 8, 86_400);
     return { data: await placeForVideo(user.id) };
   });
@@ -123,7 +123,7 @@ export async function createPost(input: unknown) {
     }
     const original = quote ? await toPassOn(quote, user) : null;
     if (original && !text) throw new UserError("Add your words, or choose Repost to share it as it is.");
-    await mayWrite(user);
+    await mayPost(user);
     if (user.role !== "fellowship") await rateLimit("post", user.id, 12, 3600);
     if (group && !(await mayPostIn(group, user))) throw new UserError("Join this group first, then post in it.");
     const tags = [...new Set([...tagsIn(text), ...extraTags.map(cleanTag).filter((t) => t.length >= 2)])].slice(0, 10);
@@ -224,7 +224,7 @@ async function setMark(input: unknown, field: "likes" | "saves") {
   });
 }
 /** Whether a comment from them would be new and welcome: on somebody else's post, where they haven't written yet, and only from somebody who may write now. */
-const mayAddWords = async (post: PostDoc, user: ReadyUser) => String(post.author) !== user.id && !(await Reply.exists({ post: post._id, author: user.id })) && !(await apartFrom(user.id)).includes(String(post.author)) && mayWrite(user).then(() => true, () => false);
+const mayAddWords = async (post: PostDoc, user: ReadyUser) => String(post.author) !== user.id && !(await Reply.exists({ post: post._id, author: user.id })) && !(await apartFrom(user.id)).includes(String(post.author)) && mayPost(user).then(() => true, () => false);
 /** The post somebody wants to pass on. Passing on a repost passes on what is inside it, so credit always stays with the writer. */
 async function toPassOn(id: string, user: ReadyUser) {
   const found = await Post.findById(id).select("author repost plain text").lean<PostDoc>(), post = found?.plain ? await Post.findById(found.repost).select("author text").lean<PostDoc>() : found;
@@ -239,7 +239,7 @@ export async function repost(input: unknown) {
       refresh(); return { message: "Repost removed" };
     }
     const post = await toPassOn(id, user), key = { author: user.id, plain: true, repost: post._id };
-    await mayWrite(user);
+    await mayPost(user);
     await rateLimit("repost", user.id, 30, 3600);
     // Written in one step, so pressing twice can't make two.
     if ((await Post.updateOne(key as object, { $setOnInsert: { text: "", code: "", tags: [], kind: "talk", checkedAt: new Date() } }, { upsert: true })).upsertedCount) {
@@ -263,7 +263,7 @@ export async function reactTo(input: unknown) {
 
 export async function replyTo(input: unknown) {
   return run([], z.object({ id: zId, text: zText(600, "Your comment"), /** The comment being answered. */ to: zId.optional(), /** The first comment on the screen. The phone app sends none and gets them all. */ from: zId.optional(), mentions: zMentions }), input, async ({ id, text, to, from, mentions }, user) => {
-    await mayWrite(user);
+    await mayPost(user);
     await rateLimit("reply", user.id, 40, 3600);
     await checkPost(user, { texts: [text], kind: "reply" });
     const [found, asked] = await Promise.all([Post.findById(id).select("author").lean<PostDoc>(), to ? Reply.findOne({ _id: to, post: id }).select("author under").lean<ReplyDoc>() : null]), kept = user.role === "student" ? await apartFrom(user.id) : [], apart = found && kept.includes(String(found.author));

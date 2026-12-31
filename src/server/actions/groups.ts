@@ -7,7 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { roleOf } from "@/lib/admins";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { GroupDoc, UserDoc } from "@/lib/types";
-import { mayWrite } from "../community";
+import { mayPost } from "../community";
 import { checkPost } from "../moderate";
 
 const OWN = 3, ALL = 60;
@@ -17,7 +17,7 @@ const alike = (name: string) => ({ name: { $regex: `^${name.replace(/[.*+?^${}()
 
 export async function createGroup(input: unknown) {
   return run([], z.object(fields), input, async ({ name, about }, user) => {
-    await mayWrite(user);
+    await mayPost(user);
     await rateLimit("group", user.id, 6, 86_400);
     if (!isStaff(user) && (await Group.countDocuments({ owner: user.id })) >= OWN) throw new UserError(`You can run ${OWN} groups at a time.`);
     if ((await Group.estimatedDocumentCount()) >= ALL) throw new UserError("There are a lot of groups already. Join one of those.");
@@ -36,7 +36,7 @@ async function managed(id: string, user: ReadyUser) {
 }
 export async function editGroup(input: unknown) {
   return run([], z.object({ id: zId, ...fields }), input, async ({ id, name, about }, user) => {
-    await mayWrite(user);
+    await mayPost(user);
     await managed(id, user);
     if (await Group.exists({ ...alike(name), _id: { $ne: id } })) throw new UserError("Another group has that name.");
     await checkPost(user, { texts: [`A group in the community called "${name}".`, about], own: name });

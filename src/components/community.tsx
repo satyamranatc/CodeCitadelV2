@@ -24,7 +24,7 @@ import { closeReport } from "@/server/actions/messages";
 import { asked } from "./aethria-call";
 import { colorOf, Rampart } from "./cover";
 import { AethriaBadge } from "./role-badge";
-import { CommunityEmojiPicker, CustomEmoji } from "./community-emoji";
+import { CommunityEmojiPicker, CustomEmoji, Emojis } from "./community-emoji";
 import { ActionButton, CodeInput, isOldPage, Modal, useAction, useInstant } from "./client";
 import Link from "./link";
 import { MentionBox } from "./mention-box";
@@ -37,7 +37,7 @@ import { roleLabel } from "@/lib/rbac";
 export const RoleMark = ({ p: { role, ai } }: { p: Pick<Person, "role" | "ai"> }) => (ai ? <AethriaBadge size="sm" /> : role === "student" ? null : <Badge tone="brand">{roleLabel(role)}</Badge>);
 
 /** Links (named or bare), #topics, **bold** / *bold*, ==highlight==, and `inline code` render cleanly as pure React nodes (never raw HTML). */
-const Named = ({ text, all }: { text: string; all?: Mention[] }) => cutAt(text, all).map((p, i) => (typeof p === "string" ? p : <Link key={i} href={p.href} className="name-tag font-medium hover:underline">@{p.name}</Link>));
+const Named = ({ text, all }: { text: string; all?: Mention[] }) => cutAt(text, all).map((p, i) => (typeof p === "string" ? <Emojis key={i} text={p} /> : <Link key={i} href={p.href} className="name-tag font-medium hover:underline">@{p.name}</Link>));
 export function RichInline({ text, mentions }: { text: string; /** Who and what is named in it. */ mentions?: Mention[] }) {
   const tokens = tokenizeInline(text);
   return (
@@ -49,7 +49,7 @@ export function RichInline({ text, mentions }: { text: string; /** Who and what 
         if (tok.type === "highlight") return <mark key={i} className="rounded-md bg-amber-200/90 px-1.5 py-0.5 font-semibold text-[#1e1b4b] ring-1 ring-amber-300/70 dark:bg-amber-400/25 dark:text-amber-100 dark:ring-amber-400/35"><Named text={tok.value} all={mentions} /></mark>;
         if (tok.type === "code") return <code key={i} className="rounded bg-sunken px-1.5 py-0.5 font-mono text-[0.9em] text-ink">{tok.value}</code>;
         if (tok.type === "emoji") return <CustomEmoji key={i} code={tok.code} className="mx-0.5 size-[1.35em]" />;
-        return <span key={i}><a href={tok.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline decoration-brand/45 underline-offset-4 hover:decoration-brand break-words">{tok.label}</a>{tok.tail}</span>;
+        return <span key={i}><a href={tok.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-medium text-brand-strong underline decoration-brand/45 underline-offset-4 hover:decoration-brand break-words"><Emojis text={tok.label} /></a>{tok.tail}</span>;
       })}
     </>
   );
@@ -761,7 +761,7 @@ function Quoted({ post }: { post: PostView }) {
   return (
     <Link href={`/community/${post.id}`} className="mx-4 mt-2 mb-2 block overflow-hidden rounded-2xl border border-line transition-colors hover:border-brand-mid hover:bg-brand-soft/30">
       <span className="flex items-center gap-2 px-3.5 pt-3 text-sm"><Avatar name={post.author.name} photo={post.author.photo} className="size-6 text-[0.625rem]" /><strong className="truncate font-semibold">{post.author.name}</strong><span className="shrink-0 text-muted">{fmtAgo(post.at)}</span></span>
-      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line">{post.reflection?.title ?? post.pick?.title ?? (plainWords(post.text) || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))}</span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
+      <span className="flex gap-3 px-3.5 pt-1.5 pb-3"><span className="line-clamp-4 min-w-0 flex-1 leading-snug break-words whitespace-pre-line"><Emojis text={post.reflection?.title ?? post.pick?.title ?? (plainWords(post.text, true) || (post.image ? (post.image.video ? "A video" : "A photo") : "Some code"))} /></span>{post.image && <Picture image={post.image} alt="" sizes="80px" className="size-20 shrink-0 rounded-xl object-cover" />}</span>
       {post.code && <span className="block max-h-24 overflow-hidden bg-[#1e1b4b] px-3.5 py-2.5 font-mono text-sm leading-relaxed whitespace-pre text-[#e0e7ff]">{post.code.slice(0, 300)}</span>}
     </Link>
   );
@@ -877,7 +877,7 @@ function Tile({ post: given }: { post: PostView }) {
         : post.code ? <pre className="size-full overflow-hidden bg-[#1e1b4b] p-3 font-mono text-[0.625rem] leading-relaxed text-[#e0e7ff] sm:text-xs">{post.code.slice(0, 400)}</pre>
         : post.reflection ? <span className="flex size-full flex-col items-center justify-center gap-1.5 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="text-sm font-semibold text-brand-strong">{(DOMAIN_META[post.reflection.domain] ?? IDEA).short}</span><span className="line-clamp-4">{post.reflection.title}</span></span>
         : post.pick ? <span className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base">{(() => { const I = PICK_ICON[post.pick.type]; return <I className="size-6 shrink-0 text-muted" aria-label={PICK[post.pick.type].name} />; })()}<span className="line-clamp-4">{post.pick.title}</span></span>
-        : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5">{plainWords(post.text)}</span></span>}
+        : <span className="grid size-full place-items-center p-3 text-center text-sm leading-snug font-semibold sm:p-5 sm:text-base"><span className="line-clamp-5"><Emojis text={plainWords(post.text, true)} /></span></span>}
       {post.image?.video && <span aria-hidden className="absolute top-2 left-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Play filled className="size-4" /></span>}
       {post.images && post.images.length > 1 && <span aria-label={`${post.images.length} photos`} className="num absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#020617]/65 px-2 py-0.5 text-xs font-semibold text-white"><Layers className="size-3.5" aria-hidden />{post.images.length}</span>}
       {given.plain && !(post.images && post.images.length > 1) && <span role="img" aria-label="Reposted" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-[#020617]/60 text-white"><Repeat className="size-4" /></span>}
@@ -922,7 +922,7 @@ export function Feed({ first, query, name, photo, role, canPost, start, lockedKi
 
 /* ---- People ---- */
 /** Circle DPs at the top ONLY for people the user follows. Clicking one filters the feed by that person; clicking again shows all posts. */
-export function PeopleRow({ me, following, selectedBy }: { me: { id: string; name: string; photo?: string }; following: (Person & { recent: boolean })[]; selectedBy?: string }) {
+export function PeopleRow({ me, following, selectedBy, canPost }: { canPost: boolean; me: { id: string; name: string; photo?: string }; following: (Person & { recent: boolean })[]; selectedBy?: string }) {
   if (!following.length) return null;
   return (
     <ul aria-label="People you follow" className="fade-x -mx-4 mb-5 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
@@ -933,7 +933,7 @@ export function PeopleRow({ me, following, selectedBy }: { me: { id: string; nam
           </span>
           <span className="mt-1.5 block truncate text-sm">You</span>
         </Link>
-        <button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="tap absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button>
+        {canPost && <button type="button" aria-label="Write a post" onClick={() => document.getElementById("write")?.focus()} className="tap absolute top-11 right-0.5 grid size-7 place-items-center rounded-full border-3 border-bg bg-brand text-on-brand transition-transform hover:scale-110"><Plus className="size-4" /></button>}
       </li>
       {following.map((p) => {
         const active = selectedBy === p.id;
@@ -971,7 +971,7 @@ export function RemoveMemberButton({ p }: { p: Profile }) {
 /** Every teacher by name, above what they have posted. */
 export const TeacherList = ({ list, me }: { list: (Person & { bio: string; followed: boolean })[]; me: string }) => (
   <section aria-label="All teachers" className="mb-6"><h2 className="mb-3 text-xl">All teachers <span className="num text-base font-normal text-muted">{list.length}</span></h2>
-    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{list.map((p) => <li key={p.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3"><Link href={`/community/people/${p.id}`} className="group flex min-w-0 flex-1 items-center gap-3"><Avatar name={p.name} photo={p.photo} /><span className="min-w-0"><span className="block font-medium break-words group-hover:text-brand-strong">{p.name}</span><span className="block truncate text-sm text-muted">{p.bio || roleLabel(p.role)}</span></span></Link>{p.id !== me && <FollowButton id={p.id} on={p.followed} quiet withMessage />}</li>)}</ul></section>
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{list.map((p) => <li key={p.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3"><Link href={`/community/people/${p.id}`} className="group flex min-w-0 flex-1 items-center gap-3"><Avatar name={p.name} photo={p.photo} /><span className="min-w-0"><span className="block font-medium break-words group-hover:text-brand-strong">{p.name}</span><span className="block truncate text-sm text-muted"><Emojis text={p.bio || roleLabel(p.role)} /></span></span></Link>{p.id !== me && <FollowButton id={p.id} on={p.followed} quiet withMessage />}</li>)}</ul></section>
 );
 export function FollowButton({ id, on, size, quiet, pill, withMessage }: { id: string; on: boolean; size?: "sm" | "md"; quiet?: boolean; /** On a post, where it stands beside other round things. */ pill?: boolean; withMessage?: boolean }) {
   const [now, change] = useInstant(on, (next) => follow({ id, on: next }));

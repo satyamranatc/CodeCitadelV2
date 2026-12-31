@@ -24,6 +24,7 @@ import { SavedRecordings } from "./saved-recordings";
 import { LabTab, type Shared } from "./live-lab";
 import { RoadArt } from "./roadmap-art";
 import { Avatar, Badge, Button, cx, Empty, Field, LinkButton, LiveDot, Meter, Panel } from "./ui";
+import { Words } from "./words";
 import { usePeers } from "./use-peers";
 
 /** How long a student's direct line to the teacher must hold before the stream is let go, and how often the server is asked while it holds. */
@@ -386,12 +387,12 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
               <div key={m.id} className={cx("group relative -mx-2 flex gap-3 rounded-lg px-2 hover:bg-sunken", !m.mine && i === messages.length - 1 && "said", more ? "py-0.5" : "mt-3 py-1 first:mt-0")}>
                 {more ? <span className="w-8 shrink-0" /> : <Avatar name={m.name} className="mt-0.5 size-8 text-xs" />}
                 <div className="min-w-0 flex-1 pr-9">{!more && <p className="flex items-center gap-2"><span className="truncate font-medium">{m.mine ? "You" : m.name}</span>{m.staff && <Badge tone="brand">Teacher</Badge>}<span className="num text-sm whitespace-nowrap text-muted">{fmtTimeShort(m.at)}</span></p>}
-                  <p className="break-words whitespace-pre-wrap">{m.text}</p></div>
+                  <p className="break-words whitespace-pre-wrap"><Words text={m.text} /></p></div>
                 {(m.mine || canTeach) && <ActionButton size="sm" variant="quiet" className="absolute! top-0 right-0 min-h-8! px-2! text-muted! transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100" action={async () => { const r = await unsayLive({ id: classId, messageId: m.id }); refresh(); return r; }}><Trash2 aria-hidden /><span className="sr-only">Remove message</span></ActionButton>}
               </div>
             );
           }) : <div className="m-auto max-w-sm text-center"><span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-brand-soft text-brand"><MessageCircle className="size-6" aria-hidden /></span><h2 className="text-lg!">{canTeach ? "Start the discussion" : "Say something to the class"}</h2><p className="mt-1 text-muted">{canTeach ? "Students’ doubts show up here, and everyone sees your replies." : "Stuck on something? Ask here. Your teacher and the whole class can see it."}</p></div>}
-          {waiting.map((m) => <p key={m.id} className="mt-1 pl-11 break-words whitespace-pre-wrap text-muted">{m.text}<span className="sr-only"> (sending)</span></p>)}
+          {waiting.map((m) => <p key={m.id} className="mt-1 pl-11 break-words whitespace-pre-wrap text-muted"><Words text={m.text} /><span className="sr-only"> (sending)</span></p>)}
         </div>
       </div>
       <form className="border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}><div className="flex items-end gap-2">

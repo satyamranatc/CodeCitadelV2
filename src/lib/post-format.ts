@@ -8,7 +8,7 @@
  * - `inline code` and #hashtags
  */
 
-import { customEmojiOf } from "./community-emojis";
+import { customEmojiOf, cutEmojis } from "./community-emojis";
 
 export const MAX_POST_IMAGES = 6;
 
@@ -105,13 +105,13 @@ export function extractFirstLink(text: string): { url: string; label?: string } 
   return null;
 }
 
-/** True when the caption contains formatting syntax or custom logos worth previewing before publishing. */
+/** True when the caption contains formatting syntax or an emoji that will look different, so it is worth previewing before publishing. */
 export function hasFormattingSyntax(text: string): boolean {
-  return tokenizeInline(text).some((t) => t.type === "bold" || t.type === "highlight" || t.type === "code" || t.type === "link" || t.type === "emoji");
+  return tokenizeInline(text).some((t) => t.type === "bold" || t.type === "highlight" || t.type === "code" || t.type === "link") || cutEmojis(text).some((p) => typeof p !== "string");
 }
 
-/** The words alone, for a notice, a preview or a screen reader, where the signs for bold and links would only be in the way. */
-export const plainWords = (text: string): string => tokenizeInline(text).map((t) => (t.type === "link" ? t.label + t.tail : t.type === "emoji" ? "" : t.value)).join("").replace(/ {2,}/g, " ").trim();
+/** The words alone, for a notice, a preview or a screen reader, where the signs for bold and links would only be in the way. `codes` keeps `:rocket:`, for a place that can draw it. */
+export const plainWords = (text: string, codes = false): string => tokenizeInline(text).map((t) => (t.type === "link" ? t.label + t.tail : t.type === "emoji" ? (codes ? `:${t.code}:` : "") : t.value)).join("").replace(/ {2,}/g, " ").trim();
 
 /** The beginning of a long caption. It ends after a whole word, and never inside a link or something bold. */
 export function cutCaption(text: string, most: number): string {

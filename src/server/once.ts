@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { Batch, Member, User } from "@/lib/models";
+import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 
 /**
@@ -12,6 +13,14 @@ export const memberOf = cache((id: string) => Member.findById(id).lean<MemberDoc
 
 /** Every class a student is in, archived ones too, newest first. */
 export const classesOf = cache((student: string) => Batch.find({ students: student }).select("name code teacherId subjectId students section room slots archivedAt createdAt").sort({ createdAt: -1 }).lean<BatchDoc[]>().exec());
+
+const inAnyClass = cache(async (id: string) => Boolean(await Batch.exists({ students: id })));
+/**
+ * A student who is in no class. Anyone can sign up, so until a teacher's code lets them in they can read, but they can't write to our
+ * students and teachers or look up their names. A class that has ended still counts.
+ */
+export const needsClass = async (user: Pick<ReadyUser, "id" | "role">) => user.role === "student" && !(await inAnyClass(user.id));
+export const joinFirst = (what: string) => `Join a class first, then you can ${what}. Your teacher has the class code.`;
 
 export type Face = Pick<UserDoc, "_id" | "name" | "role" | "email" | "photo">;
 const faces = cache(() => new Map<string, Promise<Face | undefined>>());

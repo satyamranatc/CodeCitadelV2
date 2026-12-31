@@ -11,6 +11,7 @@ import type { ReadyUser } from "@/lib/session";
 import type { BatchDoc, CourseDoc, GroupDoc, MemberDoc, ReplyDoc, UserDoc } from "@/lib/types";
 import { apartFrom, isAethria } from "./community";
 import { canBeFound, PERSON_FIELDS } from "./messages";
+import { needsClass } from "./once";
 import { push } from "./push";
 
 /** Pages everybody has in their menu. What only staff can open isn't here, so a link never leads a student to a closed door. */
@@ -35,14 +36,14 @@ async function classmates(user: ReadyUser, id: string) {
 
 /** People first, then courses, notes and pages. In a class only the people of that class are offered, because nobody else can open it. Aethria is at home everywhere. */
 export async function suggest(user: ReadyUser, typed: string, classId?: string): Promise<Suggestion[]> {
-  const words = typed.trim(), name = words && { name: { $regex: inWord(words), $options: "i" } }, tester = user.role === "tester";
+  const words = typed.trim(), name = words && { name: { $regex: inWord(words), $options: "i" } }, outside = user.role === "tester" || (await needsClass(user));
   const [apart, near, me] = await Promise.all([apartFrom(user.id), classId ? classmates(user, classId) : null, words || classId ? null : Member.findById(user.id).select("following").lean<MemberDoc>()]);
   const among = near ?? (words ? null : (me?.following ?? []).map(String));
   const [people, her, courses, groups] = await Promise.all([
-    tester ? [] : User.find({ ...canBeFound(), ...name, email: { $ne: AETHRIA.email }, _id: { $nin: [user.id, ...apart], ...(among && { $in: among }) } }).sort({ name: 1 }).limit(words ? 30 : 5).select(PERSON_FIELDS).lean<UserDoc[]>(),
+    outside ? [] : User.find({ ...canBeFound(), ...name, email: { $ne: AETHRIA.email }, _id: { $nin: [user.id, ...apart], ...(among && { $in: among }) } }).sort({ name: 1 }).limit(words ? 30 : 5).select(PERSON_FIELDS).lean<UserDoc[]>(),
     User.findOne({ email: AETHRIA.email }).select(PERSON_FIELDS).lean<UserDoc>(),
     Course.find({ ...seen(user), ...(words && { title: name && name.name }) }).select("title").sort({ _id: -1 }).limit(words ? 20 : 1).lean<CourseDoc[]>(),
-    words && !tester ? Group.find({ ...name }).select("name").limit(10).lean<GroupDoc[]>() : [],
+    words && !outside ? Group.find({ ...name }).select("name").limit(10).lean<GroupDoc[]>() : [],
   ]);
   const aethria = her && !apart.includes(String(her._id)) && best([card(her)], words, 1);
   const places = [...courses.map((c): Suggestion => ({ href: `/learn/${String(c._id)}`, name: c.title, about: "Course", what: "Course" })), ...groups.map((g): Suggestion => ({ href: `/community/groups/${String(g._id)}`, name: g.name, about: "Group", what: "Page" })), ...PLACES];

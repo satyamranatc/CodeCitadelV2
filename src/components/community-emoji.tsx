@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CLASSIC_EMOJI_GROUPS, CUSTOM_EMOJI_GROUPS, CUSTOM_EMOJIS, customEmojiOf, type CustomEmojiDef } from "@/lib/community-emojis";
+import { CLASSIC_EMOJI_GROUPS, CUSTOM_EMOJI_GROUPS, CUSTOM_EMOJIS, customEmojiOf, cutEmojis, ownEmojiFor, type CustomEmojiDef } from "@/lib/community-emojis";
 import { CUSTOM_REACTION_EMOJI, REACTIONS, type Reaction } from "@/lib/comments";
 import { AethriaBody } from "./aethria-mascot";
 import { CODE_LOGOS, type CodeLogo } from "./code-logos";
+import { OwnEmojiArt } from "./emoji-art";
 import { Search, Smile } from "./icons";
 import { RoadArt } from "./roadmap-art";
 import { cx, Logo } from "./ui";
@@ -56,11 +57,13 @@ export function CustomEmoji({ code, className = "size-5" }: { code: string; clas
       const logo = CODE_BY_NAME.get(d.spec.logoName);
       return logo ? <TechBadgeSvg logo={logo} /> : null;
     }
+    if (d.spec.kind === "own") return <OwnEmojiArt name={d.spec.art} />;
     return <RoadArt name={d.spec.art} className="size-full" />;
   };
   return (
     <span
       role="img"
+      data-emoji
       aria-label={def.label}
       title={`${def.label} (:${def.code}:)`}
       className={cx("inline-flex shrink-0 items-center justify-center align-[-0.24em] select-none", className)}
@@ -69,6 +72,12 @@ export function CustomEmoji({ code, className = "size-5" }: { code: string; clas
     </span>
   );
 }
+
+/** Words with our own emojis in them, whether they were typed as `:rocket:` or as the system's rocket. One we don't have stays as it is. */
+export const Emojis = ({ text }: { text: string }) => cutEmojis(text).map((p, i) => (typeof p === "string" ? p : <CustomEmoji key={i} code={p.code} className="size-[1.35em]" />));
+
+/** Everyday emojis we have no drawing for. Picking any other one would show ours anyway. */
+const CLASSIC = CLASSIC_EMOJI_GROUPS.map((g) => ({ label: g.label, items: g.items.filter(([em]) => !ownEmojiFor(em)) })).filter((g) => g.items.length > 0);
 
 /** Renders a comment reaction: custom CodeCitadel SVG emblem for our custom reactions, Unicode emoji for classic ones. */
 export function ReactionMark({ kind, size = "md" }: { kind: Reaction; size?: "sm" | "md" | "lg" }) {
@@ -116,11 +125,13 @@ export function CommunityEmojiPicker({
   }, [open]);
 
   const q = query.trim().toLowerCase();
+  // "Laugh" or a pasted system emoji finds ours too.
+  const known = new Set(q ? CLASSIC_EMOJI_GROUPS.flatMap((g) => g.items).flatMap(([em, name]) => (name.toLowerCase().includes(q) ? [ownEmojiFor(em)] : [])).concat(ownEmojiFor(q)) : []);
   const matchedCustom = q
-    ? CUSTOM_EMOJIS.filter((e) => e.code.includes(q) || e.label.toLowerCase().includes(q))
+    ? CUSTOM_EMOJIS.filter((e) => e.code.includes(q) || e.label.toLowerCase().includes(q) || known.has(e.code))
     : CUSTOM_EMOJIS;
   const matchedClassic = q
-    ? CLASSIC_EMOJI_GROUPS.flatMap((g) => g.items).filter(([em, name]) => name.toLowerCase().includes(q) || em.includes(q))
+    ? CLASSIC.flatMap((g) => g.items).filter(([em, name]) => name.toLowerCase().includes(q) || em.includes(q))
     : [];
 
   const choose = (val: string) => {
@@ -195,7 +206,7 @@ export function CommunityEmojiPicker({
                   tab === "classic" ? "bg-surface text-brand-strong shadow-2xs" : "text-muted hover:text-ink",
                 )}
               >
-                <span aria-hidden>😊</span>
+                <span aria-hidden>👀</span>
                 <span>Classic</span>
               </button>
             </div>
@@ -279,7 +290,7 @@ export function CommunityEmojiPicker({
                 </div>
               ))
             ) : (
-              CLASSIC_EMOJI_GROUPS.map((g) => (
+              CLASSIC.map((g) => (
                 <div key={g.label}>
                   <p className="mb-1.5 px-1 text-sm font-medium text-muted">{g.label}</p>
                   <div className="grid grid-cols-6 gap-1">

@@ -72,7 +72,8 @@ export function Modal({ trigger, title, children, open, onOpenChange, wide }: {
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="veil fixed inset-0 z-40 bg-[#020617]/45" />
-        <Dialog.Content asChild aria-describedby={undefined} /* Escape first closes the list under an @, and only then the window. */ onEscapeKeyDown={(e) => { if (document.querySelector("[data-names]")) e.preventDefault(); }}>
+        <Dialog.Content asChild aria-describedby={undefined} /* Escape first closes the list under an @, and only then the window. */ onEscapeKeyDown={(e) => { if (document.querySelector("[data-names]")) e.preventDefault(); }}
+          /* Closing a notice doesn't close the window under it. */ onInteractOutside={(e) => { if ((e.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault(); }}>
           <Sheet open={isOpen} close={() => set(false)} className={cx("sheet fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-7", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
             <Still open={isOpen}><div className="mb-5 flex items-start justify-between gap-4">
               <Dialog.Title className="text-xl">{title}</Dialog.Title>

@@ -1,18 +1,19 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { jokeFor, lockedName, offerAt, PAUSED, RULE, type Unlock } from "@/lib/unlock";
+import { jokeFor, lockedName, NO_CLASS, offerAt, PAUSED, RULE, type Unlock } from "@/lib/unlock";
 import { Modal } from "./client";
 import Link from "./link";
 import { buttonClass, cx } from "./ui";
 
 export function UnlockCard({ unlock: u, tool, onGo }: { unlock: Unlock; tool: string; onGo?: () => void }) {
-  const [face, title, text] = jokeFor(u, tool), paused = !u.until;
+  const [face, title, text] = u.noClass ? NO_CLASS : jokeFor(u, tool), paused = !u.until;
   return (
     <div className="text-center">
       <p aria-hidden className="mx-auto mb-5 grid size-28 animate-[pop_300ms_ease-out] place-items-center rounded-full bg-brand-soft text-6xl">{face}</p>
       <h2 className="text-2xl!">{title.replace("{tool}", tool)}</h2>
-      <p className="mx-auto mt-2 max-w-sm text-muted">{paused ? PAUSED : text.replace("{tool}", tool)}</p>
+      <p className="mx-auto mt-2 max-w-sm text-muted">{paused && !u.noClass ? PAUSED : text.replace("{tool}", tool)}</p>
+      {u.noClass && <Link href="/classes" onClick={onGo} className={cx(buttonClass(), "mt-6 w-full sm:w-auto")}>Join a class</Link>}
       {!paused && <>
         <p className="mx-auto mt-6 max-w-sm rounded-2xl bg-brand-soft px-5 py-4 font-medium text-balance">{offerAt(u.at)}</p>
         <Link href="/community" onClick={onGo} className={cx(buttonClass(), "mt-6 w-full sm:w-auto")}>Post something</Link>

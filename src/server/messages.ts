@@ -9,6 +9,7 @@ import type { Mention } from "@/lib/mentions";
 import { isStaff, type ReadyUser } from "@/lib/session";
 import type { BlockDoc, ChatDoc, ChatImage, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom, canModerate, inExam, isAethria, isRemovedFromCommunity, type Person } from "./community";
+import { joinFirst, needsClass } from "./once";
 import { onlineIds } from "./presence";
 
 export const MESSAGE_PAGE = 40;
@@ -22,7 +23,7 @@ export interface ChatView {
   person: Person; messages: MessageView[]; /** There are older ones. */ more: boolean; gone: string[]; blocked: boolean; online: boolean;
   /** Why nothing can be written here, in words for the person reading. */ shut: string; /** They wrote first and haven't had an answer. */ asking: boolean;
   /** Two students who don't both follow each other yet, and which half is done. */ follow: { mine: boolean; theirs: boolean } | null;
-  /** An AI answers here, and everyone who writes is told so. */ ai: boolean;
+  /** An AI answers here, and everyone who writes is told so. */ ai: boolean; /** They have to join a class before they can write. */ noClass?: true;
   /** Changes whenever anything in the chat does. An open screen sends it back to ask "anything new?". */ v: string;
 }
 
@@ -41,6 +42,9 @@ export async function messagesShut(user: ReadyUser): Promise<"exam" | "removed" 
   return exam ? "exam" : removed ? "removed" : null;
 }
 
+/** Said to a student who is in no class yet. They can still read what the office or a teacher sends them. */
+export const NEEDS_CLASS = joinFirst("send messages");
+
 export { isAethria };
 /** Two students can write to each other once both follow. Teachers, the office and Aethria are open to everyone. Null means nothing is missing. */
 export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine: boolean; theirs: boolean } | null> {
@@ -48,10 +52,10 @@ export async function followGap(user: ReadyUser, other: UserDoc): Promise<{ mine
   const [mine, theirs] = await Promise.all([Member.exists({ _id: user.id, following: other._id }), Member.exists({ _id: other._id, following: user.id })]);
   return mine && theirs ? null : { mine: Boolean(mine), theirs: Boolean(theirs) };
 }
-/** The AI friend, offered to anyone who hasn't written to it or blocked it. */
+/** The AI friend, offered to anyone who may write and hasn't written to it or blocked it. */
 export async function aethriaFor(user: ReadyUser, soon: ChatRow[] | Promise<ChatRow[]>): Promise<Person | null> {
-  const [u, rows, apart] = await Promise.all([User.findOne({ email: AETHRIA.email }).select(PERSON_FIELDS).lean<UserDoc>(), soon, apartFrom(user.id)]), id = u && String(u._id);
-  return u && id !== user.id && !rows.some((r) => r.person.id === id) && !apart.includes(id!) ? person(u) : null;
+  const [u, rows, apart, noClass] = await Promise.all([User.findOne({ email: AETHRIA.email }).select(PERSON_FIELDS).lean<UserDoc>(), soon, apartFrom(user.id), needsClass(user)]), id = u && String(u._id);
+  return u && !noClass && id !== user.id && !rows.some((r) => r.person.id === id) && !apart.includes(id!) ? person(u) : null;
 }
 
 const clearedAt = (c: ChatDoc, id: string) => +new Date(c.cleared?.[id] ?? 0);
@@ -76,7 +80,7 @@ async function rowsOf(user: ReadyUser, chats: ChatDoc[], now: number): Promise<C
   const people = new Map(users.map((u) => [String(u._id), person(u)]));
   return shown.flatMap(({ c, other }) => { const p = people.get(other), mine = String(c.last!.from) === user.id; return p ? [{ person: p, last: c.last!.text, mine, at: new Date(c.last!.at).toISOString(), unread: c.unread?.[user.id] ?? 0, isNew: !c.open && String(c.startedBy) !== user.id, online: Boolean(p.ai || online.has(other)) }] : []; });
 }
-/** People this user follows in Community, ready to open as a private chat directly from Messages. */
+/** People this user follows in Community, offered when they start a new chat. The list itself shows only chats. */
 export async function followingContacts(user: ReadyUser): Promise<FollowingContact[]> {
   if (user.role === "tester") return [];
   const [me, apart] = await Promise.all([Member.findById(user.id).select("following").lean<MemberDoc>(), apartFrom(user.id)]);
@@ -138,18 +142,20 @@ export async function chatWith(user: ReadyUser, otherId: string, at: { after?: s
   if (user.role === "tester" || otherId === user.id) return null;
   const other = await reachable(otherId);
   if (!other) return null;
-  const id = chatOf(user.id, otherId), [chat, mine, apart, them, me, follow, online] = await Promise.all([
+  const id = chatOf(user.id, otherId), [chat, mine, apart, them, me, gap, online, noClass] = await Promise.all([
     Chat.findById(id).lean<ChatDoc>(), Block.exists({ _id: `${user.id}:${otherId}` }), apartFrom(user.id),
     Member.findById(otherId).select("removed").lean<MemberDoc>(), Member.findById(user.id).select("paused").lean<MemberDoc>(), followGap(user, other),
-    isAethria(other) ? Promise.resolve(new Set([otherId])) : onlineIds([otherId]),
+    isAethria(other) ? Promise.resolve(new Set([otherId])) : onlineIds([otherId]), needsClass(user),
   ]);
+  // Following each other wouldn't open the chat yet, so it isn't asked for until they are in a class.
+  const follow = noClass ? null : gap;
   const name = other.name.split(" ")[0]!, waiting = chat && !chat.open && String(chat.startedBy) === user.id && chat.asks >= ASKS;
-  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || (them?.removed && roleOf(other) === "student") ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : follow ? (follow.mine ? `You can chat as soon as ${name} follows you back.` : follow.theirs ? `${name} follows you. Follow back to chat.` : `You can chat once you and ${name} follow each other.`) : waiting ? `You can write more once ${name} answers.` : "";
+  const shut = mine ? `You blocked ${name}.` : apart.includes(otherId) || (them?.removed && roleOf(other) === "student") ? `You can’t message ${name}.` : me?.paused ? "A teacher has paused your posting, so you can’t send messages." : noClass ? NEEDS_CLASS : follow ? (follow.mine ? `You can chat as soon as ${name} follows you back.` : follow.theirs ? `${name} follows you. Follow back to chat.` : `You can chat once you and ${name} follow each other.`) : waiting ? `You can write more once ${name} answers.` : "";
   const cleared = chat ? clearedAt(chat, user.id) : 0, floor = new Date(Math.max(cleared, Date.now() - CHAT_TTL_MS)), oid = (s: string) => new mongoose.Types.ObjectId(s);
   const range = { ...(at.after && since(at.after)), ...(at.before && { $lt: oid(at.before) }) };
   const rows = chat ? await ChatMessage.find({ chat: id, gone: { $ne: true }, ...(Object.keys(range).length && { _id: range }), createdAt: { $gt: floor } }).sort({ _id: -1 }).limit(MESSAGE_PAGE + 1).lean<ChatMessageDoc[]>() : [];
   const isOnline = !mine && !apart.includes(otherId) && (isAethria(other) || online.has(otherId));
-  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), online: isOnline, shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), follow: mine || apart.includes(otherId) || them?.removed || me?.paused ? null : follow, ai: isAethria(other), v: stamp(chat) };
+  return { person: person(other), messages: rows.slice(0, MESSAGE_PAGE).reverse().map((m) => view(m, user.id)), more: rows.length > MESSAGE_PAGE, gone: chat?.gone ?? [], blocked: Boolean(mine), online: isOnline, shut, asking: Boolean(chat && !chat.open && String(chat.startedBy) !== user.id), follow: mine || apart.includes(otherId) || them?.removed || me?.paused ? null : follow, ai: isAethria(other), ...(noClass && !mine && { noClass: true as const }), v: stamp(chat) };
 }
 
 /** The phone app shows words only, so a photo there says what it is and where to see it, and a line from Aethria says that it is hers. */

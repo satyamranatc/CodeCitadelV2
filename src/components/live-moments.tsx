@@ -4,6 +4,7 @@ import { micNews, micText, type Moment } from "@/lib/live-moments";
 import type { Tile } from "./live-call";
 import { Mic, MicOff } from "./icons";
 import { Avatar, cx } from "./ui";
+import { Words } from "./words";
 
 /** A comment stays long enough to be read, a microphone only long enough to be noticed. */
 const SAY_MS = 6500, MIC_MS = 2800, MOST = 3;
@@ -36,7 +37,7 @@ export function Moments({ chat }: { chat: (() => void) | undefined }) {
       <div key={m.id} className="moment-room grid max-w-full"><div className="min-h-0 min-w-0 overflow-hidden pt-2">
         {m.kind === "say" ? <button type="button" onClick={chat} style={{ "--stay": `${SAY_MS}ms` } as React.CSSProperties} className="moment pointer-events-auto flex max-w-full cursor-pointer items-start gap-2.5 rounded-2xl rounded-bl-md bg-[#1d2329] py-2.5 pr-4 pl-2.5 text-left text-white ring-1 ring-white/12 ring-inset">
           <Avatar name={m.name} className="size-8 shrink-0 text-xs" />
-          <span className="min-w-0 leading-snug"><span className="block truncate text-xs text-white/70">{m.name}{m.staff && ", teacher"}</span><span className="line-clamp-3 break-words">{m.text}</span></span></button>
+          <span className="min-w-0 leading-snug"><span className="block truncate text-xs text-white/70">{m.name}{m.staff && ", teacher"}</span><span className="on-colour line-clamp-3 break-words"><Words text={m.text} /></span></span></button>
           : <span style={{ "--stay": `${MIC_MS}ms` } as React.CSSProperties} className="moment flex w-fit max-w-full items-center gap-2 rounded-full bg-[#1d2329] px-3.5 py-1.5 text-sm text-white ring-1 ring-white/12 ring-inset">{m.kind === "on" ? <Mic className="size-4 shrink-0 text-[#4db6ac]" aria-hidden /> : <MicOff className="size-4 shrink-0 text-white/60" aria-hidden />}<span className="truncate">{micText(m)}</span></span>}
       </div></div>))}</div>
   );

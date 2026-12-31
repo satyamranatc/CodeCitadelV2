@@ -1,6 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { Attempt, ChatMessage, ChatPhoto, Exam, Member, PostImage, User } from "@/lib/models";
+import { Attempt, Batch, ChatMessage, ChatPhoto, Exam, Member, PostImage, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { GET as community } from "@/app/api/community/image/[id]/route";
@@ -21,7 +21,9 @@ vi.mock("@/lib/session", () => {
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri; delete process.env.CLOUDINARY_URL;
-const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; return { id: String(u._id), name, role } as ReadyUser; };
+/** Students write only once they are in a class, so each of them is put in one. */
+const klass = (id: string) => Batch.collection.insertOne({ name: "Python", code: id, teacherId: new Types.ObjectId(), students: [new Types.ObjectId(id)] } as never);
+const make = async (role: Role, name: string) => { const u = (await User.create({ name, email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }; if (role === "student") await klass(String(u._id)); return { id: String(u._id), name, role } as ReadyUser; };
 const as = <T>(u: ReadyUser, f: () => Promise<T>) => { me = u; return f(); };
 const bytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]), image = { data: bytes.toString("base64"), width: 640, height: 480 };
 const sendPhoto = (from: ReadyUser, to: ReadyUser, text = "") => as(from, () => act.sendMessage({ id: to.id, text, image }));

@@ -10,6 +10,7 @@ import { HomeworkAnswers, HomeworkBoard, HomeworkList, HomeworkMeter } from "@/c
 import { MarkBySolved } from "@/components/homework-picker";
 import { NotebookAssignmentModal } from "@/components/notebook-gallery";
 import { NotebookPreview } from "@/components/notebook-paper";
+import { Emojis } from "@/components/community-emoji";
 import { NotebookAiReport, StudentNotebook } from "@/components/notebook-ui";
 import { Comments } from "@/components/stream";
 import { Avatar, Badge, Button, buttonClass, cx, Empty, Facts, Panel } from "@/components/ui";
@@ -91,7 +92,7 @@ export default async function Work({ params, searchParams }: PageProps<"/classes
       )}</div>
       <p className="mt-3 text-muted">{[courseIdStr && "Ticked by itself as lessons are finished", notebook && "Written in your own words", work.practice?.length && `${plural(work.practice.length, "question")} from Practice`, work.code && `${langOf(work.code.lang)?.name}, marks itself`, work.status === "draft" && "Draft, only you can see it", work.points && `${work.points} points`, work.dueAt && `Due ${fmtDateTime(work.dueAt)}`].filter(Boolean).join(". ") || `Posted ${fmtDateTime(work.createdAt)}`}</p>
       {canTeach && work.points !== null && work.practice?.some((k) => !k.startsWith("logic:")) && <p className="mt-2 text-sm text-muted">SQL, pandas and design answers are checked in the student’s own browser. Have a look at them before you give marks.</p>}
-      {work.instructions && (notebook ? <div className="writing mt-5 max-w-[70ch]" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} /> : <p className="prose-text mt-5">{work.instructions}</p>)}
+      {work.instructions && (notebook ? <div className="writing mt-5 max-w-[70ch]" dangerouslySetInnerHTML={{ __html: sanitizeNotebookHtml(work.instructions) }} /> : <p className="prose-text mt-5"><Emojis text={work.instructions} /></p>)}
       {notebook && <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-6 border-t border-line pt-5 sm:grid-cols-2">
         {/* A student sees the topics beside the page they write on. */}
         {canTeach && notebook.topics?.length > 0 && <div><h3 className="mb-2 text-base!">Topics</h3><ol className="list-decimal space-y-1.5 pl-5 marker:text-muted">{notebook.topics.map((x, i) => { const { name, hint } = topicParts(x); return <li key={i}><span className="font-medium">{name}</span>{hint && <span className="block text-sm text-muted">{hint}</span>}</li>; })}</ol></div>}
