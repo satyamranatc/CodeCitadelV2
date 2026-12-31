@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, clock, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, sortBySchedule, span, splitOf, tally, type Mark } from "@/lib/attendance";
+import { addDays, clock, computeClassEndMarks, dayNames, grouped, isDay, needsCall, slotProblem, slotsOn, sortBySchedule, span, splitOf, tally, type Mark } from "@/lib/attendance";
 
 test("timings are checked and read naturally", () => {
   const at = (day: number, start: string, end: string) => ({ day, start, end });
@@ -56,4 +56,29 @@ test("classes sort automatically by current India day and time", () => {
     "Wednesday Only",
     "No Slots",
   ]);
+});
+
+test("computeClassEndMarks marks non-online/non-tapped enrolled students absent while preserving existing & excluded marks", () => {
+  const res = computeClassEndMarks({
+    enrolledStudentIds: ["s1", "s2", "s3", "s4", "s5", "s6"],
+    existingMarks: [
+      { student: "s1", mark: "offline" },
+      { student: "s2", mark: "off" },
+    ],
+    onlineStudentIds: ["s3"],
+    tappedMarks: [{ student: "s4", how: "offline" }],
+    excludedStudentIds: ["s6"], // writing an exam or signed up after class day
+  });
+  expect(res.presentToAdd).toEqual([
+    { student: "s4", mark: "offline" },
+    { student: "s3", mark: "online" },
+  ]);
+  expect(res.absentToAdd).toEqual(["s5"]);
+
+  // Empty test session (0 attended) does not falsely mark everyone absent
+  const empty = computeClassEndMarks({
+    enrolledStudentIds: ["s1", "s2", "s3"],
+    existingMarks: [],
+  });
+  expect(empty).toEqual({ presentToAdd: [], absentToAdd: [] });
 });

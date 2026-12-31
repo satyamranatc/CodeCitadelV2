@@ -102,10 +102,13 @@ test("a class that goes live late is asked again, and one that goes live early w
   expect(askAt([slot("10:00", "11:00")], new Date(`${day}T09:45:00+05:30`))).toEqual(new Date(`${day}T10:10:00+05:30`));
   expect(askAt([slot("10:00", "11:00")], new Date(`${day}T08:00:00+05:30`))).toEqual(new Date(`${day}T08:10:00+05:30`)); expect(askAt(undefined, new Date(0))).toEqual(new Date(600_000));
 });
-test("a teacher who stops it, or ends the class early, has nobody marked absent", async () => {
-  await live(); clock("10:10"); await rollsDue(); await tap(all[0]!); await as(kavita, () => stopAttendance({ id })); clock("10:20"); await rollsDue(); expect(await marks()).toEqual({ Asha: "offline" });
-  await as(kavita, () => endLive({ id })); await AutoRoll.deleteMany({}); clock("10:30"); await live(); clock("10:40"); await rollsDue(); clock("10:45"); await as(kavita, () => endLive({ id })); clock("10:50"); await rollsDue();
+test("stopping attendance mid-class waits, and ending the class marks remaining unmarked students absent automatically", async () => {
+  await live(); clock("10:10"); await rollsDue(); await tap(all[0]!); await as(kavita, () => stopAttendance({ id })); clock("10:20"); await rollsDue();
+  // While the class is still live, stopping the prompt mid-class does not mark anyone absent yet.
   expect(await marks()).toEqual({ Asha: "offline" });
+  // Once the class ends, students who were neither online nor tapped attendance are automatically marked absent.
+  await as(kavita, () => endLive({ id }));
+  expect(await marks()).toEqual({ Asha: "offline", Ravi: "absent", Neha: "absent", Zoya: "absent" });
 });
 test("whoever is writing an exam is neither asked nor marked absent", async () => {
   const exam = (await Exam.create({ title: "T", teacherId: kavita.id, class: "T", subject: "S", duration: 60, startDate: new Date(), status: "published", examType: "classroom", batches: [id], totalMarks: 5, questionCount: 1 } as object)) as unknown as { _id: Types.ObjectId };

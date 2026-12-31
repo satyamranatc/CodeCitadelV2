@@ -7,6 +7,7 @@ import { connectDb } from "@/lib/db";
 import { closeRoom, roomOf } from "@/lib/livekit";
 import { Batch, LiveActivity, LiveMessage, LiveResponse, LiveSession, User } from "@/lib/models";
 import type { AnyId, BatchDoc, LiveActivityDoc, LiveMessageDoc, LiveResponseDoc, LiveSessionDoc, UserDoc } from "@/lib/types";
+import { finalizeSessionAttendance } from "./attendance";
 import { EMPTY_MS, IDLE_LIMIT_MS } from "./classes";
 import { closeLiveCard } from "./live-card";
 import { clearSignals } from "./live-peers";
@@ -14,10 +15,21 @@ import { asking } from "./roll";
 
 export async function endSession(id: AnyId, reason: "manual" | "idle-timeout" | "empty", at?: Date) {
   const now = new Date();
-  const s = await LiveSession.findOneAndUpdate({ _id: id, status: "live" }, { status: "ended", endedAt: at ?? now, endReason: reason }).select("batch direct").lean<LiveSessionDoc>();
+  const endedAt = at ?? now;
+  const s = await LiveSession.findOneAndUpdate(
+    { _id: id, status: "live" },
+    { status: "ended", endedAt, endReason: reason },
+  )
+    .select("batch teacher direct startedAt attendance roll")
+    .lean<LiveSessionDoc>();
   await LiveActivity.updateMany({ session: id, status: "open" }, { status: "closed", closedAt: now });
   // Closing the room sends everybody out of the video. Otherwise it would run on, minute by minute, in every open tab.
-  await Promise.all([clearSignals(id), closeLiveCard(id), s && !s.direct && closeRoom(roomOf(String(s.batch), String(id)))]);
+  await Promise.all([
+    clearSignals(id),
+    closeLiveCard(id),
+    s && !s.direct && closeRoom(roomOf(String(s.batch), String(id))),
+    s && finalizeSessionAttendance(s),
+  ]);
 }
 export async function activeSession(batchId: AnyId) {
   const session = await LiveSession.findOne({ batch: batchId, status: "live" }).lean<LiveSessionDoc>();

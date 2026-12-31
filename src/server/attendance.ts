@@ -1,9 +1,10 @@
 import "server-only";
-import { addDays, atNoon, isAttended, overlaps, slotsOn, tally, type Here, type Mark, type SessionKind, type Slot } from "@/lib/attendance";
+import { addDays, atNoon, computeClassEndMarks, isAttended, overlaps, slotsOn, tally, type Here, type Mark, type SessionKind, type Slot } from "@/lib/attendance";
 import { dayKey } from "@/lib/format";
-import { Batch, LiveSession, Register, User } from "@/lib/models";
+import { AutoRoll, Batch, LiveSession, Register, User } from "@/lib/models";
 import type { BatchDoc, Id, LiveSessionDoc, RegisterDoc, UserDoc } from "@/lib/types";
 import type { ClassCard } from "./classes";
+import { writersAmong } from "./community";
 
 export const registerId = (classId: string, day: string) => `${classId.toLowerCase()}:${day}`;
 export const dayOf = (r: Pick<RegisterDoc, "_id">) => r._id.slice(-10);
@@ -125,4 +126,69 @@ export async function markHere(classId: string, student: string, teacher: Id | s
 export async function markLiveAttendance(session: Pick<LiveSessionDoc, "_id" | "batch" | "teacher">, student: string) {
   if (await LiveSession.exists({ _id: session._id, $or: [{ "roll.marks.student": student }, { "roll.shut": student }] } as object)) return;
   await markHere(String(session.batch), student, session.teacher, "online");
+}
+
+/**
+ * Automatically marks enrolled students who neither joined online nor tapped attendance
+ * as "absent" once a live class ends. Never overwrites existing marks, never overrides a
+ * "No class" day, and skips empty test sessions where 0 students attended.
+ */
+export async function finalizeSessionAttendance(
+  session: Pick<LiveSessionDoc, "_id" | "batch" | "teacher" | "startedAt" | "attendance" | "roll">,
+) {
+  const classId = String(session.batch);
+  const day = dayKey(new Date(session.startedAt));
+  const _id = registerId(classId, day);
+
+  const [batch, register] = await Promise.all([
+    Batch.findById(session.batch).select("students teacherId").lean<Pick<BatchDoc, "students" | "teacherId"> | null>(),
+    Register.findById(_id).lean<RegisterDoc | null>(),
+  ]);
+  if (!batch?.students?.length) return;
+  if (register && !register.held) return;
+
+  const enrolled = batch.students.map(String);
+  const existingMarks = (register?.marks ?? []).map((m) => ({ student: String(m.student), mark: m.mark }));
+  const alreadyMarked = new Set(existingMarks.map((m) => m.student));
+  const unmarked = enrolled.filter((sid) => !alreadyMarked.has(sid));
+  const busy = unmarked.length ? await writersAmong(unmarked) : new Set<string>();
+
+  const { presentToAdd, absentToAdd } = computeClassEndMarks({
+    enrolledStudentIds: enrolled,
+    existingMarks,
+    onlineStudentIds: (session.attendance ?? []).map((a) => String(a.student)),
+    tappedMarks: (session.roll?.marks ?? []).map((m) => ({ student: String(m.student), how: m.how })),
+    shutStudentIds: (session.roll?.shut ?? []).map(String),
+    excludedStudentIds: [...busy],
+  });
+
+  if (!presentToAdd.length && !absentToAdd.length) return;
+
+  await Register.updateOne(
+    { _id },
+    { $setOnInsert: { held: true, kind: "class", note: "", by: session.teacher ?? batch.teacherId, marks: [] } },
+    { upsert: true },
+  ).catch((e: { code?: number }) => {
+    if (e.code !== 11000) throw e;
+  });
+
+  const ops = [
+    ...presentToAdd.map(({ student, mark }) => ({
+      updateOne: {
+        filter: { _id, held: true, "marks.student": { $ne: student } },
+        update: { $push: { marks: { student, mark } } },
+      },
+    })),
+    ...absentToAdd.map((student) => ({
+      updateOne: {
+        filter: { _id, held: true, "marks.student": { $ne: student } },
+        update: { $push: { marks: { student, mark: "absent" as const } } },
+      },
+    })),
+  ];
+
+  if (ops.length) {
+    await Register.bulkWrite(ops as never, { ordered: false });
+  }
+  await AutoRoll.updateOne({ _id, status: { $in: ["waiting", "open"] } }, { $set: { status: "done" }, $unset: { claimedAt: 1 } });
 }

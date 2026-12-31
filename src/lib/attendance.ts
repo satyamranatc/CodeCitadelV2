@@ -170,3 +170,59 @@ export function sortBySchedule<T extends { name: string; slots?: Slot[]; live?: 
     )
     .map((x) => x.item);
 }
+
+/**
+ * Computes which unmarked enrolled students should receive automatic attendance marks
+ * once a live class ends (or during historical backfill):
+ * - Preserves all existing register marks (offline, online, present, late, absent, off).
+ * - Recovers any online/tapped student from the session who wasn't shut out by the teacher.
+ * - Marks every remaining unmarked enrolled student as "absent" whenever at least 1 student attended,
+ *   skipping anyone currently writing an exam or who signed up after the class day.
+ */
+export function computeClassEndMarks({
+  enrolledStudentIds,
+  existingMarks,
+  onlineStudentIds = [],
+  tappedMarks = [],
+  shutStudentIds = [],
+  excludedStudentIds = [],
+}: {
+  enrolledStudentIds: readonly string[];
+  existingMarks: readonly { student: string; mark: Mark }[];
+  onlineStudentIds?: readonly string[];
+  tappedMarks?: readonly { student: string; how: Here }[];
+  shutStudentIds?: readonly string[];
+  excludedStudentIds?: readonly string[];
+}): { presentToAdd: { student: string; mark: Here }[]; absentToAdd: string[] } {
+  const existingMap = new Map<string, Mark>(existingMarks.map((m) => [m.student, m.mark]));
+  const shut = new Set(shutStudentIds);
+  const excluded = new Set(excludedStudentIds);
+  const enrolled = [...new Set(enrolledStudentIds)];
+  const enrolledSet = new Set(enrolled);
+
+  const presentToAdd: { student: string; mark: Here }[] = [];
+  const willBeMarked = new Map<string, Mark>(existingMap);
+
+  for (const t of tappedMarks) {
+    if (!enrolledSet.has(t.student) || shut.has(t.student) || willBeMarked.has(t.student)) continue;
+    presentToAdd.push({ student: t.student, mark: t.how });
+    willBeMarked.set(t.student, t.how);
+  }
+  for (const sid of onlineStudentIds) {
+    if (!enrolledSet.has(sid) || shut.has(sid) || willBeMarked.has(sid)) continue;
+    presentToAdd.push({ student: sid, mark: "online" });
+    willBeMarked.set(sid, "online");
+  }
+
+  let attendedCount = 0;
+  for (const mark of willBeMarked.values()) {
+    if (isAttended(mark)) attendedCount++;
+  }
+  // Safety guard: if 0 students attended (e.g. a teacher's empty mic-check session), don't mark everyone absent.
+  if (attendedCount === 0) {
+    return { presentToAdd: [], absentToAdd: [] };
+  }
+
+  const absentToAdd = enrolled.filter((sid) => !willBeMarked.has(sid) && !excluded.has(sid));
+  return { presentToAdd, absentToAdd };
+}
