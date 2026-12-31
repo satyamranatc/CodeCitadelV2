@@ -63,7 +63,7 @@ export function RichText({ text, mentions, className, lead }: { text: string; me
         const lines = block.split("\n");
         const isList = lines.length > 1 && lines.every((l) => /^\s*[-•*]\s+/.test(l));
         if (isList) return <div key={b}>{b === 0 && lead}<ul className="list-disc space-y-1 pl-5">{lines.map((l, j) => <li key={j}><RichInline text={l.replace(/^\s*[-•*]\s+/, "")} mentions={mentions} /></li>)}</ul></div>;
-        return <p key={b} className="whitespace-pre-line break-words">{b === 0 && lead}<RichInline text={block} mentions={mentions} /></p>;
+        return <p key={b} className="whitespace-pre-wrap break-words">{b === 0 && lead}<RichInline text={block} mentions={mentions} /></p>;
       })}
     </div>
   );

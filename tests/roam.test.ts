@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ALONE, arc, FRESH, linesFor, luckOf, mayRoam, nextVisit, pickScene, SCENES, sentHome, tilt, visited, WILD } from "@/lib/roam";
+import { ALONE, arc, FRESH, linesFor, luckOf, mayRoam, nextVisit, pickScene, quoted, SCENES, sentHome, tilt, visited, WILD } from "@/lib/roam";
 
 const DAY = "2026-12-23", NOW = Date.parse(`${DAY}T10:00:00Z`), MIN = 60_000;
 test("Aethria never walks where somebody writes, reads, is examined or is in a class", () => {
@@ -33,4 +33,7 @@ test("a jump starts and ends where it should and never leaves the screen", () =>
 test("the day for a recommendation is a different one for everybody, about one in three", () => {
   let n = 0; for (let p = 0; p < 60; p++) for (let d = 1; d <= 28; d++) if (luckOf(`person${p}:2026-12-${d}`) < 1 / 3) n++;
   expect(n / (60 * 28)).toBeGreaterThan(0.28); expect(n / (60 * 28)).toBeLessThan(0.39); expect(luckOf("a:1")).toBe(luckOf("a:1"));
+});
+test("she remembers which quotes she said, and forgets the oldest after half the list", () => {
+  let m = FRESH; for (let i = 0; i < 9; i++) m = quoted(m, i, 10); expect(m.quotes).toEqual([4, 5, 6, 7, 8]); expect(quoted(m, 5, 10).quotes).toEqual([4, 6, 7, 8, 5]); expect(SCENES).toContain("quote");
 });

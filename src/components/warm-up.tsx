@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
+import { mixed, QUOTES } from "@/lib/quotes";
 import { warmFor, type Quiz } from "@/lib/warm-up";
+import { QuoteLine } from "./quote-line";
 import { Button, cx } from "./ui";
 
-const FACT_MS = 9000;
+const LINE_MS = 12_000;
 export const shuffled = <T,>(list: readonly T[]) => { const all = [...list]; for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; } return all; };
 
 /** One small question after another. Nothing is marked or saved. */
@@ -22,17 +24,17 @@ export function QuickQuiz({ quizzes, title }: { quizzes: Quiz[]; title?: string 
   );
 }
 
-/** Facts and small quizzes about the subject, until the teacher starts. Drawn only in the browser, because the order is different each time. */
+/** Quotes, facts and small quizzes about the subject, until the teacher starts. Drawn only in the browser, because the order is different each time. */
 export function WarmUp({ subject }: { subject: string }) {
-  const [set] = useState(() => { const w = warmFor(subject); return { facts: shuffled(w.facts), quizzes: shuffled(w.quizzes) }; }), [fact, setFact] = useState(0);
-  useEffect(() => { const t = setInterval(() => setFact((n) => n + 1), FACT_MS); return () => clearInterval(t); }, []);
+  const [set] = useState(() => { const w = warmFor(subject); return { lines: mixed(shuffled(QUOTES), shuffled(w.facts)), quizzes: shuffled(w.quizzes) }; }), [at, setAt] = useState(0), line = set.lines[at % set.lines.length]!;
+  useEffect(() => { const t = setInterval(() => setAt((n) => n + 1), LINE_MS); return () => clearInterval(t); }, []);
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <section aria-label="Quick quiz" className="rounded-3xl border border-line bg-surface p-5 sm:p-6"><QuickQuiz quizzes={set.quizzes} title="Warm up while you wait" /></section>
-      <section aria-label="Did you know?" className="flex flex-col rounded-3xl bg-brand-soft p-5 sm:p-6">
-        <h2 className="text-lg! text-brand-strong"><span aria-hidden>💡 </span>Did you know?</h2>
-        <p key={fact} className="my-auto animate-[fade_500ms_ease-out] py-5 text-lg leading-relaxed">{set.facts[fact % set.facts.length]}</p>
-        <Button variant="secondary" className="self-start" onClick={() => setFact(fact + 1)}>Another one</Button>
+      <section aria-label="Quotes and facts" className="flex flex-col rounded-3xl bg-brand-soft p-5 sm:p-6">
+        <h2 className="text-lg! text-brand-strong">{"quote" in line ? "Something to think about" : "Did you know?"}</h2>
+        <div key={at} className="my-auto animate-[fade_500ms_ease-out] py-5 motion-reduce:animate-none">{"quote" in line ? <QuoteLine quote={line.quote} /> : <p className="text-lg leading-relaxed">{line.fact}</p>}</div>
+        <Button variant="secondary" className="self-start" onClick={() => setAt(at + 1)}>Another one</Button>
       </section>
     </div>
   );

@@ -9,18 +9,18 @@ const OPEN = [
 ];
 export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
 
-export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove" | "movie" | "hang" | "side" | "catch" | "dance" | "care" | "joke" | "greet";
+export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove" | "movie" | "hang" | "side" | "catch" | "dance" | "care" | "joke" | "quote" | "greet";
 /** The wild ones: it runs, vanishes, plays with the cards and buttons themselves, hangs from the top of the screen or wants to be caught. */
 export const WILD: Scene[] = ["dash", "vanish", "surf", "wave", "tickle", "shove", "movie", "hang", "side", "catch", "dance"];
 /** These work with a single place to stand on. */
 export const ALONE: Scene[] = ["surf", "dash", "movie", "hang", "side", "dance"];
-export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock", "care", "joke", ...WILD];
+export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock", "care", "joke", "quote", ...WILD];
 const NEEDS_TWO: Scene[] = ["hopper", "seek", "vanish", "wave", "shove", "catch"];
 /** How far a thing may tilt, in degrees, so that its corners never move more than `most` pixels, however wide it is. */
 export const tilt = (width: number, most = 5) => Math.min(3, (Math.asin(Math.min(1, (most * 2) / Math.max(1, width))) * 180) / Math.PI);
 /** Kept in this browser only. `away` is the days it was sent home. */
-export interface Memory { last: number; day: string; count: number; scenes: Scene[]; away: string[] }
-export const FRESH: Memory = { last: 0, day: "", count: 0, scenes: [], away: [] };
+export interface Memory { last: number; day: string; count: number; scenes: Scene[]; /** The quotes she said lately, by their place in the list. */ quotes: number[]; away: string[] }
+export const FRESH: Memory = { last: 0, day: "", count: 0, scenes: [], quotes: [], away: [] };
 const MINUTE = 60_000, MOST_A_DAY = 15;
 
 /** How long until the next visit, or null for not today. Each visit in a day makes the next one rarer. `luck` is from 0 to 1. */
@@ -37,6 +37,8 @@ export function pickScene(m: Memory, luck: number, places: number): Scene {
   return from[Math.min(from.length - 1, Math.floor(luck * from.length))]!;
 }
 export const visited = (m: Memory, now: number, today: string, scene: Scene): Memory => ({ ...m, last: now, day: today, count: (m.day === today ? m.count : 0) + 1, scenes: [...m.scenes, scene].slice(-6) });
+/** Half of the list has to pass before a quote may come back. */
+export const quoted = (m: Memory, at: number, all: number): Memory => ({ ...m, quotes: [...m.quotes.filter((q) => q !== at), at].slice(-Math.floor(all / 2)) });
 export const sentHome = (m: Memory, today: string): Memory => ({ ...m, away: [...m.away.filter((d) => d !== today), today].slice(-3) });
 
 /** Always the same number from 0 up to 1 for the same words, spread evenly. */

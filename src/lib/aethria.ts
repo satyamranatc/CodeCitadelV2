@@ -98,7 +98,9 @@ const UNSURE = /\b(?:can(?:no|['’])t (?:see|know|tell)|don['’]t know|do not 
 export const soundsOfficial = (text: string) => text.split(/(?<=[.!?…।])\s+|\n/).some((s) => OFFICE.test(s) && DECIDED.test(s) && !UNSURE.test(s) && !s.trim().endsWith("?"));
 /** What the AI wrote, made safe to show: no links of its own, no emojis, no formatting marks, no label in front, and it ends where a sentence does. */
 export function tidy(text: string, max: number) {
-  const t = noKin(text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(EMOJI, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").replace(SORRY, (s) => (/^\p{Lu}/u.test(s) ? "Maaf kijiye" : "maaf kijiye")).trim());
+  // Code between backticks stays letter for letter: the ** in n ** 2 isn't a mark for bold.
+  const kept: string[] = [], hide = text.replace(/`[^`\n]+`/g, (c) => `\u0001${kept.push(c) - 1}\u0001`);
+  const t = noKin(hide.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "").replace(EMOJI, "").replace(/\*\*|__|^#{1,4}\s/gm, "").replace(/^\s*aethria( ai)?\s*:\s*/i, "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").replace(SORRY, (s) => (/^\p{Lu}/u.test(s) ? "Maaf kijiye" : "maaf kijiye")).trim()).replace(/\u0001(\d+)\u0001/g, (_, n: string) => kept[Number(n)]!);
   if (t.length <= max) return t;
   const cut = t.slice(0, max), end = Math.max(...[". ", "! ", "? ", "\n", "। "].map((m) => cut.lastIndexOf(m)));
   return (end > max * 0.5 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`).trim();

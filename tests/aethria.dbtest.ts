@@ -35,15 +35,15 @@ test("a good post is liked and answered, an empty one isn't liked, and nothing i
   await aethriaReads({ _id: new Types.ObjectId(good.id), author: asha.id, text: "Wrote three programs with loops today", code: "", tags: [] }); expect(await Reply.countDocuments({ post: good.id })).toBe(1);
   ai.said = { good: false, mood: "none", reply: "" }; expect(await write(asha, "hello hello hello everyone")).toMatchObject({ liked: false, count: 0 });
 });
-test("a student is teased once in three days at most, never when asking or hurting, and a teacher never", async () => {
-  ai.said = { good: false, mood: "tease", reply: "This post is shorter than my patience for semicolons. What did you build?" };
-  expect((await write(asha, "good morning to all")).count).toBe(1); expect((await write(asha, "good evening to all")).count).toBe(0);
+test("a student is told off for a bad post twice a day at most, never when asking or hurting, and a teacher never", async () => {
+  ai.said = { good: false, mood: "strict", bad: true, reply: "This post says nothing. Write what you built today and show it." };
+  expect((await write(asha, "good morning to all")).count).toBe(1); expect((await write(asha, "good evening to all")).count).toBe(1); expect((await write(asha, "good night to all")).count).toBe(0);
   const other = await make("student", "Ravi Jain"); expect((await write(other, "why is my loop not ending", "help")).count).toBe(0); expect((await write(other, "I failed the test again")).count).toBe(0);
   expect((await write(teacher, "class at five today")).count).toBe(0);
 });
 test("a teacher is thanked at most, with respect, and never praised, judged or joked with", async () => {
   ai.said = { good: true, mood: "thank", reply: "Great work, Meera! Thank you for the cheat sheet." }; expect((await write(teacher, "I put a Python cheat sheet in the notes")).replies).toEqual(["Namaste Meera ji. Thank you for the cheat sheet."]);
-  expect(ai.asked.at(-1)).toMatch(/an educator, not a learner/); expect(ai.asked.at(-1)).not.toMatch(/by a student|"tease"|dry little joke/);
+  expect(ai.asked.at(-1)).toMatch(/an educator, not a learner/); expect(ai.asked.at(-1)).not.toMatch(/by a student|"strict"|dry little joke/);
   for (const said of [{ mood: "cheer", reply: "Three programs in one day is real practice." }, { mood: "joke", reply: "" }, { mood: "thank", reply: "Well explained, Meera." }]) { ai.said = { good: true, ...said }; expect(await write(teacher, "Wrote three programs with loops today")).toMatchObject({ liked: true, count: 0 }); }
   ai.said = { good: true, mood: "cheer", reply: "Three programs in one day is real practice." }; await write(asha, "Wrote three programs with loops today"); expect(ai.asked.at(-1)).toMatch(/by a student/); expect(ai.asked.at(-1)).not.toMatch(/an educator/);
 });

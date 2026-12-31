@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { fmtTimeShort } from "@/lib/format";
 import { domainOf } from "@/lib/news";
-import { QUOTES } from "@/lib/quotes";
+import { mixed, QUOTES } from "@/lib/quotes";
 import { warmFor } from "@/lib/warm-up";
 import type { NewsView } from "@/server/news";
 import { AethriaMascot } from "./aethria-mascot";
@@ -11,6 +11,7 @@ import { Rampart } from "./cover";
 import { HeroSakura } from "./hero-sakura";
 import { HeroWinter } from "./hero-winter";
 import { ChevronLeft, ChevronRight, ExternalLink } from "./icons";
+import { QuoteLine } from "./quote-line";
 import { RoadArt } from "./roadmap-art";
 import { useSeason } from "./season-toggle";
 import { cx, LiveDot } from "./ui";
@@ -72,7 +73,7 @@ function Stories({ all }: { all: NewsView[] }) {
  */
 export default function WaitingScene({ title, text, subject, begins, schedule, bar, foot }: { title: string; text: string; /** The names of the class and what it teaches, for the quizzes. */ subject: string; begins?: number | null; schedule?: string; /** Buttons along the top. */ bar?: ReactNode; /** What can be done now, along the bottom. It stays in sight. */ foot?: ReactNode }) {
   const season = useSeason(), { data: news, error } = useSWR("/api/waiting", fetcher, { revalidateOnFocus: false }), [tab, setTab] = useState<"news" | "quiz" | "">("");
-  const [set] = useState(() => { const w = warmFor(subject), facts = shuffled(w.facts); return { quizzes: shuffled(w.quizzes), lines: shuffled(QUOTES).flatMap((q, i) => (i % 2 && facts.length ? [q, { text: facts[((i - 1) / 2) % facts.length]!, who: "" }] : [q])) }; });
+  const [set] = useState(() => { const w = warmFor(subject); return { quizzes: shuffled(w.quizzes), lines: mixed(shuffled(QUOTES), shuffled(w.facts)) }; });
   const { at, next, hold } = useTurn(set.lines.length, LINE_MS), line = set.lines[at]!, none = Boolean(error) || news?.length === 0, show = tab || (none ? "quiz" : "news");
   return (
     <div className="relative isolate flex size-full flex-col overflow-hidden bg-linear-to-b from-brand-soft to-bg text-ink">
@@ -94,14 +95,12 @@ export default function WaitingScene({ title, text, subject, begins, schedule, b
               </div>
               <p className="mt-4 max-w-[52ch] text-pretty">{text}</p>
               {begins ? <div className="mt-4"><Countdown begins={begins} /></div> : schedule && <p className="mt-3 text-sm font-medium">{schedule}</p>}
-              <figure {...hold} className="mt-8 flex min-h-44 flex-col @4xl:mt-12">
+              <div {...hold} className="mt-8 flex min-h-56 flex-col @4xl:mt-12">
                 <div key={at} aria-live="off" className="animate-[fade_900ms_ease-out] motion-reduce:animate-none">
-                  {!line.who && <p className="mb-1 text-sm font-medium text-brand-strong">Did you know?</p>}
-                  <blockquote className={cx("max-w-[34ch] leading-snug text-balance", line.who ? "text-2xl font-medium @3xl:text-3xl" : "text-xl @3xl:text-2xl")}>{line.text}</blockquote>
-                  {line.who && <figcaption className="mt-3 text-muted">{line.who}</figcaption>}
+                  {"quote" in line ? <QuoteLine quote={line.quote} big /> : <><p className="mb-1 text-sm font-medium text-brand-strong">Did you know?</p><p className="max-w-[34ch] text-xl leading-snug text-balance @3xl:text-2xl">{line.fact}</p></>}
                 </div>
                 <button type="button" onClick={next} className="mt-auto inline-flex min-h-11 cursor-pointer items-center gap-1 self-start font-medium text-brand-strong hover:underline hover:underline-offset-4">Another one<ChevronRight className="size-4" aria-hidden /></button>
-              </figure>
+              </div>
             </div>
             <section aria-label={show === "news" ? "Tech news" : "Quick quiz"} className="flex flex-col rounded-3xl border border-line bg-surface p-5 @3xl:p-6 @4xl:min-h-120">
               <div role="group" aria-label="While you wait" className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-sunken p-1">{([["news", "Tech news"], ["quiz", "Quick quiz"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setTab(k)} className={cx("min-h-11 cursor-pointer rounded-lg font-medium transition-colors", show === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>{name}</button>)}</div>
