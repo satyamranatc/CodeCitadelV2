@@ -1,6 +1,8 @@
 export const PRAISE_DURATION_MS = 24 * 60 * 60 * 1000;
 export const PRAISE_COMMENT_MAX = 240;
 export const PRAISE_CHEER_MAX = 140;
+/** How many cheers one shoutout keeps, and how many of them travel to the page. The count shows them all. */
+export const CHEERS_KEPT = 200, CHEERS_SHOWN = 12;
 
 export const PRAISE_QUICK_NOTES = [
   "Brilliant answer in class!",
@@ -37,16 +39,17 @@ export interface ActivePraiseItem {
   teacherName: string;
   teacherPhoto?: string;
   comment: string;
-  /** Teacher-assigned manual rank (0, 1, 2...). Null means auto-ranked by exam scorecard. */
+  /** The teacher's own order (0, 1, 2...). Null means by exam average. */
   manualOrder: number | null;
-  /** Average graded exam score % for this student (class exams preferred, else overall scorecard). */
+  /** Their exam average, from this class's exams when it has any. Only teachers get it: a classmate's marks don't belong beside a kind word. */
   examAvgPercent: number | null;
   examBestPercent: number | null;
   examCount: number;
-  examScope: "class" | "overall" | null;
   likeCount: number;
   likedByMe: boolean;
+  /** Only the newest. `cheerCount` counts them all. */
   cheers: PraiseCheerItem[];
+  cheerCount: number;
   createdAt: string;
   expiresAt: string;
 }
@@ -62,15 +65,15 @@ export function isPraiseActive(expiresAt: Date | string, now: Date = new Date())
   return Number.isFinite(ts) && ts > +now;
 }
 
-/** Short human label for how much time remains in the 24-hour spotlight. */
+/** How long a shoutout still stays, in the words the rest of the app uses for time. */
 export function praiseTimeLeft(expiresAt: Date | string, now: Date = new Date()): string {
   const ts = typeof expiresAt === "string" ? Date.parse(expiresAt) : +expiresAt;
   const diff = ts - +now;
   if (!Number.isFinite(diff) || diff <= 0) return "Ending soon";
   const mins = Math.ceil(diff / 60_000);
-  if (mins < 60) return `${mins}m left`;
+  if (mins < 60) return `${mins} min left`;
   const hrs = Math.ceil(diff / 3_600_000);
-  return `${Math.min(24, hrs)}h left`;
+  return `${Math.min(24, hrs)} h left`;
 }
 
 /** First name for Aethria's friendly cheering message. */
@@ -81,15 +84,15 @@ export function praiseFirstName(fullName: string): string {
 
 const CHEERS_FOR_ME = [
   (n: string) => `So proud of you, ${n}!`,
-  (n: string) => `You earned this spotlight, ${n}!`,
-  (n: string) => `Way to shine today, ${n}!`,
+  (n: string) => `You earned this, ${n}!`,
+  (n: string) => `You did great, ${n}!`,
 ] as const;
 
 const CHEERS_FOR_OTHERS = [
   (n: string) => `Yay for ${n}!`,
-  (n: string) => `${n} crushed it in class!`,
+  (n: string) => `Well done, ${n}!`,
   (n: string) => `Big cheers for ${n}!`,
-  (n: string) => `Look at ${n} shining!`,
+  (n: string) => `Go ${n}, go!`,
 ] as const;
 
 /** Deterministic cheerful Aethria line for a praised student (avoids SSR/hydration mismatch). */
@@ -103,7 +106,7 @@ export function aethriaCheerLine(studentName: string, isMe: boolean, seed = 0): 
 /**
  * Ranks active shoutouts:
  * 1. If the teacher manually ordered items (`manualOrder !== null`), manually ordered items come first in ascending order.
- * 2. Otherwise (automatic default), ranks highest exam scorecard average first, then best exam score, then exam count, then newest.
+ * 2. Otherwise (automatic default), ranks the highest exam average first, then best exam score, then exam count, then newest.
  */
 export function rankActivePraises<
   T extends {
@@ -165,3 +168,6 @@ export function prepareActivePraises<
   }
   return rankActivePraises(deduped);
 }
+
+/** On Home your own shoutout comes first, and the others keep their order. */
+export const minePraiseFirst = <T extends { studentId: string }>(items: readonly T[], me: string): T[] => [...items.filter((p) => p.studentId === me), ...items.filter((p) => p.studentId !== me)];

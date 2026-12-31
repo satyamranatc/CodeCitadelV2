@@ -460,7 +460,7 @@ export interface StudentPraiseDoc {
   student: Id;
   teacher: Id;
   comment: string;
-  /** Optional teacher-defined rank index (0, 1, 2...). When null, sorted automatically by exam scorecard. */
+  /** The teacher's own order (0, 1, 2...). Null means by exam average. */
   manualOrder?: number | null;
   likes?: Id[];
   cheers?: PraiseCheerDoc[];

@@ -83,9 +83,9 @@ async function StudentHome({ user }: { user: ReadyUser }) {
     <>
       <PageHeader title={greeting(user.name)} lead={`${board.day}. ${board.lead}`}>{classes.length > 0 && <JoinClass variant="secondary" />}</PageHeader>
       <RollHome live={classes.some((c) => c.live)} />
-      <div className={praises.length > 0 ? `${side} items-start` : side}>
+      <div className={side}>
         {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <NextStep next={board.next} blocks={board.blocks} seen={seen} me={user.id} vibe={hourlyNews ? vibeForNews(hourlyNews.story) : null} />}
-        {praises.length > 0 ? <PraiseSpotlight items={praises} me={user.id} /> : <NewsOfTheHour item={hourlyNews} />}
+        {praises.length > 0 ? <PraiseSpotlight aethria items={praises} me={user.id} /> : <NewsOfTheHour item={hourlyNews} />}
       </div>
       <Shortcuts role={user.role} className="mt-5" />
       {/* On a wide screen the news moves up beside the right column. On a phone, classes and progress come before it. */}
@@ -125,26 +125,12 @@ async function StaffHome({ user }: { user: ReadyUser }) {
   return (
     <>
       <PageHeader title={greeting(user.name)} lead={waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you."}><LinkButton href="/exams/new" variant="secondary">New exam</LinkButton>{classes.length > 0 && add}</PageHeader>
-      {praises.length > 0 ? (
-        <div className={`${two} items-start`}>
-          <div className="space-y-5">
-            {classes.length ? <Hero next={teacherNext(home, now)}><TodayCount items={now} students={students} /></Hero> : <Empty title={admin ? "Create your first class" : "No classes yet"} action={add}>{admin ? "You’ll get a code to share. Students join with it." : "The admin makes a class and gives it to you. It shows up here."}</Empty>}
-            <AethriaDesk name={user.name} />
-          </div>
-          <div className="space-y-5">
-            <PraiseSpotlight items={praises} me={user.id} />
-            <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className={two}>
-            {classes.length ? <Hero next={teacherNext(home, now)}><TodayCount items={now} students={students} /></Hero> : <Empty title={admin ? "Create your first class" : "No classes yet"} action={add}>{admin ? "You’ll get a code to share. Students join with it." : "The admin makes a class and gives it to you. It shows up here."}</Empty>}
-            <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
-          </div>
-          <AethriaDesk name={user.name} className="mt-5" />
-        </>
-      )}
+      <div className={two}>
+        {classes.length ? <Hero next={teacherNext(home, now)}><TodayCount items={now} students={students} /></Hero> : <Empty title={admin ? "Create your first class" : "No classes yet"} action={add}>{admin ? "You’ll get a code to share. Students join with it." : "The admin makes a class and gives it to you. It shows up here."}</Empty>}
+        <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
+      </div>
+      {/* Shoutouts have a row of their own beside Aethria, who cheers for them. So what waits for the teacher stays where it always is, at the top. */}
+      {praises.length > 0 ? <div className={`${two} mt-5`}><AethriaDesk tall name={user.name} /><PraiseSpotlight items={praises} me={user.id} /></div> : <AethriaDesk name={user.name} className="mt-5" />}
       <Shortcuts role={user.role} className="mt-5 mb-10" />
       {classes.length > 0 && <div className={`mb-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-10 ${care.length ? "xl:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
         <Section title="Today" end={more("/timetable", "Timetable")}>{now.length ? <Today staff items={now} showTeacher={admin} /> : <Panel className="flex flex-wrap items-center justify-between gap-3 p-5">{timed ? none("No class is planned today.") : <><p className="text-muted">Add your batch timings to see your day here and take attendance in one tap.</p><LinkButton href="/timetable" variant="secondary">Add timings</LinkButton></>}</Panel>}</Section>

@@ -1,161 +1,68 @@
 import "server-only";
+import { Types } from "mongoose";
+import { cached } from "@/lib/cached";
 import { connectDb } from "@/lib/db";
-import { Attempt, Batch, Exam, StudentPraise, User } from "@/lib/models";
-import { prepareActivePraises, type ActivePraiseItem } from "@/lib/praise";
-import type { ReadyUser } from "@/lib/session";
-import type { AttemptDoc, BatchDoc, ExamDoc, StudentPraiseDoc, UserDoc } from "@/lib/types";
+import { Batch, Exam, StudentPraise, User } from "@/lib/models";
+import { CHEERS_SHOWN, minePraiseFirst, prepareActivePraises, type ActivePraiseItem } from "@/lib/praise";
+import { isStaff, type ReadyUser } from "@/lib/session";
+import type { BatchDoc, ExamDoc, StudentPraiseDoc, UserDoc } from "@/lib/types";
+import { apartFrom } from "./community";
+import { bestTries } from "./leaderboard";
 
-async function hydratePraises(docs: StudentPraiseDoc[], now: Date, viewerId?: string): Promise<ActivePraiseItem[]> {
+type Viewer = Pick<ReadyUser, "id" | "role">;
+type Scores = { average: number; best: number; count: number };
+const sum = (n: number[]): Scores | null => (n.length ? { average: Math.round(n.reduce((a, b) => a + b, 0) / n.length), best: Math.round(Math.max(...n)), count: n.length } : null);
+
+/** Everybody's exam scores, counted as on the Leaderboard: the best try at each marked exam. They only decide the order, so classmates who open the page in the same minute share one count. */
+const scoresOf = (students: string[], batches: string[]) => cached(`praise-scores:${[...students].sort().join()}:${[...batches].sort().join()}`, 60_000, async () => {
+  const tries = await bestTries(students.map((s) => new Types.ObjectId(s)));
+  const given = await Exam.find({ _id: { $in: [...new Set([...tries.values()].flatMap((m) => [...m.keys()]))] }, batches: { $in: batches } }).select("batches").lean<Pick<ExamDoc, "_id" | "batches">[]>();
+  const inClass = new Map(batches.map((b) => [b, new Set(given.filter((e) => e.batches.some((x) => String(x) === b)).map((e) => String(e._id)))]));
+  return new Map([...tries].flatMap(([s, m]) => batches.map((b) => [`${s}:${b}`, sum([...m].flatMap(([e, p]) => (inClass.get(b)!.has(e) ? [p] : []))) ?? sum([...m.values()])] as const)));
+});
+
+async function hydratePraises(docs: StudentPraiseDoc[], now: Date, viewer: Viewer): Promise<ActivePraiseItem[]> {
   if (!docs.length) return [];
-
-  const userIds = new Set<string>();
-  const studentIds = new Set<string>();
-  const batchIds = new Set<string>();
-
-  for (const d of docs) {
-    const sid = String(d.student);
-    studentIds.add(sid);
-    userIds.add(sid);
-    userIds.add(String(d.teacher));
-    batchIds.add(String(d.batch));
-    for (const ch of d.cheers ?? []) userIds.add(String(ch.from));
-  }
-
-  const [users, batches, attempts] = await Promise.all([
-    User.find({ _id: { $in: [...userIds] } }).select("name photo").lean<Pick<UserDoc, "_id" | "name" | "photo">[]>(),
-    Batch.find({ _id: { $in: [...batchIds] } }).select("name").lean<Pick<BatchDoc, "_id" | "name">[]>(),
-    Attempt.find({ studentId: { $in: [...studentIds] }, status: { $ne: "in-progress" } })
-      .select("studentId examId percentage answers.needsReview")
-      .lean<Pick<AttemptDoc, "studentId" | "examId" | "percentage" | "answers">[]>(),
+  const staff = isStaff(viewer), apart = new Set(staff ? [] : await apartFrom(viewer.id));
+  // Somebody the viewer has blocked, or was blocked by, stays out of their sight here too.
+  const said = new Map(docs.map((d) => [String(d._id), (d.cheers ?? []).filter((c) => !apart.has(String(c.from))).sort((a, b) => +new Date(b.at) - +new Date(a.at))]));
+  const students = [...new Set(docs.map((d) => String(d.student)))], batchIds = [...new Set(docs.map((d) => String(d.batch)))];
+  const people = new Set([...students, ...docs.map((d) => String(d.teacher)), ...[...said.values()].flatMap((c) => c.slice(0, CHEERS_SHOWN).map((x) => String(x.from)))]);
+  const [users, batches, scores] = await Promise.all([
+    User.find({ _id: { $in: [...people] } }).select("name photo").lean<UserDoc[]>().then((u) => new Map(u.map((x) => [String(x._id), x]))),
+    Batch.find({ _id: { $in: batchIds } }).select("name students").lean<BatchDoc[]>().then((b) => new Map(b.map((x) => [String(x._id), x]))),
+    scoresOf(students, batchIds),
   ]);
-
-  const gradedAttempts = attempts.filter((a) => !(a.answers ?? []).some((ans) => ans.needsReview));
-  const examIds = [...new Set(gradedAttempts.map((a) => String(a.examId)))];
-  const exams = examIds.length
-    ? await Exam.find({ _id: { $in: examIds } }).select("batches").lean<Pick<ExamDoc, "_id" | "batches">[]>()
-    : [];
-
-  const examBatches = new Map<string, Set<string>>(
-    exams.map((e) => [String(e._id), new Set((e.batches ?? []).map(String))]),
-  );
-
-  // Group graded exam percentages per student (overall + per batch)
-  const overallByStudent = new Map<string, number[]>();
-  const classByStudentBatch = new Map<string, number[]>();
-  for (const a of gradedAttempts) {
-    const sid = String(a.studentId);
-    const pct = Math.round(a.percentage ?? 0);
-    const ov = overallByStudent.get(sid);
-    if (ov) ov.push(pct);
-    else overallByStudent.set(sid, [pct]);
-
-    const bSet = examBatches.get(String(a.examId));
-    if (bSet) {
-      for (const bid of bSet) {
-        if (!batchIds.has(bid)) continue;
-        const key = `${sid}:${bid}`;
-        const list = classByStudentBatch.get(key);
-        if (list) list.push(pct);
-        else classByStudentBatch.set(key, [pct]);
-      }
-    }
-  }
-
-  const userById = new Map(users.map((u) => [String(u._id), u]));
-  const batchById = new Map(batches.map((b) => [String(b._id), b]));
-
-  const items: ActivePraiseItem[] = [];
-  for (const d of docs) {
-    const sid = String(d.student);
-    const bid = String(d.batch);
-    const student = userById.get(sid);
-    const batch = batchById.get(bid);
-    if (!student || !batch) continue;
-    const teacher = userById.get(String(d.teacher));
-
-    const classScores = classByStudentBatch.get(`${sid}:${bid}`) ?? [];
-    const overallScores = overallByStudent.get(sid) ?? [];
-    const scores = classScores.length ? classScores : overallScores;
-    const examScope: "class" | "overall" | null = classScores.length ? "class" : overallScores.length ? "overall" : null;
-    const examAvgPercent = scores.length ? Math.round(scores.reduce((s, n) => s + n, 0) / scores.length) : null;
-    const examBestPercent = scores.length ? Math.max(...scores) : null;
-
-    const likes = (d.likes ?? []).map(String);
-    const cheers = [...(d.cheers ?? [])]
-      .sort((a, b) => +new Date(b.at) - +new Date(a.at))
-      .slice(0, 12)
-      .map((c) => {
-        const u = userById.get(String(c.from));
-        return {
-          fromId: String(c.from),
-          fromName: u?.name ?? "Classmate",
-          fromPhoto: u?.photo,
-          text: c.text,
-          at: new Date(c.at).toISOString(),
-        };
-      });
-
-    items.push({
-      id: String(d._id),
-      batchId: bid,
-      batchName: batch.name,
-      studentId: sid,
-      studentName: student.name,
-      studentPhoto: student.photo,
-      teacherId: String(d.teacher),
-      teacherName: teacher?.name ?? "Teacher",
-      teacherPhoto: teacher?.photo,
-      comment: d.comment ?? "",
-      manualOrder: d.manualOrder ?? null,
-      examAvgPercent,
-      examBestPercent,
-      examCount: scores.length,
-      examScope,
-      likeCount: likes.length,
-      likedByMe: Boolean(viewerId && likes.includes(viewerId)),
-      cheers,
-      createdAt: new Date(d.createdAt).toISOString(),
-      expiresAt: new Date(d.expiresAt).toISOString(),
-    });
-  }
-
-  return prepareActivePraises(items, now);
+  const items = docs.flatMap((d): ActivePraiseItem[] => {
+    const studentId = String(d.student), batchId = String(d.batch), student = users.get(studentId), batch = batches.get(batchId), teacher = users.get(String(d.teacher));
+    // A student who has left the class takes the shoutout along.
+    if (!student || !batch?.students.some((s) => String(s) === studentId)) return [];
+    const exams = scores.get(`${studentId}:${batchId}`), likes = (d.likes ?? []).map(String), cheers = said.get(String(d._id))!;
+    return [{
+      id: String(d._id), batchId, batchName: batch.name, studentId, studentName: student.name, studentPhoto: student.photo,
+      teacherId: String(d.teacher), teacherName: teacher?.name ?? "Teacher", teacherPhoto: teacher?.photo, comment: d.comment ?? "", manualOrder: d.manualOrder ?? null,
+      examAvgPercent: exams?.average ?? null, examBestPercent: exams?.best ?? null, examCount: exams?.count ?? 0,
+      likeCount: likes.length, likedByMe: likes.includes(viewer.id), cheerCount: cheers.length,
+      cheers: cheers.slice(0, CHEERS_SHOWN).map((c) => { const u = users.get(String(c.from)); return { fromId: String(c.from), fromName: u?.name ?? "Classmate", fromPhoto: u?.photo, text: c.text, at: new Date(c.at).toISOString() }; }),
+      createdAt: new Date(d.createdAt).toISOString(), expiresAt: new Date(d.expiresAt).toISOString(),
+    }];
+  });
+  const ranked = prepareActivePraises(items, now);
+  // The marks have done their work once the order is made. They only travel on to a teacher.
+  return staff ? ranked : ranked.map((p) => ({ ...p, examAvgPercent: null, examBestPercent: null, examCount: 0 }));
 }
 
-/** Active 24-hour praises inside one classroom, ranked by teacher order or exam scorecard automatically. */
-export async function activePraisesForClass(batchId: string, viewerId?: string): Promise<ActivePraiseItem[]> {
+/** The shoutouts of the last 24 hours in one class, in the teacher's order or by exam average. */
+export async function activePraisesForClass(batchId: string, viewer: Viewer): Promise<ActivePraiseItem[]> {
   await connectDb();
   const now = new Date();
-  const docs = await StudentPraise.find({ batch: batchId, expiresAt: { $gt: now } })
-    .sort({ createdAt: -1 })
-    .limit(40)
-    .lean<StudentPraiseDoc[]>();
-  return hydratePraises(docs, now, viewerId);
+  return hydratePraises(await StudentPraise.find({ batch: batchId, expiresAt: { $gt: now } }).sort({ createdAt: -1 }).limit(40).lean<StudentPraiseDoc[]>(), now, viewer);
 }
 
-/**
- * Active 24-hour praises visible on the Home screen right-corner spotlight.
- * Automatically ordered by teacher manual order / exam scorecard (with the signed-in student's own praise prioritized when viewing Home).
- */
-export async function activePraisesForHome(user: Pick<ReadyUser, "id" | "role">, classIds: readonly string[]): Promise<ActivePraiseItem[]> {
+/** The shoutouts on Home, from every class of the viewer. The Architect sees them all. */
+export async function activePraisesForHome(user: Viewer, classIds: readonly string[]): Promise<ActivePraiseItem[]> {
   await connectDb();
-  const now = new Date();
-  const filter = user.role === "admin"
-    ? { expiresAt: { $gt: now } }
-    : user.role === "teacher"
-      ? {
-          expiresAt: { $gt: now },
-          $or: [...(classIds.length ? [{ batch: { $in: classIds } }] : []), { teacher: user.id }],
-        }
-      : {
-          expiresAt: { $gt: now },
-          $or: [...(classIds.length ? [{ batch: { $in: classIds } }] : []), { student: user.id }],
-        };
-
-  const docs = await StudentPraise.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(30)
-    .lean<StudentPraiseDoc[]>();
-
-  return hydratePraises(docs, now, user.id);
+  const now = new Date(), mine = user.role === "teacher" ? { teacher: user.id } : { student: user.id };
+  const filter = { expiresAt: { $gt: now }, ...(user.role !== "admin" && { $or: [{ batch: { $in: classIds } }, mine] }) };
+  return minePraiseFirst(await hydratePraises(await StudentPraise.find(filter).sort({ createdAt: -1 }).limit(30).lean<StudentPraiseDoc[]>(), now, user), user.id);
 }

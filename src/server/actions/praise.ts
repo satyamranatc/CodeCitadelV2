@@ -2,21 +2,22 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError, zId, zOptional, zText } from "@/lib/action";
-import { PRAISE_CHEER_MAX, PRAISE_COMMENT_MAX, praiseExpiresAt } from "@/lib/praise";
+import { CHEERS_KEPT, PRAISE_CHEER_MAX, PRAISE_COMMENT_MAX, praiseExpiresAt } from "@/lib/praise";
 import { rateLimit } from "@/lib/rate-limit";
 import { Batch, Notice, StudentPraise, User } from "@/lib/models";
 import type { BatchDoc, StudentPraiseDoc, UserDoc } from "@/lib/types";
 import { classForAction } from "../classes";
+import { apartFrom, mayPost } from "../community";
 import { refuseBadWords } from "../moderate";
 import { push } from "../push";
 
 const STAFF = ["teacher", "admin"] as const;
 
+/** Only for what a teacher changes. A like or a cheer already shows on the page it was given on, and building Home again for each tap made it slow. */
 function refreshPraiseViews(classId: string) {
   revalidatePath(`/classes/${classId}`);
   revalidatePath(`/classes/${classId}/people`);
   revalidatePath("/dashboard");
-  revalidatePath("/community/activity");
 }
 
 async function loadAccessiblePraise(praiseId: string, user: { id: string; role: string }) {
@@ -37,10 +38,7 @@ async function loadAccessiblePraise(praiseId: string, user: { id: string; role: 
   return { praise, batch, now };
 }
 
-/**
- * Praises an enrolled student inside a classroom for 24 hours with an optional comment.
- * Re-praising the same student in the same class refreshes their 24h spotlight instead of duplicating.
- */
+/** A shoutout for a student of the class, on Home for 24 hours. Praising the same student again starts the 24 hours anew instead of adding a second one. */
 export async function praiseStudent(input: unknown) {
   return run(
     [...STAFF],
@@ -53,7 +51,7 @@ export async function praiseStudent(input: unknown) {
     async ({ classId, studentId, comment }, user) => {
       const { batch } = await classForAction(classId, user, true);
       if (!batch.students.some((s) => String(s) === studentId)) {
-        throw new UserError("That student is not enrolled in this class.");
+        throw new UserError("That student isn't in this class.");
       }
 
       if (comment) refuseBadWords(comment);
@@ -74,10 +72,8 @@ export async function praiseStudent(input: unknown) {
 
       let praiseId: string;
       if (existing) {
-        await StudentPraise.updateOne(
-          { _id: existing._id },
-          { $set: { comment, expiresAt, createdAt: now } },
-        );
+        // The time it was made is locked by the database layer, and without this the new time was dropped without a word.
+        await StudentPraise.updateOne({ _id: existing._id }, { $set: { comment, expiresAt, createdAt: now } }, { overwriteImmutable: true });
         praiseId = String(existing._id);
       } else {
         const created = await StudentPraise.create({
@@ -90,9 +86,9 @@ export async function praiseStudent(input: unknown) {
         praiseId = String(created._id);
       }
 
-      // Record in the student's personal Community Activity feed.
+      // It also stands in the student's own Activity.
       if (studentId !== user.id) {
-        const noticeText = comment ? `${batch.name} — ${comment}` : batch.name;
+        const noticeText = comment ? `${batch.name}: ${comment}` : batch.name;
         await Notice.updateOne(
           { to: studentId, from: user.id, kind: "praise", post: batch._id } as object,
           { $set: { at: now, text: noticeText.slice(0, 200) } },
@@ -102,7 +98,7 @@ export async function praiseStudent(input: unknown) {
 
       push([studentId], {
         title: `${user.name} praised you in ${batch.name}!`,
-        body: comment || "Open Home — Aethria is cheering for you for the next 24 hours.",
+        body: comment || "It stays on Home for 24 hours. Aethria is cheering for you.",
         href: "/dashboard",
         channel: "reminders",
         tag: `praise:${classId}:${studentId}`,
@@ -112,15 +108,15 @@ export async function praiseStudent(input: unknown) {
       refreshPraiseViews(classId);
       return {
         message: existing
-          ? `Updated ${student.name}'s 24-hour spotlight`
-          : `Praised ${student.name}! They're shining on Home for 24 hours.`,
+          ? `${student.name}'s shoutout is changed. It stays on Home for 24 hours from now.`
+          : `${student.name} has a shoutout on Home for 24 hours.`,
         data: { id: praiseId },
       };
     },
   );
 }
 
-/** Removes an active classroom praise early if a teacher wants to take it down. */
+/** Takes a shoutout down before its 24 hours are over. */
 export async function removePraise(input: unknown) {
   return run(
     [...STAFF],
@@ -132,16 +128,14 @@ export async function removePraise(input: unknown) {
     async ({ classId, praiseId }, user) => {
       await classForAction(classId, user, true);
       const deleted = await StudentPraise.findOneAndDelete({ _id: praiseId, batch: classId }).lean<StudentPraiseDoc | null>();
-      if (!deleted) throw new UserError("That praise has already ended or been removed.");
+      if (!deleted) throw new UserError("That shoutout has already ended.");
       refreshPraiseViews(classId);
-      return { message: "Praise removed from Home spotlight." };
+      return { message: "The shoutout is gone from Home." };
     },
   );
 }
 
-/**
- * Lets the class teacher manually set the shoutout order, or reset back to automatic exam-scorecard ranking.
- */
+/** The teacher's own order of the shoutouts, or back to the order by exam average. */
 export async function reorderClassPraises(input: unknown) {
   return run(
     [...STAFF],
@@ -159,7 +153,7 @@ export async function reorderClassPraises(input: unknown) {
           { $set: { manualOrder: null } },
         );
         refreshPraiseViews(payload.classId);
-        return { message: "Shoutouts reset to automatic exam score order." };
+        return { message: "The order follows the exam average again." };
       }
 
       const ops = payload.orderedIds.map((id, idx) => ({
@@ -170,51 +164,24 @@ export async function reorderClassPraises(input: unknown) {
       }));
       if (ops.length) await StudentPraise.bulkWrite(ops as never, { ordered: false });
       refreshPraiseViews(payload.classId);
-      return { message: "Shoutout order updated." };
+      return {};
     },
   );
 }
 
-/** Lets classmates and teachers like or unlike an active class shoutout, recording likes in the student's Community Activity. */
-export async function togglePraiseLike(input: unknown) {
-  return run(
-    [],
-    z.object({ praiseId: zId }),
-    input,
-    async ({ praiseId }, user) => {
-      await rateLimit("praise-like", user.id, 120, 3600);
-      const { praise, batch, now } = await loadAccessiblePraise(praiseId, user);
-      const alreadyLiked = (praise.likes ?? []).some((id) => String(id) === user.id);
-
-      const updated = await StudentPraise.findByIdAndUpdate(
-        praise._id,
-        alreadyLiked ? { $pull: { likes: user.id } } : { $addToSet: { likes: user.id } },
-        { returnDocument: "after" },
-      ).lean<StudentPraiseDoc | null>();
-
-      const studentId = String(praise.student);
-      if (studentId !== user.id) {
-        if (alreadyLiked) {
-          await Notice.deleteOne({ to: studentId, from: user.id, kind: "praise_like", post: batch._id } as object);
-        } else {
-          await Notice.updateOne(
-            { to: studentId, from: user.id, kind: "praise_like", post: batch._id } as object,
-            { $set: { at: now, text: batch.name } },
-            { upsert: true },
-          );
-        }
-      }
-
-      refreshPraiseViews(String(batch._id));
-      const likes = (updated?.likes ?? []).map(String);
-      return {
-        data: { liked: !alreadyLiked, likeCount: likes.length },
-      };
-    },
-  );
+/** A like on a shoutout, or taking it back. The page says which of the two it means, so a quick second tap can't turn it round. */
+export async function likePraise(input: unknown) {
+  return run([], z.object({ praiseId: zId, on: z.boolean() }), input, async ({ praiseId, on }, user) => {
+    await rateLimit("praise-like", user.id, 120, 3600);
+    const { praise, batch, now } = await loadAccessiblePraise(praiseId, user), studentId = String(praise.student);
+    await StudentPraise.updateOne({ _id: praise._id }, { [on ? "$addToSet" : "$pull"]: { likes: user.id } }, { timestamps: false });
+    if (studentId === user.id || (user.role === "student" && (await apartFrom(user.id)).includes(studentId))) return;
+    const mine = { to: studentId, from: user.id, kind: "praise_like", post: batch._id } as object;
+    await (on ? Notice.updateOne(mine, { $set: { at: now, text: batch.name } }, { upsert: true }) : Notice.deleteOne(mine));
+  });
 }
 
-/** Lets classmates and teachers add a short praise/cheer note on an active shoutout, shown in Community Activity. */
+/** A few kind words under a shoutout. They are words for others to read, so whoever may not write in the community may not write here either. */
 export async function cheerPraise(input: unknown) {
   return run(
     [],
@@ -224,21 +191,20 @@ export async function cheerPraise(input: unknown) {
     }),
     input,
     async ({ praiseId, text }, user) => {
+      await mayPost(user);
       refuseBadWords(text);
       await rateLimit("praise-cheer", user.id, 30, 3600);
       const { praise, batch, now } = await loadAccessiblePraise(praiseId, user);
 
       const studentId = String(praise.student);
       if (studentId === user.id) {
-        throw new UserError("Your classmates and teachers can cheer your shoutout!");
+        throw new UserError("This one is yours. Your classmates and teachers can cheer for you.");
       }
+      if (user.role === "student" && (await apartFrom(user.id)).includes(studentId)) throw new UserError("This shoutout has ended or was removed.");
 
-      await StudentPraise.updateOne(
-        { _id: praise._id },
-        { $push: { cheers: { from: user.id, text, at: now } } },
-      );
+      await StudentPraise.updateOne({ _id: praise._id }, { $push: { cheers: { $each: [{ from: user.id, text, at: now }], $slice: -CHEERS_KEPT } } }, { timestamps: false });
 
-      // Record in the praised student's personal Community Activity feed.
+      // It also stands in the student's own Activity.
       await Notice.updateOne(
         { to: studentId, from: user.id, kind: "praise_cheer", post: batch._id } as object,
         { $set: { at: now, text } },
@@ -254,9 +220,8 @@ export async function cheerPraise(input: unknown) {
         card: true,
       });
 
-      refreshPraiseViews(String(batch._id));
       return {
-        message: "Your praise was added!",
+        message: "Your cheer was sent.",
         data: {
           fromId: user.id,
           fromName: user.name,

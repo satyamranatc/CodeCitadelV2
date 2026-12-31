@@ -42,12 +42,12 @@ export function ExamBars({ rows }: { rows: { id: string; title: string; percent:
 }
 
 /** Every answer, with a map on top: press a number to go to it, or show one kind at a time. */
-export function Answers({ kinds, children }: { kinds: Kind[]; children: ReactNode }) {
+export function Answers({ kinds, theirs, children }: { kinds: Kind[]; theirs?: boolean; children: ReactNode }) {
   const [show, setShow] = useState<"all" | Kind>("all"), have = ORDER.filter((k) => kinds.includes(k));
   const pick = (on: boolean) => cx("min-h-11 shrink-0 rounded-lg px-4 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (
     <section aria-labelledby="answers">
-      <h2 id="answers" className="mb-4">Your answers, one by one</h2>
+      <h2 id="answers" className="mb-4">{theirs ? "Their" : "Your"} answers, one by one</h2>
       <Panel className="mb-5 p-4 sm:p-5">
         <ul className="flex flex-wrap gap-2">{kinds.map((k, i) => <li key={i}><a href={`#q${i + 1}`} onClick={() => setShow("all")} aria-label={`Question ${i + 1}, ${LOOK[k].name.toLowerCase()}`} title={LOOK[k].name} className={cx("num relative grid size-11 place-items-center rounded-xl font-semibold transition-transform hover:-translate-y-0.5", LOOK[k].box)}>{i + 1}</a></li>)}</ul>
         {have.length > 1 && <div role="group" aria-label="Answers to show" className="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-sunken p-1 [scrollbar-width:none] print:hidden"><button type="button" aria-pressed={show === "all"} className={pick(show === "all")} onClick={() => setShow("all")}>All <span className="num">{kinds.length}</span></button>{have.map((k) => <button key={k} type="button" aria-pressed={show === k} className={pick(show === k)} onClick={() => setShow(k)}>{LOOK[k].name} <span className="num">{kinds.filter((x) => x === k).length}</span></button>)}</div>}

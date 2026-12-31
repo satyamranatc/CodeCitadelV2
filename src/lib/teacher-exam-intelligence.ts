@@ -94,7 +94,7 @@ export interface AttentionStudentCard {
   totalMarks: number;
   status: EnhancedStudentReportRow["status"];
   reasons: string[];
-  recommendedAction: "Contact student" | "Assign revision work" | "Schedule 1-on-1 check-in" | "Complete evaluation";
+  recommendedAction: "Write to them" | "Give practice" | "Talk to them" | "Mark the paper";
   priority: "high" | "medium";
   priorDelta: number | null;
 }
@@ -130,7 +130,7 @@ export function evaluateQuestionWording(q: ExamQuestionAnalytics): QuestionWordi
     return {
       questionId: q.id,
       flagged: true,
-      reason: `Option ${q.mostWrongOption.id} (${q.mostWrongOption.count} students) outperformed the keyed answer (${q.correctCount}) — verify wording and key.`,
+      reason: `${q.mostWrongOption.count} students picked ${q.mostWrongOption.id} and only ${q.correctCount} picked the right answer. Check the words and the answer key.`,
     };
   }
 
@@ -138,7 +138,7 @@ export function evaluateQuestionWording(q: ExamQuestionAnalytics): QuestionWordi
     return {
       questionId: q.id,
       flagged: true,
-      reason: `Authored as Easy but only ${q.accuracyPercent}% answered correctly — check for unclear phrasing or prerequisite gap.`,
+      reason: `It was meant to be easy, but only ${q.accuracyPercent}% got it right. Check if the words are clear.`,
     };
   }
 
@@ -147,7 +147,7 @@ export function evaluateQuestionWording(q: ExamQuestionAnalytics): QuestionWordi
     return {
       questionId: q.id,
       flagged: true,
-      reason: `${Math.round(skipRate * 100)}% of students skipped this question — check if instructions or length slowed them down.`,
+      reason: `${Math.round(skipRate * 100)}% skipped it. Check if it is too long or not clear.`,
     };
   }
 
@@ -193,6 +193,8 @@ export function buildTeacherExamIntelligence({
     passingMarks: number;
     totalMarks: number;
     batches: { id: string; name: string }[];
+    /** Students can still start it. */
+    open?: boolean;
   };
   summary: ExamAnalyticsSummary;
   questions: ExamQuestionAnalytics[];
@@ -228,13 +230,13 @@ export function buildTeacherExamIntelligence({
           source: "rule",
           category: "format_gap",
           severity: gap >= 25 ? "high" : "medium",
-          title: `Students scored significantly higher on MCQs than practical ${exam.subject} tasks`,
-          observation: `Conceptual recognition is stronger than hands-on execution (${gap}-point accuracy gap between objective questions and practical coding).`,
+          title: `They know the answers better than they write the code`,
+          observation: `Choosing an answer goes well. Writing the code alone is still hard for many.`,
           evidence: [
-            `MCQ accuracy: ${mcqAcc}% across ${mcqQs.length} ${mcqQs.length === 1 ? "question" : "questions"}`,
-            `Practical coding accuracy: ${pracAcc}% across ${practicalQs.length} ${practicalQs.length === 1 ? "question" : "questions"}`,
+            `Multiple choice: ${mcqAcc}% right`,
+            `Coding: ${pracAcc}% right`,
           ],
-          suggestedAction: `Run a live guided coding walkthrough in the next ${exam.subject} session focused on writing solutions from scratch before giving the next test.`,
+          suggestedAction: `Write one program together from an empty page in the next ${exam.subject} class.`,
         });
       } else if (gap <= -15) {
         insights.push({
@@ -242,13 +244,13 @@ export function buildTeacherExamIntelligence({
           source: "data",
           category: "format_gap",
           severity: "medium",
-          title: `Students performed stronger on practical coding than conceptual MCQs`,
-          observation: `Students solved coding tasks more reliably than theory questions (${Math.abs(gap)}-point difference).`,
+          title: `They write code better than they answer questions about it`,
+          observation: `They can write it, but reading a question about it closely is still hard for many.`,
           evidence: [
-            `Practical coding accuracy: ${pracAcc}% (${practicalQs.length} ${practicalQs.length === 1 ? "question" : "questions"})`,
-            `MCQ accuracy: ${mcqAcc}% (${mcqQs.length} ${mcqQs.length === 1 ? "question" : "questions"})`,
+            `Coding: ${pracAcc}% right`,
+            `Multiple choice: ${mcqAcc}% right`,
           ],
-          suggestedAction: `Review conceptual definitions, edge cases, and output-tracing questions where students chose distractor options.`,
+          suggestedAction: `Read a few short programs together and ask what each one prints.`,
         });
       }
     }
@@ -264,10 +266,10 @@ export function buildTeacherExamIntelligence({
         source: "rule",
         category: "topic",
         severity: (topWeak[0]!.avgAccuracy ?? 100) < 40 ? "high" : "medium",
-        title: `Topic gap detected in ${topWeak.map((t) => t.label).join(" and ")}`,
-        observation: `${topWeak[0]!.label} recorded the lowest accuracy across tagged syllabus topics, with ${topWeak[0]!.strugglingCount} ${topWeak[0]!.strugglingCount === 1 ? "student" : "students"} scoring below 50%.`,
-        evidence: topWeak.map((t) => `${t.label}: ${t.avgAccuracy}% avg accuracy (${t.questionCount} Qs, ${t.strugglingCount} struggling)`),
-        suggestedAction: `Dedicate the first 15 minutes of the next class to re-teaching ${topWeak[0]!.label} with two worked examples and a quick check-for-understanding poll.`,
+        title: `${topWeak.map((t) => t.label).join(" and ")} ${topWeak.length === 1 ? "needs" : "need"} another look`,
+        observation: `${topWeak[0]!.strugglingCount} ${topWeak[0]!.strugglingCount === 1 ? "student" : "students"} got less than half of ${topWeak[0]!.label} right. No topic went worse.`,
+        evidence: topWeak.map((t) => `${t.label}: ${t.avgAccuracy}% right`),
+        suggestedAction: `Start the next class with ${topWeak[0]!.label}: two examples on the board, then one quick question for everybody.`,
       });
     }
   } else {
@@ -278,13 +280,13 @@ export function buildTeacherExamIntelligence({
         source: "data",
         category: "topic",
         severity: weakDiff.avgAccuracy !== null && weakDiff.avgAccuracy < 40 ? "high" : "medium",
-        title: `${weakDiff.label} averaged ${weakDiff.avgAccuracy}% accuracy`,
-        observation: `${weakDiff.strugglingCount} ${weakDiff.strugglingCount === 1 ? "student" : "students"} scored below 50% on questions authored as ${weakDiff.label.toLowerCase()}.`,
+        title: `${weakDiff.label}: only ${weakDiff.avgAccuracy}% right`,
+        observation: `${weakDiff.strugglingCount} ${weakDiff.strugglingCount === 1 ? "student" : "students"} got less than half of them right.`,
         evidence: [
-          `${weakDiff.label}: ${weakDiff.avgAccuracy}% accuracy across ${weakDiff.questionCount} questions`,
-          `${weakDiff.evaluatedResponses} evaluated responses`,
+          `${weakDiff.questionCount} ${weakDiff.questionCount === 1 ? "question" : "questions"}`,
+          `${weakDiff.evaluatedResponses} ${weakDiff.evaluatedResponses === 1 ? "answer" : "answers"} marked`,
         ],
-        suggestedAction: `Walk through the lowest-accuracy items from this tier together in class and model step-by-step elimination.`,
+        suggestedAction: `Solve the hardest two together in class, one step at a time.`,
       });
     }
   }
@@ -300,10 +302,10 @@ export function buildTeacherExamIntelligence({
       source: "data",
       category: "mismatch",
       severity: "high",
-      title: `${unexpectedlyHard.length} Easy-tagged ${unexpectedlyHard.length === 1 ? "question" : "questions"} performed far harder than expected`,
-      observation: `Questions intended as foundational checks had low accuracy, pointing to either an unaddressed misconception or wording ambiguity.`,
-      evidence: sample.map((q) => `Q${q.n} (Easy): ${q.accuracyPercent}% right (${q.incorrectCount} wrong, ${q.unansweredCount} skipped)`),
-      suggestedAction: `Review Q${sample.map((q) => q.n).join(", Q")} early in the next class — check whether students misunderstood the prompt or the underlying rule.`,
+      title: `${unexpectedlyHard.length} easy ${unexpectedlyHard.length === 1 ? "question was" : "questions were"} not so easy`,
+      observation: `Either the words are not clear, or many understood the idea the wrong way.`,
+      evidence: sample.map((q) => `Question ${q.n}: ${q.accuracyPercent}% right`),
+      suggestedAction: `Ask the class what they understood in ${sample.length === 1 ? "question" : "questions"} ${sample.map((q) => q.n).join(", ")}. Then you know if it was the words or the idea.`,
     });
   }
 
@@ -317,12 +319,12 @@ export function buildTeacherExamIntelligence({
       source: "rule",
       category: "question",
       severity: "high",
-      title: `${hardQs.length} ${hardQs.length === 1 ? "question" : "questions"} fell below the 45% accuracy threshold`,
+      title: `Most students missed ${hardQs.length} ${hardQs.length === 1 ? "question" : "questions"}`,
       observation: worst.mostWrongOption
-        ? `On Q${worst.n}, ${worst.mostWrongOption.count} students (${worst.mostWrongOption.percent}%) selected the same wrong option (${worst.mostWrongOption.id}), indicating a shared misconception.`
-        : `Q${worst.n} had ${worst.incorrectCount} incorrect and ${worst.unansweredCount} unanswered responses out of ${worst.evaluatedCount} graded papers.`,
-      evidence: topHard.map((q) => `Q${q.n}: ${q.accuracyPercent}% right (${q.correctCount}/${q.evaluatedCount})`),
-      suggestedAction: `Start the next ${exam.subject} class with a 10-minute review of Q${topHard.map((q) => q.n).join(", Q")} explaining why the common wrong answer fails.`,
+        ? `In question ${worst.n}, ${worst.mostWrongOption.count} ${worst.mostWrongOption.count === 1 ? "student" : "students"} picked the same wrong answer, ${worst.mostWrongOption.id}.`
+        : `Question ${worst.n}: ${worst.incorrectCount} wrong and ${worst.unansweredCount} skipped, in ${worst.evaluatedCount} papers.`,
+      evidence: topHard.map((q) => `Question ${q.n}: ${q.accuracyPercent}% right`),
+      suggestedAction: `Start the next ${exam.subject} class with ${topHard.length === 1 ? "question" : "questions"} ${topHard.map((q) => q.n).join(", ")}. Go through them slowly, one step at a time.`,
     });
   } else if (summary.gradedCount > 0) {
     insights.push({
@@ -330,13 +332,13 @@ export function buildTeacherExamIntelligence({
       source: "data",
       category: "strength",
       severity: "positive",
-      title: `Every evaluated question cleared the difficulty threshold`,
-      observation: `No individual question dropped below 45% accuracy across ${summary.gradedCount} graded ${summary.gradedCount === 1 ? "submission" : "submissions"}.`,
+      title: `No question was too hard for the class`,
+      observation: `The hardest one was still right in ${Math.min(...questions.flatMap((q) => q.accuracyPercent ?? []), 100)}% of the papers.`,
       evidence: [
-        `Batch average: ${summary.avgScore}% (Median: ${summary.medianScore ?? "—"}%)`,
-        `Pass rate: ${summary.passRate}% (${summary.passCount} of ${summary.gradedCount})`,
+        `Class average: ${summary.avgScore}%`,
+        `${summary.passCount} of ${summary.gradedCount} passed`,
       ],
-      suggestedAction: `Introduce one applied multi-step problem in the next assessment to stretch top performers.`,
+      suggestedAction: `Add one harder question next time, for those who found this easy.`,
     });
   }
 
@@ -357,20 +359,22 @@ export function buildTeacherExamIntelligence({
           source: "data",
           category: "pacing",
           severity: "medium",
-          title: `Accuracy dropped in the second half of the paper`,
-          observation: `Students performed ${firstAcc - secondAcc} percentage points lower on Q${mid + 1}–Q${questions.length} compared to Q1–Q${mid}, suggesting either time pressure or tougher late topics.`,
+          title: `The second half went worse`,
+          observation: `From question ${mid + 1} on, far fewer answers were right. They may have run out of time, or the later topics are harder.`,
           evidence: [
-            `Q1–Q${mid} accuracy: ${firstAcc}%`,
-            `Q${mid + 1}–Q${questions.length} accuracy: ${secondAcc}% (${secondSkipRate}% skipped)`,
+            `Questions 1 to ${mid}: ${firstAcc}% right`,
+            `Questions ${mid + 1} to ${questions.length}: ${secondAcc}% right, ${secondSkipRate}% skipped`,
           ],
-          suggestedAction: `Check whether students ran short on time or struggled with later topics; consider adding 5–10 minutes if skips were concentrated near the end.`,
+          suggestedAction: `Ask them if the time was enough. If many skipped the end, give 5 to 10 minutes more next time.`,
         });
       }
     }
   }
 
   // 6. Pending Evaluations / Participation Denominator Notice
-  if (summary.pendingReviewCount > 0 || summary.notTakenCount > 0) {
+  // While the exam is open nobody has missed it: those who haven't started still can.
+  const absent = exam.open ? 0 : summary.notTakenCount;
+  if (summary.pendingReviewCount > 0 || absent > 0) {
     insights.push({
       id: "evaluation-participation-status",
       source: "data",
@@ -378,21 +382,21 @@ export function buildTeacherExamIntelligence({
       severity: summary.pendingReviewCount > 0 ? "high" : "medium",
       title:
         summary.pendingReviewCount > 0
-          ? `${summary.pendingReviewCount} submitted ${summary.pendingReviewCount === 1 ? "paper awaits" : "papers await"} manual evaluation`
-          : `${summary.notTakenCount} registered ${summary.notTakenCount === 1 ? "student did" : "students did"} not participate`,
+          ? `${summary.pendingReviewCount} ${summary.pendingReviewCount === 1 ? "paper is" : "papers are"} waiting for your marks`
+          : `${absent} ${absent === 1 ? "student" : "students"} didn’t take the exam`,
       observation:
         summary.pendingReviewCount > 0
-          ? `Current averages and rankings reflect only the ${summary.gradedCount} fully graded submissions out of ${summary.submittedCount} submitted papers.`
-          : `Absent students are excluded from score averages and pass-rate denominators.`,
+          ? `Until then the average and the ranks count only ${summary.gradedCount} of ${summary.submittedCount} papers.`
+          : `They don’t count in the average.`,
       evidence: [
-        `${summary.gradedCount} graded of ${summary.submittedCount} submitted`,
-        ...(summary.registeredCount !== null ? [`${summary.submittedCount} of ${summary.registeredCount} registered submitted`] : []),
-        ...(summary.notTakenCount > 0 ? [`${summary.notTakenCount} did not participate`] : []),
+        `${summary.gradedCount} of ${summary.submittedCount} papers marked`,
+        ...(summary.registeredCount !== null ? [`${summary.submittedCount} of ${summary.registeredCount} students handed in`] : []),
+        ...(absent > 0 && summary.pendingReviewCount > 0 ? [`${absent} didn’t take it`] : []),
       ],
       suggestedAction:
         summary.pendingReviewCount > 0
-          ? `Finish grading the pending coding responses so final class averages and student ranks are complete.`
-          : `Check in with non-participating students to confirm if they need a make-up window.`,
+          ? `Mark them first. Then all the numbers here are final.`
+          : `Ask them what happened. Some may need a second date.`,
     });
   }
 
@@ -405,7 +409,7 @@ export function buildTeacherExamIntelligence({
     const trend = studentTrends[sc.studentId];
     const reasons = [...sc.criteria];
     if (trend?.declining) {
-      reasons.push(`Dropped ${Math.abs(trend.deltaFromPriorAvg)} pts from prior ${exam.subject} avg (${trend.priorAvg}%)`);
+      reasons.push(`${Math.abs(trend.deltaFromPriorAvg)} points less than in earlier ${exam.subject} exams`);
     }
     attentionMap.set(sc.studentId, {
       studentId: sc.studentId,
@@ -421,10 +425,10 @@ export function buildTeacherExamIntelligence({
       reasons,
       recommendedAction:
         sc.recommendedAction === "Needs revision"
-          ? "Assign revision work"
+          ? "Give practice"
           : sc.recommendedAction === "Talk to them"
-            ? "Schedule 1-on-1 check-in"
-            : "Contact student",
+            ? "Talk to them"
+            : "Write to them",
       priority: sc.priority,
       priorDelta: trend ? trend.deltaFromPriorAvg : null,
     });
@@ -446,8 +450,8 @@ export function buildTeacherExamIntelligence({
         score: null,
         totalMarks: row.totalMarks,
         status: row.status,
-        reasons: [`${row.needsReviewCount} ${row.needsReviewCount === 1 ? "answer awaits" : "answers await"} manual grading`],
-        recommendedAction: "Complete evaluation",
+        reasons: [`${row.needsReviewCount} ${row.needsReviewCount === 1 ? "answer" : "answers"} to mark`],
+        recommendedAction: "Mark the paper",
         priority: "medium",
         priorDelta: trend ? trend.deltaFromPriorAvg : null,
       });
@@ -463,8 +467,8 @@ export function buildTeacherExamIntelligence({
         score: row.score,
         totalMarks: row.totalMarks,
         status: row.status,
-        reasons: [`Score dipped ${Math.abs(trend.deltaFromPriorAvg)} pts below their prior ${exam.subject} average (${trend.priorAvg}%)`],
-        recommendedAction: "Schedule 1-on-1 check-in",
+        reasons: [`Passed, but ${Math.abs(trend.deltaFromPriorAvg)} points less than in earlier ${exam.subject} exams`],
+        recommendedAction: "Talk to them",
         priority: "medium",
         priorDelta: trend.deltaFromPriorAvg,
       });
@@ -487,9 +491,9 @@ export function buildTeacherExamIntelligence({
     actions.push({
       id: "action-grade-pending",
       priority: "high",
-      title: `Complete ${summary.pendingReviewCount} pending ${summary.pendingReviewCount === 1 ? "evaluation" : "evaluations"}`,
-      detail: `Manual grading is holding back final averages and ranks for ${summary.pendingReviewCount} submitted ${summary.pendingReviewCount === 1 ? "paper" : "papers"}.`,
-      evidence: `${summary.gradedCount} of ${summary.submittedCount} submitted papers graded`,
+      title: `Mark ${summary.pendingReviewCount} ${summary.pendingReviewCount === 1 ? "paper" : "papers"}`,
+      detail: `The average and the ranks are final after that.`,
+      evidence: `${summary.gradedCount} of ${summary.submittedCount} are marked`,
       kind: "grade_pending",
       href: firstPending?.attemptId ? `/attempts/${firstPending.attemptId}` : undefined,
     });
@@ -500,12 +504,12 @@ export function buildTeacherExamIntelligence({
     actions.push({
       id: "action-review-questions",
       priority: "high",
-      title: `Review Question${reviewNums.length > 1 ? "s" : ""} ${reviewNums.join(", ")} in the next class`,
-      detail: `Walk through the exact mistakes and common distractors from the lowest-accuracy items before introducing new material.`,
+      title: `Go over ${reviewNums.length > 1 ? "questions" : "question"} ${reviewNums.join(", ")} in the next class`,
+      detail: `Do it before anything new, so nobody carries the mistake along.`,
       evidence: hardQs
         .slice(0, 3)
-        .map((q) => `Q${q.n} (${q.accuracyPercent}%)`)
-        .join(" · "),
+        .map((q) => `Question ${q.n}: ${q.accuracyPercent}% right`)
+        .join(", "),
       kind: "review_questions",
       questionNumbers: reviewNums,
     });
@@ -515,9 +519,9 @@ export function buildTeacherExamIntelligence({
     actions.push({
       id: "action-contact-failed",
       priority: "high",
-      title: `Send supportive feedback to ${summary.failCount} ${summary.failCount === 1 ? "student" : "students"} who did not pass`,
-      detail: `Share targeted revision notes and invite them for a short doubt-clearing session so they can recover quickly.`,
-      evidence: `${summary.failCount} of ${summary.gradedCount} graded scored below ${exam.passingMarks}/${exam.totalMarks}`,
+      title: `Write to ${summary.failCount} ${summary.failCount === 1 ? "student" : "students"} who did not pass`,
+      detail: `A few kind words and a time for their doubts help most now.`,
+      evidence: `They got less than ${exam.passingMarks} of ${exam.totalMarks} marks`,
       kind: "contact_students",
       targetAudience: "failed",
     });
@@ -527,23 +531,23 @@ export function buildTeacherExamIntelligence({
     actions.push({
       id: "action-assign-practice",
       priority: "medium",
-      title: `Assign a targeted ${exam.subject} revision task in ${exam.batches[0]!.name}`,
+      title: `Give ${exam.batches[0]!.name} some ${exam.subject} practice`,
       detail: practicalQs.some((q) => (q.accuracyPercent ?? 100) < 55)
-        ? `Create a short hands-on coding exercise targeting the practical concepts missed in this exam.`
-        : `Post a focused revision assignment or practice set covering the weak questions.`,
-      evidence: `Links directly to ${exam.batches[0]!.name} Classwork`,
+        ? `One short program about what went wrong in this exam is enough.`
+        : `A small homework about the questions they missed is enough.`,
+      evidence: "",
       kind: "assign_practice",
       href: `/classes/${primaryBatchId}/classwork`,
     });
   }
 
-  if (summary.notTakenCount > 0) {
+  if (absent > 0) {
     actions.push({
       id: "action-contact-absent",
       priority: "medium",
-      title: `Follow up with ${summary.notTakenCount} ${summary.notTakenCount === 1 ? "student" : "students"} who did not participate`,
-      detail: `Check whether they missed the window due to schedule or technical issues.`,
-      evidence: `${summary.notTakenCount} of ${summary.registeredCount ?? summary.participantCount} registered`,
+      title: `Ask ${absent} ${absent === 1 ? "student" : "students"} why they didn’t take it`,
+      detail: `Maybe the time didn’t suit them, or something went wrong.`,
+      evidence: `${absent} of ${summary.registeredCount ?? summary.participantCount} students`,
       kind: "contact_students",
       targetAudience: "not_taken",
     });
@@ -552,9 +556,9 @@ export function buildTeacherExamIntelligence({
   actions.push({
     id: "action-follow-up-quiz",
     priority: "normal",
-    title: `Schedule a short follow-up ${exam.subject} check-in quiz`,
-    detail: `Verify that concepts reviewed after this exam have stuck in the next 1–2 weeks.`,
-    evidence: history.length > 1 ? `${history.length} exams tracked in ${exam.subject} trend` : `Starts your ${exam.subject} trend line`,
+    title: `Plan a short ${exam.subject} quiz`,
+    detail: `In a week or two you see what stayed with them.`,
+    evidence: history.length > 1 ? `You can compare it with ${history.length} exams` : `You can compare it with this one`,
     kind: "follow_up_exam",
     href: "/exams/new",
   });

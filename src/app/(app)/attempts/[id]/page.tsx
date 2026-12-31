@@ -41,18 +41,18 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
     feedbackFor(r),
     resultsForStudent(String(a.studentId)),
     examNotes(String(exam._id), String(a.studentId)),
-    staff ? attemptTeacherContext(String(a.studentId), exam) : Promise.resolve(null),
+    staff ? attemptTeacherContext(String(a.studentId), exam, user) : Promise.resolve(null),
   ]);
-  // Derive factual per-category strengths & weak concepts from this attempt's graded answers (staff profile).
+  // For the teacher: how each kind of question went on this paper.
   const categoryStats = new Map<string, { label: string; right: number; total: number }>();
   if (staff) {
-    const typeName: Record<string, string> = { text: "Conceptual MCQs", code: "Code Reading", image: "Visual Questions", practical: "Practical Coding" };
-    const diffName: Record<string, string> = { easy: "Easy Questions", medium: "Medium Questions", hard: "Hard Questions" };
+    const typeName: Record<string, string> = { text: "Multiple choice", code: "Reading code", image: "Picture questions", practical: "Writing code" };
+    const diffName: Record<string, string> = { easy: "Easy questions", medium: "Medium questions", hard: "Hard questions" };
     for (const { a: ans, q } of items) {
       if (ans.needsReview) continue;
       for (const [key, label] of [
         [`t:${q.questionType}`, typeName[q.questionType] ?? q.questionType],
-        [`d:${q.difficulty || "medium"}`, diffName[q.difficulty || "medium"] ?? "Medium Questions"],
+        [`d:${q.difficulty || "medium"}`, diffName[q.difficulty || "medium"] ?? "Medium questions"],
       ] as const) {
         const cur = categoryStats.get(key) ?? { label, right: 0, total: 0 };
         cur.total++;
@@ -105,7 +105,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
       {r.others.length > 0 && <p className="mb-8 text-muted">Other attempts: {r.others.map((o, i) => <span key={String(o._id)}>{i > 0 && ", "}<Link className="tap font-medium text-brand-strong underline" href={`/attempts/${o._id}`}>attempt {o.attemptNo}, {Math.round(o.percentage)}%</Link></span>)}</p>}
       {staff && r.events.length > 0 && <Panel className="mb-8 overflow-hidden"><details><summary className="flex items-center gap-3 px-5 py-4"><span className="font-semibold">Activity during the exam</span><Badge tone={r.risk >= 50 ? "danger" : r.risk >= 20 ? "warn" : "neutral"}>Score {r.risk} of 100</Badge></summary><ol className="border-t border-line px-5 py-2">{r.events.map((e) => <li key={e.id} className="grid grid-cols-[5rem_1fr] gap-3 border-t border-line py-2 first:border-0"><span className="num text-muted">{fmtTime(e.at)}</span><span>{e.label}{e.durationMs >= 1000 && `, away ${fmtDuration(Math.round(e.durationMs / 1000))}`}{e.detail && <span className="block font-mono text-sm break-all text-muted">{e.detail}</span>}</span></li>)}</ol></details></Panel>}
       {!showKey && (exam.answerVisibility === "never" || exam.writing || examPhase(exam) !== "closed") && <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-4">{exam.answerVisibility === "never" ? "Your teacher has chosen not to show the correct answers." : "Correct answers open here once everyone who started has submitted, or as soon as your teacher opens them. You can leave this page open."}{exam.answerVisibility !== "never" && <KeepFresh />}</p>}
-      <Answers kinds={kinds}>{items.map(({ a: ans, q }, i) => {
+      <Answers kinds={kinds} theirs={staff}>{items.map(({ a: ans, q }, i) => {
         // Strip the key on the server: hiding it in the browser would still send it.
         const safe = plain({ question: q.question, imageUrl: q.imageUrl, codeSnippet: q.questionType === "practical" ? "" : q.codeSnippet, options: q.options, questionType: q.questionType, testCases: showKey ? q.testCases : q.testCases.filter((t) => t.isSample), correctAnswer: showKey ? q.correctAnswer : undefined });
         const coding = q.questionType === "practical", skipped = coding ? !ans.submittedCode?.trim() : !ans.selectedAnswer;

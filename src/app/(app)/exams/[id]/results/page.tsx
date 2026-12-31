@@ -17,7 +17,7 @@ export default async function Results({ params }: PageProps<"/exams/[id]/results
   if (detail.summary.participantCount === 0) {
     return (
       <Empty title="No results yet">
-        Results, teaching insights, and question analytics will appear here as students start and submit this exam.
+        They show up here as soon as the first student starts.
       </Empty>
     );
   }

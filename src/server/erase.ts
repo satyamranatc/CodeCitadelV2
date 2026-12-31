@@ -5,7 +5,7 @@ import { dropFile, dropMedia } from "@/lib/cloud-photos";
 import { personHref } from "@/lib/mentions";
 import {
   AcademicIntervention, AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, AutoRoll, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, ExamNote, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
-  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, Submission, Talk, TelegramLink, User, Watch,
+  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, StudentPraise, Submission, Talk, TelegramLink, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc, UserDoc } from "@/lib/types";
 import { Journey } from "./path";
@@ -49,6 +49,7 @@ export async function eraseStudent(id: string, admin: string) {
     Batch.updateMany({ $or: [{ students: id }, { "studentProgress.studentId": id }] }, { $pull: { students: id, studentProgress: { studentId: id } } } as object),
     ClassPlan.updateMany({ $or: [{ "days.clear": id }, { "days.stuck": id }] }, { $pull: { "days.$[].clear": id, "days.$[].stuck": id } } as object),
     Notice.deleteMany({ $or: [{ to: id }, { from: id }, { post: { $in: postIds } }] }),
+    StudentPraise.deleteMany({ $or: [{ student: id }, { teacher: id }] }), StudentPraise.updateMany({ $or: [{ likes: id }, { "cheers.from": id }] } as object, { $pull: { likes: id, cheers: { from: id } } } as object, { timestamps: false }),
     Post.updateMany({ $or: [{ likes: id }, { saves: id }, { reports: id }] }, { $pull: { likes: id, saves: id, reports: id } }, { timestamps: false }), Reply.updateMany({ reports: id }, { $pull: { reports: id } }, { timestamps: false }), Reply.updateMany({ whom: id }, { $unset: { whom: 1 } }, { timestamps: false }), Reply.updateMany({ [`reacts.${id}`]: { $exists: true } } as object, { $unset: { [`reacts.${id}`]: 1 } }, { timestamps: false }),
     // Their name in someone else's words stays, as plain words that lead nowhere.
     ...[Post, Reply, Comment, ChatMessage, Announcement, PlannedPost].map((m) => (m as typeof Post).updateMany({ "mentions.href": personHref(id) } as object, { $pull: { mentions: { href: personHref(id) } } } as object, { timestamps: false })),

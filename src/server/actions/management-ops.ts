@@ -6,12 +6,13 @@ import { run, UserError, zId } from "@/lib/action";
 import { examPhase } from "@/lib/exam-core";
 import { deed } from "@/lib/log";
 import { formatExamFeedbackMessage } from "@/lib/management-analytics";
-import { AcademicIntervention, Attempt, Batch, Chat, ChatMessage, Exam, ExamNote, User } from "@/lib/models";
+import { AcademicIntervention, Batch, Chat, ChatMessage, Exam, ExamNote, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import { isLearnerRole, type Role } from "@/lib/rbac";
-import type { AttemptDoc, BatchDoc, ExamDoc } from "@/lib/types";
+import type { ExamDoc } from "@/lib/types";
 import { apartFrom } from "../community";
 import { mailExamFeedback } from "../email-notify";
+import { examAudience } from "../exam-notes";
 import { chatOf } from "../messages";
 import { refuseBadWords } from "../moderate";
 import { push } from "../push";
@@ -131,31 +132,7 @@ export async function sendExamFeedback(input: unknown) {
         throw new UserError("You can send management feedback once the exam has ended.");
       }
 
-      const [attempts, batches] = await Promise.all([
-        Attempt.find({ examId: exam._id, status: { $ne: "in-progress" } })
-          .select("studentId score totalMarks percentage answers.needsReview")
-          .lean<AttemptDoc[]>(),
-        exam.examType === "classroom" && exam.batches?.length
-          ? Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()
-          : Promise.resolve([] as BatchDoc[]),
-      ]);
-
-      const attemptByStudent = new Map<string, AttemptDoc>();
-      for (const a of attempts) attemptByStudent.set(String(a.studentId), a);
-      const rosterIds = new Set<string>(batches.flatMap((b) => b.students.map(String)));
-      const allStudentIds = [...new Set([...rosterIds, ...attemptByStudent.keys()])].filter((sid) => sid !== user.id);
-
-      const targetIds = allStudentIds.filter((sid) => {
-        const a = attemptByStudent.get(sid);
-        if (audience === "all") return true;
-        if (audience === "not_taken") return !a;
-        if (!a) return false;
-        if (audience === "submitted") return true;
-        const pending = (a.answers ?? []).some((ans) => ans.needsReview);
-        if (pending) return false;
-        const passed = a.score >= (exam.passingMarks ?? 0);
-        return audience === "passed" ? passed : !passed;
-      });
+      const { ids: targetIds, papers: attemptByStudent } = await examAudience(exam, audience, user.id);
 
       if (!targetIds.length) {
         throw new UserError("No students match the selected audience for this exam.");

@@ -38,9 +38,9 @@ export function ScoreDistributionChart({
   if (summary.gradedCount === 0) {
     return (
       <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-sunken/50 px-4 text-center">
-        <p className="text-sm font-medium text-ink">No graded distribution yet</p>
-        <p className="mt-1 max-w-xs text-xs text-muted">
-          Score brackets populate once submitted papers are evaluated.
+        <p className="text-sm font-medium text-ink">No paper is marked yet</p>
+        <p className="mt-1 max-w-xs text-sm text-muted">
+          The marks show up here as soon as one is.
         </p>
       </div>
     );
@@ -52,25 +52,19 @@ export function ScoreDistributionChart({
   return (
     <div className="flex flex-col">
       {/* Subtle stat legend */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
         <span>
-          Denominator: <strong className="font-semibold text-ink">{summary.gradedCount} graded</strong>
-          {summary.pendingReviewCount > 0 && ` (${summary.pendingReviewCount} pending excluded)`}
+          {plural(summary.gradedCount, "marked paper")}{summary.pendingReviewCount > 0 && `, ${summary.pendingReviewCount} still to mark`}
         </span>
         <div className="flex flex-wrap items-center gap-3">
           {summary.avgScore !== null && (
             <span>
-              Avg <strong className="num font-semibold text-ink">{summary.avgScore}%</strong>
-            </span>
-          )}
-          {summary.medianScore !== null && (
-            <span>
-              Median <strong className="num font-semibold text-ink">{summary.medianScore}%</strong>
+              Average <strong className="num font-semibold text-ink">{summary.avgScore}%</strong>
             </span>
           )}
           {passingPercent !== null && (
             <span>
-              Pass <strong className="num font-semibold text-teal-700 dark:text-teal-400">≥{passingPercent}%</strong>
+              To pass <strong className="num font-semibold text-brand-strong">{passingPercent}%</strong>
             </span>
           )}
         </div>
@@ -89,17 +83,18 @@ export function ScoreDistributionChart({
               key={bucket.label}
               onMouseEnter={() => setHovered(idx)}
               onMouseLeave={() => setHovered(null)}
+              onClick={() => setHovered(idx)}
               onFocus={() => setHovered(idx)}
               onBlur={() => setHovered(null)}
               tabIndex={0}
               aria-label={`${bucket.label}%: ${plural(bucket.count, "student")} (${bucket.percent}%)`}
-              className="group flex cursor-default flex-col items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40"
+              className="group flex cursor-default flex-col items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <div className="relative flex h-40 w-full flex-col justify-end border-b border-line pb-0.5">
                 <span
                   className={cx(
-                    "num mb-1.5 text-center text-xs font-semibold transition-colors",
-                    bucket.count === 0 ? "text-muted/60" : isHot ? "text-teal-700 dark:text-teal-300" : "text-ink",
+                    "num mb-1.5 text-center text-sm font-semibold transition-colors",
+                    bucket.count === 0 ? "text-muted/60" : isHot ? "text-brand-strong" : "text-ink",
                   )}
                 >
                   {bucket.count}
@@ -110,11 +105,11 @@ export function ScoreDistributionChart({
                       "grow-y mx-auto w-full max-w-12 rounded-t-md transition-all duration-200",
                       isPassingBracket
                         ? isHot
-                          ? "bg-teal-600 dark:bg-teal-400"
-                          : "bg-teal-600/80 dark:bg-teal-500/80"
+                          ? "bg-brand"
+                          : "bg-brand/80"
                         : isHot
-                          ? "bg-slate-600 dark:bg-slate-400"
-                          : "bg-slate-300 dark:bg-slate-600",
+                          ? "bg-muted"
+                          : "bg-line-strong",
                     )}
                     style={{ height: `${barHeight * 0.78}%` }}
                   />
@@ -122,29 +117,29 @@ export function ScoreDistributionChart({
                   <div className="mx-auto h-0.5 w-8 rounded bg-line" />
                 )}
               </div>
-              <span className="num mt-2 text-xs font-medium text-muted">{bucket.label}%</span>
-              <span className="num text-[11px] text-muted/80">{bucket.percent}%</span>
+              <span className="num mt-2 text-sm font-medium whitespace-nowrap text-muted">{bucket.label}<span className="max-sm:hidden">%</span></span>
+              <span className="num text-sm text-muted/80">{bucket.percent}%</span>
             </li>
           );
         })}
       </ol>
 
       {/* Stable contextual detail bar (no layout jump!) */}
-      <div className="mt-3.5 min-h-10 rounded-lg border border-line bg-sunken/70 px-3 py-2 text-xs">
+      <div className="mt-3.5 min-h-10 rounded-lg border border-line bg-sunken/70 px-3 py-2 text-sm">
         {activeBucket ? (
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-semibold text-ink">
-              {activeBucket.label}% bracket · {plural(activeBucket.count, "student")} ({activeBucket.percent}%)
+              {activeBucket.label}%: {plural(activeBucket.count, "student")}
             </span>
             <span className="truncate text-muted">
               {activeNames.length
-                ? activeNames.slice(0, 4).join(", ") + (activeNames.length > 4 ? ` +${activeNames.length - 4} more` : "")
-                : "No students in this bracket"}
+                ? activeNames.slice(0, 4).join(", ") + (activeNames.length > 4 ? ` and ${activeNames.length - 4} more` : "")
+                : "Nobody"}
             </span>
           </div>
         ) : (
           <span className="text-muted">
-            Hover or focus any bracket to inspect exact percentages and student names. Teal bars indicate pass-range brackets.
+            Press a bar to see who is in it. Purple means passed.
           </span>
         )}
       </div>
@@ -153,21 +148,21 @@ export function ScoreDistributionChart({
 }
 
 /** Pass / Fail & Participation Donut Chart with clear legend and exact denominators. */
-export function PassParticipationDonut({ summary }: { summary: ExamAnalyticsSummary }) {
+export function PassParticipationDonut({ summary, closed }: { summary: ExamAnalyticsSummary; closed: boolean }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const segments = [
-    { id: "passed", label: "Passed", count: summary.passCount, color: "#0d9488" },
-    { id: "failed", label: "Did not pass", count: summary.failCount, color: "#e11d48" },
-    { id: "pending", label: "Pending evaluation", count: summary.pendingReviewCount, color: "#d97706" },
-    { id: "writing", label: "In progress", count: summary.inProgressCount, color: "#6366f1" },
-    { id: "absent", label: "Did not participate", count: summary.notTakenCount, color: "#cbd5e1" },
+    { id: "passed", label: "Passed", count: summary.passCount, color: "var(--brand)" },
+    { id: "failed", label: "Did not pass", count: summary.failCount, color: "var(--danger)" },
+    { id: "pending", label: "To mark", count: summary.pendingReviewCount, color: "var(--gold-mark)" },
+    { id: "writing", label: "Writing now", count: summary.inProgressCount, color: "var(--brand-mid)" },
+    { id: "absent", label: closed ? "Didn’t take it" : "Yet to start", count: summary.notTakenCount, color: "var(--line-strong)" },
   ].filter((s) => s.count > 0);
 
   const total = segments.reduce((sum, s) => sum + s.count, 0);
   if (total === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-line bg-sunken/50 text-xs text-muted">
-        Participation breakdown appears once students are enrolled or submit.
+      <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-line bg-sunken/50 text-sm text-muted">
+        This fills up when the first student starts.
       </div>
     );
   }
@@ -199,7 +194,7 @@ export function PassParticipationDonut({ summary }: { summary: ExamAnalyticsSumm
               strokeWidth={hovered === seg.id ? 16 : 14}
               strokeDasharray={`${Math.max(0, dash - 1.5)} ${circ}`}
               strokeDashoffset={-offset}
-              className="cursor-pointer transition-all duration-200"
+              className="transition-all duration-200"
               onMouseEnter={() => setHovered(seg.id)}
               onMouseLeave={() => setHovered(null)}
             />
@@ -209,8 +204,8 @@ export function PassParticipationDonut({ summary }: { summary: ExamAnalyticsSumm
           <span className="num text-xl font-semibold text-ink">
             {active ? active.count : summary.passRate !== null ? `${summary.passRate}%` : "—"}
           </span>
-          <span className="max-w-18 truncate text-[11px] text-muted">
-            {active ? active.label : "Pass rate"}
+          <span className="max-w-18 truncate text-sm text-muted">
+            {active ? active.label : "passed"}
           </span>
         </div>
       </div>
@@ -255,24 +250,23 @@ export function CompletionTimeChart({
 }) {
   if (avgSeconds === null) {
     return (
-      <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-line bg-sunken/50 text-xs text-muted">
-        Completion time data appears once students submit.
+      <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-line bg-sunken/50 text-sm text-muted">
+        This fills up when the first paper comes in.
       </div>
     );
   }
 
   return (
     <div className="space-y-3.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted">
         <span>
-          Avg completion: <strong className="num font-semibold text-ink">{fmtDuration(avgSeconds)}</strong> of {durationMin} min
+          <strong className="num font-semibold text-ink">{fmtDuration(avgSeconds)}</strong> of {durationMin} min on average
         </span>
-        <span className="num">{Math.round((avgSeconds / (durationMin * 60)) * 100)}% of allotted time</span>
       </div>
       <ul className="space-y-3">
         {buckets.map((b) => (
           <li key={b.label}>
-            <div className="mb-1 flex items-baseline justify-between gap-3 text-xs">
+            <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
               <span className="font-medium text-ink">
                 {b.label} <span className="font-normal text-muted">({b.rangeText})</span>
               </span>
@@ -282,7 +276,7 @@ export function CompletionTimeChart({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-sunken">
               <div
-                className="grow-x h-full rounded-full bg-slate-700/80 dark:bg-slate-300/80"
+                className="grow-x h-full rounded-full bg-muted"
                 style={{ width: `${Math.max(b.count ? 4 : 0, b.percent)}%` }}
               />
             </div>
@@ -316,9 +310,9 @@ export function ScoreVsTimeScatter({
   if (points.length < 2) {
     return (
       <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-sunken/50 px-4 text-center">
-        <p className="text-sm font-medium text-ink">Not enough timed submissions yet</p>
-        <p className="mt-1 text-xs text-muted">
-          Score vs. time patterns appear once at least 2 graded papers have completion times.
+        <p className="text-sm font-medium text-ink">Two papers are needed</p>
+        <p className="mt-1 text-sm text-muted">
+          Then you see whether quick papers got fewer marks.
         </p>
       </div>
     );
@@ -342,7 +336,7 @@ export function ScoreVsTimeScatter({
           return (
             <g key={v}>
               <line x1={PAD_L} y1={y} x2={W - PAD_R} y2={y} stroke="currentColor" strokeOpacity="0.1" strokeWidth="1" />
-              <text x={PAD_L - 6} y={y + 3.5} textAnchor="end" fontSize="10" fill="currentColor" opacity="0.55">
+              <text x={PAD_L - 6} y={y + 3.5} textAnchor="end" fontSize="12" fill="currentColor" opacity="0.55">
                 {v}%
               </text>
             </g>
@@ -354,7 +348,7 @@ export function ScoreVsTimeScatter({
           const x = PAD_L + f * plotW;
           const mins = Math.round((maxSec * f) / 60);
           return (
-            <text key={f} x={x} y={H - 6} textAnchor="middle" fontSize="10" fill="currentColor" opacity="0.55">
+            <text key={f} x={x} y={H - 6} textAnchor="middle" fontSize="12" fill="currentColor" opacity="0.55">
               {mins}m
             </text>
           );
@@ -367,7 +361,7 @@ export function ScoreVsTimeScatter({
             y1={yOf(passingPercent)}
             x2={W - PAD_R}
             y2={yOf(passingPercent)}
-            stroke="#0d9488"
+            stroke="var(--brand)"
             strokeWidth="1.25"
             strokeDasharray="4 3"
             opacity="0.7"
@@ -393,7 +387,7 @@ export function ScoreVsTimeScatter({
           const cxPos = xOf(p.timeTaken);
           const cyPos = yOf(p.percentage!);
           const isHot = selectedId === p.studentId;
-          const fill = p.status === "passed" ? "#0d9488" : "#e11d48";
+          const fill = p.status === "passed" ? "var(--brand)" : "var(--danger)";
           return (
             <circle
               key={p.studentId}
@@ -402,9 +396,9 @@ export function ScoreVsTimeScatter({
               r={isHot ? 6.5 : 4.5}
               fill={fill}
               fillOpacity={isHot ? 1 : 0.82}
-              stroke="#ffffff"
+              stroke="var(--surface)"
               strokeWidth="1.5"
-              className="cursor-pointer transition-all duration-150"
+              className="transition-all duration-150"
               onMouseEnter={() => setSelectedId(p.studentId)}
               onMouseLeave={() => setSelectedId(null)}
               onClick={() => setSelectedId(p.studentId)}
@@ -413,22 +407,22 @@ export function ScoreVsTimeScatter({
         })}
       </svg>
 
-      <div className="mt-2 flex min-h-10 items-center justify-between gap-3 rounded-lg border border-line bg-sunken/70 px-3 py-2 text-xs">
+      <div className="mt-2 flex min-h-10 items-center justify-between gap-3 rounded-lg border border-line bg-sunken/70 px-3 py-2 text-sm">
         {selected ? (
           <>
             <span className="truncate font-medium text-ink">
-              {selected.name} · <strong className="num">{selected.percentage}%</strong> ({selected.score}/{selected.totalMarks}) in{" "}
+              {selected.name}, <strong className="num">{selected.percentage}%</strong> in{" "}
               <span className="num">{fmtDuration(selected.timeTaken)}</span>
             </span>
             {selected.attemptId && (
-              <Link href={`/attempts/${selected.attemptId}`} className="shrink-0 font-semibold text-teal-700 hover:underline dark:text-teal-400">
+              <Link href={`/attempts/${selected.attemptId}`} className="shrink-0 font-semibold text-brand-strong hover:underline">
                 Open paper
               </Link>
             )}
           </>
         ) : (
           <span className="text-muted">
-            Each dot is a graded student (teal = passed, rose = did not pass). Hover a dot to inspect pacing vs. score.
+            Each dot is a student: purple passed, red did not. Press one to see who it is.
           </span>
         )}
       </div>
@@ -444,9 +438,9 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
   if (valid.length < 2) {
     return (
       <div className="rounded-xl border border-dashed border-line bg-sunken/50 p-6 text-center">
-        <p className="text-sm font-semibold text-ink">Historical trend will appear after more assessments</p>
-        <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
-          Once you conduct another exam for this batch or subject, CodeCitadel will plot average marks, pass rates, and question-type accuracy trends automatically — with zero fabricated sample data.
+        <p className="text-sm font-semibold text-ink">This needs one more exam</p>
+        <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
+          After your next exam with this class or in this subject, you see here how the two compare.
         </p>
       </div>
     );
@@ -455,7 +449,7 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
   const W = 680, H = 210, PAD_L = 40, PAD_R = 24, PAD_T = 20, PAD_B = 34;
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
-  const xOf = (i: number) => PAD_L + (valid.length === 1 ? plotW / 2 : (i / (valid.length - 1)) * plotW);
+  const xOf = (i: number) => PAD_L + (valid.length === 1 ? plotW / 2 : 28 + (i / (valid.length - 1)) * (plotW - 56));
   const yOf = (pct: number) => PAD_T + (1 - Math.max(0, Math.min(100, pct)) / 100) * plotH;
 
   const avgPath = valid.map((pt, i) => `${i === 0 ? "M" : "L"} ${xOf(i).toFixed(1)} ${yOf(pt.avgScore!).toFixed(1)}`).join(" ");
@@ -468,19 +462,19 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="h-0.5 w-4 rounded bg-teal-600" />
-            Average score %
+            <span className="h-0.5 w-4 rounded bg-brand" />
+            Average
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-muted">
-            <span className="h-0.5 w-4 rounded border-b border-dashed border-indigo-500" />
-            Pass rate %
+            <span className="h-0.5 w-4 rounded border-b border-dashed border-brand-mid" />
+            Passed
           </span>
         </div>
         <span className="text-muted">
-          Comparing <strong className="font-semibold text-ink">{valid.length} exams</strong> chronologically
+          {valid.length} exams, the oldest first
         </span>
       </div>
 
@@ -490,7 +484,7 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
           return (
             <g key={v}>
               <line x1={PAD_L} y1={y} x2={W - PAD_R} y2={y} stroke="currentColor" strokeOpacity="0.1" strokeWidth="1" />
-              <text x={PAD_L - 8} y={y + 3.5} textAnchor="end" fontSize="10" fill="currentColor" opacity="0.55">
+              <text x={PAD_L - 8} y={y + 3.5} textAnchor="end" fontSize="12" fill="currentColor" opacity="0.55">
                 {v}%
               </text>
             </g>
@@ -499,11 +493,11 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
 
         {/* Pass rate dashed curve */}
         {passPoints.length >= 2 && (
-          <path d={passPath} fill="none" stroke="#6366f1" strokeWidth="1.75" strokeDasharray="5 4" opacity="0.7" />
+          <path d={passPath} fill="none" stroke="var(--brand-mid)" strokeWidth="1.75" strokeDasharray="5 4" opacity="0.7" />
         )}
 
-        {/* Avg score primary teal line */}
-        <path d={avgPath} fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {/* The average */}
+        <path d={avgPath} fill="none" stroke="var(--brand)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
 
         {/* Data nodes & labels */}
         {valid.map((pt, i) => {
@@ -519,27 +513,27 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
               onMouseLeave={() => setHoveredId(null)}
             >
               {pt.passRate !== null && (
-                <circle cx={x} cy={yOf(pt.passRate)} r={isHot ? 4.5 : 3} fill="#6366f1" stroke="#fff" strokeWidth="1.5" />
+                <circle cx={x} cy={yOf(pt.passRate)} r={isHot ? 4.5 : 3} fill="var(--brand-mid)" stroke="var(--surface)" strokeWidth="1.5" />
               )}
               <circle
                 cx={x}
                 cy={yAvg}
                 r={pt.isCurrent || isHot ? 6 : 4.5}
-                fill={pt.isCurrent ? "#0f766e" : "#0d9488"}
-                stroke="#ffffff"
+                fill={pt.isCurrent ? "var(--brand-strong)" : "var(--brand)"}
+                stroke="var(--surface)"
                 strokeWidth="2"
               />
               <text
                 x={x}
                 y={yAvg - 10}
                 textAnchor="middle"
-                fontSize="10.5"
+                fontSize="12"
                 fontWeight={pt.isCurrent || isHot ? "700" : "500"}
                 fill="currentColor"
               >
                 {pt.avgScore}%
               </text>
-              <text x={x} y={H - 12} textAnchor="middle" fontSize="10" fill="currentColor" opacity={pt.isCurrent ? 0.95 : 0.6} fontWeight={pt.isCurrent ? "600" : "400"}>
+              <text x={x} y={H - 12} textAnchor="middle" fontSize="12" fill="currentColor" opacity={pt.isCurrent ? 0.95 : 0.6} fontWeight={pt.isCurrent ? "600" : "400"}>
                 {shortTitle}
               </text>
             </g>
@@ -548,22 +542,22 @@ export function HistoricalTrendChart({ history }: { history: HistoricalExamPoint
       </svg>
 
       {/* Active exam detail readout */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunken/70 px-4 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunken/70 px-4 py-2.5 text-sm">
         <div className="min-w-0">
           <span className="font-semibold text-ink">
-            {active.title} {active.isCurrent && "(Current)"}
+            {active.title} {active.isCurrent && "(this one)"}
           </span>
           <span className="ml-2 text-muted">{fmtDate(active.date)}</span>
           <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-muted">
-            <span>Avg: <strong className="num text-ink">{active.avgScore}%</strong></span>
-            {active.passRate !== null && <span>Pass: <strong className="num text-ink">{active.passRate}%</strong></span>}
-            <span>Graded: <strong className="num text-ink">{active.gradedCount}</strong></span>
-            {active.mcqAccuracy !== null && <span>MCQ: <strong className="num text-ink">{active.mcqAccuracy}%</strong></span>}
-            {active.practicalAccuracy !== null && <span>Coding: <strong className="num text-ink">{active.practicalAccuracy}%</strong></span>}
+            <span>Average <strong className="num text-ink">{active.avgScore}%</strong></span>
+            {active.passRate !== null && <span>Passed <strong className="num text-ink">{active.passRate}%</strong></span>}
+            <span>Papers <strong className="num text-ink">{active.gradedCount}</strong></span>
+            {active.mcqAccuracy !== null && <span>Multiple choice <strong className="num text-ink">{active.mcqAccuracy}%</strong></span>}
+            {active.practicalAccuracy !== null && <span>Coding <strong className="num text-ink">{active.practicalAccuracy}%</strong></span>}
           </div>
         </div>
         {!active.isCurrent && (
-          <Link href={`/exams/${active.examId}/results`} className="shrink-0 font-semibold text-teal-700 hover:underline dark:text-teal-400">
+          <Link href={`/exams/${active.examId}/results`} className="shrink-0 font-semibold text-brand-strong hover:underline">
             Open results
           </Link>
         )}

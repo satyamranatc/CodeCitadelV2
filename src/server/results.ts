@@ -169,21 +169,11 @@ export async function examTeacherAnalytics(exam: ExamDoc) {
   // Real Historical Batch / Subject Exam Performance (strictly from actual prior exams — zero fabricated data).
   const subjectName = exam.subject?.trim() || "General";
   const batchObjectIds = exam.batches ?? [];
-  const priorExamsFilter = batchObjectIds.length
-    ? {
-        _id: { $ne: exam._id },
-        teacherId: exam.teacherId,
-        status: { $ne: "draft" as const },
-        selfPractice: { $ne: true },
-        $or: [{ batches: { $in: batchObjectIds } }, { subject: exam.subject }],
-      }
-    : {
-        _id: { $ne: exam._id },
-        teacherId: exam.teacherId,
-        subject: exam.subject,
-        status: { $ne: "draft" as const },
-        selfPractice: { $ne: true },
-      };
+  // Only exams from before this one. Looking back at an old exam, a later one would otherwise pass for "before" and call students worse or better than they were.
+  const priorExamsFilter = {
+    _id: { $ne: exam._id }, teacherId: exam.teacherId, startDate: { $lt: exam.startDate }, status: { $ne: "draft" as const }, selfPractice: { $ne: true },
+    ...(batchObjectIds.length ? { $or: [{ batches: { $in: batchObjectIds } }, { subject: exam.subject }] } : { subject: exam.subject }),
+  };
 
   const priorExams = await Exam.find(priorExamsFilter)
     .select("title subject startDate passingMarks totalMarks")
@@ -195,7 +185,7 @@ export async function examTeacherAnalytics(exam: ExamDoc) {
   const [priorAttempts, priorQuestions] = priorExamIds.length
     ? await Promise.all([
         Attempt.find({ examId: { $in: priorExamIds }, status: { $ne: "in-progress" } })
-          .select("examId studentId score totalMarks percentage attemptNo status answers.questionId answers.selectedAnswer answers.submittedCode answers.isCorrect answers.needsReview")
+          .select("examId studentId score totalMarks percentage attemptNo status answers.questionId answers.isCorrect answers.needsReview")
           .lean<AttemptDoc[]>(),
         Question.find({ examId: { $in: priorExamIds } })
           .select("examId questionType")
@@ -220,12 +210,16 @@ export async function examTeacherAnalytics(exam: ExamDoc) {
     const passRate = Math.round((passCount / graded.length) * 100);
 
     let mcqOk = 0, mcqTot = 0, pracOk = 0, pracTot = 0;
+    // The class line may mix subjects, but one student's marks are only held against the same subject: that is what the page says it does.
+    const sameSubject = (pe.subject?.trim() || "General").toLowerCase() === subjectName.toLowerCase();
     for (const a of graded) {
       const sid = String(a.studentId);
       const list = studentPriorScores.get(sid);
       const rec = { at: +new Date(pe.startDate), pct: Math.round(a.percentage) };
-      if (list) list.push(rec);
-      else studentPriorScores.set(sid, [rec]);
+      if (sameSubject) {
+        if (list) list.push(rec);
+        else studentPriorScores.set(sid, [rec]);
+      }
 
       for (const ans of a.answers ?? []) {
         const qt = qTypeById.get(String(ans.questionId));
@@ -315,7 +309,7 @@ export async function examTeacherAnalytics(exam: ExamDoc) {
   };
 
   const intelligence = buildTeacherExamIntelligence({
-    exam: examInfo,
+    exam: { ...examInfo, open: examInfo.phase !== "closed" },
     summary: analytics.summary,
     questions: analytics.questions,
     questionsSortedByNeed: analytics.questionsSortedByNeed,
@@ -348,18 +342,20 @@ export async function examTeacherAnalytics(exam: ExamDoc) {
 
 export type TeacherExamAnalyticsDetail = Awaited<ReturnType<typeof examTeacherAnalytics>>;
 
-/** Extra teacher-only profile context for /attempts/[id] (primary class, private teacher notes, concept breakdown). */
-export async function attemptTeacherContext(studentId: string, exam: ExamDoc) {
+/** What a teacher sees on a paper beside the marks: the class, and the private notes of teachers. What the office writes stays with the office and The Architect, as its box promises. */
+export async function attemptTeacherContext(studentId: string, exam: ExamDoc, viewer: ReadyUser) {
   await connectDb();
-  const [batch, notes] = await Promise.all([
+  const [batch, all] = await Promise.all([
     exam.batches?.length
       ? Batch.findOne({ _id: { $in: exam.batches }, students: studentId }).select("name").lean<Pick<BatchDoc, "_id" | "name"> | null>()
       : Batch.findOne({ teacherId: exam.teacherId, archivedAt: null, students: studentId }).select("name").lean<Pick<BatchDoc, "_id" | "name"> | null>(),
     AcademicIntervention.find({ studentId })
       .sort({ createdAt: -1 })
-      .limit(10)
+      .limit(40)
       .lean<AcademicInterventionDoc[]>(),
   ]);
+  const teachers = viewer.role === "admin" || !all.length ? null : new Set((await User.find({ _id: { $in: all.map((n) => n.createdBy) }, role: "teacher" }).select("_id").lean<UserDoc[]>()).map((u) => String(u._id)));
+  const notes = all.filter((n) => !teachers || teachers.has(String(n.createdBy))).slice(0, 10);
   return {
     primaryBatch: batch ? { id: String(batch._id), name: batch.name } : null,
     notes: notes.map((n) => ({

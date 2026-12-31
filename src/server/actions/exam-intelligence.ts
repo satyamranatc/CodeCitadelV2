@@ -9,9 +9,10 @@ import { formatExamFeedbackMessage } from "@/lib/management-analytics";
 import { AcademicIntervention, Attempt, Batch, Chat, ChatMessage, Exam, ExamNote, User } from "@/lib/models";
 import { rateLimit } from "@/lib/rate-limit";
 import { isLearnerRole, type Role } from "@/lib/rbac";
-import type { AttemptDoc, BatchDoc, ExamDoc } from "@/lib/types";
+import type { BatchDoc, ExamDoc } from "@/lib/types";
 import { apartFrom } from "../community";
 import { mailExamFeedback } from "../email-notify";
+import { examAudience } from "../exam-notes";
 import { ownsExam } from "../exams";
 import { chatOf } from "../messages";
 import { refuseBadWords } from "../moderate";
@@ -19,7 +20,7 @@ import { push } from "../push";
 
 const STAFF = ["teacher", "admin"] as const;
 
-/** Saves a private teacher note for a student on an exam/attempt (stored in AcademicIntervention, never shown to students). */
+/** A private note about a student, written on their paper. Students never see it. */
 export async function saveTeacherStudentNote(input: unknown) {
   return run(
     [...STAFF],
@@ -27,22 +28,26 @@ export async function saveTeacherStudentNote(input: unknown) {
       examId: zId,
       attemptId: zId.optional(),
       studentId: zId,
-      batchId: zId.optional(),
       category: z.enum(["academics", "assignments", "attendance", "engagement", "mentoring"]).default("academics"),
       note: z.string().trim().min(5, "Write at least a few words.").max(1000, "Keep notes under 1,000 characters."),
     }),
     input,
-    async ({ examId, attemptId, studentId, batchId, category, note }, user) => {
+    async ({ examId, attemptId, studentId, category, note }, user) => {
       await rateLimit("teacher-student-note", user.id, 60, 3600);
       const exam = await Exam.findById(examId).select("teacherId batches title").lean<ExamDoc>();
       if (!exam || !ownsExam(exam, user)) throw new UserError("You don't have access to this exam.");
 
-      const student = await User.findById(studentId).select("role").lean<{ role: Role }>();
-      if (!student || !isLearnerRole(student.role)) throw new UserError("Student not found.");
+      const [student, paper, batch] = await Promise.all([
+        User.findById(studentId).select("role").lean<{ role: Role }>(),
+        Attempt.exists({ examId, studentId }),
+        exam.batches?.length ? Batch.findOne({ _id: { $in: exam.batches }, students: studentId }).select("_id").lean<Pick<BatchDoc, "_id">>() : null,
+      ]);
+      // A note belongs to somebody this exam was for. An id made up in the browser gets nowhere.
+      if (!student || !isLearnerRole(student.role) || !(paper || batch)) throw new UserError("That student isn't in this exam.");
 
       const created = await AcademicIntervention.create({
         studentId,
-        batchId: batchId ?? exam.batches?.[0] ?? null,
+        batchId: batch?._id ?? null,
         category,
         status: "open",
         note,
@@ -54,7 +59,7 @@ export async function saveTeacherStudentNote(input: unknown) {
       if (attemptId) revalidatePath(`/attempts/${attemptId}`);
       revalidatePath(`/exams/${examId}/results`);
       return {
-        message: "Private teacher note saved.",
+        message: "Your note is saved. Students never see it.",
         data: {
           id: String(created._id),
           category: created.category,
@@ -68,7 +73,7 @@ export async function saveTeacherStudentNote(input: unknown) {
   );
 }
 
-/** Sends a teacher message & optional personalized score summary to an exam audience (all / submitted / passed / failed / not_taken). */
+/** A teacher's message to the students of an exam, with their own marks if the teacher wants. */
 export async function sendTeacherExamFeedback(input: unknown) {
   return run(
     [...STAFF],
@@ -93,32 +98,9 @@ export async function sendTeacherExamFeedback(input: unknown) {
       if (examPhase(exam) === "upcoming") {
         throw new UserError("You can message students once the exam has started.");
       }
+      if (audience === "not_taken" && examPhase(exam) !== "closed") throw new UserError("The exam is still open, so they can still take it. Write to them when it has ended.");
 
-      const [attempts, batches] = await Promise.all([
-        Attempt.find({ examId: exam._id, status: { $ne: "in-progress" } })
-          .select("studentId score totalMarks percentage answers.needsReview")
-          .lean<AttemptDoc[]>(),
-        exam.examType === "classroom" && exam.batches?.length
-          ? Batch.find({ _id: { $in: exam.batches } }).select("students").lean<BatchDoc[]>()
-          : Promise.resolve([] as BatchDoc[]),
-      ]);
-
-      const attemptByStudent = new Map<string, AttemptDoc>();
-      for (const a of attempts) attemptByStudent.set(String(a.studentId), a);
-      const rosterIds = new Set<string>(batches.flatMap((b) => b.students.map(String)));
-      const allStudentIds = [...new Set([...rosterIds, ...attemptByStudent.keys()])].filter((sid) => sid !== user.id);
-
-      const targetIds = allStudentIds.filter((sid) => {
-        const a = attemptByStudent.get(sid);
-        if (audience === "all") return true;
-        if (audience === "not_taken") return !a;
-        if (!a) return false;
-        if (audience === "submitted") return true;
-        const pending = (a.answers ?? []).some((ans) => ans.needsReview);
-        if (pending) return false;
-        const passed = a.score >= (exam.passingMarks ?? 0);
-        return audience === "passed" ? passed : !passed;
-      });
+      const { ids: targetIds, papers: attemptByStudent } = await examAudience(exam, audience, user.id);
 
       if (!targetIds.length) throw new UserError("No students match the selected audience for this exam.");
 
@@ -167,7 +149,7 @@ export async function sendTeacherExamFeedback(input: unknown) {
       }
 
       push(validIds, {
-        title: `${user.name} · Exam note`,
+        title: `A note from ${user.name}`,
         body: `${exam.title}: ${message.slice(0, 110)}`,
         href: `/exams/${examId}`,
         channel: "messages",

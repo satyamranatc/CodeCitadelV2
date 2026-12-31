@@ -179,7 +179,7 @@ describe("teacher exam intelligence engine", () => {
     expect(intel.actions.some((a) => a.kind === "contact_students" && a.targetAudience === "not_taken")).toBe(true);
     // Declining student carries historical decline reason
     const bhavna = intel.attentionStudents.find((s) => s.studentId === "s2");
-    expect(bhavna?.reasons.some((r) => r.includes("Dropped 50 pts"))).toBe(true);
+    expect(bhavna?.reasons.some((r) => r.startsWith("50 points less than in earlier"))).toBe(true);
   });
 
   it("does not automatically flag difficult questions as badly worded when evaluated count is small", () => {

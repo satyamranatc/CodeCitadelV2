@@ -19,7 +19,7 @@ const joke: Make = (you, isNew) => [pick(["hop", "juggle", "twin", "spin", "read
  * Aethria at her desk on a home page of the staff: she greets them by name, says something kind or funny now and then, and does it on request.
  * While she is here, the one that walks about stays away. For people who asked for less motion she says one thing and waits to be asked.
  */
-export function AethriaDesk({ name, className }: { name: string; className?: string }) {
+export function AethriaDesk({ name, tall, className }: { name: string; /** Beside something taller she is drawn larger, so the box doesn't look empty. */ tall?: boolean; className?: string }) {
   const [you, setYou] = useState<You>(NOBODY), [line, setLine] = useState(""), [asked, setAsked] = useState(false), [cue, setCue] = useState<Cue | null>(null), desk = useRef<HTMLElement>(null), used = useRef(0), said = useRef<string[]>([]), who = useRef(NOBODY);
   const make = useCallback((what: Make): Act => { const a = what(who.current, (l) => !said.current.includes(l)); said.current = [...said.current, a[1]].slice(-9); return a; }, []);
   const act = useCallback(([mood, words]: Act, name: string) => setCue((c) => ({ n: (c?.n ?? 0) + 1, mood, ms: isOutfit(mood) ? lasts(mood) : 2600, line: toYou(words, name) })), []);
@@ -42,7 +42,7 @@ export function AethriaDesk({ name, className }: { name: string; className?: str
   const met = (name: string) => { who.current = { ...who.current, you: name, ask: false }; setYou(who.current); used.current = Date.now(); act(["namaste", "Lovely to meet you, {you}!"], name); };
   return (
     <Panel ref={desk} data-resident aria-label="Aethria" className={cx("flex items-center gap-3 p-4 sm:gap-6 sm:px-7 sm:py-5", className)}>
-      <AethriaMascot quiet cue={cue} onSay={setLine} className="size-22 sm:size-28" />
+      <AethriaMascot quiet cue={cue} onSay={setLine} className={cx("size-22 sm:size-28", tall && "xl:size-40")} />
       <div className="min-w-0 flex-1">
         {/* Two lines are always kept free, so the page never jumps when she says more. Read aloud only when somebody asked for it. */}
         <p aria-live={asked ? "polite" : "off"} className="flex min-h-[3.5rem] items-center text-lg leading-snug font-medium text-balance sm:min-h-[2.75rem] sm:text-xl">{line ? <span key={line} className="animate-[fade_250ms_ease-out]">{line}</span> : <span aria-hidden className="text-muted">…</span>}</p>

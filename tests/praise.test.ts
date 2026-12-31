@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aethriaCheerLine,
   isPraiseActive,
+  minePraiseFirst,
   PRAISE_DURATION_MS,
   praiseExpiresAt,
   praiseTimeLeft,
@@ -20,9 +21,9 @@ describe("classroom student praise helpers", () => {
 
   it("formats remaining spotlight time cleanly", () => {
     const now = new Date("2026-12-31T12:00:00.000Z");
-    expect(praiseTimeLeft(new Date("2027-01-01T11:30:00.000Z"), now)).toBe("24h left");
-    expect(praiseTimeLeft(new Date("2026-12-31T14:10:00.000Z"), now)).toBe("3h left");
-    expect(praiseTimeLeft(new Date("2026-12-31T12:35:00.000Z"), now)).toBe("35m left");
+    expect(praiseTimeLeft(new Date("2027-01-01T11:30:00.000Z"), now)).toBe("24 h left");
+    expect(praiseTimeLeft(new Date("2026-12-31T14:10:00.000Z"), now)).toBe("3 h left");
+    expect(praiseTimeLeft(new Date("2026-12-31T12:35:00.000Z"), now)).toBe("35 min left");
     expect(praiseTimeLeft(new Date("2026-12-31T11:59:00.000Z"), now)).toBe("Ending soon");
   });
 
@@ -59,5 +60,11 @@ describe("classroom student praise helpers", () => {
     expect(aethriaCheerLine("Aniket Farfat", true, 0)).toContain("Aniket");
     expect(aethriaCheerLine("Aniket Farfat", false, 1)).toContain("Aniket");
     expect(aethriaCheerLine("   ", false, 0)).toContain("champ");
+  });
+
+  it("puts your own shoutout first on Home and keeps the order of the others", () => {
+    const list = [{ studentId: "a" }, { studentId: "b" }, { studentId: "me" }, { studentId: "c" }];
+    expect(minePraiseFirst(list, "me").map((p) => p.studentId)).toEqual(["me", "a", "b", "c"]);
+    expect(minePraiseFirst(list, "nobody")).toEqual(list);
   });
 });
