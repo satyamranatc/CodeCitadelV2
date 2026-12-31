@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { REACTS } from "@/lib/aethria-fun";
+import { lasts, MOVIES, PROPS } from "@/lib/aethria-moods";
+import { careFor, CHEER, FUNNY, hello, toYou } from "@/lib/aethria-says";
 import { askFor, mayAsk, THANKS } from "@/lib/follow";
-import { dayKey } from "@/lib/format";
+import { dayKey, hourInIndia } from "@/lib/format";
 import { PICK } from "@/lib/picks";
-import { arc, HEY, linesFor, pickScene, sentHome, tilt, visited, WILD, type Scene } from "@/lib/roam";
+import { ALONE, arc, HEY, linesFor, pickScene, sentHome, tilt, visited, WILD, type Scene } from "@/lib/roam";
 import { INSTAGRAM } from "@/lib/site";
 import { isBusy, recall, remember } from "./aethria-home";
 import type { Reminder } from "@/server/pick-reminder";
-import { MOVIES } from "./aethria-costumes";
 import { AethriaBody, type Mood } from "./aethria-mascot";
+import { openWardrobe } from "./aethria-wardrobe";
+import { aboutYou, NOBODY } from "./aethria-you";
 import { noteFollow, recallFollow } from "./follow-memory";
 import Link from "./link";
 import { known } from "./signed-in";
@@ -98,15 +101,15 @@ const home = () => { for (const el of document.querySelectorAll("svg[aria-label=
  * hears about a new face. It gives way at once when somebody scrolls far, types, opens something or needs what it stands on.
  */
 export default function AethriaRoams({ path, onHome }: { path: string; onHome: () => void }) {
-  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left"), [ask, setAsk] = useState<{ words: string; low: boolean; left: number } | null>(null);
+  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [below, setBelow] = useState(false), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left"), [ask, setAsk] = useState<{ words: string; low: boolean; left: number } | null>(null);
   const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {}), reading = useRef(false), answer = useRef<(a: Answer) => void>(() => {});
   useEffect(() => { done.current = onHome; });
   useEffect(() => {
     const M = mover.current!, R = rise.current!, S = star.current!, size = path === "/" ? (innerWidth < 640 ? 84 : 112) : innerWidth < 640 ? 58 : 70, stop = new AbortController(), playing = new Set<Animation>();
-    const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0, telling = false, asking = false;
+    const ceiling = roof(); let at: Perch | null = null, face: Mood = "fly", leaving = false, poked = 0, touchedAt = 0, hushed = 0, telling = false, asking = false, me = NOBODY, chase: "" | "on" | "caught" = "", hung: number | null = null;
     M.style.width = `${size}px`; M.style.height = `${size * FEET}px`;
     const look = (m: Mood) => { face = m; setMood(m); };
-    const talk = (text: string, ms = 3400) => { setLine(text); clearTimeout(hushed); hushed = window.setTimeout(() => setLine(""), ms); };
+    const talk = (text: string, ms = 3400) => { setLine(toYou(text, me.you)); clearTimeout(hushed); hushed = window.setTimeout(() => setLine(""), ms); };
     const check = () => { if (stop.signal.aborted) throw new Gone(); };
     async function play(el: Element, frames: Keyframe[], o: KeyframeAnimationOptions) {
       check(); const a = el.animate(frames, { fill: "both", ...o }); playing.add(a);
@@ -117,6 +120,9 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     const spot = (p: { x: number; y: number }) => ({ x: p.x - size / 2, y: p.y - size * FEET }), put = (p: { x: number; y: number }) => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
     /** The thing it lands on gives a little, as a real one would. Only moved, never resized, so nothing around it shifts. */
     const bump = (p: Perch, by = 1) => { p.el.animate([{ translate: "0 0" }, { translate: `0 ${3.5 * by}px`, easing: "ease-out" }, { translate: `0 ${-1.2 * by}px` }, { translate: "0 0" }], { duration: 420, easing: "ease-in-out" }); };
+    /** Off the page and onto the glass of the screen itself: at its upper or right edge. A thing that is fixed never makes the page wider. Scrolling sends her home. */
+    const onGlass = (x: number, y: number, turn = "") => { at = null; hung = scrollY; M.style.position = "fixed"; M.style.transform = put({ x, y }); M.style.opacity = "1"; R.style.transformOrigin = turn; };
+    const offGlass = () => { hung = null; M.style.opacity = "0"; M.style.transform = R.style.transform = "none"; M.style.position = M.style.clipPath = R.style.transformOrigin = ""; setBelow(false); };
     const behind = (on: boolean) => { M.style.clipPath = on ? "inset(-120px -120px 0 -120px)" : ""; };
     const still = "translateY(0) scale(1)", under = `translateY(${size}px) scale(1)`;
     const stand = (p: Perch) => { at = p; const s = spot(p); M.style.transform = put(s); M.style.opacity = "1"; setSide(p.x - scrollX > innerWidth / 2 ? "right" : "left"); };
@@ -190,7 +196,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     }
     /** One scene. False when it has already left. */
     async function perform(scene: Scene, places: Perch[], lines: string[]) {
-      const chat = () => { if (Math.random() < 0.55) talk(pick(lines)); };
+      const chat = () => { if (Math.random() < 0.7) talk(pick(pick([lines, lines, CHEER, FUNNY, me.jokes.length ? me.jokes : lines])), 4200); };
       switch (scene) {
         case "peek": await nap(1600); await act("wink", 900); if (Math.random() < 0.5) talk("I was never here."); await nap(900); await duck(); return false;
         case "seek": for (const p of near(places).slice(-3)) { await nap(700); await duck(); await nap(450); await popUp(p, 0.72); } await nap(800); await act("love", 1300); await duck(); return false;
@@ -213,6 +219,41 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
           toy(el, sway.map((r) => ({ rotate: `${r}deg` })), how.duration);
           await play(R, sway.map((r) => ({ transform: `rotate(${r * -5}deg)` })), how); look("calm"); await act("hop", 1100); break;
         }
+        case "hang": {
+          // Upside down from the top of the screen, where nothing is written.
+          const back = at!, spots = [0.24, 0.4, 0.55, 0.7, 0.84].sort(() => Math.random() - 0.5).map((f) => Math.min(innerWidth * f, innerWidth - size - 20)), x = spots.find((s) => isEmpty(s, ceiling + 2, size, size * 0.86, M));
+          if (x === undefined) { chat(); await act("cool", 2800); break; }
+          const flip = (y: number, r = 180) => ({ transform: `translateY(${y}%) rotate(${r}deg)` });
+          await duck(); await nap(400); onGlass(x, ceiling, "50% 50%"); M.style.clipPath = "inset(0 -140px -160px -140px)"; look("calm"); setBelow(true);
+          await play(R, [flip(-110), flip(0), flip(-14)], { duration: 760, easing: "cubic-bezier(0.3, 0.8, 0.4, 1)" }); talk(pick(["I’m not upside down. You are.", "Everything looks better from here.", "Hello from the ceiling, {you}!", "I found a bug up here. It says hi."]), 3600);
+          await play(R, [flip(-14), flip(-14, 192), flip(-14, 168), flip(-14, 188), flip(-14)], { duration: 2400, easing: "ease-in-out" }); await act("wink", 900); await nap(500); setLine("");
+          await play(R, [flip(-14), flip(-4), flip(-110)], { duration: 480, easing: "ease-in" }); offGlass(); await nap(300); await popUp(back); break;
+        }
+        case "side": {
+          // A look round the corner of the screen, and another one, and then all of her.
+          const back = at!, edge = document.documentElement.clientWidth - size - 8, y = [0.3, 0.42, 0.54, 0.66].sort(() => Math.random() - 0.5).map((f) => innerHeight * f).find((v) => isEmpty(edge, v, size, size * FEET, M));
+          if (y === undefined) { chat(); await act("spin", 1000); break; }
+          const lean = (x: number, r: number) => ({ transform: `translateX(${x}%) rotate(${r}deg)` });
+          await duck(); await nap(400); onGlass(edge, y); setSide("right"); look("calm");
+          await play(R, [lean(135, -8), lean(60, -24)], { duration: 520, easing: "cubic-bezier(0.3, 1.3, 0.5, 1)" }); await nap(900); await play(R, [lean(60, -24), lean(135, -8)], { duration: 300, easing: "ease-in" }); await nap(500);
+          await play(R, [lean(135, -8), lean(42, -20)], { duration: 460, easing: "cubic-bezier(0.3, 1.3, 0.5, 1)" }); talk(pick(["Psst. {you}. It’s only me.", "Is the coast clear?", "Pretend you didn’t see me."].map((l) => (me.you ? l : l.replace("{you}. ", "")))), 3000); await nap(2000); await act("shy", lasts("shy")); setLine("");
+          await play(R, [lean(42, -20), lean(135, -8)], { duration: 340, easing: "ease-in" }); offGlass(); await nap(300); await popUp(back); break;
+        }
+        case "catch": {
+          const stops = [at!, ...near(places)].slice(0, 4); talk("Catch me if you can!", 1700); await act("wink", 1700); chase = "on"; const caught = () => (chase as string) === "caught";
+          for (let i = 1; i <= 6 && !caught(); i++) { await duck(); await nap(220 + Math.random() * 380); await popUp(stops[(i + (Math.random() < 0.3 ? 1 : 0)) % stops.length]!, 0.8); look(i % 2 ? "calm" : "hop"); for (let w = 0; w < 1000 && !caught(); w += 100) await nap(100); }
+          const won = caught(); chase = ""; await play(R, [{ transform: R.style.transform || still }, { transform: still }], { duration: 220 }); behind(false);
+          if (won) { talk("You got me, {you}! So fast."); await act("gold", 3200); } else { talk("Too slow! This round is mine."); await act("cool", 2800); }
+          break;
+        }
+        case "dance": {
+          talk("My song! Dance with me."); look("dance"); const all = [at!, ...places];
+          for (let beat = 0; beat < 4; beat++) { all.forEach((p, i) => { const el = whole(p), d = tilt(el.offsetWidth, 4) * ((i + beat) % 2 ? 1 : -1); toy(el, [{ rotate: "0deg", translate: "0 0" }, { rotate: `${d}deg`, translate: "0 -3px" }, { rotate: "0deg", translate: "0 0" }], 700); }); await nap(800); }
+          await act("cheer", lasts("cheer")); break;
+        }
+        case "care": { const [m, words] = pick(careFor(hourInIndia())); talk(words, 4600); await act(m, lasts(m)); await nap(900); if (Math.random() < 0.5) { talk(pick(["Good. I feel looked after too.", "See? Much better already."])); await act("love", 1900); } break; }
+        case "joke": { await act("read", 1700); talk(pick(me.jokes.length ? me.jokes : FUNNY), 5200); await act("talk", 1700); await nap(1500); await act("hop", 1100); if (Math.random() < 0.4) { talk("Thank you, I’m here all day."); await act("namaste", lasts("namaste")); } break; }
+        case "greet": { talk(hello(hourInIndia(), me.you), 3600); await act("namaste", lasts("namaste")); await nap(900); talk(pick(CHEER), 4200); await act("cheer", lasts("cheer")); await nap(700); break; }
         case "wave": { look("sing"); talk("Everybody, one by one!", 2600); const all = [at!, ...near(places)]; for (let round = 0; round < 2; round++) { all.forEach((p, i) => { if (i) toy(whole(p), [{ translate: "0 0" }, { translate: "0 -6px" }, { translate: "0 2px" }, { translate: "0 0" }], 560, i * 170); }); await nap(all.length * 170 + 700); } await act("love", 1300); break; }
         case "tickle": { const b = places.find((p) => p.kind === "button") ?? places[0]; if (b) await jump(b); await act("wink", 700); for (let i = 0; i < 3; i++) { giggle(whole(at!)); await play(R, [{ transform: still }, { transform: "translateY(0) scale(1.08, 0.9)" }, { transform: "translateY(-5px) scale(0.97, 1.04)" }, { transform: still }], { duration: 360 }); await nap(420); } talk("It's ticklish! Did you see?"); await act("love", 2200); break; }
         case "shove": {
@@ -237,10 +278,10 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       if (said) { const [after, thanks] = pick(THANKS[said as Answer]); talk(thanks, 2800); await act(after, 2600); }
     }
     async function visit() {
-      const what = await reminder(), follow = !what && (await maySayFollow(path)); check();
+      const [what, who] = await Promise.all([reminder(), aboutYou(), Promise.race([openWardrobe(), nap(2500)])]), follow = !what && (await maySayFollow(path)); me = who; check();
       const places = findPerches(size);
       if (!places.length) return;
-      const today = dayKey(new Date()), scene = what || follow ? "show" : pickScene(recall(), Math.random(), places.length); remember(visited(recall(), Date.now(), today, scene));
+      const today = dayKey(new Date()), scene = what || follow ? "show" : me.you && recall().day !== today ? "greet" : pickScene(recall(), Math.random(), places.length); remember(visited(recall(), Date.now(), today, scene));
       // What it has to say needs room above it, or it would be cut off by the top of the screen.
       const room = size + (follow ? ASK_ROOM : 190), fits = (p: Perch) => Number(p.y - scrollY - ceiling >= room);
       if (what || follow) places.sort((a, b) => fits(b) - fits(a));
@@ -253,19 +294,20 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       if (follow) { await invite(); await nap(500); return goHome(); }
       if (!(await perform(scene, places, lines))) return;
       // Often it isn't finished yet. The places are looked for again, because it stands somewhere else now.
-      if (Math.random() < 0.6) { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), wild = WILD.filter((s) => s !== scene && (more.length > 1 || ["surf", "dash", "movie"].includes(s))); await perform(pick(wild), more, lines); }
+      if (scene !== "greet" && Math.random() < 0.6) { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), wild = WILD.filter((s) => s !== scene && (more.length > 1 || ALONE.includes(s))); await perform(pick(wild), more, lines); }
       // While somebody plays with it, it stays.
       while (Date.now() - touchedAt < 6000 && touchedAt) await nap(500);
       await nap(700); await goHome();
     }
     /** Leaving early: out of the way in under half a second. */
-    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); setAsk(null); S.style.opacity = "0"; look("startled"); behind(true); const end = R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
+    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); setAsk(null); S.style.opacity = "0"; look("startled"); const glass = hung !== null; if (!glass) behind(true); const end = glass ? M.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }) : R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
 
     poke.current = () => {
+      if (chase) { chase = "caught"; return; }
       const now = Date.now(), again = now - touchedAt < 1500; touchedAt = now; poked = again ? poked + 1 : 1;
-      const [m, words]: [Mood, readonly string[]] = face === "sleep" ? ["startled", REACTS.woke] : poked >= 5 ? ["dizzy", REACTS.dizzy] : pick([["star", REACTS.star], ["love", REACTS.love], ["twin", REACTS.twin], ["spin", ["Wheee!"]], ["cool", REACTS.cool], ["bubble", ["Wait for it..."]], ...MOVIES.map(([id]) => [id, REACTS[id]] as [Mood, readonly string[]])] as [Mood, readonly string[]][]);
+      const [m, words]: [Mood, readonly string[]] = face === "sleep" ? ["startled", REACTS.woke] : poked >= 5 ? ["dizzy", REACTS.dizzy] : pick([["star", REACTS.star], ["love", REACTS.love], ["twin", REACTS.twin], ["spin", ["Wheee!"]], ["cool", REACTS.cool], ["bubble", ["Wait for it..."]], ["hop", CHEER], ["wink", FUNNY], ...[...MOVIES, ...PROPS].map(([id]) => [id, REACTS[id]] as [Mood, readonly string[]])] as [Mood, readonly string[]][]);
       if (telling) return;
-      look(m); talk(pick(words)); window.setTimeout(() => { if (!leaving && face === m) look("calm"); }, MOVIES.find(([id]) => id === m)?.[1] ?? 2200);
+      look(m); talk(pick(words)); window.setTimeout(() => { if (!leaving && face === m) look("calm"); }, [...MOVIES, ...PROPS].find(([id]) => id === m)?.[1] ?? 2200);
     };
     away.current = () => { if (asking) noteFollow("later"); remember(sentHome(recall(), dayKey(new Date()))); flee(); };
 
@@ -280,7 +322,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     const level = path === "/" ? onTilt((x, y) => { M.style.setProperty("--lx", `${(x * 3).toFixed(1)}px`); M.style.setProperty("--ly", `${(y * 3.4).toFixed(1)}px`); M.style.setProperty("--lean", `${(x * 16).toFixed(1)}deg`); }) : () => {};
     const press = (e: PointerEvent) => { if (!M.contains(e.target as Node)) { if (at?.el.contains(e.target as Node)) flee(); } }, key = (e: KeyboardEvent) => { if (e.key === "Escape" || isBusy()) flee(); };
     // The page can change under its feet: something opened, moved, or was scrolled away.
-    const guard = setInterval(() => { if (leaving) return; if (isBusy()) return flee(); if (!at) return; const r = at.el.getBoundingClientRect(), y = at.y - scrollY; if (!at.el.isConnected || Math.abs(r.top - y) > 7 || y < ceiling + size * 0.5 || y > innerHeight - 6) flee(); }, 350);
+    const guard = setInterval(() => { if (leaving) return; if (isBusy() || (hung !== null && Math.abs(scrollY - hung) > 40)) return flee(); if (!at) return; const r = at.el.getBoundingClientRect(), y = at.y - scrollY; if (!at.el.isConnected || Math.abs(r.top - y) > 7 || y < ceiling + size * 0.5 || y > innerHeight - 6) flee(); }, 350);
     const o = { passive: true, signal: undefined } as const; addEventListener("pointermove", eyes, o); addEventListener("pointerdown", press, o); addEventListener("keydown", key); addEventListener("resize", flee);
     const begin = setTimeout(() => visit().then(() => done.current(), (e: unknown) => { if (!(e instanceof Gone)) { console.warn("[aethria]", e); done.current(); } }), 0);
     return () => { level(); clearTimeout(begin); stop.abort(); clearInterval(guard); clearTimeout(hushed); cancelAnimationFrame(frame); playing.forEach((a) => a.cancel()); removeEventListener("pointermove", eyes); removeEventListener("pointerdown", press); removeEventListener("keydown", key); removeEventListener("resize", flee); };
@@ -298,7 +340,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
           <a href={INSTAGRAM.url} target="_blank" rel="noopener" tabIndex={-1} onClick={() => answer.current("follow")} className={buttonClass("primary", "md", "mt-3 w-full")}><SocialIcon kind="instagram" />Follow {INSTAGRAM.name}</a>
           <div className="mt-1 grid grid-cols-2 gap-1">{([["already", "I already do"], ["later", "Maybe later"]] as const).map(([a, name]) => <button key={a} type="button" tabIndex={-1} onClick={() => answer.current(a)} className={buttonClass("quiet", "md", "px-1! text-sm")}>{name}</button>)}</div>
         </div>}
-        {line && <span key={line} className={cx("absolute bottom-full mb-1.5 w-max max-w-52 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface px-3 py-1.5 text-sm leading-snug text-ink shadow-sm", side === "right" ? "right-0 rounded-br-md" : "left-0 rounded-bl-md")}>{line}</span>}
+        {line && <span key={line} className={cx("absolute w-max max-w-52 animate-[pop_200ms_ease-out] rounded-2xl border border-line bg-surface px-3 py-1.5 text-sm leading-snug text-ink shadow-sm", below ? "top-full mt-1.5" : "bottom-full mb-1.5", side === "right" ? "right-0" : "left-0", !below && (side === "right" ? "rounded-br-md" : "rounded-bl-md"))}>{line}</span>}
         <button type="button" tabIndex={-1} title="Not today, Aethria" onClick={() => away.current()} className="pointer-events-auto absolute -top-1 -right-3 grid size-6 place-items-center rounded-full border border-line bg-surface text-muted opacity-0 shadow-xs transition-opacity group-hover:opacity-100 hover:text-ink pointer-coarse:opacity-70"><X className="size-3" /></button>
       </div>
     </div>

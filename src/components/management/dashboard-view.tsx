@@ -3,10 +3,13 @@ import Link from "@/components/link";
 import { Change, LearningTime, LOW_MARKS, More, Percent, Stats, StatusBadge, time, Trend, WindowSwitch, type Stat } from "@/components/management/charts";
 import { ClassRows } from "@/components/management/classrooms-view";
 import { TeacherRows } from "@/components/management/teachers-view";
-import { Hero } from "@/components/student-home";
+import { AethriaDesk } from "@/components/aethria-desk";
+import { Hero, NewsOfTheHour } from "@/components/student-home";
 import { Avatar, Badge, cx, Empty, LinkButton, List, PageHeader, Panel, Row, Section } from "@/components/ui";
 import { fmtAgo, plural } from "@/lib/format";
+import { vibeForNews } from "@/lib/news-vibe";
 import type { DateWindow, getManagerDashboardData } from "@/server/management-ops";
+import type { HourlyNews } from "@/server/news";
 import type { NextUp } from "@/server/student-home";
 
 type Data = Awaited<ReturnType<typeof getManagerDashboardData>>;
@@ -14,7 +17,7 @@ const EVENT_ICON = { class: Video, attendance: CalendarClock, exam: ClipboardLis
 const FEW = 6;
 
 /** Management's home. First what needs somebody today, then how the institute is doing, then the classes, teachers and subjects behind it. Every number is said once. */
-export function ManagerDashboardView({ data, greetingText, extraParams }: { data: Data; greetingText: string; extraParams?: Record<string, string | undefined> }) {
+export function ManagerDashboardView({ data, name, news, greetingText, extraParams }: { data: Data; name: string; /** The story of the hour also lends the big card its colours. */ news: HourlyNews | null; greetingText: string; extraParams?: Record<string, string | undefined> }) {
   const { kpis: k, todayStats: t, examsPeriod, subjectInsights, trends, classrooms, teachers, attentionStudents, recentActivity, days } = data;
   const need = k.studentsRequiringAttention, people = `/management/students?days=${days}&status=needs_attention`, exam = (subject: string) => `/management/exams?subject=${encodeURIComponent(subject)}`;
   const loved = subjectInsights.mostLoved[0], lowest = subjectInsights.lowestScoring[0];
@@ -41,7 +44,11 @@ export function ManagerDashboardView({ data, greetingText, extraParams }: { data
   return (
     <>
       <PageHeader title={greetingText} lead="How the institute is doing, and who needs you."><WindowSwitch days={days as DateWindow} basePath="/dashboard" extra={extraParams} /></PageHeader>
-      <Hero next={next}><dl className="flex w-full flex-wrap gap-x-8 gap-y-4 text-left @max-xl:pb-5 @xl:flex-col @xl:border-l @xl:border-white/25 @xl:pl-7">{today.map(([n, what, how]) => <div key={what} className="flex flex-col-reverse"><dt>{what}{how && <span className="num block text-sm opacity-90">{how}</span>}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{n}</dd></div>)}</dl></Hero>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <Hero next={next} vibe={news ? vibeForNews(news.story) : null}><dl className="flex w-full flex-wrap gap-x-8 gap-y-4 text-left @max-xl:pb-5 @xl:flex-col @xl:border-l @xl:border-white/25 @xl:pl-7">{today.map(([n, what, how]) => <div key={what} className="flex flex-col-reverse"><dt>{what}{how && <span className="num block text-sm opacity-90">{how}</span>}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{n}</dd></div>)}</dl></Hero>
+        <NewsOfTheHour item={news} />
+      </div>
+      <AethriaDesk name={name} className="mt-5" />
       <Stats className="mt-5" items={stats} />
 
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-10 xl:grid-cols-[minmax(0,1fr)_21rem]">

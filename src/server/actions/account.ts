@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { dropAll, dropSheetKey, makeSheetKey } from "@/lib/app-token";
+import { callOf, CALLS } from "@/lib/aethria-says";
 import { run, UserError, zOptional, zText, zUrl } from "@/lib/action";
 import { cloudPhotos, dropPhoto, photoUrl, putPhoto } from "@/lib/cloud-photos";
 import { connectDb } from "@/lib/db";
@@ -102,6 +103,15 @@ export async function hidePhoto(input: unknown) {
   });
 }
 
+/** Only the person themself can say it, so nobody is ever called Sir or Ma'am by a guess. */
+export async function chooseCall(input: unknown) {
+  return run(["teacher", "management", "management_plus", "admin"], z.object({ call: z.enum(CALLS) }), input, async ({ call }, user) => {
+    await rateLimit("profile", user.id, 20, 3600);
+    await Member.updateOne({ _id: user.id }, { $set: { call } }, { upsert: true });
+    revalidatePath("/settings");
+    return { data: { you: callOf(user.name, call) } };
+  });
+}
 export async function toggleEmailNotifications(input: unknown) {
   return run([], z.object({ muted: z.boolean() }), input, async ({ muted }, user) => {
     await rateLimit("profile", user.id, 20, 3600);

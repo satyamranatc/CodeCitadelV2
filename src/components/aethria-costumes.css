@@ -62,3 +62,133 @@
 .ae[data-mood="inter"] .ae-all { transform-origin: center; animation: ae-drift 5.4s ease-in-out both; }
 @keyframes ae-hole { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(-30deg); } 20%, 82% { opacity: 1; } 50% { transform: scale(1.08) rotate(6deg); } }
 @keyframes ae-drift { 0%, 100% { transform: none; } 25% { transform: translate(-9px, -14px) rotate(-15deg); } 50% { transform: translate(5px, -20px) rotate(4deg) scale(0.92); } 75% { transform: translate(9px, -10px) rotate(17deg) scale(0.96); } }
+
+/* The later films. */
+.ae:is([data-mood="grid"], [data-mood="bot"]) .ae-ribbon { opacity: 0; }
+.ae[data-mood="grid"] :is(.ae-arm, .ae-wave path) { stroke: #37d5ec; }
+.ae[data-mood="bot"] :is(.ae-arm, .ae-wave path) { stroke: #9aa7b8; }
+.ae:is([data-mood="robot"], [data-mood="bat"], [data-mood="grid"], [data-mood="clock"], [data-mood="dream"]) .ae-feet { fill: #17181d; }
+.ae:is([data-mood="mars"], [data-mood="player"]) .ae-feet { fill: #e4e8f0; stroke: #b9c1cf; stroke-width: 1.5; }
+.ae[data-mood="bot"] .ae-feet { fill: #76879b; }
+.ae:is([data-mood="prince"], [data-mood="cipher"]) .ae-feet { fill: #5b4636; }
+
+/* It arrives in a ball of light, moves like a machine, and looks everything over. */
+.ae-ball { transform-origin: center; animation: ae-ball 1.5s ease-out both; }
+.ae-scan { opacity: 0; animation: ae-scan 1.5s ease-in-out 2.2s both; }
+.ae[data-mood="robot"] .ae-all { animation: ae-stiff 4.8s cubic-bezier(0.7, 0, 0.3, 1) both; }
+@keyframes ae-ball { 0% { opacity: 0; transform: scale(0.1) rotate(0deg); } 35%, 60% { opacity: 1; transform: scale(1) rotate(25deg); } 100% { opacity: 0; transform: scale(1.15) rotate(40deg); } }
+@keyframes ae-scan { 0% { opacity: 0; transform: none; } 12%, 85% { opacity: 0.55; } 100% { opacity: 0; transform: translateY(100px); } }
+@keyframes ae-stiff { 0% { transform: scale(0.94, 0.8); } 10%, 28% { transform: none; } 32%, 42% { transform: rotate(-7deg); } 46%, 58% { transform: rotate(7deg); } 62%, 78% { transform: none; } 82%, 90% { transform: translateY(-5px) scale(1.03); } 100% { transform: none; } }
+
+/* She drops out of the night on her own cape, and stands very still. */
+.ae-moon { transform-box: fill-box; transform-origin: center; animation: ae-moon 4.6s ease-in-out both; }
+.ae-wing { transform-origin: 50% 0; animation: ae-flap 4.6s ease-in-out both; }
+.ae[data-mood="bat"] .ae-all { animation: ae-swoop 4.6s cubic-bezier(0.3, 0.6, 0.3, 1) both; }
+@keyframes ae-moon { 0%, 100% { opacity: 0; transform: scale(0.6); } 16%, 86% { opacity: 0.95; transform: none; } }
+@keyframes ae-flap { 0% { transform: scale(1.35, 0.6); } 14% { transform: scale(1.5, 0.75); } 30% { transform: scale(0.86, 1.02); } 40%, 62% { transform: scale(0.9, 1); } 70%, 80% { transform: scale(1.3, 0.92); } 100% { transform: scale(0.9, 1); } }
+@keyframes ae-swoop { 0% { opacity: 0; transform: translate(-46px, -58px) rotate(24deg); } 6% { opacity: 1; } 28% { transform: scale(1.1, 0.84); } 38%, 62% { transform: none; } 70%, 80% { transform: translateY(-9px) scale(1.05); } 100% { transform: none; } }
+
+/* The street folds over, the floor tips, and the top is still turning. */
+.ae-fold { transform-origin: 50% 0; animation: ae-fold 5.2s ease-in-out both; }
+.ae-top { transform-origin: 50% 100%; animation: ae-top 5.2s ease-in-out both; }
+.ae[data-mood="dream"] .ae-all { animation: ae-tip 5.2s ease-in-out both; }
+@keyframes ae-fold { 0%, 100% { opacity: 0; transform: translateY(-30px) scaleY(0.2); } 22%, 82% { opacity: 0.85; transform: none; } }
+@keyframes ae-top { 0% { opacity: 0; transform: translateY(-20px) scaleX(1); } 8% { opacity: 1; transform: none; } 14% { transform: scaleX(0.55) rotate(3deg); } 20% { transform: rotate(-3deg); } 26% { transform: scaleX(0.55) rotate(3deg); } 32% { transform: rotate(-3deg); } 38% { transform: scaleX(0.55) rotate(4deg); } 44% { transform: rotate(-4deg); } 50% { transform: scaleX(0.55) rotate(4deg); } 56% { transform: rotate(-5deg); } 62% { transform: scaleX(0.55) rotate(6deg); } 68% { transform: rotate(-7deg); } 74% { transform: scaleX(0.6) rotate(8deg); } 80% { transform: rotate(-10deg); } 88% { transform: scaleX(0.7) rotate(9deg); } 94% { opacity: 1; transform: rotate(-12deg); } 100% { opacity: 0; transform: rotate(-12deg); } }
+@keyframes ae-tip { 0%, 14% { transform: none; } 34%, 44% { transform: translateX(10px) rotate(19deg); } 62%, 74% { transform: translateX(-10px) rotate(-19deg); } 90%, 100% { transform: none; } }
+
+/* Inside the computer. The disc goes out and always comes back. */
+.ae-floor { transform-origin: 50% 0; animation: ae-pop 420ms ease-out backwards; }
+.ae-disc { transform-box: fill-box; transform-origin: center; animation: ae-disc 4.6s ease-in-out both; }
+.ae[data-mood="grid"] .ae-all { animation: ae-throw 4.6s ease-in-out both; }
+@keyframes ae-disc { 0%, 18% { opacity: 0; transform: scale(0.2); } 24%, 30% { opacity: 1; transform: none; } 46% { transform: translate(44px, -46px) rotate(-24deg); } 60% { transform: translate(-50px, -70px) rotate(-8deg) scale(0.6); } 74% { transform: translate(-130px, -10px) rotate(14deg) scale(1.15); } 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes ae-throw { 0%, 22% { transform: none; } 28% { transform: rotate(-9deg); } 34% { transform: rotate(12deg); } 44%, 78% { transform: none; } 84% { transform: scale(1.06, 0.92); } 92% { transform: translateY(-10px); } 100% { transform: none; } }
+
+/* Half the weight, so twice the hop. And something is growing. */
+.ae-plant { transform-origin: 50% 100%; animation: ae-grow 5.2s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.ae-potato { transform-box: fill-box; animation: ae-potato 5.2s ease-out both; }
+.ae[data-mood="mars"] .ae-all { animation: ae-lowhop 5.2s cubic-bezier(0.3, 0, 0.4, 1) both; }
+@keyframes ae-grow { 0%, 12% { opacity: 0; transform: scale(0.2, 0); } 40% { opacity: 1; transform: scale(0.7, 0.6); } 58%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes ae-potato { 0%, 60% { opacity: 0; transform: translateY(8px); } 68% { opacity: 1; transform: translateY(-16px) rotate(-20deg); } 76%, 100% { opacity: 1; transform: none; } }
+@keyframes ae-lowhop { 0%, 8% { transform: none; } 24% { transform: translate(-7px, -26px) rotate(-7deg); } 40% { transform: scale(1.05, 0.93); } 56% { transform: translate(5px, -26px) rotate(7deg); } 70% { transform: scale(1.05, 0.93); } 78%, 100% { transform: none; } }
+
+/* A very small planet, one flower, and a long scarf in the wind. */
+.ae-scarf { transform-origin: 0 50%; animation: ae-scarf 1.1s ease-in-out infinite alternate; }
+.ae-stars path { transform-origin: center; animation: ae-glow 700ms ease-in-out infinite alternate; }
+.ae[data-mood="prince"] .ae-all { animation: ae-sway 5.4s ease-in-out both; }
+@keyframes ae-scarf { from { transform: rotate(-9deg) scaleY(0.7); } to { transform: rotate(8deg) scaleY(1.25); } }
+@keyframes ae-sway { 0%, 100% { transform: none; } 25% { transform: rotate(-5deg); } 50% { transform: translateY(-5px) rotate(3deg); } 75% { transform: rotate(5deg); } }
+
+/* The wheels turn until the letters make sense. */
+.ae-dial { transform-origin: center; animation: ae-dial 2.7s steps(9, end) both; }
+.ae-secret { animation: ae-until 4.8s linear both; }
+.ae-plain { animation: ae-after 4.8s linear both; }
+.ae-idea { transform-origin: 50% 100%; animation: ae-idea 4.8s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.ae[data-mood="cipher"] .ae-all { animation: ae-solve 4.8s ease-in-out both; }
+@keyframes ae-dial { to { transform: rotate(720deg); } }
+@keyframes ae-until { 0%, 58% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes ae-after { 0%, 58% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes ae-idea { 0%, 60% { opacity: 0; transform: scale(0.2); } 68%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes ae-solve { 0%, 100% { transform: none; } 14% { transform: rotate(-3deg); } 30% { transform: rotate(3deg); } 46% { transform: rotate(-3deg); } 58% { transform: none; } 66% { transform: translateY(-15px) scale(0.96, 1.05); } 74% { transform: scale(1.05, 0.93); } 82% { transform: none; } }
+
+/* She can't see the room, and it shows. */
+.ae-coins g { transform-origin: center; animation: ae-coin 900ms ease-out both; }
+.ae-level { transform-origin: center; animation: ae-level 4.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.ae[data-mood="player"] .ae-all { animation: ae-play 4.4s ease-in-out both; }
+@keyframes ae-coin { 0% { opacity: 0; transform: translateY(14px) scale(0.4); } 35%, 60% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-26px); } }
+@keyframes ae-level { 0%, 58% { opacity: 0; transform: translateY(16px) scale(0.4); } 68%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes ae-play { 0%, 100% { transform: none; } 12% { transform: translateX(-10px) rotate(-10deg); } 22% { transform: translateX(10px) rotate(10deg); } 32% { transform: scale(1.08, 0.82); } 40% { transform: translateY(-20px); } 48% { transform: translateX(-9px) rotate(-8deg); } 58% { transform: none; } 68% { transform: translateY(-16px) rotate(6deg); } 78% { transform: scale(1.06, 0.92); } 88% { transform: none; } }
+
+/* New here, and learning. It dances one joint at a time. */
+.ae-gear { transform-origin: center; animation: ae-turn 4.2s linear both; }
+.ae-back { animation-direction: reverse; }
+.ae-line { stroke-dasharray: 1; animation: ae-beatline 1.4s linear infinite; }
+.ae[data-mood="bot"] .ae-all { animation: ae-joints 4.2s cubic-bezier(0.8, 0, 0.2, 1) both; }
+@keyframes ae-turn { 0% { opacity: 0; transform: rotate(0deg); } 10%, 90% { opacity: 1; } 100% { opacity: 0; transform: rotate(540deg); } }
+@keyframes ae-beatline { from { stroke-dashoffset: 1; } to { stroke-dashoffset: -1; } }
+@keyframes ae-joints { 0%, 8% { transform: none; } 14%, 20% { transform: translateX(-7px); } 26%, 32% { transform: translateX(-7px) rotate(-9deg); } 38%, 44% { transform: translateX(7px); } 50%, 56% { transform: translateX(7px) rotate(9deg); } 62%, 68% { transform: scale(1.06, 0.86); } 74%, 82% { transform: translateY(-9px); } 90%, 100% { transform: none; } }
+
+/* Three seconds left, a small panic, and then a whole day. */
+.ae-digits text { opacity: 0; animation: ae-digit 700ms steps(1, end) both; }
+.ae-digits .ae-saved { transform-box: fill-box; transform-origin: center; animation: ae-saved 4.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.ae[data-mood="clock"] .ae-all { animation: ae-hurry 4.6s ease-in-out both; }
+@keyframes ae-digit { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ae-saved { 0%, 53% { opacity: 0; transform: scale(0.3); } 60%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes ae-hurry { 0%, 6% { transform: none; } 10%, 22%, 34%, 46% { transform: translate(-4px, -5px) rotate(-6deg); } 16%, 28%, 40%, 52% { transform: translate(4px, 0) rotate(6deg); } 58% { transform: scale(1.06, 0.9); } 66% { transform: translateY(-18px) rotate(0deg); } 76% { transform: scale(1.05, 0.93); } 84%, 100% { transform: none; } }
+
+/* Small things in her hands. */
+.ae:is([data-mood="drink"], [data-mood="chai"], [data-mood="stretch"], [data-mood="shy"], [data-mood="cheer"], [data-mood="namaste"], [data-mood="read"]) .ae-wave { opacity: 0; }
+.ae:is([data-mood="stretch"], [data-mood="shy"], [data-mood="cheer"], [data-mood="namaste"], [data-mood="read"]) .ae-arm { opacity: 0; }
+.ae:is([data-mood="stretch"], [data-mood="cheer"], [data-mood="namaste"], [data-mood="read"], [data-mood="shy"]) .ae-ribbon { opacity: 0; }
+.ae:is([data-mood="shy"], [data-mood="cheer"], [data-mood="drink"], [data-mood="chai"], [data-mood="namaste"]) .ae-blush { opacity: 1; }
+.ae-glass, .ae-cup { transform-origin: 80% 90%; animation: ae-sip 3.4s ease-in-out both; }
+.ae-water { transform-box: fill-box; transform-origin: 50% 100%; animation: ae-water 3.4s ease-in-out both; }
+.ae-drops path { transform-box: fill-box; transform-origin: center; animation: ae-coin 900ms ease-out both; }
+.ae[data-mood="drink"] .ae-all, .ae[data-mood="chai"] .ae-all { animation: ae-gulp 3.4s ease-in-out both; }
+.ae-steam { animation: ae-z 1.7s ease-in-out infinite; }
+@keyframes ae-sip { 0% { opacity: 0; transform: translateY(14px); } 12%, 22% { opacity: 1; transform: none; } 34%, 60% { transform: translate(-9px, -3px) rotate(-34deg); } 72%, 100% { opacity: 1; transform: none; } }
+@keyframes ae-water { 0%, 34% { transform: none; } 62%, 100% { transform: scaleY(0.12); } }
+@keyframes ae-gulp { 0%, 24%, 72%, 100% { transform: none; } 36%, 58% { transform: rotate(-6deg); } 80% { transform: translateY(-8px) scale(0.98, 1.04); } 88% { transform: scale(1.04, 0.95); } }
+.ae-page { transform-origin: 0 50%; animation: ae-page 1.8s ease-in-out infinite; }
+.ae[data-mood="read"] .ae-look { animation: ae-reading 1.8s ease-in-out infinite; }
+@keyframes ae-page { 0%, 40% { transform: none; } 85%, 100% { transform: scaleX(-1); } }
+@keyframes ae-reading { 0% { transform: translate(-2.6px, 2.6px); } 70% { transform: translate(2.6px, 2.6px); } 100% { transform: translate(-2.6px, 2.6px); } }
+.ae-arms { transform-origin: 50% 100%; animation: ae-arms 2.8s ease-in-out both; }
+.ae[data-mood="stretch"] .ae-all { animation: ae-stretch 2.8s ease-in-out both; }
+@keyframes ae-arms { 0%, 100% { transform: scaleY(0.4); } 28%, 74% { transform: none; } }
+@keyframes ae-stretch { 0%, 100% { transform: none; } 26% { transform: scale(0.93, 1.13); } 42% { transform: scale(0.93, 1.13) rotate(-7deg); } 60% { transform: scale(0.93, 1.13) rotate(7deg); } 74% { transform: scale(0.95, 1.1); } 86% { transform: scale(1.07, 0.92); } }
+.ae[data-mood="dance"] .ae-all { animation: ae-dance 800ms ease-in-out 4 both; }
+@keyframes ae-dance { 0%, 100% { transform: none; } 20% { transform: translate(-6px, -4px) rotate(-10deg); } 40% { transform: scale(1.04, 0.94); } 65% { transform: translate(6px, -4px) rotate(10deg); } 85% { transform: scale(1.04, 0.94); } }
+.ae-hand-left { animation: ae-left-hand 2.8s ease-in-out both; }
+.ae-hand-right { animation: ae-right-hand 2.8s ease-in-out both; }
+.ae[data-mood="shy"] .ae-all { animation: ae-shy 2.8s ease-in-out both; }
+@keyframes ae-left-hand { 0% { opacity: 0; transform: translate(-14px, 22px); } 14%, 48% { opacity: 1; transform: none; } 58%, 80% { transform: translate(-10px, 7px); } 88%, 100% { opacity: 1; transform: none; } }
+@keyframes ae-right-hand { 0% { opacity: 0; transform: translate(14px, 22px); } 14%, 48% { opacity: 1; transform: none; } 58%, 80% { transform: translate(10px, 7px); } 88%, 100% { opacity: 1; transform: none; } }
+@keyframes ae-shy { 0%, 100% { transform: none; } 14%, 48% { transform: rotate(-6deg) scale(0.96); } 58%, 80% { transform: rotate(5deg); } }
+.ae-pom { transform-origin: 90% 100%; animation: ae-pom 650ms ease-in-out 4 alternate both; }
+.ae-pom-late { transform-origin: 10% 100%; animation-direction: alternate-reverse; }
+.ae-confetti rect { transform-box: fill-box; transform-origin: center; animation: ae-confetti 1.5s ease-in both; }
+.ae[data-mood="cheer"] .ae-all { animation: ae-hop 650ms cubic-bezier(0.3, 0.7, 0.4, 1) 4; }
+@keyframes ae-pom { from { transform: rotate(-9deg); } to { transform: rotate(10deg); } }
+@keyframes ae-confetti { 0% { opacity: 0; transform: translateY(-10px); } 12%, 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(118px) rotate(540deg); } }
+.ae[data-mood="namaste"] .ae-all { animation: ae-bow 2.4s ease-in-out both; }
+@keyframes ae-bow { 0%, 22%, 100% { transform: none; } 40%, 66% { transform: scale(1.03, 0.88) rotate(5deg); } 82% { transform: scale(0.98, 1.03); } }

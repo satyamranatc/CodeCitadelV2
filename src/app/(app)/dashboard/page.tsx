@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { AethriaDesk } from "@/components/aethria-desk";
 import { JoinClass, NewClass } from "@/components/class-forms";
 import { ClassList } from "@/components/class-list";
 import { Feed } from "@/components/community";
@@ -120,6 +121,7 @@ async function StaffHome({ user }: { user: ReadyUser }) {
         {classes.length ? <Hero next={teacherNext(home, now)}><TodayCount items={now} students={students} /></Hero> : <Empty title={admin ? "Create your first class" : "No classes yet"} action={add}>{admin ? "You’ll get a code to share. Students join with it." : "The admin makes a class and gives it to you. It shows up here."}</Empty>}
         <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
       </div>
+      <AethriaDesk name={user.name} className="mt-5" />
       <Shortcuts role={user.role} className="mt-5 mb-10" />
       {classes.length > 0 && <div className={`mb-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-10 ${care.length ? "xl:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
         <Section title="Today" end={more("/timetable", "Timetable")}>{now.length ? <Today staff items={now} showTeacher={admin} /> : <Panel className="flex flex-wrap items-center justify-between gap-3 p-5">{timed ? none("No class is planned today.") : <><p className="text-muted">Add your batch timings to see your day here and take attendance in one tap.</p><LinkButton href="/timetable" variant="secondary">Add timings</LinkButton></>}</Panel>}</Section>

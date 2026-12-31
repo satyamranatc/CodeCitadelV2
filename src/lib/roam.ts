@@ -4,14 +4,18 @@
 const OPEN = [
   /^\/$/, /^\/(dashboard|classes|exams|community|news|practice|problems|roadmap|notes|learn|projects|leaderboard|results|timetable|career|communication|lectures|data-lab|javascript|react|settings|certificates|labs)$/,
   /^\/classes\/[a-f\d]{24}(\/(classwork|people|grades|syllabus|lectures))?$/, /^\/notes\/[\w-]+$/, /^\/(learn|course)\/[\w-]+$/, /^\/community\/(groups|activity)$/,
+  // Management's lists. Never one student's page or one exam's report: those are about somebody's marks.
+  /^\/(attendance|share)$/, /^\/share\/(notes|courses|codes)$/, /^\/management\/(students|teachers|classrooms|exams|performance|reports)$/,
 ];
 export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
 
-export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove" | "movie";
-/** The wild ones: it runs, vanishes, and plays with the cards and buttons themselves. */
-export const WILD: Scene[] = ["dash", "vanish", "surf", "wave", "tickle", "shove", "movie"];
-export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock", ...WILD];
-const NEEDS_TWO: Scene[] = ["hopper", "seek", "vanish", "wave", "shove"];
+export type Scene = "peek" | "stroll" | "hopper" | "inspect" | "nap" | "seek" | "show" | "knock" | "dash" | "vanish" | "surf" | "wave" | "tickle" | "shove" | "movie" | "hang" | "side" | "catch" | "dance" | "care" | "joke" | "greet";
+/** The wild ones: it runs, vanishes, plays with the cards and buttons themselves, hangs from the top of the screen or wants to be caught. */
+export const WILD: Scene[] = ["dash", "vanish", "surf", "wave", "tickle", "shove", "movie", "hang", "side", "catch", "dance"];
+/** These work with a single place to stand on. */
+export const ALONE: Scene[] = ["surf", "dash", "movie", "hang", "side", "dance"];
+export const SCENES: Scene[] = ["peek", "stroll", "hopper", "inspect", "nap", "seek", "show", "knock", "care", "joke", ...WILD];
+const NEEDS_TWO: Scene[] = ["hopper", "seek", "vanish", "wave", "shove", "catch"];
 /** How far a thing may tilt, in degrees, so that its corners never move more than `most` pixels, however wide it is. */
 export const tilt = (width: number, most = 5) => Math.min(3, (Math.asin(Math.min(1, (most * 2) / Math.max(1, width))) * 180) / Math.PI);
 /** Kept in this browser only. `away` is the days it was sent home. */
@@ -42,6 +46,13 @@ export const REMIND_ONE_IN = 3;
 export const HEY = ["Hey, did you see this?", "Psst. Did you see this one?", "A teacher left this for you."];
 
 const SAID: [RegExp, string[]][] = [
+  [/^\/dashboard/, ["Home sweet home, {you}.", "I tidied up while you were away.", "Everything important is on this page. And me."]],
+  [/^\/management\/students/, ["Every name here is somebody’s whole world.", "One kind call can turn a week around.", "So many bright faces, {you}."]],
+  [/^\/management\/teachers/, ["Behind every class, a teacher and cold chai.", "Tell one of them well done today.", "Teachers debug people. Much harder than code."]],
+  [/^\/management\/(exams|performance|reports)/, ["Behind each bar, somebody is trying.", "Numbers look better with a smile, {you}.", "I polished this chart with my ribbon."]],
+  [/^\/management\/classrooms/, ["So many classes. So many good questions.", "I sat in the last row of each one."]],
+  [/^\/attendance/, ["Present! I’m always present.", "Did you count me, {you}? I was here."]],
+  [/^\/share/, ["Good notes travel fast.", "Send one, {you}. Make somebody’s evening.", "One link, one happier student."]],
   [/^\/$/, ["Psst. The good part is inside.", "I live here. Rent is one semicolon a month."]],
   [/^\/(practice|problems|data-lab|javascript|react|labs|projects)/, ["Pick the one that scares you a little.", "I'll hold the brackets. You write the logic.", "Read it twice, code it once."]],
   [/^\/(notes|learn|lectures|roadmap|communication)/, ["One chapter. Then chai.", "I dusted this shelf myself.", "This one is good. I read it in 0.2 seconds."]],

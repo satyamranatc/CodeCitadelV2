@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { greeting } from "@/components/home";
 import { Share } from "@/components/icons";
 import Link from "@/components/link";
@@ -11,6 +12,7 @@ import { plural } from "@/lib/format";
 import type { ReadyUser } from "@/lib/session";
 import { examsReport, photosOf } from "@/server/management";
 import { getManagerDashboardData, normalizeDays } from "@/server/management-ops";
+import { maybeRefreshHourlyNews, newsOfTheHour } from "@/server/news";
 
 const PHASE = { open: ["brand", "Open"], upcoming: ["gold", "Coming up"], closed: ["neutral", "Finished"], draft: ["neutral", "Draft"] } as const;
 
@@ -37,10 +39,13 @@ export async function ManagementHome({
   // Backward compatibility: deep links to a specific teacher now open the dedicated Teacher Profile.
   if (teacher) redirect(`/management/teachers/${encodeURIComponent(teacher)}`);
   const windowDays = normalizeDays(days, 30);
-  const data = await getManagerDashboardData(user, windowDays);
+  const [data, news] = await Promise.all([getManagerDashboardData(user, windowDays), /* A home page without the news is still a home page. */ newsOfTheHour().catch(() => null)]);
+  after(() => maybeRefreshHourlyNews());
   return (
     <ManagerDashboardView
       data={data}
+      name={user.name}
+      news={news}
       greetingText={greeting(user.name)}
       extraParams={view ? { view } : undefined}
     />

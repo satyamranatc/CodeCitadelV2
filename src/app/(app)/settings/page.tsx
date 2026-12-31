@@ -4,6 +4,7 @@ import { askDeletion, hidePhoto, keepAccount, signOutApps, toggleEmailNotificati
 import { disconnectTelegram } from "@/server/actions/telegram";
 import { ActionButton } from "@/components/client";
 import { BrowserNews } from "@/components/browser-news";
+import { CallChoice } from "@/components/call-choice";
 import { CallNumber as CallPanel } from "@/components/call-number";
 import { RoleBadge } from "@/components/role-badge";
 import { SheetKey } from "@/components/sheet-key";
@@ -26,11 +27,12 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function Settings() {
   const u = await requirePageUser(), staff = isStaffRole(u.role), key = pushKey();
   await connectDb();
-  const telegram = telegramReady(), calls = callsReady() && !staff, [member, leaving, linked, call] = await Promise.all([Member.findById(u.id).select("bio link emailMuted").lean<MemberDoc>(), DeletionRequest.findById(u.id).lean<DeletionRequestDoc>(), telegram ? TelegramLink.exists({ _id: u.id }) : null, calls ? CallNumber.findById(u.id).lean<CallNumberDoc>() : null]);
+  const telegram = telegramReady(), calls = callsReady() && !staff, [member, leaving, linked, call] = await Promise.all([Member.findById(u.id).select("bio link emailMuted call").lean<MemberDoc>(), DeletionRequest.findById(u.id).lean<DeletionRequestDoc>(), telegram ? TelegramLink.exists({ _id: u.id }) : null, calls ? CallNumber.findById(u.id).lean<CallNumberDoc>() : null]);
   return (
     <div className="max-w-2xl"><PageHeader title="Settings" art={<RoadArt name="gear" />} />
       <Panel className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-5 border-b border-line p-5 sm:p-7"><PhotoPicker name={u.name} photo={u.photo} /><div className="min-w-0 flex-1 basis-56"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate">{u.name}</h2><RoleBadge role={u.role} size="sm" /></div><p className="truncate text-muted">{u.email}</p></div></div><div className="p-5 sm:p-7"><ProfileForm name={u.name} className={u.className} bio={member?.bio ?? ""} link={member?.link ?? ""} student={u.role === "student"} /></div></Panel>
       <Panel className="mt-5 p-5 sm:p-7"><Facts items={[["Account", <RoleBadge key="r" role={u.role} size="sm" />], .../* Every account gets a number, but only a learner has a use for it. */(u.rollNumber && !staff ? [["Roll number", u.rollNumber] as [string, string]] : [])]} />{u.role !== "admin" && <p className="mt-4 text-sm text-muted">To change your email or account type, ask {staff ? "the admin" : "The Prime Step"}.</p>}</Panel>
+      {staff && <Panel className="mt-5 p-5 sm:p-7"><h2 className="text-lg!">What should Aethria call you?</h2><p className="mt-1 mb-4 text-muted">She says it when she greets you or tells you a joke. She never guesses it from your name.</p><CallChoice name={u.name} call={member?.call ?? null} /></Panel>}
       {(u.photo || u.photoHidden) && <Panel className="mt-5 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div className="max-w-[46ch]"><h2 className="text-lg!">Photo visibility</h2><p className="mt-1 text-muted">{u.photoHidden ? "Hidden. Everyone sees your initials." : "Everyone signed in to CodeCitadel can see your profile photo."}</p></div><ActionButton variant="secondary" action={hidePhoto.bind(null, { hide: !u.photoHidden })}>{u.photoHidden ? "Show my photo" : "Hide my photo"}</ActionButton></Panel>}
       {/* Of the staff, only the Architect is emailed anything that can be turned off. */(!staff || u.role === "admin") && <Panel className="mt-5 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><div className="max-w-[46ch]"><h2 className="text-lg!">Emails</h2><p className="mt-1 text-muted">{member?.emailMuted ? "Off. Everything still shows up here on CodeCitadel." : staff ? "On. Only when somebody replies to you in Community. What the phone app already told you isn't emailed again." : "On. Only for marks, results, exams, class timings and a teacher's post. What the phone app already told you isn't emailed again."}</p></div><ActionButton variant="secondary" action={toggleEmailNotifications.bind(null, { muted: !member?.emailMuted })}>{member?.emailMuted ? "Turn emails on" : "Turn emails off"}</ActionButton></Panel>}
       {key && <BrowserNews user={u.id} pushKey={key} />}
