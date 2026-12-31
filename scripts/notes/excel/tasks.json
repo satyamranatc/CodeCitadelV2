@@ -1,0 +1,1569 @@
+{
+ "10": {
+  "sheets": [
+   "Dates"
+  ],
+  "tasks": [
+   {
+    "say": "When is Bilal’s bill due? Bill date plus days.",
+    "f": "=Dates!B3+Dates!C3",
+    "hint": "Give the cell a date format if you see a number.",
+    "value": 46068
+   },
+   {
+    "say": "How many days lie between Asha’s bill and Divya’s?",
+    "f": "=Dates!B4-Dates!B2",
+    "hint": "Later minus earlier.",
+    "value": 40
+   },
+   {
+    "say": "In which month was Divya’s bill written? As a number.",
+    "f": "=MONTH(Dates!B4)",
+    "hint": "There is a function with that name.",
+    "value": 2
+   },
+   {
+    "say": "Which weekday is Asha’s bill date? Let TEXT write the whole word.",
+    "f": "=TEXT(Dates!B2,\"dddd\")",
+    "hint": "Four times d.",
+    "value": "Monday"
+   },
+   {
+    "say": "What is the last day of the month in which Divya’s bill was written?",
+    "f": "=EOMONTH(Dates!B4,0)",
+    "hint": "0 means this month.",
+    "value": 46081
+   },
+   {
+    "say": "How many working days are there from Asha’s date to Divya’s, Monday to Friday?",
+    "f": "=NETWORKDAYS(Dates!B2,Dates!B4)",
+    "hint": "Both days count.",
+    "value": 30
+   },
+   {
+    "say": "And if your office is closed only on Sundays?",
+    "f": "=NETWORKDAYS.INTL(Dates!B2,Dates!B4,11)",
+    "hint": "11 means only Sunday is free.",
+    "value": 36
+   },
+   {
+    "say": "Somebody was born on 15 August 2008. How old on 14 August 2026, in full years?",
+    "f": "=DATEDIF(DATE(2008,8,15),DATE(2026,8,14),\"Y\")",
+    "hint": "One day before the birthday.",
+    "value": 17
+   },
+   {
+    "say": "From 10:15 to 17:45, how many hours is that?",
+    "f": "=(TIME(17,45,0)-TIME(10,15,0))*24",
+    "hint": "The answer in days times 24.",
+    "value": 7.5
+   }
+  ]
+ },
+ "11": {
+  "sheets": [
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "Sort by Amount, biggest first. Which item is at the top?",
+    "f": "=INDEX(Sales[Item],MATCH(MAX(Sales[Amount]),Sales[Amount],0))",
+    "hint": "One cell in the column, then Sort Descending.",
+    "value": "Atta"
+   },
+   {
+    "say": "What is the smallest amount on the list?",
+    "f": "=MIN(Sales[Amount])",
+    "hint": "Sort the other way round.",
+    "value": 35
+   },
+   {
+    "say": "Filter Area to Rajwada. How many sales are left?",
+    "f": "=COUNTIFS(Sales[Area],\"Rajwada\")",
+    "hint": "Look at the bottom edge.",
+    "value": 20
+   },
+   {
+    "say": "Filter Item to Tea as well. How many are left now?",
+    "f": "=COUNTIFS(Sales[Area],\"Rajwada\",Sales[Item],\"Tea\")",
+    "hint": "Two filters work like AND.",
+    "value": 3
+   },
+   {
+    "say": "Take all filters off. Show only amounts from 200 to 500. How many?",
+    "f": "=COUNTIFS(Sales[Amount],\">=200\",Sales[Amount],\"<=500\")",
+    "hint": "Number Filters, Between.",
+    "value": 29
+   },
+   {
+    "say": "Which button on the Data tab takes all filters off again? Write its word.",
+    "f": "Clear",
+    "hint": "It stands beside Filter.",
+    "value": "Clear"
+   },
+   {
+    "say": "What does the sum of all amounts have to be, whatever you filtered?",
+    "f": "=SUM(Sales[Amount])",
+    "hint": "SUM doesn't care about filters.",
+    "value": 33525
+   },
+   {
+    "say": "Does a filter delete rows? Write yes or no.",
+    "f": "no",
+    "hint": "Look at the row numbers.",
+    "value": "no"
+   }
+  ]
+ },
+ "12": {
+  "sheets": [
+   "Sales",
+   "Items"
+  ],
+  "tasks": [
+   {
+    "say": "Write the sum of the column Amount with the name of the table.",
+    "f": "=SUM(Sales[Amount])",
+    "hint": "The table is called Sales.",
+    "value": 33525
+   },
+   {
+    "say": "How many rows does the table Sales have?",
+    "f": "=ROWS(Sales)",
+    "hint": "There is a function called ROWS.",
+    "value": 60
+   },
+   {
+    "say": "What is the average price in the table Items?",
+    "f": "=AVERAGE(Items[Price])",
+    "hint": "Table, then the column in square brackets.",
+    "value": 123.125
+   },
+   {
+    "say": "What is the biggest quantity in one sale?",
+    "f": "=MAX(Sales[Qty])",
+    "hint": "The heading is Qty.",
+    "value": 9
+   },
+   {
+    "say": "How many different columns does the table Sales have?",
+    "f": "=COLUMNS(Sales)",
+    "hint": "Like ROWS, but across.",
+    "value": 7
+   },
+   {
+    "say": "Which keys make a table out of a list on Windows?",
+    "f": "Ctrl T",
+    "hint": "T as in table.",
+    "value": "Ctrl T"
+   },
+   {
+    "say": "Which sign means “in my own row” in a table formula?",
+    "f": "@",
+    "hint": "You find it in e-mail addresses.",
+    "value": "@"
+   },
+   {
+    "say": "Add a new sale below the last one with the amount 100. What does the sum of the table say now?",
+    "f": "=SUM(Sales[Amount])+100",
+    "hint": "The table takes the new row in. Take it out again afterwards.",
+    "value": 33625
+   }
+  ]
+ },
+ "13": {
+  "sheets": [
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "How much did Rajwada sell?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Area],\"Rajwada\")",
+    "hint": "What to add, where to look, what for.",
+    "value": 10585
+   },
+   {
+    "say": "How many sales of coffee were there?",
+    "f": "=COUNTIFS(Sales[Item],\"Coffee\")",
+    "hint": "Counting needs no column to add.",
+    "value": 6
+   },
+   {
+    "say": "How much money came from Drinks?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Category],\"Drinks\")",
+    "hint": "Look in Category.",
+    "value": 9060
+   },
+   {
+    "say": "Groceries in Palasia: how much?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Area],\"Palasia\",Sales[Category],\"Grocery\")",
+    "hint": "Two pairs.",
+    "value": 4080
+   },
+   {
+    "say": "How many sales were below 100 rupees?",
+    "f": "=COUNTIFS(Sales[Amount],\"<100\")",
+    "hint": "The sign goes into the quotes.",
+    "value": 2
+   },
+   {
+    "say": "How much did we sell in March 2026?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Date],\">=\"&DATE(2026,3,1),Sales[Date],\"<\"&DATE(2026,4,1))",
+    "hint": "From the first of March to before the first of April.",
+    "value": 4810
+   },
+   {
+    "say": "What was the average sale of rice? Two decimals are enough.",
+    "f": "=AVERAGEIFS(Sales[Amount],Sales[Item],\"Rice\")",
+    "hint": "The same order as in SUMIFS.",
+    "value": 314.166666667
+   },
+   {
+    "say": "What was the biggest sale in Palasia?",
+    "f": "=MAXIFS(Sales[Amount],Sales[Area],\"Palasia\")",
+    "hint": "Excel 2019 or newer.",
+    "value": 1680
+   },
+   {
+    "say": "How much came from everything but Atta?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Item],\"<>Atta\")",
+    "hint": "Not equal.",
+    "value": 20805
+   }
+  ]
+ },
+ "14": {
+  "sheets": [
+   "Items",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "What does Coffee cost? Use XLOOKUP.",
+    "f": "=XLOOKUP(\"Coffee\",Items!B2:B9,Items!D2:D9)",
+    "hint": "What, where, bring back.",
+    "value": 180
+   },
+   {
+    "say": "The same with VLOOKUP.",
+    "f": "=VLOOKUP(\"Coffee\",Items!B2:D9,3,FALSE)",
+    "hint": "The price is the third column of the block B to D.",
+    "value": 180
+   },
+   {
+    "say": "To which category does Dal belong?",
+    "f": "=XLOOKUP(\"Dal\",Items!B2:B9,Items!C2:C9)",
+    "hint": "Bring back another column.",
+    "value": "Grocery"
+   },
+   {
+    "say": "Which code does Soap have?",
+    "f": "=XLOOKUP(\"Soap\",Items!B2:B9,Items!A2:A9)",
+    "hint": "The code stands to the left. That is no job for VLOOKUP.",
+    "value": "C301"
+   },
+   {
+    "say": "Which item has the code A102?",
+    "f": "=VLOOKUP(\"A102\",Items!A2:D9,2,FALSE)",
+    "hint": "This time you look in column A.",
+    "value": "Rice"
+   },
+   {
+    "say": "Look for Paneer, and let the formula say Not sold here if it isn't on the list.",
+    "f": "=XLOOKUP(\"Paneer\",Items!B2:B9,Items!D2:D9,\"Not sold here\")",
+    "hint": "The fourth place in XLOOKUP.",
+    "value": "Not sold here"
+   },
+   {
+    "say": "What do 7 packets of Rice cost?",
+    "f": "=7*XLOOKUP(\"Rice\",Items!B2:B9,Items!D2:D9)",
+    "hint": "The answer of a lookup is a number like any other.",
+    "value": 455
+   },
+   {
+    "say": "Take the item from C2 of the sheet Sales and find its price in Items.",
+    "f": "=XLOOKUP(Sales!C2,Items!B2:B9,Items!D2:D9)",
+    "hint": "The first place may be a cell.",
+    "value": 95
+   }
+  ]
+ },
+ "15": {
+  "sheets": [
+   "Items",
+   "Marks",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "In which place of the list B2 to B9 does Coffee stand?",
+    "f": "=MATCH(\"Coffee\",Items!B2:B9,0)",
+    "hint": "MATCH, with 0 at the end.",
+    "value": 5
+   },
+   {
+    "say": "What is the fourth item of the list?",
+    "f": "=INDEX(Items!B2:B9,4)",
+    "hint": "INDEX fetches.",
+    "value": "Tea"
+   },
+   {
+    "say": "Find the code of Detergent with INDEX and MATCH.",
+    "f": "=INDEX(Items!A2:A9,MATCH(\"Detergent\",Items!B2:B9,0))",
+    "hint": "From the inside out.",
+    "value": "C302"
+   },
+   {
+    "say": "What did Gauri get in Maths? Look in both directions.",
+    "f": "=INDEX(Marks!B2:D11,MATCH(\"Gauri\",Marks!A2:A11,0),MATCH(\"Maths\",Marks!B1:D1,0))",
+    "hint": "One MATCH for the row, one for the column.",
+    "value": 64
+   },
+   {
+    "say": "How many different areas are there in the sales?",
+    "f": "=COUNTA(UNIQUE(Sales[Area]))",
+    "hint": "Count what UNIQUE gives.",
+    "value": 3
+   },
+   {
+    "say": "How many sales of Atta are there? Count the rows that FILTER gives.",
+    "f": "=ROWS(FILTER(Sales[Amount],Sales[Item]=\"Atta\"))",
+    "hint": "ROWS around FILTER.",
+    "value": 12
+   },
+   {
+    "say": "Which student has the best Science mark?",
+    "f": "=INDEX(Marks!A2:A11,MATCH(MAX(Marks!D2:D11),Marks!D2:D11,0))",
+    "hint": "First the best mark, then its place, then the name.",
+    "value": "Divya"
+   },
+   {
+    "say": "Which item comes last in the alphabet?",
+    "f": "=INDEX(SORT(Items!B2:B9),8)",
+    "hint": "Sort first, then take the eighth.",
+    "value": "Toothpaste"
+   }
+  ]
+ },
+ "16": {
+  "sheets": [
+   "Items",
+   "Bill"
+  ],
+  "tasks": [
+   {
+    "say": "Give C2 to C6 of the sheet Bill a rule: whole numbers from 1 to 20. Now type 25 into C2. Does Excel take it? Write yes or no.",
+    "f": "no",
+    "hint": "Data, Data Validation. Then press Cancel.",
+    "value": "no"
+   },
+   {
+    "say": "Which kind do you choose under Allow for a drop-down?",
+    "f": "List",
+    "hint": "It stands below Decimal.",
+    "value": "List"
+   },
+   {
+    "say": "A drop-down for the items: which cells of the sheet Items hold the names?",
+    "f": "B2:B9",
+    "hint": "Without the heading.",
+    "value": "B2:B9"
+   },
+   {
+    "say": "The rule for a mobile number: Text length equal to which number?",
+    "f": "10",
+    "hint": "Count your own.",
+    "value": 10
+   },
+   {
+    "say": "Is the lock of a cell on or off before you change anything?",
+    "f": "on",
+    "hint": "That is why you open doors first.",
+    "value": "on"
+   },
+   {
+    "say": "What comes first: unlock the cells for others, or protect the sheet? Write unlock or protect.",
+    "f": "unlock",
+    "hint": "Open the doors, then lock the house.",
+    "value": "unlock"
+   },
+   {
+    "say": "Let a lookup write the price of the item in A4 of the sheet Bill.",
+    "f": "=XLOOKUP(Bill!A4,Items!B2:B9,Items!D2:D9,\"\")",
+    "hint": "Then nobody types a price any more.",
+    "value": 140
+   },
+   {
+    "say": "Does the rule also check what was in the cell before? Write yes or no.",
+    "f": "no",
+    "hint": "It only watches new typing.",
+    "value": "no"
+   }
+  ]
+ },
+ "17": {
+  "sheets": [
+   "Marks",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "Colour all amounts above 1000 on the sheet Sales. How many cells light up?",
+    "f": "=COUNTIFS(Sales[Amount],\">1000\")",
+    "hint": "Highlight Cell Rules, Greater Than.",
+    "value": 8
+   },
+   {
+    "say": "Colour all marks below 35 on the sheet Marks. How many are there?",
+    "f": "=COUNTIFS(Marks!B2:D11,\"<35\")",
+    "hint": "Select B2 to D11. The empty cell doesn't count.",
+    "value": 3
+   },
+   {
+    "say": "The rule for a green row uses G2. Write the address as it has to stand in the rule, with its nail.",
+    "f": "$G2",
+    "hint": "The column stays, the row moves.",
+    "value": "$G2"
+   },
+   {
+    "say": "Write the rule for “the row belongs to Rajwada”, without the = at the front. The first row is 2.",
+    "f": "$B2=\"Rajwada\"",
+    "hint": "Area is column B.",
+    "value": "$B2=\"Rajwada\""
+   },
+   {
+    "say": "Would the first row light up with it? Work it out: TRUE or FALSE.",
+    "f": "=Sales!$B2=\"Rajwada\"",
+    "hint": "A rule is only a question.",
+    "value": true
+   },
+   {
+    "say": "How many rows light up with it?",
+    "f": "=COUNTIFS(Sales[Area],\"Rajwada\")",
+    "hint": "Count the Rajwada sales.",
+    "value": 20
+   },
+   {
+    "say": "A rule has to say TRUE or FALSE. What does the word TRUE do: paint or not paint?",
+    "f": "paint",
+    "hint": "Yes means colour.",
+    "value": "paint"
+   }
+  ]
+ },
+ "18": {
+  "sheets": [
+   "Messy"
+  ],
+  "tasks": [
+   {
+    "say": "How many cells in the column Amount hold a real number?",
+    "f": "=COUNT(Messy!D2:D9)",
+    "hint": "COUNT sees only numbers.",
+    "value": 5
+   },
+   {
+    "say": "How many are filled at all?",
+    "f": "=COUNTA(Messy!D2:D9)",
+    "hint": "The difference is the text.",
+    "value": 7
+   },
+   {
+    "say": "Clean the name in A3.",
+    "f": "=PROPER(TRIM(Messy!A3))",
+    "hint": "Capitals and spaces.",
+    "value": "Bilal Khan"
+   },
+   {
+    "say": "Turn the amount in D2 into a real number.",
+    "f": "=VALUE(SUBSTITUTE(Messy!D2,\",\",\"\"))",
+    "hint": "First the comma out, then VALUE.",
+    "value": 1200
+   },
+   {
+    "say": "Turn the amount in D4 into a real number.",
+    "f": "=VALUE(SUBSTITUTE(Messy!D4,\"Rs \",\"\"))",
+    "hint": "Take out Rs and the space.",
+    "value": 640
+   },
+   {
+    "say": "Make a real date out of the text in E2. It is day, month, year.",
+    "f": "=DATE(RIGHT(Messy!E2,4),MID(Messy!E2,4,2),LEFT(Messy!E2,2))",
+    "hint": "DATE wants the year first.",
+    "value": 46027
+   },
+   {
+    "say": "Take the space out of the phone number in C2.",
+    "f": "=SUBSTITUTE(Messy!C2,\" \",\"\")",
+    "hint": "Swap it for nothing.",
+    "value": "9826011111"
+   },
+   {
+    "say": "How many digits does Farhan’s phone number have, without spaces and dashes?",
+    "f": "=LEN(SUBSTITUTE(SUBSTITUTE(INDEX(Messy!C2:C9,MATCH(\"*Farhan*\",Messy!A2:A9,0)),\" \",\"\"),\"-\",\"\"))",
+    "hint": "Ten would be right.",
+    "value": 9
+   },
+   {
+    "say": "Clean everything and remove the double row. How many customers are left?",
+    "f": "7",
+    "hint": "Divya was there twice.",
+    "value": 7
+   }
+  ]
+ },
+ "19": {
+  "sheets": [
+   "Sales",
+   "Expenses"
+  ],
+  "tasks": [
+   {
+    "say": "Before a chart comes a small table. How much did Palasia sell?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Area],\"Palasia\")",
+    "hint": "SUMIFS once more.",
+    "value": 6320
+   },
+   {
+    "say": "And Vijay Nagar?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Area],\"Vijay Nagar\")",
+    "hint": "The same formula.",
+    "value": 16620
+   },
+   {
+    "say": "What share of all sales does Vijay Nagar have?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Area],\"Vijay Nagar\")/SUM(Sales[Amount])",
+    "hint": "The part divided by the whole.",
+    "value": 0.495749440716
+   },
+   {
+    "say": "Make a column chart of the five expenses, sorted. Which column stands first?",
+    "f": "Rent",
+    "hint": "The biggest one.",
+    "value": "Rent"
+   },
+   {
+    "say": "What share of the expenses is the rent?",
+    "f": "=Expenses!B2/SUM(Expenses!B2:B6)",
+    "hint": "Good for the title.",
+    "value": 0.533368891259
+   },
+   {
+    "say": "One series only. Should the legend stay? Write yes or no.",
+    "f": "no",
+    "hint": "It explains colours, and there is only one.",
+    "value": "no"
+   },
+   {
+    "say": "Which tab appears only while the chart is selected? On the web it has one word.",
+    "f": "Chart",
+    "hint": "Click on the chart and look up.",
+    "value": "Chart"
+   },
+   {
+    "say": "How much did we sell in February 2026? You need it for the line chart.",
+    "f": "=SUMIFS(Sales[Amount],Sales[Date],\">=\"&DATE(2026,2,1),Sales[Date],\"<\"&DATE(2026,3,1))",
+    "hint": "From the first of February to before the first of March.",
+    "value": 3705
+   }
+  ]
+ },
+ "20": {
+  "sheets": [
+   "Ads",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "Ads against sales, one point for each month. Which chart is that?",
+    "f": "Scatter",
+    "hint": "Two numbers for each point.",
+    "value": "Scatter"
+   },
+   {
+    "say": "How close to a line are ads and sales? Use CORREL, three decimals.",
+    "f": "=ROUND(CORREL(Ads!B2:B13,Ads!C2:C13),3)",
+    "hint": "Between -1 and 1.",
+    "value": 0.995
+   },
+   {
+    "say": "How many sales are between 250 and 499 rupees? You need it for a histogram.",
+    "f": "=COUNTIFS(Sales[Amount],\">=250\",Sales[Amount],\"<500\")",
+    "hint": "From 250 to below 500.",
+    "value": 25
+   },
+   {
+    "say": "How many are 1000 and more?",
+    "f": "=COUNTIFS(Sales[Amount],\">=1000\")",
+    "hint": "The last box.",
+    "value": 8
+   },
+   {
+    "say": "Temperature on every day of May: which chart?",
+    "f": "Line",
+    "hint": "Days have an order.",
+    "value": "Line"
+   },
+   {
+    "say": "Money from five items with long names: which chart?",
+    "f": "Bar",
+    "hint": "The words need room.",
+    "value": "Bar"
+   },
+   {
+    "say": "At which number must the axis of a column chart begin?",
+    "f": "0",
+    "hint": "The length is the message.",
+    "value": 0
+   },
+   {
+    "say": "Which month had the highest sales on the sheet Ads?",
+    "f": "=INDEX(Ads!A2:A13,MATCH(MAX(Ads!C2:C13),Ads!C2:C13,0))",
+    "hint": "Find the biggest, then its month.",
+    "value": "Nov"
+   }
+  ]
+ },
+ "21": {
+  "sheets": [
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "Make a PivotTable: Item in Rows, Amount in Values. How much did Atta bring?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Item],\"Atta\")",
+    "hint": "Insert, PivotTable.",
+    "value": 12720
+   },
+   {
+    "say": "What is the Grand Total?",
+    "f": "=SUM(Sales[Amount])",
+    "hint": "It has to be the same as the sum of the list.",
+    "value": 33525
+   },
+   {
+    "say": "Pull Area into Columns. How much tea did Rajwada sell, in rupees?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Item],\"Tea\",Sales[Area],\"Rajwada\")",
+    "hint": "Where the row Tea meets the column Rajwada.",
+    "value": 1320
+   },
+   {
+    "say": "Change Sum to Count. How many sales of Tea are there?",
+    "f": "=COUNTIFS(Sales[Item],\"Tea\")",
+    "hint": "Value Field Settings.",
+    "value": 10
+   },
+   {
+    "say": "Change it to Average. What is a typical sale of Coffee worth?",
+    "f": "=AVERAGEIFS(Sales[Amount],Sales[Item],\"Coffee\")",
+    "hint": "Two decimals are enough.",
+    "value": 870
+   },
+   {
+    "say": "Only the column Category in Rows, Amount as percent of the total. What share do Drinks have?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Category],\"Drinks\")/SUM(Sales[Amount])",
+    "hint": "Show Values As.",
+    "value": 0.270246085011
+   },
+   {
+    "say": "You change a sale in the list. What must you press before the PivotTable shows it?",
+    "f": "Refresh",
+    "hint": "It is a photo of the moment.",
+    "value": "Refresh"
+   },
+   {
+    "say": "\"Amount for each Area\": which field goes into Rows?",
+    "f": "Area",
+    "hint": "The word after each.",
+    "value": "Area"
+   }
+  ]
+ },
+ "22": {
+  "sheets": [
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "Add a slicer for Category to your PivotTable and click Home. How much did Vijay Nagar sell?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Category],\"Home\",Sales[Area],\"Vijay Nagar\")",
+    "hint": "Area in Rows, Amount in Values.",
+    "value": 2310
+   },
+   {
+    "say": "Click Drinks. Which area is in front?",
+    "f": "Rajwada",
+    "hint": "Read the numbers, not the height.",
+    "value": "Rajwada"
+   },
+   {
+    "say": "How much is that?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Category],\"Drinks\",Sales[Area],\"Rajwada\")",
+    "hint": "The number beside it.",
+    "value": 4560
+   },
+   {
+    "say": "Click Drinks and Home together, with Ctrl. What is the Grand Total?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Category],\"Drinks\")+SUMIFS(Sales[Amount],Sales[Category],\"Home\")",
+    "hint": "Two buttons, added up.",
+    "value": 14580
+   },
+   {
+    "say": "Take all filters off. What is the Grand Total now?",
+    "f": "=SUM(Sales[Amount])",
+    "hint": "The small funnel with the cross.",
+    "value": 33525
+   },
+   {
+    "say": "A slicer moves only one of two PivotTables. Which setting do you open?",
+    "f": "Report Connections",
+    "hint": "On the Slicer tab.",
+    "value": "Report Connections"
+   },
+   {
+    "say": "Which special slicer does desktop Excel have for dates?",
+    "f": "Timeline",
+    "hint": "A bar over the months.",
+    "value": "Timeline"
+   }
+  ]
+ },
+ "23": {
+  "sheets": [
+   "Messy",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "Load the sheet Messy into Power Query. How many rows does the first step show?",
+    "f": "8",
+    "hint": "Without the heading.",
+    "value": 8
+   },
+   {
+    "say": "You trim, capitalise and remove doubles. How many rows are left?",
+    "f": "7",
+    "hint": "One customer was there twice.",
+    "value": 7
+   },
+   {
+    "say": "What is the list of recorded steps called?",
+    "f": "Applied Steps",
+    "hint": "On the right side of the editor.",
+    "value": "Applied Steps"
+   },
+   {
+    "say": "January under February, the same columns: Merge or Append?",
+    "f": "Append",
+    "hint": "Longer, not wider.",
+    "value": "Append"
+   },
+   {
+    "say": "Sales beside a price list, matched by item: Merge or Append?",
+    "f": "Merge",
+    "hint": "Wider, not longer.",
+    "value": "Merge"
+   },
+   {
+    "say": "Does Power Query change the old list? Write yes or no.",
+    "f": "no",
+    "hint": "It never touches the source.",
+    "value": "no"
+   },
+   {
+    "say": "Unpack branches.zip from the notes and load the folder. How many rows are left after Remove Duplicates?",
+    "f": "198",
+    "hint": "22 days, 3 branches, 3 months.",
+    "value": 198
+   }
+  ]
+ },
+ "24": {
+  "sheets": [
+   "Salaries",
+   "Sales",
+   "Marks"
+  ],
+  "tasks": [
+   {
+    "say": "What is the average salary?",
+    "f": "=AVERAGE(Salaries!B2:B8)",
+    "hint": "All seven, with the owner.",
+    "value": 40000
+   },
+   {
+    "say": "What is the median?",
+    "f": "=MEDIAN(Salaries!B2:B8)",
+    "hint": "The one in the middle.",
+    "value": 20000
+   },
+   {
+    "say": "What is the average without the owner?",
+    "f": "=AVERAGE(Salaries!B2:B7)",
+    "hint": "Six people.",
+    "value": 20000
+   },
+   {
+    "say": "What is the median of all sale amounts?",
+    "f": "=MEDIAN(Sales[Amount])",
+    "hint": "Compare it with 558.75.",
+    "value": 370
+   },
+   {
+    "say": "How far apart are the biggest and the smallest Hindi mark?",
+    "f": "=MAX(Marks!B2:B11)-MIN(Marks!B2:B11)",
+    "hint": "The simplest kind of spread.",
+    "value": 60
+   },
+   {
+    "say": "What is the standard deviation of the Science marks? One decimal.",
+    "f": "=ROUND(STDEV.S(Marks!D2:D11),1)",
+    "hint": "A sample, so S.",
+    "value": 20.4
+   },
+   {
+    "say": "Below which amount lies the smallest quarter of all sales?",
+    "f": "=QUARTILE.INC(Sales[Amount],1)",
+    "hint": "The first cut.",
+    "value": 256.25
+   },
+   {
+    "say": "Which place does Farhan have in Hindi?",
+    "f": "=RANK.EQ(Marks!B7,Marks!B2:B11)",
+    "hint": "1 is the best.",
+    "value": 4
+   }
+  ]
+ },
+ "25": {
+  "sheets": [
+   "Loan",
+   "Ads"
+  ],
+  "tasks": [
+   {
+    "say": "What do you pay each month for the loan on the sheet Loan?",
+    "f": "=PMT(Loan!B2/12,Loan!B3,-Loan!B1)",
+    "hint": "The rate for one month, and a minus before the loan.",
+    "value": 2353.67361116
+   },
+   {
+    "say": "How much interest is that altogether?",
+    "f": "=PMT(Loan!B2/12,Loan!B3,-Loan!B1)*Loan!B3-Loan!B1",
+    "hint": "All payments minus the loan.",
+    "value": 6488.16666792
+   },
+   {
+    "say": "The same loan over 12 months: what do you pay each month?",
+    "f": "=PMT(Loan!B2/12,12,-Loan!B1)",
+    "hint": "Change only the months.",
+    "value": 4442.43943392
+   },
+   {
+    "say": "And how much interest is it then?",
+    "f": "=PMT(Loan!B2/12,12,-Loan!B1)*12-Loan!B1",
+    "hint": "Compare it with 24 months.",
+    "value": 3309.27320701
+   },
+   {
+    "say": "You can pay 3,000 a month for 24 months. How big may the loan be?",
+    "f": "=PV(Loan!B2/12,24,-3000)",
+    "hint": "PV, or Goal Seek.",
+    "value": 63730.1617729
+   },
+   {
+    "say": "You save 2,000 every month for 3 years at 6% a year. How much do you have?",
+    "f": "=FV(6%/12,36,-2000)",
+    "hint": "FV means future value.",
+    "value": 78672.2099294
+   },
+   {
+    "say": "What will the sales be if we spend 9 thousand on ads? One decimal.",
+    "f": "=ROUND(FORECAST.LINEAR(9,Ads!C2:C13,Ads!B2:B13),1)",
+    "hint": "The best line through the points.",
+    "value": 63.6
+   },
+   {
+    "say": "A stall costs 600 a day, and each plate brings 15. How many plates until nothing is lost?",
+    "f": "=600/15",
+    "hint": "The fixed cost divided by what one brings.",
+    "value": 40
+   }
+  ]
+ },
+ "26": {
+  "sheets": [
+   "Orders"
+  ],
+  "tasks": [
+   {
+    "say": "The big number at the top: how much was paid altogether?",
+    "f": "=SUM(Orders[Paid])",
+    "hint": "The table is called Orders.",
+    "value": 125781
+   },
+   {
+    "say": "How much profit was made?",
+    "f": "=SUM(Orders[Profit])",
+    "hint": "The last column.",
+    "value": 31382
+   },
+   {
+    "say": "How many orders were there?",
+    "f": "=ROWS(Orders)",
+    "hint": "One row for each order.",
+    "value": 300
+   },
+   {
+    "say": "The margin of the whole shop, as a percent.",
+    "f": "=SUM(Orders[Profit])/SUM(Orders[Paid])",
+    "hint": "Profit divided by paid.",
+    "value": 0.249497141858
+   },
+   {
+    "say": "How much did bags bring?",
+    "f": "=SUMIFS(Orders[Paid],Orders[Category],\"Bags\")",
+    "hint": "Click Bags on your slicer and compare.",
+    "value": 66405
+   },
+   {
+    "say": "Which share of the money comes from bags?",
+    "f": "=SUMIFS(Orders[Paid],Orders[Category],\"Bags\")/SUM(Orders[Paid])",
+    "hint": "More than half?",
+    "value": 0.527941421995
+   },
+   {
+    "say": "How much was paid in May 2026?",
+    "f": "=SUMIFS(Orders[Paid],Orders[Date],\">=\"&DATE(2026,5,1),Orders[Date],\"<\"&DATE(2026,6,1))",
+    "hint": "From the first of May to before the first of June.",
+    "value": 41331.5
+   },
+   {
+    "say": "What is the last click before you send a dashboard: Refresh All, or Save?",
+    "f": "Refresh All",
+    "hint": "Old numbers are wrong numbers.",
+    "value": "Refresh All"
+   }
+  ]
+ },
+ "27": {
+  "sheets": [
+   "Raw",
+   "Orders"
+  ],
+  "tasks": [
+   {
+    "say": "How many rows does the raw file have, without the heading?",
+    "f": "=COUNT(Raw!A2:A307)",
+    "hint": "Count the order numbers.",
+    "value": 306
+   },
+   {
+    "say": "Remove the doubles. How many are left?",
+    "f": "=ROWS(Orders)",
+    "hint": "An order number appears only once.",
+    "value": 300
+   },
+   {
+    "say": "How many rows have exactly the spelling Rajwara?",
+    "f": "=COUNTIFS(Raw!C2:C307,\"Rajwara\")",
+    "hint": "On the sheet Raw.",
+    "value": 1
+   },
+   {
+    "say": "How many orders does Palasia have after the cleaning?",
+    "f": "=COUNTIFS(Orders[Branch],\"Palasia\")",
+    "hint": "On the clean sheet.",
+    "value": 79
+   },
+   {
+    "say": "The margin of Palasia, three decimals.",
+    "f": "=ROUND(SUMIFS(Orders[Profit],Orders[Branch],\"Palasia\")/SUMIFS(Orders[Paid],Orders[Branch],\"Palasia\"),3)",
+    "hint": "Profit divided by paid.",
+    "value": 0.317
+   },
+   {
+    "say": "The average discount in Rajwada, three decimals.",
+    "f": "=ROUND(AVERAGEIFS(Orders[Discount],Orders[Branch],\"Rajwada\"),3)",
+    "hint": "AVERAGEIFS.",
+    "value": 0.046
+   },
+   {
+    "say": "How many orders lost money?",
+    "f": "=COUNTIFS(Orders[Profit],\"<0\")",
+    "hint": "Profit below zero.",
+    "value": 2
+   },
+   {
+    "say": "A school bag costs us 640 and is sold for 900. What is left at 25% off?",
+    "f": "=900*(1-25%)-640",
+    "hint": "The discount comes out of our part.",
+    "value": 35
+   },
+   {
+    "say": "How much did Vijay Nagar earn with paper goods?",
+    "f": "=SUMIFS(Orders[Profit],Orders[Branch],\"Vijay Nagar\",Orders[Category],\"Paper\")",
+    "hint": "Two conditions.",
+    "value": 2150
+   }
+  ]
+ },
+ "28": {
+  "sheets": [
+   "Sales",
+   "Items",
+   "Marks",
+   "Messy"
+  ],
+  "tasks": [
+   {
+    "say": "How much did Vijay Nagar sell with Rice?",
+    "f": "=SUMIFS(Sales[Amount],Sales[Area],\"Vijay Nagar\",Sales[Item],\"Rice\")",
+    "hint": "Everything mixed from here on.",
+    "value": 910
+   },
+   {
+    "say": "What is the price of the item with the code C302?",
+    "f": "=XLOOKUP(\"C302\",Items!A2:A9,Items!D2:D9)",
+    "hint": "Look in the codes.",
+    "value": 110
+   },
+   {
+    "say": "What is the second highest price on the price list?",
+    "f": "=LARGE(Items!D2:D9,2)",
+    "hint": "Not MAX.",
+    "value": 180
+   },
+   {
+    "say": "How many students have at least 60 in all three subjects?",
+    "f": "=COUNTIFS(Marks!B2:B11,\">=60\",Marks!C2:C11,\">=60\",Marks!D2:D11,\">=60\")",
+    "hint": "Three pairs.",
+    "value": 3
+   },
+   {
+    "say": "Which item brought the most money? Use any way you like.",
+    "f": "Atta",
+    "hint": "A PivotTable needs three clicks.",
+    "value": "Atta"
+   },
+   {
+    "say": "On which weekday was the first sale? Write the whole word.",
+    "f": "=TEXT(MIN(Sales[Date]),\"dddd\")",
+    "hint": "The smallest date is the first.",
+    "value": "Friday"
+   },
+   {
+    "say": "What share of all sales had an amount of 1000 or more?",
+    "f": "=COUNTIFS(Sales[Amount],\">=1000\")/ROWS(Sales)",
+    "hint": "Count divided by count.",
+    "value": 0.133333333333
+   },
+   {
+    "say": "Clean the name in A2 of the sheet Messy and write only the first name.",
+    "f": "=LEFT(PROPER(TRIM(Messy!A2)),FIND(\" \",PROPER(TRIM(Messy!A2)))-1)",
+    "hint": "Three functions, from the inside out.",
+    "value": "Asha"
+   }
+  ]
+ },
+ "01": {
+  "sheets": [
+   "Expenses",
+   "Bill"
+  ],
+  "tasks": [
+   {
+    "say": "On the sheet Expenses, what is the address of the cell that says Travel?",
+    "f": "A4",
+    "hint": "Letter first, then the number of the row.",
+    "value": "A4"
+   },
+   {
+    "say": "What stands in the cell B3 of the sheet Expenses?",
+    "f": "=Expenses!B3",
+    "hint": "Column B, row 3.",
+    "value": 4500
+   },
+   {
+    "say": "How many sheets does this file have? Count the tabs at the bottom.",
+    "f": "4",
+    "hint": "Tasks and Answers count too.",
+    "value": 4
+   },
+   {
+    "say": "On the sheet Bill, which cell holds the price of Dal?",
+    "f": "B4",
+    "hint": "Find Dal first, then go one to the right.",
+    "value": "B4"
+   },
+   {
+    "say": "Write the range from A1 to C6 the way Excel writes it.",
+    "f": "A1:C6",
+    "hint": "A colon means \"to\".",
+    "value": "A1:C6"
+   },
+   {
+    "say": "Select B2 to B6 on the sheet Expenses. What sum does the status bar at the bottom show?",
+    "f": "=SUM(Expenses!B2:B6)",
+    "hint": "Pull the mouse from B2 down to B6, then look at the bottom edge.",
+    "value": 14999
+   },
+   {
+    "say": "What do we call the whole file: cell, worksheet or workbook?",
+    "f": "workbook",
+    "hint": "Notebook, page, box.",
+    "value": "workbook"
+   }
+  ]
+ },
+ "02": {
+  "sheets": [
+   "Expenses",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "On the sheet Sales, click any date and press Ctrl and the down arrow. In which row do you land?",
+    "f": "61",
+    "hint": "On a Mac it is Cmd and the arrow.",
+    "value": 61
+   },
+   {
+    "say": "Go to the last amount of the sheet Sales. What is it?",
+    "f": "=Sales!G61",
+    "hint": "Click G2, then Ctrl and the down arrow.",
+    "value": 720
+   },
+   {
+    "say": "Type 5 and 10 below each other in a free place, select both and pull the small square down. What is the sixth number?",
+    "f": "30",
+    "hint": "5, 10, 15 and so on.",
+    "value": 30
+   },
+   {
+    "say": "Type Jan in a free cell and pull it to the right. What stands in the fifth cell?",
+    "f": "May",
+    "hint": "Excel knows the months.",
+    "value": "May"
+   },
+   {
+    "say": "Correct the item in A6 of the sheet Expenses from Fun to Movies, with F2. Then write here what A6 says now.",
+    "f": "Movies",
+    "hint": "F2 opens the cell, so you don't type everything again.",
+    "value": "Movies"
+   },
+   {
+    "say": "Which side of a cell does a number stand on, left or right?",
+    "f": "right",
+    "hint": "Look at any amount.",
+    "value": "right"
+   },
+   {
+    "say": "Type 12 rs into a free cell. Does Excel take it as a number or as text?",
+    "f": "text",
+    "hint": "Look at the side it stands on.",
+    "value": "text"
+   },
+   {
+    "say": "Press Ctrl and End on the sheet Sales. Which cell is it?",
+    "f": "G61",
+    "hint": "The last corner that was ever used.",
+    "value": "G61"
+   }
+  ]
+ },
+ "03": {
+  "sheets": [
+   "Expenses",
+   "Messy"
+  ],
+  "tasks": [
+   {
+    "say": "On the sheet Expenses, put a new row above Travel for Electricity, 640. In which row does Travel stand now?",
+    "f": "5",
+    "hint": "Right-click on the row number 4.",
+    "value": 5
+   },
+   {
+    "say": "Make the columns of the sheet Messy wide enough. What is the third name, exactly as it stands there?",
+    "f": "Chetan  Joshi",
+    "hint": "Double-click the line between the letters A and B.",
+    "value": "Chetan  Joshi"
+   },
+   {
+    "say": "Freeze the top row of the sheet Messy. On which tab did you find it?",
+    "f": "View",
+    "hint": "It is about how you look at the sheet.",
+    "value": "View"
+   },
+   {
+    "say": "A cell shows #####. Is the number lost? Write yes or no.",
+    "f": "no",
+    "hint": "The window is only too small.",
+    "value": "no"
+   },
+   {
+    "say": "You clear a row instead of deleting it. Do the rows below move up? Write yes or no.",
+    "f": "no",
+    "hint": "Clearing empties the cells and keeps the place.",
+    "value": "no"
+   },
+   {
+    "say": "Should merged cells stand inside a list of data? Write yes or no.",
+    "f": "no",
+    "hint": "Think of sorting.",
+    "value": "no"
+   },
+   {
+    "say": "Which button copies only the look of a cell to another one? Write its English name.",
+    "f": "Format Painter",
+    "hint": "It looks like a brush.",
+    "value": "Format Painter"
+   }
+  ]
+ },
+ "04": {
+  "sheets": [
+   "Expenses",
+   "Dates",
+   "Loan"
+  ],
+  "tasks": [
+   {
+    "say": "Write 5 percent as a normal number.",
+    "f": "0.05",
+    "hint": "5 out of 100.",
+    "value": 0.05
+   },
+   {
+    "say": "On the sheet Loan, what does B2 really hold? Set its format to General and look.",
+    "f": "=Loan!B2",
+    "hint": "12% is dressed up.",
+    "value": 0.12
+   },
+   {
+    "say": "On the sheet Dates, set B2 to General. Which number appears?",
+    "f": "=Dates!B2",
+    "hint": "The days since 1900.",
+    "value": 46027
+   },
+   {
+    "say": "How many days lie between 1 January 2026 and 31 January 2026?",
+    "f": "=DATE(2026,1,31)-DATE(2026,1,1)",
+    "hint": "Bigger minus smaller.",
+    "value": 30
+   },
+   {
+    "say": "Which date is day number 46053? Write it like 5-Jan-2026.",
+    "f": "=DATE(2026,1,31)",
+    "hint": "Type the number into a free cell and choose Short Date.",
+    "value": 46053
+   },
+   {
+    "say": "Write one lakh twenty thousand as a plain number, without commas.",
+    "f": "120000",
+    "hint": "Commas are clothes.",
+    "value": 120000
+   },
+   {
+    "say": "Type 0731 into a free cell as Text, so that the zero stays. How many characters does the cell have?",
+    "f": "4",
+    "hint": "First the format Text, then the typing.",
+    "value": 4
+   },
+   {
+    "say": "You hide the decimals of 2.4. What does the cell still hold?",
+    "f": "2.4",
+    "hint": "Hiding is not rounding.",
+    "value": 2.4
+   }
+  ]
+ },
+ "05": {
+  "sheets": [
+   "Bill",
+   "Expenses"
+  ],
+  "tasks": [
+   {
+    "say": "What does the rice cost altogether? Price times quantity.",
+    "f": "=Bill!B3*Bill!C3",
+    "hint": "Rice is in row 3 of the sheet Bill.",
+    "value": 325
+   },
+   {
+    "say": "What does one packet of atta cost after 10% off?",
+    "f": "=Bill!B2*(1-10%)",
+    "hint": "What is left is 90%.",
+    "value": 216
+   },
+   {
+    "say": "Atta, two packets, with 5% tax. How much?",
+    "f": "=Bill!B2*Bill!C2*(1+5%)",
+    "hint": "First the total, then times 1 plus the tax.",
+    "value": 504
+   },
+   {
+    "say": "How much more is the rent than the food?",
+    "f": "=Expenses!B2-Expenses!B3",
+    "hint": "Both are on the sheet Expenses.",
+    "value": 3500
+   },
+   {
+    "say": "Which part of the rent is the travel money? Give a number or a percent.",
+    "f": "=Expenses!B4/Expenses!B2",
+    "hint": "The part divided by the whole.",
+    "value": 0.15
+   },
+   {
+    "say": "The food was 4,000 last month. By how many percent did it grow?",
+    "f": "=(Expenses!B3-4000)/4000",
+    "hint": "New minus old, divided by old.",
+    "value": 0.125
+   },
+   {
+    "say": "What is 2+3*4?",
+    "f": "=2+3*4",
+    "hint": "Times comes first.",
+    "value": 14
+   },
+   {
+    "say": "Share the phone bill among 3 friends. How much does each one pay? Two decimals are enough.",
+    "f": "=Expenses!B5/3",
+    "hint": "The line / divides.",
+    "value": 99.6666666667
+   }
+  ]
+ },
+ "06": {
+  "sheets": [
+   "Bill",
+   "Discounts"
+  ],
+  "tasks": [
+   {
+    "say": "Fill in the column Total on the sheet Bill with one formula and pull it down. What is the total for soap?",
+    "f": "=Bill!B6*Bill!C6",
+    "hint": "=B2*C2 in D2, then pull.",
+    "value": 140
+   },
+   {
+    "say": "The tax on the rice: its total times the rate in H1.",
+    "f": "=Bill!B3*Bill!C3*Bill!$H$1",
+    "hint": "H1 needs its nail when you pull.",
+    "value": 16.25
+   },
+   {
+    "say": "The tax on the dal, from the same formula one row lower.",
+    "f": "=Bill!B4*Bill!C4*Bill!$H$1",
+    "hint": "Only the row of the dal has changed.",
+    "value": 14
+   },
+   {
+    "say": "You copy =A1+$B$1 one row down. Write the new formula, without the = sign.",
+    "f": "A2+$B$1",
+    "hint": "What has no nail moves.",
+    "value": "A2+$B$1"
+   },
+   {
+    "say": "You copy =C$4 two columns to the right and five rows down. Write the new address.",
+    "f": "E$4",
+    "hint": "The row has a nail, the column has none.",
+    "value": "E$4"
+   },
+   {
+    "say": "On the sheet Discounts, what does 400 cost with 20% off?",
+    "f": "=Discounts!A4*(1-Discounts!D1)",
+    "hint": "Price from column A, discount from row 1.",
+    "value": 320
+   },
+   {
+    "say": "Fill in the whole table of Discounts with one formula. What stands in the last corner, D5?",
+    "f": "=Discounts!A5*(1-Discounts!D1)",
+    "hint": "=$A2*(1-B$1) in B2.",
+    "value": 800
+   },
+   {
+    "say": "Change the rate in H1 of the sheet Bill to 12%. What is the tax on the tea then?",
+    "f": "=Bill!B5*Bill!C5*12%",
+    "hint": "Only one cell to change. Then put it back to 5%.",
+    "value": 14.4
+   }
+  ]
+ },
+ "07": {
+  "sheets": [
+   "Marks",
+   "Expenses",
+   "Sales"
+  ],
+  "tasks": [
+   {
+    "say": "What did all the expenses cost together?",
+    "f": "=SUM(Expenses!B2:B6)",
+    "hint": "SUM and a range.",
+    "value": 14999
+   },
+   {
+    "say": "What is the best mark in Science?",
+    "f": "=MAX(Marks!D2:D11)",
+    "hint": "Column D.",
+    "value": 92
+   },
+   {
+    "say": "How many marks are there in Maths?",
+    "f": "=COUNT(Marks!C2:C11)",
+    "hint": "One student was ill.",
+    "value": 9
+   },
+   {
+    "say": "How many students are on the list?",
+    "f": "=COUNTA(Marks!A2:A11)",
+    "hint": "Names are words, not numbers.",
+    "value": 10
+   },
+   {
+    "say": "What is the average in Science? Round it to one decimal.",
+    "f": "=ROUND(AVERAGE(Marks!D2:D11),1)",
+    "hint": "One function inside the other.",
+    "value": 64
+   },
+   {
+    "say": "What is the third best mark in Hindi?",
+    "f": "=LARGE(Marks!B2:B11,3)",
+    "hint": "MAX gives only the first.",
+    "value": 78
+   },
+   {
+    "say": "What is the average amount of a sale?",
+    "f": "=AVERAGE(Sales!G2:G61)",
+    "hint": "Column G of the sheet Sales.",
+    "value": 558.75
+   },
+   {
+    "say": "How many marks does Divya have altogether?",
+    "f": "=SUM(Marks!B5:D5)",
+    "hint": "This time across, not down.",
+    "value": 275
+   }
+  ]
+ },
+ "08": {
+  "sheets": [
+   "Marks",
+   "Expenses"
+  ],
+  "tasks": [
+   {
+    "say": "Has Asha passed in Hindi? The pass mark is 35. Let IF write Pass or Fail.",
+    "f": "=IF(Marks!B2>=35,\"Pass\",\"Fail\")",
+    "hint": "Question, yes, no.",
+    "value": "Pass"
+   },
+   {
+    "say": "Has Harsh passed in Hindi, with the same rule?",
+    "f": "=IF(Marks!B9>=35,\"Pass\",\"Fail\")",
+    "hint": "Harsh is in row 9.",
+    "value": "Fail"
+   },
+   {
+    "say": "Is the rent more than 7,500? Write only the question, so that the answer is TRUE or FALSE.",
+    "f": "=Expenses!B2>7500",
+    "hint": "No IF is needed.",
+    "value": true
+   },
+   {
+    "say": "Jatin needs 35 in every subject. Pass or Fail?",
+    "f": "=IF(AND(Marks!B11>=35,Marks!C11>=35,Marks!D11>=35),\"Pass\",\"Fail\")",
+    "hint": "AND inside IF.",
+    "value": "Pass"
+   },
+   {
+    "say": "Did Bilal get less than 40 in at least one subject? Let IF write Yes or No.",
+    "f": "=IF(OR(Marks!B3<40,Marks!C3<40,Marks!D3<40),\"Yes\",\"No\")",
+    "hint": "OR inside IF.",
+    "value": "Yes"
+   },
+   {
+    "say": "Farhan has no Maths mark. Let IF write Absent if the cell is empty, and the mark if not.",
+    "f": "=IF(Marks!C7=\"\",\"Absent\",Marks!C7)",
+    "hint": "Two quotes with nothing between them.",
+    "value": "Absent"
+   },
+   {
+    "say": "A grade for Divya’s Maths mark: A from 80, B from 60, C from 35, else Fail.",
+    "f": "=IF(Marks!C5>=80,\"A\",IF(Marks!C5>=60,\"B\",IF(Marks!C5>=35,\"C\",\"Fail\")))",
+    "hint": "The highest limit first.",
+    "value": "A"
+   },
+   {
+    "say": "The same grade for Chetan’s Maths mark.",
+    "f": "=IF(Marks!C4>=80,\"A\",IF(Marks!C4>=60,\"B\",IF(Marks!C4>=35,\"C\",\"Fail\")))",
+    "hint": "Only the row changes.",
+    "value": "B"
+   }
+  ]
+ },
+ "09": {
+  "sheets": [
+   "Names",
+   "Messy"
+  ],
+  "tasks": [
+   {
+    "say": "Write Bilal’s name with only the first letters big.",
+    "f": "=PROPER(Names!A3)",
+    "hint": "There is a function for the ironed shirt.",
+    "value": "Bilal Khan"
+   },
+   {
+    "say": "How many characters are in the raw name in A2, with all spaces?",
+    "f": "=LEN(Names!A2)",
+    "hint": "LEN counts.",
+    "value": 15
+   },
+   {
+    "say": "Clean the name in A2 completely.",
+    "f": "=PROPER(TRIM(Names!A2))",
+    "hint": "First the barber, then the shirt.",
+    "value": "Asha Verma"
+   },
+   {
+    "say": "Cut the year out of the code in B4.",
+    "f": "=MID(Names!B4,5,4)",
+    "hint": "Start at 5, take 4.",
+    "value": "2025"
+   },
+   {
+    "say": "Which city code does Bilal have? The first three letters of B3.",
+    "f": "=LEFT(Names!B3,3)",
+    "hint": "From the left.",
+    "value": "BPL"
+   },
+   {
+    "say": "At which place is the @ in C3?",
+    "f": "=FIND(\"@\",Names!C3)",
+    "hint": "FIND wants the sign first.",
+    "value": 8
+   },
+   {
+    "say": "Cut out what stands before the @ in C4.",
+    "f": "=LEFT(Names!C4,FIND(\"@\",Names!C4)-1)",
+    "hint": "One less than the place of the @.",
+    "value": "divya"
+   },
+   {
+    "say": "Take the dash out of the phone number in C4 of the sheet Messy.",
+    "f": "=SUBSTITUTE(Messy!C4,\"-\",\"\")",
+    "hint": "Swap it for nothing.",
+    "value": "9826033333"
+   },
+   {
+    "say": "Glue this together: Welcome, and Divya’s clean name, with one space between them.",
+    "f": "=\"Welcome \"&PROPER(TRIM(Names!A4))",
+    "hint": "The space goes inside the quotes.",
+    "value": "Welcome Divya Rao"
+   }
+  ]
+ }
+}

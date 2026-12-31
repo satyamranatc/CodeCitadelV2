@@ -8,7 +8,7 @@ import { bodyFor } from "@/lib/notes-body";
 import type { Block } from "@/lib/notes-types";
 
 /** Drawings that say nothing without the page around them, or that are screenshots, too small for a board. */
-const NOT_HERE = new Set(["shot", "keycaps", "plot"]);
+const NOT_HERE = new Set(["shot", "keycaps", "plot", "show", "film"]);
 const SKIP = /practi[cs]e|exercise|homework|try (it|this)|what next|quick check|cheat ?sheet|interview/i, PLENTY = 7;
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, " ").trim(), check = (q: { q: string; options: string[]; right: number; why: string } | undefined): FingerCheck | null => (q && q.options.length <= 4 ? { question: q.q, options: q.options, right: q.right, why: q.why } : null);
 
@@ -22,7 +22,7 @@ function pictureOf(blocks: Block[]): Show | null {
 /** What hangs on a heading in the mind map: its smaller headings, or the first column of its table, or the bold starts of its list. */
 function twigs(blocks: Block[]): string[] {
   const heads = blocks.flatMap((b) => (b.t === "h3" ? [b.text] : [])); if (heads.length) return heads.slice(0, 3).map(plainWords); const table = blocks.find((b) => b.t === "table"); if (table?.t === "table") return table.rows.slice(0, 3).map((r) => plainWords(r[0] ?? "")).filter((x) => x && x.length < 34);
-  const list = blocks.find((b) => b.t === "ul" || b.t === "ol"); return list && "items" in list ? list.items.flatMap((i) => /^\*\*([^*]{2,34})\*\*/.exec(i)?.[1]?.replace(/[.:]$/, "") ?? []).slice(0, 3) : [];
+  const list = blocks.find((b) => b.t === "ul" || b.t === "ol"); return list && list.t !== "quiz" && "items" in list ? list.items.flatMap((i) => /^\*\*([^*]{2,34})\*\*/.exec(i)?.[1]?.replace(/[.:]$/, "") ?? []).slice(0, 3) : [];
 }
 const wordsOf = (blocks: Block[]) => blocks.flatMap((b) => (b.t === "p" ? [b.text] : b.t === "note" && b.kind === "class" ? b.blocks.flatMap((x) => (x.t === "p" ? [x.text] : [])) : []));
 const spoken = (s: string) => s.replace(/:$/, ".");

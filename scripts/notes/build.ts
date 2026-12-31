@@ -1,5 +1,6 @@
 /**
  * Turns the chapters in scripts/notes/<subject>/ into what the site shows: `npm run notes`. Write there, never in the JSON.
+ * In the Excel notes every formula is worked out by src/lib/sheet.ts and has to give the answer below it. `::: quiz` holds questions, `@sheet` a small sheet that counts, `@file` a download, `@art show` a sheet that moves and `@art film` a film. scripts/notes/sheets.ts says how each is written.
  * Every ```run block is really run. SQL goes through MySQL and its result is kept in results.json, so only new or changed ones run again.
  * Python, Java and the terminal of the Git and DevOps notes run on this computer. There, `file=name` after ``` also puts the block into the folder of every example below it. `in=Asha|20` after ```run is what the reader types. The PySpark and pandas examples begin with their start.py, which the page adds when somebody copies one, and `args=a,b` is what a script is started with. In the pandas notes `run more` goes on from the example above it, and a first line `#: ...` says what is on the chart. One subject only: `npm run notes python`.
  */
@@ -17,6 +18,7 @@ import { runSpark } from "./pyspark";
 import { runShell, splitSetup } from "./shell";
 import { lookAt, tailwind } from "./live";
 import { compileApp, tryApps, writeReact } from "./react";
+import { animate, fileCard, film, liveSheet, questions, wrongAnswer } from "./sheets";
 import { tidyCss, tidyHtml } from "./tidy";
 
 const SUBJECT = process.argv[2] ?? "sql", isSql = SUBJECT === "sql", isSpark = SUBJECT === "pyspark", isPandas = SUBJECT === "pandas", isReact = SUBJECT === "react", isExcel = SUBJECT === "excel", isShell = SUBJECT === "git" || SUBJECT === "devops", isJava = SUBJECT.startsWith("java") && SUBJECT !== "javascript", dir = `scripts/notes/${SUBJECT}`, setup = isSql ? readFileSync(`${dir}/tables.sql`, "utf8").trim() : isSpark || isPandas ? readFileSync(`${dir}/start.py`, "utf8").trim() : "", keep = `${dir}/results.json`;
@@ -28,11 +30,13 @@ const jobs: Job[] = [], cells: string[] = [], lives: { at: string; code: Code; b
 
 /** Curly quotes in the words, never inside code. */
 const curl = (s: string) => s.replace(/`[^`]*`|"|'/g, (m, at: number) => (m.length > 1 ? m : /[\s(*]|^$/.test(s.slice(Math.max(0, at - 1), at)) && s[at + 1] !== undefined && /[^\s,.]/.test(s[at + 1]!) ? (m === '"' ? "“" : "‘") : m === '"' ? "”" : "’"));
-const curlAll = (b: Block): Block => b.t === "code" ? b : b.t === "ul" || b.t === "ol" ? { ...b, items: b.items.map(curl) } : b.t === "table" ? { ...b, head: b.head.map(curl), rows: b.rows.map((r) => r.map(curl)) } : b.t === "art" ? { ...b, caption: curl(b.caption), data: JSON.parse(JSON.stringify(b.data).replace(/(\p{L})'(?=\p{L})/gu, "$1’")) } : b.t === "ask" || b.t === "try" ? { ...b, q: curl(b.q) } : "text" in b ? { ...b, text: curl(b.text) } : b;
+const curlAll = (b: Block): Block => b.t === "code" ? b : b.t === "quiz" ? { ...b, items: b.items.map((x) => ({ ...x, q: curl(x.q), why: curl(x.why), ...(x.options && { options: x.options.map(curl) }) })) } : b.t === "sheet" ? { ...b, q: curl(b.q), caption: curl(b.caption), sheet: { ...b.sheet, tasks: b.sheet.tasks.map((x) => ({ ...x, ...(x.hint && { hint: curl(x.hint) }) })) } } : b.t === "file" ? { ...b, name: curl(b.name), about: curl(b.about) } : b.t === "ul" || b.t === "ol" ? { ...b, items: b.items.map(curl) } : b.t === "table" ? { ...b, head: b.head.map(curl), rows: b.rows.map((r) => r.map(curl)) } : b.t === "art" ? { ...b, caption: curl(b.caption), data: JSON.parse(JSON.stringify(b.data).replace(/(\p{L})'(?=\p{L})/gu, "$1’")) } : b.t === "ask" || b.t === "try" ? { ...b, q: curl(b.q) } : "text" in b ? { ...b, text: curl(b.text) } : b;
 
 /** The cuts of the screenshots, which scripts/notes/shots.ts makes. A chapter names one and marks places by their pixel in the raw picture. */
 const shots = isExcel ? (JSON.parse(readFileSync(`${dir}/shots.json`, "utf8")) as Record<string, [string, number, number, number, number]>) : {};
 function place(data: Record<string, unknown>, name: string) {
+  if (name === "show") return animate(data as unknown as Parameters<typeof animate>[0]);
+  if (name === "film") return film(data.film as string);
   if (name !== "shot") return data;
   const { shot, alt, marks = [] } = data as { shot: string; alt: string; marks?: [number, number, string][] }, cut = shots[shot];
   if (!cut || !existsSync(`public/notes/${SUBJECT}/${shot}.webp`)) throw new Error(`there is no screenshot called ${shot}`);
@@ -42,7 +46,7 @@ function place(data: Record<string, unknown>, name: string) {
 
 function parse(text: string, at: string, files: Record<string, string> = {}): Block[] {
   const L = text.split("\n"), out: Block[] = []; let i = 0;
-  const special = (l: string) => /^(#|```|:::|@art|\||- |\d+\. )/.test(l) || !l.trim();
+  const special = (l: string) => /^(#|```|:::|@art|@sheet |@file |\||- |\d+\. )/.test(l) || !l.trim();
   while (i < L.length) {
     const l = L[i]!, where = `${at}:${i + 1}`;
     if (!l.trim()) { i++; continue; }
@@ -60,7 +64,7 @@ function parse(text: string, at: string, files: Record<string, string> = {}): Bl
       if (kind === "app") { const [jsx = "", css = "", steps = ""] = sql.split(/^%%$/m).map((x) => x.trim()); code.sql = jsx; code.lang = "jsx"; try { code.live = { app: compileApp(jsx), ...(css && { css: tidyCss(css) }), tall: [0, 0] }; } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); } apps.push({ at: where, code, steps: steps.split("\n").filter(Boolean), bad: flags.includes("bad") }); }
       if (kind === "run") jobs.push({ at: where, code, program: isShell ? typedIn : lone || !isSql ? sql : withTables(setup, sql), fails: flags.includes("fails"), files: { ...files }, args: flags.find((f) => f.startsWith("args="))?.slice(5).split(",") ?? [] });
       // ```excel Sheet, the formula, then `>> what it shows`.
-      if (kind === "excel") { const L2 = sql.split("\n"), shows = L2.filter((x) => x.startsWith(">> ")).map((x) => x.slice(3)); code.sql = L2.filter((x) => !x.startsWith(">> ")).join("\n"); if (shows.length) code.print = shows.join("\n"); if (flags[0]) code.at = flags[0]; }
+      if (kind === "excel") { const L2 = sql.split("\n"), shows = L2.filter((x) => x.startsWith(">> ")).map((x) => x.slice(3)); code.sql = L2.filter((x) => !x.startsWith(">> ")).join("\n"); if (shows.length) code.print = shows.join("\n"); if (flags[0]) code.at = flags[0]; if (code.print && isExcel) { const wrong = wrongAnswer(code.sql, code.at ?? "", code.print); if (wrong) throw new Error(`${where}: ${wrong}`); } }
       if (named) files[named] = `${sql}\n`;
       out.push(code); continue;
     }
@@ -68,12 +72,16 @@ function parse(text: string, at: string, files: Record<string, string> = {}): Bl
       const [, kind = "", q = ""] = /^::: (\w+) ?(.*)/.exec(l)!, from = ++i;
       while (i < L.length && L[i] !== ":::") i++;
       if (i >= L.length) throw new Error(`${where}: this ::: is never closed`);
+      if (kind === "quiz") { try { out.push({ t: "quiz", items: questions(L.slice(from, i++).join("\n")) }); } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); } continue; }
       const blocks = parse(L.slice(from, i++).join("\n"), where, files);
       if (kind === "ask" || kind === "try") out.push({ t: kind, q, blocks });
       else if (kind === "class" || kind === "mistake" || kind === "remember") out.push({ t: "note", kind, blocks });
       else throw new Error(`${where}: what is "${kind}"?`);
       continue;
     }
+    // A file to take home, and a small sheet that the reader fills in on the page. Both only in the Excel notes.
+    if (l.startsWith("@file ")) { try { out.push({ t: "file", ...fileCard(l.slice(6), at.split(":")[0]!) }); } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); } i++; continue; }
+    if (l.startsWith("@sheet ")) { const from = ++i; while (i < L.length && L[i] !== "@end") i++; const inner = L.slice(from, i++), last = inner.at(-1) ?? "", caption = last.startsWith("{") || last.endsWith("}") ? "" : inner.pop()!; try { out.push({ t: "sheet", ...liveSheet(l.slice(7), inner.join("\n")), caption }); } catch (e) { throw new Error(`${where}: ${(e as Error).message}`); } continue; }
     if (l.startsWith("@art ")) {
       const from = ++i; while (i < L.length && L[i] !== "@end") i++;
       const inner = L.slice(from, i++), caption = inner.pop() ?? "", json = inner.join("\n").trim();

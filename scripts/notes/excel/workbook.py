@@ -1,7 +1,7 @@
 """Makes the sample workbooks of the Excel notes, with nothing but Python itself: `python3 scripts/notes/excel/workbook.py`.
 practice.xlsx and shop-project.xlsx are what readers download. Every name and number in them is made up.
-`workbook.py check out.xlsx` makes a third one: every ```excel example of the chapters stands in it beside the answer the notes give. Open it in Excel, and the first sheet counts the wrong ones."""
-import datetime as dt, glob, os, random, re, sys, zipfile
+`workbook.py json` prints the same sheets for the build. `workbook.py check out.xlsx` makes a third one: every ```excel example of the chapters stands in it beside the answer the notes give. Open it in Excel, and the first sheet counts the wrong ones."""
+import datetime as dt, glob, json, os, random, re, sys, zipfile
 from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "../../../public/notes/excel")
@@ -14,8 +14,8 @@ def col(n):
     while n: n, r = divmod(n - 1, 26); s = chr(65 + r) + s
     return s
 class F:
-    """A formula, and what it gives."""
-    def __init__(self, f, v=None): self.f, self.v = f, v
+    """A formula, and what it gives. `whole` is one that has to look at a range as a whole, such as FILTER with a condition."""
+    def __init__(self, f, v=None, whole=False): self.f, self.v, self.whole = f, v, whole
 class Sheet:
     def __init__(self, name, rows, widths=(), fmt=None, table=None, head=True): self.name, self.widths, self.table = name, widths, table; self.cells = {}; self.put(1, 1, rows, fmt or {}, head)
     def put(self, r0, c0, rows, fmt={}, head=False):
@@ -34,7 +34,8 @@ class Sheet:
                 if isinstance(v, F):
                     k = "" if v.v is None or not isinstance(v.v, (str, bool)) else ' t="b"' if isinstance(v.v, bool) else ' t="str"'
                     val = "" if v.v is None else f"<v>{int(v.v) if isinstance(v.v, bool) else serial(v.v) if isinstance(v.v, D) else escape(str(v.v))}</v>"
-                    out.append(f'<c {at}{k}><f>{escape(v.f)}</f>{val}</c>')
+                    out.append(f'<c {at}{k}><f{f' t="array" ref="{col(c)}{r}"' if v.whole else ""}>{escape(v.f)}</f>{val}</c>')
+                elif v is None: out.append(f"<c {at}/>")
                 elif isinstance(v, D): out.append(f"<c {at}><v>{serial(v)}</v></c>")
                 elif isinstance(v, str): out.append(f'<c {at} t="inlineStr"><is><t xml:space="preserve">{escape(v)}</t></is></c>')
                 else: out.append(f"<c {at}><v>{v}</v></c>")
@@ -101,12 +102,25 @@ HEADS = ["Order", "Date", "Branch", "Item", "Category", "Qty", "Price", "Discoun
 def project(): return [Sheet("Orders", [HEADS] + dirty(orders()), (9, 13, 14, 15, 12, 7, 9, 11, 8), {7: PCT})]
 
 NEW = "XLOOKUP XMATCH IFS TEXTJOIN MAXIFS MINIFS SWITCH CONCAT STDEV.S STDEV.P FORECAST.LINEAR QUARTILE.INC MODE.SNGL PERCENTILE.INC RANK.EQ".split()
-def check(path):
-    """Examples are written as ```excel Sheet, then the formula, then `>> answer`. `live` marks one that spills or needs a column built first; those are typed into Excel by hand."""
-    books = {s.name: s for s in practice()}; found = []
+def built():
+    """Every sheet of the practice file with the columns that the chapters add, and the project after its cleaning."""
+    books = {s.name: s for s in practice()}
     b = books["Bill"]; b.put(2, 4, [[F(f"B{i}*C{i}")] for i in range(2, 7)])
     m = books["Marks"]; m.put(1, 5, [["Total", "Result"]], head=True); m.put(2, 5, [[F(f"SUM(B{i}:D{i})"), F(f'IF(E{i}>=120,"Pass","Fail")')] for i in range(2, 12)])
-    clean = Sheet("Orders", [HEADS + ["Paid", "Profit"]] + [r + [F(f"F{i}*G{i}*(1-H{i})"), F(f"J{i}-F{i}*I{i}")] for i, r in enumerate(orders(), 2)], table=("Orders", 11)); books["Orders"] = clean
+    books["Orders"] = Sheet("Orders", [HEADS + ["Paid", "Profit"]] + [r + [F(f"F{i}*G{i}*(1-H{i})"), F(f"J{i}-F{i}*I{i}")] for i, r in enumerate(orders(), 2)], table=("Orders", 11), fmt={7: PCT})
+    return books
+def as_json():
+    """The same sheets for `npm run notes`, which works out every formula of the chapters with src/lib/sheet.ts."""
+    out = {"sheets": {}, "tables": {}, "looks": {}}
+    raw = project()[0]; raw.name = "Raw"
+    for s in [*built().values(), raw]:
+        out["sheets"][s.name] = {f"{col(c)}{r}": "=" + v.f if isinstance(v, F) else serial(v) if isinstance(v, D) else v for (r, c), (v, _) in s.cells.items()}
+        out["looks"][s.name] = {f"{col(c)}{r}": {RUPEE: "rupee", PCT: "percent", DATE: "date"}[k] for (r, c), (_, k) in s.cells.items() if k in (RUPEE, PCT, DATE)}
+        if s.table: out["tables"][s.table[0]] = {"sheet": s.name, "top": 1, "left": 1, "heads": [s.cells[(1, c)][0] for c in range(1, s.table[1] + 1)], "rows": max(r for r, c in s.cells if c == 1) - 1}
+    json.dump(out, sys.stdout, ensure_ascii=False)
+def check(path):
+    """Examples are written as ```excel Sheet, then the formula, then `>> answer`. `live` marks one that spills or needs a column built first; those are typed into Excel by hand."""
+    books = built(); found = []
     at = {}
     for f in sorted(glob.glob(os.path.join(HERE, "*.md"))):
         for x in re.finditer(r"^```excel (\w+)(.*)\n([\s\S]*?)\n```", open(f).read(), re.M):
@@ -124,4 +138,5 @@ def check(path):
     save(path, [top] + list(books.values())); print(len(found), "examples")
 if __name__ == "__main__":
     if sys.argv[1:2] == ["check"]: check(sys.argv[2])
+    elif sys.argv[1:2] == ["json"]: as_json()
     else: save(f"{OUT}/practice.xlsx", practice()); save(f"{OUT}/shop-project.xlsx", project()); print("made")

@@ -1,0 +1,253 @@
+// The tasks of the practice files, one file for each chapter. `## chapter sheets`, then `task | =formula of the answer, or the answer | hint`.
+## 01 Expenses, Bill
+On the sheet Expenses, what is the address of the cell that says Travel? | A4 | Letter first, then the number of the row.
+What stands in the cell B3 of the sheet Expenses? | =Expenses!B3 | Column B, row 3.
+How many sheets does this file have? Count the tabs at the bottom. | 4 | Tasks and Answers count too.
+On the sheet Bill, which cell holds the price of Dal? | B4 | Find Dal first, then go one to the right.
+Write the range from A1 to C6 the way Excel writes it. | A1:C6 | A colon means "to".
+Select B2 to B6 on the sheet Expenses. What sum does the status bar at the bottom show? | =SUM(Expenses!B2:B6) | Pull the mouse from B2 down to B6, then look at the bottom edge.
+What do we call the whole file: cell, worksheet or workbook? | workbook | Notebook, page, box.
+## 02 Expenses, Sales
+On the sheet Sales, click any date and press Ctrl and the down arrow. In which row do you land? | 61 | On a Mac it is Cmd and the arrow.
+Go to the last amount of the sheet Sales. What is it? | =Sales!G61 | Click G2, then Ctrl and the down arrow.
+Type 5 and 10 below each other in a free place, select both and pull the small square down. What is the sixth number? | 30 | 5, 10, 15 and so on.
+Type Jan in a free cell and pull it to the right. What stands in the fifth cell? | May | Excel knows the months.
+Correct the item in A6 of the sheet Expenses from Fun to Movies, with F2. Then write here what A6 says now. | Movies | F2 opens the cell, so you don't type everything again.
+Which side of a cell does a number stand on, left or right? | right | Look at any amount.
+Type 12 rs into a free cell. Does Excel take it as a number or as text? | text | Look at the side it stands on.
+Press Ctrl and End on the sheet Sales. Which cell is it? | G61 | The last corner that was ever used.
+## 03 Expenses, Messy
+On the sheet Expenses, put a new row above Travel for Electricity, 640. In which row does Travel stand now? | 5 | Right-click on the row number 4.
+Make the columns of the sheet Messy wide enough. What is the third name, exactly as it stands there? | Chetan  Joshi | Double-click the line between the letters A and B.
+Freeze the top row of the sheet Messy. On which tab did you find it? | View | It is about how you look at the sheet.
+A cell shows #####. Is the number lost? Write yes or no. | no | The window is only too small.
+You clear a row instead of deleting it. Do the rows below move up? Write yes or no. | no | Clearing empties the cells and keeps the place.
+Should merged cells stand inside a list of data? Write yes or no. | no | Think of sorting.
+Which button copies only the look of a cell to another one? Write its English name. | Format Painter | It looks like a brush.
+## 04 Expenses, Dates, Loan
+Write 5 percent as a normal number. | 0.05 | 5 out of 100.
+On the sheet Loan, what does B2 really hold? Set its format to General and look. | =Loan!B2 | 12% is dressed up.
+On the sheet Dates, set B2 to General. Which number appears? | =Dates!B2 | The days since 1900.
+How many days lie between 1 January 2026 and 31 January 2026? | =DATE(2026,1,31)-DATE(2026,1,1) | Bigger minus smaller.
+Which date is day number 46053? Write it like 5-Jan-2026. | =DATE(2026,1,31) | Type the number into a free cell and choose Short Date.
+Write one lakh twenty thousand as a plain number, without commas. | 120000 | Commas are clothes.
+Type 0731 into a free cell as Text, so that the zero stays. How many characters does the cell have? | 4 | First the format Text, then the typing.
+You hide the decimals of 2.4. What does the cell still hold? | 2.4 | Hiding is not rounding.
+## 05 Bill, Expenses
+What does the rice cost altogether? Price times quantity. | =Bill!B3*Bill!C3 | Rice is in row 3 of the sheet Bill.
+What does one packet of atta cost after 10% off? | =Bill!B2*(1-10%) | What is left is 90%.
+Atta, two packets, with 5% tax. How much? | =Bill!B2*Bill!C2*(1+5%) | First the total, then times 1 plus the tax.
+How much more is the rent than the food? | =Expenses!B2-Expenses!B3 | Both are on the sheet Expenses.
+Which part of the rent is the travel money? Give a number or a percent. | =Expenses!B4/Expenses!B2 | The part divided by the whole.
+The food was 4,000 last month. By how many percent did it grow? | =(Expenses!B3-4000)/4000 | New minus old, divided by old.
+What is 2+3*4? | =2+3*4 | Times comes first.
+Share the phone bill among 3 friends. How much does each one pay? Two decimals are enough. | =Expenses!B5/3 | The line / divides.
+## 06 Bill, Discounts
+Fill in the column Total on the sheet Bill with one formula and pull it down. What is the total for soap? | =Bill!B6*Bill!C6 | =B2*C2 in D2, then pull.
+The tax on the rice: its total times the rate in H1. | =Bill!B3*Bill!C3*Bill!$H$1 | H1 needs its nail when you pull.
+The tax on the dal, from the same formula one row lower. | =Bill!B4*Bill!C4*Bill!$H$1 | Only the row of the dal has changed.
+You copy =A1+$B$1 one row down. Write the new formula, without the = sign. | A2+$B$1 | What has no nail moves.
+You copy =C$4 two columns to the right and five rows down. Write the new address. | E$4 | The row has a nail, the column has none.
+On the sheet Discounts, what does 400 cost with 20% off? | =Discounts!A4*(1-Discounts!D1) | Price from column A, discount from row 1.
+Fill in the whole table of Discounts with one formula. What stands in the last corner, D5? | =Discounts!A5*(1-Discounts!D1) | =$A2*(1-B$1) in B2.
+Change the rate in H1 of the sheet Bill to 12%. What is the tax on the tea then? | =Bill!B5*Bill!C5*12% | Only one cell to change. Then put it back to 5%.
+## 07 Marks, Expenses, Sales
+What did all the expenses cost together? | =SUM(Expenses!B2:B6) | SUM and a range.
+What is the best mark in Science? | =MAX(Marks!D2:D11) | Column D.
+How many marks are there in Maths? | =COUNT(Marks!C2:C11) | One student was ill.
+How many students are on the list? | =COUNTA(Marks!A2:A11) | Names are words, not numbers.
+What is the average in Science? Round it to one decimal. | =ROUND(AVERAGE(Marks!D2:D11),1) | One function inside the other.
+What is the third best mark in Hindi? | =LARGE(Marks!B2:B11,3) | MAX gives only the first.
+What is the average amount of a sale? | =AVERAGE(Sales!G2:G61) | Column G of the sheet Sales.
+How many marks does Divya have altogether? | =SUM(Marks!B5:D5) | This time across, not down.
+## 08 Marks, Expenses
+Has Asha passed in Hindi? The pass mark is 35. Let IF write Pass or Fail. | =IF(Marks!B2>=35,"Pass","Fail") | Question, yes, no.
+Has Harsh passed in Hindi, with the same rule? | =IF(Marks!B9>=35,"Pass","Fail") | Harsh is in row 9.
+Is the rent more than 7,500? Write only the question, so that the answer is TRUE or FALSE. | =Expenses!B2>7500 | No IF is needed.
+Jatin needs 35 in every subject. Pass or Fail? | =IF(AND(Marks!B11>=35,Marks!C11>=35,Marks!D11>=35),"Pass","Fail") | AND inside IF.
+Did Bilal get less than 40 in at least one subject? Let IF write Yes or No. | =IF(OR(Marks!B3<40,Marks!C3<40,Marks!D3<40),"Yes","No") | OR inside IF.
+Farhan has no Maths mark. Let IF write Absent if the cell is empty, and the mark if not. | =IF(Marks!C7="","Absent",Marks!C7) | Two quotes with nothing between them.
+A grade for Divya’s Maths mark: A from 80, B from 60, C from 35, else Fail. | =IF(Marks!C5>=80,"A",IF(Marks!C5>=60,"B",IF(Marks!C5>=35,"C","Fail"))) | The highest limit first.
+The same grade for Chetan’s Maths mark. | =IF(Marks!C4>=80,"A",IF(Marks!C4>=60,"B",IF(Marks!C4>=35,"C","Fail"))) | Only the row changes.
+## 09 Names, Messy
+Write Bilal’s name with only the first letters big. | =PROPER(Names!A3) | There is a function for the ironed shirt.
+How many characters are in the raw name in A2, with all spaces? | =LEN(Names!A2) | LEN counts.
+Clean the name in A2 completely. | =PROPER(TRIM(Names!A2)) | First the barber, then the shirt.
+Cut the year out of the code in B4. | =MID(Names!B4,5,4) | Start at 5, take 4.
+Which city code does Bilal have? The first three letters of B3. | =LEFT(Names!B3,3) | From the left.
+At which place is the @ in C3? | =FIND("@",Names!C3) | FIND wants the sign first.
+Cut out what stands before the @ in C4. | =LEFT(Names!C4,FIND("@",Names!C4)-1) | One less than the place of the @.
+Take the dash out of the phone number in C4 of the sheet Messy. | =SUBSTITUTE(Messy!C4,"-","") | Swap it for nothing.
+Glue this together: Welcome, and Divya’s clean name, with one space between them. | ="Welcome "&PROPER(TRIM(Names!A4)) | The space goes inside the quotes.
+## 10 Dates
+When is Bilal’s bill due? Bill date plus days. | =Dates!B3+Dates!C3 | Give the cell a date format if you see a number.
+How many days lie between Asha’s bill and Divya’s? | =Dates!B4-Dates!B2 | Later minus earlier.
+In which month was Divya’s bill written? As a number. | =MONTH(Dates!B4) | There is a function with that name.
+Which weekday is Asha’s bill date? Let TEXT write the whole word. | =TEXT(Dates!B2,"dddd") | Four times d.
+What is the last day of the month in which Divya’s bill was written? | =EOMONTH(Dates!B4,0) | 0 means this month.
+How many working days are there from Asha’s date to Divya’s, Monday to Friday? | =NETWORKDAYS(Dates!B2,Dates!B4) | Both days count.
+And if your office is closed only on Sundays? | =NETWORKDAYS.INTL(Dates!B2,Dates!B4,11) | 11 means only Sunday is free.
+Somebody was born on 15 August 2008. How old on 14 August 2026, in full years? | =DATEDIF(DATE(2008,8,15),DATE(2026,8,14),"Y") | One day before the birthday.
+From 10:15 to 17:45, how many hours is that? | =(TIME(17,45,0)-TIME(10,15,0))*24 | The answer in days times 24.
+## 11 Sales
+Sort by Amount, biggest first. Which item is at the top? | =INDEX(Sales[Item],MATCH(MAX(Sales[Amount]),Sales[Amount],0)) | One cell in the column, then Sort Descending.
+What is the smallest amount on the list? | =MIN(Sales[Amount]) | Sort the other way round.
+Filter Area to Rajwada. How many sales are left? | =COUNTIFS(Sales[Area],"Rajwada") | Look at the bottom edge.
+Filter Item to Tea as well. How many are left now? | =COUNTIFS(Sales[Area],"Rajwada",Sales[Item],"Tea") | Two filters work like AND.
+Take all filters off. Show only amounts from 200 to 500. How many? | =COUNTIFS(Sales[Amount],">=200",Sales[Amount],"<=500") | Number Filters, Between.
+Which button on the Data tab takes all filters off again? Write its word. | Clear | It stands beside Filter.
+What does the sum of all amounts have to be, whatever you filtered? | =SUM(Sales[Amount]) | SUM doesn't care about filters.
+Does a filter delete rows? Write yes or no. | no | Look at the row numbers.
+## 12 Sales, Items
+Write the sum of the column Amount with the name of the table. | =SUM(Sales[Amount]) | The table is called Sales.
+How many rows does the table Sales have? | =ROWS(Sales) | There is a function called ROWS.
+What is the average price in the table Items? | =AVERAGE(Items[Price]) | Table, then the column in square brackets.
+What is the biggest quantity in one sale? | =MAX(Sales[Qty]) | The heading is Qty.
+How many different columns does the table Sales have? | =COLUMNS(Sales) | Like ROWS, but across.
+Which keys make a table out of a list on Windows? | Ctrl T | T as in table.
+Which sign means “in my own row” in a table formula? | @ | You find it in e-mail addresses.
+Add a new sale below the last one with the amount 100. What does the sum of the table say now? | =SUM(Sales[Amount])+100 | The table takes the new row in. Take it out again afterwards.
+## 13 Sales
+How much did Rajwada sell? | =SUMIFS(Sales[Amount],Sales[Area],"Rajwada") | What to add, where to look, what for.
+How many sales of coffee were there? | =COUNTIFS(Sales[Item],"Coffee") | Counting needs no column to add.
+How much money came from Drinks? | =SUMIFS(Sales[Amount],Sales[Category],"Drinks") | Look in Category.
+Groceries in Palasia: how much? | =SUMIFS(Sales[Amount],Sales[Area],"Palasia",Sales[Category],"Grocery") | Two pairs.
+How many sales were below 100 rupees? | =COUNTIFS(Sales[Amount],"<100") | The sign goes into the quotes.
+How much did we sell in March 2026? | =SUMIFS(Sales[Amount],Sales[Date],">="&DATE(2026,3,1),Sales[Date],"<"&DATE(2026,4,1)) | From the first of March to before the first of April.
+What was the average sale of rice? Two decimals are enough. | =AVERAGEIFS(Sales[Amount],Sales[Item],"Rice") | The same order as in SUMIFS.
+What was the biggest sale in Palasia? | =MAXIFS(Sales[Amount],Sales[Area],"Palasia") | Excel 2019 or newer.
+How much came from everything but Atta? | =SUMIFS(Sales[Amount],Sales[Item],"<>Atta") | Not equal.
+## 14 Items, Sales
+What does Coffee cost? Use XLOOKUP. | =XLOOKUP("Coffee",Items!B2:B9,Items!D2:D9) | What, where, bring back.
+The same with VLOOKUP. | =VLOOKUP("Coffee",Items!B2:D9,3,FALSE) | The price is the third column of the block B to D.
+To which category does Dal belong? | =XLOOKUP("Dal",Items!B2:B9,Items!C2:C9) | Bring back another column.
+Which code does Soap have? | =XLOOKUP("Soap",Items!B2:B9,Items!A2:A9) | The code stands to the left. That is no job for VLOOKUP.
+Which item has the code A102? | =VLOOKUP("A102",Items!A2:D9,2,FALSE) | This time you look in column A.
+Look for Paneer, and let the formula say Not sold here if it isn't on the list. | =XLOOKUP("Paneer",Items!B2:B9,Items!D2:D9,"Not sold here") | The fourth place in XLOOKUP.
+What do 7 packets of Rice cost? | =7*XLOOKUP("Rice",Items!B2:B9,Items!D2:D9) | The answer of a lookup is a number like any other.
+Take the item from C2 of the sheet Sales and find its price in Items. | =XLOOKUP(Sales!C2,Items!B2:B9,Items!D2:D9) | The first place may be a cell.
+## 15 Items, Marks, Sales
+In which place of the list B2 to B9 does Coffee stand? | =MATCH("Coffee",Items!B2:B9,0) | MATCH, with 0 at the end.
+What is the fourth item of the list? | =INDEX(Items!B2:B9,4) | INDEX fetches.
+Find the code of Detergent with INDEX and MATCH. | =INDEX(Items!A2:A9,MATCH("Detergent",Items!B2:B9,0)) | From the inside out.
+What did Gauri get in Maths? Look in both directions. | =INDEX(Marks!B2:D11,MATCH("Gauri",Marks!A2:A11,0),MATCH("Maths",Marks!B1:D1,0)) | One MATCH for the row, one for the column.
+How many different areas are there in the sales? | =COUNTA(UNIQUE(Sales[Area])) | Count what UNIQUE gives.
+How many sales of Atta are there? Count the rows that FILTER gives. | =ROWS(FILTER(Sales[Amount],Sales[Item]="Atta")) | ROWS around FILTER.
+Which student has the best Science mark? | =INDEX(Marks!A2:A11,MATCH(MAX(Marks!D2:D11),Marks!D2:D11,0)) | First the best mark, then its place, then the name.
+Which item comes last in the alphabet? | =INDEX(SORT(Items!B2:B9),8) | Sort first, then take the eighth.
+## 16 Items, Bill
+Give C2 to C6 of the sheet Bill a rule: whole numbers from 1 to 20. Now type 25 into C2. Does Excel take it? Write yes or no. | no | Data, Data Validation. Then press Cancel.
+Which kind do you choose under Allow for a drop-down? | List | It stands below Decimal.
+A drop-down for the items: which cells of the sheet Items hold the names? | B2:B9 | Without the heading.
+The rule for a mobile number: Text length equal to which number? | 10 | Count your own.
+Is the lock of a cell on or off before you change anything? | on | That is why you open doors first.
+What comes first: unlock the cells for others, or protect the sheet? Write unlock or protect. | unlock | Open the doors, then lock the house.
+Let a lookup write the price of the item in A4 of the sheet Bill. | =XLOOKUP(Bill!A4,Items!B2:B9,Items!D2:D9,"") | Then nobody types a price any more.
+Does the rule also check what was in the cell before? Write yes or no. | no | It only watches new typing.
+## 17 Marks, Sales
+Colour all amounts above 1000 on the sheet Sales. How many cells light up? | =COUNTIFS(Sales[Amount],">1000") | Highlight Cell Rules, Greater Than.
+Colour all marks below 35 on the sheet Marks. How many are there? | =COUNTIFS(Marks!B2:D11,"<35") | Select B2 to D11. The empty cell doesn't count.
+The rule for a green row uses G2. Write the address as it has to stand in the rule, with its nail. | $G2 | The column stays, the row moves.
+Write the rule for “the row belongs to Rajwada”, without the = at the front. The first row is 2. | $B2="Rajwada" | Area is column B.
+Would the first row light up with it? Work it out: TRUE or FALSE. | =Sales!$B2="Rajwada" | A rule is only a question.
+How many rows light up with it? | =COUNTIFS(Sales[Area],"Rajwada") | Count the Rajwada sales.
+A rule has to say TRUE or FALSE. What does the word TRUE do: paint or not paint? | paint | Yes means colour.
+## 18 Messy
+How many cells in the column Amount hold a real number? | =COUNT(Messy!D2:D9) | COUNT sees only numbers.
+How many are filled at all? | =COUNTA(Messy!D2:D9) | The difference is the text.
+Clean the name in A3. | =PROPER(TRIM(Messy!A3)) | Capitals and spaces.
+Turn the amount in D2 into a real number. | =VALUE(SUBSTITUTE(Messy!D2,",","")) | First the comma out, then VALUE.
+Turn the amount in D4 into a real number. | =VALUE(SUBSTITUTE(Messy!D4,"Rs ","")) | Take out Rs and the space.
+Make a real date out of the text in E2. It is day, month, year. | =DATE(RIGHT(Messy!E2,4),MID(Messy!E2,4,2),LEFT(Messy!E2,2)) | DATE wants the year first.
+Take the space out of the phone number in C2. | =SUBSTITUTE(Messy!C2," ","") | Swap it for nothing.
+How many digits does Farhan’s phone number have, without spaces and dashes? | =LEN(SUBSTITUTE(SUBSTITUTE(INDEX(Messy!C2:C9,MATCH("*Farhan*",Messy!A2:A9,0))," ",""),"-","")) | Ten would be right.
+Clean everything and remove the double row. How many customers are left? | 7 | Divya was there twice.
+## 19 Sales, Expenses
+Before a chart comes a small table. How much did Palasia sell? | =SUMIFS(Sales[Amount],Sales[Area],"Palasia") | SUMIFS once more.
+And Vijay Nagar? | =SUMIFS(Sales[Amount],Sales[Area],"Vijay Nagar") | The same formula.
+What share of all sales does Vijay Nagar have? | =SUMIFS(Sales[Amount],Sales[Area],"Vijay Nagar")/SUM(Sales[Amount]) | The part divided by the whole.
+Make a column chart of the five expenses, sorted. Which column stands first? | Rent | The biggest one.
+What share of the expenses is the rent? | =Expenses!B2/SUM(Expenses!B2:B6) | Good for the title.
+One series only. Should the legend stay? Write yes or no. | no | It explains colours, and there is only one.
+Which tab appears only while the chart is selected? On the web it has one word. | Chart | Click on the chart and look up.
+How much did we sell in February 2026? You need it for the line chart. | =SUMIFS(Sales[Amount],Sales[Date],">="&DATE(2026,2,1),Sales[Date],"<"&DATE(2026,3,1)) | From the first of February to before the first of March.
+## 20 Ads, Sales
+Ads against sales, one point for each month. Which chart is that? | Scatter | Two numbers for each point.
+How close to a line are ads and sales? Use CORREL, three decimals. | =ROUND(CORREL(Ads!B2:B13,Ads!C2:C13),3) | Between -1 and 1.
+How many sales are between 250 and 499 rupees? You need it for a histogram. | =COUNTIFS(Sales[Amount],">=250",Sales[Amount],"<500") | From 250 to below 500.
+How many are 1000 and more? | =COUNTIFS(Sales[Amount],">=1000") | The last box.
+Temperature on every day of May: which chart? | Line | Days have an order.
+Money from five items with long names: which chart? | Bar | The words need room.
+At which number must the axis of a column chart begin? | 0 | The length is the message.
+Which month had the highest sales on the sheet Ads? | =INDEX(Ads!A2:A13,MATCH(MAX(Ads!C2:C13),Ads!C2:C13,0)) | Find the biggest, then its month.
+## 21 Sales
+Make a PivotTable: Item in Rows, Amount in Values. How much did Atta bring? | =SUMIFS(Sales[Amount],Sales[Item],"Atta") | Insert, PivotTable.
+What is the Grand Total? | =SUM(Sales[Amount]) | It has to be the same as the sum of the list.
+Pull Area into Columns. How much tea did Rajwada sell, in rupees? | =SUMIFS(Sales[Amount],Sales[Item],"Tea",Sales[Area],"Rajwada") | Where the row Tea meets the column Rajwada.
+Change Sum to Count. How many sales of Tea are there? | =COUNTIFS(Sales[Item],"Tea") | Value Field Settings.
+Change it to Average. What is a typical sale of Coffee worth? | =AVERAGEIFS(Sales[Amount],Sales[Item],"Coffee") | Two decimals are enough.
+Only the column Category in Rows, Amount as percent of the total. What share do Drinks have? | =SUMIFS(Sales[Amount],Sales[Category],"Drinks")/SUM(Sales[Amount]) | Show Values As.
+You change a sale in the list. What must you press before the PivotTable shows it? | Refresh | It is a photo of the moment.
+"Amount for each Area": which field goes into Rows? | Area | The word after each.
+## 22 Sales
+Add a slicer for Category to your PivotTable and click Home. How much did Vijay Nagar sell? | =SUMIFS(Sales[Amount],Sales[Category],"Home",Sales[Area],"Vijay Nagar") | Area in Rows, Amount in Values.
+Click Drinks. Which area is in front? | Rajwada | Read the numbers, not the height.
+How much is that? | =SUMIFS(Sales[Amount],Sales[Category],"Drinks",Sales[Area],"Rajwada") | The number beside it.
+Click Drinks and Home together, with Ctrl. What is the Grand Total? | =SUMIFS(Sales[Amount],Sales[Category],"Drinks")+SUMIFS(Sales[Amount],Sales[Category],"Home") | Two buttons, added up.
+Take all filters off. What is the Grand Total now? | =SUM(Sales[Amount]) | The small funnel with the cross.
+A slicer moves only one of two PivotTables. Which setting do you open? | Report Connections | On the Slicer tab.
+Which special slicer does desktop Excel have for dates? | Timeline | A bar over the months.
+## 23 Messy, Sales
+Load the sheet Messy into Power Query. How many rows does the first step show? | 8 | Without the heading.
+You trim, capitalise and remove doubles. How many rows are left? | 7 | One customer was there twice.
+What is the list of recorded steps called? | Applied Steps | On the right side of the editor.
+January under February, the same columns: Merge or Append? | Append | Longer, not wider.
+Sales beside a price list, matched by item: Merge or Append? | Merge | Wider, not longer.
+Does Power Query change the old list? Write yes or no. | no | It never touches the source.
+Unpack branches.zip from the notes and load the folder. How many rows are left after Remove Duplicates? | 198 | 22 days, 3 branches, 3 months.
+## 24 Salaries, Sales, Marks
+What is the average salary? | =AVERAGE(Salaries!B2:B8) | All seven, with the owner.
+What is the median? | =MEDIAN(Salaries!B2:B8) | The one in the middle.
+What is the average without the owner? | =AVERAGE(Salaries!B2:B7) | Six people.
+What is the median of all sale amounts? | =MEDIAN(Sales[Amount]) | Compare it with 558.75.
+How far apart are the biggest and the smallest Hindi mark? | =MAX(Marks!B2:B11)-MIN(Marks!B2:B11) | The simplest kind of spread.
+What is the standard deviation of the Science marks? One decimal. | =ROUND(STDEV.S(Marks!D2:D11),1) | A sample, so S.
+Below which amount lies the smallest quarter of all sales? | =QUARTILE.INC(Sales[Amount],1) | The first cut.
+Which place does Farhan have in Hindi? | =RANK.EQ(Marks!B7,Marks!B2:B11) | 1 is the best.
+## 25 Loan, Ads
+What do you pay each month for the loan on the sheet Loan? | =PMT(Loan!B2/12,Loan!B3,-Loan!B1) | The rate for one month, and a minus before the loan.
+How much interest is that altogether? | =PMT(Loan!B2/12,Loan!B3,-Loan!B1)*Loan!B3-Loan!B1 | All payments minus the loan.
+The same loan over 12 months: what do you pay each month? | =PMT(Loan!B2/12,12,-Loan!B1) | Change only the months.
+And how much interest is it then? | =PMT(Loan!B2/12,12,-Loan!B1)*12-Loan!B1 | Compare it with 24 months.
+You can pay 3,000 a month for 24 months. How big may the loan be? | =PV(Loan!B2/12,24,-3000) | PV, or Goal Seek.
+You save 2,000 every month for 3 years at 6% a year. How much do you have? | =FV(6%/12,36,-2000) | FV means future value.
+What will the sales be if we spend 9 thousand on ads? One decimal. | =ROUND(FORECAST.LINEAR(9,Ads!C2:C13,Ads!B2:B13),1) | The best line through the points.
+A stall costs 600 a day, and each plate brings 15. How many plates until nothing is lost? | =600/15 | The fixed cost divided by what one brings.
+## 26 Orders
+The big number at the top: how much was paid altogether? | =SUM(Orders[Paid]) | The table is called Orders.
+How much profit was made? | =SUM(Orders[Profit]) | The last column.
+How many orders were there? | =ROWS(Orders) | One row for each order.
+The margin of the whole shop, as a percent. | =SUM(Orders[Profit])/SUM(Orders[Paid]) | Profit divided by paid.
+How much did bags bring? | =SUMIFS(Orders[Paid],Orders[Category],"Bags") | Click Bags on your slicer and compare.
+Which share of the money comes from bags? | =SUMIFS(Orders[Paid],Orders[Category],"Bags")/SUM(Orders[Paid]) | More than half?
+How much was paid in May 2026? | =SUMIFS(Orders[Paid],Orders[Date],">="&DATE(2026,5,1),Orders[Date],"<"&DATE(2026,6,1)) | From the first of May to before the first of June.
+What is the last click before you send a dashboard: Refresh All, or Save? | Refresh All | Old numbers are wrong numbers.
+## 27 Raw, Orders
+How many rows does the raw file have, without the heading? | =COUNT(Raw!A2:A307) | Count the order numbers.
+Remove the doubles. How many are left? | =ROWS(Orders) | An order number appears only once.
+How many rows have exactly the spelling Rajwara? | =COUNTIFS(Raw!C2:C307,"Rajwara") | On the sheet Raw.
+How many orders does Palasia have after the cleaning? | =COUNTIFS(Orders[Branch],"Palasia") | On the clean sheet.
+The margin of Palasia, three decimals. | =ROUND(SUMIFS(Orders[Profit],Orders[Branch],"Palasia")/SUMIFS(Orders[Paid],Orders[Branch],"Palasia"),3) | Profit divided by paid.
+The average discount in Rajwada, three decimals. | =ROUND(AVERAGEIFS(Orders[Discount],Orders[Branch],"Rajwada"),3) | AVERAGEIFS.
+How many orders lost money? | =COUNTIFS(Orders[Profit],"<0") | Profit below zero.
+A school bag costs us 640 and is sold for 900. What is left at 25% off? | =900*(1-25%)-640 | The discount comes out of our part.
+How much did Vijay Nagar earn with paper goods? | =SUMIFS(Orders[Profit],Orders[Branch],"Vijay Nagar",Orders[Category],"Paper") | Two conditions.
+## 28 Sales, Items, Marks, Messy
+How much did Vijay Nagar sell with Rice? | =SUMIFS(Sales[Amount],Sales[Area],"Vijay Nagar",Sales[Item],"Rice") | Everything mixed from here on.
+What is the price of the item with the code C302? | =XLOOKUP("C302",Items!A2:A9,Items!D2:D9) | Look in the codes.
+What is the second highest price on the price list? | =LARGE(Items!D2:D9,2) | Not MAX.
+How many students have at least 60 in all three subjects? | =COUNTIFS(Marks!B2:B11,">=60",Marks!C2:C11,">=60",Marks!D2:D11,">=60") | Three pairs.
+Which item brought the most money? Use any way you like. | Atta | A PivotTable needs three clicks.
+On which weekday was the first sale? Write the whole word. | =TEXT(MIN(Sales[Date]),"dddd") | The smallest date is the first.
+What share of all sales had an amount of 1000 or more? | =COUNTIFS(Sales[Amount],">=1000")/ROWS(Sales) | Count divided by count.
+Clean the name in A2 of the sheet Messy and write only the first name. | =LEFT(PROPER(TRIM(Messy!A2)),FIND(" ",PROPER(TRIM(Messy!A2)))-1) | Three functions, from the inside out.

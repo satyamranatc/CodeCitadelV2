@@ -1,7 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { forgetFull } from "@/lib/ai";
-import { AethriaNote, Attempt, Block, Chat, ChatMessage, Course, CourseProgress, Exam, Feedback, Member, Question, RateLimit, User } from "@/lib/models";
+import { AethriaNote, Attempt, Batch, Block, Chat, ChatMessage, Course, CourseProgress, Exam, Feedback, Member, Question, RateLimit, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import { ensureAethria } from "@/server/aethria";
 import { cheerCourse, cheerPath } from "@/server/aethria-notes";
@@ -22,7 +22,7 @@ const good = { summary: "You know the basics of lists.", goodAt: ["You know len.
 const ai = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(); vi.stubGlobal("fetch", ai);
 const works = async () => Response.json({ choices: [{ message: { content: JSON.stringify(good) } }] }), settle = async () => { while (jobs.length) await jobs.shift(); };
 const teacher = String(new Types.ObjectId()), idle = { deviceId: "device-aaaa", signals: [], answers: [], current: 0 };
-const make = async (role = "student") => { const u = (await User.create({ name: "Asha Rao", email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }, id = String(u._id); await Member.create({ _id: id, following: [teacher] } as object); return { id, name: "Asha Rao", role } as ReadyUser; };
+const make = async (role = "student") => { const u = (await User.create({ name: "Asha Rao", email: `${new Types.ObjectId()}@example.com`, role, isApproved: true } as object)) as unknown as { _id: Types.ObjectId }, id = String(u._id); await Member.create({ _id: id, following: [teacher] } as object); if (role === "student") await Batch.collection.insertOne({ name: "Python", code: id, students: [u._id] } as never); return { id, name: "Asha Rao", role } as ReadyUser; };
 let asha: ReadyUser, bot = "";
 const told = async (u = asha) => (await ChatMessage.find({ chat: chatOf(u.id, bot), from: bot }).sort({ _id: 1 }).lean<{ text: string }[]>()).map((m) => m.text);
 async function exam(over: object = {}) {

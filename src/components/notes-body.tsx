@@ -10,6 +10,9 @@ import { Bubble, HAND, Scribble, Wave } from "./hand";
 import { Bookmark } from "./icons";
 import { RoadArt } from "./roadmap-art";
 import { Art } from "./notes-art";
+import { FileToTake } from "./notes-extra";
+import { NotesQuiz } from "./notes-quiz";
+import { SheetLive } from "./sheet-live";
 import { GraphArt } from "./graph-art";
 import { LiveApp } from "./notes-app";
 import { LiveCode } from "./notes-live";
@@ -20,7 +23,7 @@ import { cx } from "./ui";
 
 /** `code`, **strong**, *emphasis* and [a page of ours](/notes), which may sit inside each other. */
 export function Inline({ text }: { text: string }): ReactNode {
-  return text.split(/(`[^`]+`|\[[^\]]+\]\(\/[^)\s]*\)|\*\*.+?\*\*|\*[^*\s][^*]*\*)/g).map((p, i) => /^\[[^\]]+\]\(\/[^)]*\)$/.test(p) ? /\.xlsx\)$/.test(p) ? <a key={i} href={p.slice(p.indexOf("](") + 2, -1)} download className="font-medium text-brand-strong underline underline-offset-4">{p.slice(1, p.indexOf("]("))}</a> : <Link key={i} href={p.slice(p.indexOf("](") + 2, -1)} className="font-medium text-brand-strong underline underline-offset-4">{p.slice(1, p.indexOf("]("))}</Link> : p.startsWith("`") && p.length > 2 ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[0.86em] [overflow-wrap:anywhere] [box-decoration-break:clone]">{p.slice(1, -1)}</code> : p.startsWith("**") && p.length > 4 ? <strong key={i} className="font-semibold"><Inline text={p.slice(2, -2)} /></strong> : p.startsWith("*") && p.length > 2 ? <em key={i}>{p.slice(1, -1)}</em> : p);
+  return text.split(/(`[^`]+`|\[[^\]]+\]\(\/[^)\s]*\)|\*\*.+?\*\*|\*[^*\s][^*]*\*)/g).map((p, i) => /^\[[^\]]+\]\(\/[^)]*\)$/.test(p) ? /\.(xlsx|zip)\)$/.test(p) ? <a key={i} href={p.slice(p.indexOf("](") + 2, -1)} download className="font-medium text-brand-strong underline underline-offset-4">{p.slice(1, p.indexOf("]("))}</a> : <Link key={i} href={p.slice(p.indexOf("](") + 2, -1)} className="font-medium text-brand-strong underline underline-offset-4">{p.slice(1, p.indexOf("]("))}</Link> : p.startsWith("`") && p.length > 2 ? <code key={i} className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[0.86em] [overflow-wrap:anywhere] [box-decoration-break:clone]">{p.slice(1, -1)}</code> : p.startsWith("**") && p.length > 4 ? <strong key={i} className="font-semibold"><Inline text={p.slice(2, -2)} /></strong> : p.startsWith("*") && p.length > 2 ? <em key={i}>{p.slice(1, -1)}</em> : p);
 }
 
 const COLOR: Record<Kind, string | undefined> = { word: "text-brand-strong", text: "text-[#0b7050] dark:text-[#6ee7b7]", number: "text-warn", note: "text-muted italic", call: "text-[#0369a1] dark:text-[#7dd3fc]", "": undefined };
@@ -63,15 +66,18 @@ function One({ b, topic, art }: { b: Block; topic?: string; art: ArtName }) {
         <summary className="flex list-none items-start justify-between gap-6 rounded-2xl px-5 py-4 [&::-webkit-details-marker]:hidden"><span className="max-w-[62ch] font-medium"><span className={cx(HAND, "mb-1 block text-lg font-bold", b.t === "try" ? "text-gold" : "text-brand-strong")}>{b.t === "try" ? "Grab a pencil" : "Think first, then open"}</span><Inline text={b.q} /></span><Arrow /></summary>
         <div className="space-y-4 border-t border-line px-5 py-5">{b.blocks.map((x, i) => <One key={i} b={x} art={art} />)}</div>
       </details>);
+    case "sheet": return <SheetLive q={b.q} sheet={b.sheet} caption={b.caption} />;
+    case "quiz": return <NotesQuiz items={b.items} />;
+    case "file": return <FileToTake {...b} />;
     case "graph": return <figure className="py-2"><div className="rounded-3xl border border-line bg-surface p-4 sm:p-8"><GraphArt nodes={b.nodes} links={b.links} /></div>{b.caption && <figcaption className="mt-2 text-center text-base text-muted"><Inline text={b.caption} /></figcaption>}</figure>;
     // eslint-disable-next-line @next/next/no-img-element -- it needs the sign-in cookie, which the image optimiser doesn't send
     case "pic": return <figure className="py-2"><img src={`/api/community/image/${b.id}`} alt={b.caption} loading="lazy" className="max-h-[38rem] w-full rounded-3xl border border-line bg-white object-contain" />{b.caption && <figcaption className="mt-2 text-center text-base text-muted"><Inline text={b.caption} /></figcaption>}</figure>;
-    case "art": return <figure className="py-2"><div className={cx("rounded-3xl border border-line bg-surface", b.name === "shot" ? "p-2 sm:p-3" : "overflow-x-auto p-4 sm:p-8")}><Art name={b.name} data={b.data} /></div><figcaption className={cx(HAND, "mt-2 ml-4 flex max-w-[62ch] items-start gap-3 text-lg")}><Scribble up className="h-7 w-8" /><span className="pt-1"><Inline text={b.caption} /></span></figcaption></figure>;
+    case "art": return <figure className="py-2"><div className={cx("rounded-3xl border border-line bg-surface", b.name === "shot" || b.name === "film" ? "p-2 sm:p-3" : b.name === "show" ? "p-3 sm:p-7" : "overflow-x-auto p-4 sm:p-8")}><Art name={b.name} data={b.data} /></div><figcaption className={cx(HAND, "mt-2 ml-4 flex max-w-[62ch] items-start gap-3 text-lg")}><Scribble up className="h-7 w-8" /><span className="pt-1"><Inline text={b.caption} /></span></figcaption></figure>;
   }
 }
 
 /** A whole chapter. Each main heading gets the address its name in the side list points to. */
 export function NotesBody({ blocks, art, flush }: { blocks: Block[]; art: ArtName; /** No room above, for a page that brings its own. */ flush?: boolean }) {
   const ids = topicIds(blocks), topics = blocks.filter((b) => b.t === "h2"), middle = topics.length > 5 ? topics[Math.ceil(topics.length / 2)] : null;
-  return <div className={cx(!flush && "mt-12", "max-w-[52rem] text-lg leading-[1.65] [&>*]:mt-5 [&>details]:mt-3 [&>figure]:mt-8 [&>aside]:mt-7 [&>h2+*]:mt-4")}>{blocks.map((b, i) => <Fragment key={i}>{b === middle && <div className="flex items-center gap-4 pt-8 sm:gap-6"><Buddy mood="great" className="size-20 shrink-0" /><p className={cx(HAND, "max-w-[34ch] text-xl sm:text-2xl")}>Half of it is behind you. Look out of the window for ten seconds. I will wait.</p></div>}<One b={b} art={art} topic={ids.get(b)} /></Fragment>)}</div>;
+  return <div className={cx(!flush && "mt-12", "max-w-[52rem] text-lg leading-[1.65] [&>*]:mt-5 [&>details]:mt-3 [&>figure]:mt-8 [&>section]:mt-8 [&>aside]:mt-7 [&>h2+*]:mt-4")}>{blocks.map((b, i) => <Fragment key={i}>{b === middle && <div className="flex items-center gap-4 pt-8 sm:gap-6"><Buddy mood="great" className="size-20 shrink-0" /><p className={cx(HAND, "max-w-[34ch] text-xl sm:text-2xl")}>Half of it is behind you. Look out of the window for ten seconds. I will wait.</p></div>}<One b={b} art={art} topic={ids.get(b)} /></Fragment>)}</div>;
 }
