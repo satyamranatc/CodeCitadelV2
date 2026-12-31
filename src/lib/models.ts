@@ -449,6 +449,25 @@ export const AcademicIntervention = model<T.AcademicInterventionDoc>("AcademicIn
 }, timestamps), "academicinterventions");
 /** Kept apart from the exams, which the original site shares. */
 export const ExamNote = model<T.ExamNoteDoc>("ExamNote", new Schema({ exam: ref("Exam"), from: ref("User"), fromName: str(), text: { type: String, required: true, maxlength: 850 }, to: [Ref], at: Date }), "examnotes");
+
+/** A teacher's 24-hour classroom praise for a student, displayed in the Home spotlight with Aethria cheering. */
+export const StudentPraise = model<T.StudentPraiseDoc>(
+  "StudentPraise",
+  new Schema(
+    {
+      batch: ref("Batch"),
+      student: ref("User"),
+      teacher: ref("User"),
+      comment: { ...str(), maxlength: 240 },
+      expiresAt: { type: Date, required: true },
+    },
+    timestamps,
+  )
+    .index({ expiresAt: 1 })
+    .index({ batch: 1, expiresAt: -1 })
+    .index({ student: 1, expiresAt: -1 }),
+  "studentpraises",
+);
 /** Another app sharing this database saves its own kind of post here, with `content` in place of `text`. Every list of posts asks for this, so only ours are read. */
 export const OUR_POST = { text: { $type: "string" as const }, plain: { $ne: true } };
 /** The same, with reposts that have no words of their own. Only the feed shows those: nobody wrote anything, so nothing else counts them as a post. */

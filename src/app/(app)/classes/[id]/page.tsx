@@ -7,6 +7,7 @@ import { RichInline } from "@/components/community";
 import { Emojis } from "@/components/community-emoji";
 import { Planned } from "@/components/planned";
 import { PostFiles, PostLinks } from "@/components/post-files";
+import { ClassPraiseCard } from "@/components/praise-class";
 import { SawClass } from "@/components/saw-class";
 import { Comments, DeletePost } from "@/components/stream";
 import { Avatar, Badge, cx, DateTile, Empty, LinkButton, LiveDot, Panel } from "@/components/ui";
@@ -23,6 +24,7 @@ import { newInClass } from "@/server/class-news";
 import { classForPage } from "@/server/classes";
 import { commentsFor } from "@/server/comments";
 import { inviteQr, inviteUrl } from "@/server/invite";
+import { activePraisesForClass } from "@/server/praise";
 export const metadata: Metadata = { title: "Stream" };
 
 /** The named links of a Resource first, then any other in its words. */
@@ -37,11 +39,15 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
   const { batch, canTeach } = await classForPage(id, user);
   const now = new Date();
   sweep();
-  const [found, due, exams, plans] = await Promise.all([
+  const [found, due, exams, plans, praises, roster] = await Promise.all([
     Announcement.find({ batchId: id }).sort({ createdAt: -1 }).limit(show + 1).lean<AnnouncementDoc[]>(),
     Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
     canTeach ? plansOf(batch._id) : [],
+    activePraisesForClass(id),
+    canTeach && batch.students.length
+      ? User.find({ _id: { $in: batch.students } }).select("name photo").sort({ name: 1 }).lean<Pick<UserDoc, "_id" | "name" | "photo">[]>()
+      : Promise.resolve([]),
   ]);
   const posts = found.slice(0, show), older = found.length > show && show < MOST;
   // An archived class takes nobody in, so it has no invite.
@@ -101,6 +107,12 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
       <aside className="min-w-0 space-y-5 max-lg:order-first">
         {canTeach && <Panel className="p-3 pl-4 lg:p-5"><div className="flex items-center justify-between gap-3 lg:block"><div className="max-lg:flex max-lg:items-baseline max-lg:gap-3"><h2 className="text-base! max-lg:font-medium! max-lg:text-muted">Class code</h2><p className="text-lg font-semibold tracking-[0.12em] lg:mt-2 lg:mb-4 lg:text-3xl">{batch.code}</p></div><CopyButton text={batch.code} label="Copy code" /></div>
           {invites && <div className="mt-3 border-t border-line pt-3 lg:mt-5 lg:pt-5"><h2 className="text-base!">Invite link</h2><p className="mt-1 mb-3 text-sm text-muted">Anyone who opens it can sign in and join this class.</p><InviteLink url={inviteUrl(batch.code)} qr={qr} code={batch.code} name={batch.name} /></div>}</Panel>}
+        <ClassPraiseCard
+          classId={id}
+          canTeach={canTeach}
+          students={roster.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo }))}
+          praises={praises}
+        />
         <section className={cx("lg:overflow-hidden lg:rounded-2xl lg:border lg:border-line lg:bg-surface", !exams.length && !due.length && "max-lg:hidden")}><h2 className="text-base! max-lg:mb-2 lg:px-5 lg:pt-5 lg:pb-2">Coming up</h2>{exams.length || due.length ? <ul className="max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:scroll-px-4 max-lg:gap-3 max-lg:overflow-x-auto max-lg:px-4 max-lg:[scrollbar-width:none] sm:max-lg:-mx-8 sm:max-lg:scroll-px-8 sm:max-lg:px-8 lg:pb-2">{[
           ...exams.map((e) => ({ key: String(e._id), href: `/exams/${e._id}`, title: e.title, at: +new Date(e.startDate) > +now ? e.startDate : e.endDate ?? null, when: +new Date(e.startDate) > +now ? `Opens ${fmtDateTime(e.startDate)}` : e.endDate ? `Closes ${fmtDateTime(e.endDate)}` : "Open now" })),
           ...due.map((w) => ({ key: String(w._id), href: `/classes/${id}/classwork/${w._id}`, title: w.title, at: w.dueAt, when: `Due ${fmtDateTime(w.dueAt!)}` })),

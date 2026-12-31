@@ -11,6 +11,7 @@ import { FeedCard } from "@/components/home-cards";
 import { InstagramCard } from "@/components/instagram";
 import { ManagementHome } from "@/components/management-dashboard";
 import Link from "@/components/link";
+import { PraiseSpotlight } from "@/components/praise-spotlight";
 import { RollHome } from "@/components/roll-call";
 import { Shortcuts } from "@/components/shortcuts";
 import { ComingUp, Courses, Hero, Month, NewsOfTheHour, NextStep, Progress } from "@/components/student-home";
@@ -30,6 +31,7 @@ import { insightsFor, studentCards } from "@/server/home";
 import { maybeRefreshHourlyNews, newsOfTheHour } from "@/server/news";
 import { needsClass } from "@/server/once";
 import { readyPlans } from "@/server/plan";
+import { activePraisesForHome } from "@/server/praise";
 import { studentBoard, teacherNext } from "@/server/student-home";
 import { examsTaught } from "@/server/taught";
 
@@ -60,9 +62,14 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
 async function StudentHome({ user }: { user: ReadyUser }) {
   // The community part doesn't need the classes, so all sections load side by side.
-  const [[closed, first, member], [home, board, cards], hourlyNews, noClass] = await Promise.all([
+  const [[closed, first, member], [home, board, cards, praises], hourlyNews, noClass] = await Promise.all([
     inExam(user).then((closed) => Promise.all([closed, closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)] as const)),
-    studentHome(user).then((home) => Promise.all([home, today(home.classes).then((now) => studentBoard(user, home, now)), studentCards(user, home)] as const)),
+    studentHome(user).then((home) => Promise.all([
+      home,
+      today(home.classes).then((now) => studentBoard(user, home, now)),
+      studentCards(user, home),
+      activePraisesForHome(user, home.classes.map((c) => c.id)),
+    ] as const)),
     newsOfTheHour(),
     needsClass(user),
   ]), { classes, marked } = home;
@@ -78,7 +85,14 @@ async function StudentHome({ user }: { user: ReadyUser }) {
       <RollHome live={classes.some((c) => c.live)} />
       <div className={side}>
         {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <NextStep next={board.next} blocks={board.blocks} seen={seen} me={user.id} vibe={hourlyNews ? vibeForNews(hourlyNews.story) : null} />}
-        <NewsOfTheHour item={hourlyNews} />
+        {praises.length > 0 ? (
+          <div className="space-y-5">
+            <PraiseSpotlight items={praises} me={user.id} />
+            <NewsOfTheHour item={hourlyNews} />
+          </div>
+        ) : (
+          <NewsOfTheHour item={hourlyNews} />
+        )}
       </div>
       <Shortcuts role={user.role} className="mt-5" />
       {/* On a wide screen the news moves up beside the right column. On a phone, classes and progress come before it. */}
@@ -105,7 +119,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
 
 async function StaffHome({ user }: { user: ReadyUser }) {
   const admin = user.role === "admin", [home, subjects, teachers, n] = await Promise.all([teacherHome(user), admin ? subjectOptions() : [], admin ? teacherOptions() : [], examsTaught(user).then((exams) => insightsFor(user, exams))]), { classes, review, running, liveCode, students, upcoming, week } = home;
-  const [now, away] = await Promise.all([today(classes), missing(classes)]), timed = classes.some((c) => c.slots.length);
+  const [now, away, praises] = await Promise.all([today(classes), missing(classes), activePraisesForHome(user, classes.map((c) => c.id))]), timed = classes.some((c) => c.slots.length);
   // A reported post waits for somebody too, so it stands with the marking.
   const pile = [...(n.reported ? [{ href: "/community/reports", title: "Reported posts", count: n.reported }] : []), ...review], waiting = pile.reduce((t, r) => t + r.count, 0);
   // Someone can be both away and behind. They get one row for each reason, worst attendance first.
@@ -119,7 +133,14 @@ async function StaffHome({ user }: { user: ReadyUser }) {
       <PageHeader title={greeting(user.name)} lead={waiting ? `${plural(waiting, "item")} waiting for you.` : "Nothing is waiting for you."}><LinkButton href="/exams/new" variant="secondary">New exam</LinkButton>{classes.length > 0 && add}</PageHeader>
       <div className={two}>
         {classes.length ? <Hero next={teacherNext(home, now)}><TodayCount items={now} students={students} /></Hero> : <Empty title={admin ? "Create your first class" : "No classes yet"} action={add}>{admin ? "You’ll get a code to share. Students join with it." : "The admin makes a class and gives it to you. It shows up here."}</Empty>}
-        <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
+        {praises.length > 0 ? (
+          <div className="space-y-5">
+            <PraiseSpotlight items={praises} me={user.id} />
+            <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
+          </div>
+        ) : (
+          <Panel id="waiting" className="scroll-mt-20 overflow-hidden"><h2 className="px-5 pt-5 pb-3 text-base!">Waiting for you</h2>{pile.length ? <ul>{pile.slice(0, 4).map(job)}</ul> : <div className="px-5 pb-5">{none(`Nothing to mark.${liveCode > 0 ? ` ${plural(liveCode, "live answer")} still being checked.` : ""}`)}</div>}{pile.length > 4 && <details className="border-t border-line"><summary className="flex min-h-13 items-center px-5 font-medium text-brand-strong">{pile.length - 4} more</summary><ul className="border-t border-line">{pile.slice(4).map(job)}</ul></details>}</Panel>
+        )}
       </div>
       <AethriaDesk name={user.name} className="mt-5" />
       <Shortcuts role={user.role} className="mt-5 mb-10" />

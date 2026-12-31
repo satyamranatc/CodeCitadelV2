@@ -448,6 +448,17 @@ export interface FeedbackDoc {
 /** What management wrote to students after an exam. Chats are deleted after six hours, so this is the copy that stays, with the exam. */
 export interface ExamNoteDoc { _id: Id; exam: Id; from: Id; fromName: string; text: string; /** The students it was sent to. */ to: Id[]; at: Date }
 export interface DeletionRequestDoc { _id: Id; at: Date }
+/** A teacher's 24-hour shoutout for a student inside a classroom, celebrated on the Home screen. */
+export interface StudentPraiseDoc {
+  _id: Id;
+  batch: Id;
+  student: Id;
+  teacher: Id;
+  comment: string;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt?: Date;
+}
 /** `email` is empty when anybody who holds the link may use it. */
 export interface StaffInviteDoc { _id: Id; role: "teacher" | "management" | "management_plus"; email: string; name: string; by: Id; byName: string; endsAt: Date; usedBy?: Id | null; usedAt?: Date | null }
 export interface NewsDoc { _id: string; domain: string; title: string; summary: string; why: string; from: string; official: boolean; also: { from: string; url: string }[]; notes: string; at: Date; found: Date; posted: boolean }
