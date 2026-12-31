@@ -7,7 +7,7 @@ import { wakeEncoder, canWatch, ScreenReceiver, ScreenSender, streamPicture } fr
 /** Someone watching, as the teacher's browser knows them. */
 interface Link { from: string; id: string; name: string; staff: boolean; pc: RTCPeerConnection; say?: RTCDataChannel; pic?: RTCDataChannel; mic: boolean; behind: boolean; /** What they hear: the teacher and everyone else who is speaking, but not themselves. */ ear?: MediaStreamAudioDestinationNode; voice?: MediaStreamAudioSourceNode; receiver?: RTCRtpReceiver; el?: HTMLAudioElement; late?: ReturnType<typeof setTimeout>; /** Runs out when this try has taken too long. */ wait?: ReturnType<typeof setTimeout>; cheerAt?: number }
 export type CallNews = Pick<Call, "state" | "why" | "slow" | "alone" | "weak" | "tiles" | "silent" | "own" | "filmed">;
-interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; /** The screen went away without the button here being pressed. */ stopped: (why: string) => void; cheer: (k: Cheer, name: string) => void; joined: () => void }
+interface Setup { classId: string; me: string; name: string; canTeach: boolean; /** This browser starts as the one everybody watches. */ host: boolean; ice: RTCIceServer[]; news: (n: CallNews) => void; hand: (name: string, id: string) => void; /** The screen went away without the button here being pressed. */ stopped: (why: string) => void; cheer: (k: Cheer, name: string) => void; joined: () => void; /** The teacher says this person's name. */ called: (n: number) => void; /** A student answered a call. */ here: (id: string, name: string) => void }
 
 const GATHER_MS = 1500, GIVE_UP_MS = 25_000, ROUTE_MS = 15_000, /** People breathe between words. Without this, a name would blink. */ BREATH_MS = 1200, POST_MS = 8000, LATE_MS = 5000, TALK = 0.02;
 /** The server speaks every 5 seconds. A stream that says nothing for this long is dead, whatever the browser thinks. */
@@ -179,8 +179,11 @@ export function directCall(o: Setup) {
     if (m.t === "cheer") { const now = Date.now(); if (now - (l.cheerAt ?? 0) < CHEER_GAP_MS) return; l.cheerAt = now; return cheerAll(m.k, l.name); }
     if (m.t === "hand") { if (m.on === hands.has(l.id)) return; if (m.on) { hands.add(l.id); o.hand(l.name, l.id); } else hands.delete(l.id); return sync(); }
     // Who teaches is said by our server when it introduces them, so no student can do this to another.
+    if (m.t === "here") { for (const x of links.values()) if (x.staff && x !== l) tell(x, { t: "here", id: l.id, name: l.name }); return o.here(l.id, l.name); }
+    if (l.staff && m.t === "call") return summon(m.id, m.n);
     if (l.staff && (m.t === "lower" || m.t === "mute")) (m.t === "lower" ? lower : mute)(m.id || undefined);
   };
+  const summon = (id: string, n: number) => { if (!host) return tell(up, { t: "call", id, n }); for (const l of links.values()) if (l.id === id && !l.staff) tell(l, { t: "call", n }); };
   const cheerAll = (k: Cheer, name: string) => { for (const l of links.values()) tell(l, { t: "cheer", k, name }); o.cheer(k, name); };
   const lower = (id?: string) => { if (!id) return; if (!host) return tell(up, { t: "lower", id }); if (hands.delete(id)) for (const l of links.values()) if (l.id === id) tell(l, { t: "lower" }); sync(); };
   const mute = (id?: string) => { if (!host) return tell(up, { t: "mute", id: id ?? "" }); for (const l of links.values()) if (id ? l.id === id : !l.staff) { tell(l, { t: "mute" }); hearAll(l, false); } };
@@ -230,6 +233,8 @@ export function directCall(o: Setup) {
   const said = (m: Down) => {
     if (m.t === "all") { people = m.people; film = m.film === true; }
     else if (m.t === "cheer") return o.cheer(m.k, m.name);
+    else if (m.t === "call") return o.called(m.n);
+    else if (m.t === "here") return o.here(m.id, m.name);
     else if (m.t === "slow") weak = m.on;
     else if (m.t === "mute") void setMic(false);
     else if (m.t === "lower") raisedByMe = false;
@@ -311,7 +316,7 @@ export function directCall(o: Setup) {
   else { why = "Waiting for your teacher’s screen."; listen(); sync(); }
 
   return {
-    close, share, lower, mute, setMic, cheer: (k: Cheer) => (host ? cheerAll(k, o.name) : tell(up, { t: "cheer", k })),
+    close, share, lower, mute, setMic, summon, imHere: () => tell(up, { t: "here" }), cheer: (k: Cheer) => (host ? cheerAll(k, o.name) : tell(up, { t: "cheer", k })),
     micOn: () => micOn, sharing: () => Boolean(sender), film: (on: boolean) => { filming = on; if (host && film !== on) { film = on; sync(); } },
     hand: () => { if (host || !up) return; raisedByMe = !people.find((p) => p.id === o.me)?.hand; tell(up, { t: "hand", on: raisedByMe }); },
     hear: () => { silent = false; void sound?.resume(); for (const el of bin.querySelectorAll("audio")) void el.play().catch(() => {}); sync(); },

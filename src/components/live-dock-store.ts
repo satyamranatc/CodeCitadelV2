@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 
 /** The live class someone is in. Each session is its own class: Tuesday's never opens in Monday's window. */
-export interface LiveClass { classId: string; sessionId: string; name: string; canTeach: boolean; me: string; /** Started this class, so everybody watches this person first. */ host: boolean; /** Sent from browser to browser, with no video company in between. */ direct: boolean; /** May record the class. Only the Architect, for now. */ records?: boolean }
+export interface LiveClass { classId: string; sessionId: string; name: string; canTeach: boolean; me: string; /** Started this class, so everybody watches this person first. */ host: boolean; /** Sent from browser to browser, with no video company in between. */ direct: boolean; /** May record the class. Only the Architect, for now. */ records?: boolean; /** A meeting, not a class. */ meeting?: boolean }
 /** What the rest of the site may want to know about the video. Lists are user ids; hands are in the order they went up. */
 export interface LiveVideo { state: "connecting" | "on" | "again" | "off"; mic: boolean; hand: boolean; hands: string[]; mics: string[]; /** Somebody else's screen or camera can be seen. */ picture: boolean; /** It is their screen. */ wide: boolean }
 export interface LivePage { back: () => void; chat: () => void; told: () => void }

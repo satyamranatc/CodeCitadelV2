@@ -29,7 +29,7 @@ const institute = () => cached("institute", 60_000, async () => {
     // A paper that still waits for the teacher counts as handed in, but not as somebody's score.
     Attempt.aggregate<Papers>([{ $match: handedIn }, { $group: { _id: { student: "$studentId", exam: "$examId" }, score: { $max: { $cond: [{ $in: [true, { $ifNull: ["$answers.needsReview", []] }] }, null, "$percentage"] } }, count: { $sum: 1 }, sum: { $sum: "$percentage" }, strong: sum({ $gte: ["$percentage", STRONG] }), low: sum({ $lt: ["$percentage", LOW] }) } }]),
     Classwork.aggregate<{ _id: Id; count: number }>([{ $match: { status: "published", createdAt: { $gt: since } } }, { $group: { _id: "$batch", count: { $sum: 1 } } }]),
-    LiveSession.aggregate<{ _id: Id; count: number }>([{ $match: { startedAt: { $gt: since } } }, { $group: { _id: "$teacher", count: { $sum: 1 } } }]),
+    LiveSession.aggregate<{ _id: Id; count: number }>([{ $match: { startedAt: { $gt: since }, open: { $ne: true } } }, { $group: { _id: "$teacher", count: { $sum: 1 } } }]),
   ]);
   return { people, waiting, classes, exams, perExam, perDay, perStudent, work, live };
 });

@@ -3,13 +3,14 @@ import { ConnectionQuality, ConnectionState, DisconnectReason, LocalVideoTrack, 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cameraPlan, screenPlan } from "@/lib/live-fit";
-import { CHEER_GAP_MS, isCheer, joinText } from "@/lib/live-direct";
+import { callsOf, CHEER_GAP_MS, isCheer, joinText } from "@/lib/live-direct";
 import { muteStudents, sendDirect } from "@/server/actions/live";
 import { useClassRecording } from "./class-recorder";
 import CitadelLiveScreen, { handUp, tellStopped, type ScreenProps } from "./citadel-live-screen";
 import { useAction } from "./client";
 import { askPass, HERE_MS, MOVED, REFUSED, SENDS_NOTHING, shareRefused, taste, tellPresence, type Call, type Own, type Tile } from "./live-call";
 import { showCheer } from "./live-cheer";
+import { answered, hailed, NameCalled, useNameCalls } from "./name-call";
 import { wholeScreen } from "./screen-codec";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 
@@ -71,9 +72,11 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
       .on(RoomEvent.AudioPlaybackStatusChanged, () => setSilent(!r.canPlaybackAudio))
       .on(RoomEvent.DataReceived, (bytes, p) => {
         if (!p) return;
-        let said: { hand?: unknown; lower?: unknown; cheer?: unknown; film?: unknown } | null; try { said = JSON.parse(new TextDecoder().decode(bytes)) as typeof said; } catch { return; }
+        let said: { hand?: unknown; lower?: unknown; cheer?: unknown; film?: unknown; call?: unknown; here?: unknown } | null; try { said = JSON.parse(new TextDecoder().decode(bytes)) as typeof said; } catch { return; }
         if (isCheer(said?.cheer)) { const now = Date.now(); if (now - (cheered.get(p.identity) ?? 0) >= CHEER_GAP_MS) { cheered.set(p.identity, now); showCheer(said.cheer, p.name || "Someone", canTeach); } return; }
         if (typeof said?.film === "boolean") { if (isTeacher(p)) setFilmed(said.film); return; }
+        if (callsOf(said?.call)) { if (isTeacher(p) && !canTeach) hailed(callsOf(said?.call)); return; }
+        if (said?.here === true) { if (canTeach) answered(p.identity, p.name || "A student"); return; }
         const on = said?.hand, mine = r.localParticipant.identity;
         // Who is a teacher is written in their pass, which our server signed, so no student can lower someone's hand.
         if (said?.lower === true && isTeacher(p) && raised.delete(mine)) { void tellHand(); return sync(); }
@@ -147,13 +150,14 @@ function useKitCall({ classId, canTeach }: LiveClass): Call {
   }, () => "That didn’t reach the class. Try again.");
   const cheer: Call["cheer"] = (k) => { const p = room.current?.localParticipant; if (!p) return; showCheer(k, p.name || "You", false); void p.publishData(encode({ cheer: k }), { reliable: true }).catch(() => {}); };
   const lower = (id: string) => void room.current?.localParticipant.publishData(encode({ lower: true }), { reliable: true, destinationIdentities: [id] }).catch(() => {});
-
+  const summon = (id: string, n: number) => void room.current?.localParticipant.publishData(encode({ call: n }), { reliable: true, destinationIdentities: [id] }).catch(() => {});
+  const imHere = () => { const r = room.current, to = r ? [...r.remoteParticipants.values()].filter(isTeacher).map((p) => p.identity) : []; if (to.length) void r!.localParticipant.publishData(encode({ here: true }), { reliable: true, destinationIdentities: to }).catch(() => {}); };
 
   return {
-    state, why, weak, tiles, silent, own, filmed, film, busy: busy || muting.pending, cameras: true, mic: () => void mic(), cam: () => void cam(), share: () => void share(), hand: () => void hand(), cheer, lower, mute: (student) => muting.run(() => muteStudents({ id: classId, ...(student && { student }) })),
+    state, why, weak, tiles, silent, own, filmed, film, busy: busy || muting.pending, cameras: true, mic: () => void mic(), cam: () => void cam(), share: () => void share(), hand: () => void hand(), cheer, lower, summon, imHere, mute: (student) => muting.run(() => muteStudents({ id: classId, ...(student && { student }) })),
     hear: () => void room.current?.startAudio().then(() => setSilent(false)).catch(() => {}), again: () => { setState("connecting"); setOwn(SENDS_NOTHING); setRound((n) => n + 1); }, device: (kind, id) => room.current?.switchActiveDevice(kind, id) ?? Promise.resolve(),
     // Applies to the camera at once. A shared screen takes it the next time it is shared.
     light: (on) => { const plan = cameraPlan(canTeach, on), t = room.current?.localParticipant.getTrackPublication(Track.Source.Camera)?.track; if (t instanceof LocalVideoTrack) void t.restartTrack({ resolution: { width: plan.width, height: plan.height, frameRate: plan.fps } }).catch(() => {}); },
   };
 }
-export default function LiveKitScreen(p: ScreenProps) { const call = useKitCall(p.at); useClassRecording(p.at, call); return <CitadelLiveScreen {...p} call={call} />; }
+export default function LiveKitScreen(p: ScreenProps) { const call = useKitCall(p.at); useClassRecording(p.at, call); useNameCalls(p.at, call); return <><CitadelLiveScreen {...p} call={call} /><NameCalled at={p.at} call={call} /></>; }

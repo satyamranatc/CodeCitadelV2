@@ -132,7 +132,7 @@ export const ClassPlan = model<T.ClassPlanDoc>("ClassPlan", new Schema({
 export const Watch = model<T.WatchDoc>("Watch", new Schema({ _id: String, user: Ref, seen: [Number], length: num(), place: num(), percent: num(), at: Date }), "recordingwatches");
 
 export const Lab = model<T.LabDoc>("Lab", new Schema({
-  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(), rev: Number, review: Schema.Types.Mixed,
+  _id: String, title: str(), lang: String, files: [new Schema({ name: String, content: str() }, noId)], task: str(), seconds: num(), runs: num(), out: str(), rev: Number, review: Schema.Types.Mixed, goneAt: Date,
 }, timestamps), "labs");
 export const LabDay = model<T.LabDayDoc>("LabDay", new Schema({ _id: String, seconds: num(), runs: num(), ok: num(), lines: num(), langs: Schema.Types.Mixed, at: Date }), "labdays");
 
@@ -229,7 +229,7 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   status: { type: String, enum: ["live", "ended"], default: "live" },
   startedAt: { type: Date, default: Date.now }, endedAt: { type: Date, default: null },
   lastActivityAt: { type: Date, default: Date.now }, endReason: str(), emptyAt: Date,
-  attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now } }, noId)],
+  attendance: [new Schema({ student: ref("User"), joinedAt: { type: Date, default: Date.now }, name: String }, noId)], open: Boolean,
   meetingProvider: { type: String, enum: ["citadel", "google-meet"], default: "citadel" },
   direct: Boolean,
   streamAnnouncementId: { type: Ref, ref: "Announcement", default: null },
@@ -247,6 +247,10 @@ export const LiveSession = model<T.LiveSessionDoc>("LiveSession", new Schema({
   lab: { type: new Schema({ key: String, lang: String, task: str(), openedAt: Date, by: String }, noId), default: null }, signalAt: Date, signals: Number,
   roll: { type: new Schema({ key: String, by: Ref, openedAt: Date, closedAt: { type: Date, default: null }, until: Date, marks: [tapped], shut: [Ref] }, noId) }, rollDue: Date,
 }, timestamps));
+export const Meeting = model<T.MeetingDoc>("Meeting", new Schema({
+  code: { type: String, required: true }, title: { type: String, required: true }, teacherId: ref("User"), by: ref("User"),
+  at: { type: Date, default: null }, large: { type: Boolean, default: false }, closedAt: { type: Date, default: null },
+}, timestamps), "meetings");
 export const AutoRoll = model<T.AutoRollDoc>("AutoRoll", new Schema({
   _id: String, batch: ref("Batch"), status: { type: String, enum: ["waiting", "open", "done", "off"], default: "waiting" }, at: Date, session: { type: Ref, default: null },
   key: str(), openedAt: Date, marks: [tapped], shut: [Ref], claimedAt: Date,
@@ -271,6 +275,7 @@ export const LiveResponse = model<T.LiveResponseDoc>("LiveResponse", new Schema(
   submittedCode: str(), testResults: [testResult], isCorrect: { type: Boolean, default: false },
   marksEarned: num(), aiFeedback: str(), timeTakenMs: num(), submittedAt: { type: Date, default: Date.now },
   pendingReview: Boolean, // new
+  open: Boolean,
 }, timestamps));
 
 /** What hangs on an announcement, whether it is out already or still waits. */

@@ -1,9 +1,10 @@
 "use client";
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, memo, use, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { fmtTimeShort, plural } from "@/lib/format";
+import { meetPath } from "@/lib/meeting";
 import { classSign, newer, type Signal } from "@/lib/live-sync";
 import { answerLive, askQuestion, closeQuestion, draftWithAi, endLive, joinLive, markLiveAnswer, sayLive, startLive, unsayLive } from "@/server/actions/live";
 import type { LiveRoom as Room, LiveState } from "@/server/live";
@@ -17,6 +18,7 @@ import { LiveCheckIn } from "./live-check-in";
 import { showMoment } from "./live-moments";
 import { WaitingRoom } from "./waiting-room";
 import { closeLive, liveDo, openLive, setPage, setSlot, setUnread, useLiveVideo } from "./live-dock-store";
+import { useHail } from "./name-call";
 import { within } from "./live-call";
 import { ping } from "./ping";
 import { RollCall, RollDesk } from "./roll-call";
@@ -132,6 +134,10 @@ export function LiveLobby({ classId, teacherName, subject, schedule, begins = nu
   );
 }
 
+/** A meeting anybody with its link is in, instead of a class. `guest` is somebody without an account. */
+export interface Meet { code: string; guest: boolean }
+/** True inside a meeting, for the few words that speak of a class or its students. */
+const InMeeting = createContext(false);
 export type LiveTab = "screen" | "discussion" | "lab";
 /** The live class, on a page of its own: edge-to-edge video screen, questions/chat, and coding lab. All stay mounted so audio & typing never drop. */
 export function LiveRoom({
@@ -143,6 +149,7 @@ export function LiveRoom({
   hasAi,
   livekitReady = false,
   records = false,
+  meet,
   tab: first,
 }: {
   classId: string;
@@ -154,6 +161,7 @@ export function LiveRoom({
   livekitReady?: boolean;
   /** May record the class on this computer. */
   records?: boolean;
+  meet?: Meet;
   tab: LiveTab;
 }) {
   const { data, error, mutate, shared, peers } = useLive(classId, me, canTeach, initial), { nudge } = peers;
@@ -180,12 +188,14 @@ export function LiveRoom({
   }, [messages, tab]);
   const go = useCallback((t: LiveTab) => { setTab(t); window.history.replaceState(null, "", `/live/${classId}${t === "screen" ? "" : `?tab=${t}`}`); }, [classId]);
   // The video belongs to the whole site (live-dock.tsx). This page starts it and gives it a place, and it goes on when the page is left.
-  const video = useLiveVideo(), session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
-  useEffect(() => { if (!session) closeLive(); else if (livekitReady && inside) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct, records }); }, [session, livekitReady, inside, classId, className, canTeach, me, starter, direct, records]);
+  const video = useLiveVideo(), called = useHail() !== null, session = room?.id ?? "", starter = room?.starter ?? "", direct = room?.direct ?? false, on = livekitReady && (video.state === "on" || video.state === "again");
+  useEffect(() => { if (!session) closeLive(); else if (livekitReady && inside) openLive({ classId, sessionId: session, name: className, canTeach, me, host: starter === me, direct, records, ...(meet && { meeting: true }) }); }, [session, livekitReady, inside, classId, className, canTeach, me, starter, direct, records, meet]);
   useEffect(() => { setPage({ back: () => go("screen"), chat: () => { setWanted((n) => n + 1); go("discussion"); }, told: () => void mutate() }); return () => setPage(null); }, [go, mutate]);
 
   // The teacher's screen has the whole window, on anything but a phone held upright: there it is as wide as it can be already.
   const roomy = useSyncExternalStore(onRoomy, () => matchMedia(ROOMY).matches, () => false), broad = Boolean(room) && roomy && tab === "screen" && on && video.wide, quiet = useQuiet(broad), [bar, height] = useHeight();
+  const word = meet ? "meeting" : "class", home = !meet ? `/classes/${classId}` : canTeach ? "/meetings" : meetPath(meet.code);
+  if (!room && meet) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The meeting has ended" action={<LinkButton href={home}>{canTeach ? "Back to Meetings" : "Back to the start"}</LinkButton>}>{canTeach ? "Its link stays the same, so you can start it again whenever you like." : `Thank you for coming. The same link works the next time too.${meet.guest ? "" : " Code you wrote in the lab is saved in your Labs."}`}</Empty></main>;
   if (!room) return <main id="main" className="mx-auto grid min-h-dvh max-w-2xl content-center px-4"><Empty title="The live class has ended" action={<LinkButton href={`/classes/${classId}`}>Back to {className}</LinkButton>}>{canTeach ? "Attendance and answers are kept on the Live class tab. Students’ code is there too." : "Your answers are on the Live class tab. Code you wrote in the lab is saved in your Labs."}</Empty>{records && <SavedRecordings classId={classId} className="mt-8" />}</main>;
   const news = current && current !== read.current ? "New question" : unread ? plural(unread, "new message") : "";
   const tabs = [
@@ -194,15 +204,15 @@ export function LiveRoom({
     ["lab", "Lab", Code2, tab !== "lab" && room.lab ? "Open" : ""],
   ] as const;
   return (
-    <div data-broad={broad || undefined} data-quiet={quiet || undefined} style={{ "--bar": `${height}px` } as React.CSSProperties} className="app group/live relative flex h-dvh flex-col overflow-hidden">
+    <InMeeting value={Boolean(meet)}><div data-broad={broad || undefined} data-quiet={quiet || undefined} style={{ "--bar": `${height}px` } as React.CSSProperties} className="app group/live relative flex h-dvh flex-col overflow-hidden">
       <header ref={bar} data-bar className={cx("shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)]", broad && "absolute inset-x-0 top-0 z-30 transition-[translate,opacity] duration-300 motion-reduce:transition-none", quiet && "pointer-events-none -translate-y-full opacity-0")}>
         <div className="flex flex-wrap items-center gap-x-3 px-3 sm:px-5 short:flex-nowrap lg:grid lg:min-h-16 lg:grid-cols-[1fr_auto_1fr]">
           <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 short:min-h-12">
-            <Link href={`/classes/${classId}`} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to {className}</span></Link>
-            <div className="min-w-0 leading-tight"><h1 className="truncate text-base!">{room.title}</h1><p className="truncate text-sm text-muted">{error ? "Reconnecting" : `${plural(room.presentCount, "student")} joined, ${room.title.includes(className) ? `started ${fmtTimeShort(room.startedAt)}` : className}`}</p></div>
+            <Link href={home} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ChevronLeft className="size-6" aria-hidden /><span className="sr-only">Back to {meet && canTeach ? "Meetings" : className}</span></Link>
+            <div className="min-w-0 leading-tight"><h1 className="truncate text-base!">{room.title}</h1><p className="truncate text-sm text-muted">{error ? "Reconnecting" : `${meet ? plural(room.presentCount, "person", "people") : plural(room.presentCount, "student")} joined, ${room.title.includes(className) ? `started ${fmtTimeShort(room.startedAt)}` : className}`}</p></div>
             <span className={cx("inline-flex", canTeach && "max-sm:hidden")}><Badge tone="danger"><LiveDot />Live</Badge></span>
           </div>
-          <div role="tablist" aria-label="Live class" className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-96 short:order-none short:mb-0! short:w-80 short:shrink-0">{tabs.map(([k, label, Icon, dot]) => (
+          <div role="tablist" aria-label={meet ? "Meeting" : "Live class"} className="order-last flex w-full gap-1 rounded-xl bg-sunken p-1 max-lg:mb-3 lg:order-none lg:w-96 short:order-none short:mb-0! short:w-80 short:shrink-0">{tabs.map(([k, label, Icon, dot]) => (
             <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={tab === k} onClick={() => go(k)} className={cx("inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors", tab === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}><Icon className="size-4.5" aria-hidden />{label}{k === "discussion" && unread > 0 && !dot.startsWith("New question") ? <span title={dot} className="num grid h-5.5 min-w-5.5 place-items-center rounded-full bg-brand px-1.5 text-xs font-semibold text-on-brand">{unread > 9 ? "9+" : unread}<span className="sr-only"> new messages</span></span> : dot && <span className="inline-flex text-danger" title={dot}><LiveDot /><span className="sr-only">{dot}</span></span>}</button>
           ))}</div>
           <div className="flex items-center justify-end gap-2">
@@ -211,24 +221,24 @@ export function LiveRoom({
               {!canTeach && <Switch label={video.hand ? "Lower hand" : "Raise hand"} on={video.hand} onClick={() => liveDo.hand()}><Hand aria-hidden /></Switch>}
             </>}
             {/* A teacher has two more buttons here, and on a phone the name of the class needs the room. */}<ThemeToggle className={cx("size-11!", (canTeach || (on && tab !== "screen")) && "max-sm:hidden")} />
-            {canTeach && <RollDesk classId={classId} room={room} refresh={refresh} />}
-            {canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: "End the live class?", body: "Any open question, the live screen, and the lab close. Attendance, answers and code are kept.", cta: "End class" }}>End class</ActionButton>}
+            {canTeach && !meet && <RollDesk classId={classId} room={room} refresh={refresh} />}
+            {canTeach && <ActionButton size="sm" variant="danger" action={async () => { const r = await endLive({ id: classId }); refresh(); return r; }} confirm={{ title: meet ? "End the meeting?" : "End the live class?", body: meet ? "It ends for everybody. The link stays the same, so you can start again whenever you like." : "Any open question, the live screen, and the lab close. Attendance, answers and code are kept.", cta: `End ${word}` }}>End {word}</ActionButton>}
           </div>
         </div>
       </header>
       {!canTeach && tab !== "discussion" && <AskPop classId={classId} a={room.activities[0]} refresh={refresh} open={() => go("discussion")} />}
-      {!canTeach && <RollCall asks={room.roll?.open ? [{ key: room.roll.key, classId, className }] : []} refresh={refresh} />}
-      {!canTeach && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || room.activities.some((a) => a.open && !a.mine)} aloud={livekitReady && video.state === "on"} />}
+      {!canTeach && !meet && <RollCall asks={room.roll?.open ? [{ key: room.roll.key, classId, className }] : []} refresh={refresh} />}
+      {!canTeach && !meet && room.joined && <LiveCheckIn key={room.id} session={room.id} hold={video.mic || called || room.activities.some((a) => a.open && !a.mine)} aloud={livekitReady && video.state === "on"} />}
       <main id="main" className="min-h-0 flex-1">
-        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{!inside ? <Outside className={className} /> : tab === "screen" && <Slot />}</div>}
+        {livekitReady && <div role="tabpanel" id="panel-screen" aria-labelledby="tab-screen" className={cx("h-full", tab !== "screen" && "hidden")}>{!inside ? <Outside className={className} meet={Boolean(meet)} /> : tab === "screen" && <Slot />}</div>}
         <div role="tabpanel" id="panel-discussion" aria-labelledby="tab-discussion" className={cx("h-full", tab !== "discussion" && "hidden")}><Discussion room={room} classId={classId} canTeach={canTeach} hasAi={hasAi} wanted={wanted} refresh={refresh} /></div>
-        <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
+        <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" className={cx("h-full", tab !== "lab" && "hidden")}><LabTab room={room} classId={classId} meet={meet} me={me} canTeach={canTeach} shared={shared} peers={peers} shown={tab === "lab"} refresh={refresh} /></div>
       </main>
       {!inside && <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-        <p className="min-w-0 flex-1 basis-64 leading-snug"><strong className="block font-semibold">You’re only looking around</strong><span className="text-sm text-muted">Join to see and hear the class. You’re marked online then.</span></p>
-        <Button disabled={joining} onClick={() => joins(() => joinLive({ id: classId }), () => void mutate())} className="min-h-12! max-sm:w-full sm:px-7!"><Video aria-hidden />{joining ? "Joining" : "Join class"}</Button>
+        <p className="min-w-0 flex-1 basis-64 leading-snug"><strong className="block font-semibold">{meet ? "The meeting is on again" : "You’re only looking around"}</strong><span className="text-sm text-muted">{meet ? "Join to see and hear everybody." : "Join to see and hear the class. You’re marked online then."}</span></p>
+        <Button disabled={joining} onClick={() => joins(() => joinLive({ id: classId }), () => void mutate())} className="min-h-12! max-sm:w-full sm:px-7!"><Video aria-hidden />{joining ? "Joining" : `Join ${word}`}</Button>
       </div>}
-    </div>
+    </div></InMeeting>
   );
 }
 
@@ -260,11 +270,11 @@ function useQuiet(on: boolean) {
   return on && quiet;
 }
 /** In place of the video for a student who hasn't joined. The button is in the bar at the bottom, on every tab. */
-const Outside = ({ className }: { className: string }) => (
+const Outside = ({ className, meet }: { className: string; meet: boolean }) => (
   <div className="grid h-full place-items-center overflow-y-auto bg-linear-to-b from-brand-soft to-bg px-6 py-8 text-center">
     <div className="max-w-md"><RoadArt name="editor" className="mx-auto size-28 short:hidden" /><h2 className="mt-4 text-2xl text-balance">{className} is live</h2>
-      <p className="mt-2 text-muted">At home? Press Join class below, and your teacher’s screen and voice open here.</p>
-      <p className="mt-2 text-muted">In the classroom? You don’t have to join. Look at the questions and the lab as you like. Nothing is marked.</p></div>
+      {meet ? <p className="mt-2 text-muted">Press Join meeting below to come in again.</p> : <><p className="mt-2 text-muted">At home? Press Join class below, and your teacher’s screen and voice open here.</p>
+      <p className="mt-2 text-muted">In the classroom? You don’t have to join. Look at the questions and the lab as you like. Nothing is marked.</p></>}</div>
   </div>
 );
 /** Where the video goes while the Screen tab is open. */
@@ -280,12 +290,12 @@ const marked = (a: Activity) => !a.answers.some((x) => x.pending);
 /** The question and how the class is doing have most of the room. The chat stays small beside them, and on a phone each gets the screen in turn. */
 const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, wanted, refresh }: { room: Room; classId: string; canTeach: boolean; hasAi: boolean; /** Goes up each time someone asks for the chat from the video. */ wanted: number; refresh: () => Promise<unknown> }) {
   const current = room.activities.find((a) => a.open), past = room.activities.filter((a) => a !== current);
-  const [pane, setPane] = useState<Pane>("questions"), [side, setSide] = useState<Exclude<Pane, "questions">>("chat"), [asking, setAsking] = useState(false);
+  const meeting = use(InMeeting), [pane, setPane] = useState<Pane>("questions"), [side, setSide] = useState<Exclude<Pane, "questions">>("chat"), [asking, setAsking] = useState(false);
   const last = room.messages.findLast((m) => !m.mine)?.id ?? "", [read, setRead] = useState(last);
   if (pane === "chat" && read !== last) setRead(last);
   const show = (p: Pane) => { setPane(p); if (p !== "questions") setSide(p); };
   const [given, setGiven] = useState(wanted); if (given !== wanted) { setGiven(wanted); show("chat"); }
-  const names: [Pane, string][] = [["questions", "Questions"], ["chat", "Chat"], ...(canTeach ? [["people", `Students ${room.roster.filter(isHere).length}/${room.roster.length}`] as [Pane, string]] : [])];
+  const names: [Pane, string][] = [["questions", "Questions"], ["chat", "Chat"], ...(canTeach ? [["people", meeting ? `People ${room.roster.length}` : `Students ${room.roster.filter(isHere).length}/${room.roster.length}`] as [Pane, string]] : [])];
   const choice = (on: boolean) => cx("num inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 font-medium whitespace-nowrap transition-colors", on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink");
   return (
     <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 p-3 sm:p-4">
@@ -297,7 +307,7 @@ const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, wa
           {/* Kept while closed, so a half-written question is still there. */}
           {canTeach && <div className={cx(!asking && "hidden")}><Ask classId={classId} hasAi={hasAi} replacing={Boolean(current)} refresh={refresh} close={() => setAsking(false)} /></div>}
           {current ? canTeach ? <TeacherQuestion key={current.id} a={current} classId={classId} room={room} refresh={refresh} /> : <StudentQuestion key={current.id} a={current} classId={classId} refresh={refresh} />
-            : canTeach ? !asking && !past.length && <p className="px-6 py-10 text-center text-muted">Ask a multiple choice or coding question. Answers and the class&rsquo;s result show up here as they come in.</p>
+            : canTeach ? !asking && !past.length && <p className="px-6 py-10 text-center text-muted">Ask a multiple choice or coding question. Answers and {meeting ? "everybody’s" : "the class’s"} result show up here as they come in.</p>
               : <Empty title="No question right now">When your teacher asks one, it appears here by itself.</Empty>}
           {past.length > 0 && <section className="pt-2"><h2 className="mb-3 text-base!">Earlier questions</h2><Panel className="overflow-hidden">{past.map((a, i) => <Earlier key={a.id} a={a} first={i === 0} canTeach={canTeach}>{canTeach ? <TeacherQuestion a={a} classId={classId} room={room} refresh={refresh} /> : <StudentQuestion a={a} classId={classId} refresh={refresh} />}</Earlier>)}</Panel></section>}
         </div></div>
@@ -313,12 +323,12 @@ const Discussion = memo(function Discussion({ room, classId, canTeach, hasAi, wa
 
 /** The class so far for the teacher, and their own score for a student. Nothing here gives an open question away. */
 function Stats({ room, canTeach }: { room: Room; canTeach: boolean }) {
-  const closed = room.activities.filter((a) => !a.open), open = room.activities.find((a) => a.open);
+  const meeting = use(InMeeting), closed = room.activities.filter((a) => !a.open), open = room.activities.find((a) => a.open);
   if (!canTeach && !closed.length) return null;
   const answers = closed.reduce((n, a) => n + a.responses, 0), right = closed.filter(marked).reduce((n, a) => n + (a.correct ?? 0), 0), judged = closed.filter(marked).reduce((n, a) => n + a.responses, 0);
   const mine = closed.filter((a) => a.mine), earned = mine.reduce((n, a) => n + a.mine!.marks, 0), possible = closed.reduce((n, a) => n + a.marks, 0);
   const items: [string, string][] = canTeach
-    ? [["In class", `${room.roster.filter(isHere).length} of ${room.roster.length}`], open ? ["Answered now", `${open.responses} of ${room.presentCount}`] : ["Take part", closed.length && room.presentCount ? `${Math.min(100, percent(answers, closed.length * room.presentCount))}%` : "–"], ["Correct", judged ? `${percent(right, judged)}%` : "–"]]
+    ? [meeting ? ["Here", String(room.roster.length)] : ["In class", `${room.roster.filter(isHere).length} of ${room.roster.length}`], open ? ["Answered now", `${open.responses} of ${room.presentCount}`] : ["Take part", closed.length && room.presentCount ? `${Math.min(100, percent(answers, closed.length * room.presentCount))}%` : "–"], ["Correct", judged ? `${percent(right, judged)}%` : "–"]]
     : [["Answered", `${mine.length} of ${closed.length}`], ["Correct", String(mine.filter((a) => a.mine!.isCorrect).length)], ["Marks", `${earned} of ${possible}`]];
   return <dl className="grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-surface py-3" aria-label={canTeach ? "The class so far" : "Your score so far"}>{items.map(([k, v]) => <div key={k} className="px-3 text-center sm:px-5"><dt className="text-sm text-muted">{k}</dt><dd className="num mt-0.5 text-xl font-semibold sm:text-2xl">{v}</dd></div>)}</dl>;
 }
@@ -360,7 +370,7 @@ function People({ room }: { room: Room }) {
 const TURN_MS = 5 * 60_000;
 /** What the class is saying. It follows the newest message unless someone has scrolled up to read. */
 function Chat({ classId, messages, canTeach, refresh }: { classId: string; messages: Room["messages"]; canTeach: boolean; refresh: () => Promise<unknown> }) {
-  const [text, setText] = useState(""), [waiting, setWaiting] = useState<{ id: number; text: string }[]>([]), list = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), end = useRef(true);
+  const meeting = use(InMeeting), group = meeting ? "meeting" : "class", [text, setText] = useState(""), [waiting, setWaiting] = useState<{ id: number; text: string }[]>([]), list = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), end = useRef(true);
   useEffect(() => {
     // Also runs when the chat comes back on screen, since a hidden box can't be scrolled.
     const l = list.current!, down = new ResizeObserver(() => { if (end.current) l.scrollTop = l.scrollHeight; });
@@ -378,7 +388,7 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
     setWaiting((w) => w.filter((x) => x.id !== id));
   };
   return (
-    <section aria-label="Class chat" className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+    <section aria-label={meeting ? "Meeting chat" : "Class chat"} className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
       <div ref={list} onScroll={(e) => { const l = e.currentTarget; if (l.clientHeight) end.current = l.scrollHeight - l.scrollTop - l.clientHeight < 60; }} role="log" aria-label="Messages" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
         <div ref={inner} className="flex min-h-full flex-col justify-end px-4 py-4">
           {messages.length || waiting.length ? messages.map((m, i) => {
@@ -391,12 +401,12 @@ function Chat({ classId, messages, canTeach, refresh }: { classId: string; messa
                 {(m.mine || canTeach) && <ActionButton size="sm" variant="quiet" className="absolute! top-0 right-0 min-h-8! px-2! text-muted! transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100" action={async () => { const r = await unsayLive({ id: classId, messageId: m.id }); refresh(); return r; }}><Trash2 aria-hidden /><span className="sr-only">Remove message</span></ActionButton>}
               </div>
             );
-          }) : <div className="m-auto max-w-sm text-center"><span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-brand-soft text-brand"><MessageCircle className="size-6" aria-hidden /></span><h2 className="text-lg!">{canTeach ? "Start the discussion" : "Say something to the class"}</h2><p className="mt-1 text-muted">{canTeach ? "Students’ doubts show up here, and everyone sees your replies." : "Stuck on something? Ask here. Your teacher and the whole class can see it."}</p></div>}
+          }) : <div className="m-auto max-w-sm text-center"><span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-brand-soft text-brand"><MessageCircle className="size-6" aria-hidden /></span><h2 className="text-lg!">{canTeach ? "Start the discussion" : `Say something to the ${meeting ? "others" : group}`}</h2><p className="mt-1 text-muted">{canTeach ? `${meeting ? "Questions" : "Students’ doubts"} show up here, and everyone sees your replies.` : `Stuck on something? Ask here. ${meeting ? "Everybody" : "Your teacher and the whole class"} can see it.`}</p></div>}
           {waiting.map((m) => <p key={m.id} className="mt-1 pl-11 break-words whitespace-pre-wrap text-muted"><Words text={m.text} /><span className="sr-only"> (sending)</span></p>)}
         </div>
       </div>
       <form className="border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}><div className="flex items-end gap-2">
-        <textarea className="field max-h-32 resize-none [field-sizing:content]" rows={1} maxLength={1000} aria-label="Your message" placeholder="Message the class" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
+        <textarea className="field max-h-32 resize-none [field-sizing:content]" rows={1} maxLength={1000} aria-label="Your message" placeholder={`Message the ${group}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
         <Button type="submit" className="px-3!" disabled={!text.trim()}><Send aria-hidden /><span className="sr-only">Send</span></Button>
       </div></form>
     </section>

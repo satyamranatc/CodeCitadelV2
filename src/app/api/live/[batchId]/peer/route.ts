@@ -2,8 +2,7 @@ import { z } from "zod";
 import { api, refuseOtherSites, UserError } from "@/lib/action";
 import { cached } from "@/lib/cached";
 import { VIDEO_TAB } from "@/lib/live-direct";
-import { requirePollingUser } from "@/lib/session";
-import { liveAccess } from "@/server/classes";
+import { liveAccess, requireLiveUser } from "@/server/meeting-door";
 import { inExam } from "@/server/community";
 import { activeSession, someoneHere } from "@/server/live";
 import { pushSignal } from "@/server/live-hub";
@@ -16,7 +15,7 @@ const sessionOf = (id: string) => cached(`livelab:${id}`, 5000, () => activeSess
 /** The same introductions the stream brings, for a video tab whose stream is held back somewhere on the way. */
 export async function GET(req: Request, { params }: RouteContext<"/api/live/[batchId]/peer">) {
   return api(async () => {
-    const user = await requirePollingUser(), id = (await params).batchId, name = z.string().regex(tab).parse(new URL(req.url).searchParams.get("tab"));
+    const id = (await params).batchId, user = await requireLiveUser(id, true), name = z.string().regex(tab).parse(new URL(req.url).searchParams.get("tab"));
     await liveAccess(id, user);
     if (!name.startsWith(VIDEO_TAB)) throw new UserError("That isn't a valid connection.");
     const session = await sessionOf(id);
@@ -29,7 +28,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/live/[bat
 export async function POST(req: Request, { params }: RouteContext<"/api/live/[batchId]/peer">) {
   return api(async () => {
     refuseOtherSites(req);
-    const user = await requirePollingUser(), id = (await params).batchId, { canTeach } = await liveAccess(id, user), d = schema.parse(await req.json());
+    const id = (await params).batchId, user = await requireLiveUser(id, true), { canTeach } = await liveAccess(id, user), d = schema.parse(await req.json());
     const video = d.tab.startsWith(VIDEO_TAB);
     // In the video a second teacher watches like everybody else, so they may offer too.
     if (canTeach ? d.kind === "offer" && !video : d.kind !== "offer") throw new UserError("Only the teacher's screen can do that.");

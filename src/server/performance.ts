@@ -23,7 +23,7 @@ export async function performanceOf(student: ReadyUser) {
     resultsForStudent(id),
     Submission.find({ student: id, status: { $ne: "draft" } }).select("classwork batch status grade turnedInAt returnedAt").lean<SubmissionDoc[]>(),
     myAttendanceIn(ids, id),
-    LiveResponse.find({ student: id }).select("activity isCorrect marksEarned pendingReview").batchSize(2000).lean<LiveResponseDoc[]>().then(async (rows) => ({ rows, marks: new Map((await LiveActivity.find({ _id: { $in: rows.map((a) => a.activity) } }).select("marks").lean<LiveActivityDoc[]>()).map((a) => [String(a._id), a.marks])) })),
+    LiveResponse.find({ student: id, open: { $ne: true } } as object).select("activity isCorrect marksEarned pendingReview").batchSize(2000).lean<LiveResponseDoc[]>().then(async (rows) => ({ rows, marks: new Map((await LiveActivity.find({ _id: { $in: rows.map((a) => a.activity) } }).select("marks").lean<LiveActivityDoc[]>()).map((a) => [String(a._id), a.marks])) })),
     logicSummary(id), labDays(id), readingOf(id),
     Interview.find({ _id: mine, status: "done" }).select("role createdAt report.overall").sort({ _id: -1 }).lean<InterviewDoc[]>(),
     Post.find({ author: id, ...OUR_POST }).select("createdAt").sort({ _id: -1 }).limit(500).lean<PostDoc[]>(), Reply.find({ author: id }).select("createdAt").sort({ _id: -1 }).limit(500).lean<ReplyDoc[]>(),

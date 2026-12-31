@@ -30,6 +30,7 @@ const OWN: Spec[] = [
   ["deeds", { at: 1 }, { expireAfterSeconds: 365 * 86_400 }], ["faults", { last: 1 }, { expireAfterSeconds: 30 * 86_400 }],
   ["plannedposts", { status: 1, at: 1 }], ["plannedposts", { batch: 1, status: 1, at: 1 }],
   ["telegramlinks", { chat: 1 }], ["telegramsends", { at: -1 }],
+  ["meetings", { code: 1 }, { unique: true }], ["labs", { goneAt: 1 }, { expireAfterSeconds: 0 }],
   ["ratelimits", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
 ];
 /** Without these, each of these reads goes through every answer ever given in a live class, or every exam. */

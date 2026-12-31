@@ -7,6 +7,7 @@ import { directCall, type CallNews } from "./direct-call";
 import { useClassRecording } from "./class-recorder";
 import { askPass, HERE_MS, REFUSED, SENDS_NOTHING, shareRefused, tellPresence, type Call } from "./live-call";
 import { showCheer } from "./live-cheer";
+import { answered, hailed, NameCalled, useNameCalls } from "./name-call";
 import { closeLive, useLiveDock, type LiveClass } from "./live-dock-store";
 
 const START: CallNews = { state: "connecting", why: "", weak: false, tiles: [], silent: false, own: SENDS_NOTHING, filmed: false };
@@ -23,7 +24,7 @@ function useDirectCall({ classId, me, host, canTeach }: LiveClass): Call {
         const d = await askPass<{ ice: RTCIceServer[]; name: string }>(classId, () => gone, () => setNews({ ...START, why: joinText("pass", 1), slow: true }));
         if (gone) return;
         if (!d.ice) throw new Error("The live screen didn’t open. Check your connection and try again.");
-        mine = call.current = directCall({ classId, me, name: d.name ?? "You", canTeach, host, ice: d.ice, hand: (name, id) => canTeach && handUp(name, id), stopped: (text) => tellStopped(text, () => mine!.share()), cheer: (k, name) => showCheer(k, name, canTeach),
+        mine = call.current = directCall({ classId, me, name: d.name ?? "You", canTeach, host, ice: d.ice, hand: (name, id) => canTeach && handUp(name, id), stopped: (text) => tellStopped(text, () => mine!.share()), cheer: (k, name) => showCheer(k, name, canTeach), called: (n) => { if (!canTeach) hailed(n); }, here: (id, name) => { if (canTeach) answered(id, name); },
           joined: () => { joined = true; if (!canTeach) tellPresence(classId, "joined", () => here.current?.told()); },
           news: (n) => { if (gone) return; if (n.state === "off" && n.why && !here.current) { toast(n.why); return closeLive(); } setNews(n); } });
         if (host) await mine.setMic(true).catch(() => toast("Allow the microphone when you’re ready to speak."));
@@ -40,7 +41,7 @@ function useDirectCall({ classId, me, host, canTeach }: LiveClass): Call {
   return {
     ...news, busy, cameras: false, cam: () => {}, mic: () => void flip((c) => c.setMic(!c.micOn()), () => REFUSED), share: () => void flip((c) => c.share(), shareRefused),
     hand: () => call.current?.hand(), lower: (id) => call.current?.lower(id), mute: (id) => call.current?.mute(id), cheer: (k) => call.current?.cheer(k), hear: () => call.current?.hear(), again: () => { setNews(START); setRound((n) => n + 1); },
-    device: (kind, id) => call.current?.device(kind, id) ?? Promise.resolve(), light: () => call.current?.light(), film,
+    device: (kind, id) => call.current?.device(kind, id) ?? Promise.resolve(), light: () => call.current?.light(), film, summon: (id, n) => call.current?.summon(id, n), imHere: () => call.current?.imHere(),
   };
 }
-export default function DirectScreen(p: ScreenProps) { const call = useDirectCall(p.at); useClassRecording(p.at, call); return <CitadelLiveScreen {...p} call={call} />; }
+export default function DirectScreen(p: ScreenProps) { const call = useDirectCall(p.at); useClassRecording(p.at, call); useNameCalls(p.at, call); return <><CitadelLiveScreen {...p} call={call} /><NameCalled at={p.at} call={call} /></>; }

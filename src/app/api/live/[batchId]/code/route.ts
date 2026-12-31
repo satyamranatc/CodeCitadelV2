@@ -4,13 +4,14 @@ import { cached } from "@/lib/cached";
 import { dayKey } from "@/lib/format";
 import { langOf } from "@/lib/labs";
 import { Lab } from "@/lib/models";
-import { requirePollingUser } from "@/lib/session";
-import { liveAccess } from "@/server/classes";
+import { liveAccess, requireLiveUser } from "@/server/meeting-door";
 import { inExam } from "@/server/community";
 import { labDays, labFor, labId } from "@/server/labs";
 import { activeSession, touch } from "@/server/live";
 import { pushCode } from "@/server/live-hub";
 
+/** A guest has no Labs page to find it on again, so their code goes by itself after this long. */
+const GUEST_KEEPS_MS = 7 * 86_400_000;
 const SIZE = 200_000, OUT = 4000, SAVES_A_MINUTE = 260;
 const schema = z.object({
   key: zId, rev: z.number().int().positive().optional(), out: z.string().transform((s) => s.slice(0, OUT)).default(""),
@@ -18,7 +19,7 @@ const schema = z.object({
 });
 type Context = RouteContext<"/api/live/[batchId]/code">;
 async function coder(params: Context["params"]) {
-  const user = await requirePollingUser(), id = (await params).batchId;
+  const id = (await params).batchId, user = await requireLiveUser(id, true);
   await liveAccess(id, user);
   if ((await cached(`exam:${user.id}`, 15_000, async () => ({ on: await inExam(user) }))).on) throw new UserError("Labs is closed to you until your exam ends.");
   return { user, id };
@@ -50,7 +51,7 @@ export async function POST(req: Request, { params }: Context) {
     if (session?.lab?.key !== key) throw new UserError("The class lab has closed.");
 
     const now = new Date(), { lang, task } = session.lab;
-    await Lab.updateOne({ _id: labId(user, key) }, { $set: { title: `${session.title.slice(0, 95)} lab`, lang, task, files, out, ...(rev && { rev }), updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true, timestamps: false });
+    await Lab.updateOne({ _id: labId(user, key) }, { $set: { title: `${session.title.slice(0, 95)} lab`, lang, task, files, out, ...(rev && { rev }), ...(user.guest && { goneAt: new Date(+now + GUEST_KEEPS_MS) }), updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true, timestamps: false });
     pushCode(id, key, { user: user.id, files, out, at: +now, ...(rev && { rev }) });
     // A class that is only coding is still going, so it must not be ended for being idle.
     await cached(`awake:${id}`, 300_000, () => touch(session!._id).exec());

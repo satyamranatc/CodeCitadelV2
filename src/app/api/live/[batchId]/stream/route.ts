@@ -1,9 +1,9 @@
 import { UserError } from "@/lib/action";
 import { connectDb } from "@/lib/db";
 import { VIDEO_TAB } from "@/lib/live-direct";
-import { AuthError, ForbiddenError, requirePollingUser } from "@/lib/session";
+import { AuthError, ForbiddenError } from "@/lib/session";
 import type { AnyId } from "@/lib/types";
-import { liveAccess } from "@/server/classes";
+import { liveAccess, requireLiveUser } from "@/server/meeting-door";
 import { isIn, someoneHere, viewLive } from "@/server/live";
 import { comeIn } from "@/server/live-doors";
 import { hearing, watchLive } from "@/server/live-hub";
@@ -15,7 +15,7 @@ const lifetime = () => 240_000 + Math.random() * 40_000; // spread out, so a cla
 
 export async function GET(req: Request, { params }: RouteContext<"/api/live/[batchId]/stream">) {
   try {
-    const user = await requirePollingUser(), id = (await params).batchId;
+    const id = (await params).batchId, user = await requireLiveUser(id, true);
     // Asked for by name: installed phone apps read every event here as the state of the class.
     const ask = new URL(req.url).searchParams, withCode = ask.has("lab"), tab = ask.get("tab"), video = tab?.startsWith(VIDEO_TAB);
     await connectDb();

@@ -20,7 +20,7 @@ export async function endSession(id: AnyId, reason: "manual" | "idle-timeout" | 
     { _id: id, status: "live" },
     { status: "ended", endedAt, endReason: reason },
   )
-    .select("batch teacher direct startedAt attendance roll")
+    .select("batch teacher direct startedAt attendance roll open")
     .lean<LiveSessionDoc>();
   await LiveActivity.updateMany({ session: id, status: "open" }, { status: "closed", closedAt: now });
   // Closing the room sends everybody out of the video. Otherwise it would run on, minute by minute, in every open tab.
@@ -28,8 +28,17 @@ export async function endSession(id: AnyId, reason: "manual" | "idle-timeout" | 
     clearSignals(id),
     closeLiveCard(id),
     s && !s.direct && closeRoom(roomOf(String(s.batch), String(id))),
-    s && finalizeSessionAttendance(s),
+    // A meeting has no register to write into.
+    s && !s.open && finalizeSessionAttendance(s),
   ]);
+}
+/** Starts a live class or a meeting. Two taps, or two screens, can both find none and start one: the first stays, and the other goes. */
+export async function beginSession(d: Pick<LiveSessionDoc, "title" | "direct"> & { batch: string; teacher: string; open?: true }) {
+  const mine = (await LiveSession.create({ ...d, meetingProvider: "citadel", emptyAt: later(Date.now()) } as object)) as unknown as { _id: AnyId; toObject: () => LiveSessionDoc };
+  const first = await LiveSession.findOne({ batch: d.batch, status: "live" }).sort({ _id: 1 }).lean<LiveSessionDoc>();
+  if (!first || String(first._id) === String(mine._id)) return { session: mine.toObject(), fresh: true };
+  await LiveSession.deleteOne({ _id: mine._id });
+  return { session: first, fresh: false };
 }
 export async function activeSession(batchId: AnyId) {
   const session = await LiveSession.findOne({ batch: batchId, status: "live" }).lean<LiveSessionDoc>();
@@ -79,7 +88,8 @@ export async function loadLive(batchId: AnyId) {
   const questions = LiveActivity.find({ session: session._id }).sort({ createdAt: -1 }).lean<LiveActivityDoc[]>().exec();
   const [activities, responses, students, messages] = await Promise.all([
     questions, questions.then(answersTo),
-    cached(`roster:${batchId}`, 20_000, async () => {
+    // In a meeting the people are whoever came in, by the names they came with.
+    session.open ? session.attendance.map((a) => ({ _id: a.student, name: a.name || "Guest" }) as UserDoc) : cached(`roster:${batchId}`, 20_000, async () => {
       const batch = await Batch.findById(batchId).select("students").lean<BatchDoc>();
       return User.find({ _id: { $in: batch?.students ?? [] } }).select("name photo").sort({ name: 1 }).lean<UserDoc[]>().exec();
     }),
@@ -91,6 +101,13 @@ export async function loadLive(batchId: AnyId) {
     present: new Set(session.attendance.map((a) => String(a.student))),
   };
 }
+/** Room for everybody a video can carry, and an end to it for a script that keeps coming in under new names. */
+export const MEETING_MOST = 500;
+/** Somebody comes into a meeting. It is only who is here now: no register, and nothing that lasts after it. */
+export async function enterMeeting(session: Pick<LiveSessionDoc, "_id">, who: { id: string; name: string }) {
+  const came = await LiveSession.updateOne({ _id: session._id, status: "live", "attendance.student": { $ne: who.id }, [`attendance.${MEETING_MOST - 1}`]: { $exists: false } } as object, { $push: { attendance: { student: who.id, joinedAt: new Date(), name: who.name } }, $set: { lastActivityAt: new Date() } } as object);
+  return came.modifiedCount > 0 || Boolean(await LiveSession.exists({ _id: session._id, "attendance.student": who.id } as object));
+}
 /** Whose code the whole class sees. */
 export const labHost = (s: LiveSessionDoc) => s.lab?.by ?? String(s.teacher);
 export type LiveData = NonNullable<Awaited<ReturnType<typeof loadLive>>>;
@@ -101,7 +118,7 @@ export function viewLive(data: LiveData | null, userId: string, canTeach: boolea
   if (!data) return { live: false as const };
   const { session, activities, byActivity, names, present } = data, students = canTeach ? data.students : [], roll = session.roll, shut = new Set(roll?.shut.map(String)), marked = new Map(roll?.marks.map((m) => [String(m.student), { at: +new Date(m.at), how: m.how }]));
   return {
-    live: true as const, id: String(session._id), title: session.title, startedAt: +new Date(session.startedAt),
+    live: true as const, id: String(session._id), title: session.title, ...(session.open && { open: true as const }), startedAt: +new Date(session.startedAt),
     direct: session.direct === true, starter: String(session.teacher), host: labHost(session), presentCount: present.size, joined: present.has(userId),
     // Labs opened before `by` was kept belong to the person who started the class.
     lab: session.lab ? { key: session.lab.key, lang: session.lab.lang, task: session.lab.task, by: labHost(session) } : null,

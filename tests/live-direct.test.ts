@@ -55,3 +55,9 @@ test("students hear that the class is recorded, and only a plain yes counts", ()
   expect(readDown(JSON.stringify({ t: "all", people: [], film: true }))).toEqual({ t: "all", people: [], film: true });
   for (const film of [false, 1, "yes", null]) expect(readDown(JSON.stringify({ t: "all", people: [], film }))).toEqual({ t: "all", people: [] });
 });
+test("a call by name goes only the way it may, and says how often", () => {
+  const up = (x: unknown) => readUp(JSON.stringify(x)), down = (x: unknown) => readDown(JSON.stringify(x));
+  expect(up({ t: "call", id: "s1", n: 2 })).toEqual({ t: "call", id: "s1", n: 2 }); expect(up({ t: "here" })).toEqual({ t: "here" }); expect(down({ t: "call", n: 3, name: "x" })).toEqual({ t: "call", n: 3 }); expect(down({ t: "call", n: 5000 })).toEqual({ t: "call", n: 99 });
+  for (const n of [0, -1, 1.5, "3", null, undefined]) { expect(down({ t: "call", n }), String(n)).toBeNull(); expect(up({ t: "call", id: "s1", n })).toBeNull(); }
+  expect(up({ t: "call", n: 1 })).toBeNull(); expect(down({ t: "here", id: "s1", name: "x".repeat(200) })).toEqual({ t: "here", id: "s1", name: "x".repeat(80) }); expect(down({ t: "here" })).toBeNull();
+});

@@ -18,6 +18,11 @@ export const ASKS = ["Hey, are you listening?", "Psst, it's me again. Still with
 export const HEARD = ["Yay! Okay, back to class.", "Knew it. Carry on, champion."] as const;
 export const UNHEARD = ["Shh, somebody is concentrating. Bye!", "I'll take that as a yes. Bye!"] as const;
 
+/** What she says when the teacher has called a student three times. */
+export const CALLED = "Hey! Your name is being called.";
+/** Everything she says out loud in a class. */
+export const SPOKEN = [...ASKS, CALLED];
+
 /**
  * Only the question is said out loud: the teacher is speaking too, so one short line is enough. Each recording is named after
  * its words, so words that change have no recording until somebody makes one: npm run voice:record

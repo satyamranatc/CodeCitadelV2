@@ -2,10 +2,9 @@ import { z } from "zod";
 import { api, refuseOtherSites } from "@/lib/action";
 import { JOIN_STEPS } from "@/lib/live-direct";
 import { rateLimit } from "@/lib/rate-limit";
-import { requireUser } from "@/lib/session";
-import { classForAction } from "@/server/classes";
 import { activeSession, someoneHere } from "@/server/live";
 import { noteSlow, noteVideo, stillTeaching } from "@/server/live-video";
+import { placeFor, requireLiveUser } from "@/server/meeting-door";
 
 const body = z.object({ event: z.enum(["joined", "left", "here", "slow"]), step: z.enum(JOIN_STEPS).optional(), tries: z.number().int().min(0).max(1000).default(0), secs: z.number().int().min(0).max(86_400).default(0), inside: z.boolean().default(false) });
 
@@ -14,7 +13,7 @@ export async function POST(req: Request, { params }: RouteContext<"/api/classroo
   return api(async () => {
     refuseOtherSites(req);
     const { event, step, tries, secs, inside } = body.parse(await req.json());
-    const user = await requireUser(), { id } = await params, { canTeach } = await classForAction(id, user);
+    const { id } = await params, user = await requireLiveUser(id), { canTeach } = await placeFor(id, user);
     await rateLimit("lk-presence", user.id, 60, 300);
     if (event === "slow") { if (step) await noteSlow({ step, tries, secs, inside, teacher: canTeach, agent: req.headers.get("user-agent") ?? "" }); return { live: true }; }
     const session = await activeSession(id);

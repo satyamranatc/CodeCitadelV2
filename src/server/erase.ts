@@ -5,7 +5,7 @@ import { dropFile, dropMedia } from "@/lib/cloud-photos";
 import { personHref } from "@/lib/mentions";
 import {
   AcademicIntervention, AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, AutoRoll, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, ExamNote, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
-  LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, StudentPraise, Submission, Talk, TelegramLink, User, Watch,
+  LiveResponse, LiveSession, Meeting, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, StudentPraise, Submission, Talk, TelegramLink, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc, UserDoc } from "@/lib/types";
 import { Journey } from "./path";
@@ -58,6 +58,8 @@ export async function eraseStudent(id: string, admin: string) {
     Block.deleteMany({ $or: [{ by: id }, { who: id }] }), ChatReport.deleteMany({ $or: [{ by: id }, { author: id }] }),
     ChatMessage.deleteMany({ chat: { $in: chatIds } }), ChatPhoto.deleteMany({ chat: { $in: chatIds } }), PostImage.deleteMany({ owner: id }),
     StaffInvite.deleteMany({ $or: [{ usedBy: id }, ...(address ? [{ email: address }] : [])] } as object), TelegramLink.deleteOne({ _id: id }), CallNumber.deleteOne({ _id: id }), Device.deleteMany({ user: id }), Browser.deleteMany({ user: id }), GoogleMeetAuth.deleteOne({ _id: id }), AppSession.deleteMany({ user: id }),
+    // A meeting they only planned belongs to the teacher who runs it.
+    Meeting.deleteMany({ teacherId: id }), Meeting.updateMany({ by: id }, [{ $set: { by: "$teacherId" } }], { updatePipeline: true } as object),
   ]);
   // A group others still use goes on, looked after by the office.
   await Group.deleteMany({ owner: id, members: { $size: 0 } }); await Group.updateMany({ owner: id }, { $set: { owner: admin } });

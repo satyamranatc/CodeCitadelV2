@@ -81,9 +81,9 @@ export const isCheer = (x: unknown): x is Cheer => typeof x === "string" && (Obj
 /** One person can't flood the class: anything faster than this is dropped. */
 export const CHEER_GAP_MS = 250;
 /** What a student's browser may say to the teacher's. `id` is only listened to from somebody who teaches the class. */
-export type Up = { t: "hand" | "mic"; on: boolean } | { t: "key" } | { t: "cheer"; k: Cheer } | { t: "lower"; id: string } | { t: "mute"; id: string };
+export type Up = { t: "hand" | "mic"; on: boolean } | { t: "key" } | { t: "cheer"; k: Cheer } | { t: "lower"; id: string } | { t: "mute"; id: string } | /** Said this student's name, for the `n`th time without an answer. */ { t: "call"; id: string; n: number } | /** "I'm here", from a student who was called. */ { t: "here" };
 /** What the teacher's says back. `slow` means this one connection isn't keeping up. */
-export type Down = { t: "all"; people: Person[]; /** The teacher records this class. */ film?: true } | { t: "cheer"; name: string; k: Cheer } | { t: "lower" } | { t: "mute" } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" } | { t: "end" };
+export type Down = { t: "all"; people: Person[]; /** The teacher records this class. */ film?: true } | { t: "cheer"; name: string; k: Cheer } | { t: "lower" } | { t: "mute" } | /** The teacher says your name. */ { t: "call"; n: number } | /** A student answered a call. Only for teachers. */ { t: "here"; id: string; name: string } | { t: "slow"; on: boolean } | { t: "moved" } | { t: "bye" } | { t: "end" };
 export type Show = { codec: string; w: number; h: number } | { off: true };
 
 const parse = (raw: unknown, most: number): Record<string, unknown> | null => {
@@ -91,10 +91,13 @@ const parse = (raw: unknown, most: number): Record<string, unknown> | null => {
   try { const x = JSON.parse(raw) as unknown; return x && typeof x === "object" ? (x as Record<string, unknown>) : null; } catch { return null; }
 };
 const isId = (x: unknown): x is string => typeof x === "string" && x.length <= 40;
+/** How often a name was called, or 0 for something else. */
+export const callsOf = (x: unknown) => (Number.isSafeInteger(x) && (x as number) > 0 ? Math.min(99, x as number) : 0);
 /** These never pass our server, so a changed browser could send anything. Whatever isn't ours is dropped. */
 export function readUp(raw: unknown): Up | null {
   const m = parse(raw, 300);
-  if (m?.t === "key") return { t: "key" };
+  if (m?.t === "key" || m?.t === "here") return { t: m.t };
+  if (m?.t === "call") return isId(m.id) && callsOf(m.n) ? { t: "call", id: m.id, n: callsOf(m.n) } : null;
   if (m?.t === "cheer") return isCheer(m.k) ? { t: "cheer", k: m.k } : null;
   if ((m?.t === "hand" || m?.t === "mic") && typeof m.on === "boolean") return { t: m.t, on: m.on };
   return (m?.t === "lower" || m?.t === "mute") && isId(m.id) ? { t: m.t, id: m.id } : null;
@@ -103,6 +106,8 @@ export function readDown(raw: unknown): Down | null {
   const m = parse(raw, 60_000);
   if (m?.t === "lower" || m?.t === "mute" || m?.t === "moved" || m?.t === "bye" || m?.t === "end") return { t: m.t };
   if (m?.t === "slow") return { t: "slow", on: m.on === true };
+  if (m?.t === "call") return callsOf(m.n) ? { t: "call", n: callsOf(m.n) } : null;
+  if (m?.t === "here") return isId(m.id) && typeof m.name === "string" ? { t: "here", id: m.id, name: m.name.slice(0, 80) } : null;
   if (m?.t === "cheer") return isCheer(m.k) && typeof m.name === "string" ? { t: "cheer", k: m.k, name: m.name.slice(0, 80) } : null;
   if (m?.t !== "all" || !Array.isArray(m.people) || m.people.length > 200) return null;
   const people = (m.people as (Partial<Record<keyof Person, unknown>> | null)[]).flatMap((p) => (p && isId(p.id) && typeof p.name === "string" ? [{ id: p.id, name: p.name.slice(0, 80), teacher: p.teacher === true, mic: p.mic === true, speaking: p.speaking === true, hand: Number.isSafeInteger(p.hand) ? (p.hand as number) : 0 }] : []));

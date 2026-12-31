@@ -58,7 +58,7 @@ export function LiveTalk({ at, open }: { at: LiveClass; open: () => void }) {
         <button type="button" onClick={open} className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-medium text-brand-strong hover:underline">Reply</button>
         <button type="button" onClick={() => fold(true)} aria-label="Close the comments. The class goes on." title="Close. The class goes on." className="grid size-11 cursor-pointer place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><X className="size-4.5" aria-hidden /></button>
       </header>
-      {all.length ? <Lines all={all.slice(-8)} /> : <p className="px-3.5 pb-3.5 text-sm text-muted">{data && !data.live ? "The class has ended." : `Nobody has written yet. ${plural(data?.live ? data.presentCount : 0, "student")} joined.`}</p>}
+      {all.length ? <Lines all={all.slice(-8)} /> : <p className="px-3.5 pb-3.5 text-sm text-muted">{data && !data.live ? `The ${at.meeting ? "meeting" : "class"} has ended.` : `Nobody has written yet. ${plural(data?.live ? data.presentCount : 0, at.meeting ? "person" : "student", at.meeting ? "people" : undefined)} joined.`}</p>}
     </section>
   );
 }

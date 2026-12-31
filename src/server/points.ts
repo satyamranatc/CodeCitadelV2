@@ -36,7 +36,7 @@ export async function workOf(people: string[], from = ""): Promise<Map<string, W
     Solve.aggregate<{ _id: { u: Id; p: string }; at: Date }>([{ $match: { user: { $in: ids }, solvedAt: { $ne: null } } }, { $group: { _id: { u: "$user", p: "$problem" }, at: { $min: "$solvedAt" } } }, { $match: { at: { $gte: start } } }]),
     DataLab.find({ user: { $in: ids }, solvedAt: when }).select("user track task solvedAt").batchSize(5000).lean<DataLabDoc[]>(), Design.find({ user: { $in: ids }, solvedAt: when }).select("user task solvedAt").batchSize(5000).lean<DesignDoc[]>(),
     Journey.find(theirs()).select("done days at").lean(), Attempt.aggregate<Sat>(best), AttemptArchive.aggregate<Sat>(best),
-    LiveResponse.aggregate<Said>([{ $match: { student: { $in: ids }, isCorrect: true, submittedAt: { $gte: start } } }, { $group: { _id: { u: "$student", day: dayIn("$submittedAt") }, n: { $sum: 1 } } }]),
+    LiveResponse.aggregate<Said>([{ $match: { student: { $in: ids }, isCorrect: true, open: { $ne: true }, submittedAt: { $gte: start } } }, { $group: { _id: { u: "$student", day: dayIn("$submittedAt") }, n: { $sum: 1 } } }]),
     LabDay.find(theirs(from)).select("seconds").batchSize(5000).lean<LabDayDoc[]>(), ReadDay.find(theirs(from)).select("seconds").batchSize(5000).lean<ReadDayDoc[]>(),
     // A register's id is the class, a colon and the day.
     Register.aggregate<{ _id: { u: Id; day: string } }>([{ $match: { held: true, "marks.student": { $in: ids } } }, { $unwind: "$marks" }, { $match: { "marks.student": { $in: ids }, "marks.mark": { $in: CAME } } }, { $group: { _id: { u: "$marks.student", day: { $substrBytes: ["$_id", 25, 10] } } } }, { $match: { "_id.day": { $gte: from } } }]),

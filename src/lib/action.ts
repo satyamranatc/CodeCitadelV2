@@ -20,45 +20,31 @@ export const zOptional = (max: number) => z.string().trim().max(max).default("")
 export const zUrl = z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://");
 export const zLinks = z.array(z.object({ label: zOptional(120), url: zUrl })).max(10).default([]);
 
+type Handler<S extends z.ZodType, T, U> = (data: z.output<S>, user: U) => Promise<{ message?: string; data?: T } | void>;
+/** The part every mutation shares: ask who it is, check the input, and turn failures into readable results. Use one of the three below, or `runLive` in a live class. */
+export async function runAs<S extends z.ZodType, T, U>(who: () => Promise<U>, schema: S, input: unknown, handler: Handler<S, T, U>): Promise<Result<T>> {
+  try {
+    const user = await who();
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+    await connectDb();
+    return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
+  } catch (err) {
+    if (err instanceof AuthError) await refused(err.tried);
+    if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
+    if (isRedirect(err)) throw err;
+    await fault("action", err);
+    return { ok: false, message: "That didn't save. Check your connection and try again." };
+  }
+}
 /** Runs a mutation with sign-in, role and input checks, and turns failures into readable results. `needs` is for work a role may do only while it holds that permission. */
-export async function run<S extends z.ZodType, T>(
-  roles: Role[], schema: S, input: unknown,
-  handler: (data: z.output<S>, user: ReadyUser) => Promise<{ message?: string; data?: T } | void>, needs?: Permission,
-): Promise<Result<T>> {
-  try {
-    const user = await requireUser(...roles);
-    if (needs && !can(user, needs)) throw new ForbiddenError("You don't have permission to do that.", `Somebody signed in as ${user.role} tried something that needs ${needs}`);
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
-    await connectDb();
-    return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
-  } catch (err) {
-    if (err instanceof AuthError) await refused(err.tried);
-    if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
-    if (isRedirect(err)) throw err;
-    await fault("action", err);
-    return { ok: false, message: "That didn't save. Check your connection and try again." };
-  }
-}
+export const run = <S extends z.ZodType, T>(roles: Role[], schema: S, input: unknown, handler: Handler<S, T, ReadyUser>, needs?: Permission): Promise<Result<T>> => runAs(async () => {
+  const user = await requireUser(...roles);
+  if (needs && !can(user, needs)) throw new ForbiddenError("You don't have permission to do that.", `Somebody signed in as ${user.role} tried something that needs ${needs}`);
+  return user;
+}, schema, input, handler);
 /** Runs a mutation with sign-in, RBAC permission, and input checks. */
-export async function runWithPermission<S extends z.ZodType, T>(
-  perms: Permission[], schema: S, input: unknown,
-  handler: (data: z.output<S>, user: ReadyUser) => Promise<{ message?: string; data?: T } | void>,
-): Promise<Result<T>> {
-  try {
-    const user = await requirePermission(...perms);
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
-    await connectDb();
-    return { ok: true, ...((await handler(parsed.data, user)) ?? {}) };
-  } catch (err) {
-    if (err instanceof AuthError) await refused(err.tried);
-    if (err instanceof UserError || err instanceof AuthError) return { ok: false, message: err.message };
-    if (isRedirect(err)) throw err;
-    await fault("action", err);
-    return { ok: false, message: "That didn't save. Check your connection and try again." };
-  }
-}
+export const runWithPermission = <S extends z.ZodType, T>(perms: Permission[], schema: S, input: unknown, handler: Handler<S, T, ReadyUser>): Promise<Result<T>> => runAs(() => requirePermission(...perms), schema, input, handler);
 
 const isRedirect = (e: unknown) =>
   typeof e === "object" && e !== null && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_");

@@ -23,7 +23,7 @@ import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
 const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance", "Attendance", Hand], SHARE: Item = ["/share", "Share with students", Share];
-const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], AETHRIA: Item = ["/companion", "Aethria", Crystal], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
+const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], MEET: Item = ["/meetings", "Meetings", Video], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], AETHRIA: Item = ["/companion", "Aethria", Crystal], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** How an icon moves when it is pointed at or chosen (tricks.css). The others hop. */
 const MOVES = new Map<Icon, CSSProperties>(([[UsersRound, "i-beat"], [Crystal, "i-beat"], [Bulb, "i-beat"], [Settings, "i-turn"], [Globe, "i-spin"], [MessageCircle, "i-shake"], [Mic, "i-shake"], [Trophy, "i-shake"], [Hand, "i-shake"], [BookOpen, "i-tilt"], [ClipboardList, "i-tilt"], [Dumbbell, "i-tilt"], [Play, "i-go"], [Video, "i-go"], [Share, "i-go"], [Send, "i-go"], [BarChart3, "i-grow"], [TrendUp, "i-grow"], [Code2, "i-open"]] as const).map(([icon, move]) => [icon, { "--move": move, ...(move === "i-grow" && { "--from": "50% 85%" }) } as CSSProperties]));
 /** What management hands out, one press away. */
@@ -36,21 +36,21 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   ],
   tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
+  teacher: [["", [HOME, CLASSES, MEET, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
   management: [
-    ["", [HOME, MAIL, NEWS]],
+    ["", [HOME, MEET, MAIL, NEWS]],
     ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
     TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   management_plus: [
-    ["", [HOME, MAIL, NEWS]],
+    ["", [HOME, MEET, MAIL, NEWS]],
     ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
     TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   admin: [
-    ["", [HOME, CLASSES, TIMES]],
+    ["", [HOME, CLASSES, MEET, TIMES]],
     ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER, AETHRIA]],
     ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/telegram", "Telegram", Send], ["/admin/youtube", "YouTube", Film], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],

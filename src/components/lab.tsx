@@ -29,7 +29,7 @@ const same = (a: LabFile[], b: LabFile[]) => a.length === b.length && a.every((f
 export interface LabStart { id: string; title: string; lang: string; files: LabFile[]; task: string; saved: boolean; today: number; /** Null when the AI isn’t set up, so there is no Check button. */ review?: Review | null }
 
 /** Inside a live class every change goes straight to `push`, for screens that can be reached directly, and is saved every `pace()` ms while typing. Both must keep the same identity, or the editor reloads. */
-export interface LiveLink { classId: string; pace: () => number; name: string; push: (key: string, files: LabFile[], out: string) => number }
+export interface LiveLink { classId: string; pace: () => number; name: string; push: (key: string, files: LabFile[], out: string) => number; /** Has no account, so no Labs to save in and no coding time to count. */ guest?: boolean }
 
 /** The editor and compiler are OneCompiler's, shown in our frame. It tells this page about every change and run. */
 export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?: boolean; start: LabStart; problem?: Problem; live?: LiveLink; judge?: LogicProblem }) {
@@ -42,7 +42,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
   // What the editor holds right now. Nothing on this page draws it, so it doesn't need to redraw anything.
   const now = useRef({ files: start.files, title: start.title, exists: start.saved, peak: countLines(start.files), out: "", last: 0, ready: false, dirty: false, saving: false, asked: 0 });
   const count = useRef({ seconds: 0, runs: 0, ok: 0, lines: 0 }), timer = useRef<ReturnType<typeof setTimeout>>(undefined), saveRef = useRef<() => void>(() => {});
-  const { id, task } = start, key = start.lang, room = live?.classId, quiz = judge?.id, pace = live?.pace, push = live?.push, rev = useRef(0);
+  const { id, task } = start, key = start.lang, room = live?.classId, quiz = judge?.id, pace = live?.pace, push = live?.push, guest = live?.guest === true, rev = useRef(0);
 
   const later = useCallback((ms: number) => { if (pace && timer.current) return; clearTimeout(timer.current); timer.current = setTimeout(() => { timer.current = undefined; saveRef.current(); }, ms); }, [pace]);
   const save = useCallback(async () => {
@@ -54,7 +54,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
       const sent = await fetch(`/api/live/${room}/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: id, files: n.files, out: n.out, ...(rev.current && { rev: rev.current }) }) }).catch(() => null);
       if (sent?.ok) { n.saving = false; n.exists = true; setState(n.dirty ? "saving" : "saved"); return; }
       // No answer means no connection. If the lab has just closed, the code still belongs in their own Labs, so it is saved there below.
-      if (sent?.status !== 400) { n.saving = false; n.dirty = true; setState("failed"); later(3000); return; }
+      if (sent?.status !== 400 || guest) { n.saving = false; n.dirty = true; setState("failed"); later(3000); return; }
     }
     const r = await (quiz ? saveSolve({ id: quiz, lang: key, code: n.files[0]!.content }) : saveLab({ id, lang: key, task, title: n.title.trim() || lang.name, files: n.files })).catch(() => null);
     n.saving = false;
@@ -62,19 +62,19 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
     n.dirty = true; setState("failed");
     // No answer means no connection, so try again. A refusal won't change by itself.
     if (r) toast.error(r.message, { id: "lab" }); else later(5000);
-  }, [id, key, task, lang.name, later, room, quiz]);
+  }, [id, key, task, lang.name, later, room, quiz, guest]);
   useEffect(() => { saveRef.current = () => void save(); }, [save]);
   const touch = useCallback(() => { const n = now.current; n.dirty = true; if (push) rev.current = push(id, n.files, n.out); later(pace?.() ?? 1500); }, [later, pace, push, id]);
 
   /** Sends what was counted since the last report. If it doesn't arrive, it is added back for the next one. */
   const report = useCallback(() => {
     const c = count.current;
-    if (!c.seconds && !c.runs) return;
+    if (guest || (!c.seconds && !c.runs)) return;
     count.current = { seconds: 0, runs: 0, ok: 0, lines: 0 };
     fetch("/api/labs/time", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: key, ...c, ...(now.current.exists && !quiz ? { id } : {}) }) })
       .then(async (r) => { if (r.ok) setToday(((await r.json()) as { today: number }).today); else if (r.status >= 500) throw new Error(); })
       .catch(() => { const x = count.current; count.current = { seconds: x.seconds + c.seconds, runs: x.runs + c.runs, ok: x.ok + c.ok, lines: x.lines + c.lines }; });
-  }, [id, key, quiz]);
+  }, [id, key, quiz, guest]);
 
   useEffect(() => {
     const tick = setInterval(() => { const n = now.current; if (document.visibilityState === "visible" && n.last && Date.now() - n.last < IDLE_MS) count.current.seconds++; if (count.current.seconds >= REPORT_S) report(); }, 1000);
@@ -162,7 +162,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
         <LangMark lang={key} className={cx("size-11 text-base max-sm:hidden", live && "hidden")} />
         <div className="min-w-0 flex-1">
           {live ? <h2 className="truncate text-lg">{live.name}</h2> : problem || judge ? <h1 className="truncate text-xl">{(problem ?? judge)!.title}</h1> : <><h1 className="sr-only">{title || "Your program"}</h1><input aria-label="Name of this program" value={title} maxLength={100} onChange={(e) => { setTitle(e.target.value); now.current.title = e.target.value; touch(); }} className="-ml-1.5 block w-full rounded-md bg-transparent px-1.5 text-xl font-semibold text-ellipsis hover:bg-sunken focus:bg-sunken" /></>}
-          <p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : <><span className="max-sm:hidden">Saves by itself once you type</span><span className="sm:hidden">Not started</span></>}<span className="text-line-strong" aria-hidden>·</span><span className="num">{spent(today)}<span className="max-sm:hidden"> today</span></span></p>
+          <p className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">{state === "saved" ? <><Check className="size-4 text-brand" aria-hidden />Saved</> : state === "saving" ? "Saving" : state === "failed" ? <><CloudOff className="size-4 text-danger" aria-hidden />Not saved yet</> : <><span className="max-sm:hidden">Saves by itself once you type</span><span className="sm:hidden">Not started</span></>}{!guest && <><span className="text-line-strong" aria-hidden>·</span><span className="num">{spent(today)}<span className="max-sm:hidden"> today</span></span></>}</p>
         </div>
         <div className="flex items-center gap-2">
           {state !== "new" && !problem && !judge && !live && <ActionButton variant="quiet" className="px-3!" action={() => { now.current.dirty = false; return deleteLab({ id }); }} goTo="/labs" confirm={{ title: "Delete this program?", body: "The code is deleted for good. Your coding time stays.", cta: "Delete" }}><Trash2 aria-hidden /><span className="sr-only">Delete</span></ActionButton>}
@@ -181,7 +181,7 @@ export function LabRoom({ start, problem, live, judge, hasAi = false }: { hasAi?
       {free && panel && <ReviewPanel task={task} review={review} checking={checking} className={cx(side !== "task" && "max-sm:hidden")} />}
       <div className={cx("relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-surface text-ink", dark && "dark")}>
         {dark !== null && <iframe key={`${dark}${turn}`} ref={frame} src={src} title={`${lang.name} editor`} allow="clipboard-read; clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads" className={cx("absolute top-0 left-0 h-full w-full max-w-none border-0 transition-transform duration-300 ease-out max-sm:w-[calc(100%/0.6+40px)]", side === "code" ? "max-sm:-translate-x-10" : "max-sm:translate-x-[calc(-40%-24px)]")} />}
-        {!ready && <div className="absolute inset-0 grid place-items-center bg-surface p-6 text-center">{slow ? <div><h2 className="text-lg">The editor didn&rsquo;t open</h2><p className="mt-1 text-muted">Check your internet, then try again.</p><div className="mt-4 flex justify-center gap-2"><Button onClick={() => { setSlow(false); setTurn((t) => t + 1); }}>Try again</Button><Button variant="secondary" onClick={() => router.push("/labs")}>Back to Labs</Button></div></div> : <div role="status"><LangMark lang={key} className="mx-auto mb-3 size-14 animate-pulse text-xl" />Opening {lang.name}</div>}</div>}
+        {!ready && <div className="absolute inset-0 grid place-items-center bg-surface p-6 text-center">{slow ? <div><h2 className="text-lg">The editor didn&rsquo;t open</h2><p className="mt-1 text-muted">Check your internet, then try again.</p><div className="mt-4 flex justify-center gap-2"><Button onClick={() => { setSlow(false); setTurn((t) => t + 1); }}>Try again</Button>{!guest && <Button variant="secondary" onClick={() => router.push("/labs")}>Back to Labs</Button>}</div></div> : <div role="status"><LangMark lang={key} className="mx-auto mb-3 size-14 animate-pulse text-xl" />Opening {lang.name}</div>}</div>}
       </div></div>
       <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted"><p>Code runs on OneCompiler. Keep passwords out of it.</p>{ready && <span className="shrink-0 max-sm:hidden"><CopyNow read={() => now.current.files} /></span>}</div>
     </div>

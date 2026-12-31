@@ -13,6 +13,7 @@ export interface Call {
   state: "connecting" | "on" | "again" | "off"; /** Why it stopped, or what is being waited for. */ why: string; /** It is taking long, so there is a button to start over. */ slow?: boolean; /** The teacher isn't in the video yet, or has left it. */ alone?: boolean; weak: boolean; tiles: Tile[]; /** The browser wants a tap before it plays sound. */ silent: boolean; busy: boolean; /** Faces can be sent too. */ cameras: boolean; own: Own; /** The teacher is recording this class. */ filmed: boolean;
   mic: () => void; cam: () => void; share: () => void; hand: () => void; lower: (id: string) => void; /** One student, or everybody but the teachers. */ mute: (id?: string) => void;
   cheer: (k: Cheer) => void; hear: () => void; again: () => void; device: (kind: MediaDeviceKind, id: string) => Promise<unknown>; light: (on: boolean) => void; /** Tells everybody in the video whether the class is being recorded. */ film: (on: boolean) => void;
+  /** Tells one student that the teacher says their name, for the `n`th time. */ summon: (id: string, n: number) => void; /** "I'm here", to the teachers. */ imHere: () => void;
 }
 
 const TASTE = "live-taste";

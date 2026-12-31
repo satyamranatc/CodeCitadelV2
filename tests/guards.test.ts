@@ -5,15 +5,17 @@ import { expect, test } from "vitest";
  * Every export of a "use server" file and every API route can be called by anyone who knows its address. So each one has to ask
  * who is calling. If this test names something new of yours, add the check. Add it to a list below only if strangers may use it.
  */
-const ASKS = /\b(run|runWithPermission)(<[\s\S]*?>)?\(|\b(requireUser|requirePollingUser|requirePermission|careerUser|coder|setMark)\(/;
+const ASKS = /\b(run|runLive|runWithPermission)(<[\s\S]*?>)?\(|\b(requireUser|requirePollingUser|requireLiveUser|requirePermission|careerUser|coder|setMark)\(/;
 const OPEN_ACTIONS: Record<string, string> = {
   startAsStudent: "somebody without a role yet, and only their own account", pickRole: "the same choice in the phone app",
   devSignIn: "works only on a developer's own computer", requestCallback: "the public enquiry form, with a rate limit",
+  joinMeeting: "anybody who holds a meeting's link, by name, with a rate limit",
   acceptStaffInvite: "somebody without a role yet, who holds an invite's secret link and has a confirmed email address",
 };
 const OPEN_ROUTES: Record<string, string> = {
   "app/token": "hands the phone app its session for a one-time code", "app/view/[...path]": "asks through the app's own token", "cron/aethria": "the host's timer, with a secret", "email/off": "a mail app's Unsubscribe button, with a signature", "cron/exams": "the host's timer, with a secret",
   "queues/announcements": "Vercel Queues, and Vercel closes it to everyone else. It only sends what a teacher scheduled and is due",
+  "meet/[code]": "only whether the meeting behind a link has started",
   "integrations/livekit/webhook": "LiveKit, with a signature", "integrations/telegram": "Telegram, with a secret only it was given", "sheet/classes": "a teacher's sheet, with its own key", "sheet/attendance": "The Architect's own attendance app, with the same key",
 };
 const pieces = (file: string) => readFileSync(file, "utf8").split(/^(?=export )/m).slice(1);

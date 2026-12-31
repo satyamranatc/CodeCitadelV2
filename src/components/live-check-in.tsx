@@ -5,6 +5,7 @@ import { ASKS, checked, checksOf, HEARD, nextCheck, UNHEARD, type Checks } from 
 import { AethriaBody, type Mood } from "./aethria-mascot";
 import { readyVoice, wakeVoice } from "./check-in-voice";
 import { taste } from "./live-call";
+import { cx } from "./ui";
 
 const KEY = "aethria-check-in";
 const recall = (): Partial<Checks> | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Checks> | null; } catch { return null; } };
@@ -43,7 +44,7 @@ export function LiveCheckIn({ session, hold, aloud }: { session: string; hold: b
   // The teacher's question matters more, and so does what they are saying. Full screen going on or off takes away the place it stands in.
   if (out && hold) setOut(null);
   useEffect(() => { if (!out) return; const end = () => setOut(null); document.addEventListener("fullscreenchange", end); return () => document.removeEventListener("fullscreenchange", end); }, [out]);
-  return out && createPortal(<Visit nth={out.nth} aloud={out.aloud} onGone={() => setOut(null)} />, out.over);
+  return out && createPortal(<Visit ask={pick(ASKS, out.nth)} loud={out.aloud ? pick(ASKS, out.nth) : ""} yes="Yes, I am!" heard={pick(HEARD, out.nth)} unheard={pick(UNHEARD, out.nth)} stays={STAYS_MS} onGone={() => setOut(null)} />, out.over);
 }
 
 const STAR = "M12 1.5l3 6.6 7.2.9-5.3 4.9 1.4 7.1L12 17.5 5.700 21l1.4-7.1L1.800 9l7.200-.9z", DUST = ["#f2c94c", "#e3a6f5", "#5cc9f5", "#8b7bff", "#ffb3d1", "#34c3a6", "#f2994a", "#6d5ef0"];
@@ -52,12 +53,18 @@ type Spot = { x: number; y: number };
 /** An even curve from one place to another, bent by `mid`. */
 const curve = (a: Spot, mid: Spot, b: Spot) => Array.from({ length: STEPS + 1 }, (_, i) => { const t = i / STEPS, u = 1 - t; return { x: u * u * a.x + 2 * u * t * mid.x + t * t * b.x, y: u * u * a.y + 2 * u * t * mid.y + t * t * b.y }; });
 class Gone extends Error {}
+const pick = (all: readonly string[], nth: number) => all[nth % all.length]!;
+interface Errand {
+  ask: string; /** What she says out loud, or nothing. */ loud: string; yes: string; /** What she says to an answer, and when nobody answers. */ heard: string; unheard: string; stays: number;
+  /** It matters more than anything on the page. */ over?: boolean; /** They answered somewhere else. */ done?: boolean; more?: { label: string; run: () => void } | undefined; onYes?: () => void; onGone: () => void;
+}
 
 /** It falls in as a star, opens into itself, asks, and leaves as a star again. All of it is `transform` and `opacity` in a layer of its own, so the video under it never has to be laid out again. */
-function Visit({ nth, aloud, onGone }: { nth: number; aloud: boolean; onGone: () => void }) {
+export function Visit({ ask, loud, yes, heard, unheard, stays, over, done: told, more, onYes, onGone }: Errand) {
   const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [asked, setAsked] = useState(false), [talks, setTalks] = useState(false);
-  const seat = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), dust = useRef<HTMLDivElement>(null), answer = useRef<() => void>(() => {}), near = useRef(false), done = useRef(onGone);
+  const seat = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), dust = useRef<HTMLDivElement>(null), answer = useRef<() => void>(() => {}), near = useRef(false), done = useRef(onGone), early = useRef(false);
   useEffect(() => { done.current = onGone; });
+  useEffect(() => { if (told) { early.current = true; answer.current(); } }, [told]);
   useEffect(() => {
     const B = seat.current!, S = star.current!, D = [...dust.current!.children], stop = new AbortController(), playing = new Set<Animation>(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const run = (el: Element, frames: Keyframe[], o: KeyframeAnimationOptions) => { const a = el.animate(frames, { fill: "both", ...o }); playing.add(a); return a; };
@@ -88,29 +95,30 @@ function Visit({ nth, aloud, onGone }: { nth: number; aloud: boolean; onGone: ()
       await fly(curve(from, { x: from.x - 70, y: from.y * 0.7 }, { x: from.x + 30, y: -40 }), 950, "cubic-bezier(0.5, 0, 0.8, 0.6)");
     }
     async function visit() {
-      const ask = ASKS[nth % ASKS.length]!, voice = aloud ? readyVoice(ask, setTalks) : null; if (voice) stop.signal.addEventListener("abort", voice.stop, { once: true });
+      const voice = loud ? readyVoice(loud, setTalks) : null; if (voice) stop.signal.addEventListener("abort", voice.stop, { once: true });
       await arrive(); setMood("calm"); setLine(ask); setAsked(true); voice?.say();
       const said = await new Promise<boolean>((ok, no) => {
-        answer.current = () => ok(true); stop.signal.addEventListener("abort", () => no(new Gone()), { once: true });
+        answer.current = () => ok(true); if (early.current) ok(true); stop.signal.addEventListener("abort", () => no(new Gone()), { once: true });
         // It never goes from under a pointer that is on its way to answer.
-        void (async () => { await nap(STAYS_MS); while (near.current) await nap(500); ok(false); })().catch(() => {});
+        void (async () => { await nap(stays); while (near.current) await nap(500); ok(false); })().catch(() => {});
       });
-      voice?.stop(); setAsked(false); setMood(said ? "love" : "wink"); setLine((said ? HEARD : UNHEARD)[nth % HEARD.length]!);
-      await nap(said ? 1700 : 2200); await leave();
+      voice?.stop(); setAsked(false); setMood(said ? "love" : "wink"); const last = said ? heard : unheard; setLine(last);
+      if (last) await nap(said ? 1700 : 2200); await leave();
     }
     const begin = setTimeout(() => visit().then(() => done.current(), (e: unknown) => { if (!(e instanceof Gone)) { console.warn("[aethria]", e); done.current(); } }), 0);
     return () => { clearTimeout(begin); stop.abort(); playing.forEach((a) => a.cancel()); };
-  }, [nth, aloud]);
+  }, [ask, loud, heard, unheard, stays]);
+  const reply = () => { if (asked) onYes?.(); answer.current(); };
   return (
-    <div data-check-in className="pointer-events-none fixed inset-0 z-40 overflow-hidden print:hidden">
+    <div data-check-in className={cx("pointer-events-none fixed inset-0 overflow-hidden print:hidden", over ? "z-60" : "z-40")}>
       <div ref={dust} aria-hidden>{DUST.map((c) => <span key={c} className="absolute top-0 left-0 size-1.5 rounded-full opacity-0" style={{ background: c }} />)}</div>
       <svg ref={star} aria-hidden viewBox="0 0 24 24" className="absolute top-0 left-0 size-7 opacity-0 drop-shadow-[0_0_8px_#f2c94c]"><path d={STAR} fill="#f2c94c" /></svg>
       <div onPointerEnter={() => { near.current = true; }} onPointerLeave={() => { near.current = false; }} className="absolute top-[40%] right-4 flex select-none items-center gap-2 sm:right-6">
         <div role="status">{line && <div key={line} className="pointer-events-auto max-w-56 animate-[pop_220ms_ease-out] rounded-2xl rounded-br-md border border-line bg-surface p-3 text-ink shadow-lg">
           <p className="font-medium">{line}</p>
-          {asked && <button type="button" onClick={() => answer.current()} className="mt-2 min-h-11 w-full cursor-pointer rounded-xl bg-brand px-4 font-medium text-on-brand transition-[background-color,scale] hover:bg-brand-strong active:scale-97">Yes, I am!</button>}
+          {asked && <div className="mt-2 flex gap-2">{more && <button type="button" onClick={more.run} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-brand-soft px-3 font-medium text-brand-strong transition-[background-color,scale] hover:brightness-95 active:scale-97">{more.label}</button>}<button type="button" onClick={reply} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-brand px-3 font-medium text-on-brand transition-[background-color,scale] hover:bg-brand-strong active:scale-97">{yes}</button></div>}
         </div>}</div>
-        <div ref={seat} aria-hidden onClick={() => answer.current()} className="pointer-events-auto w-18 shrink-0 cursor-pointer opacity-0 sm:w-22"><AethriaBody mood={talks ? "talk" : mood} /></div>
+        <div ref={seat} aria-hidden onClick={reply} className="pointer-events-auto w-18 shrink-0 cursor-pointer opacity-0 sm:w-22"><AethriaBody mood={talks ? "talk" : mood} /></div>
       </div>
     </div>
   );

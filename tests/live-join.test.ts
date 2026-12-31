@@ -10,26 +10,26 @@ vi.mock("@/lib/models", () => ({ LiveSession: {} })); vi.mock("@/lib/log", () =>
 
 /** A browser with nothing real in it: a stream that speaks only when told to, and connections that open when an answer is good. */
 class Stream { static all: Stream[] = []; static CLOSED = 2; readyState = 1; ears = new Map<string, (e: { data: string }) => void>(); onmessage?: (e: { data: string }) => void; constructor(public url: string) { Stream.all.push(this); } addEventListener(n: string, f: (e: { data: string }) => void) { this.ears.set(n, f); } say(n: string, x: unknown = 1) { this.ears.get(n)?.({ data: JSON.stringify(x) }); } close() { this.readyState = 2; } }
-let opens = true, made = 0;
+let opens = true, made = 0, sent: string[] = [], channel: { onmessage?: (e: { data: string }) => void } | undefined;
 class Peer {
-  iceGatheringState = "complete"; signalingState = "stable"; connectionState = "new"; n = ++made; localDescription: { sdp: string } | null = null; channels: { readyState: string; onopen?: () => void; onclose?: () => void; send: () => void }[] = []; onconnectionstatechange?: () => void;
+  iceGatheringState = "complete"; signalingState = "stable"; connectionState = "new"; n = ++made; localDescription: { sdp: string } | null = null; channels: { readyState: string; onopen?: () => void; onclose?: () => void; send: (x: string) => void }[] = []; onconnectionstatechange?: () => void;
   addTransceiver() { return { receiver: { track: {} }, sender: { replaceTrack: async () => {} } }; } getTransceivers() { return []; }
-  createDataChannel() { const c = { readyState: "connecting", send: () => {} }; this.channels.push(c); return c; }
+  createDataChannel() { const c = { readyState: "connecting", send: (x: string) => { sent.push(x); }, onmessage: undefined }; if (!this.channels.length) channel = c; this.channels.push(c); return c; }
   async createOffer() { return { sdp: `v=0\r\na=ice-ufrag:try${this.n}\r\n` }; } async setLocalDescription(d: { sdp: string }) { this.localDescription = d; this.signalingState = "have-local-offer"; }
   async setRemoteDescription() { this.signalingState = "stable"; if (opens) { this.channels[0]!.readyState = "open"; this.channels[0]!.onopen?.(); } } close() { this.signalingState = "closed"; }
 }
 const HOST = "t.v-teacher1", host = (at = 1): Signal => ({ from: HOST, to: "*", kind: "host", sdp: "", at });
-let news: CallNews[], posts: { kind?: string; sdp?: string; event?: string; step?: string; inside?: boolean }[], waiting: Signal[], postOk: boolean, call: ReturnType<typeof directCall> | null;
+let news: CallNews[], posts: { kind?: string; sdp?: string; event?: string; step?: string; inside?: boolean }[], waiting: Signal[], postOk: boolean, call: ReturnType<typeof directCall> | null, calls: number[];
 const last = () => news.at(-1)!, offers = () => posts.filter((p) => p.kind === "offer"), slow = () => posts.filter((p) => p.event === "slow").map((p) => `${p.step}${p.inside ? " in" : ""}`), go = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const answer = (n: number, at = 100 + n, re?: string): Signal => ({ from: HOST, to: "me", kind: "answer", sdp: "v=0", at, re: re ?? `try${n}` });
 beforeEach(() => {
-  vi.useFakeTimers(); news = []; posts = []; waiting = []; postOk = true; opens = true; made = 0; Stream.all = []; call = null;
+  vi.useFakeTimers(); news = []; posts = []; waiting = []; sent = []; calls = []; postOk = true; opens = true; made = 0; Stream.all = []; call = null;
   const el = () => ({ append() {}, remove() {}, play: async () => {}, querySelectorAll: () => [] });
   vi.stubGlobal("document", { createElement: el, body: el() }); vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} }); vi.stubGlobal("MediaStream", class {}); vi.stubGlobal("EventSource", Stream); vi.stubGlobal("RTCPeerConnection", Peer);
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => { if (init?.method !== "POST") return Response.json({ live: true, signals: waiting }); const p = JSON.parse(init.body as string) as (typeof posts)[number]; posts.push(p); if (p.kind && !postOk) throw new TypeError("offline"); return Response.json({ ok: true, at: 5 }); }));
 });
 afterEach(() => { call?.close(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-const start = () => { call = directCall({ classId: "c", me: "s", name: "S", canTeach: false, host: false, ice: [], news: (n) => news.push(n), hand() {}, stopped() {}, cheer() {}, joined() {} }); };
+const start = () => { call = directCall({ classId: "c", me: "s", name: "S", canTeach: false, host: false, ice: [], news: (n) => news.push(n), hand() {}, stopped() {}, cheer() {}, joined() {}, called: (n) => calls.push(n), here() {} }); };
 
 test("a student whose stream says nothing still gets in within seconds", async () => {
   start(); waiting = [host()];
@@ -80,4 +80,9 @@ test("only the kind of device is written down", () => {
   expect(deviceOf("Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36")).toBe("Android, Chrome");
   expect(deviceOf("Mozilla/5.0 (Linux; Android 14; SM-A155F; wv) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36")).toBe("Android, inside another app");
   expect(deviceOf("Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Version/18.6 Mobile/15E148 Safari/604.1")).toBe("iPhone, Safari"); expect(deviceOf("")).toBe("other, other");
+});
+test("a student hears that the teacher says their name, and can answer", async () => {
+  start(); waiting = [host()]; await go(5000); waiting = [host(), answer(1)]; await go(5000); expect(last().state).toBe("on");
+  channel!.onmessage!({ data: '{"t":"call","n":3}' }); channel!.onmessage!({ data: '{"t":"call","n":"3"}' }); expect(calls).toEqual([3]);
+  sent = []; call!.imHere(); expect(sent.map((x) => JSON.parse(x) as unknown)).toEqual([{ t: "here" }]);
 });

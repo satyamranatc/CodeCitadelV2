@@ -4,14 +4,16 @@ import { fault } from "@/lib/log";
 import { LiveSession } from "@/lib/models";
 import type { AnyId, LiveSessionDoc } from "@/lib/types";
 import { markLiveAttendance } from "./attendance";
-import { touch } from "./live";
+import { enterMeeting, touch } from "./live";
 import { poke } from "./live-hub";
 
 /**
  * Notes when a student came into the video or left it. Their browser says so, and so does LiveKit, which also notices a closed
  * laptop. Both can arrive together, so each step is one write that can't make a second row.
  */
-export async function noteVideo(session: Pick<LiveSessionDoc, "_id" | "batch" | "teacher">, student: string, name: string, joined: boolean) {
+export async function noteVideo(session: Pick<LiveSessionDoc, "_id" | "batch" | "teacher" | "open">, student: string, name: string, joined: boolean) {
+  // A meeting keeps no attendance. It only has to know who is here, for the teacher's list.
+  if (session.open) { if (joined && (await enterMeeting(session, { id: student, name }))) poke(String(session.batch), 250); return joined; }
   const now = new Date(), id = session._id, classId = String(session.batch);
   if (!joined) {
     const r = await LiveSession.updateOne({ _id: id, meetJoins: { $elemMatch: { student, status: "verified_joined" } } }, { $set: { "meetJoins.$.status": "verified_left", "meetJoins.$.verifiedLeftAt": now } }, { timestamps: false });

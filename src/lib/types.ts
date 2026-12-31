@@ -95,7 +95,7 @@ export interface WatchDoc { _id: string; user: Id; seen: number[]; length: numbe
 export interface ClassPlanDoc { _id: Id; key: string; name: string; days: PlanDayDoc[] }
 
 /** `_id` starts with the owner's id, so the built-in index finds one person's work and no new one is needed. */
-export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; /** The writer's own clock at that version, in a live class. */ rev?: number; /** The last practice check, for that version of the code. */ review?: Review | null; createdAt: Date; updatedAt: Date }
+export interface LabDoc { _id: string; title: string; lang: string; files: { name: string; content: string }[]; task: string; seconds: number; runs: number; /** What the last run in a live class printed. */ out?: string; /** The writer's own clock at that version, in a live class. */ rev?: number; /** The last practice check, for that version of the code. */ review?: Review | null; /** Only a meeting guest's: when the database lets it go. */ goneAt?: Date; createdAt: Date; updatedAt: Date }
 /** A resume's words and what was said about it. The file itself is never kept. `_id` starts with the owner's id. */
 export interface ResumeDoc { _id: string; file: string; role: string; job: string; text: string; report: ResumeReport; createdAt: Date }
 /** One practice interview. `about` is the resume it asks from, kept only until it ends. `_id` starts with the owner's id. */
@@ -202,7 +202,9 @@ export interface MeetJoinRecord {
 export interface LiveSessionDoc {
   _id: Id; batch: Id; teacher: Id; title: string; status: "live" | "ended"; startedAt: Date;
   endedAt: Date | null; lastActivityAt: Date; endReason: string; /** When it ends by itself, unless somebody is there before that. Classes from before this was kept have none. */ emptyAt?: Date;
-  attendance: { student: Id; joinedAt: Date }[]; createdAt: Date; updatedAt: Date;
+  attendance: { student: Id; joinedAt: Date; /** Only in a meeting, where people may have no account to read it from. */ name?: string }[]; createdAt: Date; updatedAt: Date;
+  /** A meeting that anybody with its link may enter. `batch` is then the meeting's id, and nothing in it counts as attendance. */
+  open?: boolean;
   meetingProvider?: "citadel" | "google-meet";
   /** The screen goes straight from the teacher's browser to each student's. Decided once, when the class starts, so everybody is on the same road. */
   direct?: boolean;
@@ -228,6 +230,12 @@ export interface AutoRollDoc {
 }
 /** Something said in a live class. _id is "session:message", so one class's messages are read without another index. */
 export interface LiveMessageDoc { _id: string; by: Id; name: string; staff: boolean; text: string; at: Date }
+/** A live class that belongs to no classroom. `code` is its link, and it stays the same however often the meeting is held. */
+export interface MeetingDoc {
+  _id: Id; code: string; title: string; /** Who runs it. */ teacherId: Id; /** Who made it: they may run it too. */ by: Id;
+  /** When it is planned for. Without one it can be started at any time. */ at: Date | null; /** More people than one teacher's internet can carry. */ large: boolean;
+  /** Taken away. Its link says so, and nobody can start it again. */ closedAt: Date | null; createdAt: Date; updatedAt: Date;
+}
 export interface LiveActivityDoc {
   _id: Id; session: Id; batch: Id; type: "mcq" | "practical"; language: string; question: string;
   options: { id: string; text: string }[]; correctAnswer: string; starterCode: string;
@@ -239,6 +247,7 @@ export interface LiveResponseDoc {
   changeCount: number; answerHistory: { from: string; to: string; changedAt: Date }[];
   submittedCode: string; testResults: TestResult[]; isCorrect: boolean; marksEarned: number;
   aiFeedback: string; timeTakenMs: number; submittedAt: Date; pendingReview?: boolean;
+  /** Given in a meeting, which counts for nobody's points or marks. */ open?: boolean;
 }
 
 export interface AnnouncementDoc {

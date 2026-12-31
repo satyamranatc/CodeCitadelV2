@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ASKS, voiceOf } from "@/lib/check-in";
+import { ASKS, SPOKEN, voiceOf } from "@/lib/check-in";
 
 /** A browser's player and voice, as far as she needs them. `no` is the reason it gives for not playing. */
 class Player {
@@ -52,7 +52,7 @@ test("a sound that comes too late stays unsaid, and one that never says it has e
   const v = await ready(); v.say(); await vi.advanceTimersByTimeAsync(3000); expect(heard).toEqual([false]); expect(Player.last.onplaying).toBeNull(); v.stop();
   heard = []; const w = await ready(); w.say(); await soon(); Player.last.onplaying!(); await vi.advanceTimersByTimeAsync(7000); expect(heard).toEqual([true, false]);
 });
-test("every question has its own file name, and no recording is left from words that have changed", () => {
-  const names = ASKS.map(voiceOf); expect(new Set(names).size).toBe(ASKS.length); for (const n of names) expect(n).toMatch(/^\/voice\/[a-z0-9-]+\.mp3$/);
+test("every line has its own file name, and no recording is left from words that have changed", () => {
+  const names = SPOKEN.map(voiceOf); expect(new Set(names).size).toBe(SPOKEN.length); for (const n of names) expect(n).toMatch(/^\/voice\/[a-z0-9-]+\.mp3$/);
   if (existsSync("public/voice")) for (const f of readdirSync("public/voice")) expect(names).toContain(`/voice/${f}`);
 });

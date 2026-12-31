@@ -5,7 +5,7 @@ const OPEN = [
   /^\/$/, /^\/(dashboard|classes|exams|community|news|practice|problems|roadmap|notes|learn|projects|leaderboard|results|timetable|career|communication|lectures|data-lab|javascript|react|settings|certificates|labs)$/,
   /^\/classes\/[a-f\d]{24}(\/(classwork|people|grades|syllabus|lectures))?$/, /^\/notes\/[\w-]+$/, /^\/(learn|course)\/[\w-]+$/, /^\/community\/(groups|activity)$/,
   // Management's lists. Never one student's page or one exam's report: those are about somebody's marks.
-  /^\/(attendance|share)$/, /^\/share\/(notes|courses|codes)$/, /^\/management\/(students|teachers|classrooms|exams|performance|reports)$/,
+  /^\/(attendance|share|meetings)$/, /^\/share\/(notes|courses|codes)$/, /^\/management\/(students|teachers|classrooms|exams|performance|reports)$/,
 ];
 export const mayRoam = (path: string) => OPEN.some((r) => r.test(path));
 

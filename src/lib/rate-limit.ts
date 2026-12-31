@@ -32,6 +32,8 @@ export const aiDay = (user: string, by = 1) => dayLimit("ai-day", user, AI_A_DAY
  * made for two Groq keys, which together give twice as many answers a day. With one key only, halve them.
  */
 export const NOTEBOOK_LOOKS = 5, NOTEBOOK_LOOKS_A_DAY = 20, QUIZ_MARKS_A_DAY = 40, REPORTS_A_DAY = 40, LIVE_MARKS_A_DAY = 40;
+/** For everybody in one meeting together: a guest who comes back under another name counts as somebody new. */
+export const MEETING_MARKS_A_DAY = 200;
 
 export async function clientIp() {
   const h = await headers();

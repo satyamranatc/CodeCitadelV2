@@ -37,14 +37,6 @@ export async function findClass(id: string, user: ReadyUser) {
   const isMember = batch.students.some((s) => String(s) === user.id), looking = !canTeach && !isMember && seesInstitute(user);
   return canTeach || isMember || looking ? { batch, canTeach, looking } : null;
 }
-/** For the live class screen, which asks often: only the membership fields, at most 20 seconds old. */
-export async function liveAccess(id: string, user: ReadyUser) {
-  if (!isValidObjectId(id)) throw new UserError("You're not a member of that class.");
-  const batch = await cached(`members:${id}`, 20_000, () => Batch.findById(id).select("teacherId students").lean<BatchDoc>().exec());
-  const canTeach = Boolean(batch) && (user.role === "admin" || (can(user, "classes:manage") && String(batch!.teacherId) === user.id));
-  if (!canTeach && !batch?.students.some((s) => String(s) === user.id)) throw new UserError("You're not a member of that class.");
-  return { canTeach };
-}
 const pageClass = cache(findClass);
 /** Remembered for one page view, because the class layout and the page inside it both ask. A page that management may read says so with `look`. */
 export async function classForPage(id: string, user: ReadyUser, look = false) {

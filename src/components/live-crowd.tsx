@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Tile } from "./live-call";
 import { Voice } from "./live-moments";
-import { Hand, Mic, MicOff, X } from "./icons";
+import { Bell, Hand, Mic, MicOff, X } from "./icons";
 import { Avatar, Badge, cx } from "./ui";
 
 /** Everybody in the video: a few faces and a number in the corner, and the whole class on a tap. Raised hands come first, in the order they went up. */
-export function Crowd({ tiles, canTeach, lower, mute }: { tiles: Tile[]; canTeach: boolean; lower: (id: string) => void; mute: (id: string) => void }) {
+export function Crowd({ tiles, canTeach, lower, mute, summon }: { tiles: Tile[]; canTeach: boolean; /** Lights up one student's screen. */ summon: (t: Tile) => void; lower: (id: string) => void; mute: (id: string) => void }) {
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -31,6 +31,7 @@ export function Crowd({ tiles, canTeach, lower, mute }: { tiles: Tile[]; canTeac
             {t.teacher && <Badge tone="brand">Teacher</Badge>}
             {t.hand > 0 && (canTeach ? <button type="button" title={`Lower ${t.name}’s hand`} onClick={() => lower(t.id)} className={cx(small, "text-warn")}><Hand aria-hidden /><span className="sr-only">Lower {t.name}’s hand</span></button> : <Hand className="size-4.5 shrink-0 text-warn" aria-label="Hand is up" />)}
             {t.speaking && <><Voice className="text-brand" /><span className="sr-only">Speaking</span></>}
+            {canTeach && !t.me && !t.teacher && <button type="button" title={`Call ${t.name}`} onClick={() => summon(t)} className={cx(small, "text-muted hover:text-brand")}><Bell aria-hidden /><span className="sr-only">Call {t.name}</span></button>}
             {t.mic ? canTeach && !t.me && !t.teacher ? <button type="button" title={`Mute ${t.name}`} onClick={() => mute(t.id)} className={cx(small, "text-brand")}><Mic aria-hidden /><span className="sr-only">Mute {t.name}</span></button> : <Mic className="size-4.5 shrink-0 text-brand" aria-label="Microphone on" /> : <MicOff className="size-4.5 shrink-0 text-muted/70" aria-label="Muted" />}
           </li>))}
         </ul>
