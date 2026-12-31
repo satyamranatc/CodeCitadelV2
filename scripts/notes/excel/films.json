@@ -1,0 +1,181 @@
+{
+"dollar": {"title": "The dollar sign", "line": "Why a formula breaks when you pull it down", "end": "What must stay gets a nail.", "scenes": [
+ {"shot": "fill-handle", "steps": [
+  {"say": "The first total is there. The other four rows are still empty."},
+  {"say": "Take the small square in the corner and pull it down.", "at": [377, 285]}]},
+ {"shot": "filled-down", "steps": [
+  {"say": "Five answers from one formula. Each row took its own price."}]},
+ {"show": {"rows": [["Item", "Total", "Tax", "Rate"], ["Atta", "480", "", "5%"], ["Rice", "325", "", ""], ["Dal", "280", "", ""]], "steps": [
+  {"say": "Now the tax. The rate stands in one single cell, D2.", "at": "C2", "look": ["D2"]},
+  {"say": "Total times rate. In the first row it is right.", "at": "C2", "type": "=B2*D2", "look": ["B2", "D2"]},
+  {"say": "Pull it down, and the others show 0.", "pull": ["C2", "C4"], "paint": {"C3": "bad", "C4": "bad"}},
+  {"say": "Look into C3. It asks for D3 now, and D3 is empty. The address has moved along.", "at": "C3", "bar": "=B3*D3", "look": ["B3", "D3"]},
+  {"say": "So go back and nail the rate: a dollar before the D and one before the 2. F4 writes both.", "at": "C2", "type": "=B2*$D$2", "look": ["B2", "D2"], "key": "F4"},
+  {"say": "Pull again. Now all rows look at the same cell.", "pull": ["C2", "C4"], "look": ["D2"], "paint": {"C2": "good", "C3": "good", "C4": "good"}},
+  {"say": "B3 has moved on, and $D$2 has stayed. That is all the dollar does.", "at": "C3", "bar": "=B3*$D$2", "look": ["B3", "D2"]}]}}]},
+"grades": {"title": "Grades with IF", "line": "Several answers, one formula", "end": "Highest limit first. The first yes wins.", "scenes": [
+ {"shot": "typing-if", "steps": [
+  {"say": "IF looks at one cell. Here it is the total of the three marks.", "at": [422, 277]},
+  {"say": "Question, comma, the answer for yes, comma, the answer for no.", "at": [630, 277]}]},
+ {"show": {"rows": [["Name", "Total", "Grade"], ["Asha", "253", ""], ["Chetan", "197", ""], ["Divya", "275", ""], ["Esha", "118", ""]], "steps": [
+  {"say": "We want A, B, C or Fail. So a new IF goes behind each no.", "at": "C2", "type": "=IF(B2>=240,\"A\",IF(B2>=180,\"B\",IF(B2>=120,\"C\",\"Fail\")))", "list": ["240 or more?  A", "180 or more?  B", "120 or more?  C", "None of them?  Fail"]},
+  {"say": "Asha has 253. The first question already says yes, and Excel stops there.", "at": "C2", "look": ["B2"], "list": ["*240 or more?  A", "180 or more?  B", "120 or more?  C", "None of them?  Fail"], "bar": "=IF(B2>=240,\"A\",IF(B2>=180,\"B\",IF(B2>=120,\"C\",\"Fail\")))"},
+  {"say": "Pull it down, and every row asks for itself.", "pull": ["C2", "C5"], "list": ["240 or more?  A", "180 or more?  B", "120 or more?  C", "None of them?  Fail"]},
+  {"say": "Chetan has 197. No to the first question, yes to the second: a B.", "at": "C3", "look": ["B3"], "bar": "=IF(B3>=240,\"A\",IF(B3>=180,\"B\",IF(B3>=120,\"C\",\"Fail\")))", "list": ["240 or more?  A", "*180 or more?  B", "120 or more?  C", "None of them?  Fail"]},
+  {"say": "Esha has 118. Three times no. So she lands at the very end.", "at": "C5", "look": ["B5"], "bar": "=IF(B5>=240,\"A\",IF(B5>=180,\"B\",IF(B5>=120,\"C\",\"Fail\")))", "list": ["240 or more?  A", "180 or more?  B", "120 or more?  C", "*None of them?  Fail"], "paint": {"C5": "bad"}},
+  {"say": "The wrong way round, Asha gets a C, because 253 is also more than 120.", "at": "C2", "type": "=IF(B2>=120,\"C\",IF(B2>=180,\"B\",IF(B2>=240,\"A\",\"Fail\")))", "paint": {"C2": "bad"}, "list": ["*120 or more?  C", "180 or more?  B", "240 or more?  A", "None of them?  Fail"]}]}}]},
+"sumifs": {"title": "SUMIFS", "line": "Add up, but only for one branch", "end": "What to add, where to look, what for.", "scenes": [
+ {"show": {"rows": [["Area", "Amount"], ["Rajwada", "380"], ["Palasia", "960"], ["Vijay Nagar", "285"], ["Palasia", "360"], ["Rajwada", "190"], ["Palasia", "240"], ["", ""]], "steps": [
+  {"say": "How much did Palasia sell? By hand, your finger runs down the names.", "run": {"over": "A2:A7", "hit": {"A3": "yes", "A5": "yes", "A7": "yes"}}},
+  {"say": "Beside each Palasia stands an amount. Those are the ones we need.", "keep": true, "paint": {"B3": "good", "B5": "good", "B7": "good"}},
+  {"say": "SUMIFS does exactly this: 960 and 360 and 240 make 1560.", "at": "B8", "type": "=SUMIFS(B2:B7,A2:A7,\"Palasia\")", "look": ["B2:B7", "A2:A7"]}]}},
+ {"shot": "typing-sumifs", "steps": [
+  {"say": "The same in our long list. First, what to add: the column Amount.", "at": [646, 367]},
+  {"say": "Second, where to look: the column Area.", "at": [200, 367]},
+  {"say": "Third, what for: the name in I2. It is a cell, so you can pull the formula down.", "at": [812, 267]}]},
+ {"shot": "sumifs-done", "steps": [
+  {"say": "6,320 for Palasia. Pull it down, and the other two branches have their sum as well."}]}]},
+"lookup": {"title": "Find it in another list", "line": "XLOOKUP, and the old VLOOKUP", "end": "What, where, bring back.", "scenes": [
+ {"show": {"rows": [["Item", "Category", "Price"], ["Atta", "Grocery", "240"], ["Rice", "Grocery", "65"], ["Dal", "Grocery", "140"], ["Tea", "Drinks", "120"], ["Soap", "Home", "35"]], "steps": [
+  {"say": "What does Tea cost? You run down the names until you find it.", "run": {"over": "A2:A5", "hit": {"A5": "found"}}},
+  {"say": "Then you go across to the price: 120. That is a lookup.", "keep": true, "paint": {"C5": "good"}, "at": "C5"}]}},
+ {"shot": "typing-xlookup", "steps": [
+  {"say": "XLOOKUP wants three things. What are you looking for? The word in F2.", "at": [505, 277]},
+  {"say": "Where should it run down? The names.", "at": [177, 354]},
+  {"say": "What should it bring back? The prices.", "at": [341, 354]}]},
+ {"shot": "xlookup-done", "steps": [
+  {"say": "120. Type another name in F2, and the price changes."}]},
+ {"shot": "typing-vlookup", "steps": [
+  {"say": "The old VLOOKUP takes the whole block. The names must stand in its first column.", "at": [177, 354]},
+  {"say": "The 3 means the third column of this block, counted from its left edge.", "at": [341, 354]},
+  {"say": "And FALSE at the end means: only an exact match. Never forget it.", "at": [780, 354]}]},
+ {"shot": "lookup-na", "steps": [
+  {"say": "Chai is not in the list. So both of them answer: not available.", "at": [505, 277]},
+  {"say": "This is no mistake in the formula. It is an honest answer.", "at": [587, 277], "ring": true}]}]},
+"index-match": {"title": "INDEX and MATCH", "line": "The pair that works in every Excel", "end": "MATCH finds the place. INDEX fetches.", "scenes": [
+ {"show": {"rows": [["Code", "Item", "", "Dal"], ["A101", "Atta", "Place", ""], ["A102", "Rice", "Code", ""], ["A103", "Dal", "", ""], ["B201", "Tea", "", ""]], "steps": [
+  {"say": "Which code does Dal have? The code stands to the left of the name. VLOOKUP can't go there."},
+  {"say": "MATCH asks: in which place of the list is Dal?", "at": "D2", "type": "=MATCH(D1,B2:B5,0)", "look": ["D1", "B2:B5"], "run": {"over": "B2:B4", "hit": {"B4": "third"}}},
+  {"say": "INDEX goes to the third place of the codes and brings back what is there.", "at": "D3", "type": "=INDEX(A2:A5,D2)", "look": ["A2:A5", "D2"]},
+  {"say": "Now one inside the other. MATCH moves into the place where INDEX wants the number.", "at": "D3", "type": "=INDEX(A2:A5,MATCH(D1,B2:B5,0))", "look": ["A2:A5", "D1", "B2:B5"], "paint": {"D3": "good"}}]}},
+ {"shot": "typing-index-match", "steps": [
+  {"say": "In real Excel. What do I want back? The codes.", "at": [95, 354]},
+  {"say": "Where do I look? In the names.", "at": [177, 354]},
+  {"say": "What am I looking for? The word in F2.", "at": [505, 277]}]},
+ {"shot": "index-match-done", "steps": [
+  {"say": "A103. It works to the left, to the right, and in every version of Excel."}]}]},
+"dropdown": {"title": "A drop-down list", "line": "So that nobody can type it wrong", "end": "Choosing is better than correcting.", "scenes": [
+ {"shot": "validation-allow", "steps": [
+  {"say": "Select the cells. Then Data tab, Data Validation. This box opens."},
+  {"say": "Under Allow it says Any value. Open that list.", "at": [834, 278]},
+  {"say": "Choose List.", "at": [444, 439]}]},
+ {"shot": "validation-list", "steps": [
+  {"say": "Write the choices with commas between them. Or select cells that hold them.", "at": [542, 449]},
+  {"say": "This tick makes the small arrow in the cell. Leave it on.", "at": [419, 596]},
+  {"say": "Apply, and it is done.", "at": [661, 686]}]},
+ {"shot": "dropdown-open", "steps": [
+  {"say": "Now a click on the arrow is enough. No typing, no spelling mistakes.", "at": [864, 415]}]},
+ {"shot": "dropdown-error", "steps": [
+  {"say": "Somebody types Bhopal all the same. Excel doesn't let it in."}]}]},
+"rule": {"title": "Colours that think", "line": "Your first conditional formatting", "end": "The rule asks. The colour answers.", "scenes": [
+ {"shot": "cf-menu", "steps": [
+  {"say": "Select the amounts, without the heading. Then open the Home tab."},
+  {"say": "In a narrow window, first open the three dots.", "at": [1173, 130]},
+  {"say": "There it is: Conditional Formatting.", "at": [1070, 389]},
+  {"say": "Highlight Cell Rules, and in there, Greater Than.", "at": [789, 436]}]},
+ {"shot": "cf-rule", "steps": [
+  {"say": "The rule: if the value of the cell is greater than ...", "at": [1140, 415]},
+  {"say": "... 1000. This is your limit.", "at": [926, 459]},
+  {"say": "Then paint it like this: green letters on pale green.", "at": [1058, 577]},
+  {"say": "Done.", "at": [1105, 758]}]},
+ {"shot": "cf-done", "steps": [
+  {"say": "Now your eye finds the big sales by itself. And if an amount changes, so does the colour."}]}]},
+"cleaning": {"title": "Washing a dirty list", "line": "Eight customers, seven problems", "end": "Text, numbers, dates, doubles, gaps.", "scenes": [
+ {"shot": "messy-wide", "steps": [
+  {"say": "This is how lists arrive. Let us see what is wrong."},
+  {"say": "Spaces in front of the name. You hardly notice them, but Excel does.", "at": [70, 277], "ring": true},
+  {"say": "One city, four spellings. For Excel that is more than one city.", "at": [188, 328], "ring": true},
+  {"say": "This amount stands on the left. So it is a word, and SUM leaves it out.", "at": [369, 277], "ring": true},
+  {"say": "And here is no amount at all. Not zero. Unknown.", "at": [382, 405], "ring": true}]},
+ {"shot": "proper-trim", "steps": [
+  {"say": "First the text. TRIM takes the spaces away, PROPER makes the capitals right.", "at": [400, 179]},
+  {"say": "Pull it down. The dirty names stay, the clean ones stand beside them.", "at": [640, 328]}]},
+ {"shot": "duplicates-box", "steps": [
+  {"say": "Then the doubles: Data tab, Remove Duplicates."},
+  {"say": "The first row holds headings. Keep this tick.", "at": [751, 328]},
+  {"say": "All columns ticked means: only rows that are equal everywhere are doubles.", "at": [350, 328]},
+  {"say": "Apply.", "at": [758, 579]}]},
+ {"shot": "duplicates-gone", "steps": [
+  {"say": "One double is gone, seven customers are left. Write that number down."}]}]},
+"first-chart": {"title": "Your first chart", "line": "Three clicks, and then the title", "end": "A good title is an answer.", "scenes": [
+ {"shot": "insert-tab", "steps": [
+  {"say": "Select the names and the numbers. Then open the Insert tab."},
+  {"say": "Columns are for comparing. That is what we want.", "at": [615, 131]},
+  {"say": "A line is for time. Days, months, years.", "at": [665, 131]}]},
+ {"shot": "column-chart", "steps": [
+  {"say": "There it is. It floats above the cells, and you can pull it anywhere."},
+  {"say": "A new tab called Chart has appeared. Everything about the chart is in there.", "at": [898, 81]},
+  {"say": "Chart Title says nothing. Click it and write the answer.", "at": [658, 332]}]},
+ {"show": {"rows": [["Area", "Sales"], ["Vijay Nagar", "16620"], ["Rajwada", "10585"], ["Palasia", "6320"]], "steps": [
+  {"say": "Sorted from big to small, and with a title that says what you should see.", "chart": {"kind": "column", "names": "A2:A4", "vals": "B2:B4", "hot": [0], "title": "Vijay Nagar brings half of our sales"}},
+  {"say": "And the chart is alive. Palasia sells more, and its column grows.", "at": "B4", "type": "12000", "chart": {"kind": "column", "names": "A2:A4", "vals": "B2:B4", "hot": [2], "title": "Palasia has caught up"}}]}}]},
+"pivot": {"title": "Your first PivotTable", "line": "Sixty sales become one small table", "end": "What, for each which?", "scenes": [
+ {"shot": "create-pivot", "steps": [
+  {"say": "Click into your list. Insert tab, PivotTable."},
+  {"say": "Excel has found the table Sales by itself.", "at": [696, 364]},
+  {"say": "Put it on a new sheet. That keeps things clean.", "at": [445, 438]},
+  {"say": "OK.", "at": [675, 552]}]},
+ {"shot": "pivot-empty", "steps": [
+  {"say": "On the right are your headings, and four empty boxes."},
+  {"say": "Rows is what stands down the side.", "at": [1125, 500]},
+  {"say": "Values is what gets added up.", "at": [1125, 687]}]},
+ {"shot": "pivot-area", "steps": [
+  {"say": "Amount for each Area. So tick Area. It goes into Rows.", "at": [797, 450]},
+  {"say": "Tick Amount. It goes into Values.", "at": [797, 652]},
+  {"say": "There is the answer, with the total below. Two ticks, no formula.", "at": [265, 348], "ring": true}]},
+ {"shot": "pivot-two-ways", "steps": [
+  {"say": "Pull Category into Columns, and the table opens in the second direction.", "at": [1125, 592]},
+  {"say": "Drinks in Rajwada: 4560. Every crossing answers one question.", "at": [274, 373], "ring": true}]}]},
+"slicer": {"title": "Slicers", "line": "Buttons for your report", "end": "Before you send it: clear all filters.", "scenes": [
+ {"shot": "insert-slicer", "steps": [
+  {"say": "Click into the PivotTable. Then Insert tab, Slicer."},
+  {"say": "Tick the field that should get buttons. Here it is Item.", "at": [477, 293]},
+  {"say": "OK.", "at": [629, 648]}]},
+ {"shot": "slicer-chart", "steps": [
+  {"say": "Eight buttons, all of them on. So table and chart show everything."}]},
+ {"shot": "slicer-atta", "steps": [
+  {"say": "One click on Atta. Only this button stays coloured.", "at": [1145, 329]},
+  {"say": "The table counts again: 12,720 for all of atta.", "at": [271, 424], "ring": true},
+  {"say": "The chart follows. Look at the numbers on its left: the scale has changed as well.", "at": [603, 366], "ring": true},
+  {"say": "The funnel with the cross brings everything back.", "at": [1241, 290]}]}]},
+"power-query": {"title": "Power Query", "line": "Clean once, then only press Refresh", "end": "The second time, let Excel do it.", "scenes": [
+ {"show": {"rows": [["Name", "City"], ["asha verma", "indore"], ["BILAL KHAN", "Indore"], ["divya rao", "bhopal"], ["Divya Rao", "Bhopal"], ["farhan ali", "UJJAIN"]], "steps": [
+  {"say": "A dirty list goes into Power Query. The first step is only: this is where it comes from.", "list": ["*Source"]},
+  {"say": "One click makes the first letters big. A second line appears in the list of steps.", "list": ["Source", "*Capitalized Each Word"], "set": {"A2": "Asha Verma", "A3": "Bilal Khan", "A4": "Divya Rao", "A6": "Farhan Ali", "B2": "Indore", "B4": "Bhopal", "B6": "Ujjain"}},
+  {"say": "Now Divya is there twice, and both rows are equal. Remove Duplicates takes one away.", "list": ["Source", "Capitalized Each Word", "*Removed Duplicates"], "cut": 5}]}},
+ {"show": {"rows": [["Name", "City"], ["Asha Verma", "Indore"], ["Bilal Khan", "Indore"], ["Divya Rao", "Bhopal"], ["Farhan Ali", "Ujjain"]], "steps": [
+  {"say": "Close and Load, and the clean table lands in your sheet. The old list is untouched.", "list": ["Source", "Capitalized Each Word", "Removed Duplicates"]},
+  {"say": "Next month a new customer comes in, as dirty as ever.", "set": {"A6": "GAURI JAIN", "B6": "indore"}, "paint": {"A6": "gold", "B6": "gold"}, "list": ["Source", "Capitalized Each Word", "Removed Duplicates"]},
+  {"say": "You press Refresh. All steps run again, one after the other, without you.", "key": "Refresh", "set": {"A6": "Gauri Jain", "B6": "Indore"}, "paint": {"A6": "good", "B6": "good"}, "list": ["*Source", "*Capitalized Each Word", "*Removed Duplicates"]}]}}]},
+"goal-seek": {"title": "Goal Seek", "line": "From the answer back to the question", "end": "You name the goal. Excel searches.", "scenes": [
+ {"show": {"plain": true, "rows": [["Loan", "50000"], ["Interest", "12%"], ["Months", "24"], ["Each month", ""]], "steps": [
+  {"say": "A loan of 50,000 at 12 percent for 24 months. What do you pay each month?", "at": "B4", "type": "=PMT(B2/12,B3,-B1)", "look": ["B2", "B3", "B1"]},
+  {"say": "2,354 is too much. You can pay 2,000. How big may the loan be?", "at": "B4", "bar": "=PMT(B2/12,B3,-B1)", "paint": {"B4": "bad"}, "tag": {"B4": "goal: 2000"}},
+  {"say": "You could try. 40,000 is too little, the payment falls below 2,000.", "at": "B1", "type": "40000", "keep": true, "paint": {"B1": "gold", "B4": "soft"}},
+  {"say": "45,000 is too much again.", "at": "B1", "type": "45000", "keep": true, "paint": {"B4": "bad"}},
+  {"say": "Goal Seek does the same, only faster: too much, too little, closer and closer.", "at": "B1", "type": "42500", "keep": true, "paint": {"B4": "soft"}},
+  {"say": "42,487. With this loan you pay your 2,000 each month.", "at": "B1", "type": "42486.77", "keep": true, "paint": {"B4": "good", "B1": "good"}}]}}]},
+"dashboard": {"title": "A dashboard in five minutes", "line": "One page that answers a question", "end": "The best chart is the one you left out.", "scenes": [
+ {"shot": "project-pivot", "steps": [
+  {"say": "It begins with a PivotTable. Branch goes into Rows.", "at": [810, 666]},
+  {"say": "Paid and Profit go into Values.", "at": [810, 707]},
+  {"say": "Now three branches have their money and their profit side by side.", "at": [389, 379], "ring": true}]},
+ {"shot": "dashboard", "steps": [
+  {"say": "Add a chart and a slicer, and the page is nearly done."},
+  {"say": "The title says what it is, and for which time.", "at": [190, 251], "ring": true},
+  {"say": "The title of the chart says the message, not the topic.", "at": [771, 302], "ring": true},
+  {"say": "Take away the gridlines on the View tab. See how calm the page is.", "at": [455, 134]}]},
+ {"shot": "dashboard-bags", "steps": [
+  {"say": "The slicer lets the reader ask. A click on Bags ...", "at": [182, 496]},
+  {"say": "... and both the table and the chart answer for bags only.", "at": [274, 405], "ring": true}]}]}
+}

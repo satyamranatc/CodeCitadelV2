@@ -80,6 +80,6 @@ export function fileCard(line: string, chapter: string): FileCard {
 }
 /** The film maker writes down how long each film became. */
 export function film(name: string): FilmData {
-  const made = (JSON.parse(readFileSync("scripts/notes/excel/films/made.json", "utf8")) as Record<string, { w: number; h: number; seconds: number; steps: string[] }>)[name]; if (!made || !existsSync(`${folder}/films/${name}.mp4`)) throw new Error(`there is no film called ${name}: npx tsx scripts/notes/film.ts ${name}`);
+  const made = (JSON.parse(readFileSync("scripts/notes/excel/films-made.json", "utf8")) as Record<string, { w: number; h: number; seconds: number; steps: string[] }>)[name]; if (!made || !existsSync(`${folder}/films/${name}.mp4`)) throw new Error(`there is no film called ${name}: npx tsx scripts/notes/film/make.ts ${name}`);
   return { src: `/notes/excel/films/${name}.mp4`, poster: `/notes/excel/films/${name}.webp`, ...made };
 }

@@ -1,0 +1,236 @@
+{
+ "dollar": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 55,
+  "steps": [
+   "The first total is there. The other four rows are still empty.",
+   "Take the small square in the corner and pull it down.",
+   "Five answers from one formula. Each row took its own price.",
+   "Now the tax. The rate stands in one single cell, D2.",
+   "Total times rate. In the first row it is right.",
+   "Pull it down, and the others show 0.",
+   "Look into C3. It asks for D3 now, and D3 is empty. The address has moved along.",
+   "So go back and nail the rate: a dollar before the D and one before the 2. F4 writes both.",
+   "Pull again. Now all rows look at the same cell.",
+   "B3 has moved on, and $D$2 has stayed. That is all the dollar does."
+  ],
+  "of": "b2a08e8168"
+ },
+ "grades": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 47,
+  "steps": [
+   "IF looks at one cell. Here it is the total of the three marks.",
+   "Question, comma, the answer for yes, comma, the answer for no.",
+   "We want A, B, C or Fail. So a new IF goes behind each no.",
+   "Asha has 253. The first question already says yes, and Excel stops there.",
+   "Pull it down, and every row asks for itself.",
+   "Chetan has 197. No to the first question, yes to the second: a B.",
+   "Esha has 118. Three times no. So she lands at the very end.",
+   "The wrong way round, Asha gets a C, because 253 is also more than 120."
+  ],
+  "of": "2068569c0e"
+ },
+ "sumifs": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 42,
+  "steps": [
+   "How much did Palasia sell? By hand, your finger runs down the names.",
+   "Beside each Palasia stands an amount. Those are the ones we need.",
+   "SUMIFS does exactly this: 960 and 360 and 240 make 1560.",
+   "The same in our long list. First, what to add: the column Amount.",
+   "Second, where to look: the column Area.",
+   "Third, what for: the name in I2. It is a cell, so you can pull the formula down.",
+   "6,320 for Palasia. Pull it down, and the other two branches have their sum as well."
+  ],
+  "of": "b8c838194e"
+ },
+ "lookup": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 60,
+  "steps": [
+   "What does Tea cost? You run down the names until you find it.",
+   "Then you go across to the price: 120. That is a lookup.",
+   "XLOOKUP wants three things. What are you looking for? The word in F2.",
+   "Where should it run down? The names.",
+   "What should it bring back? The prices.",
+   "120. Type another name in F2, and the price changes.",
+   "The old VLOOKUP takes the whole block. The names must stand in its first column.",
+   "The 3 means the third column of this block, counted from its left edge.",
+   "And FALSE at the end means: only an exact match. Never forget it.",
+   "Chai is not in the list. So both of them answer: not available.",
+   "This is no mistake in the formula. It is an honest answer."
+  ],
+  "of": "a4e412aeb9"
+ },
+ "index-match": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 46,
+  "steps": [
+   "Which code does Dal have? The code stands to the left of the name. VLOOKUP can’t go there.",
+   "MATCH asks: in which place of the list is Dal?",
+   "INDEX goes to the third place of the codes and brings back what is there.",
+   "Now one inside the other. MATCH moves into the place where INDEX wants the number.",
+   "In real Excel. What do I want back? The codes.",
+   "Where do I look? In the names.",
+   "What am I looking for? The word in F2.",
+   "A103. It works to the left, to the right, and in every version of Excel."
+  ],
+  "of": "a73279b006"
+ },
+ "dropdown": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 41,
+  "steps": [
+   "Select the cells. Then Data tab, Data Validation. This box opens.",
+   "Under Allow it says Any value. Open that list.",
+   "Choose List.",
+   "Write the choices with commas between them. Or select cells that hold them.",
+   "This tick makes the small arrow in the cell. Leave it on.",
+   "Apply, and it is done.",
+   "Now a click on the arrow is enough. No typing, no spelling mistakes.",
+   "Somebody types Bhopal all the same. Excel doesn’t let it in."
+  ],
+  "of": "cdfd86dc0d"
+ },
+ "rule": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 44,
+  "steps": [
+   "Select the amounts, without the heading. Then open the Home tab.",
+   "In a narrow window, first open the three dots.",
+   "There it is: Conditional Formatting.",
+   "Highlight Cell Rules, and in there, Greater Than.",
+   "The rule: if the value of the cell is greater than ...",
+   "... 1000. This is your limit.",
+   "Then paint it like this: green letters on pale green.",
+   "Done.",
+   "Now your eye finds the big sales by itself. And if an amount changes, so does the colour."
+  ],
+  "of": "9bf6418bb3"
+ },
+ "cleaning": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 63,
+  "steps": [
+   "This is how lists arrive. Let us see what is wrong.",
+   "Spaces in front of the name. You hardly notice them, but Excel does.",
+   "One city, four spellings. For Excel that is more than one city.",
+   "This amount stands on the left. So it is a word, and SUM leaves it out.",
+   "And here is no amount at all. Not zero. Unknown.",
+   "First the text. TRIM takes the spaces away, PROPER makes the capitals right.",
+   "Pull it down. The dirty names stay, the clean ones stand beside them.",
+   "Then the doubles: Data tab, Remove Duplicates.",
+   "The first row holds headings. Keep this tick.",
+   "All columns ticked means: only rows that are equal everywhere are doubles.",
+   "Apply.",
+   "One double is gone, seven customers are left. Write that number down."
+  ],
+  "of": "87135ed931"
+ },
+ "first-chart": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 45,
+  "steps": [
+   "Select the names and the numbers. Then open the Insert tab.",
+   "Columns are for comparing. That is what we want.",
+   "A line is for time. Days, months, years.",
+   "There it is. It floats above the cells, and you can pull it anywhere.",
+   "A new tab called Chart has appeared. Everything about the chart is in there.",
+   "Chart Title says nothing. Click it and write the answer.",
+   "Sorted from big to small, and with a title that says what you should see.",
+   "And the chart is alive. Palasia sells more, and its column grows."
+  ],
+  "of": "1304eff0ab"
+ },
+ "pivot": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 53,
+  "steps": [
+   "Click into your list. Insert tab, PivotTable.",
+   "Excel has found the table Sales by itself.",
+   "Put it on a new sheet. That keeps things clean.",
+   "OK.",
+   "On the right are your headings, and four empty boxes.",
+   "Rows is what stands down the side.",
+   "Values is what gets added up.",
+   "Amount for each Area. So tick Area. It goes into Rows.",
+   "Tick Amount. It goes into Values.",
+   "There is the answer, with the total below. Two ticks, no formula.",
+   "Pull Category into Columns, and the table opens in the second direction.",
+   "Drinks in Rajwada: 4560. Every crossing answers one question."
+  ],
+  "of": "b95d4b7141"
+ },
+ "slicer": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 41,
+  "steps": [
+   "Click into the PivotTable. Then Insert tab, Slicer.",
+   "Tick the field that should get buttons. Here it is Item.",
+   "OK.",
+   "Eight buttons, all of them on. So table and chart show everything.",
+   "One click on Atta. Only this button stays coloured.",
+   "The table counts again: 12,720 for all of atta.",
+   "The chart follows. Look at the numbers on its left: the scale has changed as well.",
+   "The funnel with the cross brings everything back."
+  ],
+  "of": "a57ad67c9f"
+ },
+ "power-query": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 39,
+  "steps": [
+   "A dirty list goes into Power Query. The first step is only: this is where it comes from.",
+   "One click makes the first letters big. A second line appears in the list of steps.",
+   "Now Divya is there twice, and both rows are equal. Remove Duplicates takes one away.",
+   "Close and Load, and the clean table lands in your sheet. The old list is untouched.",
+   "Next month a new customer comes in, as dirty as ever.",
+   "You press Refresh. All steps run again, one after the other, without you."
+  ],
+  "of": "2acff3bb4f"
+ },
+ "goal-seek": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 34,
+  "steps": [
+   "A loan of 50,000 at 12 percent for 24 months. What do you pay each month?",
+   "2,354 is too much. You can pay 2,000. How big may the loan be?",
+   "You could try. 40,000 is too little, the payment falls below 2,000.",
+   "45,000 is too much again.",
+   "Goal Seek does the same, only faster: too much, too little, closer and closer.",
+   "42,487. With this loan you pay your 2,000 each month."
+  ],
+  "of": "a1364c0f0a"
+ },
+ "dashboard": {
+  "w": 1280,
+  "h": 960,
+  "seconds": 48,
+  "steps": [
+   "It begins with a PivotTable. Branch goes into Rows.",
+   "Paid and Profit go into Values.",
+   "Now three branches have their money and their profit side by side.",
+   "Add a chart and a slicer, and the page is nearly done.",
+   "The title says what it is, and for which time.",
+   "The title of the chart says the message, not the topic.",
+   "Take away the gridlines on the View tab. See how calm the page is.",
+   "The slicer lets the reader ask. A click on Bags ...",
+   "... and both the table and the chart answer for bags only."
+  ],
+  "of": "ed575b4da2"
+ }
+}

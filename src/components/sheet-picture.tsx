@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { cellAt, letters, placeOf } from "@/lib/sheet";
 import { type Beat, cellsIn, ease, numberOf, plan, type Show, type ShowChart, type State } from "@/lib/sheet-show";
 
@@ -34,7 +34,7 @@ function Chart({ now, then, p, y }: { now: State; then: State; p: number; y: num
 
 /** One moment of a moving sheet. 360 wide, the size of a phone. */
 export function SheetPicture({ show, ms, planned = plan(show), className }: { show: Show; ms: number; planned?: ReturnType<typeof plan>; className?: string }) {
-  const { beats, rows, cols } = planned, b: Beat = [...beats].reverse().find((x) => ms >= x.from) ?? beats[0]!, u = ms - b.from, { step, before: A, after: Z } = b;
+  const clip = useId(), { beats, rows, cols } = planned, b: Beat = [...beats].reverse().find((x) => ms >= x.from) ?? beats[0]!, u = ms - b.from, { step, before: A, after: Z } = b;
   const tMove = ease(u / (b.move || 1)), tRun = b.run ? (u - b.move) / b.run : 1, tType = b.type ? (u - b.move - b.run) / b.type : 1, start = b.move + b.run + b.type, tAct = b.act ? ease((u - start) / b.act) : u >= start ? 1 : 0, moving = b.move ? tMove : 1;
   // How wide each column has to be for the longest thing that is ever in it.
   const texts = Array.from({ length: cols }, (_, c) => Math.max(26, ...[beats[0]!.before, ...beats.map((x) => x.after)].flatMap((s) => s.cells.map((r) => wide(r[c] ?? "") + 13)))), sum = (l: number[]) => l.reduce((x, y) => x + y, 0), share = show.cols ?? texts, width = share.map((x) => (x / sum(share)) * (W - GUTTER - 2)), X = (c: number) => GUTTER + sum(width.slice(0, c)), size = Math.min(12.5, 12.5 * Math.min(1, ...width.map((w, i) => w / (texts[i]! - 5))));
@@ -62,8 +62,8 @@ export function SheetPicture({ show, ms, planned = plan(show), className }: { sh
     <svg viewBox={`0 0 ${W} ${high}`} role="img" aria-label={`A sheet with ${show.rows[0]!.filter(Boolean).join(", ")}. The steps are written below it.`} className={className ?? "mx-auto block w-full max-w-[34rem]"}>
       {hasBar && <g><rect x={1} y={1} width={W - 2} height={BAR - 9} rx={5} className="fill-sunken stroke-line" /><text x={9} y={15.5} fontSize={11.5} fontStyle="italic" className="fill-muted">fx</text><text x={27} y={15.5} fontSize={(step.type ?? Z.bar).length > 46 ? 9.4 : 11.8} className="fill-ink" style={{ fontFamily: "var(--font-mono, ui-monospace, monospace)", whiteSpace: "pre" }}>{step.type ? (u >= b.move + b.run ? typing : "") : Z.bar}</text></g>}
       {Array.from({ length: cols }, (_, c) => <g key={c}><rect x={X(c)} y={y0 - TOP} width={width[c]} height={TOP} className="fill-sunken stroke-line" strokeWidth={0.8} /><text x={X(c) + width[c]! / 2} y={y0 - 5} fontSize={10.5} textAnchor="middle" className="fill-muted">{letters(c + 1)}</text></g>)}
-      <clipPath id="rows"><rect x={0} y={y0 - 1} width={W} height={rows * H + 3} /></clipPath>
-      <g clipPath="url(#rows)">
+      <clipPath id={clip}><rect x={0} y={y0 - 1} width={W} height={rows * H + 3} /></clipPath>
+      <g clipPath={`url(#${clip})`}>
         {Array.from({ length: Math.max(A.cells.length, Z.cells.length) }, (_, r) => {
           const gone = r >= Z.cells.length, hide = Z.hidden.includes(r + 1), hid = A.hidden.includes(r + 1), seen = gone ? 1 - tAct : hide && !hid ? 1 - tAct : hid && !hide ? tAct : hide ? 0 : step.insert === r + 1 ? tAct : 1; if (!seen) return null; const y = gone ? y0 + (pa[r] ?? 0) : rowY(r);
           return <g key={r} opacity={seen}><rect x={0} y={y} width={GUTTER} height={H} className="fill-sunken stroke-line" strokeWidth={0.8} /><text x={GUTTER / 2} y={y + 16.5} fontSize={10.5} textAnchor="middle" className={Z.hidden.length ? "fill-[#2563eb] dark:fill-[#93c5fd]" : "fill-muted"}>{r + 1}</text>
