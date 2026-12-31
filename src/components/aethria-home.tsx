@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dayKey } from "@/lib/format";
 import { useCall } from "./aethria-call";
+import { isNeeded } from "./aethria-walk";
 import { useLiveDock } from "./live-dock-store";
 import { FRESH, mayRoam, nextVisit, type Memory } from "@/lib/roam";
 
@@ -30,7 +31,7 @@ export function AethriaHome() {
     const used = () => { touched = Date.now(); };
     const plan = () => { const ms = nextVisit(recall(), Date.now(), dayKey(new Date()), Math.random()); if (ms !== null) timer = window.setTimeout(ask, ms); };
     // Never in the middle of a scroll, a click or a sentence. It asks again a little later.
-    const ask = () => { if (isBusy() || Date.now() - touched < 2500) timer = window.setTimeout(ask, 4000 + Math.random() * 4000); else setOut(path); };
+    const ask = () => { if (isBusy() || isNeeded() || Date.now() - touched < 2500) timer = window.setTimeout(ask, 4000 + Math.random() * 4000); else setOut(path); };
     const call = (e: KeyboardEvent) => { used(); if (typing(e.target) || e.key.length !== 1) return; spelled = (spelled + e.key.toLowerCase()).slice(-7); if (spelled === "aethria") { spelled = ""; clearTimeout(timer); setOut(path); } };
     if (!out) plan();
     const quiet = { passive: true } as const;

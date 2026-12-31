@@ -48,6 +48,9 @@ export const FUNNY = [
 
 /** On a home page the title already says good morning. */
 export const WELCOME = ["Namaste, {you}! So good to see you.", "There you are, {you}! I kept your seat warm.", "Welcome back, {you}! I missed you.", "Look who’s here! Hello, {you}."] as const;
+/** While her seat is empty, and when she is on it again. */
+export const GONE = ["Just stretching my legs, {you}. Back soon!", "Gone for a walk. Can you find me?", "I heard a noise on this page. Let me check!", "Somebody has to test these cards, {you}."] as const;
+export const BACK = ["I’m back! Did you miss me, {you}?", "What a walk! Chai, please.", "Back in my seat. Nobody saw anything.", "All cards checked, {you}. Most survived."] as const;
 const greetingAt = (hour: number) => (hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : hour < 22 ? "Good evening" : "Up late");
 export const hello = (hour: number, you: string) => { const g = greetingAt(hour); return `${g}${you && `, ${you}`}${hour < 5 || hour >= 22 ? "?" : "!"}`; };
 

@@ -12,6 +12,7 @@ import { INSTAGRAM } from "@/lib/site";
 import { isBusy, recall, remember } from "./aethria-home";
 import type { Reminder } from "@/server/pick-reminder";
 import { AethriaBody, type Mood } from "./aethria-mascot";
+import { setHome, walking } from "./aethria-walk";
 import { openWardrobe } from "./aethria-wardrobe";
 import { aboutYou, NOBODY } from "./aethria-you";
 import { noteFollow, recallFollow } from "./follow-memory";
@@ -52,6 +53,8 @@ function findPerches(size: number, most = 7): Perch[] {
   for (const el of all.map((e) => [Math.random(), e] as const).sort((a, b) => a[0] - b[0]).slice(0, 90).map(([, e]) => e)) {
     const r = el.getBoundingClientRect();
     if (r.width < 56 || r.height < 24 || r.top < top + h || r.top > innerHeight - low || r.right > innerWidth + 2 || r.left < 0 || el.closest(".sticky, .fixed, [aria-hidden='true'], details:not([open])")) continue;
+    // Her own desk may be stood on, but not what is on it: those buttons call her home.
+    if (el.parentElement?.closest("[data-desk]")) continue;
     // Only something with an edge of its own is worth standing on. Floating on plain text looks like a mistake.
     const s = getComputedStyle(el), kind = el.matches("img") ? "picture" : /^H[23]$/.test(el.tagName) ? "words" : el.matches("a, button") && r.height < 64 ? "button" : "card";
     if (kind !== "words" && kind !== "picture" && !parseFloat(s.borderTopWidth) && /rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor)) continue;
@@ -94,8 +97,24 @@ async function maySayFollow(path: string) {
 }
 type Answer = keyof typeof THANKS;
 const ASK_WIDTH = 256, ASK_ROOM = 235, QUOTE_WIDTH = 272;
-/** The logo is where it lives. */
-const home = () => { for (const el of document.querySelectorAll("svg[aria-label='CodeCitadel']")) { const r = el.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.top < innerHeight && r.left >= 0) return { el, x: r.left + r.width * 0.55 + scrollX, y: r.top + r.height / 2 + scrollY }; } return null; };
+/** What she has done to a card, drawn over it. The card itself is never touched, and it is always whole again when she leaves. `step` is how far it has gone. */
+interface Mess { kind: "crack" | "bite"; step: number; x: number; y: number; card: { x: number; y: number; w: number; h: number; round: string }; /** The colour behind the card, which shows where a piece is missing. */ under: string }
+const CRACKS: [step: number, line: string][] = [[1, "M90 0l-7 14 9 9-12 17"], [1, "M90 0l16 11 5 15 17 7"], [2, "M80 40l5 13-13 15 3 18"], [2, "M83 14L64 21l-9 14-21 5"], [2, "M111 26l-4 17 13 13-3 21"], [2, "M106 11l27-4 18 9"]];
+function MessOnCard({ of: { kind, step, x, y, card, under } }: { of: Mess }) {
+  if (kind === "bite") return <div className="absolute h-[15px] w-[62px] overflow-hidden" style={{ left: x - 31, top: y }}>{[0, 1, 2].map((i) => <span key={i} className="absolute rounded-full border border-line-strong transition-[scale] duration-150" style={{ left: i * 18 + 1, top: i === 1 ? -14 : -12, width: i === 1 ? 28 : 24, height: i === 1 ? 28 : 24, background: under, scale: step > i ? "1" : "0" }} />)}</div>;
+  return (
+    <div className="absolute overflow-hidden" style={{ left: card.x, top: card.y, width: card.w, height: card.h, borderRadius: card.round }}>
+      <svg viewBox="0 0 180 90" width="180" height="90" fill="none" className="absolute top-0 text-ink" style={{ left: x - card.x - 90 }}>
+        {CRACKS.map(([from, d]) => <path key={d} d={d} pathLength={1} stroke="currentColor" strokeWidth={from === 1 ? 2 : 1.4} strokeLinejoin="round" strokeDasharray="1" className="transition-[stroke-dashoffset,opacity] duration-200" style={{ strokeDashoffset: step >= from ? 0 : 1, opacity: step < from ? 0 : step > 2 ? 0 : 0.5 }} />)}
+        {step === 3 && <g className="origin-center animate-[pop_200ms_ease-out]" transform="rotate(-14 90 20)"><rect x="66" y="13" width="48" height="16" rx="8" fill="#f1c7a0" stroke="#d9a577" /><rect x="81" y="13" width="18" height="16" fill="#e6b388" />{[86, 90, 94].flatMap((cx) => [18, 24].map((cy) => <circle key={`${cx}${cy}`} cx={cx} cy={cy} r="1" fill="#b98352" />))}</g>}
+      </svg>
+    </div>
+  );
+}
+/** Her seat at the desk of a home page, while it can be seen. */
+const seat = () => { const el = document.querySelector("[data-seat]"), r = el?.getBoundingClientRect(); return el && r && r.width && r.bottom > 60 && r.top < innerHeight - 40 ? { el, x: r.left + r.width / 2 + scrollX, y: r.top + r.height * 0.55 + scrollY } : null; };
+/** Everywhere else the logo is where it lives. */
+const home = () => { const at = seat(); if (at) return at; for (const el of document.querySelectorAll("svg[aria-label='CodeCitadel']")) { const r = el.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.top < innerHeight && r.left >= 0) return { el, x: r.left + r.width * 0.55 + scrollX, y: r.top + r.height / 2 + scrollY }; } return null; };
 
 /**
  * One visit of Aethria to the page: it comes out of the logo as a star or from behind a card, plays with what is there and goes home.
@@ -103,7 +122,7 @@ const home = () => { for (const el of document.querySelectorAll("svg[aria-label=
  * hears about a new face. It gives way at once when somebody scrolls far, types, opens something or needs what it stands on.
  */
 export default function AethriaRoams({ path, onHome }: { path: string; onHome: () => void }) {
-  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [below, setBelow] = useState(false), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left"), [ask, setAsk] = useState<{ words: string; low: boolean; left: number } | null>(null), [quote, setQuote] = useState<{ what: Quote; low: boolean; left: number } | null>(null);
+  const [mood, setMood] = useState<Mood>("fly"), [line, setLine] = useState(""), [below, setBelow] = useState(false), [tip, setTip] = useState<(Reminder & { low: boolean }) | null>(null), [side, setSide] = useState<"left" | "right">("left"), [ask, setAsk] = useState<{ words: string; low: boolean; left: number } | null>(null), [quote, setQuote] = useState<{ what: Quote; low: boolean; left: number } | null>(null), [mess, setMess] = useState<Mess | null>(null);
   const mover = useRef<HTMLDivElement>(null), rise = useRef<HTMLDivElement>(null), star = useRef<SVGSVGElement>(null), trail = useRef<HTMLDivElement>(null), done = useRef(onHome), poke = useRef<() => void>(() => {}), away = useRef<() => void>(() => {}), reading = useRef(false), answer = useRef<(a: Answer) => void>(() => {});
   useEffect(() => { done.current = onHome; });
   useEffect(() => {
@@ -161,7 +180,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     const near = (list: Perch[]) => [...list].sort((a, b) => Math.hypot(a.x - at!.x, a.y - at!.y) - Math.hypot(b.x - at!.x, b.y - at!.y));
     async function goHome(quick = false) {
       if (leaving) return; leaving = true; setLine("");
-      const h = !quick && Math.random() < 0.6 ? home() : null;
+      const h = !quick && (seat() ?? (Math.random() < 0.6 ? home() : null));
       if (!h || !at) return duck();
       look("love"); await nap(500);
       await play(R, [{ transform: still }, { transform: "translateY(-10px) scale(0.1) rotate(200deg)" }], { duration: 300, easing: "ease-in" }); M.style.opacity = "0";
@@ -196,6 +215,16 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       } finally { S.style.opacity = "0"; M.inert = false; }
       await popUp(back);
     }
+    /** A card with room for some mischief: the one it stands on, or the nearest other one. Never one somebody is pointing at, and never one with bad news on it, such as low marks. */
+    async function toCard(places: Perch[]) {
+      const ok = (p: Perch) => p.kind === "card" && p.el.offsetWidth >= 190 && p.el.offsetHeight >= 64 && !p.el.matches(":hover") && !p.el.querySelector(".text-danger"), p = ok(at!) ? at! : near(places).find(ok);
+      if (p && p !== at) { await jump(p); await nap(300); }
+      return p ?? null;
+    }
+    const spoil = (p: Perch, kind: Mess["kind"], x = p.x): Mess => {
+      const r = p.el.getBoundingClientRect(); let behindIt = p.el.parentElement; while (behindIt && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(behindIt).backgroundColor)) behindIt = behindIt.parentElement;
+      return { kind, step: 0, x, y: p.y, card: { x: r.left + scrollX, y: p.y, w: r.width, h: r.height, round: getComputedStyle(p.el).borderRadius }, under: behindIt ? getComputedStyle(behindIt).backgroundColor : "transparent" };
+    };
     /** One scene. False when it has already left. */
     async function perform(scene: Scene, places: Perch[], lines: string[]) {
       const chat = () => { if (Math.random() < 0.7) talk(pick(pick([lines, lines, CHEER, FUNNY, me.jokes.length ? me.jokes : lines])), 4200); };
@@ -255,6 +284,30 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
           for (let beat = 0; beat < 4; beat++) { all.forEach((p, i) => { const el = whole(p), d = tilt(el.offsetWidth, 4) * ((i + beat) % 2 ? 1 : -1); toy(el, [{ rotate: "0deg", translate: "0 0" }, { rotate: `${d}deg`, translate: "0 -3px" }, { rotate: "0deg", translate: "0 0" }], 700); }); await nap(800); }
           await act("cheer", lasts("cheer")); break;
         }
+        case "smash": {
+          const p = await toCard(places); if (!p) { talk(pick(REACTS.hulk)); await act("hulk", lasts("hulk")); break; }
+          const m = spoil(p, "crack"), lean = tilt(p.el.offsetWidth, 3) * (Math.random() < 0.5 ? -1 : 1), hit = [{ translate: "0 0" }, { translate: "0 5px" }, { translate: "0 -2px" }, { translate: "0 0" }];
+          setMess(m); talk(pick(["AETHRIA SMASH!", "This card looked at me. AETHRIA SMASH!", "Stand back, {you}. Strength test!"]), 2600); look("hulk"); await nap(1520); setMess({ ...m, step: 1 }); toy(p.el, hit, 420); await nap(1120); setMess({ ...m, step: 2 });
+          // Now it hangs crooked, until it is mended.
+          toy(p.el, [{ rotate: "0deg", translate: "0 0" }, { rotate: `${lean}deg`, translate: "0 3px", offset: 0.05 }, { rotate: `${lean * 0.7}deg`, translate: "0 2px", offset: 0.09 }, { rotate: `${lean}deg`, translate: "0 3px", offset: 0.13 }, { rotate: `${lean}deg`, translate: "0 3px", offset: 0.95 }, { rotate: "0deg", translate: "0 0" }], 7600);
+          await nap(1360); talk(pick(["Oops. It was like that when I came.", "Was that one important?", "Uh oh. Is {you} looking?"].map((l) => (me.you ? l : l.replace("Is {you}", "Is anybody")))), 2600); await act("startled", 2300); talk("Wait. I can fix this.", 2000); await act("think", 1500);
+          for (let i = 0; i < 3; i++) await play(R, [{ transform: still }, { transform: "translateY(-12px) scale(0.96, 1.05)" }, { transform: "translateY(0) scale(1.08, 0.9)" }, { transform: still }], { duration: 340 });
+          setMess({ ...m, step: 3 }); talk(pick(["Good as new. Nobody saw that, {you}.", "Fixed! That will be one samosa.", "Stronger than before. Probably."]), 3000); await act("cool", 2700); setMess(null); break;
+        }
+        case "munch": {
+          const p = await toCard(places); if (!p) { talk(pick(REACTS.chai)); await act("chai", lasts("chai")); break; }
+          const r = p.el.getBoundingClientRect(), x = p.x - scrollX, right = x + size * 0.5 + 66 < r.right - 24, left = x - size * 0.5 - 66 > r.left + 24, way = right && (!left || Math.random() < 0.5) ? 1 : -1;
+          if (!right && !left) { await act("hop", 1100); chat(); break; }
+          const m = spoil(p, "bite", p.x + way * (size * 0.5 + 35)); setMess(m); talk("I missed lunch. This looks crunchy.", 2200); await act("think", 1600);
+          for (let i = 1; i <= 3; i++) { await play(R, [{ transform: still }, { transform: `translateX(${way * 9}px) rotate(${way * 26}deg)` }], { duration: 200, easing: "ease-in" }); setMess({ ...m, step: i }); bump(p, 0.6); await play(R, [{ transform: `translateX(${way * 9}px) rotate(${way * 26}deg)` }, { transform: still }], { duration: 220 }); await act("talk", 520); }
+          talk(pick(["Mmm. Tastes like CSS.", "Needs salt. And a border.", "Crunchy pixels! Best kind."]), 2400); await act("love", 2100); talk("Okay, okay. I’m putting it back.", 2200); await act("startled", 900);
+          for (let i = 2; i >= 0; i--) { setMess({ ...m, step: i }); bump(p, 0.5); await nap(280); } setMess(null); await act("shy", lasts("shy")); break;
+        }
+        case "heist": {
+          const p = (await toCard(places)) ?? at!, el = whole(p), way = p.x - scrollX > innerWidth / 2 ? -1 : 1, pull = `translateX(${way * 9}px) rotate(${way * -17}deg)`; talk(pick(["Shh. This one is coming home with me.", "Nobody will miss one small card."]), 2400); await act("wink", 1500);
+          for (let i = 0; i < 3; i++) { toy(el, [{ translate: "0 0" }, { translate: `${way * 9}px 0`, offset: 0.4 }, { translate: `${way * 7}px 0`, offset: 0.55 }, { translate: `${way * 9}px 0`, offset: 0.7 }, { translate: "0 0" }], 900); await play(R, [{ transform: still }, { transform: pull, offset: 0.4 }, { transform: pull, offset: 0.7 }, { transform: still }], { duration: 900 }); await nap(200); }
+          talk("It’s glued to the page!", 2000); await act("dizzy", 1800); talk("Fine. You keep it, {you}.", 2600); await act("shy", lasts("shy")); break;
+        }
         case "care": { const [m, words] = pick(careFor(hourInIndia())); talk(words, 4600); await act(m, lasts(m)); await nap(900); if (Math.random() < 0.5) { talk(pick(["Good. I feel looked after too.", "See? Much better already."])); await act("love", 1900); } break; }
         case "joke": { await act("read", 1700); talk(pick(me.jokes.length ? me.jokes : FUNNY), 5200); await act("talk", 1700); await nap(1500); await act("hop", 1100); if (Math.random() < 0.4) { talk("Thank you, I’m here all day."); await act("namaste", lasts("namaste")); } break; }
         case "quote": await recite(); break;
@@ -301,23 +354,25 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
       const room = size + (follow || scene === "quote" ? ASK_ROOM : 190), fits = (p: Perch) => Number(p.y - scrollY - ceiling >= room);
       if (what || follow || scene === "quote") places.sort((a, b) => fits(b) - fits(a));
       const lines = linesFor(path), first = places.shift()!, h = home();
-      const shy = scene === "peek" || scene === "seek";
-      if (!shy && h && Math.random() < 0.6) { logoSmiles(h); await nap(180); await comet(h, { x: first.x, y: first.y - size / 2 }); stand(first); look("fly"); await play(R, [{ transform: "scale(0.1) rotate(-160deg)" }, { transform: still }], { duration: 300, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" }); look("calm"); await landing(first); }
+      const shy = scene === "peek" || scene === "seek", seated = Boolean(h?.el.matches("[data-seat]"));
+      walking(true); if (seated && shy) await nap(700);
+      if (!shy && h && (seated || Math.random() < 0.6)) { logoSmiles(h); await nap(180); await comet(h, { x: first.x, y: first.y - size / 2 }); stand(first); look("fly"); await play(R, [{ transform: "scale(0.1) rotate(-160deg)" }, { transform: still }], { duration: 300, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" }); look("calm"); await landing(first); }
       else await popUp(first, shy ? 0.72 : 1);
       await nap(700);
       if (what) { await tell(what); await nap(500); return goHome(); }
       if (follow) { await invite(); await nap(500); return goHome(); }
       if (!(await perform(scene, places, lines))) return;
       // Often it isn't finished yet. The places are looked for again, because it stands somewhere else now.
-      const then = Math.random();
+      const then = Math.random(), done: Scene[] = [scene], encore = async () => { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), next = pick(WILD.filter((s) => !done.includes(s) && (more.length > 1 || ALONE.includes(s)))); done.push(next); await perform(next, more, lines); };
       if (scene !== "quote" && then < 0.35) { await nap(900); await recite(); }
-      else if (scene !== "greet" && then < 0.75) { await nap(900); const more = findPerches(size).filter((p) => p.el !== at!.el), wild = WILD.filter((s) => s !== scene && (more.length > 1 || ALONE.includes(s))); await perform(pick(wild), more, lines); }
+      else if (scene !== "greet" && then < 0.8) await encore();
+      if (Math.random() < 0.35) await encore();
       // While somebody plays with it, it stays.
       while (Date.now() - touchedAt < 6000 && touchedAt) await nap(500);
       await nap(700); await goHome();
     }
     /** Leaving early: out of the way in under half a second. */
-    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); setAsk(null); setQuote(null); S.style.opacity = "0"; look("startled"); const glass = hung !== null; if (!glass) behind(true); const end = glass ? M.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }) : R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
+    const flee = () => { if (leaving) return; leaving = true; stop.abort(); playing.forEach((a) => a.cancel()); setLine(""); setTip(null); setAsk(null); setQuote(null); setMess(null); S.style.opacity = "0"; look("startled"); const glass = hung !== null; if (!glass) behind(true); const end = glass ? M.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }) : R.animate([{ transform: still }, { transform: "translateY(-10px) scale(0.95, 1.08)", offset: 0.35 }, { transform: under }], { duration: 380, easing: "ease-in", fill: "forwards" }); end.finished.catch(() => {}).finally(() => done.current()); };
 
     poke.current = () => {
       if (chase) { chase = "caught"; return; }
@@ -328,6 +383,7 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     };
     away.current = () => { if (asking) noteFollow("later"); remember(sentHome(recall(), dayKey(new Date()))); flee(); };
 
+    setHome(flee);
     let frame = 0; const eyes = (e: PointerEvent) => {
       const t = e.target as Node | null;
       // Someone is reaching for the very button it stands on.
@@ -339,14 +395,17 @@ export default function AethriaRoams({ path, onHome }: { path: string; onHome: (
     const level = path === "/" ? onTilt((x, y) => { M.style.setProperty("--lx", `${(x * 3).toFixed(1)}px`); M.style.setProperty("--ly", `${(y * 3.4).toFixed(1)}px`); M.style.setProperty("--lean", `${(x * 16).toFixed(1)}deg`); }) : () => {};
     const press = (e: PointerEvent) => { if (!M.contains(e.target as Node)) { if (at?.el.contains(e.target as Node)) flee(); } }, key = (e: KeyboardEvent) => { if (e.key === "Escape" || isBusy()) flee(); };
     // The page can change under its feet: something opened, moved, or was scrolled away.
-    const guard = setInterval(() => { if (leaving) return; if (isBusy() || (hung !== null && Math.abs(scrollY - hung) > 40)) return flee(); if (!at) return; const r = at.el.getBoundingClientRect(), y = at.y - scrollY; if (!at.el.isConnected || Math.abs(r.top - y) > 7 || y < ceiling + size * 0.5 || y > innerHeight - 6) flee(); }, 350);
+    const guard = setInterval(() => { if (leaving) return; if (isBusy() || (hung !== null && Math.abs(scrollY - hung) > 40)) return flee(); if (!at) return; const r = at.el.getBoundingClientRect(), y = at.y - scrollY; if (!at.el.isConnected || Math.abs(r.top - y) > 7 || y < ceiling + size * 0.5 || y > innerHeight - 6) return flee();
+      // A message slid in on top of her: nobody can see what she does there.
+      if (document.elementFromPoint(at.x - scrollX, y - size * 0.4)?.closest(".fixed")) flee(); }, 350);
     const o = { passive: true, signal: undefined } as const; addEventListener("pointermove", eyes, o); addEventListener("pointerdown", press, o); addEventListener("keydown", key); addEventListener("resize", flee);
     const begin = setTimeout(() => visit().then(() => done.current(), (e: unknown) => { if (!(e instanceof Gone)) { console.warn("[aethria]", e); done.current(); } }), 0);
-    return () => { level(); clearTimeout(begin); stop.abort(); clearInterval(guard); clearTimeout(hushed); cancelAnimationFrame(frame); playing.forEach((a) => a.cancel()); removeEventListener("pointermove", eyes); removeEventListener("pointerdown", press); removeEventListener("keydown", key); removeEventListener("resize", flee); };
+    return () => { level(); setHome(() => {}); walking(false); clearTimeout(begin); stop.abort(); clearInterval(guard); clearTimeout(hushed); cancelAnimationFrame(frame); playing.forEach((a) => a.cancel()); removeEventListener("pointermove", eyes); removeEventListener("pointerdown", press); removeEventListener("keydown", key); removeEventListener("resize", flee); };
   }, [path]);
   // Only for the eye: somebody who listens to the page is never interrupted by it.
   return (
     <div aria-hidden data-aethria className="pointer-events-none absolute top-0 left-0 z-40 size-0 select-none print:hidden">
+      {mess && <MessOnCard of={mess} />}
       <svg ref={star} viewBox="0 0 24 24" className="absolute top-0 left-0 size-6 opacity-0 drop-shadow-[0_0_6px_#f2c94c]"><path d={STAR} fill="#f2c94c" /></svg>
       <div ref={trail}>{["#f2c94c", "#e3a6f5", "#5cc9f5", "#8b7bff", "#ffb3d1"].map((c) => <span key={c} className="absolute top-0 left-0 size-1.5 rounded-full opacity-0" style={{ background: c }} />)}</div>
       <div ref={mover} className="group absolute top-0 left-0 opacity-0 will-change-transform">

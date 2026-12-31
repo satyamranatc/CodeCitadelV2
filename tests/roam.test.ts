@@ -8,9 +8,10 @@ test("Aethria never walks where somebody writes, reads, is examined or is in a c
   for (const p of [`/exams/${id}`, `/exams/${id}/take`, `/attempts/${id}`, `/classes/${id}/live`, `/classes/${id}/labs`, "/messages", "/messages/x", "/notes/python/loops", "/problems/two-sum", "/course/networking/what-is-a-network", "/practice/battle", "/design", "/privacy", "/admin/people", `/management/students/${id}`, `/management/exams/${id}`, `/classes/${id}/attendance`, "/attendance/sheet"]) expect(mayRoam(p), p).toBe(false);
 });
 test("it waits longer each time, stops for the day, and stays away when sent home", () => {
-  expect(nextVisit(FRESH, NOW, DAY, 0)).toBe(10_000);
-  let m = visited(FRESH, NOW, DAY, "peek"); const first = nextVisit(m, NOW, DAY, 0)!; m = visited(m, NOW, DAY, "nap"); expect(nextVisit(m, NOW, DAY, 0)!).toBeGreaterThan(first); expect(first).toBeGreaterThan(2 * MIN);
-  for (let i = 0; i < 13; i++) m = visited(m, NOW, DAY, "show");
+  expect(nextVisit(FRESH, NOW, DAY, 0)).toBe(8_000);
+  let m = visited(FRESH, NOW, DAY, "peek"); const first = nextVisit(m, NOW, DAY, 0)!; m = visited(m, NOW, DAY, "nap"); expect(nextVisit(m, NOW, DAY, 0)!).toBeGreaterThan(first); expect(first).toBeGreaterThan(MIN); expect(first).toBeLessThan(2 * MIN);
+  for (let i = 0; i < 27; i++) m = visited(m, NOW, DAY, "show");
+  expect(nextVisit(m, NOW, DAY, 1)!).toBeLessThan(6 * MIN); m = visited(m, NOW, DAY, "show");
   expect(nextVisit(m, NOW, DAY, 0)).toBeNull(); expect(nextVisit(m, NOW + 24 * 60 * MIN, "2026-12-24", 0)).not.toBeNull();
   const once = sentHome(FRESH, DAY); expect(nextVisit(once, NOW, DAY, 0)).toBeNull(); expect(nextVisit(once, NOW + 24 * 60 * MIN, "2026-12-24", 0)).not.toBeNull();
   const thrice = sentHome(sentHome(once, "2026-12-24"), "2026-12-25"); expect(nextVisit(thrice, NOW + 6 * 24 * 60 * MIN, "2026-12-29", 0)).toBeNull(); expect(nextVisit(thrice, NOW + 40 * 24 * 60 * MIN, "2027-02-01", 0)).not.toBeNull();
@@ -19,6 +20,7 @@ test("no scene comes back soon, and one place is enough for a visit", () => {
   let m = FRESH; const seen: string[] = [];
   for (let i = 0; i < 40; i++) { const s = pickScene(m, (i * 0.37) % 1, 5); expect(seen.slice(-4)).not.toContain(s); seen.push(s); m = visited(m, NOW, DAY, s); }
   expect(new Set(seen).size).toBeGreaterThan(5); for (let l = 0; l <= 1; l += 0.1) { const s = pickScene(FRESH, l, 1); expect(SCENES).toContain(s); expect(["hopper", "seek", "vanish", "wave", "shove", "catch"]).not.toContain(s); }
+  for (const s of ["smash", "munch", "heist"] as const) expect(ALONE).toContain(s);
   for (const s of WILD) expect(SCENES).toContain(s); for (const s of ALONE) expect(WILD).toContain(s); expect(SCENES).not.toContain("greet");
 });
 test("a thing it plays with tilts, but its corners hardly move", () => {

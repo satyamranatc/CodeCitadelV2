@@ -3,7 +3,7 @@
 One rule behind all of it: **a calm, white classroom with one friendly face in it.** The page does the work. The character says hello.
 
 ## The balance
-- One character at the top of a page (`PageHeader art={<RoadArt …>}`), and one in an empty space (`Empty`). Never a crowd, and never beside marks, warnings or money.
+- One character at the top of a page (`PageHeader art={<RoadArt …>}`), and one in an empty space (`Empty`). Never a crowd, and never beside marks, warnings or money. Aethria is the one who walks about, and there is only ever one of her: while she is out, her seat on Home (`AethriaDesk`) is empty.
 - Characters come only from `RoadArt` and `Buddy`. Both look at the pointer by themselves (`eyes.tsx`). To make a new drawing do the same, give its `svg` the class `looks` and its face the class `face`.
 - Exams stay plain and still.
 
