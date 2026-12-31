@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Cover } from "@/components/cover";
+import { MessageCircle } from "@/components/icons";
 import { Path } from "@/components/institute";
 import Link from "@/components/link";
 import { held, LOW_MARKS, nameLink, Percent, planned, Roll, RollBar, RollCard, Stats, StatusBadge, time, WindowSwitch } from "@/components/management/charts";
@@ -27,7 +28,7 @@ export default async function ManagementClassroomDetailPage({ params, searchPara
         <p className="mt-1">{[c.subjectName, c.section].filter(Boolean).join(", ")}</p>
         <p className="mt-3"><Link href={`/management/teachers/${c.teacherId}?days=${days}`} className="font-medium underline underline-offset-4">{c.teacherName}</Link>, {plural(c.studentCount, "student")}, {plural(c.lecturesCount, "lecture")}</p>
       </Cover>
-      <div className="my-5 flex flex-wrap items-center justify-between gap-3"><WindowSwitch days={days} basePath={`/management/classrooms/${c.id}`} /><LinkButton href={`/management/reports?kind=students&batch=${c.id}&days=${days}`} variant="secondary">Download</LinkButton></div>
+      <div className="my-5 flex flex-wrap items-center justify-between gap-3"><WindowSwitch days={days} basePath={`/management/classrooms/${c.id}`} /><div className="flex flex-wrap gap-2">{c.teacherId !== user.id && <LinkButton href={`/messages/${c.teacherId}`} variant="secondary"><MessageCircle aria-hidden />Message the teacher</LinkButton>}<LinkButton href={`/management/reports?kind=students&batch=${c.id}&days=${days}`} variant="secondary">Download</LinkButton></div></div>
       <Stats items={[
         { label: "Classes held", value: held(c), sub: `Last ${days} days` },
         { label: "Time taught", value: time(c.conductedMinutes), sub: planned(c) },
@@ -46,13 +47,14 @@ export default async function ManagementClassroomDetailPage({ params, searchPara
 
       <Section title="Students" className="mt-10">
         {students.length ? <TableWrap pin>
-          <thead><tr><th className={th}>Student</th><th className={th}>Attendance</th><th className={th}>Exams</th><th className={th}>Homework</th><th className={th}>In class</th><th className={th}>In coding labs</th><th className={th}>Status</th></tr></thead>
+          <thead><tr><th className={th}>Student</th><th className={th}>Attendance</th><th className={th}>Exams</th><th className={th}>Homework</th><th className={th}>In class</th><th className={th}>In coding labs</th><th className={th}>Status</th><th className={th}><span className="sr-only">Message</span></th></tr></thead>
           <tbody>{students.map((s) => <tr key={s.id}>
             <td className={td}><span className="flex items-center gap-3"><Avatar name={s.name} photo={s.photo} className="size-9 text-sm max-sm:hidden" /><span className="min-w-0"><Link href={`/management/students/${s.id}`} className={nameLink}>{s.name}</Link>{s.rollNumber && <span className="block text-sm text-muted">{s.rollNumber}</span>}</span></span></td>
             <td className={td}><Percent value={s.attendancePercent} /></td><td className={td}><Percent value={s.examAverage} low={LOW_MARKS} /></td>
             <td className={cx(td, "num whitespace-nowrap")}>{s.assignmentTotal ? `${s.assignmentCompleted} of ${s.assignmentTotal}` : <span className="text-sm text-muted">None yet</span>}</td>
             <td className={cx(td, "num whitespace-nowrap")}>{time(s.classroomMinutes)}</td><td className={cx(td, "num whitespace-nowrap")}>{time(s.codingMinutes)}</td>
             <td className={td}><StatusBadge status={s.status} />{s.signals[0] && <span className="mt-1 block max-w-44 text-sm leading-snug text-muted">{s.signals[0].label}</span>}</td>
+            <td className="pr-3"><Link href={`/messages/${s.id}`} aria-label={`Message ${s.name}`} title={`Message ${s.name}`} className="grid size-11 place-items-center rounded-lg text-brand-strong hover:bg-brand-soft"><MessageCircle className="size-5" /></Link></td>
           </tr>)}</tbody>
         </TableWrap> : <Empty title="No students yet">Students show up here once they join the class.</Empty>}
       </Section>

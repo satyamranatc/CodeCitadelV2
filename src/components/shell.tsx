@@ -38,13 +38,13 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   teacher: [["", [HOME, CLASSES, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
   management: [
-    ["", [HOME]],
+    ["", [HOME, MAIL]],
     ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
     TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   management_plus: [
-    ["", [HOME]],
+    ["", [HOME, MAIL]],
     ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
     TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],

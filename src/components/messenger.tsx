@@ -10,9 +10,9 @@ import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
 import { isStaffRole } from "@/lib/rbac";
 import { shrink, type Photo } from "@/lib/shrink";
 import type { Person } from "@/server/community";
-import type { ChatRow, ChatView, FollowingContact, MessageView, PhotoView } from "@/server/messages";
+import type { ChatClass, ChatRow, ChatView, FollowingContact, MessageView, PhotoView } from "@/server/messages";
 import { follow } from "@/server/actions/community";
-import { clearChat, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack, tidy } from "@/server/actions/messages";
+import { clearChat, peopleInClass, readChat, reportMessage, searchPeople, sendMessage, setBlock, takeBack, tidy } from "@/server/actions/messages";
 import { asked } from "./aethria-call";
 import { JoinClass } from "./class-forms";
 import { ActionButton, failed, isOldPage, Modal, useAction } from "./client";
@@ -63,7 +63,7 @@ export function BlockButton({ id, name, on }: { id: string; name: string; on: bo
     : <ActionButton variant="quiet" confirm={{ title: `Block ${first(name)}?`, body: "You won’t get messages from each other, and you won’t see each other’s posts and replies. They aren’t told. You can undo this whenever you like.", cta: "Block" }} action={setBlock.bind(null, { id, on: true })}>Block</ActionButton>;
 }
 
-export function Messenger({ rows: given, following: givenFollowing = [], chat, blocked, helper, say = "", staff, noClass }: { /** A student who has to join a class before writing to anyone. */ noClass: boolean; /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; /** People this user follows in Community, offered when they press the plus. The list shows only chats. */ following?: FollowingContact[]; chat: ChatView | null; blocked: Person[] }) {
+export function Messenger({ rows: given, following: givenFollowing = [], chat, blocked, helper, say = "", staff, noClass, classes }: { /** Every open class, for the office to find somebody in. */ classes?: ChatClass[]; /** A student who has to join a class before writing to anyone. */ noClass: boolean; /** Teachers and management: the words are not about their own studies. */ staff: boolean; /** Words already written in the box, not sent. */ say?: string; /** The AI friend, while there is no chat with it yet. */ helper: Person | null; rows: ChatRow[]; /** People this user follows in Community, offered when they press the plus. The list shows only chats. */ following?: FollowingContact[]; chat: ChatView | null; blocked: Person[] }) {
   const [rows, setRows] = useState(given), [from, setFrom] = useState(given), open = chat?.person.id;
   const [following, setFollowing] = useState(givenFollowing), [fromFollowing, setFromFollowing] = useState(givenFollowing);
   const [filter, setFilter] = useState<InboxFilter>("all");
@@ -129,7 +129,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
               <span>Private · Auto-deletes after {CHAT_TTL_HOURS} hrs</span>
             </p>
           </div>
-          <div className="flex items-center gap-0.5">{blocked.length > 0 && <Blocked people={blocked} />}{!noClass && <NewChat following={following} />}</div>
+          <div className="flex items-center gap-0.5">{blocked.length > 0 && <Blocked people={blocked} />}{!noClass && <NewChat following={following} classes={classes} />}</div>
         </header>
 
         {/* Search & Filter Bar */}
@@ -263,7 +263,7 @@ export function Messenger({ rows: given, following: givenFollowing = [], chat, b
               </div>
               <p className="font-semibold">{noClass ? "Join a class to send messages" : "No chats yet"}</p>
               <p className="mx-auto mt-1 mb-5 max-w-60 text-sm text-muted">{noClass ? "Messages are for people in our classes. Ask your teacher for the six-character class code." : `${staff ? "Write to a student or a colleague." : "Write to a classmate or a teacher."} Only the two of you can read it.`}</p>
-              {noClass ? <JoinClass /> : <NewChat big following={following} />}
+              {noClass ? <JoinClass /> : <NewChat big following={following} classes={classes} />}
             </div>
           </div>
         )}
@@ -756,19 +756,28 @@ function Options({ m, name, close, onGone }: { m: MessageView | null; name: stri
   );
 }
 
-function NewChat({ big, following = [] }: { big?: boolean; following?: FollowingContact[] }) {
+function NewChat({ big, following = [], classes = [] }: { big?: boolean; following?: FollowingContact[]; classes?: ChatClass[] }) {
   const [words, setWords] = useState(""), [found, setFound] = useState<{ words: string; people: Person[] } | null>(null), q = words.trim();
+  // With a class chosen, its people are all here already and the words only narrow them down.
+  const [classId, setClassId] = useState(""), [inside, setInside] = useState<Record<string, Person[]>>({});
+  async function pick(id: string) {
+    setClassId(id);
+    if (!id || inside[id]) return;
+    const r = await peopleInClass({ id }).catch(() => null);
+    if (r?.ok) setInside((all) => ({ ...all, [id]: r.data ?? [] })); else { toast.error(r?.message ?? "Couldn’t open that class. Try again."); setClassId((now) => (now === id ? "" : now)); }
+  }
   useEffect(() => {
-    if (q.length < 2) return;
+    if (classId || q.length < 2) return;
     let old = false;
     const t = setTimeout(async () => { const r = await searchPeople({ words: q }).catch(() => null); if (old) return; if (r?.ok) setFound({ words: q, people: r.data ?? [] }); else toast.error(r?.message ?? "Couldn’t search just now. Try again."); }, 300);
     return () => { old = true; clearTimeout(t); };
-  }, [q]);
-  const shown = q.length >= 2 && found ? found.people : [];
+  }, [q, classId]);
+  const here = classId ? inside[classId] : undefined, shown = classId ? (here ?? []).filter((p) => p.name.toLowerCase().includes(q.toLowerCase())) : q.length >= 2 && found ? found.people : [];
   return (
     <Modal title="New private message" trigger={big ? <Button><Plus aria-hidden />New message</Button> : <button aria-label="New message" title="New message" className={round}><Plus className="size-5.5" /></button>}>{(close) => <>
-      <Field label="Who do you want to write to?"><input className="field" autoFocus autoComplete="off" value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} placeholder="Type a name" /></Field>
-      {q.length < 2 && following.length > 0 ? (
+      <Field label="Who do you want to write to?"><input className="field" autoFocus autoComplete="off" value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} placeholder={classId ? "Type a name in this class" : "Type a name"} /></Field>
+      {classes.length > 0 && <select aria-label="Class" className="field mt-2" value={classId} onChange={(e) => void pick(e.target.value)}><option value="">Or choose a class</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.teacher}</option>)}</select>}
+      {!classId && q.length < 2 && following.length > 0 ? (
         <div className="mt-4">
           <p className="mb-1.5 px-2 text-xs font-semibold tracking-wide text-muted uppercase">People you follow</p>
           <ul className="max-h-64 space-y-0.5 overflow-y-auto">
@@ -789,8 +798,10 @@ function NewChat({ big, following = [] }: { big?: boolean; following?: Following
           </ul>
         </div>
       ) : (
-        <ul aria-live="polite" className="mt-4 min-h-40 space-y-0.5">{shown.map((p) => <li key={p.id}><Link href={`/messages/${p.id}`} onClick={close} className="flex min-h-14 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-sunken"><Avatar name={p.name} photo={p.photo} className="size-10 text-sm" /><span className="truncate font-medium">{p.name}</span>{roleOf(p)}</Link></li>)}
-          {q.length >= 2 && found?.words === q && !shown.length && <li className="px-2 text-muted">Nobody by that name. Check the spelling.</li>}</ul>
+        <ul aria-live="polite" aria-busy={Boolean(classId && !here)} className={cx("mt-4 min-h-40 space-y-0.5", classId && "max-h-80 overflow-y-auto")}>{shown.map((p) => <li key={p.id}><Link href={`/messages/${p.id}`} onClick={close} className="flex min-h-14 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-sunken"><Avatar name={p.name} photo={p.photo} className="size-10 text-sm" /><span className="truncate font-medium">{p.name}</span>{roleOf(p)}</Link></li>)}
+          {classId && !here && <li className="px-2 text-muted">Opening the class</li>}
+          {classId && here && !shown.length && <li className="px-2 text-muted">{here.length ? "Nobody by that name in this class." : "Nobody has joined this class yet."}</li>}
+          {!classId && q.length >= 2 && found?.words === q && !shown.length && <li className="px-2 text-muted">Nobody by that name. Check the spelling.</li>}</ul>
       )}</>}</Modal>
   );
 }

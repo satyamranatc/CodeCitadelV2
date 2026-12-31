@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { MessageCircle } from "@/components/icons";
 import { Path } from "@/components/institute";
 import Link from "@/components/link";
 import { Change, held, LOW_MARKS, nameLink, Percent, planned, Stats, StatusBadge, time, WindowSwitch } from "@/components/management/charts";
-import { Avatar, cx, DateTile, Empty, List, Row, Section, TableWrap, td, th } from "@/components/ui";
+import { Avatar, cx, DateTile, Empty, LinkButton, List, Row, Section, TableWrap, td, th } from "@/components/ui";
 import { LOW } from "@/lib/attendance";
 import { fmtDateTime, fmtDay, plural } from "@/lib/format";
 import { requirePagePermission } from "@/lib/session";
@@ -15,11 +16,12 @@ export default async function ManagementTeacherProfilePage({ params, searchParam
   const user = await requirePagePermission("reports:view:institute"), [{ id }, sp] = await Promise.all([params, searchParams]), days = normalizeDays(sp.days, 30), profile = await getManagementTeacherProfile(user, id, days);
   if (!profile) notFound();
   const { teacher: t, batches, students, recentSessions, recentExams, recentFeedback } = profile, need = students.filter((s) => s.status === "needs_attention" || s.status === "watch");
+  const write = t.id !== user.id && <LinkButton href={`/messages/${t.id}`}><MessageCircle aria-hidden />Message</LinkButton>;
   // Only an account so far. Six zeros and four empty boxes would look like bad work.
   if (!t.started) return (
     <>
       <Path steps={[["Teachers", `/management/teachers?days=${days}`], [t.name, `/management/teachers/${t.id}`]]} />
-      <header className="mb-6 flex flex-wrap items-center gap-4"><Avatar name={t.name} photo={t.photo} className="size-16 text-xl" /><div className="min-w-0 flex-1 basis-56"><h1 className="break-words">{t.name}</h1><p className="break-words text-muted">{t.email}</p></div></header>
+      <header className="mb-6 flex flex-wrap items-center gap-4"><Avatar name={t.name} photo={t.photo} className="size-16 text-xl" /><div className="min-w-0 flex-1 basis-56"><h1 className="break-words">{t.name}</h1><p className="break-words text-muted">{t.email}</p></div>{write}</header>
       <Empty title="Hasn’t started using CodeCitadel yet">The account is ready. This page wakes up with the first class, post or exam.</Empty>
       {batches.length > 0 && <Section title="Classes waiting" className="mt-10"><List>{batches.map((c) => <Row key={c.id} href={`/management/classrooms/${c.id}?days=${days}`} title={c.name} sub={`${c.subjectName}, ${plural(c.studentCount, "student")}`} />)}</List></Section>}
     </>
@@ -30,8 +32,9 @@ export default async function ManagementTeacherProfilePage({ params, searchParam
       <header className="mb-6 flex flex-wrap items-center gap-4">
         <Avatar name={t.name} photo={t.photo} className="size-16 text-xl" />
         <div className="min-w-0 flex-1 basis-56"><h1 className="break-words">{t.name}</h1><p className="break-words text-muted">{t.email}, {plural(t.batchCount, "class", "classes")}, {plural(t.studentCount, "student")}</p></div>
-        <WindowSwitch days={days} basePath={`/management/teachers/${t.id}`} />
+        {write}
       </header>
+      <div className="mb-5"><WindowSwitch days={days} basePath={`/management/teachers/${t.id}`} /></div>
       <Stats items={[
         { label: "Classes held", value: held(t), sub: `Last ${days} days` },
         { label: "Time taught", value: time(t.conductedMinutes), sub: planned(t) },

@@ -6,7 +6,7 @@ import type { Role } from "@/lib/types";
 import { createPost, follow, replyTo } from "@/server/actions/community";
 import * as act from "@/server/actions/messages";
 import { feed, onePost } from "@/server/community";
-import { blockedPeople, chatRows, chatWith, dropExpiredChats, aethriaFor, findPeople, followingContacts, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
+import { blockedPeople, chatRows, chatWith, dropExpiredChats, aethriaFor, chatClasses, classPeople, findPeople, followingContacts, messagesShut, reportedMessages, unreadChats } from "@/server/messages";
 import { needsClass } from "@/server/once";
 
 let me: ReadyUser;
@@ -204,4 +204,19 @@ test("online and offline presence status is reflected accurately in chats and fo
   // Blocking hides online status.
   await as(asha, () => act.setBlock({ id: ravi.id, on: true }));
   expect((await chatWith(asha, ravi.id))!.online).toBe(false);
+});
+test("management finds anyone by class and writes to them without a follow or a limit", async () => {
+  const [pooja, plus, omkar] = await Promise.all([make("management", "Pooja"), make("management_plus", "Pia"), make("teacher", "Omkar Desai")]), oid = (u: ReadyUser) => new Types.ObjectId(u.id);
+  const put = async (name: string, more: object) => String((await Batch.collection.insertOne({ name, code: name, archivedAt: null, ...more } as never)).insertedId);
+  const [java, closed] = await Promise.all([put("Java", { teacherId: oid(teacher), students: [oid(zoya), oid(asha)] }), put("Closed", { teacherId: oid(omkar), students: [oid(ravi)], archivedAt: new Date() }), put("SQL", { teacherId: oid(omkar), students: [] })]);
+  // Every open class of every teacher, and in it the teacher first.
+  const list = (await chatClasses(pooja))!; expect(list).toEqual(expect.arrayContaining([{ id: java, name: "Java", teacher: "Meera Shah" }, expect.objectContaining({ name: "SQL", teacher: "Omkar Desai" })])); expect(list.some((c) => c.id === closed)).toBe(false);
+  expect((await classPeople(pooja, java))!.map((p) => p.name)).toEqual(["Meera Shah", "Asha Rao", "Zoya Khan"]); expect(JSON.stringify(await classPeople(pooja, java))).not.toContain("@");
+  for (const boss of [pooja, plus]) for (const to of [asha, zoya, teacher, omkar]) for (let i = 0; i < 4; i++) expect(await write(boss, to, `Note ${i}`)).toMatchObject({ ok: true });
+  expect((await write(zoya, pooja, "Yes, thank you")).ok).toBe(true); expect(await chatRows(pooja)).toEqual(expect.arrayContaining([expect.objectContaining({ last: "Yes, thank you", unread: 1 })]));
+  // Who is in a class stays with the office, and a closed or made-up class says nothing.
+  for (const u of [teacher, asha]) { expect(await chatClasses(u)).toBeNull(); expect(await classPeople(u, java)).toBeNull(); expect((await as(u, () => act.peopleInClass({ id: java }))).ok).toBe(false); }
+  expect(await as(pooja, () => act.peopleInClass({ id: java }))).toMatchObject({ ok: true }); for (const id of [closed, String(new Types.ObjectId())]) expect((await as(pooja, () => act.peopleInClass({ id }))).ok).toBe(false);
+  // Somebody who blocked them isn't offered.
+  await as(zoya, () => act.setBlock({ id: pooja.id, on: true })); expect((await classPeople(pooja, java))!.map((p) => p.name)).toEqual(["Meera Shah", "Asha Rao"]);
 });

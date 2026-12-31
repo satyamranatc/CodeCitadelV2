@@ -3,13 +3,14 @@ import { createHash } from "node:crypto";
 import mongoose, { isValidObjectId } from "mongoose";
 import { AETHRIA } from "@/lib/aethria";
 import { chatCutoff, CHAT_TTL_MS, isChatActive } from "@/lib/chat-retention";
-import { Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models";
+import { Batch, Block, Chat, ChatMessage, ChatReport, Member, User } from "@/lib/models";
 import { adminEmails, roleOf } from "@/lib/admins";
 import type { Mention } from "@/lib/mentions";
+import { seesInstitute } from "@/lib/rbac";
 import { isStaff, type ReadyUser } from "@/lib/session";
-import type { BlockDoc, ChatDoc, ChatImage, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
+import type { BatchDoc, BlockDoc, ChatDoc, ChatImage, ChatMessageDoc, ChatReportDoc, Id, MemberDoc, UserDoc } from "@/lib/types";
 import { apartFrom, canModerate, inExam, isAethria, isRemovedFromCommunity, type Person } from "./community";
-import { joinFirst, needsClass } from "./once";
+import { facesOf, joinFirst, needsClass } from "./once";
 import { onlineIds } from "./presence";
 
 export const MESSAGE_PAGE = 40;
@@ -166,6 +167,21 @@ export async function findPeople(user: ReadyUser, words: string): Promise<Person
   if (user.role === "tester") return [];
   const apart = await apartFrom(user.id), safe = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return (await User.find({ ...canBeFound(), name: { $regex: safe, $options: "i" }, _id: { $nin: [user.id, ...apart] } }).sort({ name: 1 }).limit(12).select(PERSON_FIELDS).lean<UserDoc[]>()).map(person);
+}
+export interface ChatClass { id: string; name: string; teacher: string }
+/** The office looks for somebody by class. Every open class is there, whoever teaches it. Null for everyone else: they only search by name. */
+export async function chatClasses(user: ReadyUser): Promise<ChatClass[] | null> {
+  if (!seesInstitute(user)) return null;
+  const rows = await Batch.find({ archivedAt: null }).select("name teacherId").sort({ name: 1 }).lean<BatchDoc[]>(), faces = await facesOf(rows.map((b) => b.teacherId));
+  return rows.map((b) => ({ id: String(b._id), name: b.name, teacher: faces.get(String(b.teacherId))?.name || "Teacher" }));
+}
+/** Everyone in one class who can be written to, the teacher first. Null when it isn't theirs to see, or has closed. */
+export async function classPeople(user: ReadyUser, classId: string): Promise<Person[] | null> {
+  const b = seesInstitute(user) && isValidObjectId(classId) ? await Batch.findOne({ _id: classId, archivedAt: null }).select("teacherId students").lean<BatchDoc>() : null;
+  if (!b) return null;
+  const hidden = new Set([user.id, ...(await apartFrom(user.id))]), ids = [b.teacherId, ...b.students].filter((id) => !hidden.has(String(id)));
+  const people = (await User.find({ $and: [{ _id: { $in: ids } }, canBeFound()] }).select(PERSON_FIELDS).lean<UserDoc[]>()).map(person), leads = (p: Person) => Number(p.id === String(b.teacherId));
+  return people.sort((x, y) => leads(y) - leads(x) || x.name.localeCompare(y.name));
 }
 export async function blockedPeople(user: ReadyUser): Promise<Person[]> {
   const ids = (await Block.find({ by: user.id }).sort({ createdAt: -1 }).limit(200).lean<BlockDoc[]>()).map((b) => b.who);

@@ -13,7 +13,7 @@ import type { ChatDoc, ChatMessageDoc, ChatReportDoc, UserDoc } from "@/lib/type
 import { aethriaAnswers, aethriaJoinsChat } from "../aethria";
 import { apartFrom, canModerate, mayWrite } from "../community";
 import { keepMentions, kept as named } from "../mentions";
-import { ASKS, chatOf, chatWith, dropExpiredChats, findPeople, followGap, isAethria, lineOf, messagesShut, NEEDS_CLASS, reachable } from "../messages";
+import { ASKS, chatOf, chatWith, classPeople, dropExpiredChats, findPeople, followGap, isAethria, lineOf, messagesShut, NEEDS_CLASS, reachable } from "../messages";
 import { needsClass } from "../once";
 import { dropOldChatPhotos, forgetChatPhotos, keepChatPhoto } from "../chat-photos";
 import { checkChatPhoto, refuseBadWords } from "../moderate";
@@ -114,6 +114,17 @@ export async function searchPeople(input: unknown) {
     // The names of our students and teachers aren't for someone who only signed up.
     if (await needsClass(user)) throw new UserError(NEEDS_CLASS);
     return { data: await findPeople(user, words) };
+  });
+}
+
+/** Who is in a class, for the office to choose somebody from. */
+export async function peopleInClass(input: unknown) {
+  return run([], one, input, async ({ id }, user) => {
+    await refuseShut(user);
+    await rateLimit("people", user.id, 60, 60);
+    const people = await classPeople(user, id);
+    if (!people) throw new UserError("That class isn't here any more.");
+    return { data: people };
   });
 }
 
