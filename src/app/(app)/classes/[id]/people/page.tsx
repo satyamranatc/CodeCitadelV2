@@ -21,7 +21,7 @@ export default async function People({ params }: PageProps<"/classes/[id]/people
     User.findById(batch.teacherId).select("name email photo").lean<UserDoc>(),
     User.find({ _id: { $in: batch.students } }).select("name email rollNumber photo").sort({ name: 1 }).lean<UserDoc[]>(),
     Member.findById(user.id).select("following").lean<MemberDoc>(),
-    activePraisesForClass(id),
+    activePraisesForClass(id, user.id),
   ]);
   const followed = new Set((me?.following ?? []).map(String));
   const praiseByStudent = new Map(praises.map((p) => [p.studentId, p]));

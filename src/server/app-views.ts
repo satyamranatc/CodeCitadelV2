@@ -332,7 +332,7 @@ async function community(user: ReadyUser, q: URLSearchParams, id?: string, sub?:
     return { ...page, posts: page.posts.map((p) => (p.repost ? { ...p, text: `${p.text}\n\n${p.repost.author.name}: “${p.repost.text.slice(0, 280)}”` } : p)) } satisfies A.FeedPage;
   }
   if (id === "around") { const [near, unread] = await Promise.all([around(user), unreadChats(user)]); return { ...near, unread } satisfies A.Around; }
-  if (id === "activity") return (await activity(user)).flatMap((r) => (r.kind === "repost" || r.kind === "react" || r.kind === "mention" ? [] : [{ ...r, kind: r.kind, at: at(r.at) }])) satisfies A.Activity[];
+  if (id === "activity") return (await activity(user)).flatMap((r) => (r.kind === "like" || r.kind === "reply" || r.kind === "follow" ? [{ ...r, kind: r.kind, at: at(r.at) }] : [])) satisfies A.Activity[];
   if (id === "reports") return isStaff(user) ? reported(user) : null;
   if (id === "people" && sub) { const p = await profile(sub, user); return p && ({ ...p, since: at(p.since) } satisfies A.Profile); }
   const post = await onePost(id, user);

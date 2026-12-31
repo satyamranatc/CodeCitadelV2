@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { UserError } from "./action";
+import { buildQuestionDraftPrompt, STRICT_DIRECTION_RULES } from "./ai-question-prompt";
 import { feedbackPrompt, feedbackSchema, toContent, type PromptInput } from "./feedback-core";
 import type { LabFile } from "./labs";
 import { neatly, reviewSchema, toReview, type Ran } from "./review";
@@ -425,7 +426,9 @@ export const EASY_WORDS = `How to write, for every question, option and explanat
 - Use the common word: "use" not "utilize", "find" not "determine", "gives" not "yields", "show" not "demonstrate", "below" not "the following". No idioms, no long stories, and no double negatives. If a question needs NOT, write it in capitals.
 - Keep the real technical words students must learn, such as loop, array, primary key or inheritance. Never swap them for vague ones.
 - Only the words get simpler. The difficulty asked for, the thinking needed and the close wrong options stay the same, and the wording never gives the answer away.`;
-const AUTHOR = `You write clear, accurate questions on the subject given, for students of a computer institute in India. Exactly one option is correct, distractors are plausible, and the correct letter varies. Reply with JSON only.
+const AUTHOR = `You write clear, accurate exam questions for students of a computer institute in India, strictly following the teacher's exact direction. Exactly one option is correct, distractors are plausible, and the correct letter varies. Reply with JSON only.
+
+${STRICT_DIRECTION_RULES}
 
 ${EASY_WORDS}
 
@@ -434,23 +437,21 @@ A coding question is ${CODE_SHAPE}.
 ${CODE_RULES}`;
 
 export async function generateQuestions(input: {
-  topic: string; subject: string; mcqCount: number; codeCount: number; difficulty: string; language: string; /** Questions this teacher has asked before. */ avoid?: string[];
+  topic: string; mcqCount: number; codeCount: number; difficulty: string; /** Questions this teacher has asked before. */ avoid?: string[];
 }) {
   // A long list is written 20 at a time, so no answer is cut short. The whole page has a minute, so what is ready by then is kept.
   const BATCH = 20, end = Date.now() + 52_000, made: { mcq: z.output<typeof mcq>[]; coding: z.output<typeof practical>[] } = { mcq: [], coding: [] };
   for (let first = true; first || made.mcq.length < input.mcqCount; first = false) {
     const takeMcq = Math.min(input.mcqCount - made.mcq.length, BATCH), takeCode = first ? input.codeCount : 0, budgetMs = end - Date.now();
     if (!first && budgetMs < 12_000) break;
-    const old = [...(input.avoid ?? []), ...made.mcq.map((q) => q.question.slice(0, 120))], seen = old.length ? `\nStudents have already had these questions. Don't repeat any of them, not even in other words or with other names. Test another idea, or the same idea in a new situation:\n${old.map((q) => `- ${q}`).join("\n")}` : "";
+    const old = [...(input.avoid ?? []), ...made.mcq.map((q) => q.question.slice(0, 120))];
     const wanted = z.object({ mcq: good(mcq), coding: good(practical) }).refine((r) => r.mcq.length >= Math.ceil(takeMcq / 2) && r.coding.length >= Math.ceil(takeCode / 2), "too few usable questions");
-    const ask = askJson(wanted, AUTHOR,
-      `Subject: ${input.subject}. Difficulty: ${input.difficulty}. Coding language: ${input.language}.
-Source notes or topic:
-"""
-${input.topic.slice(0, 12000)}
-"""
-Write ${takeMcq} multiple-choice questions and ${takeCode} coding questions.${seen}
-Return {"mcq": [multiple-choice questions], "coding": [coding questions]}. Use an empty array for a count of 0.`, { job: "Writing questions", draft: { budgetMs } });
+    const ask = askJson(
+      wanted,
+      AUTHOR,
+      buildQuestionDraftPrompt({ topic: input.topic, takeMcq, takeCode, difficulty: input.difficulty, avoid: old }),
+      { job: "Writing questions", draft: { budgetMs } },
+    );
     const result = first ? await ask : await ask.catch(() => null);
     if (!result) break;
     made.mcq.push(...result.mcq.slice(0, takeMcq)); if (takeCode) made.coding = result.coding.slice(0, takeCode);

@@ -216,7 +216,7 @@ export async function generateWithAi(input: unknown) {
     await assertEditable(examId, user);
     await rateLimit("ai", user.id, 20, 3600);
     const exam = await examForStaff(examId, user);
-    const lang = exam.programmingLanguage || "python", [before, here] = await Promise.all([askedBefore(user, exam.subject, topic), questionsOf(examId)]), made = await generateQuestions({ topic, mcqCount, codeCount, difficulty, subject: exam.subject, language: lang, avoid: before.near });
+    const lang = exam.programmingLanguage || "python", [before, here] = await Promise.all([askedBefore(user, exam.subject, topic), questionsOf(examId)]), made = await generateQuestions({ topic, mcqCount, codeCount, difficulty, avoid: before.near });
     const all = [
       ...made.mcq.map((q) => ({ ...q, questionType: "text", marks: 1 })),
       ...made.coding.map(({ starterCode, solution, explanation, ...q }) => ({ ...q, explanation: [solution, explanation && `${/^(python|ruby)$/.test(lang) ? "#" : "//"} ${explanation.replace(/\s+/g, " ")}`].filter(Boolean).join("\n\n"), codeSnippet: starterCode, questionType: "practical", marks: 5, testCases: q.testCases.map((t, i) => ({ ...t, isSample: i === 0 })) })),

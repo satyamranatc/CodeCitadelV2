@@ -276,11 +276,13 @@ export const unreadCount = cache(async (userId: string): Promise<number> => {
   return Notice.countDocuments({ to: userId, ...(me?.seenAt && { at: { $gt: me.seenAt } }), ...(apart.length && { from: { $nin: apart } }) });
 });
 
+const NO_POST_KIND = new Set<NoticeDoc["kind"]>(["follow", "praise", "praise_like", "praise_cheer"]);
+
 export async function activity(user: ReadyUser) {
   const [rows, me] = await Promise.all([Notice.find({ to: user.id }).sort({ at: -1 }).limit(60).lean<NoticeDoc[]>(), Member.findById(user.id).select("seenAt").lean<MemberDoc>()]);
-  const [who, posts] = await Promise.all([peopleById(rows.map((r) => r.from)), Post.find({ _id: { $in: rows.map((r) => r.post).filter(Boolean) } }).select("text author").lean<PostDoc[]>()]);
+  const [who, posts] = await Promise.all([peopleById(rows.map((r) => r.from)), Post.find({ _id: { $in: rows.filter((r) => !NO_POST_KIND.has(r.kind) && r.post).map((r) => r.post) } }).select("text author").lean<PostDoc[]>()]);
   const hidden = await hiddenFrom(user);
-  return rows.filter((r) => !hidden.includes(String(r.from))).filter((r) => r.kind === "follow" || posts.some((p) => String(p._id) === String(r.post))).map((r) => ({ id: String(r._id), kind: r.kind, from: who(r.from), at: r.at, isNew: !me?.seenAt || r.at > me.seenAt, /** False for an answer under someone else's post. */ mine: posts.some((p) => String(p._id) === String(r.post) && String(p.author) === user.id), post: r.post ? String(r.post) : "", text: r.text || (posts.find((p) => String(p._id) === String(r.post))?.text ?? "") }));
+  return rows.filter((r) => !hidden.includes(String(r.from))).filter((r) => NO_POST_KIND.has(r.kind) || posts.some((p) => String(p._id) === String(r.post))).map((r) => ({ id: String(r._id), kind: r.kind, from: who(r.from), at: r.at, isNew: !me?.seenAt || r.at > me.seenAt, /** False for an answer under someone else's post. */ mine: posts.some((p) => String(p._id) === String(r.post) && String(p.author) === user.id), post: r.post ? String(r.post) : "", text: r.text || (posts.find((p) => String(p._id) === String(r.post))?.text ?? "") }));
 }
 
 export interface NewsItem { id: string; kind: NoticeDoc["kind"]; from: Person; /** False for an answer under someone else's post. */ mine: boolean; post: string; text: string }
@@ -295,9 +297,9 @@ export async function newsSince(user: ReadyUser, since: Date): Promise<News> {
   if (!rows.length) return { at, unread: null, news: [] };
   // Nothing may pop up over an exam. It is under Activity afterwards.
   if ((await inExam(user)) || (await isRemovedFromCommunity(user))) return { at, unread: null, news: [] };
-  const apart = await apartFrom(user.id), mine = rows.filter((r) => !apart.includes(String(r.from))), [who, posts, unread] = await Promise.all([peopleById(mine.map((r) => r.from)), Post.find({ _id: { $in: mine.map((r) => r.post).filter(Boolean) }, ...OUR_POST }).select("text author").lean<PostDoc[]>(), unreadCount(user.id)]);
+  const apart = await apartFrom(user.id), mine = rows.filter((r) => !apart.includes(String(r.from))), [who, posts, unread] = await Promise.all([peopleById(mine.map((r) => r.from)), Post.find({ _id: { $in: mine.filter((r) => !NO_POST_KIND.has(r.kind) && r.post).map((r) => r.post) }, ...OUR_POST }).select("text author").lean<PostDoc[]>(), unreadCount(user.id)]);
   const about = new Map(posts.map((p) => [String(p._id), p]));
-  return { at, unread, news: mine.filter((r) => r.kind === "follow" || about.has(String(r.post))).map((r) => ({ id: `${String(r._id)}:${+r.at}`, kind: r.kind, from: who(r.from), mine: String(about.get(String(r.post))?.author) === user.id, post: r.post ? String(r.post) : "", text: (r.text || about.get(String(r.post))?.text || "").slice(0, 200) })).reverse() };
+  return { at, unread, news: mine.filter((r) => NO_POST_KIND.has(r.kind) || about.has(String(r.post))).map((r) => ({ id: `${String(r._id)}:${+r.at}`, kind: r.kind, from: who(r.from), mine: String(about.get(String(r.post))?.author) === user.id, post: r.post ? String(r.post) : "", text: (r.text || about.get(String(r.post))?.text || "").slice(0, 200) })).reverse() };
 }
 
 export async function reported(user: ReadyUser) {

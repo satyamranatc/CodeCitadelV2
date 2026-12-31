@@ -432,7 +432,7 @@ export interface ChatPhotoDoc { _id: Id; chat: string; data?: Buffer; cloud?: bo
 export interface BlockDoc { _id: string; by: Id; who: Id; createdAt: Date }
 /** A copy of what was reported and the few messages before it. Taking a message back doesn't take it out of a report. */
 export interface ChatReportDoc { _id: string; by: Id; author: Id; text: string; image?: ChatImage | null; before: { mine: boolean; text: string; image?: ChatImage | null }[]; sentAt: Date; createdAt: Date }
-export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow" | "repost" | "react" | "mention"; post: Id | null; at: Date; /** The words of a reply or a mention, or the emoji of a reaction. */ text?: string }
+export interface NoticeDoc { _id: Id; to: Id; from: Id; kind: "like" | "reply" | "follow" | "repost" | "react" | "mention" | "praise" | "praise_like" | "praise_cheer"; post: Id | null; at: Date; /** The words of a reply or a mention, or the emoji of a reaction. */ text?: string }
 
 /* ---- Exam feedback ---- */
 export interface FeedbackContent {
@@ -448,6 +448,11 @@ export interface FeedbackDoc {
 /** What management wrote to students after an exam. Chats are deleted after six hours, so this is the copy that stays, with the exam. */
 export interface ExamNoteDoc { _id: Id; exam: Id; from: Id; fromName: string; text: string; /** The students it was sent to. */ to: Id[]; at: Date }
 export interface DeletionRequestDoc { _id: Id; at: Date }
+export interface PraiseCheerDoc {
+  from: Id;
+  text: string;
+  at: Date;
+}
 /** A teacher's 24-hour shoutout for a student inside a classroom, celebrated on the Home screen. */
 export interface StudentPraiseDoc {
   _id: Id;
@@ -455,6 +460,10 @@ export interface StudentPraiseDoc {
   student: Id;
   teacher: Id;
   comment: string;
+  /** Optional teacher-defined rank index (0, 1, 2...). When null, sorted automatically by exam scorecard. */
+  manualOrder?: number | null;
+  likes?: Id[];
+  cheers?: PraiseCheerDoc[];
   expiresAt: Date;
   createdAt: Date;
   updatedAt?: Date;

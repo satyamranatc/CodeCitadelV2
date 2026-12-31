@@ -4,6 +4,7 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { ExamFeedback, KeepFresh } from "@/components/feedback";
+import { AttemptTeacherPanel } from "@/components/attempt-teacher-panel";
 import { ExamNotes } from "@/components/exam-notes";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
@@ -20,7 +21,7 @@ import { resultsForStudent } from "@/server/dashboard";
 import { closeOverdue, feedbackFor } from "@/server/feedback";
 import { gradeLeftover } from "@/server/exams";
 import { examNotes } from "@/server/exam-notes";
-import { attemptForPage } from "@/server/results";
+import { attemptForPage, attemptTeacherContext } from "@/server/results";
 export const metadata: Metadata = { title: "Result" };
 const REASON: Record<string, string> = { time: "Time ran out, so your saved answers were submitted.", violations: "The alert limit was reached, so your saved answers were submitted. Talk to your teacher if something went wrong.", left: "You left the exam more than 4 times, so it was ended with the answers you had saved. Talk to your teacher if something went wrong.", teacher: "Your teacher submitted it for you." };
 
@@ -36,7 +37,35 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   if (a.status === "in-progress") return <><PageHeader title={exam.title} art={<RoadArt name="target" />} lead={staff ? `${r.student?.name} is still writing.` : "You're still writing this exam."} /><LinkButton href={staff ? `/exams/${exam._id}/monitor` : `/exams/${exam._id}`}>{staff ? "Open monitor" : "Continue exam"}</LinkButton></>;
   if (waiting && !r.archived) after(() => gradeLeftover(a));
   const passed = a.score >= exam.passingMarks, name = r.student?.name.split(" ")[0] ?? user.name.split(" ")[0]!;
-  const [feedback, all, notes] = await Promise.all([feedbackFor(r), resultsForStudent(String(a.studentId)), examNotes(String(exam._id), String(a.studentId))]);
+  const [feedback, all, notes, teacherCtx] = await Promise.all([
+    feedbackFor(r),
+    resultsForStudent(String(a.studentId)),
+    examNotes(String(exam._id), String(a.studentId)),
+    staff ? attemptTeacherContext(String(a.studentId), exam) : Promise.resolve(null),
+  ]);
+  // Derive factual per-category strengths & weak concepts from this attempt's graded answers (staff profile).
+  const categoryStats = new Map<string, { label: string; right: number; total: number }>();
+  if (staff) {
+    const typeName: Record<string, string> = { text: "Conceptual MCQs", code: "Code Reading", image: "Visual Questions", practical: "Practical Coding" };
+    const diffName: Record<string, string> = { easy: "Easy Questions", medium: "Medium Questions", hard: "Hard Questions" };
+    for (const { a: ans, q } of items) {
+      if (ans.needsReview) continue;
+      for (const [key, label] of [
+        [`t:${q.questionType}`, typeName[q.questionType] ?? q.questionType],
+        [`d:${q.difficulty || "medium"}`, diffName[q.difficulty || "medium"] ?? "Medium Questions"],
+      ] as const) {
+        const cur = categoryStats.get(key) ?? { label, right: 0, total: 0 };
+        cur.total++;
+        if (ans.isCorrect) cur.right++;
+        categoryStats.set(key, cur);
+      }
+    }
+  }
+  const catRows = [...categoryStats.values()]
+    .filter((c) => c.total >= 1)
+    .map((c) => ({ ...c, pct: Math.round((c.right / c.total) * 100) }));
+  const teacherStrengths = catRows.filter((c) => c.pct >= 70).sort((a, b) => b.pct - a.pct).slice(0, 4);
+  const teacherWeakAreas = catRows.filter((c) => c.pct < 55).sort((a, b) => a.pct - b.pct).slice(0, 4);
   // What was right stays out of an exam whose answers aren't open, here as in the list below.
   const kinds = items.map(({ a: x, q }): Kind => { const coding = q.questionType === "practical"; return (coding ? !x.submittedCode?.trim() : !x.selectedAnswer) ? "skipped" : x.needsReview ? "marking" : !showKey && !coding ? "given" : x.isCorrect ? "right" : x.marksEarned ? "part" : "wrong"; });
   const before = all.filter((x) => !x.pending && x.exam?.subject === exam.subject && String(x.attempt._id) !== id && +new Date(x.attempt.submittedAt ?? 0) < +new Date(a.submittedAt ?? 0)).slice(0, 5).reverse();
@@ -53,6 +82,22 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
             <Facts items={[["Marks", `${a.score} of ${a.totalMarks}`], ["To pass", exam.passingMarks], ["Time taken", fmtDuration(a.timeTaken)]]} /></div>
         </div>
       </Panel>
+      {staff && teacherCtx && (
+        <AttemptTeacherPanel
+          examId={String(exam._id)}
+          attemptId={id}
+          studentId={String(a.studentId)}
+          studentName={r.student?.name ?? "Student"}
+          primaryBatch={teacherCtx.primaryBatch}
+          durationMin={exam.duration}
+          timeTakenSec={a.timeTaken}
+          skippedCount={kinds.filter((k) => k === "skipped").length}
+          totalQuestions={items.length}
+          strengths={teacherStrengths}
+          weakAreas={teacherWeakAreas}
+          initialNotes={teacherCtx.notes}
+        />
+      )}
       {before.length > 0 && !waiting && <Panel className="mb-6 p-5 sm:p-7"><h2 className="mb-5">{staff ? "Their" : "Your"} {exam.subject} exams so far</h2><ExamBars rows={[...before.map((x) => ({ id: String(x.attempt._id), title: x.exam!.title, percent: Math.round(x.attempt.percentage), now: false })), { id, title: exam.title, percent: Math.round(a.percentage), now: true }]} /></Panel>}
       {!staff && REASON[a.submitReason ?? ""] && <p className="mb-8 rounded-xl border border-line bg-surface px-5 py-4">{REASON[a.submitReason!]}</p>}
       <ExamNotes notes={notes} />

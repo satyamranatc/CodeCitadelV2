@@ -6,6 +6,7 @@ import {
   praiseExpiresAt,
   praiseTimeLeft,
   prepareActivePraises,
+  rankActivePraises,
 } from "@/lib/praise";
 
 describe("classroom student praise helpers", () => {
@@ -35,6 +36,23 @@ describe("classroom student praise helpers", () => {
     ];
     const result = prepareActivePraises(rows, now);
     expect(result.map((r) => r.id)).toEqual(["new", "other-class"]);
+  });
+
+  it("automatically ranks shoutouts by exam scorecard average descending, while honoring teacher manual order", () => {
+    const autoRanked = rankActivePraises([
+      { id: "low", examAvgPercent: 62, examBestPercent: 70, examCount: 2, manualOrder: null, createdAt: "2026-12-31T11:00:00.000Z" },
+      { id: "top", examAvgPercent: 94, examBestPercent: 98, examCount: 3, manualOrder: null, createdAt: "2026-12-31T09:00:00.000Z" },
+      { id: "none", examAvgPercent: null, examBestPercent: null, examCount: 0, manualOrder: null, createdAt: "2026-12-31T11:30:00.000Z" },
+      { id: "mid", examAvgPercent: 81, examBestPercent: 85, examCount: 1, manualOrder: null, createdAt: "2026-12-31T10:00:00.000Z" },
+    ]);
+    expect(autoRanked.map((r) => r.id)).toEqual(["top", "mid", "low", "none"]);
+
+    const teacherOrdered = rankActivePraises([
+      { id: "low", examAvgPercent: 62, manualOrder: 0, createdAt: "2026-12-31T11:00:00.000Z" },
+      { id: "top", examAvgPercent: 94, manualOrder: 1, createdAt: "2026-12-31T09:00:00.000Z" },
+      { id: "unpinned", examAvgPercent: 99, manualOrder: null, createdAt: "2026-12-31T10:00:00.000Z" },
+    ]);
+    expect(teacherOrdered.map((r) => r.id)).toEqual(["low", "top", "unpinned"]);
   });
 
   it("produces warm deterministic Aethria cheering lines for self and classmates", () => {

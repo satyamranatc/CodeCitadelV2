@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ManagementExamDetailView } from "@/components/management/exam-detail-view";
+import { TeacherExamIntelligenceDashboard } from "@/components/teacher-exam-intelligence";
 import { Empty } from "@/components/ui";
 import { roleLabel } from "@/lib/rbac";
 import { requirePageUser } from "@/lib/session";
@@ -15,12 +15,15 @@ export default async function Results({ params }: PageProps<"/exams/[id]/results
   const detail = await examTeacherAnalytics(exam);
 
   if (detail.summary.participantCount === 0) {
-    return <Empty title="No results yet">Results and analytics appear here as students start and submit this exam.</Empty>;
+    return (
+      <Empty title="No results yet">
+        Results, teaching insights, and question analytics will appear here as students start and submit this exam.
+      </Empty>
+    );
   }
 
   return (
-    <ManagementExamDetailView
-      mode="teacher"
+    <TeacherExamIntelligenceDashboard
       detail={detail}
       viewerName={user.name}
       viewerRoleLabel={roleLabel(user.role, "full")}

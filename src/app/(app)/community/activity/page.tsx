@@ -8,7 +8,18 @@ import { Avatar, cx, Empty, List, PageHeader } from "@/components/ui";
 import { fmtAgo } from "@/lib/format";
 import { activity, openCommunity } from "@/server/community";
 export const metadata: Metadata = { title: "Activity" };
-const DID = { like: "liked your post", reply: "replied to your post", follow: "started following you", repost: "reposted your post", react: "reacted to your comment", mention: "mentioned you" };
+const DID = {
+  like: "liked your post",
+  reply: "replied to your post",
+  follow: "started following you",
+  repost: "reposted your post",
+  react: "reacted to your comment",
+  mention: "mentioned you",
+  praise: "gave you a class shoutout",
+  praise_like: "liked your class shoutout",
+  praise_cheer: "praised your class shoutout",
+};
+const IS_PRAISE = (kind: string) => kind === "praise" || kind === "praise_like" || kind === "praise_cheer";
 export default async function Activity() {
   const user = await openCommunity();
   const rows = await activity(user);
@@ -16,8 +27,9 @@ export default async function Activity() {
     <><PageHeader title="Activity" art={<RoadArt name="network" />} /><Seen />
       {rows.length ? <List>{rows.map((r) => {
         const profileHref = `/community/people/${r.from.id}`;
-        const rowHref = r.kind === "follow" ? profileHref : `/community/${r.post}`;
+        const rowHref = r.kind === "follow" ? profileHref : IS_PRAISE(r.kind) ? (r.post ? `/classes/${r.post}` : "/dashboard") : `/community/${r.post}`;
         const action = r.kind === "reply" && !r.mine ? "answered you" : DID[r.kind];
+        const quoted = r.kind === "reply" || r.kind === "mention" || r.kind === "praise_cheer";
         return (
           <li key={r.id} className="group relative border-t border-line transition-colors first:border-0 hover:bg-sunken">
             <Link href={rowHref} aria-label={`${r.from.name} ${action}`} className="absolute inset-0 z-0" />
@@ -30,7 +42,7 @@ export default async function Activity() {
                   <Link href={profileHref} className="pointer-events-auto relative z-10 font-semibold hover:text-brand-strong hover:underline">{r.from.name}</Link>{" "}
                   <span className="font-normal">{action}</span>
                 </span>
-                {r.text && <span className="block text-sm text-muted"><span className={r.kind === "reply" || r.kind === "mention" ? "line-clamp-2" : "line-clamp-1"}>{r.kind === "reply" || r.kind === "mention" ? <>&ldquo;<Emojis text={r.text} />&rdquo;</> : <Emojis text={r.text} />}</span></span>}
+                {r.text && <span className="block text-sm text-muted"><span className={quoted ? "line-clamp-2" : "line-clamp-1"}>{quoted ? <>&ldquo;<Emojis text={r.text} />&rdquo;</> : <Emojis text={r.text} />}</span></span>}
               </span>
               <span className="shrink-0 text-right"><span className={cx("text-sm", r.isNew ? "font-semibold text-brand-strong" : "text-muted")}>{fmtAgo(r.at)}</span></span>
               <ChevronRight aria-hidden className="size-4.5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-brand max-sm:hidden" />
@@ -38,6 +50,6 @@ export default async function Activity() {
           </li>
         );
       })}</List>
-        : <Empty title="All quiet">Likes, replies, mentions and new followers will show up here.</Empty>}</>
+        : <Empty title="All quiet">Likes, replies, mentions, class shoutouts and new followers will show up here.</Empty>}</>
   );
 }

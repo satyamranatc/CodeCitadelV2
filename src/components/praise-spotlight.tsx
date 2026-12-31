@@ -1,11 +1,20 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { aethriaCheerLine, praiseFirstName, praiseTimeLeft, type ActivePraiseItem } from "@/lib/praise";
+import {
+  aethriaCheerLine,
+  PEER_CHEER_NOTES,
+  PRAISE_CHEER_MAX,
+  praiseFirstName,
+  praiseTimeLeft,
+  type ActivePraiseItem,
+} from "@/lib/praise";
+import { cheerPraise, togglePraiseLike } from "@/server/actions/praise";
 import { AethriaBody, type Mood } from "./aethria-mascot";
 import { openWardrobe } from "./aethria-wardrobe";
-import { Sparkle } from "./icons";
+import { useAction } from "./client";
+import { Heart, Sparkle } from "./icons";
 import Link from "./link";
-import { Avatar, cx } from "./ui";
+import { Avatar, Button, cx } from "./ui";
 import "./praise-spotlight.css";
 
 const HAPPY_MOODS: readonly Mood[] = ["cheer", "love", "star", "hop", "dance"];
@@ -28,45 +37,52 @@ const FLOATING_STARS: readonly { top?: string; right?: string; left?: string; bo
 
 /**
  * Top-right Home screen celebration card showing students praised by teachers in the last 24 hours,
- * complete with optional comment, gentle celebratory animation, and a cheering Aethria mascot.
+ * ranked by exam scorecard (or teacher custom order), with peer likes/cheers and a cheering Aethria mascot.
  */
-export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseItem[]; me: string; className?: string }) {
+export function PraiseSpotlight({ items: initialItems, me, className }: { items: ActivePraiseItem[]; me: string; className?: string }) {
+  const [items, setItems] = useState<ActivePraiseItem[]>(initialItems);
+  const [prevProp, setPrevProp] = useState(initialItems);
   const [index, setIndex] = useState(0);
   const [moodIdx, setMoodIdx] = useState(0);
   const [burst, setBurst] = useState(0);
   const [paused, setPaused] = useState(false);
   const [cheerOverride, setCheerOverride] = useState<Mood | null>(null);
+  const [showCheerBox, setShowCheerBox] = useState(false);
+  const [cheerDraft, setCheerDraft] = useState("");
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { pending, run } = useAction();
+
+  if (initialItems !== prevProp) {
+    setPrevProp(initialItems);
+    setItems(initialItems);
+  }
 
   const safeIndex = items.length ? index % items.length : 0;
   const active = items[safeIndex];
 
-  // Load Aethria's cheerful props ("cheer" pom-poms, "dance", etc.) once on mount.
   useEffect(() => {
     openWardrobe();
   }, []);
 
-  // Gentle happy mood cycle for Aethria while visible (pauses when tab is hidden or reduced motion is on).
   useEffect(() => {
     if (!items.length) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
-      if (document.hidden || paused) return;
+      if (document.hidden || paused || showCheerBox) return;
       setMoodIdx((m) => (m + 1) % HAPPY_MOODS.length);
     }, 3800);
     return () => clearInterval(id);
-  }, [items.length, paused]);
+  }, [items.length, paused, showCheerBox]);
 
-  // Auto-rotate cleanly when multiple students were praised within 24 hours.
   useEffect(() => {
     if (items.length <= 1) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
-      if (document.hidden || paused) return;
+      if (document.hidden || paused || showCheerBox) return;
       setIndex((i) => (i + 1) % items.length);
     }, 6500);
     return () => clearInterval(id);
-  }, [items.length, paused]);
+  }, [items.length, paused, showCheerBox]);
 
   useEffect(() => () => {
     if (resetTimer.current) clearTimeout(resetTimer.current);
@@ -86,6 +102,45 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
     resetTimer.current = setTimeout(() => setCheerOverride(null), 2400);
   };
 
+  const handleLike = () => {
+    const id = active.id;
+    celebrate();
+    setItems((prev) =>
+      prev.map((p) =>
+        p.id === id
+          ? { ...p, likedByMe: !p.likedByMe, likeCount: Math.max(0, p.likeCount + (p.likedByMe ? -1 : 1)) }
+          : p,
+      ),
+    );
+    run(
+      () => togglePraiseLike({ praiseId: id }),
+      (data) => {
+        if (data) {
+          setItems((prev) =>
+            prev.map((p) => (p.id === id ? { ...p, likedByMe: data.liked, likeCount: data.likeCount } : p)),
+          );
+        }
+      },
+    );
+  };
+
+  const handleCheer = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const id = active.id;
+    celebrate();
+    run(
+      () => cheerPraise({ praiseId: id, text: clean }),
+      (created) => {
+        if (created) {
+          setItems((prev) => prev.map((p) => (p.id === id ? { ...p, cheers: [created, ...p.cheers] } : p)));
+        }
+        setCheerDraft("");
+        setShowCheerBox(false);
+      },
+    );
+  };
+
   return (
     <section
       aria-label="Teacher praise spotlight"
@@ -98,11 +153,9 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
         className,
       )}
     >
-      {/* Ambient glow + subtle shimmer sweep */}
       <div aria-hidden className="praise-glow pointer-events-none absolute inset-0 -z-10" />
       <div aria-hidden className="praise-shimmer pointer-events-none absolute inset-0 -z-10" />
 
-      {/* Soft twinkling celebration stars */}
       {FLOATING_STARS.map((star, i) => (
         <svg
           key={i}
@@ -124,11 +177,11 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
         </svg>
       ))}
 
-      {/* Top bar: Spotlight badge + remaining 24h countdown */}
+      {/* Top bar: Rank + Spotlight badge + remaining 24h countdown */}
       <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-1">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-300/60 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-400/30">
           <Sparkle filled aria-hidden className="size-3.5 text-amber-600 dark:text-amber-300" />
-          <span>Teacher&rsquo;s Praise</span>
+          <span>{items.length > 1 ? `#${safeIndex + 1} Shoutout` : "Teacher’s Praise"}</span>
         </span>
         <span className="text-xs font-medium text-muted">{remaining}</span>
       </div>
@@ -136,7 +189,6 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
       {/* Cheering Aethria + Spotlighted Student */}
       <div key={active.id} className="praise-enter px-4 pt-2 pb-3.5">
         <div className="flex items-center gap-3">
-          {/* Interactive happy Aethria mascot cheering for the student */}
           <button
             type="button"
             onClick={celebrate}
@@ -164,12 +216,10 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
           </button>
 
           <div className="min-w-0 flex-1">
-            {/* Aethria's happy cheer speech bubble */}
             <p className="inline-flex max-w-full items-center gap-1 rounded-xl rounded-bl-xs bg-white/90 px-2.5 py-1 text-xs font-semibold text-indigo-700 shadow-xs ring-1 ring-indigo-200/70 dark:bg-indigo-950/70 dark:text-indigo-200 dark:ring-indigo-500/30">
               <span className="truncate">{cheerLine}</span>
             </p>
 
-            {/* Praised student identity */}
             <div className="mt-2 flex items-center gap-2">
               <Link href={`/community/people/${active.studentId}`} tabIndex={-1} aria-hidden className="shrink-0">
                 <Avatar name={active.studentName} photo={active.studentPhoto} className="praise-halo size-9 text-xs" />
@@ -187,6 +237,11 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
                       That&rsquo;s you!
                     </span>
                   )}
+                  {active.examAvgPercent !== null && (
+                    <span className="num rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-300">
+                      {active.examAvgPercent}% avg
+                    </span>
+                  )}
                   <span className="truncate">{active.batchName}</span>
                 </span>
               </div>
@@ -201,20 +256,93 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
           </blockquote>
         )}
 
-        {/* Attribution footer */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted">
-          <span className="truncate">
-            Praised by <span className="font-medium text-ink">{active.teacherName}</span>
+        {/* Attribution + Peer Like & Praise bar */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="truncate text-xs text-muted">
+            By <span className="font-medium text-ink">{active.teacherName}</span>
           </span>
-          {items.length > 1 && (
-            <span className="shrink-0 font-medium text-amber-700 dark:text-amber-300">
-              {safeIndex + 1}/{items.length}
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleLike}
+              aria-pressed={active.likedByMe}
+              className={cx(
+                "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors",
+                active.likedByMe
+                  ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-300"
+                  : "border-amber-200/80 bg-white/85 text-muted hover:border-rose-300 hover:text-rose-600 dark:border-amber-500/25 dark:bg-white/5",
+              )}
+            >
+              <Heart filled={active.likedByMe} className="size-3.5" />
+              <span className="num">{active.likeCount || "Like"}</span>
+            </button>
+
+            {!isMe && (
+              <button
+                type="button"
+                onClick={() => setShowCheerBox((v) => !v)}
+                aria-expanded={showCheerBox}
+                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-amber-200/80 bg-white/85 px-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100/70 dark:border-amber-500/25 dark:bg-white/5 dark:text-amber-200"
+              >
+                <Sparkle className="size-3.5" />
+                <span>Praise{active.cheers.length > 0 ? ` (${active.cheers.length})` : ""}</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Inline classmate cheer box */}
+        {showCheerBox && !isMe && (
+          <div className="mt-2.5 space-y-2 rounded-xl border border-amber-200/80 bg-white/95 p-2.5 dark:border-amber-500/30 dark:bg-slate-900/90">
+            <div className="flex flex-wrap gap-1">
+              {PEER_CHEER_NOTES.map((note) => (
+                <button
+                  key={note}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => handleCheer(note)}
+                  className="cursor-pointer rounded-full border border-line bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/15"
+                >
+                  {note}
+                </button>
+              ))}
+            </div>
+            <form
+              className="flex gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCheer(cheerDraft);
+              }}
+            >
+              <input
+                type="text"
+                maxLength={PRAISE_CHEER_MAX}
+                value={cheerDraft}
+                onChange={(e) => setCheerDraft(e.target.value)}
+                placeholder={`Cheer for ${praiseFirstName(active.studentName)}…`}
+                className="field min-h-8! py-1! text-xs!"
+              />
+              <Button type="submit" size="sm" disabled={pending || !cheerDraft.trim()}>
+                Send
+              </Button>
+            </form>
+          </div>
+        )}
+
+        {/* Latest peer praise preview */}
+        {active.cheers.length > 0 && (
+          <p className="mt-2 truncate text-[11px] text-muted">
+            <Link href={`/community/people/${active.cheers[0]!.fromId}`} className="font-semibold text-ink hover:underline">
+              {active.cheers[0]!.fromName}
+            </Link>
+            {": "}
+            <span>{active.cheers[0]!.text}</span>
+            {active.cheers.length > 1 && <span> · +{active.cheers.length - 1} more</span>}
+          </p>
+        )}
       </div>
 
-      {/* When multiple students are praised in 24h, show all their names as quick-switch pills */}
+      {/* Quick-switch ranked student pills when multiple students are praised in 24h */}
       {items.length > 1 && (
         <div className="border-t border-amber-200/60 bg-amber-50/50 px-3.5 py-2.5 dark:border-amber-500/20 dark:bg-amber-950/20">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -224,7 +352,10 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setIndex(i)}
+                  onClick={() => {
+                    setIndex(i);
+                    setShowCheerBox(false);
+                  }}
                   className={cx(
                     "inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition-all",
                     selected
@@ -232,6 +363,7 @@ export function PraiseSpotlight({ items, me, className }: { items: ActivePraiseI
                       : "bg-white/80 text-ink ring-1 ring-amber-200/80 hover:bg-amber-100/70 dark:bg-white/10 dark:text-slate-200 dark:ring-amber-500/25 dark:hover:bg-white/15",
                   )}
                 >
+                  <span className="num text-[10px] opacity-80">#{i + 1}</span>
                   <span className="truncate">{praiseFirstName(item.studentName)}</span>
                 </button>
               );

@@ -459,6 +459,21 @@ export const StudentPraise = model<T.StudentPraiseDoc>(
       student: ref("User"),
       teacher: ref("User"),
       comment: { ...str(), maxlength: 240 },
+      manualOrder: { type: Number, default: null },
+      likes: { type: [Ref], default: [] },
+      cheers: {
+        type: [
+          new Schema(
+            {
+              from: ref("User"),
+              text: { type: String, required: true, maxlength: 140 },
+              at: { type: Date, default: Date.now },
+            },
+            noId,
+          ),
+        ],
+        default: [],
+      },
       expiresAt: { type: Date, required: true },
     },
     timestamps,
@@ -488,7 +503,7 @@ export const Member = model<T.MemberDoc>("CommunityMember", new Schema({
   _id: Ref, bio: { ...str(), maxlength: 160 }, link: str(), picks: { type: new Schema({ title: str(), about: str() }, noId), default: undefined }, socials: { type: new Schema({ github: str(), linkedin: str(), x: str(), instagram: str() }, noId), default: undefined }, following: [Ref], paused: { type: Boolean, default: false }, removed: { type: Boolean, default: false }, emailMuted: { type: Boolean, default: false }, noBattles: { type: Boolean, default: undefined }, call: { type: String, enum: ["sir", "maam", "name"], default: undefined }, strikes: [Date], triedAt: Date, seenAt: Date, classSeen: { type: Map, of: Date, default: undefined },
 }, timestamps), "communitymembers");
 export const Notice = model<T.NoticeDoc>("CommunityNotice", new Schema({
-  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow", "repost", "react", "mention"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
+  to: ref("User"), from: ref("User"), kind: { type: String, enum: ["like", "reply", "follow", "repost", "react", "mention", "praise", "praise_like", "praise_cheer"], required: true }, post: { type: Ref, default: null }, at: { type: Date, required: true }, /** What a reply said, so the person reads it without opening the post. */ text: str(),
 }), "communitynotices");
 
 /* Private messages. Only the two people in a chat are ever sent its messages. Teachers see a message only when one of the two reports it. */

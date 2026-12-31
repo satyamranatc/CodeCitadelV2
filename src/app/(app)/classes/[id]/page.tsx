@@ -44,7 +44,7 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
     Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
     canTeach ? plansOf(batch._id) : [],
-    activePraisesForClass(id),
+    activePraisesForClass(id, user.id),
     canTeach && batch.students.length
       ? User.find({ _id: { $in: batch.students } }).select("name photo").sort({ name: 1 }).lean<Pick<UserDoc, "_id" | "name" | "photo">[]>()
       : Promise.resolve([]),
@@ -109,6 +109,7 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
           {invites && <div className="mt-3 border-t border-line pt-3 lg:mt-5 lg:pt-5"><h2 className="text-base!">Invite link</h2><p className="mt-1 mb-3 text-sm text-muted">Anyone who opens it can sign in and join this class.</p><InviteLink url={inviteUrl(batch.code)} qr={qr} code={batch.code} name={batch.name} /></div>}</Panel>}
         <ClassPraiseCard
           classId={id}
+          me={user.id}
           canTeach={canTeach}
           students={roster.map((s) => ({ id: String(s._id), name: s.name, photo: s.photo }))}
           praises={praises}
