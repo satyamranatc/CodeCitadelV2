@@ -1,7 +1,7 @@
 import "server-only";
 import { Classwork, DataLab, Design, Solve, Speaking, Submission, User } from "@/lib/models";
 import { isReady, SUBJECTS } from "@/lib/notes";
-import { TRACKS, toOpenNext, type TrackId } from "@/lib/data-lab";
+import { DATA_TRACKS, toOpenNext, trackHref, TRACKS, type TrackId } from "@/lib/data-lab";
 import { GROUPS, TASKS as DESIGNS, type Group } from "@/lib/design/tasks";
 import { needed } from "@/lib/logic";
 import { PATHS } from "@/lib/path";
@@ -17,7 +17,7 @@ import { Journey, journeyId } from "./path";
 import { readingBy } from "./reading";
 import { classesTaught } from "./taught";
 
-export type Area = "practice" | "design" | "data" | "paths" | "speaking" | "notes";
+export type Area = "practice" | "design" | "javascript" | "data" | "paths" | "speaking" | "notes";
 interface Item { key: string; name: string; href: string }
 /** One part of a subject, with the things in it that can be finished. `need` of them finish it. */
 interface Unit { name: string; about: string; items: Item[]; need: number }
@@ -25,10 +25,11 @@ interface Unit { name: string; about: string; items: Item[]; need: number }
 interface Work { done: Set<string>; tried: Set<string>; at: number }
 type Did = Map<string, Work>;
 
+const trackUnits = (tracks: TrackId[]) => tracks.flatMap((t) => dataLevels(t).map((l, i): Unit => ({ name: tracks.length > 1 ? `${TRACKS[t].name}, level ${i + 1}` : `Level ${i + 1}`, about: TRACKS[t].levels[i]!.name, items: l.items.map((x) => ({ key: x.id, name: x.title, href: `${trackHref(t)}/${x.id}` })), need: toOpenNext(l.items.length) })));
 const UNITS: Record<Area, () => Unit[]> = {
   practice: () => logicStages().map((s) => ({ name: s.name, about: s.goal, items: s.items.map((p) => ({ key: p.id, name: p.title, href: `/problems/${p.id}` })), need: needed(s.items.length) })),
   design: () => (Object.keys(GROUPS) as Group[]).map((g) => { const items = DESIGNS.filter((t) => t.group === g).map((t) => ({ key: t.id, name: t.title, href: `/design/${t.id}` })); return { name: GROUPS[g][0], about: GROUPS[g][1], items, need: Math.ceil(items.length / 2) }; }),
-  data: () => (Object.keys(TRACKS) as TrackId[]).flatMap((t) => dataLevels(t).map((l, i) => ({ name: `${TRACKS[t].name}, level ${i + 1}`, about: TRACKS[t].levels[i]!.name, items: l.items.map((x) => ({ key: x.id, name: x.title, href: `/data-lab/${t}/${x.id}` })), need: toOpenNext(l.items.length) }))),
+  javascript: () => trackUnits(["javascript"]), data: () => trackUnits(DATA_TRACKS),
   paths: () => PATHS.flatMap((p) => p.levels.map((l, i) => ({ name: `${p.name}, level ${i + 1}`, about: l.name, items: [...l.chapters.map((c) => ({ key: `${p.id}:${c.slug}`, name: c.title, href: `/course/${p.id}/${c.slug}` })), { key: `${p.id}:${levelKey(i)}`, name: "Level test", href: `/course/${p.id}` }], need: l.chapters.length + 1 }))),
   speaking: () => (Object.keys(COURSES) as Course[]).flatMap((c) => COURSES[c].levels.map((l) => ({ name: `${COURSES[c].title}: ${l.title}`, about: l.about, items: l.chapters.map((x) => ({ key: keyOf(c, x.id), name: x.title, href: `/communication/${c}/${x.id}` })), need: l.chapters.length }))),
   notes: () => SUBJECTS.filter(isReady).map((s) => { const items = s.chapters.filter((c) => c.body).map((c) => ({ key: `${s.slug}/${c.slug}`, name: c.title, href: `/notes/${s.slug}/${c.slug}` })); return { name: s.name, about: `${items.length} chapters`, items, need: items.length }; }),
@@ -37,10 +38,11 @@ const ofRows = (rows: { user: unknown; at: Date; key: string; ok: boolean }[]): 
   const done = new Set(own.flatMap((r) => (r.ok ? r.key : [])));
   return [id, { done, tried: new Set(own.flatMap((r) => (done.has(r.key) ? [] : r.key))), at: Math.max(...own.map((r) => +new Date(r.at))) }];
 }));
+const tracked = async (ids: string[], track: string | { $ne: string }) => ofRows((await DataLab.find({ user: { $in: ids }, track }).select("user task solvedAt at").lean<DataLabDoc[]>()).map((r) => ({ ...r, key: r.task, ok: Boolean(r.solvedAt) })));
 const DID: Record<Area, (ids: string[]) => Promise<Did>> = {
   practice: async (ids) => ofRows((await Solve.find({ user: { $in: ids } }).select("user problem solvedAt at").lean<SolveDoc[]>()).map((r) => ({ ...r, key: r.problem, ok: Boolean(r.solvedAt) }))),
   design: async (ids) => ofRows((await Design.find({ user: { $in: ids } }).select("user task solvedAt at").lean<DesignDoc[]>()).map((r) => ({ ...r, key: r.task, ok: Boolean(r.solvedAt) }))),
-  data: async (ids) => ofRows((await DataLab.find({ user: { $in: ids } }).select("user task solvedAt at").lean<DataLabDoc[]>()).map((r) => ({ ...r, key: r.task, ok: Boolean(r.solvedAt) }))),
+  javascript: (ids) => tracked(ids, "javascript"), data: (ids) => tracked(ids, { $ne: "javascript" }),
   paths: async (ids) => {
     const rows = await Journey.find({ _id: { $in: ids.flatMap((i) => PATHS.map((p) => journeyId(i, p.id))) } }).select("done at").lean(), out: Did = new Map();
     for (const r of rows) { const [user, path] = r._id.split(":") as [string, PathId], was = out.get(user) ?? { done: new Set<string>(), tried: new Set<string>(), at: 0 }; for (const k of Object.keys(r.done ?? {})) (passed(r.done, k) ? was.done : was.tried).add(`${path}:${k}`); was.at = Math.max(was.at, +new Date(r.at)); out.set(user, was); }

@@ -44,7 +44,7 @@ export async function workOf(people: string[], from = ""): Promise<Map<string, W
   ]);
   // A question that was taken off the site later was still solved, so it stays, as an easy one.
   for (const r of solves) all.get(String(r._id.u))!.solved.push({ branch: "code", day: dayKey(r.at), points: stagePoints(problemOf(r._id.p)?.stage ?? 0) });
-  for (const r of data) { const f = findTask(r.task); all.get(String(r.user))!.solved.push({ branch: r.track === "sql" ? "sql" : "python", day: dayKey(r.solvedAt!), points: f ? pointsOf(f.track, f.task.level) : stagePoints(0) }); }
+  for (const r of data) { const f = findTask(r.task); all.get(String(r.user))!.solved.push({ branch: r.track === "sql" ? "sql" : r.track === "javascript" ? "js" : "python", day: dayKey(r.solvedAt!), points: f ? pointsOf(f.track, f.task.level) : stagePoints(0) }); }
   for (const r of designs) all.get(String(r.user))!.solved.push({ branch: "design", day: dayKey(r.solvedAt!), points: designPoints(LEVEL.get(r.task) ?? 1) });
   for (const j of journeys) {
     const [who, what] = j._id.split(":"), dsa = what === "dsa";

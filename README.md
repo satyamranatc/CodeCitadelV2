@@ -159,6 +159,15 @@ Students write and run code at `/labs`. The editor and compiler are OneCompiler'
 - **AI** reads the code after the check and names the line to look at. It never changes the points.
 - Teachers open any design to see their own students' tries, and Student progress has a Designs column.
 
+## JavaScript practice
+
+`/javascript` stands beside `/design`: twelve levels from the first printed word to small apps. It is a third track of the data labs, so levels, points, homework, saving and AI review work the same way. Half of a level opens the next one.
+
+- **Questions** are in `src/lib/data-lab/js-tasks.ts` (levels 1 to 7), `js-tasks-page.ts` (8, 9 and 12) and `js-tasks-later.ts` (10 and 11). A check is one line of JavaScript that has to be true, written with the short helpers in `js-checks.ts`. Many checks run the answer again with other values, so an answer that only fits the example isn't enough.
+- **Running.** The code never leaves the browser. It runs in a sandboxed frame with an origin of its own (`js-room.ts`, `js-run.ts`), which has a console, a pretend `localStorage` and a pretend server, and no way to the network or to CodeCitadel. A loop that never ends is stopped after about a second.
+- **What the server trusts.** The checks run in the student's browser. The server adds up the points itself, asks for every check and looks for what the code has to contain.
+- **Adding a question** needs a model answer in `tests/js-answers.ts`, which is never sent to a browser. `npm run practice:js` runs every model answer in a real Chrome under the live site's security rules, and makes sure that the starting code and an empty editor don't pass.
+
 ## Project ideas
 
 `/projects`. A teacher adds an idea for a subject, by hand or drafted with AI, and it stays a draft until it is published. Students start one, tick its steps and add a link when they finish; only staff see that link. Teachers change their own ideas, the admin any. When steps are reordered the ticks move with them. Data: `projectideas` and `projectbuilds`.

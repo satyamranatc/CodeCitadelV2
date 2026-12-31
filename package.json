@@ -8,6 +8,7 @@
     "notes": "tsx scripts/notes/build.ts",
     "logic": "tsx scripts/logic/build.ts",
     "practice:sql": "tsx scripts/practice-sql.ts",
+    "practice:js": "tsx scripts/practice-js.ts",
     "vision": "node scripts/copy-vision.mjs",
     "predev": "npm run vision",
     "prebuild": "npm run vision",

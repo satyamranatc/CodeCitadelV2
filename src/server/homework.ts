@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { GROUPS, TASKS as DESIGNS, taskOf, type Group } from "@/lib/design/tasks";
-import { TRACKS } from "@/lib/data-lab";
+import { trackHref, TRACKS } from "@/lib/data-lab";
 import { share, stateOf, type Solved } from "@/lib/homework";
 import { Batch, Classwork, DataLab, Design, Solve, Submission } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
@@ -15,7 +15,7 @@ export interface HomeworkItem { key: string; kind: string; title: string; where:
 function itemOf(key: string): HomeworkItem | null {
   const at = key.indexOf(":"), area = key.slice(0, at), id = key.slice(at + 1);
   if (area === "logic") { const p = problemOf(id); return p && { key, kind: "Program", title: p.title, where: logicWhere(p), href: `/problems/${id}` }; }
-  if (area === "data") { const f = findTask(id); return f && { key, kind: TRACKS[f.track].name, title: f.task.title, where: TRACKS[f.track].levels[f.task.level - 1]!.name, href: `/data-lab/${f.track}/${id}` }; }
+  if (area === "data") { const f = findTask(id); return f && { key, kind: TRACKS[f.track].name, title: f.task.title, where: TRACKS[f.track].levels[f.task.level - 1]!.name, href: `${trackHref(f.track)}/${id}` }; }
   if (area === "design") { const t = taskOf(id); return t && { key, kind: "Web design", title: t.title, where: GROUPS[t.group][0], href: `/design/${id}` }; }
   return null;
 }
@@ -29,7 +29,7 @@ export function catalogue() {
   return [
     tab("Programs", "logic", logicLevels()),
     tab("Web design", "design", (Object.keys(GROUPS) as Group[]).map((g) => ({ name: GROUPS[g][0], items: DESIGNS.filter((t) => t.group === g) }))),
-    tab("SQL", "data", dataLevels("sql")), tab("Python for data", "data", dataLevels("python")),
+    tab("JavaScript", "data", dataLevels("javascript")), tab("SQL", "data", dataLevels("sql")), tab("Python for data", "data", dataLevels("python")),
   ];
 }
 export type Catalogue = ReturnType<typeof catalogue>;
@@ -88,7 +88,7 @@ export async function answersOf(work: ClassworkDoc, student: string): Promise<Ma
 /* ---- Finishing ---- */
 /**
  * Homework hands itself in once every question is solved. Programs are compared here on the server, so they get full marks at once.
- * SQL, pandas and designs are checked in the student's own browser, which can be made to say anything, so those wait for a teacher.
+ * JavaScript, SQL, pandas and designs are checked in the student's own browser, which can be made to say anything, so those wait for a teacher.
  * Marks a teacher gave are never touched.
  */
 const needsTeacher = (work: ClassworkDoc) => work.points !== null && (work.practice ?? []).some((k) => !k.startsWith("logic:"));

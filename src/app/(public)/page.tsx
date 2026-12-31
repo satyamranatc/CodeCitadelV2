@@ -49,7 +49,7 @@ const IN_PERSON: [title: string, body: string][] = [
 const signedIn = (path: string) => `/login?as=student&returnTo=${path}`;
 const DAILY: [art: ArtName, name: string, what: string, href: string][] = [
   ["snake", "Programs", `${PROBLEMS} questions, from printing your name to puzzles.`, "/practice"],
-  ["palette", "Web design", `${TASKS.length} designs to copy with HTML and CSS.`, signedIn("/design")],
+  ["palette", "Web design", `${TASKS.length} designs to copy, then ${TRACKS.javascript.levels.length} levels of JavaScript.`, signedIn("/design")],
   ["database", "SQL", `${TRACKS.sql.levels.length} levels, from your first table to reports.`, signedIn("/data-lab/sql")],
   ["panda", "Python for data", `${TRACKS.python.levels.length} levels of pandas, NumPy and charts.`, signedIn("/data-lab/python")],
 ];

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { run, UserError } from "@/lib/action";
 import { groqConfigured, reviewCode } from "@/lib/ai";
-import { TRACKS } from "@/lib/data-lab";
+import { trackHref, TRACKS } from "@/lib/data-lab";
 import { DataLab } from "@/lib/models";
 import { aiDay, rateLimit } from "@/lib/rate-limit";
 import type { ReadyUser } from "@/lib/session";
@@ -45,7 +45,7 @@ export async function judgeDataWork(input: unknown) {
     await rateLimit("datalab-check", user.id, 150, 600);
     const { task, track, rows, old } = await ready(user, id), { passed, total, score, solved } = markData(task, code, checks), tries = (old?.tries ?? 0) + (old?.solvedAt ? 0 : 1), now = new Date(), isNew = await keepData(user.id, track, id, code, { score, solved }, old);
     const staff = isStaffRole(user.role), before = pathOf(track, rows, staff), after = pathOf(track, [...rows.filter((r) => r.task !== id), { task: id, best: Math.max(score, old?.best ?? 0), tries, solvedAt: old?.solvedAt ?? (isNew ? now : null) }], staff), level = after.levels[task.level - 1]!;
-    if (isNew) { for (const p of ["/problems", "/data-lab", `/data-lab/${track}`]) revalidatePath(p); for (const c of await solvedHomework(user, `data:${id}`)) revalidatePath(`/classes/${c}`, "layout"); }
+    if (isNew) { for (const p of ["/problems", "/data-lab", trackHref(track)]) revalidatePath(p); for (const c of await solvedHomework(user, `data:${id}`)) revalidatePath(`/classes/${c}`, "layout"); }
     // The next question in this level, then the first unsolved one anywhere.
     const here = level.tasks, at = here.findIndex((t) => t.id === id), next = here.slice(at + 1).find((t) => !t.solved) ?? (after.next?.id === id ? null : after.next);
     return { data: { passed, total, score, solved, isNew, first: isNew && tries === 1, earned: isNew ? pointsOf(track, task.level) : 0, points: after.points, left: level.left, opened: !before.levels[task.level]?.open && after.levels[task.level]?.open ? TRACKS[track].levels[task.level]!.name : null, next: next ? { id: next.id, title: next.title } : null } };
@@ -60,7 +60,8 @@ export async function reviewDataWork(input: unknown) {
     const { task, track } = await ready(user, id);
     if (code.replace(/\s+/g, "") === task.starter.replace(/\s+/g, "") || code.trim().length < 8) throw new UserError("Write some code of your own first.");
     await rateLimit("review", user.id, 20, 3600); await aiDay(user.id);
-    const review = await reviewCode({ title: task.title, task: task.ask, language: track === "sql" ? "SQL on MySQL 8. The tables already exist" : `Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt, ${"fresh" in task && task.fresh ? "and the student has to open the file" : "and the file is already loaded as df"}`, files: [{ name: track === "sql" ? "answer.sql" : "notebook.py", content: code }], ran, out });
+    const js = track === "javascript", html = "html" in task && task.html ? `\nThe HTML of the page is ready:\n${task.html}` : "";
+    const review = await reviewCode({ title: task.title, task: task.ask + html, language: js ? `JavaScript in a browser${html ? ", working on a page" : ", printing to the console"}` : track === "sql" ? "SQL on MySQL 8. The tables already exist" : `Python in a notebook. pandas is pd, NumPy is np, Matplotlib is plt, ${"fresh" in task && task.fresh ? "and the student has to open the file" : "and the file is already loaded as df"}`, files: [{ name: js ? "script.js" : track === "sql" ? "answer.sql" : "notebook.py", content: code }], ran, out });
     // Cells are numbered one by one on the screen, so a line counted across all of them would point at the wrong place.
     if (track === "python" && review.fix) review.fix.line = null;
     await DataLab.updateOne({ _id: dataLabId(user.id, id) }, { $set: { review } });

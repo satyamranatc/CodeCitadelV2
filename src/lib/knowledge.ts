@@ -2,7 +2,7 @@
  * How ideas lean on each other, across every course. Each one names only what comes right before it, and the rest is worked out:
  * what a student knows, what is open to them now, and what a thing opens later.
  */
-export type Proof = { from: "logic"; stages: number[] } | { from: "sql" | "python"; levels: number[] } | { from: "design"; groups: string[] };
+export type Proof = { from: "logic"; stages: number[] } | { from: "sql" | "python" | "javascript"; levels: number[] } | { from: "design"; groups: string[] };
 export interface Concept { id: string; name: string; /** What it is, for someone who has never heard of it. */ plain: string; needs: string[]; learn: { label: string; href: string }[]; /** The practice that shows somebody knows it. Without one, they say so themselves. */ proof?: Proof }
 /** Solved and total, by concept. */
 export type Evidence = Record<string, { done: number; total: number }>;
@@ -38,7 +38,7 @@ export const CONCEPTS: Concept[] = [
   c("agents", "AI agents", ["rag"], "A model that can use tools, check what happened and try again.", [go("Read", "/notes/genai/ai-agents-and-agentic-ai")]),
   c("html", "HTML", [], "The words, pictures and forms of a page, and what each part means.", [go("Practise", "/design")], { from: "design", groups: ["html"] }),
   c("css", "CSS", ["html"], "Colours, spacing and layout, on a phone as well as a big screen.", [go("Practise", "/design")], { from: "design", groups: ["css"] }),
-  c("js", "JavaScript", ["css", "functions"], "What makes a page answer when somebody presses a button.", [go("Open a lab", "/labs/new?lang=javascript"), go("Practise", "/problems")]),
+  c("js", "JavaScript", ["css", "functions"], "What makes a page answer when somebody presses a button.", [go("Practise", "/javascript"), go("Open a lab", "/labs/new?lang=html")], { from: "javascript", levels: [1, 2, 3, 4, 5, 6, 7, 8, 9] }),
   c("react", "React", ["js"], "Building a page from small pieces that look after themselves.", [go("Project ideas", "/projects")]),
   c("api", "Web APIs", ["python"], "How two programs talk over the internet: one asks, the other answers.", [go("Read", "/notes/webdev-internals/what-is-an-api")]),
   c("backend", "Backend", ["api", "sql"], "The part nobody sees: it checks, saves and sends back data.", [go("Read", "/notes/webdev-internals/designing-rest-apis")]),

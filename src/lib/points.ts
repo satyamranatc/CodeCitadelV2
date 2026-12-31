@@ -2,9 +2,9 @@
  * Where points come from. The leaderboard and the report card both read this one count, so the two can never say different things.
  * Points only ever add up. Nobody loses any for questions they never opened, because every course has different ones. No database in here.
  */
-export type Branch = "code" | "sql" | "python" | "design" | "dsa" | "course" | "quiz";
+export type Branch = "code" | "sql" | "python" | "design" | "js" | "dsa" | "course" | "quiz";
 export const BRANCHES: { key: Branch; name: string; href: string }[] = [
-  { key: "code", name: "Coding problems", href: "/problems" }, { key: "sql", name: "SQL", href: "/data-lab/sql" }, { key: "python", name: "pandas, NumPy and charts", href: "/data-lab/python" }, { key: "design", name: "Web design", href: "/design" },
+  { key: "code", name: "Coding problems", href: "/problems" }, { key: "sql", name: "SQL", href: "/data-lab/sql" }, { key: "python", name: "pandas, NumPy and charts", href: "/data-lab/python" }, { key: "design", name: "Web design", href: "/design" }, { key: "js", name: "JavaScript", href: "/javascript" },
   { key: "dsa", name: "DSA topics", href: "/problems/dsa" }, { key: "course", name: "Course tests", href: "/learn" }, { key: "quiz", name: "Quiz questions", href: "/exams" },
 ];
 /** A question is worth 10 when it is easy and up to 30 when it is hard. In the workbook that goes by stage, in the order they are taught. */

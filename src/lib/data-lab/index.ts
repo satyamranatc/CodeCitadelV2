@@ -1,7 +1,10 @@
 import type { ArtName } from "@/lib/roadmaps";
 
 /** What every part of the Data labs shares: the two paths, their levels and the shape of a question. Questions themselves live in the files beside this one. */
-export type TrackId = "sql" | "python";
+export type DataTrack = "sql" | "python";
+/** JavaScript uses the same levels, points and room, but it belongs to web development, so it has a page of its own beside Web design. */
+export type TrackId = DataTrack | "javascript";
+export const DATA_TRACKS: DataTrack[] = ["sql", "python"];
 export type DatasetId = "none" | "orders" | "sales" | "students" | "signups";
 export interface DatasetSpec { id: DatasetId; filename: string; title: string; about: string; csv: string; columns: { name: string; type: string; note: string }[] }
 export interface CheckItem { label: string; ok: boolean; note?: string }
@@ -13,6 +16,15 @@ export interface PythonTask extends Question { dataset: DatasetId; plot?: boolea
 export interface SqlCheck { label: string; note: string; test?: string; db?: string; using?: string; gone?: string }
 /** `want` is a query whose answer the student's last SELECT should match. Row order only counts when the question asks for one. */
 export interface SqlTask extends Question { kit: KitId; checks: SqlCheck[]; want?: string; ordered?: boolean; named?: boolean }
+/**
+ * One thing an answer has to do. `test` is JavaScript that runs after the student's own code, on the same page, with the helpers of `js-room.ts` as `t`.
+ * With `want`, what it gives has to equal that; without it, it has to be true. `uses` is a pattern for the code itself, without its strings and comments.
+ */
+export interface JsCheck { label: string; note: string; test?: string; want?: unknown; uses?: string; /** New values for names at the top of the code, so an answer that only fits the example is found out. */ given?: Record<string, string>; /** What the browser remembers from the last visit. */ store?: Record<string, string> }
+/** What a made-up address answers. Nothing here ever leaves the browser. */
+export interface JsReply { status?: number; body?: unknown; /** No connection at all. */ fails?: true }
+/** A question with `html` works on a page. The others only print. */
+export interface JsTask extends Question { checks: JsCheck[]; html?: string; css?: string; api?: Record<string, JsReply> }
 export type KitId = "server" | "empty" | "club" | "institute";
 export interface KitTable { name: string; columns: { name: string; type: string; key: "" | "primary" | "foreign" }[]; rows: string[][] }
 
@@ -46,13 +58,33 @@ export const TRACKS: Record<TrackId, Track> = {
       { level: 9, art: "palette", name: "Matplotlib: tell the story", goal: "Pie and box plots, reference lines, heatmaps and small dashboards.", points: 30 },
     ],
   },
+  javascript: {
+    id: "javascript", name: "JavaScript", tools: "Your own browser", about: "From your first printed word to small apps you could really use. Your code runs here, in your browser, and you see the page change.",
+    levels: [
+      { level: 1, art: "keyboard", name: "First steps", goal: "Print something, keep values in names, and calculate with them.", points: 10 },
+      { level: 2, art: "target", name: "Decisions", goal: "Let the code choose what to do with if, else and a few short forms.", points: 10 },
+      { level: 3, art: "gear", name: "Loops", goal: "Say it once and let the computer repeat it.", points: 10 },
+      { level: 4, art: "blocks", name: "Functions", goal: "Give a piece of work a name, and use it as often as you like.", points: 15 },
+      { level: 5, art: "books", name: "Lists", goal: "Many values under one name: add, remove, count and search.", points: 15 },
+      { level: 6, art: "chip", name: "Objects", goal: "Describe one thing with all its details, such as a student or a phone.", points: 15 },
+      { level: 7, art: "chart", name: "Whole lists at once", goal: "map, filter, reduce and sort. You will use them every single day.", points: 20 },
+      { level: 8, art: "browser", name: "Change the page", goal: "Find something on a page, change it, and build new parts with code.", points: 15 },
+      { level: 9, art: "bubble", name: "Listen to people", goal: "Clicks, typing, forms and keys. The page answers.", points: 20 },
+      { level: 10, art: "rocket", name: "Modern JavaScript", goal: "Shorter ways to write, functions that remember, and classes. React is built on this.", points: 25 },
+      { level: 11, art: "network", name: "Waiting for things", goal: "Timers, promises, and data that comes from a server.", points: 25 },
+      { level: 12, art: "trophy", name: "Small apps", goal: "Everything together, in things you could show to a friend.", points: 30 },
+    ],
+  },
 };
+/** Where a track lives. */
+export const trackHref = (t: TrackId) => (t === "javascript" ? "/javascript" : `/data-lab/${t}`);
 /** The character of each path, and the line it opens with. */
 export const HOSTS: Record<TrackId, { art: ArtName; hello: string }> = {
   sql: { art: "database", hello: "Ask me anything. I answer in rows." },
   python: { art: "panda", hello: "Bring me a messy file. We’ll understand it together." },
+  javascript: { art: "bolt", hello: "Press the switch. I make things happen." },
 };
-export const isTrack = (v: string): v is TrackId => v === "sql" || v === "python";
+export const isTrack = (v: string): v is DataTrack => v === "sql" || v === "python";
 /** How many questions of a level open the next one: half of them, and at least two. */
 export const toOpenNext = (count: number) => Math.min(count, Math.max(2, Math.ceil(count / 2)));
 

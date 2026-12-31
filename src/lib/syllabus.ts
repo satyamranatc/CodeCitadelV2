@@ -10,7 +10,7 @@ export interface SyllabusPart { title: string; about: string; topics: SyllabusTo
 const EMPTY = new Set("a an and are at by first for from how in into is it its more of on one or part real self the their to up use using what when why with work working your you basics introduction advanced practice".split(" "));
 const words = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9+#]+/g, " ").split(" ").filter((w) => w.length > 1 && !EMPTY.has(w)).map((w) => w.replace(/(?<=[a-z]{3})(ies|s)$/, (x) => (x === "ies" ? "y" : ""))));
 /** Where a subject is practised. Subjects that mix many tools have no single place, so there the part's own name decides. */
-const PRACTISE: [RegExp, string][] = [[/^(html|css)$/i, "/design"], [/^sql$/i, "/data-lab/sql"], [/^(python|java|javascript|c|c\+\+)$/i, "/problems"], [/spoken english/i, "/communication/english"]];
+const PRACTISE: [RegExp, string][] = [[/^(html|css)$/i, "/design"], [/^javascript$/i, "/javascript"], [/^sql$/i, "/data-lab/sql"], [/^(python|java|c|c\+\+)$/i, "/problems"], [/spoken english/i, "/communication/english"]];
 const PART: [RegExp, string][] = [[/\bsql\b/i, "/data-lab/sql"], [/python|pandas|numpy|clean|visuali|matplotlib|explor/i, "/data-lab/python"]];
 
 const ready = SUBJECTS.filter(isReady), notesOf = (name: string) => ready.find((s) => s.name.toLowerCase() === name.trim().toLowerCase());

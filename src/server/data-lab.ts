@@ -1,7 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { toOpenNext, TRACKS, type PythonTask, type SqlTask, type TrackId } from "@/lib/data-lab";
+import { toOpenNext, TRACKS, type JsTask, type PythonTask, type SqlTask, type TrackId } from "@/lib/data-lab";
 import { DATASETS } from "@/lib/data-lab/datasets";
+import { hasPattern } from "@/lib/data-lab/js-run";
+import { JS_TASKS } from "@/lib/data-lab/js-tasks";
 import { KITS, tablesOf } from "@/lib/data-lab/kits";
 import { PYTHON_TASKS } from "@/lib/data-lab/python-tasks";
 import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
@@ -12,14 +14,15 @@ import type { DataLabDoc } from "@/lib/types";
 import { isStaffRole } from "@/lib/rbac";
 import { roomFor } from "./room";
 
-const TASKS: Record<TrackId, (SqlTask | PythonTask)[]> = { sql: SQL_TASKS, python: PYTHON_TASKS };
+type Task = SqlTask | PythonTask | JsTask;
+const TASKS: Record<TrackId, Task[]> = { sql: SQL_TASKS, python: PYTHON_TASKS, javascript: JS_TASKS };
 const ALL = (Object.keys(TASKS) as TrackId[]).flatMap((track) => TASKS[track].map((task) => ({ track, task })));
 export const findTask = (id: string) => ALL.find((x) => x.task.id === id) ?? null;
 /** For the homework picker: every level with its questions, without the hints or the checks. */
 export const dataLevels = (track: TrackId) => TRACKS[track].levels.map((l) => ({ name: `Level ${l.level}: ${l.name}`, items: TASKS[track].filter((t) => t.level === l.level).map(({ id, title, ask }) => ({ id, title, ask })) }));
 export const pointsOf = (track: TrackId, level: number) => TRACKS[track].levels[level - 1]!.points;
-/** How many checks a question has, so a browser can't send fewer. Every SQL question also has to run, and an answer is compared in two or three ways. */
-export const checkCount = (t: SqlTask | PythonTask) => ("kit" in t ? 1 + t.checks.length + (t.want ? (t.ordered ? 3 : 2) : 0) : (t.check.match(/"label":/g) ?? []).length);
+/** How many checks a question has, so a browser can't send fewer. Every SQL and JavaScript question also has to run, and an answer in SQL is compared in two or three ways. */
+export const checkCount = (t: Task) => ("check" in t ? (t.check.match(/"label":/g) ?? []).length : 1 + t.checks.length + ("want" in t && t.want ? (t.ordered ? 3 : 2) : 0));
 
 const tight = (s: string) => s.replace(/\s+/g, "");
 /** Whether SQL mentions at least one table that the right answer reads. Always true for a question that starts without tables. */
@@ -31,10 +34,12 @@ const namesTable = (task: SqlTask, code: string) => {
  * The code runs in the student's browser, on the same compiler as Labs, so the server can't see it run. It holds the result to what it can check:
  * every check has an answer, and something was really written.
  */
-export function markData(task: SqlTask | PythonTask, code: string, checks: boolean[]) {
+export function markData(task: Task, code: string, checks: boolean[]) {
   if (!tight(code) || tight(code) === tight(task.starter)) throw new UserError("Write your answer first, then check it.");
   // The one thing a glance at SQL shows: an answer about a table names that table.
   if ("kit" in task && task.want && checks.every(Boolean) && !namesTable(task, code)) throw new UserError("This answer doesn't use the tables of the question.");
+  // In JavaScript, what the code itself has to have can be seen here too.
+  if (!("kit" in task) && "checks" in task && checks.every(Boolean) && task.checks.some((c) => c.uses && !hasPattern(code, c.uses))) throw new UserError("This answer doesn't do it the way the question asks.");
   const passed = checks.filter(Boolean).length, total = Math.max(checks.length, checkCount(task));
   return { passed, total, score: Math.round((passed / total) * 100), solved: passed === total };
 }
@@ -67,6 +72,9 @@ export async function dataPaths(user: Pick<ReadyUser, "id" | "role">) {
   return { sql, python, solved: sql.solved + python.solved, total: sql.total + python.total, points: sql.points + python.points, most: sql.most + python.most };
 }
 
+/** JavaScript stands on its own, beside Web design. */
+export const jsPath = async (user: Pick<ReadyUser, "id" | "role">) => pathOf("javascript", await dataLabRows(user.id), isStaffRole(user.role));
+
 /** For two people: SQL first, then pandas and charts, from the newest levels both have open, and new to both if there are enough. */
 export function pickData(a: Rows, b: Rows, count: number, rand = Math.random) {
   const python = Math.floor(count / 2), done = (l: Rows) => new Set(l.filter((r) => r.solvedAt).map((r) => r.task)), [da, db] = [done(a), done(b)];
@@ -76,9 +84,10 @@ export function pickData(a: Rows, b: Rows, count: number, rand = Math.random) {
     return TASKS[track].filter((t) => mixed.includes(t.id)).map((t) => t.id);
   });
 }
-const roomOf = (task: SqlTask | PythonTask) => ("kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] });
-/** One question as a battle shows it. */
-export const battleData = (id: string) => { const f = findTask(id); return f && { id, title: f.task.title, ask: f.task.ask, starter: f.task.starter, room: roomOf(f.task) }; };
+const dataRoom = (task: SqlTask | PythonTask) => ("kit" in task ? { kind: "sql" as const, task, setup: KITS[task.kit], tables: tablesOf(task.kit) } : { kind: "python" as const, task, file: DATASETS[task.dataset] });
+const roomOf = (task: Task) => ("kit" in task || "dataset" in task ? dataRoom(task) : { kind: "js" as const, task });
+/** One question as a battle shows it. Battles have SQL and Python, but no JavaScript yet. */
+export const battleData = (id: string) => { const t = findTask(id)?.task; return t && ("kit" in t || "dataset" in t) ? { id, title: t.title, ask: t.ask, starter: t.starter, room: dataRoom(t) } : null; };
 export type BattleData = NonNullable<ReturnType<typeof battleData>>;
 
 /** One question with everything its room needs, "closed" while its level is locked, or null when it doesn't exist. */

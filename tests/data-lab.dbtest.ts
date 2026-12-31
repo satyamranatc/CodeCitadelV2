@@ -1,11 +1,15 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { JS_TASKS } from "@/lib/data-lab/js-tasks";
 import { SQL_TASKS } from "@/lib/data-lab/sql-tasks";
 import { Attempt, DataLab, Exam, User } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { judgeDataWork, saveDataWork } from "@/server/actions/data-lab";
-import { checkCount, dataPaths, openDataTask } from "@/server/data-lab";
+import { battleData, checkCount, dataPaths, jsPath, openDataTask } from "@/server/data-lab";
+import { manage } from "@/server/manage";
+import { workOf } from "@/server/points";
+import { JS_ANSWERS } from "./js-answers";
 import { SQL_ANSWERS } from "./lab-answers";
 
 let me: ReadyUser;
@@ -61,4 +65,23 @@ const examId = new Types.ObjectId();
 test("someone who was already further on finds every earlier level open", async () => {
   const far = SQL_TASKS.find((t) => t.level === 4)!; await DataLab.collection.insertOne({ _id: `${me.id}:${far.id}`, user: me.id, track: "sql", task: far.id, best: 100, tries: 1, solvedAt: new Date() } as never);
   expect((await dataPaths(me)).sql.levels.map((l) => l.open)).toEqual([true, true, true, true, false, false]);
+});
+const js = (id: string, code = JS_ANSWERS[id]!) => judgeDataWork({ id, code, checks: Array(checkCount(JS_TASKS.find((t) => t.id === id)!)).fill(true) });
+test("JavaScript has a road, points and levels of its own", async () => {
+  expect(await js("js-hello")).toMatchObject({ ok: true, data: { solved: true, first: true, earned: 10, next: { id: "js-box" } } });
+  expect(await openDataTask(me, "javascript", "js-if")).toBe("closed"); expect(await openDataTask(me, "javascript", "js-if", true)).toMatchObject({ room: { kind: "js" } });
+  for (const t of JS_TASKS.filter((x) => x.level === 1).slice(1, 4)) await js(t.id);
+  expect(await openDataTask(me, "javascript", "js-if")).toMatchObject({ info: { track: "javascript", level: { number: 2 } } });
+  expect(await jsPath(me)).toMatchObject({ solved: 4, points: 40, total: JS_TASKS.length }); expect((await dataPaths(me)).solved).toBe(0);
+  expect((await workOf([me.id])).get(me.id)!.solved.map((x) => [x.branch, x.points])).toEqual(Array(4).fill(["js", 10]));
+  expect(await DataLab.findById(`${me.id}:js-hello`).lean()).toMatchObject({ track: "javascript" }); expect(battleData("js-hello")).toBeNull(); expect(battleData("db-use")).not.toBeNull();
+});
+test("the server looks for what the code has to contain, even when a browser says it is right", async () => {
+  const id = JS_TASKS.find((t) => t.level === 1 && t.checks.some((c) => c.uses))!.id;
+  expect(await js(id, "console.log('nothing of it') // " + JS_ANSWERS[id]!.replace(/\n/g, " "))).toMatchObject({ ok: false }); expect(await js(id)).toMatchObject({ ok: true, data: { solved: true } });
+});
+test("JavaScript and data are counted apart for the people who manage", async () => {
+  await js("js-hello"); await solve("db-use"); const boss = await make("admin");
+  const [a, b] = [await manage(boss, "javascript"), await manage(boss, "data")];
+  expect(a.units).toHaveLength(12); expect(a.total).toBe(JS_TASKS.length); expect(a.units[0]!.name).toBe("Level 1"); expect(b.units[0]!.name).toContain("SQL"); expect(b.total + a.total).toBeGreaterThan(b.total);
 });

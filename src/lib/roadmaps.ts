@@ -383,7 +383,7 @@ export const ROADMAPS: RoadmapTrack[] = [
           { name: "React basics for reusable UI components", plain: "Make a piece once, like a card or a button, and use it everywhere, like LEGO." },
         ],
         outcome: "build a quiz or a to-do board that works right in the browser.",
-        links: [{ label: "JavaScript Notes", href: "/notes/javascript" }, { label: "React Notes", href: "/notes/react" }],
+        links: [{ label: "JavaScript Practice", href: "/javascript" }, { label: "JavaScript Notes", href: "/notes/javascript" }, { label: "React Notes", href: "/notes/react" }],
       },
       {
         id: "wp-3",

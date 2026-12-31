@@ -7,6 +7,7 @@ import { asStudent, BackToManage, ManageView, SeeAsStudent } from "@/components/
 import { RoadArt } from "@/components/roadmap-art";
 import { Choices, cx, LinkButton, Meter, PageHeader, Panel } from "@/components/ui";
 import { UnlockCard } from "@/components/unlock";
+import { WebChoices } from "@/components/web-choices";
 import { STEPS } from "@/lib/design/basics";
 import { GROUPS, sheetOf, TASKS, type Group, type Task } from "@/lib/design/tasks";
 import { isStaffRole } from "@/lib/rbac";
@@ -25,7 +26,7 @@ export default async function Designs({ searchParams }: PageProps<"/design">) {
   const unlock = await unlockOf(user);
   if (unlock && !unlock.open) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} /><Panel className="p-6 sm:p-10"><UnlockCard unlock={unlock} tool="Design practice" /></Panel></>;
   const staff = isStaffRole(user.role), sp = await searchParams, { group } = sp;
-  if (staff && !asStudent(sp)) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} lead={`${TASKS.length} designs to copy in HTML and CSS. Open one to see each student's page beside it.`}><SeeAsStudent href="/design" /></PageHeader><ManageView user={user} area="design" path="/design" sp={sp} thing="design" /></>;
+  if (staff && !asStudent(sp)) return <><PageHeader title="Design practice" art={<RoadArt name="palette" />} lead={`${TASKS.length} designs to copy in HTML and CSS. Open one to see each student's page beside it.`}><SeeAsStudent href="/design" /></PageHeader><div className="mb-6 flex"><WebChoices on="design" /></div><ManageView user={user} area="design" path="/design" sp={sp} thing="design" /></>;
   const p = await designProgress(user.id), names = Object.keys(GROUPS) as Group[], on = names.find((g) => g === group) ?? p.next?.group ?? "html", list = TASKS.filter((t) => t.group === on);
   const card = (t: Task) => { const d = p.by.get(t.id); return (
         <li key={t.id}><Link href={`/design/${t.id}`} prefetch={false} className="group block h-full overflow-hidden rounded-2xl border border-line bg-surface transition-[border-color,box-shadow] duration-200 hover:border-brand hover:shadow-[0_8px_28px_rgb(67_56_202/0.10)]">
@@ -36,6 +37,7 @@ export default async function Designs({ searchParams }: PageProps<"/design">) {
     <>
       {staff && <BackToManage href="/design" />}
       <PageHeader title="Design practice" art={<RoadArt name="palette" />} lead={`Copy ${TASKS.length} real designs in HTML and CSS. Each one is measured against yours and gets points out of 10.`}></PageHeader>
+      <div className="mb-6 flex"><WebChoices on="design" student={staff} /></div>
       {!staff && <Panel className="mb-8 overflow-hidden">
         <div className="group grid grid-cols-1 gap-y-5 sm:grid-cols-[minmax(0,1fr)_20rem] lg:grid-cols-[minmax(0,1fr)_26rem]">
           {p.next ? <><div className="min-w-0 self-center p-5 sm:p-7"><p className="text-muted">{p.half ? "Pick up where you left off" : p.solved ? "Next for you" : "Start here"}</p><h2 className="mt-0.5 text-2xl">{p.next.title}</h2><p className="mt-1 max-w-[55ch] text-muted">{p.next.ask}</p><LinkButton href={`/design/${p.next.id}`} className="mt-5 max-sm:w-full">{p.half ? "Continue" : "Build it"}<ArrowRight aria-hidden /></LinkButton></div><Mat t={p.next} className="max-sm:hidden sm:px-8 sm:pt-7" /></> : <div className="p-5 sm:p-7"><h2 className="text-2xl">You copied all of them</h2><p className="text-muted">Go back and turn every one into a pixel perfect 9.5.</p></div>}

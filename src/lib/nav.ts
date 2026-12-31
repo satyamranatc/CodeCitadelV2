@@ -1,6 +1,6 @@
 /** Pages that need the width: editors, chats, boards and big tables. The menu folds to icons there. */
 const WIDE = [
-  /^\/(labs|lectures|problems|data-lab|design|messages|question-bank|students)(\/|$)/,
+  /^\/(labs|lectures|problems|data-lab|design|javascript|messages|question-bank|students)(\/|$)/,
   /^\/exams\/(new$|[^/]+\/(monitor|questions|results)$)/,
   /^\/classes\/[^/]+\/(live|lectures|grades|attendance|labs)(\/|$)/,
   /^\/learn\/[^/]+\/./,

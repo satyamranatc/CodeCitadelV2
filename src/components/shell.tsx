@@ -54,7 +54,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
 };
 /** The four a thumb reaches for on a phone. Everything else is under More. */
 const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Performance", TrendUp]], management_plus: [HOME, ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Performance", TrendUp]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
-const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
+const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/problems" && /^\/(design|javascript|data-lab)(\/|$)/.test(path)) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
 export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number }
 type News = Promise<MenuNews>;
@@ -113,6 +113,7 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "data-lab" && parts[1]) return ["/data-lab", "Data labs"];
   if (parts[0] === "data-lab") return ["/problems", "Practice"];
   if (parts[0] === "design" && parts[1]) return ["/design", "Design practice"];
+  if (parts[0] === "javascript") return parts[1] ? ["/javascript", "JavaScript"] : ["/problems", "Practice"];
   if (parts[0] === "projects" && parts[1]) return ["/projects", "Project ideas"];
   if (parts[0] === "learn" && parts[2]) return [`/learn/${parts[1]}`, "Course"];
   if (parts[0] === "course" && parts[1] === "vscode") return ["/course/editors", "Code editors"];

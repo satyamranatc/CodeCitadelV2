@@ -1,7 +1,7 @@
 import "server-only";
 import type { BattleKind, BattleMenu, BattleTopic } from "@/lib/battle";
 import { GROUPS, TASKS, type Group } from "@/lib/design/tasks";
-import { TRACKS, type TrackId } from "@/lib/data-lab";
+import { DATA_TRACKS } from "@/lib/data-lab";
 import { dataLabRows, pathOf } from "./data-lab";
 import { logicStages } from "./logic";
 
@@ -11,7 +11,7 @@ const DESIGN: BattleTopic[] = (Object.keys(GROUPS) as Group[]).filter((g) => g !
 /** What somebody can choose for a battle. In Data, only the levels they have opened themselves, so a battle is no way around a locked one. */
 export async function battleMenu(user: string): Promise<BattleMenu> {
   const rows = await dataLabRows(user);
-  return { logic: LOGIC, design: DESIGN, data: (Object.keys(TRACKS) as TrackId[]).flatMap((track) => pathOf(track, rows, false).levels.filter((l) => l.open && l.tasks.length).map((l) => ({ id: `${track}-${l.level}`, name: `${track === "sql" ? "SQL" : "Python"}: ${l.name}`, items: l.tasks.map(({ id, title }) => ({ id, title })) }))) };
+  return { logic: LOGIC, design: DESIGN, data: DATA_TRACKS.flatMap((track) => pathOf(track, rows, false).levels.filter((l) => l.open && l.tasks.length).map((l) => ({ id: `${track}-${l.level}`, name: `${track === "sql" ? "SQL" : "Python"}: ${l.name}`, items: l.tasks.map(({ id, title }) => ({ id, title })) }))) };
 }
 /** The topic, or the one question in it. Null when it isn't on this person's menu. */
 export async function chosen(user: string, kind: BattleKind, topic: string, item: string) {

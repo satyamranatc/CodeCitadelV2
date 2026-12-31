@@ -29,7 +29,7 @@ beforeAll(async () => { await mongoose.connect(uri); await mongoose.connection.d
 afterAll(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 
 const tabs = catalogue(), keysOf = (tab: number, level: number) => tabs[tab]!.levels[level]!.items.map((i) => i.key), idIn = (key: string) => key.slice(key.indexOf(":") + 1);
-const first = keysOf(0, 0)[0]!, deep = keysOf(0, 5)[0]!, sql = keysOf(2, 3)[0]!, HOUR = 3_600_000;
+const first = keysOf(0, 0)[0]!, deep = keysOf(0, 5)[0]!, sql = keysOf(3, 3)[0]!, HOUR = 3_600_000;
 const local = (at: number) => new Date(at + 5.5 * HOUR).toISOString().slice(0, 16);
 const solveLogic = (key: string, right = true) => { const p = problemOf(idIn(key))!; return judge({ id: p.id, lang: "python", code: "print(1)", key: testsKey(p.tests), results: p.tests.map((t) => ({ out: right ? t.output : "wrong!", err: "", ended: "ok" })) }); };
 const solvedAt = (user: string, key: string, at: number) => Solve.updateOne({ _id: `${user}:${idIn(key)}:c` }, { $set: { user, problem: idIn(key), lang: "c", code: "", tries: 2, best: 1, total: 1, solvedAt: new Date(at), at: new Date(at) } }, { upsert: true });
@@ -41,8 +41,9 @@ async function room(students: ReadyUser[]) {
 
 test("the picker lists every kind of practice, and gives no answer away", async () => {
   me = await make("student"); expect(await practiceCatalogue()).toMatchObject({ ok: false });
-  expect(tabs.map((t) => t.name)).toEqual(["Programs", "Web design", "SQL", "Python for data"]);
+  expect(tabs.map((t) => t.name)).toEqual(["Programs", "Web design", "JavaScript", "SQL", "Python for data"]);
   expect(tabs[0]!.levels.flatMap((l) => l.items)).toHaveLength(LOGIC_TOTAL);
+  expect(tabs[2]!.levels[0]!.items[0]).toMatchObject({ key: "data:js-hello", href: "/javascript/js-hello" });
   expect(Object.keys(tabs[0]!.levels[0]!.items[0]!).sort()).toEqual(["ask", "href", "key", "title"]);
   expect(tidy([sql, "logic:nope", first, first])).toEqual([first, sql]);
 });

@@ -102,7 +102,7 @@ export const SAME = 0.8;
 /* ---- What is locked ---- */
 /** What a locked tool is called, by its address. Classes, live class, exams, results, the community, messages, the timetable and settings are never here. */
 export const LOCKED: [href: string, name: string][] = [
-  ["/labs", "Labs"], ["/problems", "Practice"], ["/data-lab", "Data labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/leaderboard", "Leaderboard"],
+  ["/labs", "Labs"], ["/problems", "Practice"], ["/data-lab", "Data labs"], ["/career", "Career"], ["/notes", "Notes"], ["/practice", "Practice"], ["/design", "Design practice"], ["/javascript", "JavaScript practice"], ["/leaderboard", "Leaderboard"],
   ["/learn", "Courses"], ["/course", "Courses"], ["/roadmap", "Roadmap"], ["/projects", "Project ideas"], ["/communication", "Communication"],
 ];
 export const lockedName = (path: string) => LOCKED.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1] ?? null;
