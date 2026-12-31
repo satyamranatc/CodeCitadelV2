@@ -134,9 +134,9 @@ export const spoken = (x: Quote) => (x.kind === "idea" ? x.text : `“${x.text.r
 /** Whose it is, in two parts: the name, and what to know about it. */
 export function creditOf({ who, from, kind }: Quote) { return kind === "idea" ? { before: "An idea from ", who, after: ", in simple words" } : kind === "maybe" ? { before: "Often credited to ", who, after: "" } : { before: "", who, after: from ? `, ${from}` : "" }; }
 
-/** Which one next, by its place in the list: one that wasn't shown lately. `luck` is from 0 to 1. */
-export function nextQuote(seen: readonly number[], luck: number) {
-  const left = QUOTES.map((_, i) => i).filter((i) => !seen.includes(i)), from = left.length ? left : QUOTES.map((_, i) => i);
+/** Which one next, by its place in the list: one that wasn't shown lately. `luck` is from 0 to 1. Where there is little room, `most` is how many characters fit. */
+export function nextQuote(seen: readonly number[], luck: number, most = Infinity) {
+  const fit = QUOTES.map((_, i) => i).filter((i) => spoken(QUOTES[i]!).length <= most), left = fit.filter((i) => !seen.includes(i)), from = left.length ? left : fit;
   return from[Math.min(from.length - 1, Math.floor(luck * from.length))]!;
 }
 /** Two quotes, then a fact, and so on through all the quotes. */
