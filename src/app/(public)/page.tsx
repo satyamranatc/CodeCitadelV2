@@ -25,6 +25,13 @@ import { ANDROID_APP, DESCRIPTION, MAC_APP, PRIME_STEP, SITE_NAME, SITE_URL, WIN
 
 export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel by The Prime Step: Learn to Code in Indore", description: "Learn coding with The Prime Step, Indore: live classes, free Python and SQL notes, solved practice problems, code in your browser, and exams with clear feedback." });
 
+/** Said while the page opens: a small block, then threads, then a tree. */
+const OPENING: [title: string, body: string][] = [
+  ["A tree doesn\u2019t bloom in a day.", "Scroll slowly. Good things take their time."],
+  ["A good engineer isn\u2019t built in a day.", "You ask one small question. Then you ask the next one."],
+  ["Both start small, and grow every day.", "A little practice, tied together, becomes something strong."],
+];
+
 /** Told one after another on large screens while the castle's block climbs its stairs. */
 const STEPS: [title: string, body: string][] = [
   ["Every class is a step up.", "Answer live questions from your phone, and see where you stand before the next topic starts."],
@@ -90,7 +97,7 @@ const WIDE = "mx-auto max-w-7xl px-4 sm:px-8";
 export default function Landing() {
   return (
     <>
-      <Story steps={STEPS} castle={<Citadel className="size-full" />}>
+      <Story lines={OPENING} steps={STEPS} castle={<Citadel className="size-full" />}>
         <h1 className="text-[2.75rem] leading-[1.04] tracking-[-0.03em] sm:text-6xl xl:text-[4.75rem]">
           <span className="rise"><span>Learn to code at</span></span>{" "}
           <span className="rise"><a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a></span>

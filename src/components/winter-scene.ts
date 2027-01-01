@@ -1,15 +1,14 @@
 import {
   AdditiveBlending, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, NormalBlending, Object3D,
+  InstancedBufferAttribute, InstancedMesh, MathUtils, Mesh, NormalBlending, Object3D,
   PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, type Texture, Vector2, Vector3,
   WebGLRenderer,
 } from "three";
-import {
-  createPetalSeeds, createPetalWake, evaluateCamera, evaluatePetal, stepPetalWake,
-  type PetalSeed, type PetalWake, type SakuraView, type WindNode,
-} from "@/lib/sakura-physics";
+import { evaluateCamera, type SakuraView, type WindNode } from "@/lib/sakura-physics";
+import { createAir, createFlock, stepFlake, type Flake, type Stage } from "@/lib/petal-flight";
 import { fitSharp, keepPace, modest } from "@/lib/pace";
 import { over, plantCherry, sheet } from "./cherry-tree";
+import { findCitadel, layPetals } from "./petal-layers";
 
 const PETALS_ATLAS = "/sakura/petals-atlas.webp?v=2";
 
@@ -26,25 +25,6 @@ function loadPetalAtlas(): Promise<HTMLImageElement> {
     });
   }
   return cachedAtlas;
-}
-
-/**
- * True 3D cupped botanical winter flower petal geometry (matches Sakura's 5x4 organic curved mesh).
- */
-function createCurvedPetalGeometry(): BufferGeometry {
-  const geo = new PlaneGeometry(1, 1, 5, 4);
-  const pos = geo.attributes.position as Float32BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const cup = (0.25 - x * x) * 0.28;
-    const arch = Math.cos(y * Math.PI) * 0.14;
-    const twist = x * y * 0.22;
-    pos.setZ(i, cup + arch + twist);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  return geo;
 }
 
 /**
@@ -537,40 +517,10 @@ function createFrostWindRibbon(segments = 28) {
   return { mesh, geo, mat, posAttr, energyAttr, segments };
 }
 
-interface PetalLayerRig {
-  seeds: PetalSeed[];
-  wakes: PetalWake[];
-  mesh: InstancedMesh;
-  stateAttr: InstancedBufferAttribute;
-  mat: ShaderMaterial;
-}
-
-function buildWinterPetalLayer(seeds: PetalSeed[], geo: BufferGeometry, atlas: Texture): PetalLayerRig {
-  const mat = createWinterPetalMaterial(atlas);
-  const mesh = new InstancedMesh(geo, mat, seeds.length);
-  mesh.frustumCulled = false;
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-
-  const tiles = new Float32Array(seeds.length * 2);
-  const states = new Float32Array(seeds.length * 4);
-  for (let i = 0; i < seeds.length; i++) {
-    const v = seeds[i]!.variant;
-    tiles[i * 2] = v % 4;
-    tiles[i * 2 + 1] = 1 - Math.floor(v / 4);
-    states[i * 4 + 3] = seeds[i]!.tintMix;
-  }
-
-  geo.setAttribute("aTile", new InstancedBufferAttribute(tiles, 2));
-  const stateAttr = new InstancedBufferAttribute(states, 4);
-  stateAttr.setUsage(DynamicDrawUsage);
-  geo.setAttribute("aState", stateAttr);
-
-  return { seeds, wakes: seeds.map(() => createPetalWake()), mesh, stateAttr, mat };
-}
-
 interface FlakeLayerRig {
   seeds: FlakeSeed[];
-  wakes: PetalWake[];
+  /** Where each flake is just now, and how far it has turned. */
+  flakes: (Flake & { turn: number })[];
   mesh: InstancedMesh;
   metaAttr: InstancedBufferAttribute;
   mat: ShaderMaterial;
@@ -591,7 +541,9 @@ function buildFlakeLayer(seeds: FlakeSeed[], geo: BufferGeometry): FlakeLayerRig
   metaAttr.setUsage(DynamicDrawUsage);
   geo.setAttribute("aMeta", metaAttr);
 
-  return { seeds, wakes: seeds.map(() => createPetalWake()), mesh, metaAttr, mat };
+  // A flake close to us crosses the picture faster, as things outside a train window do.
+  const flakes = seeds.map((s) => ({ x: s.x0, y: s.y0, z: s.z, fall: s.fallSpeed, light: s.layer === "far" ? 0.5 : s.layer === "mid" ? 0.8 : 1.05, sway: s.swayAmp, beat: s.swayFreq, phase: s.phase, vx: s.driftX, vy: -s.fallSpeed, turn: s.phase }));
+  return { seeds, flakes, mesh, metaAttr, mat };
 }
 
 /**
@@ -623,9 +575,6 @@ export async function startWinter(
   const frontScene = new Scene();
   const camera = new PerspectiveCamera(38, 16 / 9, 0.2, 60);
 
-  const texAtlasBack = sheet(imgAtlas);
-  const texAtlasFront = sheet(imgAtlas);
-
   // 1. Cool winter morning volumetric sunlight & Citadel frost halo (back scene)
   const skyGeo = new PlaneGeometry(1, 1);
   const skyMat = createWinterSkyMaterial();
@@ -641,16 +590,8 @@ export async function startWinter(
   backScene.add(motesPoints);
 
   // 3. True 3D curved Winter Flower Petals (same scroll & orbital choreography as Sakura)
-  const allPetalSeeds = createPetalSeeds(isSmall ? 24 : 40);
-  const backPetalSeeds = allPetalSeeds.filter((s) => s.layer === "back");
-  const frontPetalSeeds = allPetalSeeds.filter((s) => s.layer === "front");
-
-  const backPetalGeo = createCurvedPetalGeometry();
-  const frontPetalGeo = createCurvedPetalGeometry();
-  const backPetals = buildWinterPetalLayer(backPetalSeeds, backPetalGeo, texAtlasBack);
-  const frontPetals = buildWinterPetalLayer(frontPetalSeeds, frontPetalGeo, texAtlasFront);
-  backScene.add(backPetals.mesh);
-  frontScene.add(frontPetals.mesh);
+  const flock = createFlock(isSmall ? { count: 88, first: 14, most: 20, ring: 74, near: 2 } : { count: 156, first: 22, most: 34, ring: 132, near: 4 });
+  const petals = layPetals(flock.petals, backScene, frontScene, () => createWinterPetalMaterial(sheet(imgAtlas)), 0.94);
 
   // 4. 3D Crystalline Snowflakes (6-fold dendritic crystals, star plates & soft bokeh snow)
   const allFlakeSeeds = createFlakeSeeds(isSmall ? 130 : 280);
@@ -668,13 +609,18 @@ export async function startWinter(
   const windRibbon = createFrostWindRibbon(28);
   frontScene.add(windRibbon.mesh);
 
+  // The petals fly by themselves: this air carries them, and the pointer stirs it.
+  const air = createAir(), stage: Stage = { w: 5.7, h: 3.2, eye: 9.4, midX: 0, midY: 0, slantX: 0, slantY: 0, progress: 0, ring: 0, air: 1, at: { x: 2.6, y: -0.6, z: -0.25 }, radius: 2.4, lean: 0.6, words: true };
+  const castle = findCitadel(camera, host, view, stage);
+
   let halfW = 5.7, halfH = 3.2;
   const resize = () => {
     const r = host.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const aspect = Math.max(0.65, r.width / Math.max(1, r.height));
     halfH = Math.tan(MathUtils.degToRad(camera.fov) / 2) * 9.4;
-    halfW = halfH * aspect;
+    halfW = halfH * (r.width / r.height);
+    Object.assign(stage, { w: halfW, h: halfH, words: innerWidth >= 1024 });
+    castle.measure();
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
     const sharp = fitSharp(r.width, r.height, { most: isSmall ? 1.5 : 2 });
@@ -692,15 +638,16 @@ export async function startWinter(
   let stale = false;
   const sizeWatch = new ResizeObserver(() => { stale = true; });
   sizeWatch.observe(host);
+  if (view.citadel) sizeWatch.observe(view.citadel.place);
   resize();
+  view.sway = tree.sway;
 
   let isDark = 0;
   const syncTheme = () => {
     isDark = document.documentElement.classList.contains("dark") ? 1 : 0;
     skyMat.uniforms.uDark!.value = isDark;
     motes.mat.uniforms.uDark!.value = isDark;
-    backPetals.mat.uniforms.uDark!.value = isDark;
-    frontPetals.mat.uniforms.uDark!.value = isDark;
+    for (const m of petals.mats) m.uniforms.uDark!.value = isDark;
     backFlakes.mat.uniforms.uDark!.value = isDark;
     frontFlakes.mat.uniforms.uDark!.value = isDark;
     windRibbon.mat.uniforms.uDark!.value = isDark;
@@ -827,68 +774,20 @@ export async function startWinter(
     windRibbon.mat.uniforms.uTime!.value = time;
   };
 
-  const dummy = new Object3D();
-  const zeroMatrix = new Matrix4().makeScale(0, 0, 0);
-
-  const updatePetalLayer = (rig: PetalLayerRig, p: number, time: number, dt: number, camZ: number, aspectScaleX: number) => {
-    const arr = rig.stateAttr.array as Float32Array;
-    for (let i = 0; i < rig.seeds.length; i++) {
-      const pose = evaluatePetal(rig.seeds[i]!, p, time, camZ);
-      const wake = rig.wakes[i]!;
-      if (pose.alpha <= 0.004 || pose.scale <= 0.001) {
-        rig.mesh.setMatrixAt(i, zeroMatrix);
-        arr[i * 4] = 0;
-        continue;
-      }
-      const bx = pose.x * aspectScaleX;
-      stepPetalWake(wake, bx, pose.y, pose.z, windNodes, dt);
-
-      dummy.position.set(bx + wake.ox, pose.y + wake.oy, pose.z + wake.oz);
-      dummy.rotation.set(pose.rx + wake.spin * 0.7, pose.ry + wake.spin * 1.1, pose.rz + wake.spin * 0.5);
-      dummy.scale.setScalar(pose.scale * 0.94);
+  const dummy = new Object3D(), flow = { x: 0, y: 0, z: 0 };
+  const updateFlakeLayer = (rig: FlakeLayerRig, dt: number, t: number) => {
+    const arr = rig.metaAttr.array as Float32Array, isFore = rig === frontFlakes, wide = Math.max(3.4, halfW * 1.62);
+    rig.seeds.forEach((s, i) => {
+      const f = rig.flakes[i]!, hard = stepFlake(f, dt, air, wide, flow, windNodes);
+      f.turn += dt * s.spinSpeed * (1 + Math.min(2.5, hard + Math.abs(air.push)));
+      dummy.position.set(f.x + stage.midX, f.y, f.z);
+      dummy.rotation.set(Math.sin(t * 0.6 + s.phase) * 0.35, Math.cos(t * 0.5 + s.phase) * 0.35, f.turn);
+      dummy.scale.setScalar(s.size * (i % 4 ? view.air : 1)); // The page opens with only a little snow in the air.
       dummy.updateMatrix();
       rig.mesh.setMatrixAt(i, dummy.matrix);
-      arr[i * 4] = pose.alpha;
-      arr[i * 4 + 1] = Math.min(1, pose.blur + Math.min(0.25, wake.spin * 0.08));
-      arr[i * 4 + 2] = Math.min(1, pose.streak + Math.min(0.45, Math.hypot(wake.vx, wake.vy) * 0.09));
-    }
-    rig.mesh.instanceMatrix.needsUpdate = true;
-    rig.stateAttr.needsUpdate = true;
-    rig.mat.uniforms.uTime!.value = time;
-  };
-
-  const updateFlakeLayer = (rig: FlakeLayerRig, dt: number, t: number, p: number, breeze: number, aspectScaleX: number) => {
-    const arr = rig.metaAttr.array as Float32Array;
-    const isFore = rig === frontFlakes;
-
-    for (let i = 0; i < rig.seeds.length; i++) {
-      const s = rig.seeds[i]!;
-      const wake = rig.wakes[i]!;
-
-      const gust = 1 + breeze * 1.15 + p * 0.45;
-      const rawY = s.y0 - t * s.fallSpeed * (1 + p * 0.35) - p * 2.2;
-      const y = ((((rawY + 6.0) % 12.0) + 12.0) % 12.0) - 6.0;
-      const rawX = s.x0 + t * s.driftX * gust + Math.sin(t * s.swayFreq + s.phase) * s.swayAmp + p * 2.4;
-      const x = (((((rawX + 9.2) % 18.4) + 18.4) % 18.4) - 9.2) * aspectScaleX;
-
-      stepPetalWake(wake, x, y, s.z, windNodes, dt);
-
-      dummy.position.set(x + wake.ox, y + wake.oy, s.z + wake.oz);
-      dummy.rotation.set(
-        Math.sin(t * 0.6 + s.phase) * 0.35 + wake.spin * 0.45,
-        Math.cos(t * 0.5 + s.phase) * 0.35 + wake.spin * 0.35,
-        t * s.spinSpeed + s.phase + wake.spin * 0.9,
-      );
-      dummy.scale.setScalar(s.size);
-      dummy.updateMatrix();
-      rig.mesh.setMatrixAt(i, dummy.matrix);
-
-      const blur = isFore ? MathUtils.clamp((s.z + wake.oz - 2.0) / 2.2, 0.25, 0.92) : s.layer === "far" ? 0.22 : 0.04;
-      const edgeFade = 1 - MathUtils.smoothstep(Math.abs(y), 4.7, 6);
-      arr[i * 4] = s.alpha * edgeFade;
-      arr[i * 4 + 1] = blur;
-    }
-
+      arr[i * 4] = s.alpha * (1 - MathUtils.smoothstep(Math.abs(f.y), 4.7, 6));
+      arr[i * 4 + 1] = isFore ? MathUtils.clamp((f.z - 2.0) / 2.2, 0.25, 0.92) : s.layer === "far" ? 0.22 : 0.04;
+    });
     rig.mesh.instanceMatrix.needsUpdate = true;
     rig.metaAttr.needsUpdate = true;
     rig.mat.uniforms.uTime!.value = t;
@@ -900,7 +799,7 @@ export async function startWinter(
     plain: tree.plain,
     rest: () => { resting = true; cancelAnimationFrame(frame); onLost(); },
   });
-  let frame = 0, last = 0, time = 0, smoothP = view.progress, smoothBreeze = view.breeze, shown = false, visible = true;
+  let frame = 0, last = 0, time = 0, smoothP = view.progress, shown = false, visible = true;
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
@@ -911,15 +810,18 @@ export async function startWinter(
     time += dt;
 
     smoothP = MathUtils.damp(smoothP, MathUtils.clamp(view.progress, 0, 1), 10, dt);
-    smoothBreeze = MathUtils.damp(smoothBreeze, view.breeze, 6, dt);
     smoothPtr.x = MathUtils.damp(smoothPtr.x, pointer.x, 3.5, dt);
     smoothPtr.y = MathUtils.damp(smoothPtr.y, pointer.y, 3.5, dt);
 
     const cam = evaluateCamera(smoothP, time, smoothPtr.x, smoothPtr.y);
     camera.position.set(cam.x, cam.y, cam.z);
     camera.lookAt(cam.lookX, cam.lookY, cam.lookZ);
-
-    const aspectScaleX = MathUtils.clamp(halfW / 5.7, 0.62, 1.28);
+    camera.updateMatrixWorld();
+    const ahead = cam.z - cam.lookZ;
+    Object.assign(stage, { eye: cam.z, slantX: (cam.x - cam.lookX) / ahead, slantY: (cam.y - cam.lookY) / ahead, progress: smoothP, ring: view.ring, air: view.air });
+    stage.midX = cam.lookX - stage.slantX * cam.lookZ; stage.midY = cam.lookY - stage.slantY * cam.lookZ;
+    castle.place();
+    air.step(dt, view.travel);
 
     skyMat.uniforms.uTime!.value = time;
     skyMat.uniforms.uProgress!.value = smoothP;
@@ -927,13 +829,14 @@ export async function startWinter(
     motes.mat.uniforms.uProgress!.value = smoothP;
 
     updateWindRibbon(dt, time);
-    updatePetalLayer(backPetals, smoothP, time, dt, cam.z, aspectScaleX);
-    updatePetalLayer(frontPetals, smoothP, time, dt, cam.z, aspectScaleX);
-    updateFlakeLayer(backFlakes, dt, time, smoothP, smoothBreeze, aspectScaleX);
-    updateFlakeLayer(frontFlakes, dt, time, smoothP, smoothBreeze, aspectScaleX);
+    flock.step(dt, air, stage, windNodes);
+    petals.draw(time, cam.z);
+    updateFlakeLayer(backFlakes, dt, time);
+    updateFlakeLayer(frontFlakes, dt, time);
 
     backRenderer.render(backScene, camera);
-    tree.draw(Math.min(took, 0.12), view.breeze);
+    tree.grow(view.wood, view.bloom);
+    tree.draw(Math.min(took, 0.12), air.push);
     frontRenderer.render(frontScene, camera);
     pace(took);
     if (!shown) {
@@ -974,12 +877,11 @@ export async function startWinter(
     seen.disconnect();
     sizeWatch.disconnect();
     themeWatch.disconnect();
+    if (view.sway === tree.sway) view.sway = undefined;
     tree.dispose();
-    [skyGeo, motes.geo, backPetalGeo, frontPetalGeo, backFlakeGeo, frontFlakeGeo, windRibbon.geo].forEach((g) => g.dispose());
-    [skyMat, motes.mat, backPetals.mat, frontPetals.mat, backFlakes.mat, frontFlakes.mat, windRibbon.mat].forEach((m) => m.dispose());
-    [texAtlasBack, texAtlasFront].forEach((t) => t.dispose());
-    backPetals.mesh.dispose();
-    frontPetals.mesh.dispose();
+    [skyGeo, motes.geo, backFlakeGeo, frontFlakeGeo, windRibbon.geo].forEach((g) => g.dispose());
+    [skyMat, motes.mat, backFlakes.mat, frontFlakes.mat, windRibbon.mat].forEach((m) => m.dispose());
+    petals.dispose();
     backFlakes.mesh.dispose();
     frontFlakes.mesh.dispose();
     backRenderer.dispose();

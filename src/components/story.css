@@ -34,3 +34,28 @@
 .story-near { width: min(26vw, 32dvh, 24rem); }
 @media (prefers-reduced-motion: no-preference) { .story-near { animation: near-sway 9s ease-in-out infinite alternate; will-change: transform; } }
 @keyframes near-sway { 0% { transform: rotate(-0.9deg) translate(-3px, 2px); } 35% { transform: rotate(0.7deg) translate(4px, -1px); } 60% { transform: rotate(-0.2deg) translate(0, 1px); } 100% { transform: rotate(1.3deg) translate(7px, -2px); } }
+
+/* The opening. It only exists where there can be motion and the page's code runs; everywhere else the hero is simply there.
+   The stage stays in sight while one scrolls through it, so the hero is found exactly where it has always been. */
+.story { --opening: 0px; }
+.story-run { height: var(--opening); }
+.story-opening { display: none; }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) { .story { height: calc(420vh + var(--opening)); } .story-run { position: absolute; width: 1px; } }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .story:not([data-plain]) {
+    --opening: 250vh;
+    .story-stage { position: sticky; top: calc(4rem + env(safe-area-inset-top)); }
+    .story-opening { display: block; height: calc(100svh - 4rem); }
+    &:not([data-run]) :is(.story-late, .story-tree) { opacity: 0; }
+    @media (min-width: 640px) { .story-stage { top: calc(4.75rem + env(safe-area-inset-top)); } }
+    @media (min-width: 1024px) { --opening: 330vh; .story-stage { top: 0; } .story-opening { height: 100%; } }
+  }
+}
+.story-seed { position: absolute; left: 50%; top: 36%; width: min(40vw, 24svh); translate: -50% -50%; }
+.story-line { position: absolute; left: 0; right: 0; top: 62%; max-width: 24rem; }
+@media (min-width: 1024px) {
+  .story-seed { left: 62%; top: 50%; width: min(17vw, 27vh); }
+  .story-line { top: 50%; max-width: 30rem; margin-top: -6rem; }
+}
+/* What floats in the air thins out towards the lower edge, so nothing is cut off where the next part of the page begins. */
+.story-air { mask-image: linear-gradient(to bottom, #000 calc(100% - 8rem), transparent); }

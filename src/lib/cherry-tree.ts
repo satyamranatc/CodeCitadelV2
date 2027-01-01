@@ -61,6 +61,15 @@ export function along(b: Branch, t: number) {
   return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, way: Math.atan2(y1 - y0, x1 - x0), r: b.r[i]! + (b.r[i + 1]! - b.r[i]!) * k };
 }
 
+/** How far the foot of every branch is from the root, measured along the wood, and how far the furthest tip is. */
+export function reaches(tree: Tree) {
+  const foot = new Float32Array(tree.branches.length); let far = 1;
+  tree.branches.forEach((b, i) => { foot[i] = b.parent >= 0 ? foot[b.parent]! + tree.branches[b.parent]!.length * b.at : 0; far = Math.max(far, foot[i]! + b.length); }); return { foot, far };
+}
+/** Bark grows from the root to the twigs: how full it is at a place this `far` from the root (1 is the furthest tip), when this much of the `wood` has grown. */
+export const FRONT = 0.34;
+export const grownAt = (wood: number, far: number) => { const t = clamp((wood * (1 + FRONT) - far) / FRONT); return t * t * (3 - 2 * t); };
+
 const nearest = (b: Branch, x: number, y: number) => { let best = 0, far = Infinity; for (let i = 0; i <= 80; i++) { const p = along(b, i / 80), d = Math.hypot(p.x - x, p.y - y); if (d < far) { far = d; best = i / 80; } } return best; };
 
 /** Grows the whole tree. The same season always gives the same tree. */
@@ -143,6 +152,7 @@ export function createWind() {
       const most = 1500, k = Math.min(1, most / speed); aim.x = x; aim.y = y; aim.vx = vx * k; aim.vy = vy * k; stirred = Math.min(1, stirred + Math.min(speed, most) / 26000);
       if (still(hand)) { hand.x = x; hand.y = y; } if (still(wake)) { wake.x = x; wake.y = y; }
     },
+    /** `scroll` is the wind the scrolling makes: 1 is strong and onwards, -1 strong and back. */
     step(dt: number, scroll: number) {
       time += dt; rise = Math.min(1, time / 3); stirred *= Math.exp(-dt * 0.55); stir += (stirred - stir) * ease(5, dt); breeze += (scroll - breeze) * ease(2.5, dt);
       // The hand itself, and the air it drags along, which is wider, slower and lasts longer.
@@ -153,8 +163,8 @@ export function createWind() {
     /** The wind at a place. A gust needs a good two seconds from the trunk to the far tip. */
     at(x: number, y: number, out: { x: number; y: number }) {
       const front = wave(time * 0.5 - x * 0.00115 + y * 0.0004), lull = wave(time * 0.11 + 9), gust = front * front;
-      const force = (0.1 + lull * 0.24 + gust * (0.4 + lull * 0.7)) * (1 + stir * 1.2 + breeze * 1.1), eddy = (wave(time * 1.1 - x * 0.0045 + y * 0.007 + 40) - 0.5) * 0.62 + (wave(time * 2.6 - x * 0.011 + y * 0.013 + 90) - 0.5) * 0.3;
-      out.x = force * (1 + eddy) * rise; out.y = (force * 0.1 + (wave(time * 0.75 - x * 0.003 + 70) - 0.5) * (0.2 + force * 0.75)) * rise;
+      const force = (0.1 + lull * 0.24 + gust * (0.4 + lull * 0.7)) * (1 + stir * 1.2 + Math.abs(breeze) * 1.1), eddy = (wave(time * 1.1 - x * 0.0045 + y * 0.007 + 40) - 0.5) * 0.62 + (wave(time * 2.6 - x * 0.011 + y * 0.013 + 90) - 0.5) * 0.3;
+      out.x = (force * (1 + eddy) + breeze * (0.35 + gust * 0.3)) * rise; out.y = (force * 0.1 + (wave(time * 0.75 - x * 0.003 + 70) - 0.5) * (0.2 + force * 0.75)) * rise;
       for (const [o, wide, much] of [[hand, 17000, 0.0017], [wake, 42000, 0.0016]] as const) { const dx = x - o.x, dy = y - o.y, near = Math.exp(-(dx * dx + dy * dy) / wide) * much; out.x += o.vx * near; out.y += o.vy * near; }
       const all = Math.hypot(out.x, out.y), soft = 1 / Math.sqrt(1 + (all / 3.2) ** 2); out.x *= soft; out.y *= soft;
       return out;

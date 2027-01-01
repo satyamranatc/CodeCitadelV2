@@ -1,15 +1,14 @@
 import {
   AdditiveBlending, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, NormalBlending, Object3D,
+  MathUtils, Mesh, NormalBlending, 
   PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, type Texture, Vector2, Vector3,
   WebGLRenderer,
 } from "three";
-import {
-  createPetalSeeds, createPetalWake, evaluateCamera, evaluatePetal, stepPetalWake,
-  type PetalSeed, type PetalWake, type SakuraView, type WindNode,
-} from "@/lib/sakura-physics";
+import { evaluateCamera, type SakuraView, type WindNode } from "@/lib/sakura-physics";
+import { createAir, createFlock, type Stage } from "@/lib/petal-flight";
 import { fitSharp, keepPace, modest } from "@/lib/pace";
 import { over, plantCherry, sheet } from "./cherry-tree";
+import { findCitadel, layPetals } from "./petal-layers";
 
 const ASSET = {
   petals: "/sakura/petals-atlas.webp?v=2",
@@ -31,29 +30,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     imageCache.set(src, cached);
   }
   return cached;
-}
-
-/**
- * True 3D cupped botanical sakura petal geometry (not a flat billboard).
- * Subdivided 5x4 mesh with natural organic cup, gentle lengthwise arch, and subtle botanical twist.
- */
-function createCurvedPetalGeometry(): BufferGeometry {
-  const segX = 5, segY = 4;
-  const geo = new PlaneGeometry(1, 1, segX, segY);
-  const pos = geo.attributes.position as Float32BufferAttribute;
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i); // -0.5 .. 0.5
-    const y = pos.getY(i); // -0.5 .. 0.5
-    // Gentle organic cup across width + soft arch along length + delicate twist
-    const cup = (0.25 - x * x) * 0.28;
-    const arch = Math.cos(y * Math.PI) * 0.14;
-    const twist = x * y * 0.22;
-    pos.setZ(i, cup + arch + twist);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  return geo;
 }
 
 /**
@@ -317,37 +293,6 @@ function createLightMotes(count: number) {
   return { geo, mat };
 }
 
-interface PetalLayerRig {
-  seeds: PetalSeed[];
-  wakes: PetalWake[];
-  mesh: InstancedMesh;
-  stateAttr: InstancedBufferAttribute;
-  mat: ShaderMaterial;
-}
-
-function buildPetalLayer(seeds: PetalSeed[], geo: BufferGeometry, atlas: Texture): PetalLayerRig {
-  const mat = createPetalMaterial(atlas);
-  const mesh = new InstancedMesh(geo, mat, seeds.length);
-  mesh.frustumCulled = false;
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-
-  const tiles = new Float32Array(seeds.length * 2);
-  const states = new Float32Array(seeds.length * 4);
-  for (let i = 0; i < seeds.length; i++) {
-    const v = seeds[i]!.variant;
-    tiles[i * 2] = v % 4;
-    tiles[i * 2 + 1] = 1 - Math.floor(v / 4); // WebGL UV y=0 is bottom row
-    states[i * 4 + 3] = seeds[i]!.tintMix;
-  }
-
-  geo.setAttribute("aTile", new InstancedBufferAttribute(tiles, 2));
-  const stateAttr = new InstancedBufferAttribute(states, 4);
-  stateAttr.setUsage(DynamicDrawUsage);
-  geo.setAttribute("aState", stateAttr);
-
-  return { seeds, wakes: seeds.map(() => createPetalWake()), mesh, stateAttr, mat };
-}
-
 /**
  * Gossamer silk-like fluid wind ribbon that trails delicately behind the moving cursor
  * and dissolves seamlessly into air when idle.
@@ -463,10 +408,6 @@ export async function startSakura(
   const frontScene = new Scene();
   const camera = new PerspectiveCamera(38, 16 / 9, 0.2, 60);
 
-
-  const texAtlasBack = sheet(imgAtlas);
-  const texAtlasFront = sheet(imgAtlas);
-
   // 1. Volumetric spring morning sunlight backdrop (back scene).
   const sunGeo = new PlaneGeometry(1, 1);
   const sunMat = createSunbeamMaterial();
@@ -481,29 +422,26 @@ export async function startSakura(
   motes.frustumCulled = false;
   backScene.add(motes);
 
-  // 3. True 3D curved photorealistic Sakura petals (split cleanly between back & foreground bokeh passes).
-  const allSeeds = createPetalSeeds(160);
-  const backSeeds = allSeeds.filter((s) => s.layer === "back");
-  const frontSeeds = allSeeds.filter((s) => s.layer === "front");
-
-  const backPetalGeo = createCurvedPetalGeometry();
-  const frontPetalGeo = createCurvedPetalGeometry();
-  const backPetals = buildPetalLayer(backSeeds, backPetalGeo, texAtlasBack);
-  const frontPetals = buildPetalLayer(frontSeeds, frontPetalGeo, texAtlasFront);
-  backScene.add(backPetals.mesh);
-  frontScene.add(frontPetals.mesh);
+  // 3. The petals, each a real curved plate. Any of them can be behind the citadel or in front of it.
+  const small = window.innerWidth < 768, flock = createFlock(small ? { count: 104, first: 26, most: 42, ring: 74, near: 4 } : {});
+  const petals = layPetals(flock.petals, backScene, frontScene, () => createPetalMaterial(sheet(imgAtlas)));
 
   // 4. Delicate gossamer fluid wind ribbon following the cursor wake in the foreground pass.
   const windRibbon = createWindRibbon(28);
   frontScene.add(windRibbon.mesh);
 
+  // The petals fly by themselves: this air carries them, and the pointer stirs it.
+  const air = createAir(), stage: Stage = { w: 5.7, h: 3.2, eye: 9.4, midX: 0, midY: 0, slantX: 0, slantY: 0, progress: 0, ring: 0, air: 1, at: { x: 2.6, y: -0.6, z: -0.25 }, radius: 2.4, lean: 0.6, words: true };
+  const castle = findCitadel(camera, host, view, stage);
+
   let halfW = 5.7, halfH = 3.2;
   const resize = () => {
     const r = host.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const aspect = Math.max(0.65, r.width / Math.max(1, r.height));
     halfH = Math.tan(MathUtils.degToRad(camera.fov) / 2) * 9.4;
-    halfW = halfH * aspect;
+    halfW = halfH * (r.width / r.height);
+    Object.assign(stage, { w: halfW, h: halfH, words: innerWidth >= 1024 });
+    castle.measure();
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
     const sharp = fitSharp(r.width, r.height);
@@ -521,7 +459,9 @@ export async function startSakura(
   let stale = false;
   const sizeWatch = new ResizeObserver(() => { stale = true; });
   sizeWatch.observe(host);
+  if (view.citadel) sizeWatch.observe(view.citadel.place);
   resize();
+  view.sway = tree.sway;
 
   // Dark/light mode watcher (seamless pure white vs moonlit obsidian).
   let isDark = 0;
@@ -529,8 +469,7 @@ export async function startSakura(
     isDark = document.documentElement.classList.contains("dark") ? 1 : 0;
     sunMat.uniforms.uDark!.value = isDark;
     moteMat.uniforms.uDark!.value = isDark;
-    backPetals.mat.uniforms.uDark!.value = isDark;
-    frontPetals.mat.uniforms.uDark!.value = isDark;
+    for (const m of petals.mats) m.uniforms.uDark!.value = isDark;
     windRibbon.mat.uniforms.uDark!.value = isDark;
     tree.dark(isDark === 1);
   };
@@ -658,35 +597,6 @@ export async function startSakura(
     windRibbon.mat.uniforms.uTime!.value = time;
   };
 
-  const dummy = new Object3D();
-  const zeroMatrix = new Matrix4().makeScale(0, 0, 0);
-  const updatePetalLayer = (rig: PetalLayerRig, p: number, time: number, dt: number, camZ: number, aspectScaleX: number) => {
-    const arr = rig.stateAttr.array as Float32Array;
-    for (let i = 0; i < rig.seeds.length; i++) {
-      const pose = evaluatePetal(rig.seeds[i]!, p, time, camZ);
-      const wake = rig.wakes[i]!;
-      if (pose.alpha <= 0.004 || pose.scale <= 0.001) {
-        rig.mesh.setMatrixAt(i, zeroMatrix);
-        arr[i * 4] = 0;
-        continue;
-      }
-      const bx = pose.x * aspectScaleX;
-      stepPetalWake(wake, bx, pose.y, pose.z, windNodes, dt);
-
-      dummy.position.set(bx + wake.ox, pose.y + wake.oy, pose.z + wake.oz);
-      dummy.rotation.set(pose.rx + wake.spin * 0.7, pose.ry + wake.spin * 1.1, pose.rz + wake.spin * 0.5);
-      dummy.scale.setScalar(pose.scale);
-      dummy.updateMatrix();
-      rig.mesh.setMatrixAt(i, dummy.matrix);
-      arr[i * 4] = pose.alpha;
-      arr[i * 4 + 1] = Math.min(1, pose.blur + Math.min(0.25, wake.spin * 0.08));
-      arr[i * 4 + 2] = Math.min(1, pose.streak + Math.min(0.45, Math.hypot(wake.vx, wake.vy) * 0.09));
-    }
-    rig.mesh.instanceMatrix.needsUpdate = true;
-    rig.stateAttr.needsUpdate = true;
-    rig.mat.uniforms.uTime!.value = time;
-  };
-
   let resting = false;
   const pace = keepPace({
     share: () => { stale = true; },
@@ -710,8 +620,12 @@ export async function startSakura(
     const cam = evaluateCamera(smoothP, time, smoothPtr.x, smoothPtr.y);
     camera.position.set(cam.x, cam.y, cam.z);
     camera.lookAt(cam.lookX, cam.lookY, cam.lookZ);
-
-    const aspectScaleX = MathUtils.clamp(halfW / 5.7, 0.62, 1.28);
+    camera.updateMatrixWorld();
+    const ahead = cam.z - cam.lookZ;
+    Object.assign(stage, { eye: cam.z, slantX: (cam.x - cam.lookX) / ahead, slantY: (cam.y - cam.lookY) / ahead, progress: smoothP, ring: view.ring, air: view.air });
+    stage.midX = cam.lookX - stage.slantX * cam.lookZ; stage.midY = cam.lookY - stage.slantY * cam.lookZ;
+    castle.place();
+    air.step(dt, view.travel);
 
     sunMat.uniforms.uTime!.value = time;
     sunMat.uniforms.uProgress!.value = smoothP;
@@ -719,11 +633,12 @@ export async function startSakura(
     moteMat.uniforms.uProgress!.value = smoothP;
 
     updateWindRibbon(dt, time);
-    updatePetalLayer(backPetals, smoothP, time, dt, cam.z, aspectScaleX);
-    updatePetalLayer(frontPetals, smoothP, time, dt, cam.z, aspectScaleX);
+    flock.step(dt, air, stage, windNodes);
+    petals.draw(time, cam.z);
 
     backRenderer.render(backScene, camera);
-    tree.draw(Math.min(took, 0.12), view.breeze);
+    tree.grow(view.wood, view.bloom);
+    tree.draw(Math.min(took, 0.12), air.push);
     frontRenderer.render(frontScene, camera);
     pace(took);
     if (!shown) {
@@ -764,12 +679,11 @@ export async function startSakura(
     seen.disconnect();
     sizeWatch.disconnect();
     themeWatch.disconnect();
+    if (view.sway === tree.sway) view.sway = undefined;
     tree.dispose();
-    [sunGeo, moteGeo, backPetalGeo, frontPetalGeo, windRibbon.geo].forEach((g) => g.dispose());
-    [sunMat, moteMat, backPetals.mat, frontPetals.mat, windRibbon.mat].forEach((m) => m.dispose());
-    [texAtlasBack, texAtlasFront].forEach((t) => t.dispose());
-    backPetals.mesh.dispose();
-    frontPetals.mesh.dispose();
+    [sunGeo, moteGeo, windRibbon.geo].forEach((g) => g.dispose());
+    [sunMat, moteMat, windRibbon.mat].forEach((m) => m.dispose());
+    petals.dispose();
     backRenderer.dispose();
     frontRenderer.dispose();
   };

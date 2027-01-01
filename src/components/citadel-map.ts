@@ -20,5 +20,5 @@ export function column(i: number, j: number): Column | null {
 export const LOOSE = [{ x: -252, y: -30, s: 1}, { x: 250, y: -82, s: 0.7}, { x: 214, y: 318, s: 0.85}, { x: -214, y: 340, s: 0.55}];
 
 /** Where the story is: the landing page animates these numbers and the scene follows. `climb` runs 0 to 6, one per step and then the tower. */
-export interface View { climb: number; turn: number; tilt: number; zoom: number; rise: number; /** Goes up by one each time the block reaches the top, and the blocks ripple. */ strikes: number }
-export const START: View = { climb: 0, turn: 0, tilt: 0, zoom: 1, rise: 0, strikes: 0 };
+export interface View { climb: number; turn: number; tilt: number; zoom: number; rise: number; /** Goes up by one each time the block reaches the top, and the blocks ripple. */ strikes: number; /** How much of it stands, and whether the block has landed on its first stair. Only the opening of the page changes these. */ built: number; landed: boolean; /** Where the first stair is on the screen just now, from the middle of the drawing, and how far the citadel is turned. */ seat?: { x: number; y: number; turn: number } }
+export const START: View = { climb: 0, turn: 0, tilt: 0, zoom: 1, rise: 0, strikes: 0, built: 1, landed: true };

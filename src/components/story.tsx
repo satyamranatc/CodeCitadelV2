@@ -2,116 +2,99 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { lastPace } from "@/lib/pace";
 import { SAKURA_START, type SakuraView } from "@/lib/sakura-physics";
+import { clamp, climbing, createGlide, opening, passing, saying } from "@/lib/story-path";
 import { START, type View } from "./citadel-map";
+import type { OpeningStage, startOpening } from "./opening-scene";
 import { useSeason } from "./season-toggle";
 import { cx } from "./ui";
 import "./story.css";
 
 /**
- * The landing hero: a living cherry tree (snow-covered in winter, in blossom in spring) whose branches sway in the wind and
- * in the wake of the pointer, falling petals or snow, and the floating 3D CodeCitadel voxel castle.
+ * The landing page's first screens, in one long shot without a cut.
  *
- * On desktop the stage stays sticky across 420vh while GSAP ScrollTrigger scrubs both scenes
- * smoothly forward and backward, and switching between Winter Snow and Sakura crossfades the
- * atmosphere seamlessly without disturbing scroll progress or the Citadel castle.
+ * The opening: a small gold block opens, threads grow out of it and become the cherry tree, and the block lands on the first
+ * stair of the citadel (`opening-scene.ts`). There the hero stands as it always did: the living tree in the wind, petals or
+ * snow, and the floating citadel. On large screens the block then climbs to the top while three short things are said, and the
+ * petals gather in a circle round the citadel.
  *
- * Respects prefers-reduced-motion and saveData by keeping a serene static botanical composition.
+ * Everything follows one number, where the page is scrolled to, smoothed by `createGlide`. `story-path.ts` turns that number
+ * into places. The page itself is never held back or hurried: the wheel, keys and fingers scroll it as on any other page.
+ *
+ * With less motion turned on, when data is being saved, or on a device that can't draw all this, there is no opening: the page
+ * begins with the still hero.
  */
-export function Story({ children, castle, steps }: { children: ReactNode; castle: ReactNode; steps: [title: string, body: string][] }) {
+export function Story({ children, castle, steps, lines }: { children: ReactNode; castle: ReactNode; steps: [title: string, body: string][]; /** Said during the opening. */ lines: [title: string, body: string][] }) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const run = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const openingHost = useRef<HTMLDivElement>(null);
+  const seed = useRef<HTMLDivElement>(null);
   const sakuraBackHost = useRef<HTMLDivElement>(null);
   const sakuraFrontHost = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
   const atmosphereRef = useRef<SakuraView>({ ...SAKURA_START });
+  const sceneRef = useRef<ReturnType<typeof startOpening> | null>(null);
   const season = useSeason();
   const [ready, setReady] = useState(false);
   const [inView, setInView] = useState(false);
   const [sakuraReady, setSakuraReady] = useState(false);
+  const [seedReady, setSeedReady] = useState(false);
+  const seasonNow = useRef(season);
+  useEffect(() => { seasonNow.current = season; sceneRef.current?.season(season); }, [season]);
 
-  // ScrollTrigger + 3D Citadel voxel castle (runs once, never interrupted by season toggle)
+  // The scrolling, the opening and the citadel. Runs once; changing the season doesn't disturb it.
   useEffect(() => {
-    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (saving || still) return;
+    const top = root.current!, saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    /** No opening: the hero stands at once, and the page is as long as it is without one. Whoever has scrolled already stays with what they see. */
+    const plain = () => { const was = run.current!.offsetHeight, y = scrollY; top.dataset.plain = ""; if (y > 0 && was) scrollTo({ top: Math.max(0, y - was), behavior: "instant" }); };
+    if (saving || matchMedia("(prefers-reduced-motion: reduce)").matches) { plain(); return; }
+    if (!lastPace()) plain();
 
-    const view: View = { ...START };
-    const sakura = atmosphereRef.current;
-    const stops: (() => void)[] = [];
-    const strike = () => { view.strikes++; };
-    // Everything goes back to the start except the count of strikes, which only ever grows.
-    const restart = () => {
-      Object.assign(view, START, { strikes: view.strikes });
-      Object.assign(sakura, SAKURA_START);
-    };
+    const view: View = { ...START }, sakura = atmosphereRef.current, stops: (() => void)[] = [], scene: OpeningStage = { at: 0, seed: seed.current!, tree: treeBox.current!, sakura };
+    sakura.citadel = { place: box.current!.parentElement!, view };
     let gone = false;
 
-    const scroll = async () => {
-      const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
-      if (gone || !root.current) return;
-      gsap.registerPlugin(ScrollTrigger);
-      const media = gsap.matchMedia(root.current);
-      media.add("(min-width: 1024px)", () => {
-        const text = gsap.utils.toArray<HTMLElement>("[data-step]");
-        const tl = gsap.timeline({
-          defaults: { ease: "none" },
-          scrollTrigger: {
-            trigger: root.current,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 0.7,
-            onUpdate: (self) => {
-              sakura.progress = self.progress;
-              sakura.breeze = Math.min(1, Math.abs(self.getVelocity()) / 1800);
-            },
-          },
-        });
-        const swap = (out: string | HTMLElement, into: HTMLElement | undefined, at: number) => {
-          tl.to(out, { autoAlpha: 0, y: -40, duration: 0.35, ease: "power2.in" }, at);
-          if (into) tl.fromTo(into, { autoAlpha: 0, y: 48 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out" }, at + 0.35);
-        };
-        swap("[data-intro]", text[0], 0.15);
-        swap(text[0]!, text[1], 1.35);
-        swap(text[1]!, text[2], 2.55);
-        tl.to(view, { climb: 2, duration: 1.2 }, 0.15)
-          .to(view, { climb: 4, duration: 1.2 }, 1.35)
-          .to(view, { climb: 6, duration: 1.3 }, 2.55);
-        // First low beside the stairs, then round the side, then up to the tower.
-        tl.to(view, { turn: 0.5, tilt: -0.1, zoom: 1.32, rise: -0.9, duration: 1.1, ease: "power1.inOut" }, 0.15)
-          .to(view, { turn: 1.05, tilt: -0.16, zoom: 1.4, rise: 1, duration: 1.1, ease: "power1.inOut" }, 1.35)
-          .to(view, { turn: 0.4, tilt: 0.08, zoom: 1.12, rise: 1.6, duration: 1.2, ease: "power1.inOut" }, 2.55)
-          .to({}, { duration: 0.4 });
-        // The blocks ripple once more when the block reaches the top.
-        tl.call(strike, [], 3.85);
-        return restart;
-      });
-      // Phones scroll past it the normal way while particles drift and the block climbs.
-      media.add("(max-width: 1023px)", () => {
-        gsap.to(view, {
-          climb: 6,
-          turn: 0.6,
-          ease: "none",
-          scrollTrigger: {
-            trigger: box.current,
-            start: "center 60%",
-            end: "bottom top",
-            scrub: 0.7,
-          },
-        });
-        ScrollTrigger.create({
-          trigger: root.current,
-          start: "top top",
-          end: "bottom top",
-          scrub: 0.7,
-          onUpdate: (self) => {
-            sakura.progress = self.progress;
-            sakura.breeze = Math.min(1, Math.abs(self.getVelocity()) / 1600);
-          },
-        });
-        return restart;
-      });
-      stops.push(() => media.revert());
+    // Where everything lies on the page. Read only when something changes its size, never while scrolling.
+    const glide = createGlide(), all = (name: string) => [...top.querySelectorAll<HTMLElement>(name)], said = all("[data-opening]"), skip = all("[data-skip]"), told = [...all("[data-intro]"), ...all("[data-step]")], late = all("[data-late]"), drawn = all("[data-castle]");
+    let wide = true, start = 0, open = 0, far = 1, from = 0, to = 1, screen = 1;
+    const measure = () => {
+      const r = top.getBoundingClientRect(), s = stage.current!, place = sakura.citadel!.place; wide = matchMedia("(min-width: 1024px)").matches; screen = innerHeight; start = r.top + scrollY - (parseFloat(getComputedStyle(s).top) || 0); open = run.current!.offsetHeight;
+      const b = s.getBoundingClientRect(), p = place.getBoundingClientRect(), y = p.top - b.top + (r.top + scrollY - start); // How far down the stage the citadel stands.
+      far = Math.max(1, wide ? r.height - open - b.height : b.height); from = Math.max(0, y + p.height * 0.5 - screen * 0.72); to = Math.max(from + 200, y - screen * 0.1);
+    };
+    const show = (el: HTMLElement, seen: number, y = 0) => { const k = Math.round(seen * 1000) / 1000; el.style.opacity = String(k); el.style.visibility = k > 0 ? "visible" : "hidden"; el.style.transform = y ? `translate3d(0, ${y.toFixed(2)}px, 0)` : ""; };
+    const place = (at: number) => {
+      const o = open > 0 ? clamp(at / open) : 1, s = opening(o), p = clamp((at - open) / far), before = view.climb;
+      scene.at = o; const { ring, ...pose } = wide ? climbing(p) : passing((at - open - from) / (to - from)); Object.assign(view, pose, { built: o >= 1 ? 1 : s.built, landed: o >= 0.96 }); if (view.climb === 6 && before < 6 && before > 4) view.strikes++;
+      sakura.progress = p; sakura.travel = at / (screen * 3.2); sakura.ring = ring; sakura.air = s.air; sakura.wood = s.wood; sakura.bloom = s.bloom;
+      said.forEach((el, n) => show(el, s.lines[n]!, (o < [0.12, 0.4, 0.7][n]! ? 1 : -1) * (1 - s.lines[n]!) * 30));
+      skip.forEach((el) => show(el, s.skip));
+      // The hero's words stay where a reader's software and the Tab key can find them, even while they can't be seen yet.
+      words.current!.style.opacity = String(s.words); words.current!.style.transform = s.words < 1 ? `translate3d(0, ${((1 - s.words) * 34).toFixed(2)}px, 0)` : ""; words.current!.style.pointerEvents = s.words < 0.6 ? "none" : "";
+      late.forEach((el) => { el.style.opacity = String(s.near); }); drawn.forEach((el) => { el.style.opacity = String(s.near); });
+      if (wide) saying(p, told.length - 1).forEach((t, n) => show(told[n]!, t.seen, t.off * 44)); else told.forEach((el, n) => { if (!n) show(el, 1); });
+    };
+    let frame = 0, last = 0, rest = false;
+    const tick = (now: number) => { const dt = Math.min((now - last) / 1000, 0.05); last = now; const goal = scrollY - start, was = glide.at, at = glide.step(goal, dt); if (at !== was || !rest) { place(at); rest = at === goal; } frame = requestAnimationFrame(tick); };
+    const again = () => { measure(); rest = false; };
+    const wake = (on: boolean) => { cancelAnimationFrame(frame); if (!on) return; again(); glide.jump(scrollY - start); last = performance.now(); frame = requestAnimationFrame(tick); };
+    const seen = new IntersectionObserver(([e]) => wake(e!.isIntersecting), { rootMargin: "200px" }); seen.observe(top);
+    const sizes = new ResizeObserver(again); [top, stage.current!, sakura.citadel.place].forEach((x) => sizes.observe(x));
+    // Tab goes to a button of the hero while the opening still runs: go to where it can be seen.
+    const reach = (e: FocusEvent) => { if (words.current!.contains(e.target as Node) && scrollY - start < open) scrollTo({ top: start + open, behavior: "instant" }); }; top.addEventListener("focusin", reach);
+    // A link to a place further down glides there, and the wind picks up on the way.
+    const glideTo = (e: MouseEvent) => { if ((e.target as Element).closest?.("[data-skip]")) { scrollTo({ top: start + open, behavior: "smooth" }); return; } if (!(e.target as Element).closest?.('a[href^="#"]')) return; const page = document.documentElement; page.style.scrollBehavior = "smooth"; setTimeout(() => { page.style.scrollBehavior = ""; }, 1600); }; top.addEventListener("click", glideTo);
+    measure(); glide.jump(scrollY - start); top.dataset.run = ""; place(glide.at);
+    stops.push(() => { cancelAnimationFrame(frame); seen.disconnect(); sizes.disconnect(); top.removeEventListener("focusin", reach); top.removeEventListener("click", glideTo); delete top.dataset.run; Object.assign(sakura, SAKURA_START); });
+
+    const drawOpening = async () => {
+      if (!open) return; const canvas = document.createElement("canvas"); canvas.className = "absolute inset-0 size-full"; canvas.setAttribute("aria-hidden", "true"); const off = () => { canvas.remove(); setSeedReady(false); };
+      try {
+        const { startOpening } = await import("./opening-scene"); if (gone || !openingHost.current) return; openingHost.current.append(canvas);
+        const one = startOpening(canvas, openingHost.current, scene, seasonNow.current, () => setSeedReady(true), () => { off(); plain(); again(); }); sceneRef.current = one; stops.push(() => { sceneRef.current = null; one.stop(); off(); });
+      } catch { off(); plain(); again(); } // It can't be drawn here: the page begins with the hero.
     };
 
     const drawCitadel = async () => {
@@ -123,7 +106,7 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         const { startCitadel } = await import("./citadel-scene");
         // The drawing finishes building itself first, then this one takes over in the same pose.
         const building = box.current?.previousElementSibling?.getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)) ?? [];
-        await Promise.allSettled(building.map((a) => a.finished));
+        if (!open) await Promise.allSettled(building.map((a) => a.finished));
         if (gone || !box.current) return;
         box.current.append(canvas);
         const stop = startCitadel(canvas, box.current, view, () => setReady(true), () => { setReady(false); canvas.remove(); });
@@ -133,17 +116,18 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
 
     const near = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) go(); }, { rootMargin: "400px" });
     const go = () => {
-      cleanup();
-      setInView(true);
-      void scroll().catch(() => {});
-      if ("requestIdleCallback" in window) requestIdleCallback(() => void drawCitadel(), { timeout: 600 });
-      else setTimeout(drawCitadel, 100);
+      near.disconnect();
+      // The opening comes first, as it is what people see. The tree and the citadel get ready behind it.
+      void drawOpening().finally(() => {
+        if (gone) return; setInView(true);
+        if ("requestIdleCallback" in window) requestIdleCallback(() => void drawCitadel(), { timeout: 600 });
+        else setTimeout(drawCitadel, 100);
+      });
     };
-    const cleanup = () => near.disconnect();
     near.observe(root.current!);
     return () => {
       gone = true;
-      cleanup();
+      near.disconnect();
       stops.forEach((s) => s());
       setReady(false);
     };
@@ -220,10 +204,10 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
   }, [inView, season]);
 
   return (
-    <section ref={root} className="relative overflow-x-clip lg:-mt-19 motion-safe:lg:h-[420vh]">
+    <section ref={root} className="story relative overflow-x-clip lg:-mt-19">
       <div ref={stage} className="story-stage relative w-full overflow-hidden lg:sticky lg:top-0 lg:h-dvh lg:min-h-[40rem]">
         {/* The cherry tree. This picture of it is there at once, and stays for whoever wants no motion; the living tree takes over in exactly the same place. The picture leaves when the tree behind it is fully there, so the tree is never half gone. */}
-        <div aria-hidden className="story-tree pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+        <div aria-hidden data-late className="story-tree pointer-events-none absolute inset-0 z-[2] overflow-hidden">
           <div ref={treeBox} className={cx("story-tree-box", sakuraReady && "opacity-0 transition-opacity delay-700 duration-500")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -243,13 +227,13 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
         <div
           ref={sakuraBackHost}
           aria-hidden
-          className={cx("pointer-events-none absolute inset-0 z-[1] transition-opacity duration-700", !sakuraReady && "opacity-0")}
+          className={cx("story-air pointer-events-none absolute inset-0 z-[1] transition-opacity duration-700", !sakuraReady && "opacity-0")}
         />
 
         {/* Hero typography & interactive 3D CodeCitadel voxel castle */}
         <div className="story-words relative z-10 mx-auto grid grid-cols-1 h-full max-w-7xl items-center gap-x-8 px-4 sm:px-8 lg:grid-cols-[1.05fr_1fr]">
           <div className="grid items-center lg:pb-16 lg:*:[grid-area:1/1]">
-            <div data-intro className="relative z-1">{children}</div>
+            <div ref={words} className="story-late relative z-1"><div data-intro>{children}</div></div>
             {steps.map(([title, body], n) => (
               <div key={title} data-step className="invisible relative z-1 max-lg:hidden motion-reduce:hidden">
                 <div aria-hidden className="mb-8 flex items-end gap-1.5">{steps.map((s, i) => <span key={s[0]} className={cx("w-9 rounded-sm", i <= n ? "bg-gold-mark" : "bg-line")} style={{ height: 8 + i * 9 }} />)}</div>
@@ -259,13 +243,13 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
             ))}
           </div>
           <div className="relative mx-auto mt-12 aspect-square w-full max-w-md lg:mt-0 lg:aspect-auto lg:h-[min(88dvh,52rem)] lg:max-w-none">
-            <div className={cx("size-full transition-opacity duration-500", ready && "opacity-0")}>{castle}</div>
+            <div data-castle className="story-late size-full"><div className={cx("size-full transition-opacity duration-500", ready && "opacity-0")}>{castle}</div></div>
             <div ref={box} className={cx("pointer-events-none absolute inset-0 -inset-y-[32%] transition-opacity duration-500 lg:-inset-x-[22%] lg:-inset-y-[18%] lg:[mask-image:linear-gradient(to_right,transparent,black_12%)]", !ready && "opacity-0")} />
           </div>
         </div>
 
         {/* A spray of the tree right in front of us, out of focus */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[18] overflow-hidden">
+        <div aria-hidden data-late className="story-late pointer-events-none absolute inset-0 z-[18] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`/sakura/near-${season}.webp`}
@@ -275,13 +259,28 @@ export function Story({ children, castle, steps }: { children: ReactNode; castle
           />
         </div>
 
+        {/* The opening: a small gold block alone on the page. This drawing of it is there at once; the living one takes its place. */}
+        <div ref={openingHost} aria-hidden className="story-opening pointer-events-none absolute inset-x-0 top-0 z-[15]">
+          <div ref={seed} className={cx("story-seed transition-opacity duration-300", seedReady && "opacity-0")}>
+            <svg viewBox="-0.7071 -0.82 1.4142 1.64" className="w-full overflow-visible"><path d="M0-.8132.7071-.4116 0-.0099-.7071-.4116Z" fill="#fcd373" /><path d="M-.7071-.4116 0-.0099V.8132L-.7071.4116Z" fill="#f0a62a" /><path d="M.7071-.4116 0-.0099V.8132L.7071.4116Z" fill="#c87a10" /></svg>
+          </div>
+        </div>
+        <div className="story-opening story-lines pointer-events-none absolute inset-x-0 top-0 z-[16]">
+          <div className="mx-auto h-full max-w-7xl px-4 sm:px-8"><div className="relative h-full">
+            {lines.map(([title, body], n) => <div key={title} data-opening className={cx("story-line", n > 0 && "invisible")}><p className="text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-5xl xl:text-6xl">{title}</p><p className="mt-4 max-w-[34ch] text-lg text-muted sm:text-xl">{body}</p></div>)}
+            <button type="button" data-skip className="pointer-events-auto absolute bottom-3 left-0 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-ink lg:bottom-6">Skip <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
+          </div></div>
+        </div>
+
         {/* Front 3D WebGL atmosphere layer: foreground bokeh crystals/petals & fluid cursor wind ribbon */}
         <div
           ref={sakuraFrontHost}
           aria-hidden
-          className={cx("pointer-events-none absolute inset-0 z-20 transition-opacity duration-700", !sakuraReady && "opacity-0")}
+          className={cx("story-air pointer-events-none absolute inset-0 z-20 transition-opacity duration-700", !sakuraReady && "opacity-0")}
         />
       </div>
+      {/* This is how far one scrolls through the opening. */}
+      <div ref={run} aria-hidden className="story-run" />
     </section>
   );
 }

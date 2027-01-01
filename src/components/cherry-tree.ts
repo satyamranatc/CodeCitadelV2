@@ -2,7 +2,7 @@ import {
   BufferGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry,
   LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, Texture, Vector2, Vector4, WebGLRenderTarget, type WebGLRenderer,
 } from "three";
-import { along, createSway, createWind, growTree, JOINTS, random, type Season, type Tree } from "@/lib/cherry-tree";
+import { along, createSway, createWind, FRONT, growTree, JOINTS, random, reaches, type Season, type Tree } from "@/lib/cherry-tree";
 
 /**
  * Draws the cherry tree of the landing page: bark, stems and blossoms, a bough out of focus behind them, and what the wind
@@ -41,8 +41,10 @@ const CLEAR = /* glsl */ `
   float noise(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }`;
 
 const barkLook = { vertexShader: /* glsl */ `${PLACE}
-  attribute vec2 rest, aBranch; attribute vec3 ring, aNormal, skin; attribute float deep; varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep;
-  void main() { vec4 j = joint(aBranch.x, aBranch.y); vec2 n = turned(aNormal.xy, j.z); vN = vec3(n, aNormal.z); vSkin = skin; vDeep = deep; vAt = rest + ring.xy; gl_Position = spot(rest + j.xy + turned(ring.xy, j.z), deep + ring.z * 0.004); }`,
+  attribute vec2 rest, aBranch; attribute vec3 ring, aNormal, skin; attribute float deep, far; uniform float uWood, uBloom, uSnow; varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep;
+  void main() { vec4 j = joint(aBranch.x, aBranch.y); vec2 n = turned(aNormal.xy, j.z); vN = vec3(n, aNormal.z); vSkin = skin; vDeep = deep; vAt = rest + ring.xy;
+    // In the opening of the page it swells from the root to the twigs (the same sum as `grownAt`). The snow settles after that.
+    float t = clamp(uSnow > 0.5 ? uBloom * 1.9 - far * 0.9 : (uWood * ${(1 + FRONT).toFixed(2)} - far) / ${FRONT.toFixed(2)}, 0.0, 1.0); t *= t * (3.0 - 2.0 * t); gl_Position = spot(rest + j.xy + turned(ring.xy, j.z) * t, deep + ring.z * t * 0.004); }`,
 fragmentShader: /* glsl */ `${CLEAR}
   varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep; uniform float uSnow, uShade;
   // Old cherry bark: long ridges that part and join, fine cracks, and pale short lines across it.
@@ -73,24 +75,37 @@ fragmentShader: /* glsl */ `${CLEAR}
   }` };
 
 const FORM = /* glsl */ `${PLACE}
-  attribute vec4 iSpot, iForm, iAt; attribute float iDense; uniform float uWinter;
+  attribute vec4 iSpot, iForm, iAt; attribute float iDense, iFar; uniform float uWinter, uBloom;
+  // How far this one has opened. In the opening of the page they open one after another, from the root to the twigs, each in its own time.
+  float open() { return uBloom > 0.999 ? 1.0 : clamp((uBloom * 2.0 - iAt.w * 0.55 - iFar * 0.65) / 0.8, 0.0, 1.0); }
+  float stalk() { float t = min(open() * 2.4, 1.0); return t * (2.0 - t); }
   // It leans with the wind, nods together with its neighbours on the twig, and shivers by itself, but only in a gust.
   float swing(vec4 j) { float s = iAt.w * 6.283, near = iAt.x * 1.9 + iAt.y * 5.0, w = abs(j.w), lively = w / (1.0 + w * 0.45); return 0.2 * j.w / (1.0 + w * 0.7) * (0.65 + iAt.w * 0.7) + sin(uTime * (1.5 + iAt.w * 0.8) + near + s * 0.35) * 0.05 * lively + sin(uTime * (4.1 + iAt.w * 1.9) + s * 3.0) * 0.022 * lively * lively; }`;
 const stemLook = { vertexShader: /* glsl */ `${FORM}
   varying float vT, vLight;
-  void main() { vec4 j = joint(iAt.x, iAt.y); float a = j.z + swing(j) * 0.6, L = length(iSpot.zw), t = position.y; vec2 to = iSpot.zw, side = vec2(-to.y, to.x) / max(L, 0.01); bool none = uWinter > 0.5 && iForm.z > 15.5;
+  void main() { vec4 j = joint(iAt.x, iAt.y); float a = j.z + swing(j) * 0.6, L = length(iSpot.zw), t = position.y; vec2 to = iSpot.zw * stalk(), side = vec2(-to.y, to.x) / max(L, 0.01); bool none = uWinter > 0.5 && iForm.z > 15.5;
     vec2 p = to * t + side * (sin(t * 3.14) * (iAt.w - 0.5) * L * 0.22 + position.x * mix(1.25, 0.85, t)); vT = t; vLight = iAt.z; gl_Position = none ? vec4(2.0, 2.0, 0.0, 1.0) : spot(iSpot.xy + j.xy + turned(p, a), iForm.w); }`,
 fragmentShader: /* glsl */ `${CLEAR} varying float vT, vLight; void main() { vec3 c = mix(mix(vec3(0.24, 0.19, 0.50), vec3(0.47, 0.30, 0.68), vT), vec3(0.45, 0.52, 0.80), uWinter * 0.75) * (0.62 + 0.5 * vLight); float a = clear(); gl_FragColor = vec4(c * a, a); }` };
 const bloomLook = { vertexShader: /* glsl */ `${FORM}
-  varying vec2 vUv, vTile; varying float vLight, vDense, vSeed, vDeep, vTurn;
+  varying vec2 vUv, vTile, vYoung; varying float vLight, vDense, vSeed, vDeep, vTurn, vOpen;
   void main() {
     vec4 j = joint(iAt.x, iAt.y); float s = swing(j), t = j.z + s; bool hung = uWinter > 0.5 ? iForm.z > 7.5 && iForm.z < 15.5 : iForm.z > 15.5, still = uWinter > 0.5 && iForm.z > 15.5; if (still) { t = j.z; s = 0.0; }
-    vec2 at = turned(iSpot.zw, j.z + s * 0.6), q = position.xy * vec2(1.0 - 0.045 * (1.0 + sin(uTime * (1.7 + iAt.w * 0.9) + iAt.w * 40.0)) * min(abs(j.w), 1.5), 1.0); if (hung) q.y += 0.2; vTurn = iForm.y + t;
+    // First a closed bud that swells on its stem, then petals that come apart, then the open flower.
+    float way = open(), wide = way < 0.999 ? smoothstep(0.0, 0.34, way) * mix(0.62, 1.0, smoothstep(0.3, 1.0, way)) * (1.0 + 0.07 * sin(smoothstep(0.55, 1.0, way) * 3.14)) : 1.0, turn = iForm.y, hang = hung ? 1.0 : 0.0; vOpen = still || (uWinter > 0.5 && iForm.z > 11.5) ? 1.0 : way;
+    if (vOpen < 0.999) { float k = smoothstep(0.42, 0.95, way), down = atan(iSpot.w, iSpot.z) - 1.5708; down = clamp(down < -3.1416 ? down + 6.2832 : down, -1.5, 1.5) * 0.8; turn = mix(down, turn, k); hang = mix(1.0, hang, k); }
+    float young = uWinter > 0.5 ? 12.0 + floor(iAt.w * 3.99) : 27.0 + floor(iAt.w * 4.99); vYoung = vec2(mod(young, 8.0), 3.0 - floor(young / 8.0));
+    vec2 at = turned(iSpot.zw * stalk(), j.z + s * 0.6), q = position.xy * wide * vec2(1.0 - 0.045 * (1.0 + sin(uTime * (1.7 + iAt.w * 0.9) + iAt.w * 40.0)) * min(abs(j.w), 1.5), 1.0); q.y += 0.2 * hang * min(1.0, wide * 1.2); vTurn = turn + t;
     vUv = uv; vTile = vec2(mod(iForm.z, 8.0), 3.0 - floor(iForm.z / 8.0)); vLight = iAt.z; vDense = iDense; vSeed = iAt.w; vDeep = iForm.w; gl_Position = spot(iSpot.xy + j.xy + at + turned(q * iForm.x * 1.14, vTurn), iForm.w);
   }`,
 fragmentShader: /* glsl */ `${CLEAR}
-  uniform sampler2D uSheet; uniform float uShade, uCrisp; varying vec2 vUv, vTile; varying float vLight, vDense, vSeed, vDeep, vTurn;
-  vec4 look(vec2 p, float soft) { return texture2D(uSheet, (vTile + clamp(p, 0.012, 0.988)) / vec2(8.0, 4.0), soft); }
+  uniform sampler2D uSheet; uniform float uShade, uCrisp; varying vec2 vUv, vTile, vYoung; varying float vLight, vDense, vSeed, vDeep, vTurn, vOpen;
+  vec4 one(vec2 tile, vec2 p, float soft) { return texture2D(uSheet, (tile + clamp(p, 0.012, 0.988)) / vec2(8.0, 4.0), soft); }
+  // While it opens the bud gives way to the half-open flower, and that to the open one: its petals come out from the middle.
+  vec4 look(vec2 p, float soft) {
+    if (vOpen > 0.999) return one(vTile, p, soft);
+    float a = smoothstep(0.34, 0.56, vOpen), b = smoothstep(0.58, 0.86, vOpen); vec2 half1 = uWinter > 0.5 ? vec2(3.0, 2.0) : vec2(floor(vSeed * 2.99), 0.0);
+    vec4 c = mix(one(vYoung, p, soft), one(half1, (p - 0.5) / mix(0.72, 1.0, a) + 0.5, soft), a); return b > 0.0 ? mix(c, one(vTile, (p - 0.5) / mix(0.66, 1.0, b) + 0.5, soft), b) : c;
+  }
   void main() {
     vec4 t = look(vUv, uCrisp); vec3 c = t.rgb; float grey = dot(c, vec3(0.3, 0.5, 0.2)); c = max(mix(vec3(grey), c, uWinter > 0.5 ? 1.35 : 1.3), 0.0);
     // Inside the tree less light arrives, and what does has come through other petals: deeper and more violet, never grey.
@@ -103,20 +118,22 @@ fragmentShader: /* glsl */ `${CLEAR}
 
 const flat = (v: string, f: string) => ({ vertexShader: `varying vec2 vUv; ${v}`, fragmentShader: `varying vec2 vUv; ${f}` });
 
-export interface Cherry { draw(dt: number, scroll: number): void; place(): void; dark(on: boolean): void; plain(on: boolean): void; gust(x: number, y: number, vx: number, vy: number): void; dispose(): void }
+export interface Cherry { draw(dt: number, scroll: number): void; /** How far the bark has grown from the root to the twigs, and how far the blossoms are open, 0 to 1. With neither, nothing is drawn. */ grow(wood: number, bloom: number): void; /** How far the wind has moved each joint, and how the eye has shifted. */ sway: { out: Float32Array; look: { x: number; y: number } }; place(): void; dark(on: boolean): void; plain(on: boolean): void; gust(x: number, y: number, vx: number, vy: number): void; dispose(): void }
 
 /** `box` is the element the tree fills, `host` the one the canvas covers. `small` grows a lighter tree for phones. */
 export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, box: HTMLElement, season: Season, { small = false, logo = true } = {}): Promise<Cherry> {
   const [img, petals] = await Promise.all([picture(SHEET[season]), picture(PETALS)]), winter = season === "winter", tree = growTree(season, small ? 0.8 : 1), wind = createWind(), sway = createSway(tree), r = random(5);
   const joints = new DataTexture(sway.out, JOINTS, tree.branches.length, RGBAFormat, FloatType); joints.minFilter = joints.magFilter = NearestFilter; joints.needsUpdate = true;
   const blossoms = sheet(img, 8), loose = sheet(petals), grain = new DataTexture(Uint8Array.from({ length: 65536 }, () => r() * 255), 256, 256, RedFormat), trash: { dispose(): void }[] = [joints, blossoms, loose, grain]; grain.wrapS = grain.wrapT = RepeatWrapping; grain.minFilter = grain.magFilter = LinearFilter; grain.needsUpdate = true;
-  const U = { uJoints: { value: joints as Texture }, uNoise: { value: grain }, uBox: { value: new Vector4() }, uSize: { value: new Vector2(1, 1) }, uLook: { value: new Vector2() }, uTime: { value: 0 }, uStir: { value: 0 }, uLogo: { value: new Vector4() }, uDark: { value: 0 }, uWinter: { value: winter ? 1 : 0 }, uSheet: { value: blossoms }, uShade: { value: 1 }, uCrisp: { value: 0 } }; let shade = 1;
+  const U = { uJoints: { value: joints as Texture }, uNoise: { value: grain }, uBox: { value: new Vector4() }, uSize: { value: new Vector2(1, 1) }, uLook: { value: new Vector2() }, uTime: { value: 0 }, uStir: { value: 0 }, uLogo: { value: new Vector4() }, uDark: { value: 0 }, uWinter: { value: winter ? 1 : 0 }, uSheet: { value: blossoms }, uShade: { value: 1 }, uCrisp: { value: 0 }, uWood: { value: 1 }, uBloom: { value: 1 } }; let shade = 1;
   const make = (look: { vertexShader: string; fragmentShader: string }, more = {}, own = {}) => { const m = new ShaderMaterial({ ...look, ...more, uniforms: { ...U, ...own } }); trash.push(m); return m; };
   const eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new Scene(), add = (g: BufferGeometry, m: ShaderMaterial, order: number, to = scene) => { const x = new Mesh(g, m); x.frustumCulled = false; x.renderOrder = order; to.add(x); trash.push(g); return x; };
 
+  /** How far a place on a branch is from the root, 0 to 1. */
+  const far = (() => { const way = reaches(tree); return (of: Tree, i: number, t: number) => of === tree ? (way.foot[i]! + of.branches[i]!.length * t) / way.far : 0; })();
   /** The branches as half tubes (only the side we see), or the snow that lies on them. */
   const wood = (of: Tree, snow: boolean) => {
-    const rest: number[] = [], ring: number[] = [], nor: number[] = [], at: number[] = [], skin: number[] = [], deep: number[] = [], ix: number[] = [], q = random(snow ? 8 : 3);
+    const rest: number[] = [], ring: number[] = [], nor: number[] = [], at: number[] = [], skin: number[] = [], deep: number[] = [], away0: number[] = [], ix: number[] = [], q = random(snow ? 8 : 3);
     of.branches.forEach((b, i) => {
       const n = Math.max(7, Math.ceil(b.length / (snow ? 3.2 : b.r[0]! > 6 ? 5 : 8))), sides = b.r[0]! > 6 ? 14 : 7, off = q() * 900, first = rest.length / 2, lumps = Array.from({ length: 40 }, () => q());
       for (let k = 0; k <= n; k++) {
@@ -125,18 +142,18 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
         for (let a = 0; a <= sides; a++) {
           const w = (a / sides) * Math.PI, c = Math.cos(w), z = Math.sin(w); let acr: number, out: number, na = c, nz = z;
           if (snow) { const wide = c * up, k = Math.min(1, much * 3), full = k * k * (3 - 2 * k), base = R * (0.99 - 0.57 * full); acr = up * (base + (wide > 0 ? wide * (cap * full + (R - base)) : wide * R * 0.28 * full)); out = (R * 0.9 * z + 2) * full; na = c * (wide > 0 ? 1 : 0.7); nz = z; } else { acr = c * R; out = z * R; }
-          const nx = -Math.sin(p.way), ny = Math.cos(p.way); rest.push(p.x, p.y); ring.push(nx * acr, ny * acr, out); nor.push(nx * na, ny * na, nz); at.push(i, t); skin.push(s + off, (a / sides) * Math.PI * Math.max(R, 1.4) + off, R); deep.push(b.z + (snow ? 0.02 : 0));
+          const nx = -Math.sin(p.way), ny = Math.cos(p.way); rest.push(p.x, p.y); ring.push(nx * acr, ny * acr, out); nor.push(nx * na, ny * na, nz); at.push(i, t); skin.push(s + off, (a / sides) * Math.PI * Math.max(R, 1.4) + off, R); deep.push(b.z + (snow ? 0.02 : 0)); away0.push(far(of, i, t));
         }
       }
       for (let k = 0; k < n; k++) for (let a = 0; a < sides; a++) { const o = first + k * (sides + 1) + a; ix.push(o, o + 1, o + sides + 2, o, o + sides + 2, o + sides + 1); }
     });
-    const g = new BufferGeometry(), set = (name: string, v: number[], size: number) => g.setAttribute(name, new Float32BufferAttribute(v, size)); set("position", new Array<number>((rest.length / 2) * 3).fill(0), 3); set("rest", rest, 2); set("ring", ring, 3); set("aNormal", nor, 3); set("aBranch", at, 2); set("skin", skin, 3); set("deep", deep, 1); g.setIndex(ix); return g;
+    const g = new BufferGeometry(), set = (name: string, v: number[], size: number) => g.setAttribute(name, new Float32BufferAttribute(v, size)); set("position", new Array<number>((rest.length / 2) * 3).fill(0), 3); set("rest", rest, 2); set("ring", ring, 3); set("aNormal", nor, 3); set("aBranch", at, 2); set("skin", skin, 3); set("deep", deep, 1); set("far", away0, 1); g.setIndex(ix); return g;
   };
   /** Blossoms and their stems: one small shape, drawn many times. */
   const flowers = (of: Tree, from: number, to: number, order: number, target = scene) => {
     const some = of.blooms.slice(from, to), n = some.length; if (!n) return;
-    const spot = new Float32Array(n * 4), form = new Float32Array(n * 4), at = new Float32Array(n * 4), dense = new Float32Array(n); some.forEach((o, i) => { const c = along(of.branches[o.branch]!, o.at); spot.set([c.x, c.y, o.dx, o.dy], i * 4); form.set([o.size, o.turn, o.tile, o.z], i * 4); at.set([o.branch, o.at, o.light, o.seed], i * 4); dense[i] = o.dense; });
-    const all = { iSpot: new InstancedBufferAttribute(spot, 4), iForm: new InstancedBufferAttribute(form, 4), iAt: new InstancedBufferAttribute(at, 4), iDense: new InstancedBufferAttribute(dense, 1) };
+    const spot = new Float32Array(n * 4), form = new Float32Array(n * 4), at = new Float32Array(n * 4), dense = new Float32Array(n), away = new Float32Array(n); some.forEach((o, i) => { const c = along(of.branches[o.branch]!, o.at); spot.set([c.x, c.y, o.dx, o.dy], i * 4); form.set([o.size, o.turn, o.tile, o.z], i * 4); at.set([o.branch, o.at, o.light, o.seed], i * 4); dense[i] = o.dense; away[i] = far(of, o.branch, o.at); });
+    const all = { iSpot: new InstancedBufferAttribute(spot, 4), iForm: new InstancedBufferAttribute(form, 4), iAt: new InstancedBufferAttribute(at, 4), iDense: new InstancedBufferAttribute(dense, 1), iFar: new InstancedBufferAttribute(away, 1) };
     const shape = (base: BufferGeometry) => { const g = new InstancedBufferGeometry(); g.index = base.index; Object.entries(base.attributes).forEach(([k, v]) => g.setAttribute(k, v)); Object.entries(all).forEach(([k, v]) => g.setAttribute(k, v)); g.instanceCount = n; return g; };
     const strip = new PlaneGeometry(1, 1, 1, 5); strip.translate(0, 0.5, 0); const face = new PlaneGeometry(1, 1); const y = face.attributes.position!; for (let i = 0; i < 4; i++) y.setY(i, -y.getY(i));
     add(shape(strip), stems, order, target); add(shape(face), blooms, order + 1, target);
@@ -153,7 +170,7 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
     for (let i = 0; i < 2; i++) { pass.uniforms.t!.value = haze.texture; pass.uniforms.d!.value.set(1.15 / 640, 0); renderer.setRenderTarget(half); renderer.render(quad, eye); pass.uniforms.t!.value = half.texture; pass.uniforms.d!.value.set(0, 1.15 / 320); renderer.setRenderTarget(haze); renderer.render(quad, eye); }
     renderer.setRenderTarget(was); renderer.autoClear = auto; still.dispose(); pass.dispose(); whole.geometry.dispose(); half.dispose(); U.uJoints.value = joints; U.uBox.value.copy(keep[0]); U.uSize.value.copy(keep[1]); U.uLogo.value.copy(keep[2]);
   };
-  const drift = make({ vertexShader: `${PLACE} varying vec2 vUv; void main() { vUv = uv; vec2 p = vec2(uv.x * 640.0 - 40.0, (1.0 - uv.y) * 320.0 - 40.0) / 0.56; float free = smoothstep(0.0, 900.0, p.x + p.y * 1.2); p += vec2(sin(uTime * 0.55 + p.x * 0.006), cos(uTime * 0.7 + p.x * 0.008 + p.y * 0.01)) * (3.0 + 9.0 * uStir) * (0.3 + free); gl_Position = spot(p, -1.6); }`, fragmentShader: `${CLEAR} uniform sampler2D uFar; varying vec2 vUv; void main() { gl_FragColor = texture2D(uFar, vUv) * clear() * mix(0.62, 0.5, uDark); }` }, { ...over }, { uFar: { value: haze.texture } });
+  const drift = make({ vertexShader: `${PLACE} varying vec2 vUv; void main() { vUv = uv; vec2 p = vec2(uv.x * 640.0 - 40.0, (1.0 - uv.y) * 320.0 - 40.0) / 0.56; float free = smoothstep(0.0, 900.0, p.x + p.y * 1.2); p += vec2(sin(uTime * 0.55 + p.x * 0.006), cos(uTime * 0.7 + p.x * 0.008 + p.y * 0.01)) * (3.0 + 9.0 * uStir) * (0.3 + free); gl_Position = spot(p, -1.6); }`, fragmentShader: `${CLEAR} uniform sampler2D uFar; uniform float uBloom; varying vec2 vUv; void main() { gl_FragColor = texture2D(uFar, vUv) * clear() * smoothstep(0.1, 1.0, uBloom) * mix(0.62, 0.5, uDark); }` }, { ...over }, { uFar: { value: haze.texture } });
 
   const middle = tree.blooms.findIndex((o) => o.z > -0.08), split = middle < 0 ? tree.blooms.length : middle;
   add(new PlaneGeometry(1, 1, 24, 12), drift, 0); flowers(tree, 0, split, 1); add(wood(tree, false), bark, 3); if (winter) add(wood(tree, true), make(barkLook, { side: DoubleSide, ...over, depthTest: true, depthWrite: true }, { uSnow: { value: 1 } }), 4); flowers(tree, split, tree.blooms.length, 5);
@@ -169,7 +186,7 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
     Object.assign(f, { x: c.x + o.dx + sway.out[q]!, y: c.y + o.dy + sway.out[q + 1]!, vx: 0, vy: 0, z: r() * 1.2 - 0.2, age: 0, life: winter ? 1.6 + r() * 2.2 : 7 + r() * 6, size: winter ? 2 + r() * r() * 11 : 15 + r() * 9, a: r() * 6, b: r() * 6, c: r() * 6, sa: (r() - 0.5) * 3.4, sb: (r() - 0.5) * 3, sc: (r() - 0.5) * 1.6 });
   };
   const carry = (dt: number) => {
-    due -= dt * (winter ? 5 + wind.stir * 60 : 1 + wind.stir * 8); while (due < 0) { due += winter ? 0.5 + r() * 0.5 : 0.7 + r() * 1.3; release(); }
+    if (U.uBloom.value < 0.9) due = Math.max(due, 0.3); due -= dt * (winter ? 5 + wind.stir * 60 : 1 + wind.stir * 8); while (due < 0) { due += winter ? 0.5 + r() * 0.5 : 0.7 + r() * 1.3; release(); }
     fly.forEach((f, i) => { f.age += dt; const on = f.age < f.life; if (on) { wind.at(f.x, f.y, w); const lift = Math.sin(f.age * 2.3 + f.a) * 0.5; f.vx += ((winter ? 20 : 46) + w.x * (winter ? 60 : 88) + lift * 26 - f.vx) * Math.min(1, dt * 1.5); f.vy += ((winter ? 26 : 34) + w.y * 80 + Math.cos(f.age * 1.9 + f.b) * 22 - f.vy) * Math.min(1, dt * 1.7); f.x += f.vx * dt; f.y += f.vy * dt; const go = 0.5 + Math.min(2.4, Math.hypot(w.x, w.y)) * 0.6; f.a += f.sa * go * dt; f.b += f.sb * go * dt; f.c += f.sc * go * dt; }
       const show = on ? Math.min(1, f.age * 5, (f.life - f.age) * (winter ? 1 : 0.9)) * (winter ? 0.75 : 1) : 0; spots.setXYZW(i, f.x, f.y, show > 0 ? f.size : 0, show); spins.setXYZW(i, f.a, f.b, f.c, f.z); }); spots.needsUpdate = spins.needsUpdate = true;
   };
@@ -185,8 +202,9 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
   return {
     draw(dt, scroll) {
       wind.step(dt, scroll); sway.step(dt, wind); joints.needsUpdate = true; carry(dt); shine += (wind.stir - shine) * Math.min(1, dt * 2); U.uShade.value += Math.max(-dt, Math.min(dt, shade - U.uShade.value)); U.uTime.value = wind.time; U.uStir.value = shine; U.uLook.value.x += (aimX - U.uLook.value.x) * Math.min(1, dt * 2.2); U.uLook.value.y += (aimY - U.uLook.value.y) * Math.min(1, dt * 2.2);
-      const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, eye); renderer.autoClear = auto;
+      if (U.uWood.value + U.uBloom.value <= 0) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, eye); renderer.autoClear = auto;
     },
+    grow(wood, bloom) { U.uWood.value = wood; U.uBloom.value = bloom; }, sway: { out: sway.out, look: U.uLook.value },
     place, dark(on) { U.uDark.value = on ? 1 : 0; }, plain(on) { shade = on ? 0 : 1; }, gust: wind.push,
     dispose() { removeEventListener("pointermove", move); trash.forEach((x) => x.dispose()); },
   };
