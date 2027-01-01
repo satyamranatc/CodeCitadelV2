@@ -43,7 +43,7 @@ const CLEAR = /* glsl */ `
 const barkLook = { vertexShader: /* glsl */ `${PLACE}
   attribute vec2 rest, aBranch; attribute vec3 ring, aNormal, skin; attribute float deep, far; uniform float uWood, uBloom, uSnow; varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep;
   void main() { vec4 j = joint(aBranch.x, aBranch.y); vec2 n = turned(aNormal.xy, j.z); vN = vec3(n, aNormal.z); vSkin = skin; vDeep = deep; vAt = rest + ring.xy;
-    // In the opening of the page it swells from the root to the twigs (the same sum as `grownAt`). The snow settles after that.
+    // In the opening of the page it swells from the root to the twigs (the same sum as grownAt in lib/cherry-tree.ts). The snow settles after that.
     float t = clamp(uSnow > 0.5 ? uBloom * 1.9 - far * 0.9 : (uWood * ${(1 + FRONT).toFixed(2)} - far) / ${FRONT.toFixed(2)}, 0.0, 1.0); t *= t * (3.0 - 2.0 * t); gl_Position = spot(rest + j.xy + turned(ring.xy, j.z) * t, deep + ring.z * t * 0.004); }`,
 fragmentShader: /* glsl */ `${CLEAR}
   varying vec3 vN, vSkin; varying vec2 vAt; varying float vDeep; uniform float uSnow, uShade;

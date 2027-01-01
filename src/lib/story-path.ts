@@ -2,7 +2,7 @@
  * The landing page as one long shot. Where the page is scrolled to decides everything: this file turns that one number into
  * where each thing is. Pure sums, so going up is exactly going down played backwards, and all of it can be tested.
  *
- * First the opening: a small gold block opens, threads grow out of it, twist into a rope and become the cherry tree, while the
+ * First the opening: a small gold block opens, shoots grow out of it, wind into a vine and become the cherry tree, while the
  * block flies on to the first stair of the citadel. Then the story that was always there: the block climbs to the top.
  */
 import type { View } from "@/components/citadel-map";
@@ -58,9 +58,9 @@ export function opening(o: number): Opening {
   const line = (a: number, b: number, c: number, d: number) => soft(a, b, o) - soft(c, d, o);
   return {
     ajar: soft(0.05, 0.27, o) * (1 - soft(0.47, 0.64, o)), out: soft(0.07, 0.4, o), rope: clamp((o - 0.38) / 0.28), tree: clamp((o - 0.62) / 0.25),
-    wood: clamp((o - 0.755) / 0.15), bloom: clamp((o - 0.79) / 0.2), threads: 1 - soft(0.915, 0.95, o),
+    wood: clamp((o - 0.755) / 0.15), bloom: clamp((o - 0.79) / 0.2), threads: 1 - soft(0.91, 0.965, o),
     flight: soft(0.55, 0.955, o), built: clamp((o - 0.63) / 0.3), air: soft(0.7, 1, o), near: soft(0.84, 1, o),
-    lines: [1 - soft(0.16, 0.24, o), line(0.27, 0.35, 0.44, 0.51), line(0.56, 0.64, 0.76, 0.82)], words: soft(0.84, 0.95, o), skip: 1 - soft(0.66, 0.76, o), hint: 1 - soft(0.015, 0.075, o),
+    lines: [1 - soft(0.16, 0.24, o), line(0.27, 0.35, 0.44, 0.51), line(0.56, 0.64, 0.71, 0.775)], words: soft(0.84, 0.95, o), skip: 1 - soft(0.66, 0.76, o), hint: 1 - soft(0.015, 0.075, o),
   };
 }
 

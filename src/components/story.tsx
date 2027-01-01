@@ -12,7 +12,7 @@ import "./story.css";
 /**
  * The landing page's first screens, in one long shot without a cut.
  *
- * The opening: a small gold block opens, threads grow out of it and become the cherry tree, and the block lands on the first
+ * The opening: a small gold block opens, shoots grow out of it and become the cherry tree, and the block lands on the first
  * stair of the citadel (`opening-scene.ts`). There the hero stands as it always did: the living tree in the wind, petals or
  * snow, and the floating citadel. On large screens the block then climbs to the top while three short things are said, and the
  * petals gather in a circle round the citadel.
@@ -57,7 +57,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
     let gone = false;
 
     // Where everything lies on the page. Read only when something changes its size, never while scrolling.
-    const glide = createGlide(), all = (name: string) => [...top.querySelectorAll<HTMLElement>(name)], said = all("[data-opening]"), skip = all("[data-skip]"), told = [...all("[data-intro]"), ...all("[data-step]")], late = all("[data-late]"), drawn = all("[data-castle]");
+    const glide = createGlide(), all = (name: string) => [...top.querySelectorAll<HTMLElement>(name)], said = all("[data-opening]"), skip = all("[data-skip]"), hint = all("[data-hint]"), told = [...all("[data-intro]"), ...all("[data-step]")], late = all("[data-late]"), drawn = all("[data-castle]");
     let wide = true, start = 0, open = 0, far = 1, from = 0, to = 1, screen = 1;
     const measure = () => {
       const r = top.getBoundingClientRect(), s = stage.current!, place = sakura.citadel!.place; wide = matchMedia("(min-width: 1024px)").matches; screen = innerHeight; start = r.top + scrollY - (parseFloat(getComputedStyle(s).top) || 0); open = run.current!.offsetHeight;
@@ -70,7 +70,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
       scene.at = o; const { ring, ...pose } = wide ? climbing(p) : passing((at - open - from) / (to - from)); Object.assign(view, pose, { built: o >= 1 ? 1 : s.built, landed: o >= 0.96 }); if (view.climb === 6 && before < 6 && before > 4) view.strikes++;
       sakura.progress = p; sakura.travel = at / (screen * 3.2); sakura.ring = ring; sakura.air = s.air; sakura.wood = s.wood; sakura.bloom = s.bloom;
       said.forEach((el, n) => show(el, s.lines[n]!, (o < [0.12, 0.4, 0.7][n]! ? 1 : -1) * (1 - s.lines[n]!) * 30));
-      skip.forEach((el) => show(el, s.skip));
+      skip.forEach((el) => show(el, s.skip)); hint.forEach((el) => show(el, s.hint, (1 - s.hint) * 18));
       // The hero's words stay where a reader's software and the Tab key can find them, even while they can't be seen yet.
       words.current!.style.opacity = String(s.words); words.current!.style.transform = s.words < 1 ? `translate3d(0, ${((1 - s.words) * 34).toFixed(2)}px, 0)` : ""; words.current!.style.pointerEvents = s.words < 0.6 ? "none" : "";
       late.forEach((el) => { el.style.opacity = String(s.near); }); drawn.forEach((el) => { el.style.opacity = String(s.near); });
@@ -85,7 +85,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
     // Tab goes to a button of the hero while the opening still runs: go to where it can be seen.
     const reach = (e: FocusEvent) => { if (words.current!.contains(e.target as Node) && scrollY - start < open) scrollTo({ top: start + open, behavior: "instant" }); }; top.addEventListener("focusin", reach);
     // A link to a place further down glides there, and the wind picks up on the way.
-    const glideTo = (e: MouseEvent) => { if ((e.target as Element).closest?.("[data-skip]")) { scrollTo({ top: start + open, behavior: "smooth" }); return; } if (!(e.target as Element).closest?.('a[href^="#"]')) return; const page = document.documentElement; page.style.scrollBehavior = "smooth"; setTimeout(() => { page.style.scrollBehavior = ""; }, 1600); }; top.addEventListener("click", glideTo);
+    const glideTo = (e: MouseEvent) => { if ((e.target as Element).closest?.("[data-hint]")) { scrollTo({ top: start + open * 0.34, behavior: "smooth" }); return; } if ((e.target as Element).closest?.("[data-skip]")) { scrollTo({ top: start + open, behavior: "smooth" }); return; } if (!(e.target as Element).closest?.('a[href^="#"]')) return; const page = document.documentElement; page.style.scrollBehavior = "smooth"; setTimeout(() => { page.style.scrollBehavior = ""; }, 1600); }; top.addEventListener("click", glideTo);
     measure(); glide.jump(scrollY - start); top.dataset.run = ""; place(glide.at);
     stops.push(() => { cancelAnimationFrame(frame); seen.disconnect(); sizes.disconnect(); top.removeEventListener("focusin", reach); top.removeEventListener("click", glideTo); delete top.dataset.run; Object.assign(sakura, SAKURA_START); });
 
@@ -262,7 +262,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
         {/* The opening: a small gold block alone on the page. This drawing of it is there at once; the living one takes its place. */}
         <div ref={openingHost} aria-hidden className="story-opening pointer-events-none absolute inset-x-0 top-0 z-[15]">
           <div ref={seed} className={cx("story-seed transition-opacity duration-300", seedReady && "opacity-0")}>
-            <svg viewBox="-0.7071 -0.82 1.4142 1.64" className="w-full overflow-visible"><path d="M0-.8132.7071-.4116 0-.0099-.7071-.4116Z" fill="#fcd373" /><path d="M-.7071-.4116 0-.0099V.8132L-.7071.4116Z" fill="#f0a62a" /><path d="M.7071-.4116 0-.0099V.8132L.7071.4116Z" fill="#c87a10" /></svg>
+            <svg viewBox="-0.7071 -0.82 1.4142 1.64" className="w-full overflow-visible"><path d="M0-.8132.7071-.4116 0-.0099-.7071-.4116Z" fill="#e9c455" /><path d="M-.7071-.4116 0-.0099V.8132L-.7071.4116Z" fill="#cb7f20" /><path d="M.7071-.4116 0-.0099V.8132L.7071.4116Z" fill="#d6a64e" /></svg>
           </div>
         </div>
         <div className="story-opening story-lines pointer-events-none absolute inset-x-0 top-0 z-[16]">
@@ -270,6 +270,20 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
             {lines.map(([title, body], n) => <div key={title} data-opening className={cx("story-line", n > 0 && "invisible")}><p className="text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-5xl xl:text-6xl">{title}</p><p className="mt-4 max-w-[34ch] text-lg text-muted sm:text-xl">{body}</p></div>)}
             <button type="button" data-skip className="pointer-events-auto absolute bottom-3 left-0 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted hover:text-ink lg:bottom-6">Skip <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>
           </div></div>
+        </div>
+
+        {/* A small gold block that hops down three stairs, again and again: scroll on, one step at a time. It leaves with the first bit of scrolling. */}
+        <div className="story-opening pointer-events-none absolute inset-x-0 top-0 z-[17]">
+          <button type="button" data-hint className="story-hint pointer-events-auto absolute bottom-1 left-[36%] flex w-28 -translate-x-1/2 flex-col items-center pt-2 pb-1 text-sm font-medium text-muted hover:text-ink sm:left-1/2 lg:bottom-5">
+            <svg viewBox="0 0 112 74" className="looks w-20 overflow-visible sm:w-26" aria-hidden>
+              <g className="stairs"><rect x="6" y="38" width="30" height="34" rx="5" /><rect x="41" y="50" width="30" height="22" rx="5" /><rect x="76" y="62" width="30" height="10" rx="5" /></g>
+              <g className="hop"><g className="squash">
+                <rect x="-11" y="-22" width="22" height="22" rx="5.5" fill="#f59e0b" /><path d="M-11-14.500v-2a5.5 5.5 0 0 1 5.5-5.500h11a5.5 5.5 0 0 1 5.5 5.500v2a4 4 0 0 0-4-4h-14a4 4 0 0 0-4 4Z" fill="#fcd373" />
+                <g className="face"><circle cx="-4.2" cy="-11.5" r="1.9" className="eye" fill="#3b1d02" /><circle cx="4.2" cy="-11.5" r="1.9" className="eye" fill="#3b1d02" /><path d="M-2.6-7.600q2.6 2.8 5.2 0" fill="none" stroke="#3b1d02" strokeWidth="1.5" strokeLinecap="round" /><circle cx="-7.6" cy="-8" r="1.5" fill="#fff" opacity="0.45" /><circle cx="7.6" cy="-8" r="1.5" fill="#fff" opacity="0.45" /></g>
+              </g></g>
+            </svg>
+            <span className="mt-1">Scroll down</span>
+          </button>
         </div>
 
         {/* Front 3D WebGL atmosphere layer: foreground bokeh crystals/petals & fluid cursor wind ribbon */}
