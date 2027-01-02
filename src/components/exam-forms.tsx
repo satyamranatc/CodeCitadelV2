@@ -110,7 +110,9 @@ export function GenerateQuestions({ examId, language, parts = [] }: { examId: st
   const { pending, run } = useAction(), [topic, setTopic] = useState(""), [at, setAt] = useState(""), [doubts, setDoubts] = useState<Doubt[] | null>(null);
   /** Runs every drafted solution against its own tests, so a wrong expected output is found before a student meets it. */
   async function prove(lang: string, list: { text: string; solution: string; tests: { input: string; output: string }[] }[], close: () => void) {
-    const found: Doubt[] = [], file = langOf(lang)!.files[0]!.name;
+    // Nothing to run, as with SQL and Power BI, which have no lab of their own here.
+    const found: Doubt[] = [], file = langOf(lang)?.files[0]?.name;
+    if (!file || !list.length) return close();
     for (const [i, q] of list.entries()) {
       setAt(`Testing coding question ${i + 1} of ${list.length}`);
       const r = await runTests(lang, [{ name: file, content: q.solution }], q.tests.map((t) => t.input)).catch(() => null);
@@ -119,7 +121,7 @@ export function GenerateQuestions({ examId, language, parts = [] }: { examId: st
       if (one) found.push({ text: q.text, why: one.ended === "ok" ? `Test ${one.n} expects “${tidy(one.expected).slice(0, 60)}”, but the model solution prints “${tidy(one.got).slice(0, 60) || "nothing"}”.` : `The model solution doesn’t run on test ${one.n}.` });
     }
     setAt("");
-    if (found.length) setDoubts(found); else { if (list.length) toast.success(`${list.length === 1 ? "The coding question was" : `All ${list.length} coding questions were`} run and the tests are right.`); close(); }
+    if (found.length) setDoubts(found); else { toast.success(`${list.length === 1 ? "The coding question was" : `All ${list.length} coding questions were`} run and the tests are right.`); close(); }
   }
   const busy = pending || Boolean(at);
   return (

@@ -1,5 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { GET } from "@/app/api/classes/[id]/files/[file]/route";
 import { findResources } from "@/lib/class-resources";
 import { toLocalInput } from "@/lib/format";
 import { Announcement, Batch, CallNumber, ClassFile, PlannedPost, TelegramLink, User } from "@/lib/models";
@@ -139,4 +140,41 @@ test("a resource needs no words, links with a name go only there, and a bad link
   expect(await post({ kind: "resource", message: "", links: [{ label: "Python docs", url: "https://docs.python.org/3/" }] })).toMatchObject({ ok: true }); expect((await Announcement.findOne().lean<AnnouncementDoc>())!.message).toBe("Shared Python docs"); expect((await resourcesOf(id))[0]!.note).toBe("");
   for (const bad of [{ kind: "casual", links: [{ label: "A", url: "https://a.in" }] }, { kind: "resource", links: [{ label: "", url: "https://a.in" }] }, { kind: "resource", links: [{ label: "A", url: "javascript:alert(1)" }] }, { kind: "resource", message: "" }]) expect(await post(bad)).toMatchObject({ ok: false });
   expect(await Announcement.countDocuments()).toBe(1);
+});
+
+/* ---- One announcement for several classes ---- */
+const more = async (name: string, by: ReadyUser, students: ReadyUser[], rest: object = {}) => { const _id = new Types.ObjectId(); await Batch.collection.insertOne({ _id, name, code: String(_id), teacherId: new Types.ObjectId(by.id), students: students.map((s) => new Types.ObjectId(s.id)), lectures: [], ...rest } as never); return String(_id); };
+const inClass = async (b: string) => (await Announcement.find({ batchId: b }).lean<AnnouncementDoc[]>());
+test("one announcement goes to every class that is ticked, once in each, however often Post is pressed", async () => {
+  const ravi = await make("Ravi Das"), java = await more("Java", teacher, [ravi]), react = await more("React", teacher, [ravi]), key = String(new Types.ObjectId());
+  for (let i = 0; i < 3; i++) expect(await post({ kind: "casual", message: "Bring your laptops", key, also: [java, java, id] })).toMatchObject({ ok: true, message: "Announcement posted in 2 classes" });
+  expect([await inClass(id), await inClass(java), await inClass(react)].map((l) => l.length)).toEqual([1, 1, 0]);
+  expect(pushed.map((p) => p.title).sort()).toEqual(["Java · Casual", "Python · Casual"]);
+  // The answer got lost after the first class: the rest still get it, and the first one not again.
+  await Announcement.deleteMany({ batchId: java }); clear(); await post({ kind: "casual", message: "Bring your laptops", key, also: [java] });
+  expect([await inClass(id), await inClass(java)].map((l) => l.length)).toEqual([1, 1]); expect(pushed).toHaveLength(1);
+});
+test("nobody posts in a class they don't teach, and then no class gets it", async () => {
+  const other = await make("Other Teacher", "teacher"), theirs = await more("Java", other, []), closed = await more("Old batch", teacher, [], { archivedAt: new Date() });
+  expect(await post({ message: "Hi", also: [theirs] })).toMatchObject({ ok: false }); expect(await post({ message: "Hi", also: [closed] })).toMatchObject({ ok: false, message: expect.stringContaining("Old batch is archived") });
+  const java = await more("Java 2", teacher, []); await PlannedPost.insertMany(Array.from({ length: 30 }, () => ({ batch: java, by: teacher.id, message: "x", at: new Date(Date.now() + DAY), status: "scheduled" })) as never);
+  expect(await post({ message: "Hi", at: later(DAY), also: [java] })).toMatchObject({ ok: false, message: expect.stringContaining("Java 2") });
+  expect(await Announcement.countDocuments()).toBe(0); expect(await PlannedPost.countDocuments({ batch: id })).toBe(0);
+});
+test("the classes share the files, which go only when the last of them is gone", async () => {
+  const java = await more("Java", teacher, []), react = await more("React", teacher, []), f = await keepClassFile(new Types.ObjectId(id), teacher.id, Buffer.concat([Buffer.from("%PDF-1.7"), Buffer.alloc(200, 32)]), { name: "Loops.pdf", width: 0, height: 0 }), key = String(new Types.ObjectId()), ask = { kind: "resource", message: "Notes", files: [{ id: f.id, title: "Loops" }], key };
+  expect(await post({ ...ask, also: [java] })).toMatchObject({ ok: true });
+  // One more class on a second try finds the file, though it is posted already.
+  expect(await post({ ...ask, also: [java, react] })).toMatchObject({ ok: true });
+  const open = async (b: string) => (await GET(new Request("http://x/"), { params: Promise.resolve({ id: b, file: f.id }) } as never)).status;
+  me = teacher; expect([await open(id), await open(java), await open(react), await open(await more("SQL", teacher, []))]).toEqual([200, 200, 200, 404]);
+  for (const [i, b] of [id, java, react].entries()) { me = teacher; expect(await deleteAnnouncement({ id: b, announcementId: String((await inClass(b))[0]!._id) })).toMatchObject({ ok: true }); await settle(); expect(await ClassFile.countDocuments()).toBe(i < 2 ? 1 : 0); }
+});
+test("a student of two classes that are both off is called once, and a planned one waits in each class", async () => {
+  const java = await more("Java", teacher, [asha]), r = await post({ kind: "off", also: [java] }); if (!r.ok) throw new Error(r.message);
+  expect(await Announcement.countDocuments()).toBe(2); expect(hosts().filter((h) => h === telegram)).toHaveLength(2); expect(r.message).toContain("posted in 2 classes"); expect(r.message).toContain("Java:");
+  expect(hosts().filter((h) => h === calls)).toHaveLength(1);
+  clear(); expect(await post({ kind: "casual", message: "Test on Friday", at: later(DAY), also: [java] })).toMatchObject({ ok: true, message: expect.stringContaining("in 2 classes") });
+  const waiting = await PlannedPost.find({ status: "scheduled" }).lean<PlannedPostDoc[]>(); expect(waiting.map((p) => String(p.batch)).sort()).toEqual([id, java].sort()); expect(queued).toHaveLength(2);
+  for (const p of waiting) await due(p._id); await deliverDue(); await settle(); expect(await Announcement.countDocuments({ message: "Test on Friday" })).toBe(2);
 });

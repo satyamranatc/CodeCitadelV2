@@ -3,8 +3,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLANK, FARTHEST, POST_TYPES, type PostType, type Template, TEMPLATES, templateText } from "@/lib/announcement";
-import { clock, type Slot, slotsOn } from "@/lib/attendance";
-import { dayKey, toLocalInput, youtubeId } from "@/lib/format";
+import { clock, dayNames, grouped, type Slot, slotsOn } from "@/lib/attendance";
+import { dayKey, plural, toLocalInput, youtubeId } from "@/lib/format";
 import { newKey } from "@/lib/new-key";
 import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
 import { extOf, FILE_MAX, FILE_MB, fileUrl, fmtSize, isDoc, isPdf, isPhoto, linksIn, MOST_FILES, MOST_LINKS, onlyLink, plainName } from "@/lib/post-files";
@@ -12,7 +12,7 @@ import { shrink } from "@/lib/shrink";
 import { postAnnouncement } from "@/server/actions/classes";
 import { asked } from "./aethria-call";
 import { useAction } from "./client";
-import { CalendarClock, ImagePlus, Link2, RefreshCw, Upload, X } from "./icons";
+import { CalendarClock, ChevronRight, ImagePlus, Layers, Link2, RefreshCw, Upload, X } from "./icons";
 import { MentionBox } from "./mention-box";
 import { DocMark, PdfMark, PostLinks } from "./post-files";
 import { Avatar, Button, cx, Panel } from "./ui";
@@ -41,8 +41,33 @@ async function send(classId: string, file: File, kind: Item["kind"]) {
   return body.id;
 }
 
-export function Composer({ classId, name, photo, ways, calls, slots }: { classId: string; name: string; photo?: string; /** How a Class Timing or a Class Off goes out, besides CodeCitadel itself. */ ways: string[]; /** Whether a Class Off rings phones too. */ calls: boolean; slots: Slot[] }) {
-  const { pending, run } = useAction(), router = useRouter(), [text, setText] = useState(""), [type, setType] = useState<PostType>("casual"), [template, setTemplate] = useState<Template>(), [at, setAt] = useState(""), [open, setOpen] = useState(false);
+/** Another class of the same teacher. */
+export interface OtherClass { id: string; name: string; section: string; students: number; slots: Slot[] }
+/** A checkbox for every class of the teacher, so one announcement reaches several. The class that is open always gets it. */
+function ClassPicker({ here, others, chosen, disabled, onChoose }: { here: string; others: OtherClass[]; chosen: string[]; disabled: boolean; onChoose: (ids: string[]) => void }) {
+  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), list = useId(), every = chosen.length === others.length;
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById(list)?.scrollIntoView({ block: "nearest" });
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("focusin", away);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("focusin", away); };
+  }, [open, list]);
+  const row = "flex min-h-12 items-center gap-3 rounded-xl px-3 py-2", tick = "size-4.5 shrink-0 accent-brand";
+  return (
+    <div ref={box} className="sm:relative" onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); button.current?.focus(); } }}>
+      <Button ref={button} variant="secondary" disabled={disabled} aria-expanded={open} aria-controls={list} className={cx(chosen.length > 0 && "border-brand! bg-brand-soft! text-brand-strong!")} onClick={() => setOpen(!open)}><Layers aria-hidden />{chosen.length ? plural(chosen.length + 1, "class", "classes") : "More classes"}<ChevronRight aria-hidden className={cx("size-4! transition-transform", open ? "-rotate-90" : "rotate-90")} /></Button>
+      {open && <div id={list} role="group" aria-label="Classes that get this announcement" className="absolute inset-x-0 top-full z-20 mt-2 max-h-80 scroll-mb-24 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-2 shadow-[0_24px_60px_-24px_rgb(15_23_42/0.45)] sm:right-auto sm:w-88">
+        <div className="flex min-h-11 items-center justify-between gap-3 pl-3"><p className="text-sm text-muted">Send it to</p>{others.length > 1 && <button type="button" onClick={() => onChoose(every ? [] : others.map((c) => c.id))} className="min-h-11 rounded-xl px-3 text-sm font-medium text-brand-strong transition-colors hover:bg-sunken">{every ? "Only this class" : "Choose all"}</button>}</div>
+        <label className={cx(row, "text-muted")}><input type="checkbox" checked disabled className={tick} /><span className="min-w-0 flex-1"><span className="block truncate font-medium text-ink">{here}</span><span className="block text-sm">This class</span></span></label>
+        {others.map((c) => <label key={c.id} className={cx(row, "cursor-pointer transition-colors hover:bg-sunken")}><input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => onChoose(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))} className={tick} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{c.name}</span><span className="block truncate text-sm text-muted">{[c.section, ...grouped(c.slots).slice(0, 1).map((g) => `${dayNames(g.days)} ${clock(g.start)}`), plural(c.students, "student")].filter(Boolean).join(", ")}</span></span></label>)}
+      </div>}
+    </div>
+  );
+}
+
+export function Composer({ classId, name, photo, ways, calls, slots, here, others }: { /** The name of the class that is open, and the teacher's other ones. */ here: string; others: OtherClass[]; classId: string; name: string; photo?: string; /** How a Class Timing or a Class Off goes out, besides CodeCitadel itself. */ ways: string[]; /** Whether a Class Off rings phones too. */ calls: boolean; slots: Slot[] }) {
+  const { pending, run } = useAction(), router = useRouter(), [text, setText] = useState(""), [type, setType] = useState<PostType>("casual"), [template, setTemplate] = useState<Template>(), [at, setAt] = useState(""), [open, setOpen] = useState(false), [also, setAlso] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]), [named, setNamed] = useState<Named[]>([]), [link, setLink] = useState(""), [over, setOver] = useState(false), [key, setKey] = useState("");
   const pick = useRef<HTMLInputElement>(null), box = useRef<HTMLTextAreaElement>(null), names = useRef<Mention[]>([]), count = useRef(0), nameOf = useId();
   const resource = type === "resource", links = useMemo(() => linksIn(text), [text]);
@@ -70,10 +95,11 @@ export function Composer({ classId, name, photo, ways, calls, slots }: { classId
   };
   const addLink = (url: string) => { setOpen(true); if (resource) nameLink(url); else setText((t) => (t.includes(url) ? t : `${t.trimEnd()}${t.trim() ? "\n" : ""}${url}\n`)); };
   const remove = (i: Item) => { if (i.show) URL.revokeObjectURL(i.show); setItems((l) => l.filter((x) => x.key !== i.key)); };
-  const clear = () => { items.forEach((i) => i.show && URL.revokeObjectURL(i.show)); setItems([]); setNamed([]); setLink(""); setText(""); setType("casual"); setTemplate(undefined); setAt(""); setKey(""); setOpen(false); };
+  const clear = () => { items.forEach((i) => i.show && URL.revokeObjectURL(i.show)); setItems([]); setNamed([]); setLink(""); setText(""); setType("casual"); setTemplate(undefined); setAt(""); setKey(""); setAlso([]); setOpen(false); };
 
-  /* The usual time on the day it goes out, for the ready words. */
-  const wordsOf = (t: Template, day: string) => { const s = slotsOn(slots, day)[0]; return templateText(t, s && clock(s.start).replace(":00", "")); };
+  /* The usual time on the day it goes out, for the ready words. With several classes it is only named when all of them share it. */
+  const wordsOf = (t: Template, day: string, to = also) => { const [s, ...more] = [slots, ...others.filter((c) => to.includes(c.id)).map((c) => c.slots)].map((l) => slotsOn(l, day)[0]?.start); return templateText(t, s && more.every((x) => x === s) ? clock(s).replace(":00", "") : undefined); };
+  const sendTo = (to: string[]) => { if (template && text === wordsOf(template, dayOf(at))) setText(wordsOf(template, dayOf(at), to)); setAlso(to); };
   function use(t: Template) {
     const words = wordsOf(t, dayOf(at)), gap = words.indexOf(BLANK); setTemplate(t); setText(words);
     // The time is selected, so typing fills it in. Without one the cursor waits at the end.
@@ -105,11 +131,12 @@ export function Composer({ classId, name, photo, ways, calls, slots }: { classId
   function post() {
     // Kept until it went through, so trying again is still the same announcement.
     const id = key || newKey(); setKey(id);
-    run(() => postAnnouncement({ id: classId, key: id, message: text, mentions: namedIn(text, names.current), kind, at, files: items.flatMap((i) => (i.id ? [{ id: i.id, title: resource ? i.title.trim() : "" }] : [])), links: resource ? named.map(({ url, label }) => ({ url, label: label.trim() })) : [] }), () => { if (!at && callsAethria(text)) void asked({ where: "class", id: classId, then: () => router.refresh() }); clear(); });
+    run(() => postAnnouncement({ id: classId, also, key: id, message: text, mentions: namedIn(text, names.current), kind, at, files: items.flatMap((i) => (i.id ? [{ id: i.id, title: resource ? i.title.trim() : "" }] : [])), links: resource ? named.map(({ url, label }) => ({ url, label: label.trim() })) : [] }), () => { if (!at && callsAethria(text)) void asked({ where: "class", id: classId, then: () => router.refresh() }); clear(); });
   }
   const hint = wrong || (kind === "off" ? `Also goes out by ${listed(calls ? [...ways, "a phone call"] : ways)}.${calls ? " The call says classes are off today, so let it go out on that day, before 9 PM." : ""}`
     : kind === "timing" ? `Also goes out by ${listed(ways)}, so use it only when a class moves.${calls && !template ? " For a day without class choose Class cancelled, which rings students too." : ""}`
     : resource ? "Shows on CodeCitadel, under Resources and as a browser notification." : "Shows on CodeCitadel and as a browser notification. No email, message or call.");
+  const going = [here, ...others.filter((c) => also.includes(c.id)).map((c) => c.name)];
   const label = (i: { key: string }) => `${nameOf}${i.key}`;
   return (
     <Panel className={cx("relative p-4 transition-shadow sm:p-5", over && "ring-2 ring-brand ring-offset-2 ring-offset-bg")}>
@@ -151,11 +178,12 @@ export function Composer({ classId, name, photo, ways, calls, slots }: { classId
       {!resource && links.length > 0 && <div className="sm:pl-13"><PostLinks links={links} /></div>}
       {open && resource && <form className="mt-3 flex gap-2 sm:pl-13" onSubmit={(e) => { e.preventDefault(); nameLink(link); }}><input className="field" type="text" inputMode="url" autoComplete="off" aria-label="Link to add" placeholder="Paste a link" value={link} maxLength={1000} disabled={pending} onChange={(e) => setLink(e.target.value)} /><Button type="submit" variant="secondary" disabled={pending || !link.trim()}>Add link</Button></form>}
       {open && at && <div className="mt-3 flex flex-wrap items-end gap-2 sm:pl-13"><label className="min-w-0 flex-1 basis-56"><span className="mb-1.5 block text-sm font-medium">Goes out on</span><input type="datetime-local" className="field" value={at} min={soonest()} max={farthest()} required disabled={pending} onChange={(e) => e.target.value && move(e.target.value)} /></label><Button variant="quiet" disabled={pending} onClick={() => move("")}>Send now instead</Button></div>}
-      {open && <p aria-live="polite" className={cx("mt-3 text-sm sm:pl-13", misfit ? "text-danger" : "text-muted")}>{hint}</p>}
-      {open && <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-13">
+      {open && <p aria-live="polite" className={cx("mt-3 text-sm sm:pl-13", misfit ? "text-danger" : "text-muted")}>{hint}{also.length > 0 && <span className="mt-1 block font-medium text-ink">Goes to {going.length} classes: {going.join(" · ")}</span>}</p>}
+      {open && <div className="relative mt-3 flex flex-wrap items-center gap-2 sm:pl-13">
         <input ref={pick} type="file" multiple hidden accept={resource ? ACCEPT : "image/*"} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
         <Button variant="secondary" disabled={pending} onClick={() => pick.current?.click()}>{resource ? <Upload aria-hidden /> : <ImagePlus aria-hidden />}{resource ? "Upload files" : "Photo"}</Button>
         {!at && <Button variant="secondary" disabled={pending} onClick={() => move(tomorrow())}><CalendarClock aria-hidden />Schedule</Button>}
+        {others.length > 0 && <ClassPicker here={here} others={others} chosen={also} disabled={pending} onChoose={sendTo} />}
         <div className="ml-auto flex gap-2"><Button variant="quiet" disabled={pending} onClick={clear}>Cancel</Button><Button disabled={pending || sending || failed || Boolean(wrong) || bare} onClick={post}>{sending ? "Uploading" : at ? "Schedule it" : "Post"}</Button></div>
       </div>}
       {over && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center rounded-[inherit] bg-brand-soft/95"><p className="flex items-center gap-3 text-center text-lg font-semibold text-brand-strong"><ImagePlus className="size-6" />Drop it here<span className="font-normal text-muted max-sm:hidden">Photos, files or a link</span></p></div>}

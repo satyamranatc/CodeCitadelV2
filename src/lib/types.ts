@@ -22,7 +22,7 @@ export type { Role };
 
 export interface UserDoc {
   _id: Id; name: string; email: string; auth0Id?: string; externalId?: string;
-  role: Role | null; isApproved: boolean; /** When the admin gave this email a teacher account. */ addedAsTeacher?: Date; permissions?: PermissionOverrides; class: string; rollNumber: string;
+  role: Role | null; isApproved: boolean; /** When this email was given a staff account: Educator, Management or ManagementPlus. It opens only once the email is confirmed. */ addedAsTeacher?: Date; permissions?: PermissionOverrides; class: string; rollNumber: string;
   profileImage: string; photo?: string; photoHidden?: boolean; photoCustom?: boolean; enrolledSubjects: string[]; createdAt: Date;
 }
 
@@ -267,7 +267,7 @@ export interface PlannedPostDoc {
   status: "scheduled" | "sending" | "published" | "cancelled"; claimedAt?: Date; publishedAt?: Date; cancelledAt?: Date; /** Why it was cancelled, when no teacher did it. On a Class Off that went out, what became of the calls. */ why?: string; createdAt: Date;
 }
 /** One file of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
-export interface ClassFileDoc { _id: Id; batch: Id; owner: Id; kind: PostFile["kind"]; name: string; bytes: number; width?: number; height?: number; cloud: boolean; posted: boolean; data?: Buffer; createdAt: Date }
+export interface ClassFileDoc { _id: Id; batch: Id; owner: Id; kind: PostFile["kind"]; name: string; bytes: number; width?: number; height?: number; cloud: boolean; posted: boolean; /** Every class it was posted in. One announcement can go to several, and they share its files. */ classes?: Id[]; data?: Buffer; createdAt: Date }
 /** An announcement for every student. It shows on their home page from `from` until `until`, and nothing has to run for that. */
 export interface BulletinDoc {
   _id: Id; kind: BulletinKind; title: string; message: string; links: LinkItem[]; photos: BulletinPhoto[]; from: Date; until: Date; /** Gone once the writer's account is. */ by?: Id; /** Who pressed "Got it". */ read: Id[]; createdAt: Date;

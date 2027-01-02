@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { run, UserError, zId, zLinks, zOptional, zText, zUrl } from "@/lib/action";
-import { BLANK, FARTHEST, NEWS_KIND_IDS } from "@/lib/announcement";
+import { BLANK, FARTHEST, MOST_CLASSES, NEWS_KIND_IDS } from "@/lib/announcement";
 import { aiConfigured, evaluateNotebook } from "@/lib/ai";
 import { fmtDateTime, fromLocalInput } from "@/lib/format";
 import { roleOf } from "@/lib/admins";
@@ -20,7 +20,7 @@ import { dayLimit, NOTEBOOK_LOOKS, NOTEBOOK_LOOKS_A_DAY, rateLimit } from "@/lib
 import type { AnnouncementDoc, BatchDoc, ClassPlanDoc, ClassworkDoc, LiveSessionDoc, SubmissionDoc, UserDoc } from "@/lib/types";
 import { MOST } from "@/lib/homework";
 import { aethriaInClass } from "../aethria";
-import { cancelPlan, plan, postNow, sendPlanNow, wentThrough } from "../announcements";
+import { cancelPlan, keyIn, plan, postNow, roomToWait, sendPlanNow, wentThrough } from "../announcements";
 import { noCallsAt } from "../calls";
 import { dropFilesOf, filesToPost } from "../class-files";
 import { classForAction } from "../classes";
@@ -145,26 +145,31 @@ export async function removeStudent(input: unknown) {
 /* ---- Stream ---- */
 const zAttached = z.union([zId.transform((id) => ({ id, title: "" })), z.object({ id: zId, title: zOptional(120) })]);
 const zAnnouncement = z.object({
-  id: zId, /** Made once for each draft, so pressing Post twice still posts it once. */ key: zId.optional(), message: zOptional(4000), kind: z.enum(NEWS_KIND_IDS, "Choose Resource, Casual or Class time.").optional(),
+  id: zId, /** More classes of the same teacher that get it too. */ also: z.array(zId).max(MOST_CLASSES, `Choose at most ${MOST_CLASSES} more classes.`).default([]), /** Made once for each draft, so pressing Post twice still posts it once. */ key: zId.optional(), message: zOptional(4000), kind: z.enum(NEWS_KIND_IDS, "Choose Resource, Casual or Class time.").optional(),
   files: z.array(zAttached).max(MOST_FILES, `Add at most ${MOST_FILES} files.`).default([]), links: z.array(z.object({ label: zText(120, "The name of each link"), url: zUrl })).max(MOST_LINKS, `Add at most ${MOST_LINKS} links.`).default([]),
   /** When it goes out, in India's time. Empty means now. */ at: zDate, mentions: zMentions,
 });
 const POSTED = "Announcement posted", withCalls = (calls: string) => ({ message: `${POSTED}. ${calls}` });
 export async function postAnnouncement(input: unknown) {
-  return run([...STAFF], zAnnouncement, input, async ({ id, key, message: words, kind, files: asked, links, at, mentions }, user) => {
-    const { batch } = await classForAction(id, user, true), when = at ? fromLocalInput(at) : null, quiet = when && kind === "off" ? noCallsAt(when) : "", done = { message: when ? `It goes out on ${fmtDateTime(when)}${quiet && `. ${quiet}`}` : POSTED };
-    if (key && (await wentThrough(key, batch._id, user.id))) return done;
+  return run([...STAFF], zAnnouncement, input, async ({ id, also, key, message: words, kind, files: asked, links, at, mentions }, user) => {
+    // Each class is checked like the one that is open, and nothing goes out before all of them are.
+    const classes = [...new Map((await Promise.all([id, ...also].map((c) => classForAction(c, user, true)))).map(({ batch }) => [String(batch._id), batch])).values()], batch = classes[0]!, closed = classes.slice(1).find((b) => b.archivedAt);
+    if (closed) throw new UserError(`${closed.name} is archived. Untick it and post again.`);
+    const when = at ? fromLocalInput(at) : null, quiet = when && kind === "off" ? noCallsAt(when) : "", many = classes.length > 1 ? ` in ${classes.length} classes` : "", done = { message: when ? `It goes out on ${fmtDateTime(when)}${many}${quiet && `. ${quiet}`}` : `${POSTED}${many}` };
+    const all = classes.map((b, i) => ({ b, key: key && i ? keyIn(key, b._id) : key })), sent = await Promise.all(all.map(({ b, key }) => key && wentThrough(key, b._id, user.id))), left = all.filter((_, i) => !sent[i]);
+    if (!left.length) return done;
     if (words.includes(BLANK)) throw new UserError(`Write the time where it says ${BLANK}.`);
     if (links.length && kind !== "resource") throw new UserError("Links with a name go on a Resource.");
     if (when && +when < Date.now() + 30_000) throw new UserError("Choose a time that is still to come.");
     if (when && +when > Date.now() + FARTHEST * 86_400_000) throw new UserError(`Choose a time in the next ${FARTHEST} days.`);
-    const files = await filesToPost(batch._id, user.id, [...new Map(asked.map((f) => [f.id, f])).values()]);
+    const files = await filesToPost(batch._id, user.id, [...new Map(asked.map((f) => [f.id, f])).values()], left.length < all.length);
     if (!words && !files.length && !links.length) throw new UserError("Write something, or add a file or a link.");
     const added = !files.length && !links.length ? "" : kind === "resource" ? resourcesInWords([...files.map((f) => f.title ?? f.name), ...links.map((l) => l.label)]) : filesInWords(files);
     const draft = { kind, message: words || added, ...kept(await keepMentions(user, words, mentions)), files, links, ...(words && files.length && { told: `${words}\n\n${added}` }) };
-    const calls = when ? await plan(batch, user, draft, when, key) : await postNow(batch, user, draft, key);
-    refresh(id);
-    return calls ? withCalls(calls) : done;
+    if (when) await roomToWait(left.map(({ b }) => b));
+    const calls = (await Promise.all(left.map(async ({ b, key }) => { const c = (when ? await plan(b, user, draft, when, key) : await postNow(b, user, draft, key)) ?? ""; return c && many ? `${b.name}: ${c}` : c; }))).filter(Boolean);
+    classes.forEach((b) => refresh(String(b._id)));
+    return calls.length ? { message: `${done.message}. ${calls.join(" ")}` } : done;
   }, "announcements:class");
 }
 const onePlan = z.object({ id: zId, planId: zId });

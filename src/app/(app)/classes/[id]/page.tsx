@@ -11,14 +11,14 @@ import { ClassPraiseCard } from "@/components/praise-class";
 import { SawClass } from "@/components/saw-class";
 import { Comments, DeletePost } from "@/components/stream";
 import { Avatar, Badge, cx, DateTile, Empty, LinkButton, LiveDot, Panel } from "@/components/ui";
-import { NEWS_KINDS, NEWS_TONE } from "@/lib/announcement";
+import { MOST_CLASSES, NEWS_KINDS, NEWS_TONE } from "@/lib/announcement";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
-import { Announcement, Classwork, Exam, User } from "@/lib/models";
+import { Announcement, Batch, Classwork, Exam, User } from "@/lib/models";
 import { callsReady } from "@/lib/fast2sms";
 import { linksIn } from "@/lib/post-files";
 import { requirePageUser } from "@/lib/session";
 import { telegramReady } from "@/lib/telegram";
-import type { AnnouncementDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
+import type { AnnouncementDoc, BatchDoc, ClassworkDoc, ExamDoc, UserDoc } from "@/lib/types";
 import { plansOf, sweep } from "@/server/announcements";
 import { newInClass } from "@/server/class-news";
 import { classForPage } from "@/server/classes";
@@ -30,6 +30,7 @@ export const metadata: Metadata = { title: "Stream" };
 /** The named links of a Resource first, then any other in its words. */
 const cardsOf = (p: AnnouncementDoc) => { const own = new Map((p.links ?? []).map((l) => [l.url, l.label])); return linksIn([...own.keys()].join("\n"), 20, true).map((l) => ({ ...l, title: own.get(l.url) })).concat(linksIn(p.message).filter((l) => !own.has(l.url)).map((l) => ({ ...l, title: undefined }))); };
 
+const plainSlots = (slots: BatchDoc["slots"]) => (slots ?? []).map(({ day, start, end }) => ({ day, start, end }));
 /** Announcements a class starts with, and how many "Show older" adds each time, up to the most a page can hold. */
 const PER = 20, MOST = 1000;
 
@@ -39,7 +40,7 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
   const { batch, canTeach } = await classForPage(id, user);
   const now = new Date();
   sweep();
-  const [found, due, exams, plans, praises, roster] = await Promise.all([
+  const [found, due, exams, plans, praises, roster, others] = await Promise.all([
     Announcement.find({ batchId: id }).sort({ createdAt: -1 }).limit(show + 1).lean<AnnouncementDoc[]>(),
     Classwork.find({ batch: id, status: "published", dueAt: { $gt: now } }).sort({ dueAt: 1 }).limit(5).lean<ClassworkDoc[]>(),
     Exam.find({ batches: id, status: "published", $or: [{ endDate: null }, { endDate: { $gt: now } }] }).sort({ startDate: 1 }).limit(5).lean<ExamDoc[]>(),
@@ -48,6 +49,8 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
     canTeach && batch.students.length
       ? User.find({ _id: { $in: batch.students } }).select("name").sort({ name: 1 }).lean<Pick<UserDoc, "_id" | "name">[]>()
       : Promise.resolve([]),
+    // The other classes of this class's teacher, for an announcement that goes to several.
+    canTeach ? Batch.find({ teacherId: batch.teacherId, archivedAt: null, _id: { $ne: batch._id } }).select("name section students slots").sort({ name: 1 }).limit(MOST_CLASSES).lean<BatchDoc[]>() : [],
   ]);
   const posts = found.slice(0, show), older = found.length > show && show < MOST;
   // An archived class takes nobody in, so it has no invite.
@@ -63,7 +66,7 @@ export default async function Stream({ params, searchParams }: PageProps<"/class
       <div className="space-y-5">
         {/* A newer one makes it a new one, so a page left open says it again. */fresh && <SawClass key={String(posts[0]!._id)} id={id} />}
         {batch.description && <p className="prose-text text-muted">{batch.description}</p>}
-        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} ways={["email", ...(telegramReady() ? ["Telegram"] : [])]} calls={callsReady()} slots={(batch.slots ?? []).map(({ day, start, end }) => ({ day, start, end }))} />}
+        {canTeach && <Composer classId={id} name={user.name} photo={user.photo} ways={["email", ...(telegramReady() ? ["Telegram"] : [])]} calls={callsReady()} slots={plainSlots(batch.slots)} here={batch.name} others={others.map((b) => ({ id: String(b._id), name: b.name, section: b.section ?? "", students: b.students.length, slots: plainSlots(b.slots) }))} />}
         {canTeach && <Planned classId={id} plans={plans} />}
         {posts.map((p) => {
           const by = names.get(String(p.createdBy)), author = by?.name ?? "Teacher";

@@ -39,6 +39,8 @@ const CAN_WAIT = new Set(["Speaking practice", "Career", "Course doubts", "Pract
 export const forgetFull = () => { full.clear(); low.clear(); };
 const until = (job: string, place: string) => Math.max(full.get(place) ?? 0, canWait(job) ? low.get(place) ?? 0 : 0);
 const room = (job: string, model: string) => Math.min(...groqKeys().map((k) => until(job, `${model} ${k}`)));
+/** What a person reads when every model was full: a minute, or the day's share is used up. */
+const busyWords = (job: string) => (groqKeys().length && GROQ_MODELS.every((m) => room(job, m) - Date.now() > 60_000) ? "The AI has helped a lot of people today, and needs a rest. Try again later." : "The AI is busy right now. Try again in a minute.");
 /** Groq says with every answer how many requests of the day are left. */
 function note(place: string, h: Headers) {
   const all = Number(h.get("x-ratelimit-limit-requests")), left = h.get("x-ratelimit-remaining-requests");
@@ -135,7 +137,7 @@ export async function askGroq<S extends z.ZodType>(schema: S, system: string, pr
         console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);
       }
     }
-    throw new (busy ? AiBusy : UserError)(busy ? (order.every((m) => room(job, m) - Date.now() > 60_000) ? "The AI has helped a lot of people today, and needs a rest. Try again later." : "The AI is busy right now. Try again in a minute.") : "The AI didn't return a usable answer. Try again.");
+    throw new (busy ? AiBusy : UserError)(busy ? busyWords(job) : "The AI didn't return a usable answer. Try again.");
   });
 }
 
@@ -164,9 +166,17 @@ async function askJson<S extends z.ZodType>(schema: S, system: string, prompt: s
   return once(schema, job, keep, system, prompt, async () => {
     const time = feedback ?? draft, end = time ? Date.now() + time.budgetMs : Infinity, limit = () => (time ? Math.min(draft ? 25_000 : 20_000, end - Date.now()) : undefined);
     const [big, plain, small] = GROQ_MODELS, first = feedback ? [plain, big, small] : GROQ_MODELS, second = time ? GEMINI_MODELS.toReversed() : GEMINI_MODELS; // the quick one first when someone is waiting
+    // A teacher who drafts has most of a minute. When everything was full, the models get a second turn, the one with room soonest first.
+    const left = [...first], again = async () => {
+      const m = left.sort((a, b) => room(job, a!) - room(job, b!)).shift()!, wait = Math.max(0, room(job, m) - Date.now());
+      if (end - Date.now() - wait < 8000) throw new HttpError(m, 429, wait, "full for too long");
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      return groq(job, m, system, prompt, limit());
+    };
     const tries = [
       ...(groqConfigured() ? first.map((m) => () => groq(job, m!, system, prompt, limit())) : []),
       ...(process.env.GEMINI_API_KEY ? second.map((m) => () => gemini(job, m, system, prompt, limit())) : []),
+      ...(draft && groqConfigured() ? first.map(() => again) : []),
     ];
     if (!tries.length) throw new UserError("AI is not set up on this server. Add GROQ_API_KEY or GEMINI_API_KEY.");
     let busy = false, answers = 0;
@@ -181,7 +191,7 @@ async function askJson<S extends z.ZodType>(schema: S, system: string, prompt: s
         console.warn("[ai]", err instanceof Error ? err.message.slice(0, 200) : err);
       }
     }
-    throw new (busy ? AiBusy : UserError)("The AI service didn't return a usable answer. Try again in a minute.");
+    throw new (busy ? AiBusy : UserError)(busy ? busyWords(job) : "The AI service didn't return a usable answer. Try again in a minute.");
   });
 }
 
