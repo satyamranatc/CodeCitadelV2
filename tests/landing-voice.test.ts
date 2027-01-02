@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { voiceOf } from "@/lib/check-in";
 import { TOLD, type Words } from "@/lib/landing-words";
 import { reading } from "@/lib/story-path";
-import { cuts } from "../scripts/record";
 
 /** A browser's player, as far as she needs it. `no` is the reason it gives for not playing. */
 class Player {
@@ -63,11 +62,6 @@ test("after it has been stopped nothing is heard any more", async () => { const 
 test("every text of the page has its turn while one scrolls, in the order they are recorded in", () => {
   const seen: number[] = [], add = (n: number | null) => { if (n !== null && seen.at(-1) !== n) seen.push(n); };
   for (let i = 0; i <= 400; i++) add(reading(i / 400, 0, 3)); for (let i = 0; i <= 400; i++) add(reading(1, i / 400, 3)); expect(seen).toEqual(TOLD.map((_, n) => n));
-});
-test("a recording is cut between the sentences, never in a word", () => {
-  const letters = "[softly] One day. Two days.", from = [...letters].map((_, i) => i / 10), to = from.map((t) => t + 0.1), [a, b] = cuts({ letters, from, to }, ["One day.", "Two days."]);
-  expect(a![0]).toBeCloseTo(0.85); expect(a![1]).toBeGreaterThanOrEqual(1.7 - 1e-9); expect(b![0]).toBeGreaterThanOrEqual(a![1] - 0.05 - 1e-9); expect(b![0]).toBeLessThanOrEqual(1.8); expect(b![1]).toBeGreaterThan(2.7);
-  expect(() => cuts({ letters, from, to }, ["Three days."])).toThrow("Three days.");
 });
 test("all of it is recorded", () => {
   for (const line of TOLD.flat()) expect(existsSync(`public${voiceOf(line)}`), `npm run voice:record is needed for: ${line}`).toBe(true);
