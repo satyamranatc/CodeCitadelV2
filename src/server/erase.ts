@@ -4,7 +4,7 @@ import { UserError } from "@/lib/action";
 import { dropFile, dropMedia } from "@/lib/cloud-photos";
 import { personHref } from "@/lib/mentions";
 import {
-  AcademicIntervention, AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, AutoRoll, Batch, Battle, Block, Browser, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, ExamNote, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, LiveMessage,
+  AcademicIntervention, AethriaNote, Announcement, AppSession, Attempt, AttemptArchive, AutoRoll, Batch, Battle, Block, Browser, Bulletin, BulletinPhoto, CallNumber, Chat, ChatMessage, ChatPhoto, ChatReport, ClassPlan, Comment, Course, CourseProgress, DataLab, DeletionRequest, Design, Device, Exam, ExamNote, Feedback, GoogleMeetAuth, Group, Interview, Lab, LabDay, Letter, LiveMessage,
   LiveResponse, LiveSession, Meeting, Member, MonitorEvent, Notice, Post, PostImage, Online, Presence, PlannedPost, ProjectBuild, ProjectIdea, ReadDay, Register, Reply, Resume, Solve, Speaking, StaffInvite, StudentPraise, Submission, Talk, TelegramLink, User, Watch,
 } from "@/lib/models";
 import type { ChatDoc, ChatPhotoDoc, PostDoc, PostImageDoc, UserDoc } from "@/lib/types";
@@ -58,6 +58,9 @@ export async function eraseStudent(id: string, admin: string) {
     Block.deleteMany({ $or: [{ by: id }, { who: id }] }), ChatReport.deleteMany({ $or: [{ by: id }, { author: id }] }),
     ChatMessage.deleteMany({ chat: { $in: chatIds } }), ChatPhoto.deleteMany({ chat: { $in: chatIds } }), PostImage.deleteMany({ owner: id }),
     StaffInvite.deleteMany({ $or: [{ usedBy: id }, ...(address ? [{ email: address }] : [])] } as object), TelegramLink.deleteOne({ _id: id }), CallNumber.deleteOne({ _id: id }), Device.deleteMany({ user: id }), Browser.deleteMany({ user: id }), GoogleMeetAuth.deleteOne({ _id: id }), AppSession.deleteMany({ user: id }),
+    // What they wrote to the office goes with them. What the institute told everybody stays, without their name on it.
+    Letter.deleteMany({ by: id }), Letter.updateMany({ "steps.by": id } as object, { $unset: { "steps.$[s].by": 1 } } as object, { arrayFilters: [{ "s.by": new Types.ObjectId(id) }], timestamps: false }),
+    Bulletin.updateMany({ read: id }, { $pull: { read: id } }, { timestamps: false }), Bulletin.updateMany({ by: id }, { $unset: { by: 1 } }, { timestamps: false }), BulletinPhoto.updateMany({ owner: id }, { $unset: { owner: 1 } }, { timestamps: false }),
     // A meeting they only planned belongs to the teacher who runs it.
     Meeting.deleteMany({ teacherId: id }), Meeting.updateMany({ by: id }, [{ $set: { by: "$teacherId" } }], { updatePipeline: true } as object),
   ]);

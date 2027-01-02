@@ -20,6 +20,9 @@ export function plainPath(path: string) {
   // Which student a teacher has open, and whose attempt it is.
   if (a === "classes" && (c === "people" || c === "labs")) return `/classes/${b}/${c}`;
   if (a === "management") return b ? `/management/${b}` : "/management";
+  // Who writes to the office, and about what, shows nowhere but in its inbox.
+  if (a === "suggestions") return "/dashboard";
+  if (a === "desk") return b === "announcements" ? "/desk/announcements" : "/desk";
   if (a === "attempts") return "/attempts";
   return p.slice(0, 160);
 }
@@ -28,7 +31,7 @@ const PLAIN: Record<string, [string, Area]> = {
   "/community": ["In the Community", "talk"], "/community/groups": ["In a Community group", "talk"], "/messages": ["In Messages", "talk"], "/news": ["Reading tech news", "learn"], "/learn": ["Choosing a course", "learn"], "/lectures": ["Watching class recordings", "learn"], "/roadmap": ["Looking at the roadmap", "learn"], "/reading": ["Checking who reads the notes", "work"],
   "/problems": ["Choosing a question", "practice"], "/problems/battle": ["Looking for a battle", "practice"], "/design": ["Choosing a design", "practice"], "/javascript": ["In JavaScript practice", "practice"], "/react": ["In React practice", "practice"], "/data-lab": ["In the Data labs", "practice"], "/labs": ["In Labs", "practice"], "/labs/new": ["Making a lab", "work"], "/projects": ["Looking at project ideas", "learn"], "/leaderboard": ["On the leaderboard", "other"],
   "/interview": ["In a practice interview", "practice"], "/career": ["Working on their career", "practice"], "/career/interview": ["Preparing for an interview", "practice"], "/career/resume": ["Working on a resume", "practice"], "/timetable": ["Looking at the timetable", "work"], "/attendance": ["Looking at attendance", "work"], "/attendance/sheet": ["Looking at attendance", "work"], "/students": ["Following students", "work"], "/share": ["Sharing with students", "work"], "/settings": ["In Settings", "other"],
-  "/certificates": ["Looking at certificates", "other"], "/verify": ["Checking a certificate", "other"], "/join": ["Joining a class", "other"], "/invite": ["Opening an invite", "other"], "/meet": ["At the door of a meeting", "live"], "/meetings": ["Looking at meetings", "work"], "/admin/online": ["Seeing who is online", "other"], "/admin/people": ["Looking after people", "work"], "/admin/enquiries": ["Reading enquiries", "work"], "/admin/telegram": ["Writing on Telegram", "work"], "/admin/activity": ["Reading the activity log", "work"], [`/${APP_PATH}`]: ["Using the phone app", "other"],
+  "/certificates": ["Looking at certificates", "other"], "/verify": ["Checking a certificate", "other"], "/join": ["Joining a class", "other"], "/invite": ["Opening an invite", "other"], "/meet": ["At the door of a meeting", "live"], "/meetings": ["Looking at meetings", "work"], "/admin/online": ["Seeing who is online", "other"], "/admin/people": ["Looking after people", "work"], "/admin/enquiries": ["Reading enquiries", "work"], "/desk": ["At the student desk", "work"], "/desk/announcements": ["Writing announcements", "work"], "/admin/telegram": ["Writing on Telegram", "work"], "/admin/activity": ["Reading the activity log", "work"], [`/${APP_PATH}`]: ["Using the phone app", "other"],
 };
 const words = (s: string) => s.replace(/[-_]+/g, " ").trim();
 export function doing(path: string): Doing {

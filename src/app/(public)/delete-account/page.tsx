@@ -18,7 +18,7 @@ export default function DeleteAccount() {
         <p className="mt-5">Can&rsquo;t sign in any more? <Link href="/callback" className="font-medium text-brand-strong underline underline-offset-4">Write to us here</Link> and say that you want your account deleted. We will check that it is yours first.</p>
       </section>
       <section className="mt-10"><h2>What is deleted</h2>
-        <p className="mt-3">Your profile and photo, class memberships, attendance, homework, exam answers and marks, practice and code, notes progress, resumes, interviews, Community posts and replies, and private messages. Chats are deleted for the other person too.</p>
+        <p className="mt-3">Your profile and photo, class memberships, attendance, homework, exam answers and marks, practice and code, notes progress, resumes, interviews, Community posts and replies, what you wrote in the Suggestion box, and private messages. Chats are deleted for the other person too.</p>
       </section>
       <section className="mt-10"><h2>What stays</h2>
         <p className="mt-3">Certificates you were given stay with your name, course and date, so that an employer can still check them. Backups kept by our database company may hold older copies for a short time before they are replaced.</p>

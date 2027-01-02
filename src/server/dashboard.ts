@@ -7,6 +7,7 @@ import { Attempt, AttemptArchive, Batch, CallbackRequest, Classwork, Exam, LiveR
 import type { ReadyUser } from "@/lib/session";
 import type { AttemptDoc, ClassworkDoc, ExamDoc, SubmissionDoc } from "@/lib/types";
 import { listClasses } from "./classes";
+import { lettersNews } from "./letters";
 import { classesOf } from "./once";
 import { classesTaught, examsTaught } from "./taught";
 
@@ -79,7 +80,7 @@ export async function teacherHome(user: ReadyUser) {
   // Each part waits only for the list it needs: marks for the exams, work for the classes.
   const examIds = examsTaught(user).then((l) => l.map((e) => e._id)), classIds = classesTaught(user).then((l) => l.map((c) => c._id));
   const now = new Date(), soon = new Date(+now + 8 * 86_400_000);
-  const [classes, exams, toMark, working, [turnedIn, work], liveCode, teachers, enquiries, students, dueSoon] = await Promise.all([
+  const [classes, exams, toMark, working, [turnedIn, work], liveCode, teachers, enquiries, letters, students, dueSoon] = await Promise.all([
     listClasses(user), examsTaught(user),
     examIds.then((ids) => Attempt.find({ examId: { $in: ids }, "answers.needsReview": true, status: { $ne: "in-progress" } }).select("examId").lean<AttemptDoc[]>()),
     examIds.then((ids) => Attempt.find({ examId: { $in: ids }, status: "in-progress" }).select("examId").lean<AttemptDoc[]>()),
@@ -90,12 +91,14 @@ export async function teacherHome(user: ReadyUser) {
     classIds.then((ids) => LiveResponse.countDocuments({ batch: { $in: ids }, pendingReview: true })),
     user.role === "admin" ? User.countDocuments({ role: "teacher", isApproved: false, email: { $nin: adminEmails() } }) : 0,
     user.role === "admin" ? CallbackRequest.countDocuments({ status: "pending" }) : 0,
+    user.role === "admin" ? lettersNews(user) : 0,
     Batch.distinct("students", { ...own, archivedAt: null }).then((ids) => ids.length),
     classIds.then((ids) => Classwork.find({ batch: { $in: ids }, status: "published", dueAt: { $gte: now, $lt: soon } }).select("title batch dueAt").lean<ClassworkDoc[]>()),
   ]);
   const count = (rows: { examId: unknown }[], id: unknown) => rows.filter((r) => String(r.examId) === String(id)).length;
   const review = [
     ...(teachers ? [{ href: "/admin/people", title: "Teachers waiting for approval", count: teachers }] : []),
+    ...(letters ? [{ href: "/desk/inbox", title: "Complaints and suggestions", count: letters }] : []),
     ...(enquiries ? [{ href: "/admin/enquiries", title: "New enquiries to call back", count: enquiries }] : []),
     ...exams.map((e) => ({ href: `/exams/${e._id}/results`, title: e.title, count: count(toMark, e._id) })).filter((r) => r.count),
     ...work.map((w) => ({ href: `/classes/${w.batch}/classwork/${w._id}`, title: w.title, count: turnedIn.filter((s) => String(s.classwork) === String(w._id)).length })),

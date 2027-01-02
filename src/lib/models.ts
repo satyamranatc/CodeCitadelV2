@@ -2,6 +2,8 @@ import type { Signal } from "./live-sync";
 import "server-only";
 import mongoose, { Schema, type Model } from "mongoose";
 import { NEWS_KIND_IDS } from "./announcement";
+import { BULLETIN_KIND_IDS, MESSAGE_MAX, TITLE_MAX } from "./bulletins";
+import { ANSWER_TEXT, LETTER_KIND_IDS, LETTER_STATES, LETTER_TEXT, LETTER_TITLE, LETTER_TOPIC_IDS, NOTE_TEXT } from "./letters";
 import { PICKS } from "./picks";
 import { ATTRIBUTION_LABELS, REFLECTION_DOMAINS } from "./reflections";
 import type * as T from "./types";
@@ -502,6 +504,18 @@ export const Reply = model<T.ReplyDoc>("CommunityReply", new Schema({
 export const PostImage = model<T.PostImageDoc>("CommunityImage", new Schema({ owner: ref("User"), /** Missing once the photo is on Cloudinary. */ data: Buffer, cloud: { type: Boolean, default: false }, video: Boolean, /** Sent, but not posted yet. */ waiting: Boolean }, timestamps), "communityimages");
 /** Photos and PDFs on class announcements. Kept apart from the shared announcements, so opening a class never loads them. */
 export const ClassFile = model<T.ClassFileDoc>("ClassFile", new Schema({ batch: ref("Batch"), owner: ref("User"), kind: { type: String, enum: ["photo", "pdf", "doc"], required: true }, name: str(), bytes: num(), width: Number, height: Number, cloud: { type: Boolean, default: false }, posted: { type: Boolean, default: false }, data: Buffer }, timestamps).index({ posted: 1, createdAt: 1 }), "classfiles");
+/** Announcements for every student, and their photos. Apart from the announcements of a class, which the original site also reads. */
+export const Bulletin = model<T.BulletinDoc>("Bulletin", new Schema({
+  kind: { type: String, enum: BULLETIN_KIND_IDS, default: "news" }, title: { type: String, required: true, maxlength: TITLE_MAX }, message: { ...str(), maxlength: MESSAGE_MAX }, links: [link], photos: [new Schema({ id: { type: String, required: true }, width: num(), height: num() }, noId)],
+  from: { type: Date, required: true }, until: { type: Date, required: true }, by: ref("User", false), read: [Ref],
+}, timestamps), "bulletins");
+export const BulletinPhoto = model<T.BulletinPhotoDoc>("BulletinPhoto", new Schema({ owner: ref("User", false), bytes: num(), width: num(), height: num(), cloud: { type: Boolean, default: false }, posted: { type: Boolean, default: false }, data: Buffer }, timestamps), "bulletinphotos");
+/** Complaints, suggestions and feedback from students. */
+export const Letter = model<T.LetterDoc>("Letter", new Schema({
+  by: ref("User"), kind: { type: String, enum: LETTER_KIND_IDS, required: true }, topic: { type: String, enum: LETTER_TOPIC_IDS, required: true }, title: { type: String, required: true, maxlength: LETTER_TITLE }, text: { type: String, required: true, maxlength: LETTER_TEXT }, state: { type: String, enum: LETTER_STATES, default: "sent" },
+  steps: [new Schema({ by: ref("User", false), office: { type: Boolean, required: true }, text: { ...str(), maxlength: ANSWER_TEXT }, to: { type: String, enum: LETTER_STATES }, at: { type: Date, required: true } }, noId)], note: { ...str(), maxlength: NOTE_TEXT },
+  waits: { type: Boolean, default: false }, news: { type: Boolean, default: false }, answeredAt: Date, doneAt: Date, lastAt: { type: Date, required: true },
+}, timestamps), "letters");
 export const Group = model<T.GroupDoc>("CommunityGroup", new Schema({ name: { type: String, required: true, trim: true, maxlength: 40 }, about: { ...str(), maxlength: 200 }, owner: ref("User"), members: [Ref] }, timestamps), "communitygroups");
 /** _id is the user's id. A separate collection, so the shared users collection stays as the original site knows it. */
 export const Member = model<T.MemberDoc>("CommunityMember", new Schema({

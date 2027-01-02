@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BLANK, FARTHEST, POST_TYPES, type PostType, type Template, TEMPLATES, templateText } from "@/lib/announcement";
 import { clock, type Slot, slotsOn } from "@/lib/attendance";
 import { dayKey, toLocalInput, youtubeId } from "@/lib/format";
+import { newKey } from "@/lib/new-key";
 import { addName, callsAethria, namedIn, type Mention } from "@/lib/mentions";
 import { extOf, FILE_MAX, FILE_MB, fileUrl, fmtSize, isDoc, isPdf, isPhoto, linksIn, MOST_FILES, MOST_LINKS, onlyLink, plainName } from "@/lib/post-files";
 import { shrink } from "@/lib/shrink";
@@ -22,8 +23,6 @@ interface Named { key: string; url: string; label: string }
 const listed = (l: string[]) => l.join(", ").replace(/, ([^,]*)$/, " and $1");
 const ACCEPT = "image/*,application/pdf,.pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.ipynb,.py,.java,.js,.sql,.c,.cpp";
 const kindOf = (f: File): Item["kind"] | null => (isPdf(f) ? "pdf" : isPhoto(f) ? "photo" : isDoc(f) ? "doc" : null);
-/** An id for this draft. The server posts an id only once, so a second press after a lost answer can't post it twice. */
-const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** Tomorrow at eight in the morning, when most of these are meant to arrive. */
 const tomorrow = () => `${dayKey(Date.now() + 86_400_000)}T08:00`;
 /** The first and the last moment that can be chosen, and the day an announcement is about: the one it goes out on. */

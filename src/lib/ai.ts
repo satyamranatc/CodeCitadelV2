@@ -34,7 +34,7 @@ const full = new Map<string, number>();
 const low = new Map<string, number>();
 const KEPT = 0.4, LOW_MS = 10 * 60_000;
 /** An interview that has begun isn't here, so nobody is stopped halfway. */
-const CAN_WAIT = new Set(["Speaking practice", "Career", "Course doubts", "Practice help", "Tech news", "Tidying messages"]), canWait = (job: string) => job.startsWith("Aethria") || CAN_WAIT.has(job);
+const CAN_WAIT = new Set(["Speaking practice", "Career", "Course doubts", "Practice help", "Tech news", "Tidying messages", "Complaints and suggestions"]), canWait = (job: string) => job.startsWith("Aethria") || CAN_WAIT.has(job);
 /** For tests, where one minute stands for many. */
 export const forgetFull = () => { full.clear(); low.clear(); };
 const until = (job: string, place: string) => Math.max(full.get(place) ?? 0, canWait(job) ? low.get(place) ?? 0 : 0);

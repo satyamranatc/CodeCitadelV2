@@ -15,7 +15,7 @@ export default function Privacy() {
   return (
     <article className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="text-3xl">Privacy policy</h1>
-      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 30 December 2026.</p>
+      <p className="mt-2 text-muted">For the CodeCitadel website and apps. Last changed 2 January 2027.</p>
       <p className="mt-6">CodeCitadel is the online classroom of <a href={PRIME_STEP} className={a}>The Prime Step</a> Computer Classes, Indore, India. We keep what a classroom needs. We don&rsquo;t sell your information, and there are no ads.</p>
 
       <Part title="What we keep">
@@ -32,6 +32,8 @@ export default function Privacy() {
           ["Private messages", "Only you and the other person can read them and see the photos in them. An AI service checks each photo for nudity, violence and abuse before it is sent. If one of you reports a message, our teachers see that message and a few before it. Messages are deleted after 6 hours."],
           ["Telegram, if you connect it", "The number Telegram gives your chat with our bot, so we can tell you about class timings and news there. We get your phone number only if you tap Share my number there. Send /stop to the bot, or disconnect it in Settings, and we forget it."],
           ["Your mobile number, if you turn on calls", "You give it to us in Settings, or on Telegram with Share my number. Used only for a recorded call when your class is off. Turn calls off in Settings, or send /stop to the bot, and we delete it."],
+          ["Complaints, suggestions and feedback", "What you write in the Suggestion box, with your name, and the answers to it. Only The Architect and management can read it, not your teachers or classmates. If you ask the AI to help you write, Groq gets your words for that, without your name."],
+          ["Announcements you read", "When you press Got it, the person who wrote the announcement sees how many students read it, not who."],
           ["If you ask for a call", "Your name, phone number, and class or college, so we can call you back."],
           ["When you are online", "That you are on CodeCitadel and what you are doing, such as writing an exam or reading notes. Only the person who runs CodeCitadel sees this. It never says who you write to, and it is forgotten an hour after you leave."],
           ["Technical details", "An address for your phone or browser if you turn on notifications, and your internet address for a short time to stop misuse. We also measure how fast pages load."],
@@ -52,7 +54,7 @@ export default function Privacy() {
           ["Auth0 and Google", "signing you in."],
           ["Vercel and MongoDB", "running the website and storing its data."],
           ["Cloudinary", "storing photos."],
-          ["Groq and Google Gemini", "AI that gives feedback, answers questions, turns speech into text, and checks Community posts and photos before they go up."],
+          ["Groq and Google Gemini", "AI that gives feedback, answers questions, helps you write to the office, turns speech into text, and checks Community posts and photos before they go up."],
           ["Cartesia", "turning the words of the AI interviewer, the speaking coach and Aethria into a voice."],
           ["Resend", "sending emails."],
           ["Telegram", "telling you about class timings and our news, if you connect it."],

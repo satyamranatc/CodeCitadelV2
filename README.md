@@ -230,6 +230,28 @@ A teacher posts from the class's Stream, and every announcement goes through `sr
 - **On time** is the job of Vercel Queues (the `functions` part of `vercel.json`; nothing to set up). If it fails, any open page and the daily job send what is due. On your own computer there is no queue, so a page has to be open. A Class time announcement more than 6 hours late is cancelled instead, and the teacher sees why.
 - After the first deploy run `npm run db:indexes`.
 
+## Announcements for every student
+
+The student desk, `/desk/announcements`. Teachers, management and The Architect write one, and every student sees it at the top of Home. This is not the same as a class announcement: in the code it is called a bulletin, so the two never mix (`src/lib/bulletins.ts`, `src/server/bulletins.ts`, `src/server/actions/bulletins.ts`).
+
+- **When it shows**: from a start until an end, given as a number of days or as a date. Nothing runs at that minute. Home asks each time whether it shows now, so it can't get stuck and needs no timer.
+- **Got it** folds it into one line and counts as read. "Show it as new again" starts that count over.
+- **Who can change it**: a teacher only their own, management and The Architect all of them.
+- **Photos** go to Cloudinary, or into the database if it isn't set up (at most 40). One that was added but never used is deleted after a day.
+- It shows on the website only. Nothing is sent by email, Telegram, call or push.
+
+## Complaints, suggestions and feedback
+
+A student writes from **Suggestion box** (`/suggestions`), and only people with `letters:manage`, which is management and The Architect, can read it at `/desk/inbox`. In the code one of them is called a letter (`src/lib/letters.ts`, `src/server/letters.ts`, `src/server/actions/letters.ts`).
+
+- **States**: sent, seen (the moment the office opens it), in progress, solved, closed. Closing needs a reason. Writing back on a solved one opens it again.
+- **Waiting for us** is what is new, and what a student added to after the last answer. Behaviour and safety always comes first, and is the only topic that sends the office a push.
+- What was written never stands in a push, and a student writing one shows as "Home" in who is online.
+- **Writing help** (`src/server/letter-help.ts`) has three buttons and one short prompt for the small Groq model: about 450 tokens in and 250 out each time. It runs only when pressed, 20 times a day at most, and never sends anything. If the AI changes a number or a link, its text is thrown away.
+- Only The Architect can delete one, and that is written down in the activity log.
+
+`npm run db:indexes` once after the first deploy.
+
 ## Student home, report card and photos
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.

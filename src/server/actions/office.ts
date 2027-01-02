@@ -105,7 +105,8 @@ export async function setUserRole(input: unknown) {
     if (!u) throw new UserError("That account isn't here any more.");
     if (roleOf(u) === "admin") throw new UserError("The Architect's role cannot be changed here.");
     await User.updateOne({ _id: id }, {
-      $set: { role, isApproved: true },
+      // Like Add a teacher: an educator's account stays shut until they have confirmed that the email is theirs.
+      $set: { role, isApproved: true, ...(role === "teacher" && u.role !== "teacher" && { addedAsTeacher: new Date() }) },
       // Extra permissions were given for the old role. They never follow somebody into the next one.
       $unset: { permissions: 1, ...(!isStaffRole(role) && { addedAsTeacher: 1 }) },
     });
