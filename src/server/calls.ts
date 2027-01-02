@@ -26,9 +26,12 @@ export async function callClass(batch: Pick<BatchDoc, "_id" | "students">) {
   try {
     const all = await CallNumber.find({ _id: { $in: batch.students } }).lean<CallNumberDoc[]>();
     if (!all.length) return "No phone rings, because nobody in this class has turned calls on in Settings yet.";
-    const busy = await writersAmong(all.map((c) => c._id)), numbers = [...new Set(all.filter((c) => !busy.has(String(c._id))).map((c) => c.number))];
-    if (!numbers.length) return "No phone rings, because those who turned calls on are writing an exam.";
+    const busy = await writersAmong(all.map((c) => c._id)), free = all.filter((c) => !busy.has(String(c._id)));
+    if (!free.length) return "No phone rings, because those who turned calls on are writing an exam.";
     if (!(await rateLimit("call", String(batch._id), 1, QUIET_S).then(() => true, () => false))) return "No phone rings again, because a class is called at most once in 10 minutes.";
+    // Somebody in two of the classes that are off hears it once: the recording names no class.
+    const fresh = await Promise.all(free.map((c) => rateLimit("call-person", String(c._id), 1, QUIET_S).then(() => true, () => false))), numbers = [...new Set(free.filter((_, i) => fresh[i]).map((c) => c.number))];
+    if (!numbers.length) return "No phone rings again, because everybody here was called in the last 10 minutes.";
     const called = await ring(numbers), left = numbers.length - called;
     return [called > 0 ? `${plural(called, "phone")} will ring ${hourInIndia() < FROM ? "at 10 AM" : "within a minute"}.` : "No phone rings.", left > 0 ? `${plural(left, "number")} can't be called, most likely because of Do Not Disturb.` : ""].filter(Boolean).join(" ");
   } catch (e) { await fault("class calls", e); return "The calls didn't go through. The Architect can see why under Activity."; }

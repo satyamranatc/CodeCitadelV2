@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { send } from "@vercel/queue";
 import { Types } from "mongoose";
 import { after } from "next/server";
@@ -47,7 +48,10 @@ async function tell(batch: Class, teacher: string, id: Id | string, d: Draft) {
   // The one recording there is says that classes are off today, so nothing else may ring.
   return d.kind === "off" ? callClass(batch) : "";
 }
-const keep = (files: PostFile[]) => files.length > 0 && ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true } });
+const keep = (batch: Id, files: PostFile[]) => files.length > 0 && ClassFile.updateMany({ _id: { $in: files.map((f) => f.id) } }, { $set: { posted: true }, $addToSet: { classes: batch } });
+
+/** The id of the same announcement in one more class. Always the same one, so pressing Post again doesn't post it there twice. */
+export const keyIn = (key: string, batch: Id) => createHash("sha256").update(`${key}:${String(batch)}`).digest("hex").slice(0, 24);
 
 /** True when this very draft went through before: the answer got lost on the way, and the teacher pressed Post again. */
 export async function wentThrough(key: string, batch: Id, by: string) {
@@ -59,16 +63,20 @@ export async function wentThrough(key: string, batch: Id, by: string) {
 export async function postNow(batch: Class, by: { id: string; name: string }, d: Draft, key?: string) {
   const id = key ?? String(new Types.ObjectId());
   if (!(await put(id, batch._id, by.id, d))) return "";
-  await keep(d.files); callHer(batch, by, id, d);
+  await keep(batch._id, d.files); callHer(batch, by, id, d);
   return tell(batch, by.name, id, d);
 }
 
 /* ---- Later ---- */
+/** Looked at for every class before the first one gets it, so it never waits in some of them only. */
+export async function roomToWait(classes: Pick<BatchDoc, "_id" | "name">[]) {
+  const waiting = await Promise.all(classes.map((b) => PlannedPost.countDocuments({ batch: b._id, status: "scheduled" }))), full = classes[waiting.findIndex((n) => n >= MOST_PLANNED)];
+  if (full) throw new UserError(`${MOST_PLANNED} announcements already wait in ${full.name}. Cancel one there first.`);
+}
 export async function plan(batch: Class, by: { id: string }, d: Draft, at: Date, key?: string) {
-  if ((await PlannedPost.countDocuments({ batch: batch._id, status: "scheduled" })) >= MOST_PLANNED) throw new UserError(`${MOST_PLANNED} announcements already wait in this class. Cancel one first.`);
   const _id = key ?? String(new Types.ObjectId());
   try { await PlannedPost.create({ _id, batch: batch._id, by: by.id, at, status: "scheduled", ...d } as object); } catch (e) { if (isTwin(e)) return; throw e; }
-  await keep(d.files);
+  await keep(batch._id, d.files);
   after(() => wake(_id, at));
 }
 /** Asks Vercel to come back when it is time. A message can wait a week at most, so a longer wait is made of several. */

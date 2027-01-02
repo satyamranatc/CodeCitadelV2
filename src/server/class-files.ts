@@ -1,7 +1,7 @@
 import "server-only";
 import { UserError } from "@/lib/action";
 import { cloudPhotos, dropFile, dropPhoto, putFile, putPhoto } from "@/lib/cloud-photos";
-import { ClassFile } from "@/lib/models";
+import { Announcement, ClassFile, PlannedPost } from "@/lib/models";
 import { FILE_MAX, FILE_MB, isOffice, isWritten, type PostFile } from "@/lib/post-files";
 import type { AnnouncementDoc, ClassFileDoc, Id } from "@/lib/types";
 
@@ -25,11 +25,11 @@ export async function keepClassFile(batch: Id, owner: string, data: Buffer, abou
   await ClassFile.create({ _id: made._id, batch, owner, kind, name, bytes: data.length, cloud, posted: false, ...(kind === "photo" && { width: about.width, height: about.height }), ...(!cloud && { data }) } as object);
   return { id, kind, name, bytes: data.length };
 }
-/** The files as they stand on an announcement. Only this teacher's own, still waiting, in this class. */
-export async function filesToPost(batch: Id, owner: string, asked: { id: string; title?: string }[]): Promise<PostFile[]> {
+/** The files as they stand on an announcement. Only this teacher's own, still waiting, in this class. With `again` they may be posted already: some classes got it, and the rest still have to. */
+export async function filesToPost(batch: Id, owner: string, asked: { id: string; title?: string }[], again = false): Promise<PostFile[]> {
   if (!asked.length) return [];
   const ids = asked.map((a) => a.id);
-  const rows = new Map((await ClassFile.find({ _id: { $in: ids }, batch, owner, posted: false }).select("-data").lean<ClassFileDoc[]>()).map((f) => [String(f._id), f]));
+  const rows = new Map((await ClassFile.find({ _id: { $in: ids }, batch, owner, ...(!again && { posted: false }) }).select("-data").lean<ClassFileDoc[]>()).map((f) => [String(f._id), f]));
   return asked.map(({ id, title }) => { const f = rows.get(id); if (!f) throw new UserError("One of the files didn't arrive. Remove it and add it again."); return { id, kind: f.kind, name: f.name, ...(title && { title }), bytes: f.bytes, ...(f.width && f.height && { width: f.width, height: f.height }) }; });
 }
 async function forget(rows: Pick<ClassFileDoc, "_id" | "kind" | "cloud">[]) {
@@ -39,6 +39,12 @@ async function forget(rows: Pick<ClassFileDoc, "_id" | "kind" | "cloud">[]) {
     catch (err) { await ClassFile.updateOne({ _id: f._id }, { $set: { posted: false } }); console.warn("[class file]", err instanceof Error ? err.message : err); }
   }));
 }
-export const dropFilesOf = async (post: Pick<AnnouncementDoc, "files"> | null) => { if (post?.files?.length) await forget(await ClassFile.find({ _id: { $in: post.files.map((f) => f.id) } }).select("kind cloud").lean<ClassFileDoc[]>()); };
+/** For one that is gone from its class. A file stays while the same announcement is still up, or still waiting, in another class. */
+export async function dropFilesOf(post: Pick<AnnouncementDoc, "files"> | null) {
+  if (!post?.files?.length) return;
+  const ids = post.files.map((f) => f.id), here = { "files.id": { $in: ids } };
+  const used = new Set((await Promise.all([Announcement.distinct("files.id", here), PlannedPost.distinct("files.id", { ...here, status: { $in: ["scheduled", "sending"] } })])).flat().map(String));
+  await forget(await ClassFile.find({ _id: { $in: ids.filter((i) => !used.has(i)) } }).select("kind cloud").lean<ClassFileDoc[]>());
+}
 /** Files added to an announcement that was never posted. */
 export const dropForgotten = async () => forget(await ClassFile.find({ posted: false, createdAt: { $lt: new Date(Date.now() - DAY) } }).select("kind cloud").limit(20).lean<ClassFileDoc[]>());

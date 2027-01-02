@@ -6,7 +6,7 @@ import { Batch, Certificate, Group, Member, Subject, User } from "@/lib/models";
 import { ARCHITECT_EMAIL } from "@/lib/admins";
 import { canAny, type Permission } from "@/lib/rbac";
 import type { ReadyUser } from "@/lib/session";
-import type { Role } from "@/lib/types";
+import type { Role, UserDoc } from "@/lib/types";
 import { pausePosting, removeMember } from "@/server/actions/community";
 import { pickRole } from "@/server/actions/account";
 import { removeFromGroup } from "@/server/actions/groups";
@@ -124,15 +124,24 @@ test("only the admin gives and takes back a teacher account", async () => {
   const asked = await make("teacher", undefined, false); expect((await as(admin, () => removeTeacher({ id: asked.id }))).ok).toBe(true);
   expect(await User.findById(asked.id).lean()).toMatchObject({ role: "student" });
 });
-test("The Architect can make a learner an educator from their account, and the email is checked like everywhere else", async () => {
-  const now = async () => User.findById(asha.id).select("role isApproved addedAsTeacher").lean<{ role: Role; isApproved: boolean; addedAsTeacher?: Date }>();
-  for (const u of [teacher, asha, await make("management")]) await as(u, () => setUserRole({ id: asha.id, role: "teacher" }).catch(() => null));
-  expect((await now())!.role).toBe("student");
-  expect(await as(admin, () => setUserRole({ id: asha.id, role: "teacher" }))).toMatchObject({ ok: true });
-  // `addedAsTeacher` is what keeps the account shut until the email is confirmed.
-  expect(await now()).toMatchObject({ role: "teacher", isApproved: true, addedAsTeacher: expect.any(Date) });
-  await as(admin, () => setUserRole({ id: asha.id, role: "student" }));
-  expect((await now())!.addedAsTeacher).toBeUndefined();
+test("The Architect can give any staff role from an account, and it opens only once the email is confirmed", async () => {
+  const { toSession } = await vi.importActual<typeof import("@/lib/session")>("@/lib/session");
+  const now = async () => (await User.findById(asha.id).lean<UserDoc>())!, give = (role: Role) => as(admin, () => setUserRole({ id: asha.id, role }));
+  for (const u of [teacher, asha, await make("management")]) await as(u, () => setUserRole({ id: asha.id, role: "management" }).catch(() => null));
+  expect((await now()).role).toBe("student");
+  for (const role of ["teacher", "management", "management_plus"] as const) {
+    expect(await give(role)).toMatchObject({ ok: true });
+    expect(toSession(await now(), false)).toMatchObject({ role, approved: false });
+    expect(toSession(await now(), true)).toMatchObject({ role, approved: true });
+    // Back to learner, and nothing of it stays behind.
+    await give("student");
+    expect((await now()).addedAsTeacher).toBeUndefined();
+    expect(toSession(await now(), false)).toMatchObject({ role: "student", approved: true });
+  }
+  // From one staff role straight to a bigger one is checked as well, also for an account that had none of this before.
+  await User.updateOne({ _id: asha.id }, { $set: { role: "management", isApproved: true }, $unset: { addedAsTeacher: 1 } });
+  await give("management_plus");
+  expect(toSession(await now(), false).approved).toBe(false);
 });
 test("nobody can make themselves a teacher", async () => {
   const u = await make("student"); await User.updateOne({ _id: u.id }, { role: null }); me = u;

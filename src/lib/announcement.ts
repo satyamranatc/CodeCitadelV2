@@ -22,6 +22,8 @@ export const TEMPLATES: Template[] = [
 ];
 export const templateText = (t: Template, usual?: string) => t.text.replace("{usual}", usual ?? (t.id === "moved" ? "the usual time" : BLANK));
 
+/** How many more classes one announcement can go to. */
+export const MOST_CLASSES = 30;
 /** How many can wait in one class, and how many days ahead. */
 export const MOST_PLANNED = 30, FARTHEST = 90;
 /** "Python · Class Timing", so a student knows from the title alone whether it can wait. */

@@ -9,7 +9,7 @@ import { findClass } from "@/server/classes";
 export async function GET(req: Request, { params }: RouteContext<"/api/classes/[id]/files/[file]">) {
   try {
     const user = await requirePollingUser(), { id, file } = await params, found = isValidObjectId(file) ? await findClass(id, user) : null;
-    const row = found && !found.looking ? await ClassFile.findOne({ _id: file, batch: found.batch._id }).lean<Omit<ClassFileDoc, "data"> & { data?: { buffer: Uint8Array<ArrayBuffer> } }>() : null;
+    const row = found && !found.looking ? await ClassFile.findOne({ _id: file, $or: [{ batch: found.batch._id }, { classes: found.batch._id }] }).lean<Omit<ClassFileDoc, "data"> & { data?: { buffer: Uint8Array<ArrayBuffer> } }>() : null;
     if (!row) return new Response(null, { status: 404 });
     // Only a photo or a PDF ever opens in the browser. Everything else is saved, whatever was asked.
     const save = row.kind === "doc" || new URL(req.url).searchParams.has("save"), url = !save && row.cloud && row.kind === "photo" && photoUrl(file);
