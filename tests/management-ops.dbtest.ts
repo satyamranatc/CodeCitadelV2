@@ -1,7 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { GET as download } from "@/app/api/management/reports/route";
-import { addDays } from "@/lib/attendance";
+import { addDays, weekdayOf } from "@/lib/attendance";
 import { dayKey } from "@/lib/format";
 import { Attempt, Batch, Chat, ChatMessage, Classwork, Course, CourseProgress, Deed, Exam, ExamNote, Fault, LabDay, LiveSession, ProjectSection, ReadDay, Register, Solve, Submission, User, Watch } from "@/lib/models";
 import { DEFAULT_PROJECT_SECTIONS } from "@/lib/project-sections";
@@ -38,7 +38,8 @@ const put = async (m: { collection: { insertOne: (d: never) => Promise<unknown> 
 
 test("a student's own page shows the same numbers as the list, also with two classes, drafts, practice and rows of other students", async () => {
   const [boss, kavita, asha, ravi] = await Promise.all([make("management", "Pooja"), make("teacher", "Kavita"), make("student", "Asha"), make("student", "Ravi")]), today = dayKey(new Date());
-  const klass = (name: string, students: ReadyUser[], more: object = {}) => put(Batch, { name, code: name, teacherId: oid(kavita), students: students.map(oid), archivedAt: null, createdAt: ago(200), slots: [{ day: 1, start: "10:00", end: "11:00" }], lectures: [{ title: "One" }], studentProgress: [{ studentId: oid(ravi), completedLectures: ["x", "y"], completedSteps: [] }, { studentId: oid(asha), completedLectures: ["x"], completedSteps: [] }], ...more });
+  // The timetable is always on the weekday of five days ago, when Asha was online in Web, so the numbers are the same whatever day this runs.
+  const klass = (name: string, students: ReadyUser[], more: object = {}) => put(Batch, { name, code: name, teacherId: oid(kavita), students: students.map(oid), archivedAt: null, createdAt: ago(200), slots: [{ day: weekdayOf(addDays(today, -5)), start: "10:00", end: "11:00" }], lectures: [{ title: "One" }], studentProgress: [{ studentId: oid(ravi), completedLectures: ["x", "y"], completedSteps: [] }, { studentId: oid(asha), completedLectures: ["x"], completedSteps: [] }], ...more });
   const [py, web, his, old] = await Promise.all([klass("Py", [asha, ravi]), klass("Web", [asha]), klass("His", [ravi]), klass("Old", [asha], { archivedAt: new Date() })]);
   const held = (c: Types.ObjectId, back: number, marks: [ReadyUser, string][]) => put(Register, { _id: registerId(String(c), addDays(today, -back)), held: true, marks: marks.map(([w, mark]) => ({ student: oid(w), mark })) } as object);
   await Promise.all([held(py, 1, [[asha, "offline"], [ravi, "absent"]]), held(py, 9, [[ravi, "offline"]]), held(web, 3, [[asha, "absent"]]), held(web, 5, [[asha, "online"]]), held(py, 120, [[asha, "absent"]]), held(his, 1, [[ravi, "offline"]]), held(old, 1, [[asha, "absent"]])]);
@@ -57,7 +58,8 @@ test("a student's own page shows the same numbers as the list, also with two cla
   const list = await getManagementStudents(boss, 90);
   for (const who of [asha, ravi]) expect((await getManagementStudentProfile(boss, who.id))!.summary).toEqual(list.students.find((s) => s.id === who.id));
   const p = (await getManagementStudentProfile(boss, asha.id))!;
-  expect(p.summary).toMatchObject({ attendanceHeld: 3, attendanceAttended: 2, examAverage: 40, examCount: 1, examDelta: -40, assignmentCompleted: 1, assignmentTotal: 2, codingMinutes: 30, readingMinutes: 15, lectureMinutes: 5, classroomMinutes: 45, coursePercent: 25, problemsSolved: 1 });
+  // 45 minutes in class are from the live class in Py, which counts before the timetable, and 60 from the timetable of Web.
+  expect(p.summary).toMatchObject({ attendanceHeld: 3, attendanceAttended: 2, examAverage: 40, examCount: 1, examDelta: -40, assignmentCompleted: 1, assignmentTotal: 2, codingMinutes: 30, readingMinutes: 15, lectureMinutes: 5, classroomMinutes: 105, coursePercent: 25, problemsSolved: 1 });
   // The newest day first, whichever class it was in. Practice alone and work from a class they left are listed, though they don't count above.
   expect(p.attendanceHistory.map((a) => [a.batchName, a.day])).toEqual([["Py", 1], ["Web", 3], ["Web", 5], ["Py", 120]].map(([n, d]) => [n, addDays(today, -Number(d))]));
   expect(p.exams.map((e) => e.title)).toEqual(["Alone", "Test", "Test", "Test"]); expect(p.assignments).toHaveLength(3); expect(p.coding).toMatchObject({ activeDays30: 1, runs30: 3 });
