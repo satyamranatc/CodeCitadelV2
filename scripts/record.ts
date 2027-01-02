@@ -15,11 +15,12 @@ export async function record(words: string, voice: Voice) {
 }
 
 /**
- * Aethria's own voice, for recordings that are made on our laptop and kept as files: Monika Sogam's conversational voice from the
- * ElevenLabs library, Indian English as somebody speaks it whose first language is Hindi. Natural, clear and expressive.
+ * Aethria's own voice, for recordings that are made on our laptop and kept as files: "Tara" from the ElevenLabs library, a young
+ * actress whose Indian English and Hindi are both checked by them. Of the eleven best known voices of this kind hers is among
+ * the brightest and liveliest. Library voices need a paid plan there, and so does using a recording on our website.
  * ELEVENLABS_API_KEY belongs in .env.local only. The website never calls ElevenLabs, so the key has no place on the server.
  */
-export const AETHRIA = { id: "EaBs7G1VibMrNAuz2Na7", model: "eleven_v4", settings: { stability: 0.5, similarity_boost: 0.8, speed: 0.96 } };
+export const AETHRIA = { id: "P7vsEyTOpZ6YUTulin8m", model: "eleven_v4", settings: { stability: 0.5, similarity_boost: 0.8, speed: 0.96 } };
 type Timed = { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] };
 export interface Take { audio: Buffer; /** When each letter is said, in seconds. */ letters: string; from: number[]; to: number[] }
 
@@ -30,6 +31,7 @@ export async function perform(words: string, how = "", voice = AETHRIA): Promise
   if (!r.ok) {
     const said = await r.text();
     if (said.includes("missing_permissions")) throw new Error("This ElevenLabs key isn't allowed to speak. On elevenlabs.io, open Developers, API Keys, edit the key and set Text to Speech to Access.");
+    if (r.status === 402) throw new Error("This ElevenLabs account is on the free plan, which can't use library voices. Starter or any other paid plan can.");
     throw new Error(`ElevenLabs said ${r.status}: ${said.slice(0, 300)}`);
   }
   const { audio_base64, alignment: a } = (await r.json()) as { audio_base64: string; alignment: Timed };
