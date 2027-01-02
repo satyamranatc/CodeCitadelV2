@@ -3,8 +3,7 @@ import { useSyncExternalStore } from "react";
 import { VOICES, type Voice } from "@/lib/career";
 import { DEFAULT_VOICE } from "@/lib/communication";
 
-/** A breath of nothing. Phones only let a page speak through a player that a touch has started once. */
-export const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+export { SILENCE } from "./loudness";
 const KEY = "coach-voice", hear = new Set<() => void>();
 const read = (): Voice => { try { const v = localStorage.getItem(KEY); return v && Object.hasOwn(VOICES, v) ? (v as Voice) : DEFAULT_VOICE; } catch { return DEFAULT_VOICE; } };
 /** The coach someone chose, remembered on this device. */

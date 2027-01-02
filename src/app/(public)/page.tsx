@@ -16,6 +16,7 @@ import { buttonClass, LinkButton } from "@/components/ui";
 import { TRACKS } from "@/lib/data-lab";
 import { TASKS } from "@/lib/design/tasks";
 import { LANGS } from "@/lib/labs";
+import { HERO, OPENING, STEPS } from "@/lib/landing-words";
 import workbook from "@/lib/logic/workbook.json";
 import { isReady, LOOKS, SUBJECTS } from "@/lib/notes";
 import { PATHS } from "@/lib/path";
@@ -24,20 +25,6 @@ import { JsonLd, ORG, PERSON, seo } from "@/lib/seo";
 import { ANDROID_APP, DESCRIPTION, MAC_APP, PRIME_STEP, SITE_NAME, SITE_URL, WINDOWS_APP } from "@/lib/site";
 
 export const metadata: Metadata = seo({ path: "/", plain: true, title: "CodeCitadel by The Prime Step: Learn to Code in Indore", description: "Learn coding with The Prime Step, Indore: live classes, free Python and SQL notes, solved practice problems, code in your browser, and exams with clear feedback." });
-
-/** Said while the page opens: a small block, then threads, then a tree. */
-const OPENING: [title: string, body: string][] = [
-  ["A tree doesn\u2019t bloom in a day.", "Scroll slowly. Good things take their time."],
-  ["A good engineer isn\u2019t built in a day.", "You ask one small question. Then you ask the next one."],
-  ["Both start small, and grow every day.", "A little practice, tied together, becomes something strong."],
-];
-
-/** Told one after another on large screens while the castle's block climbs its stairs. */
-const STEPS: [title: string, body: string][] = [
-  ["Every class is a step up.", "Answer live questions from your phone, and see where you stand before the next topic starts."],
-  ["Practice makes it stick.", "Solve a little every day, right in the browser. What you turn in comes back with a note on what to fix."],
-  ["Then show what you can do.", "Timed exams, simple feedback and a plan for what to learn next, saved in your report card."],
-];
 
 const LIST = new Intl.ListFormat("en");
 const READY = SUBJECTS.filter(isReady), CHAPTERS = READY.reduce((n, s) => n + s.chapters.filter((c) => c.body).length, 0);
@@ -102,7 +89,7 @@ export default function Landing() {
           <span className="rise"><span>Learn to code at</span></span>{" "}
           <span className="rise"><a href={PRIME_STEP} target="_blank" rel="noopener" className="prime-step whitespace-nowrap">The Prime Step</a></span>
         </h1>
-        <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">CodeCitadel is the institute&rsquo;s classroom online: live classes, courses you can play with, practice in the browser, and feedback that shows you what to learn next.</p>
+        <p className="mt-6 max-w-[46ch] text-lg text-muted sm:text-xl">{HERO[1]}</p>
         <div className="mt-8 grid gap-3 sm:flex">
           <LinkButton href="/login?as=student" className="min-h-13! px-6! text-lg">Start learning</LinkButton>
           <a href="#tour" className={buttonClass("secondary", "md", "min-h-13! px-6! text-lg")}>See how it works</a>
