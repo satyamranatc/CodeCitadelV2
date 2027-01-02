@@ -11,7 +11,7 @@ import { pausePosting, removeMember } from "@/server/actions/community";
 import { pickRole } from "@/server/actions/account";
 import { removeFromGroup } from "@/server/actions/groups";
 import { createClass, deleteClasswork, deleteLecture, postAnnouncement, saveClasswork, saveLecture, updateClass } from "@/server/actions/classes";
-import { addTeacher, removeTeacher, saveCertificate, setCertificateStatus } from "@/server/actions/office";
+import { addTeacher, removeTeacher, saveCertificate, setCertificateStatus, setUserRole } from "@/server/actions/office";
 import { subjectOf } from "@/server/classes";
 import { profile } from "@/server/community";
 import { reachable } from "@/server/messages";
@@ -123,6 +123,16 @@ test("only the admin gives and takes back a teacher account", async () => {
   const listed = await make("teacher", boss); expect((await as(admin, () => removeTeacher({ id: listed.id }))).ok).toBe(false); expect((await as(admin, () => add(boss))).ok).toBe(false);
   const asked = await make("teacher", undefined, false); expect((await as(admin, () => removeTeacher({ id: asked.id }))).ok).toBe(true);
   expect(await User.findById(asked.id).lean()).toMatchObject({ role: "student" });
+});
+test("The Architect can make a learner an educator from their account, and the email is checked like everywhere else", async () => {
+  const now = async () => User.findById(asha.id).select("role isApproved addedAsTeacher").lean<{ role: Role; isApproved: boolean; addedAsTeacher?: Date }>();
+  for (const u of [teacher, asha, await make("management")]) await as(u, () => setUserRole({ id: asha.id, role: "teacher" }).catch(() => null));
+  expect((await now())!.role).toBe("student");
+  expect(await as(admin, () => setUserRole({ id: asha.id, role: "teacher" }))).toMatchObject({ ok: true });
+  // `addedAsTeacher` is what keeps the account shut until the email is confirmed.
+  expect(await now()).toMatchObject({ role: "teacher", isApproved: true, addedAsTeacher: expect.any(Date) });
+  await as(admin, () => setUserRole({ id: asha.id, role: "student" }));
+  expect((await now())!.addedAsTeacher).toBeUndefined();
 });
 test("nobody can make themselves a teacher", async () => {
   const u = await make("student"); await User.updateOne({ _id: u.id }, { role: null }); me = u;

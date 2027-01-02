@@ -2,8 +2,10 @@ import "server-only";
 import { addDays, atNoon, clock, slotsOn, weekdayOf, WEEKDAYS, type Slot } from "@/lib/attendance";
 import { dayKey, dayParts, plural } from "@/lib/format";
 import { COUNTS } from "@/lib/labs";
+import { Attempt, AttemptArchive } from "@/lib/models";
 import type { ReadyUser } from "@/lib/session";
 import { myAttendanceIn, type TodayClass } from "./attendance";
+import { classesOf } from "./once";
 import type { studentHome } from "./dashboard";
 import { labDays } from "./labs";
 
@@ -61,6 +63,15 @@ export function monthOf(today: string, marks: { day: string; came: boolean }[], 
   return [...Array.from({ length: blank }, () => null), ...days];
 }
 
+/** One block of the citadel for each class attended, exam finished and day of coding. */
+const blocksFrom = (attended: number, finished: number, days: { seconds: number }[]) => attended + finished + days.filter((d) => d.seconds >= COUNTS).length;
+/** The same number by itself, for the moment an exam adds one. Only counts are read, because a whole class opens its exam at once. */
+export async function blocksOf(userId: string) {
+  const own = { studentId: userId, status: { $ne: "in-progress" as const } }, classes = (await classesOf(userId)).filter((b) => !b.archivedAt);
+  const [days, came, now, before] = await Promise.all([labDays(userId), myAttendanceIn(classes.slice(0, 12).map((b) => String(b._id)), userId), Attempt.countDocuments(own), AttemptArchive.countDocuments(own)]);
+  return blocksFrom(came.reduce((n, a) => n + a.attended, 0), now + before, days);
+}
+
 export async function studentBoard(user: ReadyUser, home: Home, now: TodayClass[]) {
   const { classes, todo, upcoming, week, finished } = home, today = dayKey(new Date()), time = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(11, 16);
   const [days, came] = await Promise.all([labDays(user.id), myAttendanceIn(classes.slice(0, 12).map((c) => c.id), user.id)]);
@@ -73,7 +84,7 @@ export async function studentBoard(user: ReadyUser, home: Home, now: TodayClass[
     ...upcoming.map(({ exam: e }) => ({ href: `/exams/${e._id}`, title: e.title, kind: e.kind === "quiz" ? "Quiz" : "Exam", what: "opens", at: e.startDate, urgent: "" })),
   ];
   return {
-    next, blocks: attended + finished + days.filter((d) => d.seconds >= COUNTS).length,
+    next, blocks: blocksFrom(attended, finished, days),
     courses: courses.sort((a, b) => Number(b.live) - Number(a.live) || Number(b.meets?.today ?? false) - Number(a.meets?.today ?? false)).slice(0, 5),
     coding: { before: sum(13), days: Array.from({ length: 7 }, (_, i) => { const day = addDays(today, i - 6); return { day, at: atNoon(day), seconds: seconds.get(day) ?? 0 }; }) },
     month: { title: `${new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date())}`, days: monthOf(today, came.flatMap((a) => a.days.filter((d) => d.mark).map((d) => ({ day: d.day, came: d.mark !== "absent" }))), week.map((w) => ({ at: w.at, text: `${w.title}, ${w.what.toLowerCase()}` }))) },

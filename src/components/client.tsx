@@ -163,7 +163,7 @@ export function CodeInput({ value, onChange, className, ...p }: Omit<ComponentPr
 }
 
 /** Edits a short list of links: Drive files, repos, videos. */
-export function LinkFields({ value, onChange }: { value: { label: string; url: string }[]; onChange: (v: { label: string; url: string }[]) => void }) {
+export function LinkFields({ value, onChange, most = 10 }: { value: { label: string; url: string }[]; onChange: (v: { label: string; url: string }[]) => void; most?: number }) {
   const set = (i: number, patch: object) => onChange(value.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   return (
     <div>
@@ -175,7 +175,7 @@ export function LinkFields({ value, onChange }: { value: { label: string; url: s
           <button type="button" aria-label={`Remove link ${i + 1}`} className="grid w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken" onClick={() => onChange(value.filter((_, j) => j !== i))}><X className="size-4" /></button>
         </div>
       ))}
-      {value.length < 10 && <Button variant="quiet" size="sm" onClick={() => onChange([...value, { label: "", url: "" }])}>Add a link</Button>}
+      {value.length < most && <Button variant="quiet" size="sm" onClick={() => onChange([...value, { label: "", url: "" }])}>Add a link</Button>}
     </div>
   );
 }

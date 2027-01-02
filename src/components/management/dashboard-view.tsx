@@ -17,7 +17,7 @@ const EVENT_ICON = { class: Video, attendance: CalendarClock, exam: ClipboardLis
 const FEW = 6;
 
 /** Management's home. First what needs somebody today, then how the institute is doing, then the classes, teachers and subjects behind it. Every number is said once. */
-export function ManagerDashboardView({ data, name, news, greetingText, extraParams }: { data: Data; name: string; /** The story of the hour also lends the big card its colours. */ news: HourlyNews | null; greetingText: string; extraParams?: Record<string, string | undefined> }) {
+export function ManagerDashboardView({ data, name, news, letters, greetingText, extraParams }: { data: Data; name: string; /** Complaints and suggestions that wait for an answer. */ letters: number; /** The story of the hour also lends the big card its colours. */ news: HourlyNews | null; greetingText: string; extraParams?: Record<string, string | undefined> }) {
   const { kpis: k, todayStats: t, examsPeriod, subjectInsights, trends, classrooms, teachers, attentionStudents, recentActivity, days } = data;
   const need = k.studentsRequiringAttention, people = `/management/students?days=${days}&status=needs_attention`, exam = (subject: string) => `/management/exams?subject=${encodeURIComponent(subject)}`;
   const loved = subjectInsights.mostLoved[0], lowest = subjectInsights.lowestScoring[0];
@@ -48,6 +48,7 @@ export function ManagerDashboardView({ data, name, news, greetingText, extraPara
         <Hero next={next} vibe={news ? vibeForNews(news.story) : null}><dl className="flex w-full flex-wrap gap-x-8 gap-y-4 text-left @max-xl:pb-5 @xl:flex-col @xl:border-l @xl:border-white/25 @xl:pl-7">{today.map(([n, what, how]) => <div key={what} className="flex flex-col-reverse"><dt>{what}{how && <span className="num block text-sm opacity-90">{how}</span>}</dt><dd className="num text-3xl font-semibold [font-stretch:112%]">{n}</dd></div>)}</dl></Hero>
         <NewsOfTheHour item={news} />
       </div>
+      {letters > 0 && <List className="mt-5"><Row href="/desk/inbox" lead={<span className="num grid size-11 shrink-0 place-items-center rounded-xl bg-warn-soft text-lg font-semibold text-warn">{letters}</span>} title="Complaints and suggestions" sub={`${letters === 1 ? "A student waits" : "Students wait"} for an answer`} /></List>}
       <AethriaDesk name={name} className="mt-5" />
       <Stats className="mt-5" items={stats} />
 

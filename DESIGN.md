@@ -5,7 +5,7 @@ One rule behind all of it: **a calm, white classroom with one friendly face in i
 ## The balance
 - One character at the top of a page (`PageHeader art={<RoadArt …>}`), and one in an empty space (`Empty`). Never a crowd, and never beside marks, warnings or money. Aethria is the one who walks about, and there is only ever one of her: while she is out, her seat on Home (`AethriaDesk`) is empty.
 - Characters come only from `RoadArt` and `Buddy`. Both look at the pointer by themselves (`eyes.tsx`). To make a new drawing do the same, give its `svg` the class `looks` and its face the class `face`.
-- Exams stay plain and still.
+- Exams stay plain. While the clock runs, nothing moves but small answers to what the student does.
 
 ## Pieces to use, never to redraw
 | Need | Use |
@@ -31,7 +31,9 @@ One rule behind all of it: **a calm, white classroom with one friendly face in i
 - What floats leaves the way it came, a little faster: `sheet` for the box, `veil` for the dark behind it. Wrap the words in `Still`, so they don't change while it leaves.
 - Every character has one trick that suits its page: the rocket lifts off, the dice roll, the robot waves. It plays once when the page is first opened, and when someone points at it or taps it. A new drawing names its moving parts in `roadmap-art.tsx` and gets its trick in `tricks.css`. A part that is only seen during the trick has `opacity="0"` in the drawing.
 - What a person just did gets a small answer: `Sparks` round a heart or a full score, `stamp` for a tick, `ribbon` for a save, `plane` for a sent message. Only at the moment it happens, never when the page is opened again.
-- An exam stays still. No character plays by itself on a page with marks, and a failed test gets no show.
+- An exam has its moments before the clock starts and after it is handed in, never in between. They take no time from the student: the paper unfolds before the questions are asked for, and the block lands while the result is being fetched. Coming back to an exam that is running shows none of it.
+- While the clock runs there is only a tick drawn on the chosen answer, a square that fills up, and one soft beat of the clock at five minutes and at one.
+- No character plays by itself on a page with marks, and a failed test gets no show. Blossom falls for a pass, once, right after handing in.
 - A block earned for the citadel falls once, in gold. Keep gold landings for things a student really earned.
 - Everything also works with less motion turned on, and on paper.
 

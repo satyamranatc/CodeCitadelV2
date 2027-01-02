@@ -12,12 +12,16 @@ import { Ask } from "./ask";
 import { CodeView } from "./code-view";
 import { Modal } from "./client";
 import { ExamLab, startOf } from "./exam-lab";
+import { Folded, HandedIn, markHandedIn, settled, Tick, Unfold, UNFOLDS_MS, type Built } from "./exam-moments";
 import { Gate } from "./gate";
 import { Button, buttonClass, cx } from "./ui";
 import { useProctor } from "./use-proctor";
 
 type Patch = { selected?: string | null; code?: string; marked?: boolean };
 type Reply = { state: "ok"; deadline: number; serverNow: number; violations: number; leaves?: number; notices: { id: string; text: string }[] } | { state: "submitted"; reason: string } | { state: "moved" };
+
+/** Was something answered? Code counts as soon as there is any. */
+const answeredOne = (x: Paper["questions"][number]) => (x.practical ? Boolean(x.answerCode?.trim()) : Boolean(x.selected));
 
 /** Per tab, so a second tab or phone counts as another device, but a reload does not. */
 function deviceId() {
@@ -34,46 +38,56 @@ const unsaved = {
 /** In full screen, Chrome and Edge then let Escape reach the page, so one wrong key isn't counted as leaving. Holding Escape still leaves. */
 const enterFullscreen = () => document.documentElement.requestFullscreen?.().then(() => (navigator as { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard?.lock?.(["Escape"])).catch(() => {});
 
-export function ExamRoom({ examId, title, minutes, monitored, resuming, word = "exam" }: { examId: string; title: string; minutes: number; monitored: boolean; resuming: boolean; word?: "exam" | "quiz" }) {
+export function ExamRoom({ examId, title, minutes, monitored, resuming, word = "exam", built }: { examId: string; title: string; minutes: number; monitored: boolean; resuming: boolean; word?: "exam" | "quiz"; /** Their citadel before this exam, for those who have one. */ built: Built | null }) {
   const [paper, setPaper] = useState<Paper | null>(null), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
-  if (paper) return <Room paper={paper} word={word} />;
+  const folded = useRef<HTMLDivElement>(null), [sheet, setSheet] = useState<{ from: DOMRect; turn: "open" | "away" | "back" } | null>(null);
+  const leave = (turn: "away" | "back") => { setSheet((s) => s && { ...s, turn }); setTimeout(() => setSheet(null), 400); };
   async function start() {
     setBusy(true); setProblem("");
-    if (monitored) enterFullscreen(); // must happen inside the click, before any await
+    const full = monitored ? enterFullscreen() : undefined; // must happen inside the click, before any await
+    // The clock starts when the questions are asked for, so the paper unfolds first. Someone coming back has a clock that runs already, and waits for nothing.
+    if (!resuming) {
+      await settled(full);
+      const from = folded.current?.getBoundingClientRect();
+      if (from && !matchMedia("(prefers-reduced-motion: reduce)").matches) { setSheet({ from, turn: "open" }); await new Promise((r) => setTimeout(r, UNFOLDS_MS)); }
+    }
     try {
       const device = deviceId(), r = await beginAttempt({ examId, deviceId: device });
-      if (!r.ok || !r.data) { setProblem(r.message ?? "The exam couldn't start. Try again."); if (document.fullscreenElement) document.exitFullscreen(); }
+      if (!r.ok || !r.data) { leave("back"); setProblem(r.message ?? "The exam couldn't start. Try again."); if (document.fullscreenElement) document.exitFullscreen(); }
       else {
         // Answers typed while offline in an earlier load of this page are newer than the server's copy.
         const kept = unsaved.read(r.data.attemptId);
-        setPaper({ ...r.data, questions: r.data.questions.map((q) => { const p = kept[q.id]; return p ? { ...q, selected: p.selected !== undefined ? p.selected : q.selected, answerCode: p.code ?? q.answerCode, marked: p.marked ?? q.marked } : q; }) });
+        setPaper({ ...r.data, questions: r.data.questions.map((q) => { const p = kept[q.id]; return p ? { ...q, selected: p.selected !== undefined ? p.selected : q.selected, answerCode: p.code ?? q.answerCode, marked: p.marked ?? q.marked } : q; }) }); leave("away");
       }
-    } catch { setProblem("Couldn't reach the server. Check your connection and try again."); }
+    } catch { leave("back"); setProblem("Couldn't reach the server. Check your connection and try again."); }
     setBusy(false);
   }
+  const opening = sheet && <Unfold from={sheet.from} turn={sheet.turn} />;
+  if (paper) return <><Room paper={paper} word={word} built={built} />{opening}</>;
   return (
-    <Gate title={title}>
+    <><Gate title={title} art={resuming ? undefined : <Folded ref={folded} />}>
       <p className="mt-3 text-muted">{resuming ? "Your timer is already running. Your saved answers are waiting." : `Your ${minutes} minutes start when you press the button.`} {monitored && `The exam opens in full screen. You get a warning each time you leave, and leaving more than ${MAX_LEAVES} times ends it.`}</p>
       {problem && <p role="alert" className="mt-5 rounded-lg bg-danger-soft p-4 text-danger">{problem}</p>}
       <div className="mt-8 flex gap-3 max-sm:*:flex-1"><Button onClick={start} disabled={busy}>{busy ? "Opening" : `${resuming ? "Continue" : "Start"} ${word}`}</Button><Link href={`/exams/${examId}`} className={buttonClass("secondary")}>Go back</Link></div>
-    </Gate>
+    </Gate>{opening}</>
   );
 }
 
-function Room({ paper, word }: { paper: Paper; word: string }) {
+function Room({ paper, word, built }: { paper: Paper; word: string; built: Built | null }) {
   const router = useRouter();
   const [questions, setQuestions] = useState(paper.questions), first = Math.max(0, paper.questions.findIndex((x) => !x.practical)), [index, setIndex] = useState(first);
   const [save, setSave] = useState<"saved" | "saving" | "offline">("saved");
   const [end, setEnd] = useState<null | "submitting" | { reason: string } | "moved">(null);
   const [violations, setViolations] = useState(paper.violations), [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const clock = useRef({ deadline: paper.deadline, offset: 0 }), [left, setLeft] = useState(paper.deadline - paper.serverNow);
-  const [way, setWay] = useState(1), [asking, setAsking] = useState(false);
+  const [way, setWay] = useState(1), [asking, setAsking] = useState(false), [picked, setPicked] = useState(""), [had] = useState(left);
   const gone = useRef({ count: paper.leaves, at: 0 }), [warned, setWarned] = useState(0), spot = useRef<Record<string, number>>({});
   const net = useRef({ dirty: {} as Record<string, Patch>, signals: [] as { type: Signal; at: number; durationMs: number; detail: string }[], sending: false, again: false, failed: false, sentAt: 0, index: first, ended: false, seen: new Set<string>(), timer: undefined as ReturnType<typeof setTimeout> | undefined });
 
   const finish = useCallback((reason: string) => {
     net.current.ended = true; unsaved.write(paper.attemptId, {});
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (reason === "student" || reason === "time") markHandedIn(paper.attemptId);
     setEnd({ reason });
   }, [paper.attemptId]);
 
@@ -168,16 +182,19 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
     window.addEventListener("beforeunload", warn);
     return () => { clearInterval(t); window.removeEventListener("beforeunload", warn); };
   }, [active, submit]);
+  // An exam the student finished, or wrote until the time was up, adds a block to their citadel. One that was ended for them gets no show.
+  const show = Boolean(built && end && typeof end === "object" && (end.reason === "student" || end.reason === "time"));
   // Straight to the result. If that takes unusually long, the button is there to press.
-  useEffect(() => { if (end && typeof end === "object" && end.reason !== "left") router.replace(`/attempts/${paper.attemptId}`); }, [end, router, paper.attemptId]);
+  useEffect(() => { if (!show && end && typeof end === "object" && end.reason !== "left") router.replace(`/attempts/${paper.attemptId}`); }, [end, show, router, paper.attemptId]);
 
   if (end === "moved") return <Gate title="This exam is open somewhere else"><p className="mt-3 text-muted">You opened it on another device or tab, so this one has stopped saving. Your teacher can see this.</p><Button className="mt-8 self-start" onClick={() => location.reload()}>Use this device instead</Button></Gate>;
   if (end && typeof end === "object" && end.reason === "left") return <Gate title={`Your ${word} has ended`}><p className="mt-3 text-muted">You left it more than {MAX_LEAVES} times. The answers you had saved were handed in, and your teacher can see what happened.</p><a href={`/attempts/${paper.attemptId}`} className={cx(buttonClass(), "mt-8 self-start")}>See your result</a></Gate>;
+  if (show) return <HandedIn answers={questions.map(answeredOne)} built={built!} href={`/attempts/${paper.attemptId}`} late={left <= 0} />;
   if (end && typeof end === "object") return (
     <main className="grid min-h-dvh place-items-center px-4 text-center"><div role="status" className="animate-[pop_260ms_ease-out]"><span className="mx-auto grid size-20 place-items-center rounded-full bg-brand-soft text-brand"><CheckIcon filled className="size-11 animate-[burst_420ms_ease-out]" /></span><h1 className="mt-6 text-2xl">Submitted</h1><p className="mt-1.5 text-muted">Opening your result</p><a href={`/attempts/${paper.attemptId}`} className="mt-6 inline-flex min-h-11 animate-[fade_300ms_4s_backwards] items-center font-medium text-brand-strong underline">Open it now</a></div></main>
   );
 
-  const q = questions[index]!, done = (x: typeof q) => (x.practical ? Boolean(x.answerCode?.trim()) : Boolean(x.selected));
+  const q = questions[index]!, done = answeredOne;
   const mustReturn = strict && !full;
   // Choosing an answer and writing code are two kinds of work, so a paper with both gets a tab for each. A paper with one kind has no tabs.
   const groups = [false, true].map((practical) => ({ practical, name: practical ? "Coding" : "MCQ", at: questions.flatMap((x, i) => (x.practical === practical ? [i] : [])) })).filter((g) => g.at.length), group = groups.find((g) => g.practical === q.practical)!, nth = group.at.indexOf(index), other = groups.find((g) => g !== group), after = groups[groups.indexOf(group) + 1];
@@ -198,9 +215,9 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
     setSave((s) => (s === "offline" ? s : "saving"));
     soon(patch.code !== undefined ? 3000 : 1200);
   }
-  const go = (i: number) => { if (i < 0 || i >= questions.length || i === index) return; setWay(i > index ? 1 : -1); spot.current[String(q.practical)] = index; net.current.index = i; setIndex(i); window.scrollTo({ top: 0 }); };
+  const go = (i: number) => { if (i < 0 || i >= questions.length || i === index) return; setPicked(""); setWay(i > index ? 1 : -1); spot.current[String(q.practical)] = index; net.current.index = i; setIndex(i); window.scrollTo({ top: 0 }); };
   const step = (by: number) => { const to = group.at[nth + by]; if (to !== undefined) go(to); }, open = (g: (typeof groups)[number]) => go(spot.current[String(g.practical)] ?? g.at[0]!);
-  const ended = nth === group.at.length - 1, last = ended && !after, pick = (id: string) => change({ selected: q.selected === id ? null : id });
+  const ended = nth === group.at.length - 1, last = ended && !after, pick = (id: string) => { setPicked(q.selected === id ? "" : `${q.id}${id}`); change({ selected: q.selected === id ? null : id }); };
   // Letters or numbers choose, arrows move. Not while typing code, and not while a dialog is open.
   const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || asking || warned > 0 || mustReturn || !active || (e.target as HTMLElement).closest("textarea, input, select, [role=tab]")) return;
@@ -210,8 +227,9 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
   };
   // A press is needed to open full screen, and this is one.
   const back = () => { setWarned(0); if (!document.fullscreenElement) void enterFullscreen(); };
-  const low = left < 5 * 60_000;
-  const palette = (then?: () => void) => <ol className="mt-4 grid grid-cols-6 gap-2.5 lg:grid-cols-5 lg:gap-2">{group.at.map((i, k) => [questions[i]!, i, k] as const).map(([x, i, k]) => <li key={x.id}><button onClick={() => { go(i); then?.(); }} aria-current={i === index ? "step" : undefined} aria-label={`Question ${k + 1}, ${done(x) ? "answered" : "not answered"}${x.marked ? ", marked to check" : ""}`} className={cx("num relative grid aspect-square w-full place-items-center rounded-lg font-medium transition-[background-color,color,scale,box-shadow] duration-200 hover:scale-105 active:scale-95", done(x) ? "bg-brand text-on-brand" : "bg-sunken text-ink", i === index && "ring-2 ring-ink ring-offset-2 ring-offset-surface")}>{k + 1}{x.marked && <span className="absolute -top-1 -right-1 size-3 animate-[burst_320ms_ease-out] rounded-full border-2 border-surface bg-gold-mark" />}</button></li>)}</ol>;
+  // One soft beat when each of these moments comes, and none when the exam was that short to begin with.
+  const low = left < 5 * 60_000, beat = left < 60_000 ? had >= 60_000 && "clock-one" : low && had >= 5 * 60_000 && "clock-five";
+  const palette = (then?: () => void) => <ol className="mt-4 grid grid-cols-6 gap-2.5 lg:grid-cols-5 lg:gap-2">{group.at.map((i, k) => [questions[i]!, i, k] as const).map(([x, i, k]) => <li key={x.id}><button onClick={() => { go(i); then?.(); }} aria-current={i === index ? "step" : undefined} data-done={done(x) ? "" : undefined} aria-label={`Question ${k + 1}, ${done(x) ? "answered" : "not answered"}${x.marked ? ", marked to check" : ""}`} className={cx("num relative isolate grid aspect-square w-full place-items-center rounded-lg bg-sunken font-medium transition-[color,scale,box-shadow] duration-200 hover:scale-105 active:scale-95", done(x) ? "text-on-brand" : "text-ink", i === index && "ring-2 ring-ink ring-offset-2 ring-offset-surface")}><span aria-hidden className="square-fill" />{k + 1}{x.marked && <span className="absolute -top-1 -right-1 size-3 animate-[burst_320ms_ease-out] rounded-full border-2 border-surface bg-gold-mark" />}</button></li>)}</ol>;
   const watched = paper.monitoring !== "off" && <p className="mt-5 border-t border-line pt-4 text-sm text-muted">{violations ? `${plural(violations, "alert")} recorded${strict && paper.violationLimit ? `. The exam is submitted at ${paper.violationLimit}.` : "."}` : "Monitoring is on. No alerts so far."}</p>;
 
   return (
@@ -220,7 +238,7 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
         <div className={cx("mx-auto flex items-center gap-2.5 px-4 py-2 sm:gap-4 sm:px-8 sm:py-2.5", q.practical ? "max-w-[110rem]" : "max-w-6xl")}>
           <div className="min-w-0 flex-1"><h1 className="truncate text-[0.9375rem]! leading-snug sm:text-lg!">{paper.title}</h1>
             <p className="flex items-center gap-1.5 text-sm text-muted" role="status">{save === "saved" ? <><CheckIcon className="size-4 text-brand" />Saved</> : save === "saving" ? <><RefreshCw className="size-4" />Saving</> : <span className="flex items-center gap-1.5 text-warn"><CloudOff className="size-4" />Offline, answers kept here</span>}</p></div>
-          <p className={cx("num rounded-xl px-2 py-1 text-xl font-semibold transition-colors duration-500 [font-stretch:110%] sm:px-3 sm:text-2xl", low && "bg-danger-soft text-danger")} aria-label="Time left">{fmtClock(left)}</p>
+          <p className={cx("num rounded-xl px-2 py-1 text-xl font-semibold transition-colors duration-500 [font-stretch:110%] sm:px-3 sm:text-2xl", low && "bg-danger-soft text-danger", beat)} aria-label="Time left">{fmtClock(left)}</p>
           <span className="sr-only" aria-live="assertive">{low && left > 4.9 * 60_000 ? "Five minutes left" : left < 60_000 && left > 55_000 ? "One minute left" : ""}</span>
           <Modal title={`Submit your ${word}?`} open={asking} onOpenChange={setAsking} trigger={<Button disabled={end === "submitting"} className={cx(!last && answered < questions.length && "max-lg:border-line! max-lg:bg-surface! max-lg:text-brand-strong!", "max-sm:px-3.5!")}>{end === "submitting" ? "Submitting" : "Submit"}</Button>}>{(close) => <><p>{groups.length > 1 ? groups.map((g) => `${g.name}: ${g.at.filter((i) => done(questions[i]!)).length} of ${g.at.length} answered.`).join(" ") : <>You&rsquo;ve answered {answered} of {plural(questions.length, "question")}.</>}{flagged > 0 && ` ${plural(flagged, "question is", "questions are")} marked to check again.`}</p><p className="mt-1 text-muted">You can&rsquo;t change your answers after this.</p><div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={close}>Keep working</Button><Button onClick={() => { close(); void submit(); }}>Submit {word}</Button></div></>}</Modal>
         </div>
@@ -244,7 +262,7 @@ function Room({ paper, word }: { paper: Paper; word: string }) {
               {q.practical ? (
                 <div className="mt-4 min-h-0 lg:mt-0"><ExamLab language={paper.language} value={q.answerCode ?? startOf(paper.language, q.code ?? "")} starter={startOf(paper.language, q.code ?? "")} samples={q.samples} hidden={q.hidden} onChange={(code) => change({ code })} /></div>
               ) : (
-                <div role="radiogroup" aria-label="Options" className="mt-4 space-y-2.5 sm:mt-7 sm:space-y-3">{q.options.map((o, i) => { const on = q.selected === o.id; return <button key={o.id} role="radio" aria-checked={on} onClick={() => pick(o.id)} className={cx("group flex min-h-15 w-full items-center gap-3.5 rounded-2xl border-2 px-3.5 py-2.5 text-left text-base leading-snug sm:min-h-16 sm:gap-4 sm:px-4 sm:py-3 sm:text-lg transition-[background-color,border-color,translate,scale] duration-200 active:scale-[0.985]", on ? "border-brand bg-brand-soft" : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand-mid")}><span className={cx("grid size-9 shrink-0 place-items-center rounded-xl font-semibold sm:size-10 transition-colors duration-200", on ? "bg-brand text-on-brand" : "bg-sunken text-muted group-hover:bg-brand-soft group-hover:text-brand-strong")}>{"ABCDEFGH"[i]}</span><span className="min-w-0 flex-1 break-words">{o.text}</span>{on && <CheckIcon filled className="size-7 shrink-0 animate-[burst_320ms_ease-out] text-brand" />}</button>; })}</div>
+                <div role="radiogroup" aria-label="Options" className="mt-4 space-y-2.5 sm:mt-7 sm:space-y-3">{q.options.map((o, i) => { const on = q.selected === o.id; return <button key={o.id} role="radio" aria-checked={on} onClick={() => pick(o.id)} className={cx("group flex min-h-15 w-full items-center gap-3.5 rounded-2xl border-2 px-3.5 py-2.5 text-left text-base leading-snug sm:min-h-16 sm:gap-4 sm:px-4 sm:py-3 sm:text-lg transition-[background-color,border-color,translate,scale] duration-200 active:scale-[0.985]", on ? "border-brand bg-brand-soft" : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand-mid")}><span className={cx("grid size-9 shrink-0 place-items-center rounded-xl font-semibold sm:size-10 transition-colors duration-200", on ? "bg-brand text-on-brand" : "bg-sunken text-muted group-hover:bg-brand-soft group-hover:text-brand-strong")}>{"ABCDEFGH"[i]}</span><span className="min-w-0 flex-1 break-words">{o.text}</span>{on && <Tick fresh={picked === `${q.id}${o.id}`} />}</button>; })}</div>
               )}
             </div>
           </div>

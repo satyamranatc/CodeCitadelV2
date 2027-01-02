@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { AethriaDesk } from "@/components/aethria-desk";
 import { JoinClass, NewClass } from "@/components/class-forms";
+import { BulletinBoard } from "@/components/bulletins";
 import { ClassList } from "@/components/class-list";
 import { Feed } from "@/components/community";
 import { greeting, TodayCount, Week } from "@/components/home";
@@ -25,6 +26,7 @@ import { isLearnerRole, isManagementRole } from "@/lib/rbac";
 import { requirePageUser, type ReadyUser } from "@/lib/session";
 import { subjectOptions, teacherOptions } from "@/server/classes";
 import { missing, today } from "@/server/attendance";
+import { bulletinsFor } from "@/server/bulletins";
 import { around, feed, inExam } from "@/server/community";
 import { studentHome, teacherHome } from "@/server/dashboard";
 import { insightsFor, studentCards } from "@/server/home";
@@ -62,7 +64,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
 async function StudentHome({ user }: { user: ReadyUser }) {
   // The community part doesn't need the classes, so all sections load side by side.
-  const [[closed, first, member], [home, board, cards, praises], hourlyNews, noClass] = await Promise.all([
+  const [[closed, first, member], [home, board, cards, praises], hourlyNews, noClass, bulletins] = await Promise.all([
     inExam(user).then((closed) => Promise.all([closed, closed ? { posts: [], next: null } : feed(user, { tab: "all" }), closed ? null : around(user)] as const)),
     studentHome(user).then((home) => Promise.all([
       home,
@@ -72,6 +74,8 @@ async function StudentHome({ user }: { user: ReadyUser }) {
     ] as const)),
     newsOfTheHour(),
     needsClass(user),
+    // Without the announcements a home page is still a home page.
+    bulletinsFor(user).catch((e) => { console.error("[bulletins]", e); return []; }),
   ]), { classes, marked } = home;
   after(() => maybeRefreshHourlyNews());
   const marks = marked.length ? { average: marked.reduce((n, r) => n + r.attempt.percentage, 0) / marked.length, of: marked.length } : null;
@@ -82,6 +86,7 @@ async function StudentHome({ user }: { user: ReadyUser }) {
   return (
     <>
       <PageHeader title={greeting(user.name)} lead={`${board.day}. ${board.lead}`}>{classes.length > 0 && <JoinClass variant="secondary" />}</PageHeader>
+      <BulletinBoard items={bulletins} className="mb-5" />
       <RollHome live={classes.some((c) => c.live)} />
       <div className={side}>
         {classes.length === 0 ? <Empty title="Join your first class" action={<JoinClass />}>Ask your teacher for the six-character class code.</Empty> : <NextStep next={board.next} blocks={board.blocks} seen={seen} me={user.id} vibe={hourlyNews ? vibeForNews(hourlyNews.story) : null} />}
@@ -120,7 +125,7 @@ async function StaffHome({ user }: { user: ReadyUser }) {
   const care = [...away.map((s) => ({ key: `a${s.classId}${s.student}`, href: `/classes/${s.classId}/attendance`, name: s.name, photo: s.photo, sub: s.className, why: `Missed ${s.missed} in a row` })), ...n.help.map((s) => ({ key: `h${s.id}`, href: `/attempts/${s.attemptId}`, name: s.name, photo: s.photo, sub: `${plural(s.count, "exam")} in 30 days`, why: `${s.average}% average` }))];
   const stats: [string, string | number, string][] = [["Students", students, "/students"], ["Classes", classes.length, "/classes"], ["Exams taken, 30 days", n.taken, "/exams"], ["Average score", n.average === null ? "None yet" : `${n.average}%`, "/exams"]];
   const add = admin && <NewClass subjects={subjects} teachers={teachers} me={user.id} plans={readyPlans} />;
-  const job = (r: (typeof pile)[number]) => <Row key={r.href} href={r.href} lead={<span className="num grid size-11 shrink-0 place-items-center rounded-xl bg-warn-soft text-lg font-semibold text-warn">{r.count}</span>} title={r.title} sub={/^\/(admin|community)/.test(r.href) ? "waiting" : "to mark"} />;
+  const job = (r: (typeof pile)[number]) => <Row key={r.href} href={r.href} lead={<span className="num grid size-11 shrink-0 place-items-center rounded-xl bg-warn-soft text-lg font-semibold text-warn">{r.count}</span>} title={r.title} sub={/^\/(admin|community|desk)/.test(r.href) ? "waiting" : "to mark"} />;
   const none = (text: string) => <p className="text-muted">{text}</p>, two = "grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]";
   return (
     <>

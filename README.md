@@ -231,6 +231,28 @@ A teacher posts from the class's Stream, and every announcement goes through `sr
 - **On time** is the job of Vercel Queues (the `functions` part of `vercel.json`; nothing to set up). If it fails, any open page and the daily job send what is due. On your own computer there is no queue, so a page has to be open. A Class time announcement more than 6 hours late is cancelled instead, and the teacher sees why.
 - After the first deploy run `npm run db:indexes`.
 
+## Announcements for every student
+
+The student desk, `/desk/announcements`. Teachers, management and The Architect write one, and every student sees it at the top of Home. This is not the same as a class announcement: in the code it is called a bulletin, so the two never mix (`src/lib/bulletins.ts`, `src/server/bulletins.ts`, `src/server/actions/bulletins.ts`).
+
+- **When it shows**: from a start until an end, given as a number of days or as a date. Nothing runs at that minute. Home asks each time whether it shows now, so it can't get stuck and needs no timer.
+- **Got it** folds it into one line and counts as read. "Show it as new again" starts that count over.
+- **Who can change it**: a teacher only their own, management and The Architect all of them.
+- **Photos** go to Cloudinary, or into the database if it isn't set up (at most 40). One that was added but never used is deleted after a day.
+- It shows on the website only. Nothing is sent by email, Telegram, call or push.
+
+## Complaints, suggestions and feedback
+
+A student writes from **Suggestion box** (`/suggestions`), and only people with `letters:manage`, which is management and The Architect, can read it at `/desk/inbox`. In the code one of them is called a letter (`src/lib/letters.ts`, `src/server/letters.ts`, `src/server/actions/letters.ts`).
+
+- **States**: sent, seen (the moment the office opens it), in progress, solved, closed. Closing needs a reason. Writing back on a solved one opens it again.
+- **Waiting for us** is what is new, and what a student added to after the last answer. Behaviour and safety always comes first, and is the only topic that sends the office a push.
+- What was written never stands in a push, and a student writing one shows as "Home" in who is online.
+- **Writing help** (`src/server/letter-help.ts`) has three buttons and one short prompt for the small Groq model: about 450 tokens in and 250 out each time. It runs only when pressed, 20 times a day at most, and never sends anything. If the AI changes a number or a link, its text is thrown away.
+- Only The Architect can delete one, and that is written down in the activity log.
+
+`npm run db:indexes` once after the first deploy.
+
 ## Student home, report card and photos
 
 `src/server/student-home.ts` picks the one next step, the month and the week for `/dashboard`. The small citadel (`src/lib/citadel.ts`) gains a block for each class attended, exam finished and coding day. Medals and topic levels on `/results` are in `src/lib/report-core.ts`. Photos come from Google sign-in only (`src/lib/photo.ts`) and are kept in `users.photo`, apart from the original site's `profileImage`; everyone else has initials.
@@ -274,11 +296,14 @@ A teacher adds classwork of the kind "Coding problem": a language, tests (input 
 
 **The living tree.** The wind and the swing of each branch are plain sums in `src/lib/cherry-tree.ts`, drawn by `src/components/cherry-tree.ts`. `src/lib/pace.ts` watches how fast the pictures come and draws fewer dots where they come too slowly; where nothing helps, the still picture stays. Two rules keep it from flickering: a canvas gets a new size only right before it is drawn again, and nothing in the wind may jump.
 
+**Taps come first.** Two things keep the landing page quick to answer on a phone, and every new moving picture should follow them. Scenes are built in small steps with a `breathe()` in between, and `src/components/prepare.ts` has the graphics programs made on the side before the first picture. And nothing asks for the scroll position in every picture, because each time the browser works out the whole layout for it. Stopping the pictures while a finger taps was tried and made it slower: an answer is only seen with the next picture. A device without a graphics card is asked once (`drawsWell()`) and never downloads the 3D code.
+
 - `src/components/citadel-scene.ts` is the three.js citadel in the hero. It loads after the page and is skipped for reduced motion, data saver and browsers without WebGL, which keep the drawn version in `citadel.tsx`.
 - `/aethria` puts Aethria in the visitor's own room. `aethria-body.ts` builds the 3D body in code from the drawing in `aethria-mascot.tsx`, `aethria-room.ts` runs the room (WebXR, fingers, light, shadows), `aethria-ar.tsx` is what you see around it, and the movements are in `src/lib/aethria-acts.ts`. Android phones with AR get WebXR in Chrome. Other phones get the camera and motion sensors, computers get a stage and a QR code, and browsers without WebGL get the drawing. The camera's picture never leaves the phone.
 - `/companion` (in the sidebar for everyone who is signed in) is Aethria in person: it stands beside you in your camera, hears you through Whisper, answers out loud and sees your hands. It needs `GROQ_API_KEY` to talk; without it the games still work. Without Cartesia credits the browser's own voice speaks. How it works is in `docs/AETHRIA_AR.md`, section 17.
 - To try it on a phone: put both on the same Wi-Fi, run `npm run dev:phone`, open `https://localhost:3000/aethria` on the computer and scan the QR code. While developing, the code holds the computer's own network address. AR needs https, so this uses a self-made certificate in `certificates/` (not in git), and the browser warns about it once: choose Advanced, then Proceed. On a new computer, make one with `openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout certificates/phone-key.pem -out certificates/phone.pem -subj "/CN=localhost"`.
 - `src/components/page-motion.tsx` handles page entrances on every screen except the exam itself.
+- `src/components/exam-moments.tsx` holds the moments round an exam: the paper that unfolds at the start, the answers that gather into a block of the student's own citadel when it is handed in (the real one, `blocksOf` in `src/server/student-home.ts` counts it), and the blossom over a result that is a pass.
 - `src/components/exam-stage.tsx` is the exam demo, built on the stageshow kit in `src/components/stage/` (MIT, licence included).
 - `src/app/manifest.ts` and the icons in `public/` let people add CodeCitadel to a phone's home screen.
 - The institute's web address is in `src/lib/site.ts`.

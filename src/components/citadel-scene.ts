@@ -2,10 +2,11 @@ import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, OrthographicCamera, Plane, PointLight, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, Euler,
 } from "three";
-import { fitSharp, lastPace } from "@/lib/pace";
+import { breathe, fitSharp, lastPace } from "@/lib/pace";
 import { clamp, mix, soft } from "@/lib/story-path";
 import { column, SIZE, type View } from "./citadel-map";
 import { CODE_LOGOS, paintLogo } from "./code-logos";
+import { prepare } from "./prepare";
 
 // The SVG's isometric projection as a camera: 580 drawing units across, 31.11 to a block.
 const VIEW = 580 / 31.11, TILT = Math.asin(12.5 / 22), UNIT = 21 / (31.11 * Math.cos(TILT));
@@ -19,8 +20,8 @@ const THEME = {
 /** The stairs from the bottom up, then the top of the tower, as [z, height]. */
 const PATH = [...Array.from({ length: (SIZE - 1) / 2 }, (_, n) => [SIZE - n - 0.5 - CENTER, (n + 1) * 1.5] as const), [0, 14] as const];
 
-/** Draws the citadel into a canvas. Returns a function that stops it and frees the GPU memory. */
-export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: View, onReady: () => void, onLost: () => void) {
+/** Draws the citadel into a canvas. Gives back a function that stops it and frees the GPU memory. It is built in small steps, so the page can answer in between. */
+export async function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: View, onReady: () => void, onLost: () => void) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   renderer.setClearColor(0x000000, 0); // Said aloud, because clearing before the first picture would otherwise leave it black.
   renderer.shadowMap.enabled = true;
@@ -80,7 +81,8 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
   // The languages taught here float round it as blocks. They keep their brand colours whatever the theme,
   // so they aren't lit: each face is shaded by hand, lighter on the left as in the drawing.
   const logoTex: CanvasTexture[] = [], logoMats: MeshBasicMaterial[] = [], MANY = CODE_LOGOS.length;
-  const painted = CODE_LOGOS.map((logo) => { const map = new CanvasTexture(paintLogo(logo)); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; logoTex.push(map); return map; });
+  const painted: CanvasTexture[] = [];
+  for (const logo of CODE_LOGOS) { const map = new CanvasTexture(paintLogo(logo)); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; logoTex.push(map); painted.push(map); await breathe(); }
   const turned = (n: number, by: number) => { const map = painted[n]!.clone(); map.center.set(0.5, 0.5); map.rotation = by; logoTex.push(map); return map; };
   const loose = CODE_LOGOS.map((_, n) => {
     // The sides turned away from us carry another language: the one of the next block but two. In each part of the story three
@@ -134,6 +136,8 @@ export function startCitadel(canvas: HTMLCanvasElement, box: HTMLElement, view: 
     over = Math.abs(pointer.x) <= 1 && Math.abs(pointer.y) <= 1;
   };
   addEventListener("pointermove", onMove, { passive: true });
+
+  await prepare(renderer, scene, camera, { pictures: painted });
 
   // When the last strike was. The blocks ripple half a second later, and one ripple runs out when the scene first appears.
   let struck = -0.5, strikes = view.strikes, landed = view.landed, settled = 0, stood = -1;

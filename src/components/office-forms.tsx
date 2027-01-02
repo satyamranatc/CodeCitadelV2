@@ -37,8 +37,8 @@ const KINDS = [["student", "Learner", "Joins classes, takes exams and practises.
 /** Everything that can be done to one account, behind one button, so a list of people stays a list of people. */
 export function ManagePerson({ id, name, email, role, canChangeRole, children }: { id: string; name: string; email: string; role: string; canChangeRole: boolean; children: React.ReactNode }) {
   const { pending, run } = useAction(), [next, setNext] = useState(role);
-  // A teacher leaves through Remove, which also ends their invite, and nobody jumps from learner to teacher here: Add a teacher checks the email first.
-  const open = KINDS.filter(([k]) => k === role || (k === "teacher" ? (role === "management" || role === "management_plus") : k !== "student" || role !== "teacher"));
+  // A teacher leaves through Remove, which also ends their invite.
+  const open = KINDS.filter(([k]) => k === role || k !== "student" || role !== "teacher");
   return (
     <Modal title={name || email} trigger={<Button size="sm" variant="secondary" aria-label={`Manage ${name || email}`}>Manage</Button>}>{(close) => <div className="space-y-5">
       <p className="-mt-2 break-all text-muted">{email}</p>

@@ -12,10 +12,30 @@ export const PdfMark = ({ className = "size-11" }: { className?: string }) => <s
 /** A file that is saved, not opened. It shows what kind it is. */
 export const DocMark = ({ name, className = "size-11" }: { name: string; className?: string }) => <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-xl bg-brand-soft text-xs font-semibold text-brand-strong", className)}>{name}</span>;
 
+/** One photo large, with the way to the others beside it. `at` is which one is open, or null. */
+export function PhotoViewer({ photos, at, onAt }: { photos: { src: string; name: string; /** Where it is saved from. */ save?: string }[]; at: number | null; onAt: (at: number | null) => void }) {
+  const open = at === null ? null : photos[at] ?? null, go = (by: number) => { if (at !== null) onAt((at + by + photos.length) % photos.length); };
+  return (
+    <Dialog.Root open={open !== null} onOpenChange={(o) => { if (!o) onAt(null); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="veil fixed inset-0 z-50 bg-black/85" />
+        <Dialog.Content aria-describedby={undefined} onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }} className="veil fixed inset-0 z-50 flex flex-col p-3 outline-none sm:p-6"><Still open={open !== null}>
+          <div className="flex items-center justify-between gap-4 text-white"><Dialog.Title className="min-w-0 truncate text-base! font-medium!">{open?.name}{photos.length > 1 && <span className="ml-2 text-white/70">{(at ?? 0) + 1} of {photos.length}</span>}</Dialog.Title><div className="flex shrink-0 gap-2">{open?.save && <a href={open.save} download aria-label="Download this photo" className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><ArrowDown aria-hidden className="size-5" /></a>}<Dialog.Close aria-label="Close" className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><X className="size-5" /></Dialog.Close></div></div>
+          {/* A click beside the photo closes it, like everywhere else. */}
+          <div className="flex min-h-0 flex-1 items-center justify-center py-3" onClick={(e) => { if (e.target === e.currentTarget) onAt(null); }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- only people who are signed in may see it, so it can't go through the image optimizer */}
+            {open && <img src={open.src} alt={open.name} className="max-h-full max-w-full rounded-xl object-contain" />}
+          </div>
+          {photos.length > 1 && <div className="flex justify-center gap-3 text-white">{([[-1, "Previous photo", ChevronLeft], [1, "Next photo", ChevronRight]] as const).map(([by, label, Icon]) => <button key={label} type="button" aria-label={label} onClick={() => go(by)} className="grid size-12 place-items-center rounded-full bg-white/15 hover:bg-white/25"><Icon className="size-5" /></button>)}</div>}
+        </Still></Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 /** The photos and files of one announcement. A photo opens large, with the others beside it. */
 export function PostFiles({ classId, files }: { classId: string; files: PostFile[] }) {
-  const photos = files.filter((f) => f.kind === "photo"), rest = files.filter((f) => f.kind !== "photo"), [at, setAt] = useState<number | null>(null), one = photos.length === 1, open = at === null ? null : photos[at]!;
-  const go = (by: number) => setAt((n) => (n === null ? n : (n + by + photos.length) % photos.length));
+  const photos = files.filter((f) => f.kind === "photo"), rest = files.filter((f) => f.kind !== "photo"), [at, setAt] = useState<number | null>(null), one = photos.length === 1;
   return (
     <div className="mt-4 space-y-3">
       {photos.length > 0 && <ul className={cx("grid gap-2", one ? "max-w-xl" : photos.length === 2 || photos.length === 4 ? "max-w-xl grid-cols-2" : "grid-cols-2 sm:grid-cols-3")}>{photos.map((p, i) => (
@@ -30,20 +50,7 @@ export function PostFiles({ classId, files }: { classId: string; files: PostFile
           {pdf && <a href={`${url}?save`} download aria-label={`Download ${name}`} className="grid w-11 shrink-0 place-items-center rounded-2xl text-muted transition-colors hover:bg-brand-soft/40 hover:text-brand-strong"><ArrowDown aria-hidden className="size-4.5" /></a>}
         </li>
       ); })}</ul>}
-      <Dialog.Root open={open !== null} onOpenChange={(o) => { if (!o) setAt(null); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="veil fixed inset-0 z-50 bg-black/85" />
-          <Dialog.Content aria-describedby={undefined} onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }} className="veil fixed inset-0 z-50 flex flex-col p-3 outline-none sm:p-6"><Still open={open !== null}>
-            <div className="flex items-center justify-between gap-4 text-white"><Dialog.Title className="min-w-0 truncate text-base! font-medium!">{open?.title ?? open?.name}{photos.length > 1 && <span className="ml-2 text-white/70">{(at ?? 0) + 1} of {photos.length}</span>}</Dialog.Title><div className="flex shrink-0 gap-2">{open && <a href={`${fileUrl(classId, open.id)}?save`} download aria-label="Download this photo" className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><ArrowDown aria-hidden className="size-5" /></a>}<Dialog.Close aria-label="Close" className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><X className="size-5" /></Dialog.Close></div></div>
-            {/* A click beside the photo closes it, like everywhere else. */}
-            <div className="flex min-h-0 flex-1 items-center justify-center py-3" onClick={(e) => { if (e.target === e.currentTarget) setAt(null); }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
-              {open && <img src={fileUrl(classId, open.id)} alt={open.title ?? open.name} className="max-h-full max-w-full rounded-xl object-contain" />}
-            </div>
-            {photos.length > 1 && <div className="flex justify-center gap-3 text-white">{([[-1, "Previous photo", ChevronLeft], [1, "Next photo", ChevronRight]] as const).map(([by, label, Icon]) => <button key={label} type="button" aria-label={label} onClick={() => go(by)} className="grid size-12 place-items-center rounded-full bg-white/15 hover:bg-white/25"><Icon className="size-5" /></button>)}</div>}
-          </Still></Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <PhotoViewer photos={photos.map((p) => ({ src: fileUrl(classId, p.id), name: p.title ?? p.name, save: `${fileUrl(classId, p.id)}?save` }))} at={at} onAt={setAt} />
     </div>
   );
 }

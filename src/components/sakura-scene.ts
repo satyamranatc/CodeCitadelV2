@@ -6,9 +6,10 @@ import {
 } from "three";
 import { evaluateCamera, type SakuraView, type WindNode } from "@/lib/sakura-physics";
 import { createAir, createFlock, type Stage } from "@/lib/petal-flight";
-import { fitSharp, keepPace, modest } from "@/lib/pace";
+import { breathe, fitSharp, keepPace, modest } from "@/lib/pace";
 import { over, plantCherry, sheet } from "./cherry-tree";
 import { findCitadel, layPetals } from "./petal-layers";
+import { prepare } from "./prepare";
 
 const ASSET = {
   petals: "/sakura/petals-atlas.webp?v=2",
@@ -453,6 +454,7 @@ export async function startSakura(
     moteMat.uniforms.uPixelRatio!.value = sharp;
     tree?.place();
   };
+  await breathe();
   // The cherry tree stands in front of all this, in the same canvas.
   const tree = await plantCherry(backRenderer, host, treeBox, "sakura", { small: window.innerWidth < 768 || modest() });
   // A canvas is empty from the moment it gets a new size, so that waits until the next picture is about to be drawn.
@@ -596,6 +598,9 @@ export async function startSakura(
     windRibbon.energyAttr.needsUpdate = true;
     windRibbon.mat.uniforms.uTime!.value = time;
   };
+
+  // Everything is made ready on the side, so the first picture doesn't hold up the page.
+  await prepare(backRenderer, backScene, camera); await prepare(frontRenderer, frontScene, camera);
 
   let resting = false;
   const pace = keepPace({

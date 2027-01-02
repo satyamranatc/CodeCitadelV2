@@ -6,7 +6,7 @@ import mongoose, { type Model } from "mongoose";
 import { ARCHITECT_EMAIL } from "@/lib/admins";
 import { connectDb } from "@/lib/db";
 import { gradeAnswers, tally } from "@/lib/exam-core";
-import { Announcement, Attempt, Batch, CallbackRequest, Certificate, Classwork, Comment, Course, CourseProgress, Exam, LiveActivity, LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, Question, Reply, Subject, Submission, User } from "@/lib/models";
+import { Announcement, Attempt, Batch, Bulletin, CallbackRequest, Certificate, Classwork, Comment, Course, CourseProgress, Exam, Letter, LiveActivity, LiveResponse, LiveSession, Member, MonitorEvent, Notice, Post, Question, Reply, Subject, Submission, User } from "@/lib/models";
 import type { QuestionDoc } from "@/lib/types";
 import { createIndexes } from "./indexes";
 import syllabus from "./data/syllabus.json";
@@ -23,7 +23,7 @@ async function add<D>(model: Model<D>, ...rows: object[]): Promise<D[]> {
   return made.map((d) => d.toObject());
 }
 
-const MIN = 60_000, DAY = 86_400_000, now = Date.now(), ago = (ms: number) => new Date(now - ms), pick = <T,>(a: T[], i: number) => a[i % a.length]!;
+const MIN = 60_000, HOUR = 60 * MIN, DAY = 86_400_000, now = Date.now(), ago = (ms: number) => new Date(now - ms), soon = (ms: number) => new Date(now + ms), pick = <T,>(a: T[], i: number) => a[i % a.length]!;
 const person = (name: string, role: string, i = 0) => ({ name, role, email: `${name.toLowerCase().replace(/ /g, ".")}@example.com`, auth0Id: `seed|${name}`, isApproved: true, ...(role === "student" && { rollNumber: `TPS${101 + i}`, class: "Python" }) });
 const [admin, teacher] = await add(User, ...[{ ...person("Office Admin", "admin"), email: ARCHITECT_EMAIL }, person("Kavita Joshi", "teacher"), { ...person("Nikhil Verma", "teacher"), isApproved: false }]);
 await add(User, person("Pooja Management", "management"), person("Tara Tester", "tester"), person("Faiz Fellow", "fellowship"));
@@ -146,6 +146,20 @@ const [git] = await add(Course, { author: teacher!._id, topic: "Git", title: "Gi
   { author: teacher!._id, topic: "Networking", title: "How the internet reaches your phone", summary: "From a Wi-Fi router to a website on the other side of the world.", level: 1, art: "network", learn: [], published: true, lessons: [lesson("netaaaa1", "", "What is an IP address?", "M7lc1UVf-VE", 1345)] },
   { author: teacher!._id, topic: "Generative AI", title: "AI for everyone", summary: "What happens when you press Send in an AI chat.", level: 1, art: "robot", learn: [], published: false, lessons: [] });
 await add(CourseProgress, ...students.slice(0, 5).map((s, i) => ({ _id: `${git!._id}:${s._id}`, course: git!._id, user: s._id, done: ["gitaaaa1", "gitaaaa2", "gitaaaa3", "gitbbbb1", "gitbbbb2"].slice(0, i + 1), last: "gitaaaa2", place: 40, doneAt: i === 4 ? new Date(now) : null, at: ago(i * 90 * MIN) })));
+// What the office tells everybody, and what students write to it.
+const office = (await User.findOne({ role: "management" }).lean())!;
+await add(Bulletin,
+  { kind: "event", title: "Python workshop this Saturday", message: "Build your first **weather app** with us. Bring your laptop and a charger.\n\n- Lab 2, from 11 am to 2 pm\n- Beginners are welcome\n- Snacks are on us", links: [{ label: "Save your seat", url: "https://example.com/workshop" }], photos: [], from: ago(5 * HOUR), until: soon(4 * DAY), by: teacher!._id, read: [] },
+  { kind: "holiday", title: "Closed on 26 January", message: "No classes on Republic Day. The lab opens again on 27 January at 8 am.", links: [], photos: [], from: ago(DAY), until: soon(12 * DAY), by: office._id, read: students.slice(3, 9).map((s) => s._id) },
+  { kind: "news", title: "New computers in Lab 1", message: "Twelve new computers are ready for you.", links: [], photos: [], from: soon(2 * DAY), until: soon(9 * DAY), by: office._id, read: [] },
+  { kind: "news", title: "Placement drive in December", message: "Thank you to everybody who came.", links: [], photos: [], from: ago(30 * DAY), until: ago(20 * DAY), by: office._id, read: students.slice(0, 10).map((s) => s._id) });
+const step = (by: { _id: unknown }, office: boolean, at: Date, text = "", to?: string) => ({ by: by._id, office, text, at, ...(to && { to }) });
+await add(Letter,
+  { by: students[1]!._id, kind: "complaint", topic: "labs", title: "The fan in Lab 2 does not work", text: "The fan above the second row in Lab 2 has not worked since Monday. It gets very hot in the afternoon batch and we can't concentrate. Please get it repaired.", state: "sent", steps: [], waits: false, news: false, lastAt: ago(2 * DAY), createdAt: ago(2 * DAY) },
+  { by: students[4]!._id, kind: "complaint", topic: "safety", title: "No light on the stairs at night", text: "The stairs are completely dark after 7 pm. Somebody could fall.", state: "seen", steps: [step(office, true, ago(3 * HOUR), "", "seen")], waits: true, news: false, lastAt: ago(5 * HOUR), createdAt: ago(5 * HOUR) },
+  { by: students[0]!._id, kind: "suggestion", topic: "classes", title: "Open the lab on Sunday mornings", text: "Many of us have college on weekdays. Could the lab be open on Sunday from 9 to 12?", state: "working", steps: [step(office, true, ago(5 * DAY), "", "seen"), step(office, true, ago(4 * DAY), "Good idea. We are asking who could open the lab, and will tell you by Friday.", "working")], waits: false, news: true, answeredAt: ago(4 * DAY), lastAt: ago(4 * DAY), createdAt: ago(6 * DAY) },
+  { by: students[0]!._id, kind: "feedback", topic: "teaching", title: "The Python classes are very clear", text: "Kavita ma'am explains everything with examples from daily life.", state: "solved", steps: [step(office, true, ago(19 * DAY), "Thank you, we told her. It made her day.", "solved")], waits: false, news: false, answeredAt: ago(19 * DAY), doneAt: ago(19 * DAY), lastAt: ago(19 * DAY), createdAt: ago(20 * DAY) },
+  { by: students[6]!._id, kind: "complaint", topic: "fees", title: "I did not get a receipt", text: "I paid my fees on the 12th and did not get a receipt.", state: "solved", steps: [step(office, true, ago(11 * DAY), "Sorry about that. It is in your email now.", "solved")], waits: false, news: false, answeredAt: ago(11 * DAY), doneAt: ago(11 * DAY), lastAt: ago(11 * DAY), createdAt: ago(12 * DAY) });
 await Batch.updateOne({ _id: web!._id }, { description: "HTML, CSS and JavaScript from zero." });
 console.log(`Seeded ${name}: 2 classes, ${students.length} students, ${exams.length} exams. Sign in as anyone from /login with DEV_AUTH=1.`);
 await mongoose.disconnect();

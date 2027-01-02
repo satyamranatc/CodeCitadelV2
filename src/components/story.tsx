@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TOLD } from "@/lib/landing-words";
-import { lastPace } from "@/lib/pace";
+import { drawsWell, lastPace } from "@/lib/pace";
 import { SAKURA_START, type SakuraView } from "@/lib/sakura-physics";
 import { clamp, climbing, createGlide, opening, passing, reading, saying } from "@/lib/story-path";
 import { START, type View } from "./citadel-map";
@@ -37,7 +37,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
   const sakuraFrontHost = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
   const atmosphereRef = useRef<SakuraView>({ ...SAKURA_START });
-  const sceneRef = useRef<ReturnType<typeof startOpening> | null>(null);
+  const sceneRef = useRef<Awaited<ReturnType<typeof startOpening>> | null>(null);
   const season = useSeason();
   const [ready, setReady] = useState(false);
   const [inView, setInView] = useState(false);
@@ -80,28 +80,31 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
       if (wide) saying(p, told.length - 1).forEach((t, n) => show(told[n]!, t.seen, t.off * 44)); else told.forEach((el, n) => { if (!n) show(el, 1); });
       teller.at(reading(o, wide ? p : 0, told.length - 1));
     };
-    let frame = 0, last = 0, rest = false;
-    const tick = (now: number) => { const dt = Math.min((now - last) / 1000, 0.05); last = now; const goal = scrollY - start, was = glide.at, at = glide.step(goal, dt); if (at !== was || !rest) { place(at); rest = at === goal; } frame = requestAnimationFrame(tick); };
-    const again = () => { measure(); rest = false; };
-    const wake = (on: boolean) => { cancelAnimationFrame(frame); if (!on) { teller.leave(); return; } again(); glide.jump(scrollY - start); last = performance.now(); frame = requestAnimationFrame(tick); };
+    // How far the page is scrolled is written down when it changes. Asked for in every picture, the browser works out the whole layout for it each time.
+    let frame = 0, last = 0, rest = false, y = scrollY; const rolled = () => { y = scrollY; }; addEventListener("scroll", rolled, { passive: true });
+    // The words are gone a moment before this is stopped, when someone leaves the page while it still glides.
+    const tick = (now: number) => { if (!words.current) return; const dt = Math.min((now - last) / 1000, 0.05); last = now; const goal = y - start, was = glide.at, at = glide.step(goal, dt); if (at !== was || !rest) { place(at); rest = at === goal; } frame = requestAnimationFrame(tick); };
+    const again = () => { if (gone || !stage.current) return; measure(); rest = false; }; // The page may have been left a moment ago.
+    const wake = (on: boolean) => { cancelAnimationFrame(frame); if (!on) { teller.leave(); return; } rolled(); again(); glide.jump(y - start); last = performance.now(); frame = requestAnimationFrame(tick); };
     const seen = new IntersectionObserver(([e]) => wake(e!.isIntersecting), { rootMargin: "200px" }); seen.observe(top);
     const sizes = new ResizeObserver(again); [top, stage.current!, sakura.citadel.place].forEach((x) => sizes.observe(x));
     // Tab goes to a button of the hero while the opening still runs: go to where it can be seen.
-    const reach = (e: FocusEvent) => { if (words.current!.contains(e.target as Node) && scrollY - start < open) scrollTo({ top: start + open, behavior: "instant" }); }; top.addEventListener("focusin", reach);
+    const reach = (e: FocusEvent) => { if (words.current?.contains(e.target as Node) && scrollY - start < open) scrollTo({ top: start + open, behavior: "instant" }); }; top.addEventListener("focusin", reach);
     // A link to a place further down glides there, and the wind picks up on the way.
     const glideTo = (e: MouseEvent) => { if ((e.target as Element).closest?.("[data-hint]")) { scrollTo({ top: start + open * 0.34, behavior: "smooth" }); return; } if ((e.target as Element).closest?.("[data-skip]")) { scrollTo({ top: start + open, behavior: "smooth" }); return; } if (!(e.target as Element).closest?.('a[href^="#"]')) return; const page = document.documentElement; page.style.scrollBehavior = "smooth"; setTimeout(() => { page.style.scrollBehavior = ""; }, 1600); }; top.addEventListener("click", glideTo);
     measure(); glide.jump(scrollY - start); top.dataset.run = ""; place(glide.at);
-    stops.push(() => { cancelAnimationFrame(frame); seen.disconnect(); sizes.disconnect(); top.removeEventListener("focusin", reach); top.removeEventListener("click", glideTo); delete top.dataset.run; Object.assign(sakura, SAKURA_START); });
+    stops.push(() => { cancelAnimationFrame(frame); removeEventListener("scroll", rolled); seen.disconnect(); sizes.disconnect(); top.removeEventListener("focusin", reach); top.removeEventListener("click", glideTo); delete top.dataset.run; Object.assign(sakura, SAKURA_START); });
 
     const drawOpening = async () => {
-      if (!open) return; const canvas = document.createElement("canvas"); canvas.className = "absolute inset-0 size-full"; canvas.setAttribute("aria-hidden", "true"); const off = () => { canvas.remove(); setSeedReady(false); };
+      if (!open) return; if (!drawsWell()) { plain(); again(); return; } const canvas = document.createElement("canvas"); canvas.className = "absolute inset-0 size-full"; canvas.setAttribute("aria-hidden", "true"); const off = () => { canvas.remove(); setSeedReady(false); };
       try {
         const { startOpening } = await import("./opening-scene"); if (gone || !openingHost.current) return; openingHost.current.append(canvas);
-        const one = startOpening(canvas, openingHost.current, scene, seasonNow.current, () => setSeedReady(true), () => { off(); plain(); again(); }); sceneRef.current = one; stops.push(() => { sceneRef.current = null; one.stop(); off(); });
-      } catch { off(); plain(); again(); } // It can't be drawn here: the page begins with the hero.
+        const asked = seasonNow.current, one = await startOpening(canvas, openingHost.current, scene, asked, () => setSeedReady(true), () => { off(); plain(); again(); }); if (gone) { one.stop(); off(); return; } if (seasonNow.current !== asked) one.season(seasonNow.current); sceneRef.current = one; stops.push(() => { sceneRef.current = null; one.stop(); off(); });
+      } catch { off(); if (!gone) { plain(); again(); } } // It can't be drawn here: the page begins with the hero.
     };
 
     const drawCitadel = async () => {
+      if (!drawsWell()) return; // The drawing stays.
       // A canvas can't be reused after its context is freed, so each run gets its own.
       const canvas = document.createElement("canvas");
       canvas.className = "absolute inset-0 size-full";
@@ -113,7 +116,8 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
         if (!open) await Promise.allSettled(building.map((a) => a.finished));
         if (gone || !box.current) return;
         box.current.append(canvas);
-        const stop = startCitadel(canvas, box.current, view, () => setReady(true), () => { setReady(false); canvas.remove(); });
+        const stop = await startCitadel(canvas, box.current, view, () => setReady(true), () => { setReady(false); canvas.remove(); });
+        if (gone) { stop(); canvas.remove(); return; }
         stops.push(() => { stop(); canvas.remove(); });
       } catch { canvas.remove(); } // No WebGL here: the drawing stays.
     };
@@ -142,7 +146,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
     if (!inView) return;
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (saving || still || !lastPace()) return;
+    if (saving || still || !lastPace() || !drawsWell()) return;
 
     const backHost = sakuraBackHost.current;
     const frontHost = sakuraFrontHost.current;
@@ -221,7 +225,10 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
               sizes="(min-width: 1024px) 59vw, (min-width: 640px) 100vw, 132vw"
               alt=""
               decoding="async"
-              fetchPriority="high"
+              width={1000}
+              height={480}
+              // The page opens without the tree, so the words, their letters and the styles are fetched before it.
+              fetchPriority="low"
               className="size-full select-none dark:brightness-90"
             />
           </div>
@@ -259,6 +266,7 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
             src={`/sakura/near-${season}.webp`}
             alt=""
             decoding="async"
+            loading="lazy"
             className="story-near absolute -bottom-3 -left-3 hidden origin-bottom-left select-none opacity-90 lg:block dark:opacity-70 dark:brightness-65"
           />
         </div>

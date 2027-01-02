@@ -1,5 +1,5 @@
 "use client";
-import { Bulb, Crystal, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, Film, HelpCircle, Home, Key, Layers, LogOut, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
+import { Bulb, Crystal, Globe, Share, Hand, ArrowDown, BarChart3, Briefcase, CalendarClock, BookOpen, ChevronLeft, Code2, ClipboardList, Dumbbell, ExternalLink, Film, HelpCircle, Home, Key, Layers, LogOut, Mail, Megaphone, Menu, Play, MessageCircle, MessageSquare, Mic, Send, Settings, ShieldCheck, TrendUp, Trophy, Users, UsersRound, Video, type Icon } from "./icons";
 import { LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { Going, stay, useGoing } from "./going";
@@ -22,10 +22,10 @@ import { RememberUnlock, UnlockPopup } from "./unlock";
 import { Avatar, cx, Wordmark } from "./ui";
 
 type Item = [href: string, label: string, icon: Icon];
-const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance", "Attendance", Hand], SHARE: Item = ["/share", "Share with students", Share];
+const NEWS: Item = ["/news", "Tech news", Globe], ATTEND: Item = ["/attendance", "Attendance", Hand], SHARE: Item = ["/share", "Share with students", Share], DESK: Item = ["/desk", "Student desk", Mail], TELL: Item = ["/desk/announcements", "Announcements", Megaphone], BOX: Item = ["/suggestions", "Suggestion box", Mail];
 const HOME: Item = ["/dashboard", "Home", Home], CLASSES: Item = ["/classes", "Classes", Layers], EXAMS: Item = ["/exams", "Exams", ClipboardList], TALK: Item = ["/community", "Community", UsersRound], MAIL: Item = ["/messages", "Messages", MessageCircle], TIMES: Item = ["/timetable", "Timetable", CalendarClock], MEET: Item = ["/meetings", "Meetings", Video], NOTES: Item = ["/notes", "Notes", BookOpen], ROADMAP: Item = ["/roadmap", "Roadmap", TrendUp], COMM: Item = ["/communication", "Communication", Mic], AETHRIA: Item = ["/companion", "Aethria", Crystal], BOARD: Item = ["/leaderboard", "Leaderboard", Trophy], COURSES: Item = ["/learn", "Courses", Play], LECTURES: Item = ["/lectures", "Lectures", Video], IDEAS: Item = ["/projects", "Project ideas", Bulb], PRACTICE: Item = ["/problems", "Practice", Dumbbell], LABS: Item = ["/labs", "Labs", Code2], READING: Item = ["/reading", "Notes", BookOpen], BANK: Item = ["/question-bank", "Question bank", HelpCircle], TRACK: Item = ["/students", "Student progress", BarChart3], CAREER: Item = ["/career", "Career", Briefcase];
 /** How an icon moves when it is pointed at or chosen (tricks.css). The others hop. */
-const MOVES = new Map<Icon, CSSProperties>(([[UsersRound, "i-beat"], [Crystal, "i-beat"], [Bulb, "i-beat"], [Settings, "i-turn"], [Globe, "i-spin"], [MessageCircle, "i-shake"], [Mic, "i-shake"], [Trophy, "i-shake"], [Hand, "i-shake"], [BookOpen, "i-tilt"], [ClipboardList, "i-tilt"], [Dumbbell, "i-tilt"], [Play, "i-go"], [Video, "i-go"], [Share, "i-go"], [Send, "i-go"], [BarChart3, "i-grow"], [TrendUp, "i-grow"], [Code2, "i-open"]] as const).map(([icon, move]) => [icon, { "--move": move, ...(move === "i-grow" && { "--from": "50% 85%" }) } as CSSProperties]));
+const MOVES = new Map<Icon, CSSProperties>(([[UsersRound, "i-beat"], [Crystal, "i-beat"], [Bulb, "i-beat"], [Settings, "i-turn"], [Globe, "i-spin"], [MessageCircle, "i-shake"], [Megaphone, "i-shake"], [Mail, "i-shake"], [Mic, "i-shake"], [Trophy, "i-shake"], [Hand, "i-shake"], [BookOpen, "i-tilt"], [ClipboardList, "i-tilt"], [Dumbbell, "i-tilt"], [Play, "i-go"], [Video, "i-go"], [Share, "i-go"], [Send, "i-go"], [BarChart3, "i-grow"], [TrendUp, "i-grow"], [Code2, "i-open"]] as const).map(([icon, move]) => [icon, { "--move": move, ...(move === "i-grow" && { "--from": "50% 85%" }) } as CSSProperties]));
 /** What management hands out, one press away. */
 const TO_SHARE: [title: string, items: Item[]] = ["Share with students", [["/share/notes", "Notes", BookOpen], ["/share/courses", "Courses", Play], ["/share/codes", "Class codes", Key]]];
 /** The menu follows the job: students learn and practise, teachers teach and follow their students, the admin also runs the institute. */
@@ -36,22 +36,22 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
   ],
   tester: [["", [HOME, CLASSES, EXAMS, TALK, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
   student: [["", [HOME, CLASSES, EXAMS, TALK, MAIL, NEWS]], ["Learn", [AETHRIA, COURSES, LECTURES, ROADMAP, PRACTICE, COMM, LABS, NOTES, IDEAS, CAREER]], ["Progress", [TIMES, ["/results", "Report card", BarChart3], BOARD]]],
-  teacher: [["", [HOME, CLASSES, MEET, TIMES]], ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
+  teacher: [["", [HOME, CLASSES, MEET, TIMES]], ["Students", [TRACK, BOARD, TELL, TALK, MAIL, NEWS]], ["Teaching material", [EXAMS, BANK, LECTURES, COURSES, PRACTICE, LABS, READING, COMM, IDEAS, AETHRIA]]],
   management: [
-    ["", [HOME, MEET, MAIL, NEWS]],
+    ["", [HOME, DESK, MEET, MAIL, NEWS]],
     ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
     TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   management_plus: [
-    ["", [HOME, MEET, MAIL, NEWS]],
+    ["", [HOME, DESK, MEET, MAIL, NEWS]],
     ["Institute", [["/management/students", "Students", Users], ["/management/teachers", "Teachers", UsersRound], ["/management/classrooms", "Classes", Layers], ATTEND, ["/management/exams", "Exams", ClipboardList]]],
     TO_SHARE,
     ["Numbers", [["/management/performance", "Performance", TrendUp], ["/management/reports", "Reports", BarChart3]]],
   ],
   admin: [
     ["", [HOME, CLASSES, MEET, TIMES]],
-    ["Students", [TRACK, BOARD, TALK, MAIL, NEWS]],
+    ["Students", [DESK, TRACK, BOARD, TALK, MAIL, NEWS]],
     ["Teaching & Learning", [EXAMS, BANK, LECTURES, COURSES, ROADMAP, PRACTICE, LABS, READING, COMM, IDEAS, CAREER, AETHRIA]],
     ["Institute", [["/dashboard?view=teachers", "Management", ShieldCheck], ATTEND, SHARE, ["/admin/aethria", "Aethria insights", Crystal], ["/admin/people", "People", Users], ["/admin/subjects", "Subjects", BookOpen], ["/admin/enquiries", "Enquiries", MessageSquare], ["/admin/telegram", "Telegram", Send], ["/admin/youtube", "YouTube", Film], ["/admin/online", "Who is online", Globe], ["/admin/activity", "Activity log", ShieldCheck]]],
   ],
@@ -60,7 +60,7 @@ const NAV: Record<Role, [title: string, items: Item[]][]> = {
 const TABS: Record<Role, Item[]> = { fellowship: [TALK, COURSES, PRACTICE, MAIL], tester: [HOME, CLASSES, EXAMS, TALK], student: [HOME, CLASSES, EXAMS, TALK], teacher: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS], management: [HOME, ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Performance", TrendUp]], management_plus: [HOME, ["/management/students", "Students", Users], ["/management/exams", "Exams", ClipboardList], ["/management/performance", "Performance", TrendUp]], admin: [HOME, CLASSES, ["/students", "Students", BarChart3], EXAMS] };
 const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`) || (href === "/learn" && path.startsWith("/course/")) || (href === "/problems" && /^\/(design|javascript|react|data-lab)(\/|$)/.test(path)) || (href === "/career" && (path === "/interview-prep" || path.startsWith("/interview-prep/")));
 
-export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number }
+export interface MenuNews { unlock: Unlock | null; unread: number; mail: number; /** New announcements in their classes. */ classes: number; /** Answers a student hasn't read, or letters the office has to answer. */ letters: number }
 type News = Promise<MenuNews>;
 /** Shows something the server is still counting, once it arrives. The menu itself never waits for it. */
 const Late = ({ news, children }: { news: News; children: (n: MenuNews) => ReactNode }) => <Suspense fallback={null}><Arrived news={news}>{children}</Arrived></Suspense>;
@@ -72,9 +72,9 @@ function NavList({ role, news, folded = false, onGo, tip }: { role: Role; news: 
   const here = usePathname(), path = useGoing() || here, id = useId();
   const show = (e: { currentTarget: HTMLElement }, label: string) => { if (!folded) return; const r = e.currentTarget.getBoundingClientRect(); tip?.({ label, top: r.top + r.height / 2 }); };
   return (
-    <LayoutGroup id={id}>{[...NAV[role], [isManagementRole(role) ? "Account" : "", [["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
+    <LayoutGroup id={id}>{[...NAV[role], [isManagementRole(role) ? "Account" : "", [...(isLearnerRole(role) ? [BOX] : []), ["/settings", "Settings", Settings]]] as [string, Item[]]].map(([title, items], n) => (
       <div key={n} className={cx(n > 0 && (title ? "mt-5" : "mt-4"))}>{title && <h2 className="relative mb-1 px-4 text-sm! font-medium! whitespace-nowrap text-muted [font-stretch:100%]"><span className={cx("transition-opacity duration-200", folded && "opacity-0")}>{title}</span><span aria-hidden className={cx("absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 bg-line-strong transition-opacity duration-200", !folded && "opacity-0")} /></h2>}<ul className="space-y-0.5" aria-label={title || undefined}>{items.map(([href, label, Icon]) => {
-        const on = active(path, href), kind = href === "/community" ? "unread" : href === "/messages" ? "mail" : href === "/classes" ? "classes" : null;
+        const on = active(path, href), kind = href === "/community" ? "unread" : href === "/messages" ? "mail" : href === "/classes" ? "classes" : href === "/desk" || href === "/suggestions" ? "letters" : null;
         return (
           <li key={href}><Link href={href} onClick={() => { tip?.(null); onGo?.(); }} onMouseEnter={(e) => show(e, label)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) show(e, label); }} onMouseLeave={() => tip?.(null)} onBlur={() => tip?.(null)} aria-current={on ? "page" : undefined} className={cx("relative isolate flex min-h-11 items-center gap-3 rounded-full px-4 font-medium transition-colors", on ? "text-on-brand" : "text-muted hover:bg-sunken hover:text-ink")}>{on && <m.span layoutId="here" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}<Icon filled={on} style={MOVES.get(Icon)} className="menu-icon size-[1.3rem] shrink-0" /><span className={cx("truncate transition-opacity duration-200", folded && "opacity-0")}>{label}</span>{kind && <Late news={news}>{({ [kind]: count }) => count > 0 && <span aria-label={`${count} unread`} className={cx("num inline-flex", folded ? "absolute top-0.5 right-0.5 scale-90" : "ml-auto", " min-w-5.5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-semibold", on ? "bg-surface text-brand-strong" : "bg-danger text-white")}>{count > 99 ? "99+" : count}</span>}</Late>}</Link></li>
         );
@@ -131,6 +131,8 @@ function parentOf(path: string, role: Role): [href: string, label: string] | nul
   if (parts[0] === "messages" && parts[1]) return ["/messages", "Messages"];
   if (parts[0] === "certificates") return ["/students", "Student progress"];
   if (parts[0] === "attempts") return isLearnerRole(role) ? ["/results", "Report card"] : ["/exams", "Exams"];
+  if (parts[0] === "desk" && parts[2]) return parts[1] === "inbox" ? ["/desk/inbox", "Inbox"] : ["/desk/announcements", "Announcements"];
+  if (parts[0] === "suggestions" && parts[1]) return ["/suggestions", "Suggestion box"];
   if (parts[0] === "admin" && parts[2]) return ["/admin/subjects", "Subjects"];
   return null;
 }
@@ -161,7 +163,7 @@ function TabBar({ role, news, me, name, photo }: { role: Role; news: News; me: s
           const on = active(path, href) || (path.startsWith("/attempts") && href === "/exams"), kind = href === "/community" ? "unread" : href === "/classes" ? "classes" : null;
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(cell, on ? "text-brand-strong" : "text-muted")}>{on && pill}<span className="relative"><Icon key={String(on)} filled={on} style={MOVES.get(Icon)} className={cx("menu-icon my-1 size-5.5", on && "chosen")} />{kind && <Late news={news}>{({ [kind]: count }) => count > 0 && <span aria-label={`${count} unread`} className="num absolute -top-0.5 -right-2.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-danger px-1 py-0.5 text-[0.65rem] leading-none font-semibold text-white">{count > 99 ? "99+" : count}</span>}</Late>}</span>{label}</Link>;
         })}
-        <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<span className="relative"><Menu className="my-1 size-5.5" aria-hidden /><Late news={news}>{({ mail }) => mail > 0 && <span role="img" aria-label="New messages" className="absolute top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-danger" />}</Late></span>More</button>}>
+        <Modal title="Menu" trigger={<button className={cx(cell, inTabs ? "text-muted" : "text-brand-strong")}>{!inTabs && pill}<span className="relative"><Menu className="my-1 size-5.5" aria-hidden /><Late news={news}>{({ mail, letters }) => mail + letters > 0 && <span role="img" aria-label="Something new" className="absolute top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-danger" />}</Late></span>More</button>}>
           {(close) => <><NavList role={role} news={news} onGo={close} /><a href={PRIME_STEP} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted"><ExternalLink className="size-[1.15rem]" aria-hidden />The Prime Step website</a><div className="mt-4 border-t border-line pt-4"><div className="mb-2 px-2"><Person id={me} name={name} photo={photo} role={role} onGo={close} /></div><SignOut /></div></>}
         </Modal>
       </m.nav>

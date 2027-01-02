@@ -9,6 +9,7 @@ import { ExamNotes } from "@/components/exam-notes";
 import { MarkAnswer } from "@/components/exam-forms";
 import { QuestionBody } from "@/components/question";
 import { Buddy } from "@/components/buddy";
+import { Blossom } from "@/components/exam-moments";
 import { AnswerRing, Answers, ExamBars, type Kind } from "@/components/exam-report";
 import { Badge, Facts, LinkButton, PageHeader, Panel } from "@/components/ui";
 import { connectDb } from "@/lib/db";
@@ -74,10 +75,11 @@ export default async function AttemptPage({ params }: PageProps<"/attempts/[id]"
   return (
     <>
       <PageHeader title={exam.title} art={<RoadArt name="target" />} lead={staff ? `${r.student?.name}, submitted ${fmtDateTime(a.submittedAt!)}` : `Submitted ${a.submittedAt ? fmtDateTime(a.submittedAt) : ""}`}><LinkButton variant="secondary" href={staff ? `/exams/${exam._id}/results` : `/exams/${exam._id}`}>{staff ? "All results" : "Exam details"}</LinkButton></PageHeader>
+      {passed && !waiting && !staff && <Blossom attemptId={id} />}
       <Panel className="mb-6 overflow-hidden">
         {!staff && <div className="flex items-center gap-4 bg-brand-soft px-5 py-5 sm:gap-6 sm:px-7"><Buddy mood={mood} className="size-20 shrink-0 sm:size-24" /><div><h2 className="text-2xl">{title}</h2><p className="mt-1 max-w-[52ch]">{line}</p></div></div>}
         <div className="grid grid-cols-1 gap-x-12 gap-y-7 p-5 sm:p-7 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-center">
-          <AnswerRing percent={a.percentage} kinds={showKey || staff ? kinds : [...Array<Kind>(a.correctCount).fill("right"), ...Array<Kind>(a.wrongCount).fill("wrong"), ...Array<Kind>(a.skippedCount).fill("skipped")]} />
+          <AnswerRing percent={a.percentage} passed={passed && !waiting && !staff} kinds={showKey || staff ? kinds : [...Array<Kind>(a.correctCount).fill("right"), ...Array<Kind>(a.wrongCount).fill("wrong"), ...Array<Kind>(a.skippedCount).fill("skipped")]} />
           <div><div className="mb-5 flex flex-wrap items-center gap-2.5">{waiting ? <Badge tone="warn">{plural(waiting, "answer")} still being marked</Badge> : <Badge tone={passed ? "brand" : "neutral"}>{passed ? "Passed" : "Below pass mark"}</Badge>}{!waiting && up !== 0 && last && <span className={up > 0 ? "font-medium text-brand-strong" : "text-muted"}>{Math.abs(up)} {up > 0 ? "points up from" : "points under"} your last {exam.subject} exam</span>}</div>
             <Facts items={[["Marks", `${a.score} of ${a.totalMarks}`], ["To pass", exam.passingMarks], ["Time taken", fmtDuration(a.timeTaken)]]} /></div>
         </div>

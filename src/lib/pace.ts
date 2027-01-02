@@ -26,6 +26,20 @@ export function fitSharp(width: number, height: number, { most = 2, dots = 5.2e6
 /** Few cores or little memory: better the lighter picture from the start. */
 export const modest = () => { const n = navigator as Navigator & { deviceMemory?: number }; return (n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory ?? 8) <= 4; };
 
+/**
+ * A short rest between two pieces of work, in which the browser answers a tap and draws a picture. It waits for that picture:
+ * with a plain pause the next piece of work goes first, and the answer to a tap is ready but not seen. In a tab nobody looks at
+ * no pictures are drawn, so there it only waits a moment.
+ */
+export const breathe = () => new Promise<void>((go) => { let gone = false; const on = () => { if (!gone) { gone = true; go(); } }; requestAnimationFrame(() => setTimeout(on)); setTimeout(on, 120); });
+
+let able: boolean | null = null;
+/** Has this device a graphics card for it? Asked before any of the 3D code is fetched, and only once. */
+export function drawsWell() {
+  if (able === null) { const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }); able = Boolean(gl); gl?.getExtension("WEBGL_lose_context")?.loseContext(); }
+  return able;
+}
+
 export function keepPace(on: Pace, first = lastPace()) {
   let share = first, wait = 2, many = 0, sum = 0, late = 0, bad = 0, plain = false, done = false, before: { took: number; share: number } | null = null;
   const lower = () => { if (!plain) { plain = true; on.plain(true); } }, set = (to: number) => { share = to; keep(to); on.share(to); }; if (share < 1) { lower(); on.share(share); }

@@ -10,6 +10,7 @@ import { pageUrl } from "@/components/teacher-picker";
 import { Avatar, Badge, DateTile, Empty, List, Meter, PageHeader, Panel, Ring, Row, Section, type Tone } from "@/components/ui";
 import { plural } from "@/lib/format";
 import type { ReadyUser } from "@/lib/session";
+import { lettersNews } from "@/server/letters";
 import { examsReport, photosOf } from "@/server/management";
 import { getManagerDashboardData, normalizeDays } from "@/server/management-ops";
 import { maybeRefreshHourlyNews, newsOfTheHour } from "@/server/news";
@@ -39,13 +40,14 @@ export async function ManagementHome({
   // Backward compatibility: deep links to a specific teacher now open the dedicated Teacher Profile.
   if (teacher) redirect(`/management/teachers/${encodeURIComponent(teacher)}`);
   const windowDays = normalizeDays(days, 30);
-  const [data, news] = await Promise.all([getManagerDashboardData(user, windowDays), /* A home page without the news is still a home page. */ newsOfTheHour().catch(() => null)]);
+  const [data, letters, news] = await Promise.all([getManagerDashboardData(user, windowDays), lettersNews(user).catch(() => 0), /* A home page without the news is still a home page. */ newsOfTheHour().catch(() => null)]);
   after(() => maybeRefreshHourlyNews());
   return (
     <ManagerDashboardView
       data={data}
       name={user.name}
       news={news}
+      letters={letters}
       greetingText={greeting(user.name)}
       extraParams={view ? { view } : undefined}
     />

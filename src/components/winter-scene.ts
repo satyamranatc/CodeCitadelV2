@@ -6,9 +6,10 @@ import {
 } from "three";
 import { evaluateCamera, type SakuraView, type WindNode } from "@/lib/sakura-physics";
 import { createAir, createFlock, stepFlake, type Flake, type Stage } from "@/lib/petal-flight";
-import { fitSharp, keepPace, modest } from "@/lib/pace";
+import { breathe, fitSharp, keepPace, modest } from "@/lib/pace";
 import { over, plantCherry, sheet } from "./cherry-tree";
 import { findCitadel, layPetals } from "./petal-layers";
+import { prepare } from "./prepare";
 
 const PETALS_ATLAS = "/sakura/petals-atlas.webp?v=2";
 
@@ -632,6 +633,7 @@ export async function startWinter(
     motes.mat.uniforms.uPixelRatio!.value = sharp;
     tree?.place();
   };
+  await breathe();
   // The cherry tree stands in front of all this, in the same canvas.
   const tree = await plantCherry(backRenderer, host, treeBox, "winter", { small: window.innerWidth < 768 || modest() });
   // A canvas is empty from the moment it gets a new size, so that waits until the next picture is about to be drawn.
@@ -792,6 +794,9 @@ export async function startWinter(
     rig.metaAttr.needsUpdate = true;
     rig.mat.uniforms.uTime!.value = t;
   };
+
+  // Everything is made ready on the side, so the first picture doesn't hold up the page.
+  await prepare(backRenderer, backScene, camera); await prepare(frontRenderer, frontScene, camera);
 
   let resting = false;
   const pace = keepPace({

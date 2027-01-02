@@ -18,16 +18,17 @@ let landed = "";
  * What was there last time simply stands. A block earned since then falls into place in gold and cools to the colour of the rest.
  * On a device that hasn't shown it before, the whole citadel settles in once.
  */
-export function MyCitadel({ blocks: total, seen, me, className }: { blocks: number; /** How many blocks this browser has shown before, or null when it hasn't. */ seen: number | null; me: string; className?: string }) {
+export function MyCitadel({ blocks: total, seen, me, late = 0, remember = true, className }: { blocks: number; /** How many blocks this browser has shown before, or null when it hasn't. */ seen: number | null; me: string; /** Milliseconds the new blocks wait for something else first. */ late?: number; /** False when blocks earned earlier are still to land on Home. */ remember?: boolean; className?: string }) {
   const { built } = progressOf(total), mark = writeSeen(me, total), [before] = useState(() => landed), svg = useRef<SVGSVGElement>(null);
   const still = before === mark, first = seen === null && !still, blocks = citadel(built, still ? built : stoodAt(total, seen)).filter((b) => b.built), left = -SIZE * W - 4;
   const fresh = blocks.filter((b) => b.fresh !== null).length, [fx, fy] = at(2.5, 2.5, 7);
   useEffect(() => {
+    if (!remember) return;
     // Remembered only when it has really been on the screen, so nobody misses a block that lands further down.
     const look = new IntersectionObserver(([e]) => { if (!e?.isIntersecting) return; look.disconnect(); landed = mark; document.cookie = `${SEEN_COOKIE}=${mark}; path=/; max-age=31536000; samesite=lax`; }, { threshold: 0.3 });
     look.observe(svg.current!);
     return () => look.disconnect();
-  }, [mark]);
+  }, [mark, remember]);
   /** A tap sends a small wave through the walls, from the back to the front. */
   const wave = () => { if (!matchMedia("(prefers-reduced-motion: reduce)").matches) svg.current?.querySelectorAll<SVGGElement>("[data-turn]").forEach((el) => el.animate?.({ translate: ["0 0", "0 -6px", "0 1px", "0 0"] }, { duration: 480, delay: Number(el.dataset.turn) * 55, easing: "ease-in-out" })); };
   return (
@@ -39,7 +40,7 @@ export function MyCitadel({ blocks: total, seen, me, className }: { blocks: numb
       {blocks.map(({ x, y, z, fresh }) => {
         const top = poly(at(x, y, z + 1), at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x, y + 1, z + 1));
         return (
-          <g key={`${x}${y}${z}`} data-turn={x + y + z / 2} style={fresh !== null ? wait(fresh) : undefined}>
+          <g key={`${x}${y}${z}`} data-turn={x + y + z / 2} style={fresh !== null ? wait(fresh, late) : undefined}>
             <g className={fresh !== null ? "block-new" : first ? "block-in" : undefined} style={{ "--i": z } as CSSProperties} stroke="#312e81" strokeOpacity="0.22" strokeWidth="0.4" strokeLinejoin="round">
               <polygon points={poly(at(x, y + 1, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x, y + 1, z))} fill={FRONT(z)} style={{ "--wl": "#fbbf24" } as CSSProperties} />
               <polygon points={poly(at(x + 1, y, z + 1), at(x + 1, y + 1, z + 1), at(x + 1, y + 1, z), at(x + 1, y, z))} fill={SIDE(z)} style={{ "--wl": "#d99a0b" } as CSSProperties} />

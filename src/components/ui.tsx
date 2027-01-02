@@ -148,7 +148,7 @@ export const ShowAll = ({ n, href }: { n: number; href: string }) => n > FIRST &
 export { Choices } from "./choices";
 
 /** A percentage that runs up beside the ring it belongs to. */
-const Count = ({ to }: { to: number }) => <strong className="grid font-semibold *:[grid-area:1/1]"><span className="counted">{to}%</span><span aria-hidden className="count" style={{ "--to": to } as CSSProperties} /></strong>;
+export const Count = ({ to }: { to: number }) => <strong className="grid font-semibold *:[grid-area:1/1]"><span className="counted">{to}%</span><span aria-hidden className="count" style={{ "--to": to } as CSSProperties} /></strong>;
 
 /** A score drawn as a circle that fills when it is first seen. */
 export function Ring({ value, className = "size-28", children }: { value: number; className?: string; children?: ReactNode }) {

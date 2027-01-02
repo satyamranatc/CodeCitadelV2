@@ -4,12 +4,13 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { growTree, random, type Season } from "@/lib/cherry-tree";
-import { fitSharp, lastPace, modest } from "@/lib/pace";
+import { breathe, fitSharp, lastPace, modest } from "@/lib/pace";
 import { createAir } from "@/lib/petal-flight";
 import type { SakuraView } from "@/lib/sakura-physics";
 import { mix, opening, soft } from "@/lib/story-path";
 import { createThreads, KNOTS } from "@/lib/threads";
 import { blurLook, budLook, castLook, coreLook, goldLook, LAMP, shootLook, wallLook } from "./opening-look";
+import { prepare } from "./prepare";
 
 /**
  * The opening of the landing page, drawn live: the small gold block of the citadel opens, young cherry shoots with gold buds grow
@@ -29,12 +30,13 @@ export interface OpeningStage {
 const TILT = Math.asin(12.5 / 22), CUT = 3, BLOCK = 0.62, SPAN = 580 / 31.11;
 type Look = { vertexShader: string; fragmentShader: string };
 
-export function startOpening(canvas: HTMLCanvasElement, host: HTMLElement, stage: OpeningStage, season: Season, onReady: () => void, onLost: () => void) {
+export async function startOpening(canvas: HTMLCanvasElement, host: HTMLElement, stage: OpeningStage, season: Season, onReady: () => void, onLost: () => void) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true }); renderer.setClearColor(new Color(0), 0); renderer.autoClear = false;
   const scene = new Scene(), lampScene = new Scene(), flat = new Scene(), eye = new OrthographicCamera(), small = innerWidth < 768 || modest(), COUNT = small ? 84 : 150, SIDES = small ? 6 : 9, RINGS = small ? 48 : 78, SHADE = small ? 768 : 1536, trash: { dispose(): void }[] = [], r = random(31);
   const keep = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x; };
   let threads = createThreads(growTree(season, 0.3), COUNT); const knots = keep(new DataTexture(threads.out, KNOTS, COUNT, RGBAFormat, FloatType)); knots.minFilter = knots.magFilter = NearestFilter;
   const noise = keep(new DataTexture(Uint8Array.from({ length: 65536 }, () => r() * 255), 256, 256, RedFormat)); noise.wrapS = noise.wrapT = RepeatWrapping; noise.minFilter = noise.magFilter = LinearFilter; noise.needsUpdate = true;
+  await breathe();
   // What the lamp sees: how far away the nearest thing is, and beside it a plain shape of it all, blurred for the page behind.
   const depth = keep(new DepthTexture(SHADE, SHADE, UnsignedIntType)); depth.compareFunction = LessEqualCompare; depth.minFilter = depth.magFilter = LinearFilter;
   const shade = keep(new WebGLRenderTarget(SHADE, SHADE, { depthTexture: depth, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })), blurs = [0, 1].map(() => keep(new WebGLRenderTarget(256, 256, { depthBuffer: false })));
@@ -55,6 +57,7 @@ export function startOpening(canvas: HTMLCanvasElement, host: HTMLElement, stage
   const ids = new InstancedBufferAttribute(Float32Array.from({ length: COUNT }, (_, i) => i), 1), own = new InstancedBufferAttribute(new Float32Array(COUNT * 4), 4), tell = () => { threads.own.forEach((o, i) => own.setXYZW(i, o.ring, o.late, o.far, o.wide)); own.needsUpdate = true; }; tell();
   const tube = (around: number, along: number) => { const g = skin(around, along, (i) => (i / along) * (KNOTS - 1)); g.setAttribute("iThread", ids); g.setAttribute("iOwn", own); g.instanceCount = COUNT; return g; };
   const shoots = add(new Mesh(tube(SIDES, RINGS), look(shootLook, { transparent: true })), 2), shootShade = add(new Mesh(tube(4, small ? 26 : 40), cast(shootLook)), 0, lampScene);
+  await breathe();
   // The buds: a gold one at each tip, and some small ones along the way.
   const SIDE = small ? 2 : 4, budAt = Array.from({ length: COUNT * (SIDE + 1) }, (_, n) => { const k = Math.floor(n / (SIDE + 1)), i = n % (SIDE + 1), tip = i === 0; return { k, v: tip ? [KNOTS - 1.02, 0, 4.1 + r() * 2.1, 1] : [KNOTS * (0.3 + (0.62 * (i - 1 + r() * 0.8)) / SIDE), r() * 6.283, 1.7 + r() * 1.3, 0] }; });
   const bud = skin(small ? 7 : 10, small ? 7 : 10, (i) => i / (small ? 7 : 10)); bud.setAttribute("iThread", new InstancedBufferAttribute(Float32Array.from(budAt, (b) => b.k), 1)); const budSize = new InstancedBufferAttribute(new Float32Array(budAt.length * 4), 4); bud.setAttribute("iBud", budSize); bud.instanceCount = budAt.length;
@@ -83,6 +86,8 @@ export function startOpening(canvas: HTMLCanvasElement, host: HTMLElement, stage
 
   const aim = new Vector2(), hand = U.uHand.value, onMove = (e: PointerEvent) => { if (e.pointerType !== "touch") aim.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }; addEventListener("pointermove", onMove, { passive: true });
   const air = createAir(), view = new Matrix4(), spin = new Matrix4(), one = new Matrix4(), turn = new Quaternion(), tumble = new Euler(), spot = new Vector3(), big = new Vector3();
+  // Everything is made ready on the side. Until then the drawn block stands there.
+  await breathe(); await prepare(renderer, lampScene, eye, { target: shade }); await prepare(renderer, flat, eye, { target: blurs[0]! }); await prepare(renderer, scene, eye);
   let frame = 0, last = 0, time = 0, shown = false, visible = true, blank = false;
   const draw = (now: number) => {
     if (share !== lastPace()) { share = lastPace(); stale = true; if (!share) { onLost(); return; } }

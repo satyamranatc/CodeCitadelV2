@@ -1,4 +1,6 @@
 import type { NewsKind } from "./announcement";
+import type { BulletinKind, BulletinPhoto } from "./bulletins";
+import type { LetterKind, LetterState, LetterTopic } from "./letters";
 import type { Mention } from "./mentions";
 import type { PostFile } from "./post-files";
 import type { PickMeta } from "./picks";
@@ -266,6 +268,18 @@ export interface PlannedPostDoc {
 }
 /** One file of a class. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is. */
 export interface ClassFileDoc { _id: Id; batch: Id; owner: Id; kind: PostFile["kind"]; name: string; bytes: number; width?: number; height?: number; cloud: boolean; posted: boolean; data?: Buffer; createdAt: Date }
+/** An announcement for every student. It shows on their home page from `from` until `until`, and nothing has to run for that. */
+export interface BulletinDoc {
+  _id: Id; kind: BulletinKind; title: string; message: string; links: LinkItem[]; photos: BulletinPhoto[]; from: Date; until: Date; /** Gone once the writer's account is. */ by?: Id; /** Who pressed "Got it". */ read: Id[]; createdAt: Date;
+}
+/** One photo of these. `data` is missing once it is on Cloudinary. `posted` is false until its announcement is saved. */
+export interface BulletinPhotoDoc { _id: Id; owner?: Id; bytes: number; width: number; height: number; cloud: boolean; posted: boolean; data?: Buffer; createdAt: Date }
+/** A complaint, a suggestion or feedback. Only its student, The Architect and management ever read it. */
+export interface LetterDoc {
+  _id: Id; by: Id; kind: LetterKind; topic: LetterTopic; title: string; text: string; state: LetterState;
+  steps: { by?: Id; office: boolean; text: string; to?: LetterState; at: Date }[]; /** For the office only. Never sent to the student. */ note: string;
+  /** The student wrote after the office did. */ waits: boolean; /** The office did something the student hasn't seen yet. */ news: boolean; /** The office's first words. */ answeredAt?: Date; doneAt?: Date; lastAt: Date; createdAt: Date;
+}
 export interface CertificateDoc {
   _id: Id; certificateId: string; studentName: string; courseName: string; issueDate: Date;
   duration: string; grade: string; instituteName: string; remarks: string;
