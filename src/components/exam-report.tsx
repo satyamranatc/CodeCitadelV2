@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Check, X } from "./icons";
-import { cx, Panel } from "./ui";
+import { Count, cx, Panel } from "./ui";
 
 /** How an answer went. `given` is for an exam whose answers aren't open yet: it says only that something was written. */
 export type Kind = "right" | "part" | "wrong" | "skipped" | "marking" | "given";
@@ -16,15 +16,15 @@ const LOOK: Record<Kind, { name: string; box: string; line: string }> = {
 const ORDER: Kind[] = ["right", "part", "wrong", "given", "marking", "skipped"];
 
 
-/** The score in the middle, and around it what happened to every question. */
-export function AnswerRing({ percent, kinds }: { percent: number; kinds: Kind[] }) {
+/** The score in the middle, and around it what happened to every question. For a pass the score runs up with the ring. Any other simply stands there. */
+export function AnswerRing({ percent, kinds, passed }: { percent: number; kinds: Kind[]; passed?: boolean }) {
   const parts = ORDER.map((k) => ({ k, n: kinds.filter((x) => x === k).length })).filter((p) => p.n), total = kinds.length || 1, gap = parts.length > 1 ? 2.5 : 0;
   const placed = parts.map((p, i) => ({ ...p, from: (parts.slice(0, i).reduce((n, x) => n + x.n, 0) / total) * 100, size: (p.n / total) * 100 }));
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
       <div className="relative grid size-40 shrink-0 place-items-center" role="img" aria-label={`${Math.round(percent)} percent. ${parts.map((p) => `${LOOK[p.k].name}: ${p.n}`).join(", ")}`}>
         <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden><circle cx="50" cy="50" r="43" fill="none" strokeWidth="11" className="stroke-sunken" />{placed.map((p) => <circle key={p.k} cx="50" cy="50" r="43" fill="none" strokeWidth="11" pathLength={100} strokeDasharray={`${Math.max(0.8, p.size - gap)} 100`} strokeDashoffset={-(p.from + gap / 2)} className={cx("ring-fill", LOOK[p.k].line)} />)}</svg>
-        <span className="relative text-center"><strong className="num block text-4xl leading-none font-semibold">{Math.round(percent)}%</strong></span>
+        <span className="relative text-center">{passed ? <span className="num block text-4xl leading-none"><Count to={Math.round(percent)} /></span> : <strong className="num block text-4xl leading-none font-semibold">{Math.round(percent)}%</strong>}</span>
       </div>
       <ul className="min-w-40 flex-1 space-y-1.5">{parts.map((p) => <li key={p.k} className="flex items-center gap-3"><span className={cx("grid size-7 place-items-center rounded-lg", LOOK[p.k].box)}><Mark kind={p.k} /></span><span className="flex-1">{LOOK[p.k].name}</span><span className="num font-semibold">{p.n}</span></li>)}</ul>
     </div>

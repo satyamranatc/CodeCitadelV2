@@ -3,6 +3,8 @@ import {
   LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, Texture, Vector2, Vector4, WebGLRenderTarget, type WebGLRenderer,
 } from "three";
 import { along, createSway, createWind, FRONT, growTree, JOINTS, random, reaches, type Season, type Tree } from "@/lib/cherry-tree";
+import { breathe } from "@/lib/pace";
+import { prepare } from "./prepare";
 
 /**
  * Draws the cherry tree of the landing page: bark, stems and blossoms, a bough out of focus behind them, and what the wind
@@ -162,10 +164,12 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
 
   // What stands far behind is drawn once and blurred, like a lens does; afterwards only that picture moves.
   const haze = new WebGLRenderTarget(640, 320, { depthBuffer: true, type: HalfFloatType }), half = new WebGLRenderTarget(640, 320, { depthBuffer: false, type: HalfFloatType }); [haze, half].forEach((x) => { x.texture.wrapS = x.texture.wrapT = ClampToEdgeWrapping; trash.push(x); });
-  const blurFar = () => {
-    const back = growTree(season, 0.75, true), still = new DataTexture(new Float32Array(back.branches.length * JOINTS * 4), JOINTS, back.branches.length, RGBAFormat, FloatType), far = new Scene(), keep = [U.uBox.value.clone(), U.uSize.value.clone(), U.uLogo.value.clone()] as const, was = renderer.getRenderTarget(); still.needsUpdate = true;
-    U.uJoints.value = still; U.uBox.value.set(40, 40, 0.56, 0); U.uSize.value.set(640, 320); U.uLogo.value.set(0, 0, 0, 0); U.uLook.value.set(0, 0); add(wood(back, false), bark, 0, far); flowers(back, 0, back.blooms.length, 1, far);
+  const blurFar = async () => {
+    const back = growTree(season, 0.75, true), still = new DataTexture(new Float32Array(back.branches.length * JOINTS * 4), JOINTS, back.branches.length, RGBAFormat, FloatType), far = new Scene(), was = renderer.getRenderTarget(); still.needsUpdate = true;
+    add(wood(back, false), bark, 0, far); flowers(back, 0, back.blooms.length, 1, far); await breathe();
     const pass = new ShaderMaterial({ ...over, blending: CustomBlending, blendDst: OneMinusSrcAlphaFactor, uniforms: { t: { value: haze.texture }, d: { value: new Vector2() } }, ...flat("void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", "uniform sampler2D t; uniform vec2 d; void main() { vec4 s = vec4(0.0); float w = 0.0; for (int i = -7; i <= 7; i++) { float x = float(i), k = exp(-x * x / 18.0); s += texture2D(t, vUv + d * x) * k; w += k; } gl_FragColor = s / w; }") }), quad = new Scene(), whole = new Mesh(new PlaneGeometry(2, 2), pass); whole.frustumCulled = false; quad.add(whole);
+    await prepare(renderer, far, eye, { pictures: [grain, blossoms], target: haze }); await prepare(renderer, quad, eye, { target: half });
+    const keep = [U.uBox.value.clone(), U.uSize.value.clone(), U.uLogo.value.clone()] as const; U.uJoints.value = still; U.uBox.value.set(40, 40, 0.56, 0); U.uSize.value.set(640, 320); U.uLogo.value.set(0, 0, 0, 0); U.uLook.value.set(0, 0);
     const auto = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(haze); renderer.render(far, eye);
     for (let i = 0; i < 2; i++) { pass.uniforms.t!.value = haze.texture; pass.uniforms.d!.value.set(1.15 / 640, 0); renderer.setRenderTarget(half); renderer.render(quad, eye); pass.uniforms.t!.value = half.texture; pass.uniforms.d!.value.set(0, 1.15 / 320); renderer.setRenderTarget(haze); renderer.render(quad, eye); }
     renderer.setRenderTarget(was); renderer.autoClear = auto; still.dispose(); pass.dispose(); whole.geometry.dispose(); half.dispose(); U.uJoints.value = joints; U.uBox.value.copy(keep[0]); U.uSize.value.copy(keep[1]); U.uLogo.value.copy(keep[2]);
@@ -173,7 +177,7 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
   const drift = make({ vertexShader: `${PLACE} varying vec2 vUv; void main() { vUv = uv; vec2 p = vec2(uv.x * 640.0 - 40.0, (1.0 - uv.y) * 320.0 - 40.0) / 0.56; float free = smoothstep(0.0, 900.0, p.x + p.y * 1.2); p += vec2(sin(uTime * 0.55 + p.x * 0.006), cos(uTime * 0.7 + p.x * 0.008 + p.y * 0.01)) * (3.0 + 9.0 * uStir) * (0.3 + free); gl_Position = spot(p, -1.6); }`, fragmentShader: `${CLEAR} uniform sampler2D uFar; uniform float uBloom; varying vec2 vUv; void main() { gl_FragColor = texture2D(uFar, vUv) * clear() * smoothstep(0.1, 1.0, uBloom) * mix(0.62, 0.5, uDark); }` }, { ...over }, { uFar: { value: haze.texture } });
 
   const middle = tree.blooms.findIndex((o) => o.z > -0.08), split = middle < 0 ? tree.blooms.length : middle;
-  add(new PlaneGeometry(1, 1, 24, 12), drift, 0); flowers(tree, 0, split, 1); add(wood(tree, false), bark, 3); if (winter) add(wood(tree, true), make(barkLook, { side: DoubleSide, ...over, depthTest: true, depthWrite: true }, { uSnow: { value: 1 } }), 4); flowers(tree, split, tree.blooms.length, 5);
+  add(new PlaneGeometry(1, 1, 24, 12), drift, 0); await breathe(); flowers(tree, 0, split, 1); await breathe(); add(wood(tree, false), bark, 3); await breathe(); if (winter) add(wood(tree, true), make(barkLook, { side: DoubleSide, ...over, depthTest: true, depthWrite: true }, { uSnow: { value: 1 } }), 4); flowers(tree, split, tree.blooms.length, 5);
 
   // Petals the wind takes off the tree (in winter: puffs of powder snow). Each one starts where a blossom really is.
   const COUNT = winter ? (small ? 40 : 90) : small ? 16 : 38, fly = Array.from({ length: COUNT }, () => ({ x: 0, y: 0, vx: 0, vy: 0, z: 0, age: 9, life: 0, size: 0, a: 0, b: 0, c: 0, sa: 0, sb: 0, sc: 0 })), spots = new InstancedBufferAttribute(new Float32Array(COUNT * 4), 4).setUsage(DynamicDrawUsage), spins = new InstancedBufferAttribute(new Float32Array(COUNT * 4), 4).setUsage(DynamicDrawUsage);
@@ -198,7 +202,7 @@ export async function plantCherry(renderer: WebGLRenderer, host: HTMLElement, bo
   let ox = 0, oy = 0, seen = 0, aimX = 0, aimY = 0;
   const units = (e: PointerEvent) => { const h = host.getBoundingClientRect(); return [(e.clientX - h.left - U.uBox.value.x) / U.uBox.value.z, (e.clientY - h.top - U.uBox.value.y) / U.uBox.value.z] as const; };
   const move = (e: PointerEvent) => { const [x, y] = units(e), dt = (e.timeStamp - seen) / 1000; if (dt > 0.004) { if (seen && dt < 0.15) wind.push(x, y, (x - ox) / dt, (y - oy) / dt); ox = x; oy = y; seen = e.timeStamp; } if (e.pointerType !== "touch") { aimX = (e.clientX / innerWidth - 0.5) * -9; aimY = (e.clientY / innerHeight - 0.5) * -6; } };
-  addEventListener("pointermove", move, { passive: true }); place(); blurFar();
+  place(); await blurFar(); await prepare(renderer, scene, eye, { pictures: [loose] }); addEventListener("pointermove", move, { passive: true });
   return {
     draw(dt, scroll) {
       wind.step(dt, scroll); sway.step(dt, wind); joints.needsUpdate = true; carry(dt); shine += (wind.stir - shine) * Math.min(1, dt * 2); U.uShade.value += Math.max(-dt, Math.min(dt, shade - U.uShade.value)); U.uTime.value = wind.time; U.uStir.value = shine; U.uLook.value.x += (aimX - U.uLook.value.x) * Math.min(1, dt * 2.2); U.uLook.value.y += (aimY - U.uLook.value.y) * Math.min(1, dt * 2.2);

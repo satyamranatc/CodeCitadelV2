@@ -1,0 +1,74 @@
+/* The moments around an exam. While the clock runs there are only small answers to what a student does. */
+
+/* A question paper folded in three. The middle lies still, the upper part folds down over it and the lower part folds up. */
+.exam-paper { --third: 6.5rem; position: relative; width: 15rem; height: var(--third); transform-style: preserve-3d; }
+.exam-paper > * { position: absolute; left: 0; width: 100%; height: var(--third); transform-style: preserve-3d; }
+.exam-paper .upper { top: calc(-1 * var(--third)); transform-origin: 50% 100%; transform: translateZ(4px) rotateX(-180deg); }
+.exam-paper .middle { top: 0; }
+.exam-paper .lower { top: var(--third); transform-origin: 50% 0; transform: translateZ(2px) rotateX(180deg); }
+.exam-paper .side { position: absolute; inset: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line-strong); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.exam-paper .upper .side { border-bottom-color: var(--line); border-radius: 0.5rem 0.5rem 0 0; }
+.exam-paper .middle .side { border-block-color: transparent; }
+.exam-paper .lower .side { border-top-color: var(--line); border-radius: 0 0 0.5rem 0.5rem; }
+.exam-paper .back { transform: rotateX(180deg); }
+/* Folded over, the free edge of a part lies the other way round. */
+.exam-paper .upper .back { border-color: var(--line) var(--line-strong) var(--line-strong); border-radius: 0 0 0.5rem 0.5rem; }
+.exam-paper .lower .back { border-color: var(--line-strong) var(--line-strong) var(--line); border-radius: 0.5rem 0.5rem 0 0; }
+/* A part that stands up catches less light. */
+.exam-paper .side::after { content: ""; position: absolute; inset: 0; background: #0b1515; opacity: 0; }
+.exam-paper .seal { position: absolute; top: 50%; left: 50%; width: 2.5rem; translate: -50% -50%; filter: drop-shadow(0 2px 3px rgb(2 6 23 / 0.22)); }
+
+/* On its way open: the seal comes off, the upper part turns up, the lower part turns down. */
+.unfold { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow: hidden; }
+.unfold::before { content: ""; position: absolute; inset: 0; background: var(--bg); animation: fade 220ms ease-out both; }
+/* The shadow belongs to the box round the paper: on the paper itself it would press its folds flat. */
+.folded, .closer { perspective: 70rem; filter: drop-shadow(0 10px 18px rgb(2 6 23 / 0.12)); }
+.unfold .seal { animation: seal-off 220ms 80ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.unfold .upper { animation: unfold-up 400ms 210ms cubic-bezier(0.35, 0, 0.2, 1) both; }
+.unfold .lower { animation: unfold-down 400ms 350ms cubic-bezier(0.35, 0, 0.2, 1) both; }
+.unfold .upper .side::after { animation: unfold-shade 400ms 210ms linear both; }
+.unfold .lower .side::after { animation: unfold-shade 400ms 350ms linear both; }
+@keyframes seal-off { 35% { transform: scale(1.22); opacity: 1; } to { transform: scale(0.6) translateY(-10px); opacity: 0; } }
+@keyframes unfold-up { from { transform: translateZ(4px) rotateX(-180deg); } to { transform: none; } }
+@keyframes unfold-down { from { transform: translateZ(2px) rotateX(180deg); } to { transform: none; } }
+@keyframes unfold-shade { 50% { opacity: 0.16; } }
+/* The questions are here: the sheet comes closer until it is the page itself. Nothing under it has to wait. */
+.unfold[data-turn="away"] { pointer-events: none; }
+.unfold[data-turn="away"]::before { animation: gone 200ms ease-out both; }
+.unfold[data-turn="away"] .closer { animation: closer 360ms cubic-bezier(0.45, 0, 0.6, 1) both; }
+.unfold[data-turn="away"] .printed { opacity: 0; transition: opacity 120ms; }
+/* Seen from this close, its edges and folds would be thick grey bars. */
+.unfold[data-turn="away"] .side { border-color: transparent; transition: border-color 140ms; }
+.unfold[data-turn="back"] { pointer-events: none; animation: gone 180ms ease-in both; }
+@keyframes closer { 45% { opacity: 1; } to { transform: scale(var(--fill)); opacity: 0; } }
+@keyframes gone { to { opacity: 0; } }
+
+/* The answer just chosen gets its tick drawn on. */
+.tick-drawn circle { transform-box: fill-box; transform-origin: center; animation: tick-disc 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tick-drawn path { stroke-dasharray: 1; animation: ink 240ms 90ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes tick-disc { from { transform: scale(0.3); opacity: 0; } }
+/* In the list of questions, a square fills up when its question is answered. Opening the page moves nothing. */
+.square-fill { position: absolute; inset: -0.5px; z-index: -1; background: var(--brand); clip-path: inset(100% 0 0 0 round 0.5rem); transition: clip-path 340ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+[data-done] > .square-fill { clip-path: inset(0 round 0.5rem); }
+/* The clock speaks up twice, softly: with five minutes left and with one. */
+.clock-five { animation: clock-five 1s ease-in-out; }
+.clock-one { animation: clock-one 1s ease-in-out; }
+@keyframes clock-five { 40% { transform: scale(1.08); } }
+@keyframes clock-one { 40% { transform: scale(1.1); } }
+
+/* Handed in: the answers gather in one point and come down as a block of the citadel. Nothing starts until the screen has settled. */
+.handed:not([data-on]) :is(.block-new, .block-new polygon, .block-glow) { animation-play-state: paused; }
+.handed .gather { position: absolute; z-index: 1; width: 7rem; height: 7rem; margin: -3.5rem 0 0 -3.5rem; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(circle, rgb(253 230 138 / 0.95), rgb(251 191 36 / 0.45) 32%, transparent 68%); }
+.handed[data-on] .gather { animation: gather 1250ms cubic-bezier(0.3, 0, 0.3, 1) both; }
+@keyframes gather { 0%, 18% { opacity: 0; transform: scale(0.15); } 64% { opacity: 1; transform: scale(0.85); } 72% { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.5); } }
+.handed .landed { opacity: 0; }
+.handed[data-on] .landed { animation: pop 300ms 1250ms ease-out backwards; opacity: 1; }
+
+/* Blossom for an exam that was passed, once. */
+.blossom { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; contain: strict; }
+.blossom > span { position: absolute; top: -2rem; left: var(--x); width: var(--size); opacity: 0; animation: petal-fall var(--time) var(--late) cubic-bezier(0.35, 0.2, 0.7, 0.9) both; }
+.blossom svg { display: block; width: 100%; animation: petal-turn var(--turn) var(--late) ease-in-out infinite alternate; }
+@keyframes petal-fall { 0% { opacity: 0; transform: none; } 7%, 78% { opacity: 1; } to { opacity: 0; transform: translate(var(--drift), 106vh); } }
+@keyframes petal-turn { from { transform: translateX(-1rem) rotate3d(0.4, 1, 0.3, -50deg) rotate(-35deg); } to { transform: translateX(1rem) rotate3d(0.9, 0.5, 0.2, 65deg) rotate(70deg); } }
+@media (prefers-reduced-motion: reduce) { .blossom { display: none; } .handed .landed { opacity: 1; } }
+@media print { .blossom { display: none; } }

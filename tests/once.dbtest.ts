@@ -4,7 +4,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: as
 const uri = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27017/codecitadel_test";
 if (!/^mongodb:\/\/(localhost|127\.0\.0\.1)[:/].*_test$/.test(uri)) throw new Error("Tests only run on a local database named *_test.");
 process.env.MONGODB_URI = uri;
-const { Batch, Classwork, Exam, Register, User } = await import("@/lib/models");
+const { Attempt, AttemptArchive, Batch, Classwork, Exam, LabDay, Register, User } = await import("@/lib/models");
 const { studentHome } = await import("@/server/dashboard"), { listClasses } = await import("@/server/classes"), { facesOf } = await import("@/server/once"), { myAttendance, myAttendanceIn } = await import("@/server/attendance");
 type Ready = Parameters<typeof studentHome>[0];
 const as = (u: { _id: unknown; name: string }) => ({ id: String(u._id), name: u.name, role: "student", approved: true }) as Ready;
@@ -47,4 +47,12 @@ test("a hidden photo is gone on the next page view", async () => {
 test("attendance for several classes at once is the same as one by one", async () => {
   expect(await myAttendanceIn([a, b], asha.id)).toEqual([await myAttendance(a, asha.id), await myAttendance(b, asha.id)]);
   expect(await myAttendanceIn([a], asha.id)).toMatchObject([{ held: 2, attended: 1 }]); expect(await myAttendanceIn([], asha.id)).toEqual([]);
+});
+test("the block that lands when an exam is handed in is the one Home shows next", async () => {
+  const { blocksOf, studentBoard } = await import("@/server/student-home"), home = async () => (await studentBoard(asha, await studentHome(asha), [])).blocks;
+  expect(await blocksOf(asha.id)).toBe(1); expect(await home()).toBe(1); // One class attended.
+  const exam = (await Exam.findOne({ title: "Exam For A" }))!._id, row = (status: string, attemptNo: number) => ({ studentId: asha.id, examId: exam, status, attemptNo, startedAt: new Date(), submittedAt: new Date(), totalMarks: 2, answers: [] }) as object;
+  const open = await Attempt.create(row("in-progress", 2)); await AttemptArchive.create(row("submitted", 1)); await LabDay.create([{ _id: `${asha.id}:2026-12-01`, seconds: 3600 }, { _id: `${asha.id}:2026-12-02`, seconds: 1 }] as object[]);
+  const before = await blocksOf(asha.id); expect(before).toBe(3); expect(await home()).toBe(3); // And an earlier try, and one day of coding. The exam that is still being written doesn't count yet.
+  await Attempt.updateOne({ _id: open._id }, { status: "submitted" }); expect(await blocksOf(asha.id)).toBe(before + 1); expect(await home()).toBe(before + 1);
 });
