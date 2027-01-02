@@ -78,13 +78,14 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
     };
     // How far the page is scrolled is written down when it changes. Asked for in every picture, the browser works out the whole layout for it each time.
     let frame = 0, last = 0, rest = false, y = scrollY; const rolled = () => { y = scrollY; }; addEventListener("scroll", rolled, { passive: true });
-    const tick = (now: number) => { const dt = Math.min((now - last) / 1000, 0.05); last = now; const goal = y - start, was = glide.at, at = glide.step(goal, dt); if (at !== was || !rest) { place(at); rest = at === goal; } frame = requestAnimationFrame(tick); };
+    // The words are gone a moment before this is stopped, when someone leaves the page while it still glides.
+    const tick = (now: number) => { if (!words.current) return; const dt = Math.min((now - last) / 1000, 0.05); last = now; const goal = y - start, was = glide.at, at = glide.step(goal, dt); if (at !== was || !rest) { place(at); rest = at === goal; } frame = requestAnimationFrame(tick); };
     const again = () => { if (gone || !stage.current) return; measure(); rest = false; }; // The page may have been left a moment ago.
     const wake = (on: boolean) => { cancelAnimationFrame(frame); if (!on) return; rolled(); again(); glide.jump(y - start); last = performance.now(); frame = requestAnimationFrame(tick); };
     const seen = new IntersectionObserver(([e]) => wake(e!.isIntersecting), { rootMargin: "200px" }); seen.observe(top);
     const sizes = new ResizeObserver(again); [top, stage.current!, sakura.citadel.place].forEach((x) => sizes.observe(x));
     // Tab goes to a button of the hero while the opening still runs: go to where it can be seen.
-    const reach = (e: FocusEvent) => { if (words.current!.contains(e.target as Node) && scrollY - start < open) scrollTo({ top: start + open, behavior: "instant" }); }; top.addEventListener("focusin", reach);
+    const reach = (e: FocusEvent) => { if (words.current?.contains(e.target as Node) && scrollY - start < open) scrollTo({ top: start + open, behavior: "instant" }); }; top.addEventListener("focusin", reach);
     // A link to a place further down glides there, and the wind picks up on the way.
     const glideTo = (e: MouseEvent) => { if ((e.target as Element).closest?.("[data-hint]")) { scrollTo({ top: start + open * 0.34, behavior: "smooth" }); return; } if ((e.target as Element).closest?.("[data-skip]")) { scrollTo({ top: start + open, behavior: "smooth" }); return; } if (!(e.target as Element).closest?.('a[href^="#"]')) return; const page = document.documentElement; page.style.scrollBehavior = "smooth"; setTimeout(() => { page.style.scrollBehavior = ""; }, 1600); }; top.addEventListener("click", glideTo);
     measure(); glide.jump(scrollY - start); top.dataset.run = ""; place(glide.at);
