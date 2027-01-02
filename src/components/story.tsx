@@ -1,11 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { TOLD } from "@/lib/landing-words";
 import { drawsWell, lastPace } from "@/lib/pace";
 import { SAKURA_START, type SakuraView } from "@/lib/sakura-physics";
-import { clamp, climbing, createGlide, opening, passing, reading, saying } from "@/lib/story-path";
+import { clamp, climbing, createGlide, opening, passing, saying } from "@/lib/story-path";
 import { START, type View } from "./citadel-map";
-import { createTeller } from "./landing-voice";
 import type { OpeningStage, startOpening } from "./opening-scene";
 import { useSeason } from "./season-toggle";
 import { cx } from "./ui";
@@ -56,7 +54,6 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
 
     const view: View = { ...START }, sakura = atmosphereRef.current, stops: (() => void)[] = [], scene: OpeningStage = { at: 0, seed: seed.current!, tree: treeBox.current!, sakura };
     sakura.citadel = { place: box.current!.parentElement!, view };
-    const teller = createTeller(TOLD); stops.push(teller.stop);
     let gone = false;
 
     // Where everything lies on the page. Read only when something changes its size, never while scrolling.
@@ -78,14 +75,13 @@ export function Story({ children, castle, steps, lines }: { children: ReactNode;
       words.current!.style.opacity = String(s.words); words.current!.style.transform = s.words < 1 ? `translate3d(0, ${((1 - s.words) * 34).toFixed(2)}px, 0)` : ""; words.current!.style.pointerEvents = s.words < 0.6 ? "none" : "";
       late.forEach((el) => { el.style.opacity = String(s.near); }); drawn.forEach((el) => { el.style.opacity = String(s.near); });
       if (wide) saying(p, told.length - 1).forEach((t, n) => show(told[n]!, t.seen, t.off * 44)); else told.forEach((el, n) => { if (!n) show(el, 1); });
-      teller.at(reading(o, wide ? p : 0, told.length - 1));
     };
     // How far the page is scrolled is written down when it changes. Asked for in every picture, the browser works out the whole layout for it each time.
     let frame = 0, last = 0, rest = false, y = scrollY; const rolled = () => { y = scrollY; }; addEventListener("scroll", rolled, { passive: true });
     // The words are gone a moment before this is stopped, when someone leaves the page while it still glides.
     const tick = (now: number) => { if (!words.current) return; const dt = Math.min((now - last) / 1000, 0.05); last = now; const goal = y - start, was = glide.at, at = glide.step(goal, dt); if (at !== was || !rest) { place(at); rest = at === goal; } frame = requestAnimationFrame(tick); };
     const again = () => { if (gone || !stage.current) return; measure(); rest = false; }; // The page may have been left a moment ago.
-    const wake = (on: boolean) => { cancelAnimationFrame(frame); if (!on) { teller.leave(); return; } rolled(); again(); glide.jump(y - start); last = performance.now(); frame = requestAnimationFrame(tick); };
+    const wake = (on: boolean) => { cancelAnimationFrame(frame); if (!on) return; rolled(); again(); glide.jump(y - start); last = performance.now(); frame = requestAnimationFrame(tick); };
     const seen = new IntersectionObserver(([e]) => wake(e!.isIntersecting), { rootMargin: "200px" }); seen.observe(top);
     const sizes = new ResizeObserver(again); [top, stage.current!, sakura.citadel.place].forEach((x) => sizes.observe(x));
     // Tab goes to a button of the hero while the opening still runs: go to where it can be seen.

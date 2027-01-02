@@ -85,9 +85,3 @@ export function passing(p: number): Pose & { ring: number } { const t = clamp(p)
 export function saying(p: number, parts: number) {
   const t = clamp(p) * LONG; return Array.from({ length: parts + 1 }, (_, n) => { const come = n ? soft(PARTS[n - 1]! + 0.32, PARTS[n - 1]! + 0.82, t) : 1, go = n < parts ? soft(PARTS[n]!, PARTS[n]! + 0.38, t) : 0; return { seen: come * (1 - go), off: 1 - come - go }; });
 }
-
-/** Which text stands there to be read, and can be said out loud: the lines of the opening first, then the hero's own words, then the parts of the story. Null while one makes way for the next. */
-export function reading(o: number, p: number, parts: number): number | null {
-  const s = opening(o), line = s.lines.findIndex((v) => v > 0.5); if (line >= 0) return line; if (s.words < 0.5) return null;
-  const part = saying(p, parts).findIndex((t) => t.seen > 0.5); return part < 0 ? null : s.lines.length + part;
-}
